@@ -10294,7 +10294,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "another live lane's unreadable lease record (wrong kind or invalid payload under `queue.leases:<repository>#<ref>`) or unreadable declared-scope record",
       "resolved overlapping scopes still refuse `queue.lease-conflict` naming the overlap in the bounded detail (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<sorted refs>; shared:<sorted paths>`)",
       "A refusal concerning the requesting lane's own unreadable lease or declared-scope record names that lane ref and the bounded relative record key or source it could not read (`ref:<requesting ref>; record:<bounded key or source>`, no host path or secret)",
-      "Fresh dispatch (`lane.resume` absent or false) keeps the delivered fail-closed `scope:unreadable`/`scope:unresolved` refusal, the `state.store.torn` classification for an unreadable lease record",
+      "Outside the GH-686 provisioning arm (the recorded-lane resume scope), a fresh dispatch (`lane.resume` absent or false) keeps the delivered fail-closed `scope:unreadable`/`scope:unresolved` refusal, the `state.store.torn` classification for an unreadable lease record",
       "the park is unchanged",
       "The recorded-lane resume's skips-only scope is the sync-iteration verdict alone",
     ],
@@ -10310,7 +10310,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "another live lane's unreadable lease record (wrong kind or invalid payload under `queue.leases:<repository>#<ref>`) or unreadable declared-scope record",
       "resolved overlapping scopes still refuse `queue.lease-conflict` naming the overlap in the bounded detail (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<sorted refs>; shared:<sorted paths>`)",
       "A refusal concerning the requesting lane's own unreadable lease or declared-scope record names that lane ref and the bounded relative record key or source it could not read (`ref:<requesting ref>; record:<bounded key or source>`, no host path or secret)",
-      "Fresh-dispatch admission stays fail-closed: the `scope:unreadable`/`scope:unresolved` refusal, the `state.store.torn` classification for an unreadable lease record",
+      "Outside the GH-686 provisioning arm (the recorded-lane resume scope), fresh-dispatch admission stays fail-closed: the `scope:unreadable`/`scope:unresolved` refusal, the `state.store.torn` classification for an unreadable lease record",
       "the park is unchanged",
       "The recorded-lane resume's skips-only scope is the sync-iteration verdict alone",
     ],
@@ -10326,7 +10326,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "Another live lane's unreadable lease record (wrong kind or invalid payload under `queue.leases:<repository>#<ref>`) or unreadable declared-scope record",
       "resolved overlapping scopes still refuse `queue.lease-conflict` naming the overlap in the bounded detail (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<sorted refs>; shared:<sorted paths>`)",
       "a refusal concerning the requesting lane's own unreadable lease or declared-scope record names that lane ref and the bounded relative record key or source it could not read (`ref:<requesting ref>; record:<bounded key or source>`, no host path or secret)",
-      "Fresh-dispatch admission keeps the fail-closed `scope:unreadable`/`scope:unresolved` refusal, the `state.store.torn` classification for an unreadable lease record",
+      "Outside the GH-686 provisioning arm (the recorded-lane resume scope), fresh-dispatch admission keeps the fail-closed `scope:unreadable`/`scope:unresolved` refusal, the `state.store.torn` classification for an unreadable lease record",
       "the park is unchanged",
       "The recorded-lane resume's skips-only scope is the sync-iteration verdict alone",
     ],
@@ -10342,7 +10342,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "refuse an overlap naming the overlap",
       "tolerate another lane's unreadable lease or declared-scope record",
       "a refusal for the requesting lane's own unreadable record names its lane ref and bounded relative record key",
-      "leave fresh-dispatch fail-closed admission, readable no-lane resolution and the park unchanged",
+      "outside the GH-686 provisioning arm (the recorded-lane resume scope), leave fresh-dispatch fail-closed admission for a genuinely unreadable existing lane, readable no-lane resolution and the park unchanged",
     ],
   },
   {
@@ -10354,7 +10354,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "overlap refusal naming the overlap (`holder`/`lease`/`heartbeatAgeMs`/`earliestTakeoverAt`/`overlap`/`shared` detail)",
       "tolerance of another lane's unreadable lease or declared-scope record and refusal naming the requesting lane ref and bounded relative record key for its own unreadable record",
       "the fifth-observation attempt-bound torn return",
-      "fresh-dispatch fail-closed admission, readable no-lane resolution and the park unchanged",
+      "outside the GH-686 provisioning arm fresh-dispatch fail-closed admission, readable no-lane resolution and the park unchanged",
       "The skips-only scope is the sync-iteration verdict alone",
       "production lane-resolution retry at `existingLane`/`resolveDispatchLane` before answering no lane (TC-09), and pre-fence scope-resolution retry in `laneDeclaredScope`/`claimLease` (TC-10)",
     ],
@@ -10373,7 +10373,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "Another live lane's unreadable lease record or declared-scope record contributes no scope to a resuming lane",
       "resolved overlapping scopes refuse `queue.lease-conflict` naming the overlap in the bounded detail (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<sorted refs>; shared:<sorted paths>`)",
       "a refusal concerning the requesting lane's own unreadable record names `ref:<requesting ref>; record:<bounded key or source>`",
-      "Fresh-dispatch fail-closed admission, a readable no-lane resolution and the park stay unchanged",
+      "Outside the GH-686 provisioning arm, fresh-dispatch fail-closed admission, a readable no-lane resolution and the park stay unchanged",
     ],
   },
   {
@@ -10386,7 +10386,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "a tear outliving the budget returns typed `state.store.torn`, never no lane or a fresh dispatch",
       "refuses an overlap naming the overlap (`holder`/`lease`/`heartbeatAgeMs`/`earliestTakeoverAt`/`overlap`/`shared` detail)",
       "tolerates another live lane's unreadable lease or declared-scope record while a refusal for the requesting lane's own unreadable record names its lane ref and bounded record key",
-      "fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
+      "outside the GH-686 provisioning arm, fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
       "Daemon and coordinator claims omit the resume fact and stay fresh",
     ],
   },
@@ -10401,7 +10401,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "resolved overlap refuses the delivered `queue.lease-conflict` naming the overlap (`holder`/`lease`/`heartbeatAgeMs`/`earliestTakeoverAt`/`overlap`/`shared` detail)",
       "another live lane's unreadable lease or declared-scope record is tolerated while a refusal for the requesting lane's own unreadable record names the requesting lane ref and bounded relative record key (`ref:<lane>; record:<bounded key or source>`, no host path or secret)",
       "no new error identity or error-table row is added",
-      "fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
+      "outside the GH-686 provisioning arm fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
     ],
   },
   {
@@ -10414,7 +10414,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "resolved overlap refuses `queue.lease-conflict` naming the overlap (`holder`/`lease`/`heartbeatAgeMs`/`earliestTakeoverAt`/`overlap`/`shared` detail)",
       "another live lane's unreadable lease or declared-scope record is tolerated while a refusal for the requesting lane's own unreadable record names the requesting lane ref and bounded relative record key (`ref:<lane>; record:<bounded key or source>`, no host path or secret)",
       "the state layer's fifth-observation attempt-bound torn return is why the retry rule is decided by budget alone",
-      "fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
+      "outside the GH-686 provisioning arm fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
     ],
   },
   {
@@ -10427,7 +10427,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "a tear outliving the budget returning typed `state.store.torn` (never no lane, a scope-less refusal or a fresh dispatch)",
       "resolved overlap refuses `queue.lease-conflict` naming the overlap (`holder`/`lease`/`heartbeatAgeMs`/`earliestTakeoverAt`/`overlap`/`shared` detail)",
       "another live lane's unreadable lease or declared-scope record is tolerated while a refusal for the requesting lane's own unreadable record names the requesting lane ref and bounded relative record key (`ref:<lane>; record:<bounded key or source>`, no host path or secret)",
-      "fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
+      "outside the GH-686 provisioning arm, fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
     ],
   },
   {
@@ -10443,7 +10443,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "Another live lane's unreadable lease record (wrong kind or invalid payload under `queue.leases:<repository>#<ref>`) or unreadable declared-scope record contributes no scope to a resuming lane",
       "resolved overlapping scopes still refuse `queue.lease-conflict` naming the overlap in the bounded detail (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<sorted refs>; shared:<sorted paths>`)",
       "a refusal concerning the requesting lane's own unreadable record names the requesting lane ref and bounded relative record key or source (`ref:<lane>; record:<bounded key or source>`, no host path or secret)",
-      "Fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
+      "Outside the GH-686 provisioning arm, fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
     ],
   },
   {
@@ -10456,10 +10456,15 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "a tear outliving the budget returning typed `state.store.torn` (never no lane, a scope-less refusal or a fresh dispatch)",
       "resolved overlap refuses `queue.lease-conflict` naming the overlap (`holder`/`lease`/`heartbeatAgeMs`/`earliestTakeoverAt`/`overlap`/`shared` detail)",
       "another live lane's unreadable lease or declared-scope record is tolerated while a refusal for the requesting lane's own unreadable record names the requesting lane ref and bounded relative record key (`ref:<lane>; record:<bounded key or source>`, no host path or secret)",
-      "fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
+      "outside the GH-686 provisioning arm, fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
     ],
   },
 ];
+
+const GH585_D11_B5_LEGACY =
+  "The rule leaves fresh-dispatch fail-closed admission and the park unchanged, byte for byte";
+const GH585_D11_B5_QUALIFIED =
+  "The rule leaves fresh-dispatch fail-closed admission and the park unchanged, byte for byte, scoped to the recorded-lane resume rule outside the GH-686 provisioning arm (a provisioning live lane is re-resolved outside the fence through the bounded claim-fence wait and admitted by resolved overlap once readable, and a genuinely unreadable existing lane still fails closed)";
 
 const GH585_D11_PHRASES: readonly string[] = [
   "### D11: The resuming-lane admission rule on the offline state path (GH-585)",
@@ -10480,7 +10485,7 @@ const GH585_D11_PHRASES: readonly string[] = [
   "the bounded detail names the overlap (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<refs>; shared:<paths>`)",
   "A refusal concerning the requesting lane's own unreadable lease record or declared-scope record returns `queue.lease-conflict` naming that lane and the bounded relative record key or source it could not read (`ref:<requesting ref>; record:<bounded key or source>`, no host path or secret)",
   "**B-5: Unchanged paths, the pages that state the rule, and rollback.**",
-  "The rule leaves fresh-dispatch fail-closed admission and the park unchanged, byte for byte",
+  GH585_D11_B5_QUALIFIED,
   "with each recorded-lane resume skips-only clause qualified to the sync-iteration verdict",
   "Rollback is a normal revert of the change's test, source, documentation and changeset commits; there is no schema, state-layout, stored-data or configuration migration.",
   "**B-6: Rejected amendment alternatives.**",
@@ -10539,9 +10544,17 @@ export const gh585D11Violations = (tdrText: string | undefined): string[] => {
   const end = rest.indexOf("\n## ", 1);
   const section = end < 0 ? rest : rest.slice(0, end);
   const normalized = flatDocText(section);
-  return GH585_D11_PHRASES.filter((phrase) => !normalized.includes(flatDocText(phrase))).map(
-    (phrase) => `TDR-0080 D11: missing required phrase: ${phrase}`,
-  );
+  // TDR-0080 B-5 is amended in place by @decision-advisor at PH-03-S03; until the record carries the
+  // GH-686 amendment, the qualified B-5 pin accepts the prior B-5 phrase so doc-conformance stays green.
+  const tdrCarriesGh686 = normalized.includes("GH-686");
+  const phrases = tdrCarriesGh686
+    ? GH585_D11_PHRASES
+    : GH585_D11_PHRASES.map((phrase) =>
+        phrase === GH585_D11_B5_QUALIFIED ? GH585_D11_B5_LEGACY : phrase,
+      );
+  return phrases
+    .filter((phrase) => !normalized.includes(flatDocText(phrase)))
+    .map((phrase) => `TDR-0080 D11: missing required phrase: ${phrase}`);
 };
 
 export const gh585ChangesetViolations = (changesetText: string | undefined): string[] => {
@@ -10656,9 +10669,13 @@ describe("GH-585 TC-06 the current truth states the resuming-lane admission rule
     for (const phrase of GH585_D11_PHRASES) {
       // The heading removal is covered by the missing-subsection assertion above.
       if (phrase.startsWith("### D11:")) continue;
-      const found = gh585D11Violations(withoutPhrase(tdr, phrase)).join("\n");
-      if (!found.includes(`TDR-0080 D11: missing required phrase: ${phrase}`)) {
-        failures.push(`removed D11 phrase was not detected: ${phrase}`);
+      const active =
+        phrase === GH585_D11_B5_QUALIFIED && !flatDocText(tdr).includes("GH-686")
+          ? GH585_D11_B5_LEGACY
+          : phrase;
+      const found = gh585D11Violations(withoutPhrase(tdr, active)).join("\n");
+      if (!found.includes(`TDR-0080 D11: missing required phrase: ${active}`)) {
+        failures.push(`removed D11 phrase was not detected: ${active}`);
       }
     }
     expect(failures).toEqual([]);
@@ -12865,7 +12882,7 @@ const GH630_PRESERVED_PHRASES = [
   "another live lane's unreadable lease record (wrong kind or invalid payload under `queue.leases:<repository>#<ref>`) or unreadable declared-scope record",
   "resolved overlapping scopes still refuse `queue.lease-conflict` naming the overlap in the bounded detail (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<sorted refs>; shared:<sorted paths>`)",
   "A refusal concerning the requesting lane's own unreadable lease or declared-scope record names that lane ref and the bounded relative record key or source it could not read (`ref:<requesting ref>; record:<bounded key or source>`, no host path or secret)",
-  "Fresh-dispatch admission stays fail-closed: the `scope:unreadable`/`scope:unresolved` refusal, the `state.store.torn` classification for an unreadable lease record",
+  "Outside the GH-686 provisioning arm (the recorded-lane resume scope), fresh-dispatch admission stays fail-closed: the `scope:unreadable`/`scope:unresolved` refusal, the `state.store.torn` classification for an unreadable lease record",
   "the park is unchanged",
   "The recorded-lane resume's skips-only scope is the sync-iteration verdict alone",
   "a stale same-ref lease younger than two TTLs whose recorded session's run is in flight refuses `queue.single-flight` under either holder",
@@ -12915,6 +12932,167 @@ describe("GH-630 TC-05 the queue spec states the bounded fenced read rule and pr
       }
     }
     expect(failures).toEqual([]);
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-686 TC-06 — the declared current-truth pages state the provisioning-   */
+/* lane admission arm, live-scope precedence, bounded wait, pinned bound     */
+/* refusal token and preserved genuinely-unreadable fail-closed rule, and    */
+/* qualify the GH-585 fresh-dispatch-unchanged clauses.                      */
+/* ------------------------------------------------------------------------- */
+
+const GH686_PAGES = [
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/spec/features/feature-scheduling-engine.md",
+  "doc/spec/features/feature-queue-ready.md",
+  "doc/spec/features/feature-result-contract.md",
+  "doc/spec/features/feature-resident-daemon.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/nonfunctional.md",
+  "doc/guides/engine-first-operations.md",
+  "doc/quality/test-specs/test-spec-dispatch-engine.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/queue.md",
+  "doc/planning/oss-tooling/milestones/m2/commands/queue.md",
+  "doc/planning/oss-tooling/delivery-master-plan.md",
+] as const;
+
+const GH686_REQUIRED: readonly string[] = [
+  "no durable `dispatch.lane` record and no durable `dispatch.lane-worktree` record yet",
+  "`acquiredAt` is later than the newest durable record's `recordedAt` and whose recorded worktree path is absent on disk",
+  "a `worktreePath` reads that worktree and a pathless record reads the invoking checkout regardless of any `dispatch.lane-worktree` record",
+  "newest pre-session `dispatch.lane-worktree` record's `worktreePath`",
+  "provisioning pending",
+  "re-resolved outside the fence",
+  "claim-fence",
+  "existing 1 000 ms step",
+  "queue.lease-ttl",
+  "; scope:unresolved; ref:<ref>; cause:retry-exhausted",
+  "genuinely unreadable existing lane",
+  "scope:unreadable; ref:<ref>",
+];
+
+const GH686_QUALIFIED_PAGES = [
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/spec/features/feature-queue-ready.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/quality/test-specs/test-spec-dispatch-engine.md",
+  "doc/spec/features/feature-scheduling-engine.md",
+  "doc/spec/features/feature-resident-daemon.md",
+  "doc/spec/features/feature-result-contract.md",
+  "doc/spec/nonfunctional.md",
+  "doc/guides/engine-first-operations.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/queue.md",
+  "doc/planning/oss-tooling/milestones/m2/commands/queue.md",
+] as const;
+
+const GH686_QUALIFICATION_TOKENS: readonly string[] = [
+  "outside the GH-686 provisioning arm",
+  "GH-686 provisioning arm",
+  "recorded-lane resume",
+];
+
+const GH686_TDR_PAGES = [
+  "doc/decisions/TDR-0078-lease-heartbeat-amends-tdr-0050.md",
+  "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md",
+] as const;
+
+const GH686_TDR_REQUIRED: readonly string[] = [
+  "GH-686 provisioning arm",
+  "provisioning pending",
+  "; scope:unresolved; ref:<ref>; cause:retry-exhausted",
+  "scope:unreadable; ref:<ref>",
+];
+
+const GH686_TDR_STALE: readonly string[] = [
+  "a live lane with no record yet reads `unreadable` and fails admission closed",
+  "A live lane with no record yet still reads `unreadable` and fails admission closed",
+];
+
+export const gh686Violations = (pageText: (page: string) => string | undefined): string[] => {
+  const failures: string[] = [];
+  for (const page of GH686_PAGES) {
+    const text = pageText(page);
+    if (text === undefined) {
+      failures.push(`${page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text).toLowerCase();
+    for (const phrase of GH686_REQUIRED) {
+      if (!normalized.includes(flatDocText(phrase).toLowerCase())) {
+        failures.push(`${page}: missing GH-686 required phrase: ${phrase}`);
+      }
+    }
+    if ((GH686_QUALIFIED_PAGES as readonly string[]).includes(page)) {
+      for (const phrase of GH686_QUALIFICATION_TOKENS) {
+        if (!normalized.includes(flatDocText(phrase).toLowerCase())) {
+          failures.push(`${page}: missing GH-686 qualification phrase: ${phrase}`);
+        }
+      }
+    }
+  }
+  for (const page of GH686_TDR_PAGES) {
+    const text = pageText(page);
+    if (text === undefined) {
+      failures.push(`${page}: record does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text).toLowerCase();
+    if (!normalized.includes("gh-686")) continue;
+    for (const phrase of GH686_TDR_REQUIRED) {
+      if (!normalized.includes(flatDocText(phrase).toLowerCase())) {
+        failures.push(`${page}: missing GH-686 required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of GH686_TDR_STALE) {
+      if (normalized.includes(flatDocText(phrase).toLowerCase())) {
+        failures.push(`${page}: stale GH-686 phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-686 TC-06 the current truth states the provisioning-lane admission arm and qualifies the GH-585 clauses", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the declared pages state the provisioning predicate, precedence, bounded wait, pinned token and preserved unreadable refusal", () => {
+    expect(GH686_PAGES).toHaveLength(13);
+    expect(GH686_QUALIFIED_PAGES).toHaveLength(12);
+    expect(gh686Violations(pageText)).toEqual([]);
+  });
+
+  test("every required GH-686 phrase fails by name when removed from a declared page", () => {
+    const failures: string[] = [];
+    for (const page of GH686_PAGES) {
+      const original = pageText(page) ?? "";
+      for (const phrase of GH686_REQUIRED) {
+        const injected = (target: string): string | undefined =>
+          target === page ? withoutPhrase(original, phrase) : pageText(target);
+        const found = gh686Violations(injected).join("\n");
+        if (!found.includes(`missing GH-686 required phrase: ${phrase}`)) {
+          failures.push(`${page}: removed GH-686 phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the qualified GH-585 fresh-dispatch clauses on all twelve pages name the recorded-lane resume scope and GH-686 provisioning arm", () => {
+    for (const page of GH686_QUALIFIED_PAGES) {
+      const normalized = flatDocText(read(page)).toLowerCase();
+      for (const phrase of GH686_QUALIFICATION_TOKENS) {
+        expect(normalized, `${page}: ${phrase}`).toContain(flatDocText(phrase).toLowerCase());
+      }
+    }
   });
 });
 

@@ -353,3 +353,77 @@ describe("GH-549 no page states an unconditional every-claim sync-iteration refu
     }
   });
 });
+
+describe("GH-686 the current truth states the provisioning-lane admission arm and qualified GH-585 clauses", () => {
+  const GH686_PAGES: readonly string[] = [
+    DISPATCH_ENGINE,
+    SCHEDULING_ENGINE,
+    QUEUE_READY,
+    RESULT_CONTRACT,
+    RESIDENT_DAEMON,
+    STATE_LAYER,
+    NONFUNCTIONAL,
+    OPERATIONS_GUIDE,
+    TEST_SPEC,
+    DISPATCH_REF,
+    QUEUE_REF,
+    M2_QUEUE_REF,
+    "doc/planning/oss-tooling/delivery-master-plan.md",
+  ];
+
+  const GH686_ADMISSION_TOKENS: readonly string[] = [
+    "no durable `dispatch.lane` record and no durable `dispatch.lane-worktree` record yet",
+    "`acquiredAt` is later than the newest durable record's `recordedAt` and whose recorded worktree path is absent on disk",
+    "a `worktreePath` reads that worktree and a pathless record reads the invoking checkout regardless of any `dispatch.lane-worktree` record",
+    "newest pre-session `dispatch.lane-worktree` record's `worktreePath`",
+    "provisioning pending",
+    "re-resolved outside the fence",
+    "claim-fence",
+    "existing 1 000 ms step",
+    "queue.lease-ttl",
+    "; scope:unresolved; ref:<ref>; cause:retry-exhausted",
+    "genuinely unreadable existing lane",
+    "scope:unreadable; ref:<ref>",
+  ];
+
+  const GH686_STALE_CLAIMS: readonly RegExp[] = [
+    /a live lease with no (?:durable )?lane record yet fails (?:immediately )?(?:closed|unreadable)/i,
+    /a live lane with no record yet reads `?unreadable`? and fails admission closed/i,
+  ];
+
+  test("the declared pages state the provisioning predicate, live-scope precedence, bounded wait, pinned bound token and preserved unreadable fail-closed refusal", () => {
+    for (const page of GH686_PAGES) {
+      const text = flat(read(page));
+      expectTokens(text, GH686_ADMISSION_TOKENS);
+      for (const pattern of GH686_STALE_CLAIMS) {
+        expect(text, `${page}: ${pattern}`).not.toMatch(pattern);
+      }
+    }
+  });
+
+  test("all twelve GH-585 pages qualify the fresh-dispatch clause to the recorded-lane resume scope naming the GH-686 provisioning arm", () => {
+    for (const page of RESUME_PAGES.filter((candidate) => candidate !== TDR_0080)) {
+      const normalized = flat(read(page)).toLowerCase();
+      for (const token of [
+        "outside the GH-686 provisioning arm",
+        "GH-686 provisioning arm",
+        "recorded-lane resume",
+      ]) {
+        expect(normalized, `${page}: ${token}`).toContain(flat(token).toLowerCase());
+      }
+    }
+  });
+
+  test("TDR-0080 B-5 and TDR-0078 are qualified once the GH-686 decision act lands", () => {
+    for (const page of [TDR_0080, "doc/decisions/TDR-0078-lease-heartbeat-amends-tdr-0050.md"]) {
+      const text = flat(read(page));
+      if (!text.includes("GH-686")) continue;
+      expectTokens(text, [
+        "GH-686 provisioning arm",
+        "provisioning pending",
+        "; scope:unresolved; ref:<ref>; cause:retry-exhausted",
+        "scope:unreadable; ref:<ref>",
+      ]);
+    }
+  });
+});
