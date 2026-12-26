@@ -3,13 +3,13 @@ ados_distribution: internal
 id: SPEC-TELEMETRY-V2
 status: Current
 created: 2026-11-13
-last_updated: 2026-12-25
+last_updated: 2026-12-26
 owners: ["engineering"]
 service: delivery-os
-summary: "Harness telemetry v2: per-step token, calls, and cost ingest beside the delivered opencode JSONL drain with present-zero distinguished from omitted, five-dimension attribution joined from session economics and command-audit identity, one bounded read-only per-session totals query at stream close captured as a harness.telemetry.baseline record, schema-versioned additive step and baseline record families under delivery.telemetry.storage.v1 with re-read migration, classified damage, linear growth, the captured delivery.harness.telemetry.v1 row's additive seat, resolved-model, store-sourced duration, and observed-axis-absence members over the observed store contract, the stream-ingest/closeout-capture/combined reading bases with the declared session-dedup combination rule, the storage identity the peak-pause window-scoped zero-spend evidence counts over, the metrics report's dispatch and burn-rate reads over the same families, aggregates-only privacy, the separate trigger-only host-local JSONL lifecycle compaction telemetry (`delivery.compaction.telemetry.v1`) at `<state root>/compaction-telemetry/<REF>/compaction-telemetry.jsonl` outside the state record kinds and capsule events, the host-local step done command telemetry (`delivery.command.telemetry.v1`) at `<projectStateRoot>/command-telemetry/<changeRef>/command-telemetry.jsonl` with its eight-part duration split, declared bounds and breaches, and the opt-in host-local resource-accounting JSONL sink (`delivery.resource.span.v1` bounded worker/gate/gate-step spans and `delivery.resource.sample.v1` host sample intervals) at `<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`, bounded at 4096 bytes per record with retention/maxBytes oldest retirement and aggregate-only privacy, feeding the additive metrics `resources` section."
+summary: "Harness telemetry v2: per-step token, calls, and cost ingest beside the delivered opencode JSONL drain with present-zero distinguished from omitted, five-dimension attribution joined from session economics and command-audit identity, one bounded read-only per-session totals query at stream close captured as a harness.telemetry.baseline record, schema-versioned additive step and baseline record families under delivery.telemetry.storage.v1 with re-read migration, classified damage, linear growth, the captured delivery.harness.telemetry.v1 row's additive seat, resolved-model, store-sourced duration, and observed-axis-absence members over the observed store contract, the stream-ingest/closeout-capture/combined reading bases with the declared session-dedup combination rule, the storage identity the peak-pause window-scoped zero-spend evidence counts over, the metrics report's dispatch and burn-rate reads over the same families, aggregates-only privacy, the separate trigger-only host-local JSONL lifecycle compaction telemetry (`delivery.compaction.telemetry.v1`) at `<state root>/compaction-telemetry/<REF>/compaction-telemetry.jsonl` outside the state record kinds and capsule events, read by the ninth retro evidence source with present trigger-only counts or classified absence, the host-local step done command telemetry (`delivery.command.telemetry.v1`) at `<projectStateRoot>/command-telemetry/<changeRef>/command-telemetry.jsonl` with its eight-part duration split, declared bounds and breaches, and the opt-in host-local resource-accounting JSONL sink (`delivery.resource.span.v1` bounded worker/gate/gate-step spans and `delivery.resource.sample.v1` host sample intervals) at `<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`, bounded at 4096 bytes per record with retention/maxBytes oldest retirement and aggregate-only privacy, feeding the additive metrics `resources` section."
 links:
-  related_changes: ["GH-291", "GH-294", "GH-299", "GH-335", "GH-381", "GH-384", "GH-532", "GH-543", "GH-584", "GH-616", "GH-556", "GH-593"]
-  related_decisions: ["ADR-0003", "ADR-0008", "TDR-0004", "TDR-0016", "TDR-0040", "TDR-0043"]
+  related_changes: ["GH-291", "GH-294", "GH-299", "GH-335", "GH-381", "GH-384", "GH-532", "GH-543", "GH-584", "GH-616", "GH-556", "GH-593", "GH-566"]
+  related_decisions: ["ADR-0003", "ADR-0008", "TDR-0004", "TDR-0016", "TDR-0040", "TDR-0043", "TDR-0100"]
   contracts:
     - "packages/core/src/contracts/telemetry.ts"
     - "packages/core/src/contracts/compaction.ts"
@@ -149,6 +149,17 @@ adds no state record kind, no capsule event kind, no routed-state-kind change,
 no schema-version bump and no derived document, and it stays outside the state
 store's record set, salvage path and repair path, beside read telemetry and the
 per-command fence telemetry artifact.
+
+The file is read-only evidence for the retro pipeline: `compaction-telemetry`
+is the ninth retro evidence source, appended after `context-trace`, and
+production reads the store through `readProductionCompactionTelemetry`,
+counting only recorded trigger-only outcomes (`directive` and `port-invoked`)
+per boundary in `COMPACTION_BOUNDARY_REASONS` order and classifying a missing
+state root, empty file or unreadable store as absent (`state-root-missing`,
+`no-records`, `unreadable`) rather than reporting zero counts or inferring
+below-threshold evaluations ([Retro Evidence Pipeline](feature-retro-pipeline.md)).
+The repository's declared policy and read-only production observer are recorded
+in [TDR-0100](../../decisions/TDR-0100-lifecycle-compaction-policy-declaration.md).
 
 Harness telemetry records are state-ledger records and never enter the memory change capsule.
 
