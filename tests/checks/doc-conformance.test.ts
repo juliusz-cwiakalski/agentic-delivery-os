@@ -10552,9 +10552,9 @@ export const gh585D11Violations = (tdrText: string | undefined): string[] => {
     : GH585_D11_PHRASES.map((phrase) =>
         phrase === GH585_D11_B5_QUALIFIED ? GH585_D11_B5_LEGACY : phrase,
       );
-  return phrases.filter((phrase) => !normalized.includes(flatDocText(phrase))).map(
-    (phrase) => `TDR-0080 D11: missing required phrase: ${phrase}`,
-  );
+  return phrases
+    .filter((phrase) => !normalized.includes(flatDocText(phrase)))
+    .map((phrase) => `TDR-0080 D11: missing required phrase: ${phrase}`);
 };
 
 export const gh585ChangesetViolations = (changesetText: string | undefined): string[] => {
@@ -13011,9 +13011,7 @@ const GH686_TDR_STALE: readonly string[] = [
   "A live lane with no record yet still reads `unreadable` and fails admission closed",
 ];
 
-export const gh686Violations = (
-  pageText: (page: string) => string | undefined,
-): string[] => {
+export const gh686Violations = (pageText: (page: string) => string | undefined): string[] => {
   const failures: string[] = [];
   for (const page of GH686_PAGES) {
     const text = pageText(page);
