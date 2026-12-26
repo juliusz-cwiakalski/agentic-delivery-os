@@ -1588,9 +1588,10 @@ describe("GH-666 TC-06 compatibility and NFR posture", () => {
     // Cleanup issued only its dirty-refusing removeWorktree seam invocation.
     expect(fixture.removeCalls).toHaveLength(1);
 
-    // Count git invocations through the injected git child runner: reuse resume
-    // stays bounded at 8 and missing-worktree recovery resume at 9, with no
-    // other spawned process outside the injected git seam.
+    // RFIND-11 / TC-06: count git invocations through the injected git child
+    // runner instead of a source-text regex. Reuse resume stays bounded at 8
+    // and missing-worktree recovery resume at 9, with no other spawned process
+    // outside the injected git seam.
     const idleRead: DispatchTranscriptRead = () => ({
       ok: true,
       message: "",
