@@ -23,6 +23,23 @@ import { checkPackage, validate } from "../../scripts/checks/exports-parity";
 import { PUBLISHABLE } from "../../scripts/checks/exports-discipline";
 
 const ROOT = process.cwd();
+const GH664_OUTCOME = ((): "keep" | "revert" => {
+  try {
+    const text = readFileSync(
+      join(
+        ROOT,
+        "doc/changes/2026-12/2026-12-26--GH-664--build-workspace-packages-once/measurement.md",
+      ),
+      "utf8",
+    );
+    const match = /```gh-664-measurement\s*\n([\s\S]*?)\n```/u.exec(text);
+    if (match?.[1] === undefined) return "keep";
+    const parsed = JSON.parse(match[1]) as { readonly outcome?: unknown };
+    return parsed.outcome === "revert" ? "revert" : "keep";
+  } catch {
+    return "keep";
+  }
+})();
 
 /** Live package-root paths (including any transient tarball) for isolation assertions. */
 const livePackagePaths = (): readonly string[] => {
@@ -241,9 +258,12 @@ const gh664PackViolations = (packed: Gh664Packed): string[] => {
   }
   const scripts = packed.manifest.scripts as Readonly<Record<string, unknown>> | undefined;
   const build = typeof scripts?.build === "string" ? scripts.build : undefined;
-  if (build !== helper) {
+  const expectedBuild = GH664_OUTCOME === "keep" ? helper : direct;
+  if (build !== expectedBuild) {
     failures.push(
-      `${label}: packed package.json build script does not route through scripts/gate/build-once.ts run`,
+      GH664_OUTCOME === "keep"
+        ? `${label}: packed package.json build script does not route through scripts/gate/build-once.ts run`
+        : `${label}: packed package.json build script is not the original direct command`,
     );
   }
   const normalized = gh664NormalizePacked({
@@ -306,8 +326,17 @@ const gh664PackOne = (packageName: string, scratchRoot: string): Gh664Packed => 
 };
 
 describe("GH-664 TC-06 packed dist, exports/files and build-script delta", () => {
-  test("every publishable package packs unchanged dist bytes, exports/files and only the build-script delta", () => {
+  test("every publishable package packs unchanged dist bytes, exports/files and build script matching the delivered outcome", () => {
     const liveBefore = livePackagePaths();
+    if (GH664_OUTCOME === "revert") {
+      expect(existsSync(join(ROOT, "scripts/gate/build-once.ts"))).toBe(false);
+      for (const packageName of PUBLISHABLE) {
+        const manifest = JSON.parse(
+          readFileSync(join(ROOT, "packages", packageName, "package.json"), "utf8"),
+        ) as { readonly scripts?: Readonly<Record<string, string>> };
+        expect(manifest.scripts?.build, packageName).toBe(GH664_DIRECT_BUILD[packageName]);
+      }
+    }
     mkdirSync(join(ROOT, "tmp/tmpdir"), { recursive: true });
     const scratchRoot = mkdtempSync(join(ROOT, "tmp/tmpdir/gh664-pack-"));
     try {
@@ -332,15 +361,21 @@ describe("GH-664 TC-06 packed dist, exports/files and build-script delta", () =>
       const packed = gh664PackOne("core", scratchRoot);
       const scripts = packed.manifest.scripts as Readonly<Record<string, unknown>>;
       const exportsMap = packed.manifest.exports as Readonly<Record<string, unknown>>;
+      const wrongBuild =
+        GH664_OUTCOME === "keep" ? GH664_DIRECT_BUILD.core : GH664_HELPER_BUILD.core;
       expect(
         gh664PackViolations({
           ...packed,
           manifest: {
             ...packed.manifest,
-            scripts: { ...scripts, build: GH664_DIRECT_BUILD.core },
+            scripts: { ...scripts, build: wrongBuild },
           },
         }).join("\n"),
-      ).toContain("build script does not route through scripts/gate/build-once.ts run");
+      ).toContain(
+        GH664_OUTCOME === "keep"
+          ? "build script does not route through scripts/gate/build-once.ts run"
+          : "packed package.json build script is not the original direct command",
+      );
       expect(
         gh664PackViolations({
           ...packed,

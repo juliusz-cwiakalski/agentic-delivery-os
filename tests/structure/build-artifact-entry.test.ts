@@ -24,6 +24,23 @@ import {
 } from "./build-artifact-entry-support";
 
 const ROOT = process.cwd();
+const GH664_OUTCOME = ((): "keep" | "revert" => {
+  try {
+    const text = readFileSync(
+      join(
+        ROOT,
+        "doc/changes/2026-12/2026-12-26--GH-664--build-workspace-packages-once/measurement.md",
+      ),
+      "utf8",
+    );
+    const match = /```gh-664-measurement\s*\n([\s\S]*?)\n```/u.exec(text);
+    if (match?.[1] === undefined) return "keep";
+    const parsed = JSON.parse(match[1]) as { readonly outcome?: unknown };
+    return parsed.outcome === "revert" ? "revert" : "keep";
+  } catch {
+    return "keep";
+  }
+})();
 const withTempTree = <T>(body: (root: string) => T): T => {
   const root = mkdtempSync(join(ROOT, "tmp/tmpdir/gh346-build-entry-"));
   try {
@@ -193,18 +210,28 @@ const GH664_HELPER_PACKAGE_BUILD: Readonly<Record<string, string>> = {
 };
 
 describe("GH-664 TC-05 package build hooks route through the validated helper", () => {
-  test("the six package build scripts route through build-once.ts run preserving their original commands and artifact entries", () => {
+  test("the six package build scripts match the delivered outcome preserving original commands and artifact entries", () => {
     expect(buildEntryViolations(ROOT)).toEqual([]);
     expect(artifactSetViolations(ROOT)).toEqual([]);
-    expect(existsSync(join(ROOT, "scripts/gate/build-once.ts"))).toBe(true);
-    for (const [packageName, expected] of Object.entries(GH664_HELPER_PACKAGE_BUILD)) {
-      const manifest = JSON.parse(
-        readFileSync(join(ROOT, "packages", packageName, "package.json"), "utf8"),
-      ) as { readonly scripts?: Readonly<Record<string, string>> };
-      expect(manifest.scripts?.build, packageName).toBe(expected);
-      const payload = manifest.scripts?.build?.split(" -- ").slice(1).join(" -- ") ?? "";
-      const original = payload.replace(/^sh -c '([\s\S]*)'$/u, "$1");
-      expect(original, packageName).toBe(GH664_DIRECT_PACKAGE_BUILD[packageName]);
+    if (GH664_OUTCOME === "revert") {
+      expect(existsSync(join(ROOT, "scripts/gate/build-once.ts"))).toBe(false);
+      for (const [packageName, expected] of Object.entries(GH664_DIRECT_PACKAGE_BUILD)) {
+        const manifest = JSON.parse(
+          readFileSync(join(ROOT, "packages", packageName, "package.json"), "utf8"),
+        ) as { readonly scripts?: Readonly<Record<string, string>> };
+        expect(manifest.scripts?.build, packageName).toBe(expected);
+      }
+    } else {
+      expect(existsSync(join(ROOT, "scripts/gate/build-once.ts"))).toBe(true);
+      for (const [packageName, expected] of Object.entries(GH664_HELPER_PACKAGE_BUILD)) {
+        const manifest = JSON.parse(
+          readFileSync(join(ROOT, "packages", packageName, "package.json"), "utf8"),
+        ) as { readonly scripts?: Readonly<Record<string, string>> };
+        expect(manifest.scripts?.build, packageName).toBe(expected);
+        const payload = manifest.scripts?.build?.split(" -- ").slice(1).join(" -- ") ?? "";
+        const original = payload.replace(/^sh -c '([\s\S]*)'$/u, "$1");
+        expect(original, packageName).toBe(GH664_DIRECT_PACKAGE_BUILD[packageName]);
+      }
     }
     const manifest = readManifest(ROOT);
     expect(manifest.scripts?.build).toBe("pnpm -r build");
