@@ -442,7 +442,6 @@ describe("TC-SYNC-011 mutation controls fail by name", () => {
   });
 });
 
-
 /**
  * GH-664 TC-09 — the delivered changeset is a five-package minor addition on
  * the irreversible `.changeset/**` surface whose body matches the outcome
@@ -556,7 +555,10 @@ Rollback reverts the change commits and restores the prior direct build scripts.
     ).toContain("@delivery-os/cli is declared patch, expected minor");
     expect(
       gh664ChangesetViolations(
-        validKeep.replace('"@delivery-os/opencode": minor', '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor'),
+        validKeep.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
         "keep",
       ).join("\n"),
     ).toContain("@delivery-os/testkit must not be declared");

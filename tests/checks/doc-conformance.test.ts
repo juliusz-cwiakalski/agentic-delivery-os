@@ -19622,7 +19622,6 @@ describe("GH-659 TC-15 the ten reconciled pages and guide state the bounded PR-t
   });
 });
 
-
 /**
  * GH-664 TC-08 — the four reconciled specs state the delivered outcome from the
  * committed measurement record, carry GH-664 in related_changes and 2026-12-26
@@ -19759,9 +19758,7 @@ describe("GH-664 TC-08 the four specs carry the delivered outcome, related_chang
   test("planted stale date, missing related_changes, missing phrase and missing outcome fail by name", () => {
     const outcome = gh664MeasurementOutcomeOf(read(GH664_MEASUREMENT));
     if (outcome === undefined) throw new Error("measurement outcome missing");
-    const keepPages = new Map(
-      GH664_SPEC_PAGES.map((page) => [page, read(page)] as const),
-    );
+    const keepPages = new Map(GH664_SPEC_PAGES.map((page) => [page, read(page)] as const));
     const injected =
       (target: string, mutate: (text: string) => string) =>
       (page: string): string | undefined =>
@@ -19769,13 +19766,14 @@ describe("GH-664 TC-08 the four specs carry the delivered outcome, related_chang
 
     expect(
       gh664DocViolations(
-        injected(
-          "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
-          (text) => text.replace("last_updated: 2026-12-26", "last_updated: 2026-12-24"),
+        injected("doc/spec/features/feature-monorepo-scaffold-toolchain.md", (text) =>
+          text.replace("last_updated: 2026-12-26", "last_updated: 2026-12-24"),
         ),
         outcome,
       ).join("\n"),
-    ).toContain("doc/spec/features/feature-monorepo-scaffold-toolchain.md: last_updated is not 2026-12-26");
+    ).toContain(
+      "doc/spec/features/feature-monorepo-scaffold-toolchain.md: last_updated is not 2026-12-26",
+    );
     expect(
       gh664DocViolations(
         injected("doc/spec/features/feature-config-layer.md", (text) =>
@@ -19783,7 +19781,9 @@ describe("GH-664 TC-08 the four specs carry the delivered outcome, related_chang
         ),
         outcome,
       ).join("\n"),
-    ).toContain("doc/spec/features/feature-config-layer.md: related_changes does not include GH-664");
+    ).toContain(
+      "doc/spec/features/feature-config-layer.md: related_changes does not include GH-664",
+    );
     expect(
       gh664DocViolations(
         injected("doc/spec/features/feature-verify-gates.md", (text) =>
@@ -19799,7 +19799,7 @@ describe("GH-664 TC-08 the four specs carry the delivered outcome, related_chang
     }
     expect(gh664MeasurementOutcomeOf("# no structured measurement block\n")).toBeUndefined();
     expect(
-      gh664MeasurementOutcomeOf("```gh-664-measurement\n{\"outcome\":\"neither\"}\n```"),
+      gh664MeasurementOutcomeOf('```gh-664-measurement\n{"outcome":"neither"}\n```'),
     ).toBeUndefined();
   });
 });
