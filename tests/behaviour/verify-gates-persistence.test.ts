@@ -17,6 +17,7 @@
 import { describe, expect, mock, test } from "bun:test";
 import {
   appendFileSync,
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -43,7 +44,13 @@ import {
   QUALITY_GATES_DIAGNOSTICS_SCHEMA_ID,
   QUALITY_GATES_RUNS_FILE_NAME,
   QUALITY_GATES_RUNS_SCHEMA_ID,
+  SYSTEMIC_BASE_FAILURE_CONFIRM_TIMEOUT_MS,
+  SYSTEMIC_BASE_FAILURE_EVIDENCE_TTL_MS,
+  SYSTEMIC_BASE_FAILURE_FILE_NAME,
+  SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES,
+  SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
   type StateStorePort,
+  type SystemicBaseFailureEntry,
   VERIFY_GATES_MAX_CITATION_NAMES,
   GATE_BATTERY_RUNS_FILE_NAME,
   GATE_BATTERY_RUN_SCHEMA_ID,
@@ -85,6 +92,7 @@ import { createNoNetworkGuard } from "../fixtures/verify-gates/cases/network-gua
 import {
   createVerifyGatesProductionHarness,
   normalizeProductionBytes,
+  systemicBaseFailureStoreForRehearsal,
   type VerifyGatesProductionHarness,
   VG_PROD_DEFAULT_CONTRACT_YAML,
   VG_PROD_REF,
@@ -3913,6 +3921,1193 @@ describe("GH-657 production admission and replacement malformed-output cases", (
       throwMessage = defaultThrow;
       mock.module(productionPath, () => originalProduction);
       mock.module("@delivery-os/adapters/host", () => actualHost);
+    }
+  }, 120_000);
+});
+
+describe("GH-667 PH-02 production store fixture and injected check-run evidence", () => {
+  test("the production harness state root round-trips the systemic base-failure store without provider transport or credential reads", () => {
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh667-ph02-store-fixture",
+    });
+    try {
+      const integrationSha = git(harness.checkout, ["merge-base", "HEAD", "main-tools"]).trim();
+      const classifiedAt = "2026-12-26T08:00:00.000Z";
+      const entry: SystemicBaseFailureEntry = {
+        repository: basename(harness.stateLocation),
+        integrationSha,
+        checks: ["tests"],
+        evidence: {
+          kind: "integration-base-observation",
+          baseSha: integrationSha,
+          observedAt: classifiedAt,
+        },
+        fixRef: "GH-651",
+        classifiedAt,
+        expiresAt: new Date(
+          Date.parse(classifiedAt) + SYSTEMIC_BASE_FAILURE_EVIDENCE_TTL_MS,
+        ).toISOString(),
+      };
+      const absent = systemicBaseFailureStoreForRehearsal({
+        stateDirectory: harness.stateLocation,
+      });
+      expect(absent.read.status).toBe("absent");
+      expect(absent.record).toBeUndefined();
+
+      const recorded = systemicBaseFailureStoreForRehearsal({
+        stateDirectory: harness.stateLocation,
+        entry,
+      });
+      expect(recorded.record).toEqual({ ok: true, entries: 1 });
+      expect(recorded.read.status).toBe("read");
+      const recordPath = join(harness.stateLocation, SYSTEMIC_BASE_FAILURE_FILE_NAME);
+      expect(existsSync(recordPath)).toBe(true);
+      expect(statSync(recordPath).mode & 0o777).toBe(0o600);
+      const raw = JSON.parse(readFileSync(recordPath, "utf8")) as {
+        schemaId?: string;
+        entries?: unknown[];
+      };
+      expect(raw.schemaId).toBe(SYSTEMIC_BASE_FAILURE_SCHEMA_ID);
+      expect(raw.entries).toHaveLength(1);
+      expect(harness.transportCalls).toEqual([]);
+      expect(harness.credentialReads()).toBe(0);
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
+});
+
+describe("GH-667 PH-03 production systemic composition and fallback", () => {
+  const NOW_ISO = "2026-12-26T10:00:00.000Z";
+  const BASE_OBSERVED_ISO = "2026-12-26T08:00:00.000Z";
+  const CANDIDATE_OBSERVED_ISO = "2026-12-26T09:59:00.000Z";
+  const TTL_MS = SYSTEMIC_BASE_FAILURE_EVIDENCE_TTL_MS;
+  const PROD_REF = VG_PROD_REF;
+  const CHANGES_REL = `doc/changes/2026-11/2026-11-23--${PROD_REF}--verify-gates-persistence`;
+  const CONFIG_YAML = [
+    "commandPolicy:",
+    "  allow:",
+    "    - [bun, test]",
+    "surfaceMap:",
+    "  schemaVersion: delivery.surface-map.v1",
+    "  flags:",
+    "    contract:",
+    "      - packages/core/src/contracts/**",
+    "  protected:",
+    "    - packages/core/src/contracts/**",
+    "verify:",
+    "  suite-map:",
+    "    schemaVersion: delivery.verify.suite-map.v1",
+    "    jobs:",
+    "      - job: local",
+    "        suites:",
+    "          - tests",
+    "    local:",
+    "      - tests",
+    "",
+  ].join("\n");
+  const MULTI_SUITE_CONFIG_YAML = [
+    "commandPolicy:",
+    "  allow:",
+    "    - [bun, test]",
+    "    - [pnpm, test]",
+    "    - [pnpm, lint]",
+    "surfaceMap:",
+    "  schemaVersion: delivery.surface-map.v1",
+    "  flags:",
+    "    contract:",
+    "      - packages/core/src/contracts/**",
+    "  protected:",
+    "    - packages/core/src/contracts/**",
+    "verify:",
+    "  suite-map:",
+    "    schemaVersion: delivery.verify.suite-map.v1",
+    "    jobs:",
+    "      - job: TS aggregate check",
+    "        suites:",
+    "          - tests",
+    "          - lint",
+    "    local:",
+    "      - tests",
+    "      - lint",
+    "",
+  ].join("\n");
+  const MULTI_SUITE_WORKFLOW_YAML = [
+    "jobs:",
+    "  ts-test:",
+    "    name: TS tests",
+    "    steps:",
+    "      - run: pnpm test",
+    "  ts-lint:",
+    "    name: TS lint",
+    "    steps:",
+    "      - run: pnpm lint",
+    "  ts-aggregate:",
+    "    name: TS aggregate check",
+    "    steps:",
+    "      - run: pnpm check",
+    "",
+  ].join("\n");
+  const REPO_SUITES = [
+    "tests",
+    "lint",
+    "format",
+    "typecheck",
+    "boundaries",
+    "prompt-conformance",
+    "help-guide-coverage",
+    "exports-parity",
+  ] as const;
+  const REPO_CHAIN = [
+    "pnpm lint",
+    "pnpm format:check",
+    "pnpm typecheck",
+    "pnpm test",
+    "pnpm check:boundaries",
+    "bun run scripts/checks/prompt-conformance.ts",
+    "bun run scripts/checks/help-guide-coverage.ts",
+    "bun run scripts/checks/exports-parity.ts",
+  ].join(" && ");
+  const REPO_CONFIG_YAML = [
+    "commandPolicy:",
+    "  allow:",
+    "    - [bun, test]",
+    "    - [bun, run, scripts/checks]",
+    "    - [pnpm, lint]",
+    "    - [pnpm, format:check]",
+    "    - [pnpm, typecheck]",
+    "    - [pnpm, test]",
+    "    - [pnpm, check:boundaries]",
+    "surfaceMap:",
+    "  schemaVersion: delivery.surface-map.v1",
+    "  flags:",
+    "    contract:",
+    "      - packages/core/src/contracts/**",
+    "  protected:",
+    "    - packages/core/src/contracts/**",
+    "verify:",
+    "  suite-map:",
+    "    schemaVersion: delivery.verify.suite-map.v1",
+    "    jobs:",
+    "      - job: TS aggregate check",
+    "        suites:",
+    ...REPO_SUITES.map((suite) => `          - ${suite}`),
+    "    local:",
+    ...REPO_SUITES.map((suite) => `      - ${suite}`),
+    "",
+  ].join("\n");
+  const REPO_WORKFLOW_YAML = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
+  const PASS_OUTPUT = "2 pass\n0 fail\n\nRan 2 tests across 1 file.\n";
+  const FAIL_OUTPUT = "(fail) tests [1.0ms]\n\n1 fail\n0 pass\nRan 1 test across 1 file.\n";
+
+  type SpawnCall = {
+    readonly file: string;
+    readonly args: readonly string[];
+    readonly timeout: number;
+  };
+
+  const baseShaOf = (harness: VerifyGatesProductionHarness): string =>
+    git(harness.checkout, ["merge-base", "HEAD", "main-tools"]).trim();
+  const cloneKeyOf = (harness: VerifyGatesProductionHarness): string =>
+    basename(harness.stateLocation);
+  const recordPathOf = (harness: VerifyGatesProductionHarness): string =>
+    join(harness.stateLocation, SYSTEMIC_BASE_FAILURE_FILE_NAME);
+  const lockPathOf = (harness: VerifyGatesProductionHarness): string =>
+    join(harness.stateLocation, "systemic-base-failures.lock");
+  const slotDirectoryOf = (harness: VerifyGatesProductionHarness): string =>
+    join(harness.host.hostRoot, "gate-battery-slots");
+  const eventsPathOf = (harness: VerifyGatesProductionHarness): string =>
+    join(harness.checkout, CHANGES_REL, "events.jsonl");
+  const gateOutcomeCountOf = (harness: VerifyGatesProductionHarness): number => {
+    const file = eventsPathOf(harness);
+    if (!existsSync(file)) return 0;
+    return readFileSync(file, "utf8")
+      .split("\n")
+      .filter((line) => line.length > 0)
+      .flatMap((line) => {
+        try {
+          const parsed = JSON.parse(line) as unknown;
+          return typeof parsed === "object" && parsed !== null
+            ? [(parsed as Record<string, unknown>).kind]
+            : [];
+        } catch {
+          return [];
+        }
+      })
+      .filter((kind) => kind === "gate.outcome").length;
+  };
+
+  const entryOf = (input: {
+    readonly repository: string;
+    readonly integrationSha: string;
+    readonly checks?: readonly string[];
+    readonly classifiedAt?: string;
+    readonly fixRef?: string;
+  }): SystemicBaseFailureEntry => {
+    const classifiedAt = input.classifiedAt ?? BASE_OBSERVED_ISO;
+    return {
+      repository: input.repository,
+      integrationSha: input.integrationSha,
+      checks: [...(input.checks ?? ["tests"])],
+      evidence: {
+        kind: "integration-base-observation",
+        baseSha: input.integrationSha,
+        observedAt: classifiedAt,
+      },
+      ...(input.fixRef === undefined ? {} : { fixRef: input.fixRef }),
+      classifiedAt,
+      expiresAt: new Date(Date.parse(classifiedAt) + TTL_MS).toISOString(),
+    };
+  };
+
+  const seedRecord = (
+    harness: VerifyGatesProductionHarness,
+    entry: SystemicBaseFailureEntry | undefined,
+  ): void => {
+    if (entry === undefined) return;
+    const recorded = systemicBaseFailureStoreForRehearsal({
+      stateDirectory: harness.stateLocation,
+      entry,
+    });
+    expect(recorded.record?.ok).toBe(true);
+  };
+
+  const makeHarness = (input: {
+    readonly label: string;
+    readonly fail?: boolean;
+    readonly stdout?: string;
+    readonly stderr?: string;
+    readonly status?: number;
+    readonly spawnRunner?: HarnessSpawnRunner;
+    readonly configYaml?: string;
+    readonly packageJson?: string | Readonly<Record<string, unknown>>;
+    readonly ciWorkflowYaml?: string;
+    readonly systemicCandidateProbe?: (query: {
+      readonly repository: string;
+      readonly integrationSha: string;
+      readonly checks: readonly string[];
+    }) =>
+      | { readonly file: string; readonly args: readonly string[]; readonly cwd?: string }
+      | undefined;
+  }): { readonly harness: VerifyGatesProductionHarness; readonly calls: readonly SpawnCall[] } => {
+    const calls: SpawnCall[] = [];
+    const spawnRunner: HarnessSpawnRunner =
+      input.spawnRunner ??
+      (async (file, args, options) => {
+        calls.push({ file, args: [...args], timeout: options.timeout });
+        const fail = input.fail === true;
+        return {
+          stdout: input.stdout ?? (fail ? FAIL_OUTPUT : PASS_OUTPUT),
+          stderr: input.stderr ?? "",
+          status: input.status ?? (fail ? 1 : 0),
+          timedOut: false,
+        };
+      });
+    const harness = createVerifyGatesProductionHarness({
+      label: input.label,
+      packageJson: input.packageJson ?? { scripts: { check: "bun test" } },
+      configYaml: input.configYaml ?? CONFIG_YAML,
+      contractYaml: VG_PROD_DEFAULT_CONTRACT_YAML,
+      ...(input.ciWorkflowYaml === undefined ? {} : { ciWorkflowYaml: input.ciWorkflowYaml }),
+      spawnRunner,
+      clockIso: () => NOW_ISO,
+      ...(input.systemicCandidateProbe === undefined
+        ? {}
+        : { systemicCandidateProbe: input.systemicCandidateProbe }),
+    });
+    return { harness, calls };
+  };
+
+  type CheckReply =
+    | "failure"
+    | "success"
+    | "empty"
+    | "pending"
+    | "malformed"
+    | "many"
+    | "not-found";
+
+  const checkRunsBody = (
+    reply: CheckReply,
+    observedAt: string,
+    name = "tests",
+  ): { readonly status: number; readonly body: unknown } => {
+    if (reply === "empty") return { status: 200, body: { check_runs: [] } };
+    if (reply === "malformed") return { status: 200, body: {} };
+    if (reply === "not-found") return { status: 404, body: {} };
+    if (reply === "pending") {
+      return {
+        status: 200,
+        body: {
+          check_runs: [{ id: 7001, name, status: "in_progress", started_at: observedAt }],
+        },
+      };
+    }
+    if (reply === "many") {
+      return {
+        status: 200,
+        body: {
+          check_runs: Array.from({ length: 100 }, (_, index) => ({
+            id: 7100 + index,
+            name,
+            status: "completed",
+            conclusion: index === 0 ? "failure" : "success",
+            started_at: observedAt,
+            completed_at: observedAt,
+          })),
+        },
+      };
+    }
+    const conclusion = reply === "failure" ? "failure" : "success";
+    return {
+      status: 200,
+      body: {
+        check_runs: [
+          {
+            id: 7001,
+            name,
+            status: "completed",
+            conclusion,
+            started_at: observedAt,
+            completed_at: observedAt,
+          },
+        ],
+      },
+    };
+  };
+
+  const setReplies = (
+    harness: VerifyGatesProductionHarness,
+    options: {
+      readonly base?: CheckReply;
+      readonly head?: CheckReply;
+      readonly baseName?: string;
+      readonly headName?: string;
+    },
+  ): { readonly baseSha: string; readonly headSha: string } => {
+    const baseSha = baseShaOf(harness);
+    const headSha = harness.headSha;
+    harness.setReply((url: string) => {
+      if (url.includes(`/commits/${baseSha}/check-runs`)) {
+        return checkRunsBody(
+          options.base ?? "success",
+          BASE_OBSERVED_ISO,
+          options.baseName ?? "tests",
+        );
+      }
+      if (url.includes(`/commits/${headSha}/check-runs`)) {
+        return checkRunsBody(
+          options.head ?? "success",
+          CANDIDATE_OBSERVED_ISO,
+          options.headName ?? "tests",
+        );
+      }
+      return harness.defaultReply(url) as { readonly status: number; readonly body: unknown };
+    });
+    return { baseSha, headSha };
+  };
+
+  type NamedCheckJob = {
+    readonly name: string;
+    readonly state: "failure" | "success" | "pending";
+  };
+  const namedCheckRunsBody = (
+    jobs: readonly NamedCheckJob[],
+    observedAt: string,
+  ): { readonly status: number; readonly body: unknown } => ({
+    status: 200,
+    body: {
+      check_runs: jobs.map((job, index) =>
+        job.state === "pending"
+          ? {
+              id: 7200 + index,
+              name: job.name,
+              status: "in_progress",
+              started_at: observedAt,
+            }
+          : {
+              id: 7200 + index,
+              name: job.name,
+              status: "completed",
+              conclusion: job.state,
+              started_at: observedAt,
+              completed_at: observedAt,
+            },
+      ),
+    },
+  });
+  const setNamedReplies = (
+    harness: VerifyGatesProductionHarness,
+    options: {
+      readonly base: readonly NamedCheckJob[];
+      readonly head: readonly NamedCheckJob[];
+    },
+  ): { readonly baseSha: string; readonly headSha: string } => {
+    const baseSha = baseShaOf(harness);
+    const headSha = harness.headSha;
+    harness.setReply((url: string) => {
+      if (url.includes(`/commits/${baseSha}/check-runs`)) {
+        return namedCheckRunsBody(options.base, BASE_OBSERVED_ISO);
+      }
+      if (url.includes(`/commits/${headSha}/check-runs`)) {
+        return namedCheckRunsBody(options.head, CANDIDATE_OBSERVED_ISO);
+      }
+      return harness.defaultReply(url) as { readonly status: number; readonly body: unknown };
+    });
+    return { baseSha, headSha };
+  };
+
+  const systemicDetailOf = (run: {
+    readonly envelope?: Record<string, unknown>;
+  }): Record<string, unknown> | undefined => {
+    const detail = run.envelope?.detail as
+      | { readonly report?: { readonly systemicBaseFailure?: Record<string, unknown> } }
+      | undefined;
+    return detail?.report?.systemicBaseFailure;
+  };
+  const errorOf = (run: {
+    readonly envelope?: Record<string, unknown>;
+  }): Record<string, unknown> => {
+    const error = run.envelope?.error;
+    return typeof error === "object" && error !== null ? (error as Record<string, unknown>) : {};
+  };
+
+  test("PROOF-05 production derives cloneKey and exact merge-base SHA and refuses pre-slot on candidate check-run evidence", async () => {
+    const { harness, calls } = makeHarness({ label: "gh667-ph03-refusal" });
+    try {
+      const baseSha = baseShaOf(harness);
+      seedRecord(
+        harness,
+        entryOf({
+          repository: cloneKeyOf(harness),
+          integrationSha: baseSha,
+          checks: ["tests"],
+          fixRef: "GH-651",
+        }),
+      );
+      setReplies(harness, { base: "success", head: "failure" });
+      const run = await harness.run(["--json", "verify", "gates", PROD_REF, "--quality-gates"]);
+      expect(run.exitCode, run.stderr).toBe(1);
+      expect(errorOf(run).code).toBe("verify.gates.failed");
+      expect(run.envelope?.data).toBeUndefined();
+      const detail = systemicDetailOf(run);
+      expect(detail).toBeDefined();
+      expect(detail?.integrationSha).toBe(baseSha);
+      expect(detail?.checks).toEqual(["tests"]);
+      expect(detail?.fixRef).toBe("GH-651");
+      expect(detail?.confirmationSource).toBe("same-candidate-evidence");
+      expect(calls).toEqual([]);
+      expect(existsSync(slotDirectoryOf(harness))).toBe(false);
+      expect(gateOutcomeCountOf(harness)).toBe(0);
+      expect(
+        harness.transportCalls.some((url) =>
+          url.includes(`/commits/${harness.headSha}/check-runs`),
+        ),
+      ).toBe(true);
+      expect(harness.credentialReads()).toBeGreaterThan(0);
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
+
+  test("PROOF-05 positive base check-run evidence at the exact integration SHA records one entry; incomplete, green, wrong or non-matching evidence records nothing", async () => {
+    const positive = makeHarness({ label: "gh667-ph03-base-positive", fail: true });
+    try {
+      setReplies(positive.harness, { base: "failure", head: "failure" });
+      const run = await positive.harness.run([
+        "--json",
+        "verify",
+        "gates",
+        PROD_REF,
+        "--quality-gates",
+      ]);
+      expect(run.exitCode, run.stderr).toBe(1);
+      expect(errorOf(run).code).toBe("verify.gates.failed");
+      expect(systemicDetailOf(run)).toBeUndefined();
+      expect(positive.calls).toHaveLength(1);
+      expect(positive.calls[0]?.args).toEqual(["run", "check"]);
+      const baseSha = baseShaOf(positive.harness);
+      const recordPath = recordPathOf(positive.harness);
+      expect(existsSync(recordPath)).toBe(true);
+      expect(statSync(recordPath).mode & 0o777).toBe(0o600);
+      const record = JSON.parse(readFileSync(recordPath, "utf8")) as {
+        readonly schemaId?: string;
+        readonly entries?: readonly Record<string, unknown>[];
+      };
+      expect(record.schemaId).toBe(SYSTEMIC_BASE_FAILURE_SCHEMA_ID);
+      expect(record.entries).toHaveLength(1);
+      const entry = record.entries?.[0] ?? {};
+      expect(entry.repository).toBe(cloneKeyOf(positive.harness));
+      expect(entry.integrationSha).toBe(baseSha);
+      expect(entry.checks).toEqual(["tests"]);
+      expect(entry.evidence).toMatchObject({
+        kind: "integration-base-observation",
+        baseSha,
+      });
+      const classifiedMs = Date.parse(String(entry.classifiedAt));
+      expect(Date.parse(String(entry.expiresAt)) - classifiedMs).toBe(TTL_MS);
+    } finally {
+      positive.harness.dispose();
+    }
+
+    const negativeModes: readonly CheckReply[] = [
+      "success",
+      "empty",
+      "pending",
+      "malformed",
+      "not-found",
+    ];
+    for (const mode of negativeModes) {
+      const negative = makeHarness({ label: `gh667-ph03-base-${mode}`, fail: true });
+      try {
+        setReplies(negative.harness, { base: mode, head: "failure" });
+        const run = await negative.harness.run([
+          "--json",
+          "verify",
+          "gates",
+          PROD_REF,
+          "--quality-gates",
+        ]);
+        expect(run.exitCode, mode).toBe(1);
+        expect(errorOf(run).code, mode).toBe("verify.gates.failed");
+        expect(systemicDetailOf(run), mode).toBeUndefined();
+        expect(negative.calls, mode).toHaveLength(1);
+        expect(existsSync(recordPathOf(negative.harness)), mode).toBe(false);
+      } finally {
+        negative.harness.dispose();
+      }
+    }
+  }, 120_000);
+
+  test("PROOF-05 a non-matching lookup performs zero provider transport, zero credential reads and zero confirmation spawns", async () => {
+    const cases = ["absent", "other-repository"] as const;
+    for (const mode of cases) {
+      const { harness, calls } = makeHarness({ label: `gh667-ph03-nonmatch-${mode}` });
+      try {
+        const baseSha = baseShaOf(harness);
+        if (mode === "other-repository") {
+          seedRecord(
+            harness,
+            entryOf({
+              repository: "another-repository-clone-key",
+              integrationSha: baseSha,
+              checks: ["tests"],
+              fixRef: "GH-651",
+            }),
+          );
+        }
+        setReplies(harness, { base: "failure", head: "failure" });
+        const run = await harness.run(["--json", "verify", "gates", PROD_REF, "--quality-gates"]);
+        expect(run.exitCode, `${mode}: ${run.stderr}`).toBe(0);
+        expect(systemicDetailOf(run), mode).toBeUndefined();
+        expect(calls, mode).toHaveLength(1);
+        expect(calls[0]?.file, mode).toBe("bun");
+        expect(calls[0]?.args, mode).toEqual(["run", "check"]);
+        expect(harness.transportCalls, mode).toEqual([]);
+        expect(harness.credentialReads(), mode).toBe(0);
+        expect(gateOutcomeCountOf(harness), mode).toBe(1);
+      } finally {
+        harness.dispose();
+      }
+    }
+  }, 60_000);
+
+  test("PROOF-05 a bounded candidate probe confirms within 30_000 ms and a timed-out, truncated or ambiguous confirmation runs full verification", async () => {
+    const probeCalls: SpawnCall[] = [];
+    const aggregateCalls: SpawnCall[] = [];
+    const probeHarness = makeHarness({
+      label: "gh667-ph03-probe-confirm",
+      systemicCandidateProbe: () => ({ file: "sys-probe", args: ["probe", "tests"] }),
+      spawnRunner: async (file, args, options) => {
+        const call = { file, args: [...args], timeout: options.timeout };
+        if (file === "sys-probe") {
+          probeCalls.push(call);
+          return { stdout: "", stderr: "", status: 1, timedOut: false };
+        }
+        aggregateCalls.push(call);
+        return { stdout: PASS_OUTPUT, stderr: "", status: 0, timedOut: false };
+      },
+    });
+    try {
+      const baseSha = baseShaOf(probeHarness.harness);
+      seedRecord(
+        probeHarness.harness,
+        entryOf({ repository: cloneKeyOf(probeHarness.harness), integrationSha: baseSha }),
+      );
+      setReplies(probeHarness.harness, { head: "empty" });
+      const run = await probeHarness.harness.run([
+        "--json",
+        "verify",
+        "gates",
+        PROD_REF,
+        "--quality-gates",
+      ]);
+      expect(run.exitCode, run.stderr).toBe(1);
+      expect(errorOf(run).code).toBe("verify.gates.failed");
+      const detail = systemicDetailOf(run);
+      expect(detail?.confirmationSource).toBe("candidate-check");
+      expect(detail?.integrationSha).toBe(baseSha);
+      expect(probeCalls).toHaveLength(1);
+      expect(probeCalls[0]?.file).toBe("sys-probe");
+      expect(probeCalls[0]?.timeout).toBe(SYSTEMIC_BASE_FAILURE_CONFIRM_TIMEOUT_MS);
+      expect(aggregateCalls).toEqual([]);
+    } finally {
+      probeHarness.harness.dispose();
+    }
+
+    const timeoutProbes: SpawnCall[] = [];
+    const timeoutHarness = makeHarness({
+      label: "gh667-ph03-probe-timeout",
+      systemicCandidateProbe: () => ({ file: "sys-probe", args: ["probe"] }),
+      spawnRunner: async (file, args, options) => {
+        if (file === "sys-probe") {
+          timeoutProbes.push({ file, args: [...args], timeout: options.timeout });
+          return { stdout: "", stderr: "", status: 1, timedOut: true };
+        }
+        return { stdout: PASS_OUTPUT, stderr: "", status: 0, timedOut: false };
+      },
+    });
+    try {
+      const baseSha = baseShaOf(timeoutHarness.harness);
+      seedRecord(
+        timeoutHarness.harness,
+        entryOf({ repository: cloneKeyOf(timeoutHarness.harness), integrationSha: baseSha }),
+      );
+      setReplies(timeoutHarness.harness, { head: "empty" });
+      const run = await timeoutHarness.harness.run([
+        "--json",
+        "verify",
+        "gates",
+        PROD_REF,
+        "--quality-gates",
+      ]);
+      expect(run.exitCode, run.stderr).toBe(0);
+      expect(systemicDetailOf(run)).toBeUndefined();
+      expect(timeoutProbes).toHaveLength(1);
+      expect(timeoutProbes[0]?.timeout).toBe(SYSTEMIC_BASE_FAILURE_CONFIRM_TIMEOUT_MS);
+      expect(gateOutcomeCountOf(timeoutHarness.harness)).toBe(1);
+    } finally {
+      timeoutHarness.harness.dispose();
+    }
+
+    for (const head of ["many", "pending"] as const) {
+      const { harness, calls } = makeHarness({ label: `gh667-ph03-confirm-${head}` });
+      try {
+        const baseSha = baseShaOf(harness);
+        seedRecord(harness, entryOf({ repository: cloneKeyOf(harness), integrationSha: baseSha }));
+        setReplies(harness, { head });
+        const run = await harness.run(["--json", "verify", "gates", PROD_REF, "--quality-gates"]);
+        expect(run.exitCode, `${head}: ${run.stderr}`).toBe(0);
+        expect(systemicDetailOf(run), head).toBeUndefined();
+        expect(calls, head).toHaveLength(1);
+        expect(calls[0]?.args, head).toEqual(["run", "check"]);
+        expect(gateOutcomeCountOf(harness), head).toBe(1);
+      } finally {
+        harness.dispose();
+      }
+    }
+  }, 120_000);
+
+  test("PROOF-14 absent, unreadable, oversized, wrong-schema, wrong-mode or write-refused storage falls back to full verification without approval", async () => {
+    const modes = [
+      "absent",
+      "corrupt",
+      "wrong-schema",
+      "oversized",
+      "unreadable",
+      "wrong-mode",
+    ] as const;
+    for (const mode of modes) {
+      const { harness, calls } = makeHarness({ label: `gh667-ph03-storage-${mode}` });
+      try {
+        setReplies(harness, { base: "failure", head: "failure" });
+        mkdirSync(harness.stateLocation, { recursive: true, mode: 0o700 });
+        const recordPath = recordPathOf(harness);
+        if (mode === "corrupt") {
+          writeFileSync(recordPath, "{not valid json", { encoding: "utf8", mode: 0o600 });
+          chmodSync(recordPath, 0o600);
+        } else if (mode === "wrong-schema") {
+          writeFileSync(
+            recordPath,
+            JSON.stringify({ schemaId: "delivery.other.v1", entries: [] }),
+            { encoding: "utf8", mode: 0o600 },
+          );
+          chmodSync(recordPath, 0o600);
+        } else if (mode === "oversized") {
+          writeFileSync(recordPath, "x".repeat(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES + 1), {
+            encoding: "utf8",
+            mode: 0o600,
+          });
+          chmodSync(recordPath, 0o600);
+        } else if (mode === "unreadable") {
+          mkdirSync(recordPath, { recursive: true, mode: 0o700 });
+        } else if (mode === "wrong-mode") {
+          seedRecord(
+            harness,
+            entryOf({
+              repository: cloneKeyOf(harness),
+              integrationSha: baseShaOf(harness),
+              checks: ["tests"],
+              fixRef: "GH-651",
+            }),
+          );
+          chmodSync(recordPath, 0o644);
+        }
+        const run = await harness.run(["--json", "verify", "gates", PROD_REF, "--quality-gates"]);
+        expect(run.exitCode, `${mode}: ${run.stderr}`).toBe(0);
+        expect(systemicDetailOf(run), mode).toBeUndefined();
+        expect(calls, mode).toHaveLength(1);
+        expect(calls[0]?.args, mode).toEqual(["run", "check"]);
+        expect(harness.transportCalls, mode).toEqual([]);
+        expect(harness.credentialReads(), mode).toBe(0);
+        expect(gateOutcomeCountOf(harness), mode).toBe(1);
+      } finally {
+        harness.dispose();
+      }
+    }
+
+    const writer = makeHarness({ label: "gh667-ph03-writer-refusal", fail: true });
+    try {
+      const baseSha = baseShaOf(writer.harness);
+      seedRecord(
+        writer.harness,
+        entryOf({
+          repository: cloneKeyOf(writer.harness),
+          integrationSha: baseSha,
+          checks: ["tests"],
+          fixRef: "GH-651",
+        }),
+      );
+      const originalText = readFileSync(recordPathOf(writer.harness), "utf8");
+      setReplies(writer.harness, { base: "failure", head: "success" });
+      mkdirSync(lockPathOf(writer.harness), { recursive: true, mode: 0o700 });
+      const run = await writer.harness.run([
+        "--json",
+        "verify",
+        "gates",
+        PROD_REF,
+        "--quality-gates",
+      ]);
+      expect(run.exitCode, run.stderr).toBe(1);
+      expect(errorOf(run).code).toBe("verify.gates.failed");
+      expect(systemicDetailOf(run)).toBeUndefined();
+      expect(writer.calls).toHaveLength(1);
+      expect(readFileSync(recordPathOf(writer.harness), "utf8")).toBe(originalText);
+      expect(statSync(recordPathOf(writer.harness)).mode & 0o777).toBe(0o600);
+      expect(gateOutcomeCountOf(writer.harness)).toBe(1);
+    } finally {
+      writer.harness.dispose();
+    }
+  }, 120_000);
+
+  const createMultiSuiteHarness = (input: {
+    readonly label: string;
+    readonly failStep?: "test" | "lint";
+  }): {
+    readonly harness: VerifyGatesProductionHarness;
+    readonly spawnCalls: readonly SpawnCall[];
+  } => {
+    const spawnCalls: SpawnCall[] = [];
+    const spawnRunner: HarnessSpawnRunner = async (file, args, options) => {
+      spawnCalls.push({ file, args: [...args], timeout: options.timeout });
+      const stepName = args[0] ?? "";
+      const fail = input.failStep !== undefined && stepName === input.failStep;
+      return {
+        stdout: fail ? FAIL_OUTPUT : PASS_OUTPUT,
+        stderr: "",
+        status: fail ? 1 : 0,
+        timedOut: false,
+      };
+    };
+    const { harness } = makeHarness({
+      label: input.label,
+      packageJson: { scripts: { check: "pnpm test && pnpm lint" } },
+      configYaml: MULTI_SUITE_CONFIG_YAML,
+      ciWorkflowYaml: MULTI_SUITE_WORKFLOW_YAML,
+      spawnRunner,
+    });
+    return { harness, spawnCalls };
+  };
+
+  test("RFIND-09 a multi-suite battery with a real CI job name records the failing local suite from positive base evidence", async () => {
+    const { harness, spawnCalls } = createMultiSuiteHarness({
+      label: "gh667-rfind09-multi-record",
+      failStep: "test",
+    });
+    try {
+      setReplies(harness, {
+        base: "failure",
+        head: "success",
+        baseName: "TS tests",
+        headName: "TS tests",
+      });
+      const run = await harness.run(["--json", "verify", "gates", PROD_REF, "--quality-gates"]);
+      expect(run.exitCode, run.stderr).toBe(1);
+      expect(errorOf(run).code).toBe("verify.gates.failed");
+      expect(systemicDetailOf(run)).toBeUndefined();
+      expect(spawnCalls.map((call) => `${call.file} ${call.args.join(" ")}`)).toEqual([
+        "pnpm test",
+      ]);
+      const recordPath = recordPathOf(harness);
+      expect(existsSync(recordPath)).toBe(true);
+      expect(statSync(recordPath).mode & 0o777).toBe(0o600);
+      const record = JSON.parse(readFileSync(recordPath, "utf8")) as {
+        readonly entries?: readonly Record<string, unknown>[];
+      };
+      expect(record.entries).toHaveLength(1);
+      const entry = record.entries?.[0] ?? {};
+      expect(entry.repository).toBe(cloneKeyOf(harness));
+      expect(entry.integrationSha).toBe(baseShaOf(harness));
+      expect(entry.checks).toEqual(["tests"]);
+      expect(entry.evidence).toMatchObject({
+        kind: "integration-base-observation",
+        baseSha: baseShaOf(harness),
+      });
+      expect(gateOutcomeCountOf(harness)).toBe(1);
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
+
+  test("RFIND-09 a confirmed pre-slot refusal maps a real CI job name to the canonical stored check identity", async () => {
+    const { harness, spawnCalls } = createMultiSuiteHarness({
+      label: "gh667-rfind09-multi-refusal",
+    });
+    try {
+      seedRecord(
+        harness,
+        entryOf({
+          repository: cloneKeyOf(harness),
+          integrationSha: baseShaOf(harness),
+          checks: ["tests"],
+          fixRef: "GH-651",
+        }),
+      );
+      setReplies(harness, {
+        base: "success",
+        head: "failure",
+        baseName: "TS tests",
+        headName: "TS tests",
+      });
+      const run = await harness.run(["--json", "verify", "gates", PROD_REF, "--quality-gates"]);
+      expect(run.exitCode, run.stderr).toBe(1);
+      expect(errorOf(run).code).toBe("verify.gates.failed");
+      expect(run.envelope?.data).toBeUndefined();
+      const detail = systemicDetailOf(run);
+      expect(detail?.integrationSha).toBe(baseShaOf(harness));
+      expect(detail?.checks).toEqual(["tests"]);
+      expect(detail?.fixRef).toBe("GH-651");
+      expect(detail?.confirmationSource).toBe("same-candidate-evidence");
+      expect(spawnCalls).toEqual([]);
+      expect(existsSync(slotDirectoryOf(harness))).toBe(false);
+      expect(gateOutcomeCountOf(harness)).toBe(0);
+      expect(
+        harness.transportCalls.some((url) =>
+          url.includes(`/commits/${harness.headSha}/check-runs`),
+        ),
+      ).toBe(true);
+      expect(harness.credentialReads()).toBeGreaterThan(0);
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
+
+  test("RFIND-09 fix-lane, changed-base and stale-record negatives run normal full verification with the multi-suite battery", async () => {
+    const fixLane = createMultiSuiteHarness({ label: "gh667-rfind09-fix-lane" });
+    try {
+      seedRecord(
+        fixLane.harness,
+        entryOf({
+          repository: cloneKeyOf(fixLane.harness),
+          integrationSha: baseShaOf(fixLane.harness),
+          checks: ["tests"],
+          fixRef: PROD_REF,
+        }),
+      );
+      setReplies(fixLane.harness, {
+        base: "failure",
+        head: "success",
+        baseName: "TS tests",
+        headName: "TS tests",
+      });
+      const run = await fixLane.harness.run([
+        "--json",
+        "verify",
+        "gates",
+        PROD_REF,
+        "--quality-gates",
+      ]);
+      expect(run.exitCode, run.stderr).toBe(0);
+      expect(systemicDetailOf(run)).toBeUndefined();
+      expect(fixLane.spawnCalls.map((call) => `${call.file} ${call.args.join(" ")}`)).toEqual([
+        "pnpm test",
+        "pnpm lint",
+      ]);
+      expect(gateOutcomeCountOf(fixLane.harness)).toBe(1);
+      expect(
+        fixLane.harness.transportCalls.some((url) =>
+          url.includes(`/commits/${fixLane.harness.headSha}/check-runs`),
+        ),
+      ).toBe(true);
+    } finally {
+      fixLane.harness.dispose();
+    }
+
+    const negatives = [
+      {
+        label: "changed-base",
+        entry: (harness: VerifyGatesProductionHarness): SystemicBaseFailureEntry =>
+          entryOf({
+            repository: cloneKeyOf(harness),
+            integrationSha: "9".repeat(40),
+            checks: ["tests"],
+            fixRef: "GH-651",
+          }),
+      },
+      {
+        label: "stale-record",
+        entry: (harness: VerifyGatesProductionHarness): SystemicBaseFailureEntry =>
+          entryOf({
+            repository: cloneKeyOf(harness),
+            integrationSha: baseShaOf(harness),
+            checks: ["tests"],
+            classifiedAt: "2026-12-24T08:00:00.000Z",
+            fixRef: "GH-651",
+          }),
+      },
+    ] as const;
+    for (const negative of negatives) {
+      const { harness, spawnCalls } = createMultiSuiteHarness({
+        label: `gh667-rfind09-${negative.label}`,
+      });
+      try {
+        seedRecord(harness, negative.entry(harness));
+        setReplies(harness, {
+          base: "failure",
+          head: "failure",
+          baseName: "TS tests",
+          headName: "TS tests",
+        });
+        const run = await harness.run(["--json", "verify", "gates", PROD_REF, "--quality-gates"]);
+        expect(run.exitCode, `${negative.label}: ${run.stderr}`).toBe(0);
+        expect(systemicDetailOf(run), negative.label).toBeUndefined();
+        expect(
+          spawnCalls.map((call) => `${call.file} ${call.args.join(" ")}`),
+          negative.label,
+        ).toEqual(["pnpm test", "pnpm lint"]);
+        expect(harness.transportCalls, negative.label).toEqual([]);
+        expect(harness.credentialReads(), negative.label).toBe(0);
+        expect(gateOutcomeCountOf(harness), negative.label).toBe(1);
+      } finally {
+        harness.dispose();
+      }
+    }
+  }, 120_000);
+
+  const createRepoShapedHarness = (input: {
+    readonly label: string;
+    readonly failCommand?: string;
+  }): {
+    readonly harness: VerifyGatesProductionHarness;
+    readonly spawnCalls: readonly SpawnCall[];
+  } => {
+    const spawnCalls: SpawnCall[] = [];
+    const spawnRunner: HarnessSpawnRunner = async (file, args, options) => {
+      spawnCalls.push({ file, args: [...args], timeout: options.timeout });
+      const command = `${file} ${args.join(" ")}`.trim();
+      const fail = input.failCommand !== undefined && command === input.failCommand;
+      return {
+        stdout: fail ? FAIL_OUTPUT : PASS_OUTPUT,
+        stderr: "",
+        status: fail ? 1 : 0,
+        timedOut: false,
+      };
+    };
+    const { harness } = makeHarness({
+      label: input.label,
+      packageJson: { scripts: { check: REPO_CHAIN } },
+      configYaml: REPO_CONFIG_YAML,
+      ciWorkflowYaml: REPO_WORKFLOW_YAML,
+      spawnRunner,
+    });
+    return { harness, spawnCalls };
+  };
+  const repoCommandsOf = (calls: readonly SpawnCall[]): readonly string[] =>
+    calls.map((call) => `${call.file} ${call.args.join(" ")}`.trim());
+  const UNRELATED_NON_BATTERY_JOBS = [
+    "TS wall-clock latency budgets",
+    "Doc distribution drift guard",
+  ] as const;
+
+  test("RFIND-21 repository-shaped positive base evidence still records the mapped failing suite", async () => {
+    const { harness, spawnCalls } = createRepoShapedHarness({
+      label: "gh667-rfind21-repo-record",
+      failCommand: "pnpm test",
+    });
+    try {
+      setNamedReplies(harness, {
+        base: [
+          { name: "TS tests", state: "failure" },
+          { name: "TS aggregate check", state: "failure" },
+        ],
+        head: [
+          { name: "TS tests", state: "success" },
+          { name: "TS aggregate check", state: "success" },
+        ],
+      });
+      const run = await harness.run(["--json", "verify", "gates", PROD_REF, "--quality-gates"]);
+      expect(run.exitCode, run.stderr).toBe(1);
+      expect(errorOf(run).code).toBe("verify.gates.failed");
+      expect(systemicDetailOf(run)).toBeUndefined();
+      expect(repoCommandsOf(spawnCalls)).toEqual([
+        "pnpm lint",
+        "pnpm format:check",
+        "pnpm typecheck",
+        "pnpm test",
+      ]);
+      const recordPath = recordPathOf(harness);
+      expect(existsSync(recordPath)).toBe(true);
+      expect(statSync(recordPath).mode & 0o777).toBe(0o600);
+      const record = JSON.parse(readFileSync(recordPath, "utf8")) as {
+        readonly entries?: readonly Record<string, unknown>[];
+      };
+      expect(record.entries).toHaveLength(1);
+      expect(record.entries?.[0]?.checks).toEqual(["tests"]);
+      expect(record.entries?.[0]?.repository).toBe(cloneKeyOf(harness));
+      expect(record.entries?.[0]?.integrationSha).toBe(baseShaOf(harness));
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
+
+  test("RFIND-21 recording ignores unrelated non-battery jobs whose run commands mention test scripts", async () => {
+    for (const unrelated of UNRELATED_NON_BATTERY_JOBS) {
+      const { harness, spawnCalls } = createRepoShapedHarness({
+        label: `gh667-rfind21-ignore-record-${unrelated.replace(/[^a-z0-9]+/giu, "-")}`,
+        failCommand: "pnpm test",
+      });
+      try {
+        setNamedReplies(harness, {
+          base: [
+            { name: "TS tests", state: "success" },
+            { name: "TS aggregate check", state: "success" },
+            { name: unrelated, state: "failure" },
+          ],
+          head: [
+            { name: "TS tests", state: "success" },
+            { name: "TS aggregate check", state: "success" },
+          ],
+        });
+        const run = await harness.run(["--json", "verify", "gates", PROD_REF, "--quality-gates"]);
+        expect(run.exitCode, `${unrelated}: ${run.stderr}`).toBe(1);
+        expect(errorOf(run).code, unrelated).toBe("verify.gates.failed");
+        expect(systemicDetailOf(run), unrelated).toBeUndefined();
+        expect(repoCommandsOf(spawnCalls), unrelated).toEqual([
+          "pnpm lint",
+          "pnpm format:check",
+          "pnpm typecheck",
+          "pnpm test",
+        ]);
+        expect(existsSync(recordPathOf(harness)), unrelated).toBe(false);
+      } finally {
+        harness.dispose();
+      }
+    }
+  }, 120_000);
+
+  test("RFIND-21 refusal ignores unrelated non-battery jobs red while TS tests and the aggregate are green", async () => {
+    for (const unrelated of UNRELATED_NON_BATTERY_JOBS) {
+      const { harness, spawnCalls } = createRepoShapedHarness({
+        label: `gh667-rfind21-ignore-refusal-${unrelated.replace(/[^a-z0-9]+/giu, "-")}`,
+      });
+      try {
+        seedRecord(
+          harness,
+          entryOf({
+            repository: cloneKeyOf(harness),
+            integrationSha: baseShaOf(harness),
+            checks: ["tests"],
+            fixRef: "GH-651",
+          }),
+        );
+        setNamedReplies(harness, {
+          base: [
+            { name: "TS tests", state: "failure" },
+            { name: "TS aggregate check", state: "failure" },
+          ],
+          head: [
+            { name: "TS tests", state: "success" },
+            { name: "TS aggregate check", state: "success" },
+            { name: unrelated, state: "failure" },
+          ],
+        });
+        const run = await harness.run(["--json", "verify", "gates", PROD_REF, "--quality-gates"]);
+        expect(run.exitCode, `${unrelated}: ${run.stderr}`).toBe(0);
+        expect(systemicDetailOf(run), unrelated).toBeUndefined();
+        expect(repoCommandsOf(spawnCalls), unrelated).toHaveLength(REPO_SUITES.length);
+        expect(gateOutcomeCountOf(harness), unrelated).toBe(1);
+        expect(
+          harness.transportCalls.some((url) =>
+            url.includes(`/commits/${harness.headSha}/check-runs`),
+          ),
+          unrelated,
+        ).toBe(true);
+      } finally {
+        harness.dispose();
+      }
+    }
+  }, 120_000);
+
+  test("RFIND-21 different-cause and pending candidate evidence still run normal verification", async () => {
+    const cases: readonly {
+      readonly label: string;
+      readonly head: readonly NamedCheckJob[];
+    }[] = [
+      {
+        label: "different-cause",
+        head: [
+          { name: "TS tests", state: "success" },
+          { name: "TS aggregate check", state: "success" },
+          { name: "TS lint", state: "failure" },
+        ],
+      },
+      {
+        label: "pending-evidence",
+        head: [
+          { name: "TS tests", state: "pending" },
+          { name: "TS aggregate check", state: "success" },
+        ],
+      },
+    ];
+    for (const item of cases) {
+      const { harness, spawnCalls } = createRepoShapedHarness({
+        label: `gh667-rfind21-${item.label}`,
+      });
+      try {
+        seedRecord(
+          harness,
+          entryOf({
+            repository: cloneKeyOf(harness),
+            integrationSha: baseShaOf(harness),
+            checks: ["tests"],
+            fixRef: "GH-651",
+          }),
+        );
+        setNamedReplies(harness, {
+          base: [
+            { name: "TS tests", state: "failure" },
+            { name: "TS aggregate check", state: "failure" },
+          ],
+          head: item.head,
+        });
+        const run = await harness.run(["--json", "verify", "gates", PROD_REF, "--quality-gates"]);
+        expect(run.exitCode, `${item.label}: ${run.stderr}`).toBe(0);
+        expect(systemicDetailOf(run), item.label).toBeUndefined();
+        expect(repoCommandsOf(spawnCalls), item.label).toHaveLength(REPO_SUITES.length);
+        expect(gateOutcomeCountOf(harness), item.label).toBe(1);
+      } finally {
+        harness.dispose();
+      }
     }
   }, 120_000);
 });

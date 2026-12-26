@@ -13,11 +13,14 @@ import type {
   VerifyGatesAggregateRun,
   VerifyGatesBoundRead,
 } from "../../packages/cli/src/commands/verify-gates";
-import type {
-  CapsuleProducerPort,
-  CapsuleProducerRequest,
-  VerifyGatesAdmissionFacts,
-  VerifyGatesQualityObligationEvidence,
+import {
+  SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+  type CapsuleProducerPort,
+  type CapsuleProducerRequest,
+  type SystemicBaseClassificationPort,
+  type SystemicBaseFailureEntry,
+  type VerifyGatesAdmissionFacts,
+  type VerifyGatesQualityObligationEvidence,
 } from "../../packages/core/src/contracts/index";
 import {
   evaluateVerifyGates,
@@ -1207,7 +1210,7 @@ describe("GH-657 admission refusal JSON and human output", () => {
     const hostRoot = "/home/synthetic-gh657-output-host";
     const checkoutRoot = `${hostRoot}/checkout`;
     const homeDirectory = "/home/synthetic-gh657-output-home";
-    const canary = "GH657-OUTPUT-SECRET-CANARY-5b7d";
+    const canary = "GH657-OUTPUT-CANARY-CANARY-5b7d";
     const rawMessage = `vault read failed at ${checkoutRoot}/doc/changes/events.jsonl under ${homeDirectory} with ${canary}`;
     const redact = (text: string): string => {
       let out = text.split(canary).join("[redacted]");
@@ -1387,6 +1390,367 @@ describe("GH-657 admission refusal JSON and human output", () => {
     expect(plainHarness.counts.recordRun).toBe(0);
     expect(plainHarness.counts.recordDiagnostics).toBe(0);
     expect(plainHarness.requests).toEqual([]);
+  }, 30_000);
+});
+
+describe("GH-667 systemic base-failure refusal output and privacy", () => {
+  const NOW_MS = Date.parse("2026-12-26T10:00:00.000Z");
+  const SHA = "a".repeat(40);
+  const REPO = "repo-clone-key";
+  const CANDIDATE_ISO = "2026-12-26T09:59:00.000Z";
+  const CANARY = "GH667-OUTPUT-CANARY-1a2b3c";
+  const RAW_LOG = "GH667-OUTPUT-RAWLOG-9z8y";
+  const FILE_CANARY = "GH667-OUTPUT-FILE-3c4d";
+  const HOST_ROOT = "/home/synthetic-gh667-output-host";
+  const CHECKOUT_ROOT = `${HOST_ROOT}/checkout`;
+  const HOME_DIR = "/home/synthetic-gh667-output-home";
+  const hasAbsoluteHostPath = (text: string): boolean =>
+    /(?:^|[\s'"(`])\/[A-Za-z0-9._-]+\/[^\s'"]*/u.test(text);
+
+  const redact = (text: string): string => {
+    let out = text.split(CANARY).join("[redacted]");
+    out = out.split(CHECKOUT_ROOT).join("<repo>");
+    out = out.split(HOST_ROOT).join("<state>");
+    out = out.split(HOME_DIR).join("~");
+    return out;
+  };
+
+  const facts = (): VerifyGatesAdmissionFacts => ({
+    head: { status: "resolved", headSha: SHA, treeDigest: "1".repeat(40) },
+    paths: { status: "read", blocking: [], warnings: [] },
+    evidence: {
+      status: "read",
+      obligations: [
+        {
+          proofId: "PROOF-01",
+          criterion: "AC-01",
+          requiredForMerge: true,
+          status: "PASS",
+          fresh: true,
+          staleReasons: [],
+          evidence: "ev-0123456789abcdef",
+          evidenceAvailable: true,
+        },
+      ],
+    },
+  });
+
+  const entry = (
+    checks: readonly string[],
+    overrides: Partial<SystemicBaseFailureEntry> = {},
+  ): SystemicBaseFailureEntry => ({
+    repository: REPO,
+    integrationSha: SHA,
+    checks: [...checks],
+    evidence: {
+      kind: "integration-base-observation",
+      baseSha: SHA,
+      observedAt: "2026-12-26T08:00:00.000Z",
+    },
+    ...(overrides.fixRef === undefined ? {} : { fixRef: overrides.fixRef }),
+    classifiedAt: "2026-12-26T08:00:00.000Z",
+    expiresAt: "2026-12-27T08:00:00.000Z",
+    ...overrides,
+  });
+
+  const outputRuntime = (input: {
+    readonly port?: boolean;
+    readonly checks?: readonly string[];
+    readonly fixRef?: string;
+    readonly confirmChecks?: readonly string[];
+    readonly failAggregate?: boolean;
+  }): {
+    readonly runtime: VerifyCommandRuntime;
+    readonly requests: CapsuleProducerRequest[];
+    readonly counts: {
+      readonly runAggregate: number;
+      readonly recordRun: number;
+      readonly recordDiagnostics: number;
+      readonly slotAcquire: number;
+    };
+  } => {
+    const requests: CapsuleProducerRequest[] = [];
+    let runAggregate = 0;
+    let recordRun = 0;
+    let recordDiagnostics = 0;
+    let slotAcquire = 0;
+    const capsule: CapsuleProducerPort = {
+      append: (request) => {
+        requests.push(request);
+        return {
+          ok: true,
+          appended: true,
+          sequence: requests.length,
+          eventKey: request.eventKey,
+        };
+      },
+    };
+    const base = combinedRuntime();
+    const gates = gatesRuntime();
+    const checks = input.checks ?? ["tests"];
+    const systemicBaseClassification: SystemicBaseClassificationPort | undefined =
+      input.port === false
+        ? undefined
+        : {
+            lookup: async () => ({
+              status: "read" as const,
+              repository: REPO,
+              integrationSha: SHA,
+              record: {
+                schemaId: SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+                entries: [
+                  entry(checks, input.fixRef === undefined ? {} : { fixRef: input.fixRef }),
+                ],
+              },
+            }),
+            confirm: async () => ({
+              status: "confirmed" as const,
+              checks: [...(input.confirmChecks ?? checks)],
+              source: "same-candidate-evidence" as const,
+              observedAt: CANDIDATE_ISO,
+            }),
+            readBaseEvidence: async () => undefined,
+            record: () => {},
+          };
+    return {
+      requests,
+      counts: {
+        get runAggregate() {
+          return runAggregate;
+        },
+        get recordRun() {
+          return recordRun;
+        },
+        get recordDiagnostics() {
+          return recordDiagnostics;
+        },
+        get slotAcquire() {
+          return slotAcquire;
+        },
+      },
+      runtime: {
+        ...base,
+        gates: {
+          ...gates,
+          qualityGates: {
+            readAggregateCommand: () => ({
+              ok: true as const,
+              file: "bun",
+              args: ["run", "check"],
+              cwd: ".",
+            }),
+            runAggregate: async () => {
+              runAggregate += 1;
+              const fail = input.failAggregate === true;
+              return {
+                stdout: fail
+                  ? `RAW ${RAW_LOG} ${FILE_CANARY} ${CANARY} ${HOST_ROOT}/out\n`
+                  : "2 pass\n0 fail\n",
+                stderr: `RAW ${RAW_LOG} ${CANARY}\n`,
+                status: fail ? 1 : 0,
+                timedOut: false,
+              };
+            },
+            readLocalSuites: () => ["tests"],
+            readHeadSha: async () => SHA,
+            readAdmission: async () => facts(),
+            redactDiagnostics: redact,
+            recordRun: () => {
+              recordRun += 1;
+            },
+            recordDiagnostics: () => {
+              recordDiagnostics += 1;
+            },
+            gateBatterySlots: {
+              acquire: () => {
+                slotAcquire += 1;
+                return {
+                  ok: true as const,
+                  slot: "1",
+                  path: "/synthetic/slot-1.json",
+                  changeRef: "GH-178",
+                };
+              },
+              release: () => {},
+            },
+            capsule,
+            nowMs: () => NOW_MS,
+            ...(systemicBaseClassification === undefined ? {} : { systemicBaseClassification }),
+          },
+        },
+      },
+    };
+  };
+
+  const stringsOf = (value: unknown, out: string[] = []): string[] => {
+    if (typeof value === "string") out.push(value);
+    else if (Array.isArray(value)) for (const entry of value) stringsOf(entry, out);
+    else if (typeof value === "object" && value !== null) {
+      for (const item of Object.values(value)) stringsOf(item, out);
+    }
+    return out;
+  };
+
+  test("PROOF-06 JSON and human refusal use verify.gates.failed at exit 1, name checks/SHA/evidence/fixRef/next command and append nothing", async () => {
+    const fixture = outputRuntime({ checks: ["tests"], fixRef: "GH-651" });
+    const machine = await runVerify(fixture.runtime, ["gates", "GH-178", "--quality-gates"], {
+      secrets: [CANARY],
+    });
+    expect(machine.exitCode).toBe(1);
+    const error = machine.envelope?.error as Record<string, unknown> | undefined;
+    expect(error?.code).toBe("verify.gates.failed");
+    const summary = String(error?.summary ?? "");
+    expect(summary).toContain("tests");
+    expect(summary).toContain(SHA);
+    expect(summary).toMatch(/integration-base-observation|evidence/iu);
+    expect(summary).toContain("GH-651");
+    expect(summary).toContain("verify gates GH-178 --quality-gates");
+    expect([...summary].length).toBeLessThanOrEqual(512);
+    const detail = machine.envelope?.detail as
+      | { readonly report?: Record<string, unknown> }
+      | undefined;
+    const report = detail?.report ?? {};
+    expect(report.systemicBaseFailure).toMatchObject({
+      integrationSha: SHA,
+      checks: ["tests"],
+      fixRef: "GH-651",
+      confirmationSource: "same-candidate-evidence",
+      evidence: { kind: "integration-base-observation", baseSha: SHA },
+    });
+    expect(Object.keys(report).sort()).toEqual(["changeRef", "systemicBaseFailure"]);
+    for (const key of [
+      "code",
+      "category",
+      "retryable",
+      "consequence",
+      "remediationHint",
+      "summary",
+    ]) {
+      expect(Object.hasOwn(error ?? {}, key)).toBe(true);
+    }
+    expect(fixture.counts.runAggregate).toBe(0);
+    expect(fixture.counts.recordRun).toBe(0);
+    expect(fixture.counts.recordDiagnostics).toBe(0);
+    expect(fixture.counts.slotAcquire).toBe(0);
+    expect(fixture.requests).toEqual([]);
+    expect(`${machine.stdout}\n${machine.stderr}`).not.toContain(RAW_LOG);
+    expect(`${machine.stdout}\n${machine.stderr}`).not.toContain(FILE_CANARY);
+
+    const human = await runVerify(fixture.runtime, ["gates", "GH-178", "--quality-gates"], {
+      json: false,
+      secrets: [CANARY],
+    });
+    expect(human.exitCode).toBe(1);
+    const humanText = `${human.stdout}\n${human.stderr}`;
+    expect(humanText).toContain(SHA);
+    expect(humanText).toContain("tests");
+    expect(humanText).toContain("GH-651");
+    expect(humanText).toContain("verify gates GH-178 --quality-gates");
+    expect(humanText).not.toContain(RAW_LOG);
+    expect(humanText).not.toContain(FILE_CANARY);
+    expect(fixture.counts.runAggregate).toBe(0);
+    expect(fixture.counts.slotAcquire).toBe(0);
+    expect(fixture.requests).toEqual([]);
+  }, 30_000);
+
+  test("PROOF-06 refusal detail is bounded to 20 checks and 120-character fields, scrubs secrets and host paths and discloses summary omissions", async () => {
+    const checks = Array.from({ length: 20 }, (_, index) => {
+      const paths = index < 10 ? `${HOST_ROOT} ${CHECKOUT_ROOT}` : HOME_DIR;
+      const prefix = `${String(index).padStart(2, "0")} ${CANARY} ${paths} `;
+      return `${prefix}${"x".repeat(140)}`.slice(0, 120);
+    }).sort();
+    const fixture = outputRuntime({ checks, fixRef: "GH-651" });
+    const machine = await runVerify(fixture.runtime, ["gates", "GH-178", "--quality-gates"], {
+      secrets: [CANARY],
+    });
+    expect(machine.exitCode).toBe(1);
+    const error = machine.envelope?.error as Record<string, unknown> | undefined;
+    expect(error?.code).toBe("verify.gates.failed");
+    const summary = String(error?.summary ?? "");
+    expect(summary).toContain("omitted");
+    expect([...summary].length).toBeLessThanOrEqual(512);
+    const report = (
+      machine.envelope?.detail as { readonly report?: Record<string, unknown> } | undefined
+    )?.report;
+    const detail = report?.systemicBaseFailure as Record<string, unknown> | undefined;
+    expect(detail).toBeDefined();
+    const detailChecks = (detail?.checks ?? []) as readonly string[];
+    expect(detailChecks.length).toBeLessThanOrEqual(20);
+    expect(detailChecks.length).toBe(20);
+    for (const text of stringsOf(detail)) {
+      expect([...text].length).toBeLessThanOrEqual(120);
+      expect(text).not.toContain(CANARY);
+      expect(text).not.toContain(HOST_ROOT);
+      expect(text).not.toContain(CHECKOUT_ROOT);
+      expect(text).not.toContain(HOME_DIR);
+      expect(text).not.toContain(RAW_LOG);
+      expect(text).not.toContain(FILE_CANARY);
+    }
+    const machineText = `${machine.stdout}\n${machine.stderr}\n${JSON.stringify(machine.envelope ?? {})}`;
+    expect(machineText).not.toContain(CANARY);
+    expect(machineText).not.toContain(HOST_ROOT);
+    expect(machineText).not.toContain(CHECKOUT_ROOT);
+    expect(machineText).not.toContain(HOME_DIR);
+    expect(machineText).not.toContain(RAW_LOG);
+    expect(machineText).not.toContain(FILE_CANARY);
+    expect(hasAbsoluteHostPath(summary)).toBe(false);
+    expect(hasAbsoluteHostPath(JSON.stringify(detail ?? {}))).toBe(false);
+
+    const human = await runVerify(fixture.runtime, ["gates", "GH-178", "--quality-gates"], {
+      json: false,
+      secrets: [CANARY],
+    });
+    expect(human.exitCode).toBe(1);
+    const humanText = `${human.stdout}\n${human.stderr}`;
+    expect(humanText).not.toContain(CANARY);
+    expect(humanText).not.toContain(HOST_ROOT);
+    expect(humanText).not.toContain(CHECKOUT_ROOT);
+    expect(humanText).not.toContain(HOME_DIR);
+    expect(humanText).not.toContain(RAW_LOG);
+    expect(humanText).not.toContain(FILE_CANARY);
+    expect(hasAbsoluteHostPath(humanText)).toBe(false);
+    expect(fixture.counts.runAggregate).toBe(0);
+    expect(fixture.counts.recordRun).toBe(0);
+    expect(fixture.counts.recordDiagnostics).toBe(0);
+    expect(fixture.counts.slotAcquire).toBe(0);
+    expect(fixture.requests).toEqual([]);
+  }, 30_000);
+
+  test("PROOF-06 existing failure report, diagnostics, verdict and reason fields stay unchanged on a normal failed run", async () => {
+    const fixture = outputRuntime({ port: false, failAggregate: true });
+    const run = await runVerify(fixture.runtime, ["gates", "GH-178", "--quality-gates"], {
+      secrets: [CANARY],
+    });
+    expect(run.exitCode).toBe(1);
+    const error = run.envelope?.error as Record<string, unknown> | undefined;
+    expect(error?.code).toBe("verify.gates.failed");
+    const report = (
+      run.envelope?.detail as { readonly report?: Record<string, unknown> } | undefined
+    )?.report;
+    expect(Object.hasOwn(report ?? {}, "systemicBaseFailure")).toBe(false);
+    for (const key of [
+      "changeRef",
+      "gateSet",
+      "timedOut",
+      "boundMs",
+      "boundOrigin",
+      "elapsedMs",
+      "steps",
+      "gates",
+      "diagnostics",
+    ]) {
+      expect(Object.hasOwn(report ?? {}, key)).toBe(true);
+    }
+    const gates = (report?.gates ?? []) as readonly Record<string, unknown>[];
+    expect(gates[0]?.verdict).toBe("fail");
+    expect(String(gates[0]?.reason)).toContain("aggregate-check-failed");
+    expect(fixture.counts.runAggregate).toBe(1);
+    expect(fixture.counts.slotAcquire).toBe(1);
+    expect(fixture.counts.recordRun).toBe(1);
+    expect(fixture.counts.recordDiagnostics).toBe(1);
+    expect(run.stdout).not.toContain(RAW_LOG);
+    expect(run.stdout).not.toContain(FILE_CANARY);
+    expect(run.stdout).not.toContain(CANARY);
   }, 30_000);
 });
 
