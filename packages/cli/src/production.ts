@@ -12,13 +12,17 @@ import { createHash } from "node:crypto";
 import {
   appendFileSync,
   chmodSync,
+  closeSync,
   cpSync,
   existsSync,
+  fstatSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
+  readSync,
   readlinkSync,
   realpathSync,
   renameSync,
@@ -372,6 +376,7 @@ import {
   measurementMissingSource,
   measurementSeats,
   measurementStatus,
+  mergeSystemicBaseFailureEntries,
   mergeWorkflowTransitions,
   messageLayerSources,
   messageMetaOf,
@@ -381,6 +386,7 @@ import {
   normalizeDispatchRepositoryKey,
   normalizeRepositoryKey,
   normalizeRepositoryRemote,
+  normalizeSystemicFailureChecks,
   type OpenSyncCandidate,
   type OpenSyncCandidateList,
   type OpenSyncPorts,
@@ -408,6 +414,7 @@ import {
   parseProjectIdentityMarker,
   parseQualityGatesRunDurations,
   parseReviewSeatRecord,
+  parseSystemicBaseFailureRecord,
   parseSurfaceMap,
   planCloseoutMeasurement,
   planLogAppend,
@@ -500,6 +507,7 @@ import {
   serializeIdentityMarker,
   serializeQualityGatesDiagnostics,
   serializeQualityGatesRunRecord,
+  serializeSystemicBaseFailureRecord,
   spawnTitleFor,
   spendChangeOutboxGap,
   spendChangeOutboxGapIsEmpty,
@@ -508,6 +516,7 @@ import {
   stateScopeRoots,
   stateServiceAvailability,
   suiteMapReadOfDocument,
+  systemicBaseFailureKey,
   type TelemetryAttributionSubstrates,
   type TelemetryClaimedIdentity,
   type TelemetrySessionTotalsReader,
@@ -670,6 +679,21 @@ import {
   QUALITY_GATES_RUNS_FILE_NAME,
   QUALITY_GATES_SCRIPT_NAME,
   QUEUE_DEFAULT_NEXT_ACTIONS,
+  SYSTEMIC_BASE_FAILURE_CONFIRM_TIMEOUT_MS,
+  SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES,
+  SYSTEMIC_BASE_FAILURE_FILE_NAME,
+  SYSTEMIC_BASE_FAILURE_LOCK_FILE_NAME,
+  SYSTEMIC_BASE_FAILURE_LOCK_MAX_ATTEMPTS,
+  SYSTEMIC_BASE_FAILURE_LOCK_RETRY_MS,
+  SYSTEMIC_BASE_FAILURE_LOCK_STALE_MS,
+  SYSTEMIC_BASE_FAILURE_RETENTION_LIMIT,
+  SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+  type SystemicBaseFailureEntry,
+  type SystemicBaseFailureEvidenceObservation,
+  type SystemicBaseFailureLookup,
+  type SystemicBaseFailureRead,
+  type SystemicBaseFailureRecord,
+  type SystemicCandidateConfirmation,
   QUEUE_PARK_RECORD_KIND,
   QUEUE_REF_PATTERN,
   type QualityGatesDiagnostics,
@@ -1745,6 +1769,15 @@ const harnessKindOf = (value: string | undefined): HarnessKind | undefined =>
     : undefined;
 
 /** Construction facts the bin passes to the production composer. */
+/** One declared candidate-specific confirmation probe (GH-667 DEC-05). */
+export type SystemicCandidateProbeDeclaration = (query: {
+  readonly repository: string;
+  readonly integrationSha: string;
+  readonly checks: readonly string[];
+}) =>
+  | { readonly file: string; readonly args: readonly string[]; readonly cwd?: string }
+  | undefined;
+
 export type ProductionCompositionFacts = {
   readonly environment: Readonly<Record<string, string | undefined>>;
   readonly cwd: string;
@@ -1768,6 +1801,13 @@ export type ProductionCompositionFacts = {
    * inject a recording runner so composition is proven without a harness process.
    */
   readonly harnessSpawnRunner?: HarnessSpawnRunner;
+  /**
+   * The optional declared candidate-specific systemic confirmation probe
+   * (GH-667 DEC-05). Production uses it only when candidate check-run evidence
+   * at the head SHA is absent, under a 30_000 ms cap through the injected spawn
+   * seam; undefined means no probe is declared for the failure identity.
+   */
+  readonly systemicCandidateProbe?: SystemicCandidateProbeDeclaration;
   /**
    * The injected delivery static-check runner seam (GH-581). Production omits
    * it and spawns each resolved `GATE_STEP_TABLE` argv as a real child; tests
@@ -4275,6 +4315,229 @@ export const appendQualityGatesRunRecord = (
     serializeQualityGatesRunRecord(record),
     { flag: "a", encoding: "utf8", mode: QUALITY_GATES_RUNS_FILE_MODE },
   );
+};
+
+/** The non-gating result of recording one systemic base-failure entry. */
+export type SystemicBaseFailureWriteResult =
+  | { readonly ok: true; readonly entries: number }
+  | {
+      readonly ok: false;
+      readonly reason:
+        | "invalid-entry"
+        | "storage-unavailable"
+        | "lock-unavailable"
+        | "read-unavailable"
+        | "oversized";
+      readonly detail: string;
+    };
+
+const systemicUnavailable = (detail: string): SystemicBaseFailureRead => ({
+  status: "unavailable",
+  detail,
+});
+
+const systemicWriteRefusal = (
+  reason: Extract<SystemicBaseFailureWriteResult, { readonly ok: false }>["reason"],
+  detail: string,
+): SystemicBaseFailureWriteResult => ({ ok: false, reason, detail });
+
+/**
+ * Read the bounded host-local systemic base-failure record. A missing file is
+ * `absent`; an unreadable, wrong-mode, malformed, wrong-schema or over-cap
+ * file is `unavailable` and never throws.
+ */
+export const readSystemicBaseFailureFile = (stateDirectory: string): SystemicBaseFailureRead => {
+  const path = join(stateDirectory, SYSTEMIC_BASE_FAILURE_FILE_NAME);
+  let stat: ReturnType<typeof statSync>;
+  try {
+    stat = statSync(path);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException | undefined)?.code;
+    if (code === "ENOENT") return { status: "absent" };
+    return systemicUnavailable("record file could not be inspected");
+  }
+  if (!stat.isFile()) return systemicUnavailable("record path is not a regular file");
+  if (stat.size > SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES) {
+    return systemicUnavailable(
+      `record content exceeds ${String(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES)} bytes`,
+    );
+  }
+  if ((stat.mode & 0o777) !== 0o600) {
+    return systemicUnavailable("record file mode is not 0600");
+  }
+  let descriptor: number | undefined;
+  try {
+    descriptor = openSync(path, "r");
+    const opened = fstatSync(descriptor);
+    if (!opened.isFile()) return systemicUnavailable("record path is not a regular file");
+    if (opened.size > SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES) {
+      return systemicUnavailable(
+        `record content exceeds ${String(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES)} bytes`,
+      );
+    }
+    if ((opened.mode & 0o777) !== 0o600) {
+      return systemicUnavailable("record file mode is not 0600");
+    }
+    const buffer = Buffer.alloc(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES + 1);
+    let total = 0;
+    while (total <= SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES) {
+      const remaining = Math.min(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES + 1 - total, 65_536);
+      const read = readSync(descriptor, buffer, total, remaining, null);
+      if (read <= 0) break;
+      total += read;
+    }
+    if (total > SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES) {
+      return systemicUnavailable(
+        `record content exceeds ${String(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES)} bytes`,
+      );
+    }
+    return parseSystemicBaseFailureRecord(buffer.subarray(0, total).toString("utf8"));
+  } catch {
+    return systemicUnavailable("record file could not be read");
+  } finally {
+    if (descriptor !== undefined) {
+      try {
+        closeSync(descriptor);
+      } catch {
+        // Best-effort descriptor cleanup.
+      }
+    }
+  }
+};
+
+const systemicLockWait = (milliseconds: number): void => {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+};
+
+const acquireSystemicBaseFailureLock = (lockPath: string): boolean => {
+  for (let attempt = 0; attempt < SYSTEMIC_BASE_FAILURE_LOCK_MAX_ATTEMPTS; attempt += 1) {
+    try {
+      const descriptor = openSync(lockPath, "wx", 0o600);
+      try {
+        chmodSync(lockPath, 0o600);
+      } finally {
+        closeSync(descriptor);
+      }
+      return true;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | undefined)?.code;
+      if (code !== "EEXIST" && code !== "EISDIR") {
+        return false;
+      }
+      try {
+        const stat = statSync(lockPath);
+        const ageMs = Date.now() - stat.mtimeMs;
+        if (ageMs >= SYSTEMIC_BASE_FAILURE_LOCK_STALE_MS) {
+          try {
+            rmSync(lockPath, { recursive: true, force: true });
+          } catch {
+            // A concurrent reaper may have removed it already.
+          }
+          continue;
+        }
+      } catch (statError) {
+        const statCode = (statError as NodeJS.ErrnoException | undefined)?.code;
+        if (statCode === "ENOENT") continue;
+        return false;
+      }
+      if (attempt < SYSTEMIC_BASE_FAILURE_LOCK_MAX_ATTEMPTS - 1) {
+        systemicLockWait(SYSTEMIC_BASE_FAILURE_LOCK_RETRY_MS);
+      }
+    }
+  }
+  return false;
+};
+
+/**
+ * Record one systemic base-failure entry through one exclusive mode-0600 lock
+ * and an atomic mode-0600 temporary write + rename. Under the lock the existing
+ * record is read, merged newest-per-key with newest-100 retention and trimmed
+ * oldest-first until the compact serialized document is within the 524_288-byte
+ * write budget; a single newest entry over the cap or any lock/read/write
+ * failure returns a non-gating refusal leaving the previous document intact.
+ */
+export const recordSystemicBaseFailureEntry = (
+  stateDirectory: string,
+  entry: SystemicBaseFailureEntry,
+): SystemicBaseFailureWriteResult => {
+  if (systemicBaseFailureKey(entry) === undefined) {
+    return systemicWriteRefusal("invalid-entry", "entry identity is invalid");
+  }
+  try {
+    mkdirSync(stateDirectory, { recursive: true, mode: 0o700 });
+  } catch {
+    return systemicWriteRefusal("storage-unavailable", "state directory is unavailable");
+  }
+  const lockPath = join(stateDirectory, SYSTEMIC_BASE_FAILURE_LOCK_FILE_NAME);
+  if (!acquireSystemicBaseFailureLock(lockPath)) {
+    return systemicWriteRefusal("lock-unavailable", "classification record lock is busy");
+  }
+  const destination = join(stateDirectory, SYSTEMIC_BASE_FAILURE_FILE_NAME);
+  let temporary: string | undefined;
+  try {
+    const existing = readSystemicBaseFailureFile(stateDirectory);
+    if (existing.status === "unavailable") {
+      return systemicWriteRefusal("read-unavailable", "classification record is unavailable");
+    }
+    const existingEntries = existing.status === "read" ? existing.record.entries : [];
+    let entries = mergeSystemicBaseFailureEntries(
+      existingEntries,
+      entry,
+      SYSTEMIC_BASE_FAILURE_RETENTION_LIMIT,
+    );
+    if (entries.length === 0) {
+      return systemicWriteRefusal("invalid-entry", "entry could not be merged");
+    }
+    const record: SystemicBaseFailureRecord = {
+      schemaId: SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+      entries,
+    };
+    let serialized = serializeSystemicBaseFailureRecord(record);
+    while (
+      Buffer.byteLength(serialized, "utf8") > SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES &&
+      entries.length > 1
+    ) {
+      entries = entries.slice(0, -1);
+      serialized = serializeSystemicBaseFailureRecord({
+        schemaId: SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+        entries,
+      });
+    }
+    if (Buffer.byteLength(serialized, "utf8") > SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES) {
+      return systemicWriteRefusal(
+        "oversized",
+        "the newest entry alone exceeds the serialized record byte budget",
+      );
+    }
+    temporary = join(
+      stateDirectory,
+      `.${SYSTEMIC_BASE_FAILURE_FILE_NAME}.${globalThis.crypto.randomUUID()}.tmp`,
+    );
+    writeFileSync(temporary, serialized, {
+      encoding: "utf8",
+      mode: 0o600,
+      flag: "wx",
+    });
+    chmodSync(temporary, 0o600);
+    renameSync(temporary, destination);
+    temporary = undefined;
+    return { ok: true, entries: entries.length };
+  } catch {
+    return systemicWriteRefusal("storage-unavailable", "classification record write failed");
+  } finally {
+    if (temporary !== undefined) {
+      try {
+        unlinkSync(temporary);
+      } catch {
+        // Best-effort cleanup of the failed staging file.
+      }
+    }
+    try {
+      unlinkSync(lockPath);
+    } catch {
+      // Best-effort lock release.
+    }
+  }
 };
 
 /** Shell syntax characters the direct (shell-less) spawner cannot reproduce. */
@@ -8508,6 +8771,138 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return { kind: "observed", request, head, status };
     };
 
+    /**
+     * GH-667: deterministic vocabulary between declared local suite identifiers
+     * and CI check-run job names. A name matches only through an exact local
+     * suite id, an exact declared suite-map job, or the strict display-name
+     * token rule below; workflow run commands are never inspected, so
+     * non-battery jobs that merely run a test-named script never map to a suite
+     * and arbitrary/canary names stay verbatim.
+     */
+    const SYSTEMIC_JOB_NAME_NOISE_TOKENS: ReadonlySet<string> = new Set([
+      "ts",
+      "ci",
+      "check",
+      "checks",
+      "suite",
+      "suites",
+      "job",
+      "enforcement",
+      "aggregate",
+      "workflow",
+    ]);
+    const systemicSuiteIdVariants = (suiteId: string): readonly string[] => {
+      const lower = suiteId.toLowerCase();
+      const variants = new Set<string>([lower]);
+      if (lower.endsWith("ies") && lower.length > 3) {
+        variants.add(`${lower.slice(0, -3)}y`);
+      }
+      if (lower.endsWith("s") && !lower.endsWith("ss") && lower.length > 1) {
+        variants.add(lower.slice(0, -1));
+      }
+      return [...variants];
+    };
+    const systemicAlnumTokens = (value: string): readonly string[] =>
+      value
+        .toLowerCase()
+        .split(/[^a-z0-9]+/u)
+        .filter((token) => token.length > 0);
+    const localSuitesForSystemicJobName = (
+      name: string,
+      localSuites: readonly string[],
+    ): string[] | undefined => {
+      const trimmed = name.trim();
+      if (trimmed.length === 0) return undefined;
+      const tokens = systemicAlnumTokens(trimmed);
+      if (tokens.length === 0) return undefined;
+      const consumed = tokens.map(() => false);
+      const matchedSuites = new Set<string>();
+      for (const suite of localSuites) {
+        for (const variant of systemicSuiteIdVariants(suite)) {
+          const parts = systemicAlnumTokens(variant);
+          if (parts.length === 0) continue;
+          for (let index = 0; index + parts.length <= tokens.length; index += 1) {
+            let allMatch = true;
+            for (let offset = 0; offset < parts.length; offset += 1) {
+              if (tokens[index + offset] !== parts[offset] || consumed[index + offset] === true) {
+                allMatch = false;
+                break;
+              }
+            }
+            if (!allMatch) continue;
+            matchedSuites.add(suite);
+            for (let offset = 0; offset < parts.length; offset += 1) {
+              consumed[index + offset] = true;
+            }
+          }
+        }
+      }
+      for (let index = 0; index < tokens.length; index += 1) {
+        if (consumed[index] !== true && !SYSTEMIC_JOB_NAME_NOISE_TOKENS.has(tokens[index] ?? "")) {
+          return undefined;
+        }
+      }
+      if (matchedSuites.size !== 1) return undefined;
+      return [...matchedSuites];
+    };
+
+    type SystemicFailureVocabulary = {
+      readonly localSuites: readonly string[];
+      readonly suiteMapJobs: readonly {
+        readonly job: string;
+        readonly suites: readonly string[];
+      }[];
+    };
+    let systemicFailureVocabularyCache: SystemicFailureVocabulary | undefined;
+    const systemicFailureVocabulary = (): SystemicFailureVocabulary => {
+      if (systemicFailureVocabularyCache !== undefined) return systemicFailureVocabularyCache;
+      const map = readSuiteMap();
+      const declared = map.ok && map.declared ? map.value : undefined;
+      const localSuites = declared === undefined ? [] : [...declared.local];
+      const suiteMapJobs =
+        declared === undefined
+          ? []
+          : declared.jobs.map((entry) => ({ job: entry.job, suites: [...entry.suites] }));
+      systemicFailureVocabularyCache = { localSuites, suiteMapJobs };
+      return systemicFailureVocabularyCache;
+    };
+    const systemicSuitesCoveredByCheckName = (
+      name: string,
+      vocabulary: SystemicFailureVocabulary,
+    ): readonly string[] | undefined => {
+      const trimmed = name.trim();
+      if (trimmed.length === 0) return undefined;
+      const localSuites = new Set(vocabulary.localSuites);
+      if (localSuites.has(trimmed)) return [trimmed];
+      const mappedJob = vocabulary.suiteMapJobs.find((entry) => entry.job === trimmed);
+      if (mappedJob !== undefined) {
+        const suites = normalizeSystemicFailureChecks(mappedJob.suites);
+        if (suites !== undefined && suites.length > 0) return suites;
+      }
+      return localSuitesForSystemicJobName(trimmed, vocabulary.localSuites);
+    };
+    const canonicalSystemicRemoteChecks = (rawNames: readonly string[]): string[] | undefined => {
+      const normalized = normalizeSystemicFailureChecks(rawNames);
+      if (normalized === undefined) return undefined;
+      const vocabulary = systemicFailureVocabulary();
+      if (vocabulary.localSuites.length === 0) return normalized;
+      const coverages = normalized.map((name) =>
+        systemicSuitesCoveredByCheckName(name, vocabulary),
+      );
+      if (coverages.some((coverage) => coverage === undefined || coverage.length === 0)) {
+        return normalized;
+      }
+      const first = coverages[0];
+      if (first === undefined) return normalized;
+      const intersection = first.filter((suite) =>
+        coverages.every((coverage) => coverage?.includes(suite) === true),
+      );
+      if (intersection.length > 0) {
+        return normalizeSystemicFailureChecks(intersection) ?? normalized;
+      }
+      return normalized;
+    };
+
     /** Parse a recorded timestamp into a finite instant, or absent when invalid. */
     const pushTimingMs = (value: string | undefined): number | undefined => {
       if (value === undefined) return undefined;
@@ -8724,6 +9119,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             args: ["run", QUALITY_GATES_SCRIPT_NAME],
             cwd,
             ...(steps === undefined ? {} : { steps }),
+            declaredCommand: command,
           };
         },
         readBound: () => {
@@ -9106,6 +9502,229 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           } catch (error) {
             throw tagFactFailure(error, factStage);
           }
+        },
+        systemicBaseClassification: {
+          lookup: async (): Promise<SystemicBaseFailureLookup> => {
+            try {
+              const integrationSha = await mergeBaseOf();
+              if (
+                integrationSha === undefined ||
+                !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(integrationSha)
+              ) {
+                return { status: "absent" };
+              }
+              const read = readSystemicBaseFailureFile(stateDirectory);
+              if (read.status === "absent") return { status: "absent" };
+              if (read.status === "unavailable") {
+                return { status: "unavailable", detail: read.detail };
+              }
+              return {
+                status: "read",
+                repository: cloneKey,
+                integrationSha,
+                record: read.record,
+              };
+            } catch {
+              return { status: "unavailable", detail: "classification store read failed" };
+            }
+          },
+          confirm: async (match): Promise<SystemicCandidateConfirmation> => {
+            const matchChecks = Array.isArray(match.checks)
+              ? normalizeSystemicFailureChecks(match.checks)
+              : undefined;
+            if (matchChecks === undefined) {
+              return { status: "unavailable", detail: "classification checks are invalid" };
+            }
+            const runCandidateProbe = async (): Promise<SystemicCandidateConfirmation> => {
+              const probe = facts.systemicCandidateProbe;
+              if (probe === undefined) {
+                return { status: "unavailable", detail: "no candidate evidence or probe" };
+              }
+              let declared:
+                | { readonly file: string; readonly args: readonly string[]; readonly cwd?: string }
+                | undefined;
+              try {
+                declared = probe({
+                  repository: cloneKey,
+                  integrationSha: match.integrationSha,
+                  checks: [...matchChecks],
+                });
+              } catch {
+                return { status: "unavailable", detail: "candidate probe resolution failed" };
+              }
+              if (declared === undefined) {
+                return { status: "unavailable", detail: "no candidate probe declared" };
+              }
+              const environment: Record<string, string> = {};
+              for (const [key, value] of Object.entries(facts.environment)) {
+                if (typeof value === "string") environment[key] = value;
+              }
+              let result: Awaited<ReturnType<HarnessSpawnRunner>>;
+              try {
+                result = await harnessSpawnRunner(declared.file, [...declared.args], {
+                  cwd: declared.cwd ?? cwd,
+                  env: environment,
+                  timeout: SYSTEMIC_BASE_FAILURE_CONFIRM_TIMEOUT_MS,
+                });
+              } catch {
+                return { status: "unavailable", detail: "candidate probe failed" };
+              }
+              if (result.timedOut) {
+                return { status: "unavailable", detail: "candidate probe timed out" };
+              }
+              if (result.status === 0) return { status: "cleared" };
+              return {
+                status: "confirmed",
+                checks: matchChecks,
+                source: "candidate-check",
+                observedAt: nowIso(),
+              };
+            };
+            try {
+              const headSha = await commitRuntime.currentHead();
+              if (headSha === undefined || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(headSha)) {
+                return { status: "unavailable", detail: "candidate head is unresolved" };
+              }
+              const page = await client.readPipelineRun(headSha, VERIFY_GATES_CI_RUN_LIMIT);
+              if (!page.ok) {
+                if (page.code === "provider.not-found") return await runCandidateProbe();
+                return { status: "unavailable", detail: "candidate check-run read unavailable" };
+              }
+              if (page.value.pageItemCount >= VERIFY_GATES_CI_RUN_LIMIT) {
+                return {
+                  status: "unavailable",
+                  detail: "candidate check-run evidence is truncated",
+                };
+              }
+              if (page.value.items.length === 0) return await runCandidateProbe();
+              const jobs = page.value.items.flatMap((run) => run.jobs);
+              if (
+                jobs.some(
+                  (job) =>
+                    job.jobState === "running" ||
+                    job.jobState === "queued" ||
+                    job.jobState === "canceled",
+                )
+              ) {
+                return { status: "ambiguous", detail: "candidate check-run evidence is pending" };
+              }
+              const failedJobs = jobs.filter((job) => job.jobState === "failed");
+              if (failedJobs.length === 0) {
+                if (jobs.some((job) => job.jobState === "succeeded")) return { status: "cleared" };
+                return { status: "unavailable", detail: "candidate evidence is incomplete" };
+              }
+              const failedChecks = canonicalSystemicRemoteChecks(
+                failedJobs.map((job) => job.jobName),
+              );
+              if (failedChecks === undefined) {
+                return { status: "ambiguous", detail: "candidate failing checks are invalid" };
+              }
+              const sameChecks =
+                failedChecks.length === matchChecks.length &&
+                failedChecks.every((name, index) => name === matchChecks[index]);
+              if (!sameChecks) return { status: "cleared" };
+              const observedMs = Math.max(
+                ...failedJobs.map((job) => {
+                  const parsed = Date.parse(job.completedAt ?? job.startedAt ?? "");
+                  return Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY;
+                }),
+              );
+              return {
+                status: "confirmed",
+                checks: matchChecks,
+                source: "same-candidate-evidence",
+                observedAt: Number.isFinite(observedMs)
+                  ? new Date(observedMs).toISOString()
+                  : nowIso(),
+              };
+            } catch {
+              return { status: "unavailable", detail: "candidate confirmation failed" };
+            }
+          },
+          readBaseEvidence: async (
+            _changeRef,
+            query,
+          ): Promise<SystemicBaseFailureEvidenceObservation | undefined> => {
+            try {
+              const currentBase = await mergeBaseOf();
+              const querySha = typeof query.integrationSha === "string" ? query.integrationSha : "";
+              const integrationSha = querySha.length > 0 ? querySha : currentBase;
+              if (
+                integrationSha === undefined ||
+                !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(integrationSha) ||
+                (currentBase !== undefined && integrationSha !== currentBase)
+              ) {
+                return undefined;
+              }
+              const checks = Array.isArray(query.checks)
+                ? normalizeSystemicFailureChecks(query.checks)
+                : undefined;
+              if (checks === undefined) return undefined;
+              const repository =
+                typeof query.repository === "string" && query.repository.length > 0
+                  ? query.repository
+                  : cloneKey;
+              if (repository !== cloneKey) return undefined;
+              const page = await client.readPipelineRun(integrationSha, VERIFY_GATES_CI_RUN_LIMIT);
+              if (!page.ok) return undefined;
+              if (page.value.pageItemCount >= VERIFY_GATES_CI_RUN_LIMIT) return undefined;
+              if (page.value.items.length === 0) return undefined;
+              const jobs = page.value.items.flatMap((run) => run.jobs);
+              if (
+                jobs.some(
+                  (job) =>
+                    job.jobState === "running" ||
+                    job.jobState === "queued" ||
+                    job.jobState === "canceled",
+                )
+              ) {
+                return undefined;
+              }
+              const failedJobs = jobs.filter((job) => job.jobState === "failed");
+              if (failedJobs.length === 0) return undefined;
+              const failedChecks = canonicalSystemicRemoteChecks(
+                failedJobs.map((job) => job.jobName),
+              );
+              if (failedChecks === undefined) return undefined;
+              const sameChecks =
+                failedChecks.length === checks.length &&
+                failedChecks.every((name, index) => name === checks[index]);
+              if (!sameChecks) return undefined;
+              const observedMs = Math.max(
+                ...failedJobs.map((job) => {
+                  const parsed = Date.parse(job.completedAt ?? job.startedAt ?? "");
+                  return Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY;
+                }),
+              );
+              const observedAt = Number.isFinite(observedMs)
+                ? new Date(observedMs).toISOString()
+                : nowIso();
+              return {
+                repository: cloneKey,
+                integrationSha,
+                checks,
+                evidence: {
+                  kind: "integration-base-observation",
+                  baseSha: integrationSha,
+                  observedAt,
+                  repository: cloneKey,
+                  checks: failedChecks,
+                  complete: true,
+                  available: true,
+                  evidenceStatus: "observed",
+                },
+              };
+            } catch {
+              return undefined;
+            }
+          },
+          record: (entry) => {
+            try {
+              recordSystemicBaseFailureEntry(stateDirectory, entry);
+            } catch {
+              // A classification write refusal is non-gating (GH-667 DEC-04).
+            }
+          },
         },
       },
     });

@@ -29,6 +29,10 @@
       "class": "contract"
     },
     {
+      "path": "tests/acceptance/gh-667-systemic-base-failure-classification.acceptance.test.ts",
+      "class": "contract"
+    },
+    {
       "path": "tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts",
       "class": "contract"
     },
@@ -756,6 +760,10 @@
       "reason": "raw store operation changesDirectory"
     },
     {
+      "path": "tests/behaviour/merge-classification.test.ts",
+      "class": "contract"
+    },
+    {
       "path": "tests/behaviour/merge-freshness.test.ts",
       "class": "file-only",
       "reason": "raw store layout access via writeFileSync; uses raw layout helper ledgerText"
@@ -788,6 +796,10 @@
       "path": "tests/behaviour/merge-verification-record.test.ts",
       "class": "file-only",
       "reason": "uses raw layout helper ledgerText"
+    },
+    {
+      "path": "tests/behaviour/merge-waivers.test.ts",
+      "class": "contract"
     },
     {
       "path": "tests/behaviour/metrics-dispatch.test.ts",

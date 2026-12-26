@@ -307,11 +307,11 @@ describe("GH-604 AC-09 content-based state test classification", () => {
   const list = JSON.parse(readFileSync(join(ROOT, LIST_PATH), "utf8")) as ClassificationList;
 
   test("completed-tree scan matches the measured store-using counts by directory", () => {
-    expect(scanned.length).toBe(1999);
-    expect(storeUsingPaths.length).toBe(408);
+    expect(scanned.length).toBe(2001);
+    expect(storeUsingPaths.length).toBe(411);
     expect(countByDirectory(storeUsingPaths)).toEqual({
-      acceptance: 13,
-      behaviour: 342,
+      acceptance: 14,
+      behaviour: 344,
       checks: 15,
       conformance: 9,
       golden: 6,
@@ -320,7 +320,7 @@ describe("GH-604 AC-09 content-based state test classification", () => {
     expect(statePrefixedAll.length).toBe(81);
     expect(statePrefixedUsing.length).toBe(71);
     expect(statePrefixedAll.length - statePrefixedUsing.length).toBe(10);
-    expect(nonPrefixed.length).toBe(337);
+    expect(nonPrefixed.length).toBe(340);
   });
 
   test("base scan without the two new contract test files matches the measured base counts", () => {
@@ -330,25 +330,25 @@ describe("GH-604 AC-09 content-based state test classification", () => {
     const baseUsing = baseScanned
       .filter((entry) => entry.scan.storeUsing)
       .map((entry) => entry.path);
-    expect(baseScanned.length).toBe(1997);
-    expect(baseUsing.length).toBe(406);
+    expect(baseScanned.length).toBe(1999);
+    expect(baseUsing.length).toBe(409);
     expect(countByDirectory(baseUsing)).toEqual({
-      acceptance: 13,
-      behaviour: 341,
+      acceptance: 14,
+      behaviour: 343,
       checks: 15,
       conformance: 9,
       golden: 6,
       structure: 22,
     });
     expect(baseUsing.filter(isStatePrefixed).length).toBe(71);
-    expect(baseUsing.filter((path) => !isStatePrefixed(path)).length).toBe(335);
+    expect(baseUsing.filter((path) => !isStatePrefixed(path)).length).toBe(338);
     expect(baseUsing.length + NEW_CONTRACT_TESTS.length).toBe(storeUsingPaths.length);
   });
 
   test("the checked-in list covers every store-using file in sorted order with valid classes and reasons", () => {
     expect(list.schemaVersion).toBe(SCHEMA_VERSION);
     expect(Array.isArray(list.entries)).toBe(true);
-    expect(list.entries.length).toBe(408);
+    expect(list.entries.length).toBe(411);
     expect(classificationViolations(scanned, list.entries)).toEqual([]);
     expect(new Set(list.entries.map((entry) => entry.path)).size).toBe(list.entries.length);
   });
