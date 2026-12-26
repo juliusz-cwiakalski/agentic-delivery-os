@@ -485,7 +485,7 @@ detail `; scope:unresolved; ref:<ref>; cause:retry-exhausted` naming the ref wit
 bound; live-scope resolution applies one precedence — a durable `dispatch.lane` record decides from its
 newest record (a `worktreePath` reads that worktree and a pathless record reads the invoking checkout
 regardless of any `dispatch.lane-worktree` record), and only when no `dispatch.lane` record exists does
-the newest pre-session `dispatch.lane-worktree` record's `worktreePath` supply the worktree. The absent-record arm requires a readable empty durable ledger: a failed or torn `dispatch.lane` or `dispatch.lane-worktree` ledger read is not an absent record and fails a fresh dispatch closed at once with `scope:unreadable; ref:<ref>` and zero `claim-fence` waits. A lane that
+the newest pre-session `dispatch.lane-worktree` record's `worktreePath` supply the worktree. The absent-record arm requires a readable empty durable ledger: a failed or torn `dispatch.lane` ledger read, or a failed or torn `dispatch.lane-worktree` ledger read when no `dispatch.lane` record exists for the ref, is not an absent record and fails a fresh dispatch closed at once with `scope:unreadable; ref:<ref>` and zero `claim-fence` waits; a decisive `dispatch.lane` record is read alone so a failed or torn `dispatch.lane-worktree` ledger read never overrides it, and a resuming lane keeps its `queue.lease-conflict` overlap refusal on a readable decisive record while still tolerating another lane's genuinely unreadable or provisioning record. A lane that
 edits a file without declaring it meets the collision at its sync or its review.
 
 **Which verdict stands: the engine's.** A refused dispatch or resume starts no lane, whatever the check
