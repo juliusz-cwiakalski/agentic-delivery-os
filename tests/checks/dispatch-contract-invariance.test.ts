@@ -190,6 +190,7 @@ describe("TC-CONTRACT-001 the closed dispatch surface is unchanged", () => {
       "poll",
       "provider",
       "queue",
+      "resources",
       "surfaceMap",
       "verify",
     ]);

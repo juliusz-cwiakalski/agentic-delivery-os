@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-TELEMETRY-V2
 status: Current
 created: 2026-11-13
-last_updated: 2026-12-21
+last_updated: 2026-12-25
 owners: ["engineering"]
 service: delivery-os
-summary: "Harness telemetry v2: per-step token, calls, and cost ingest beside the delivered opencode JSONL drain with present-zero distinguished from omitted, five-dimension attribution joined from session economics and command-audit identity, one bounded read-only per-session totals query at stream close captured as a harness.telemetry.baseline record, schema-versioned additive step and baseline record families under delivery.telemetry.storage.v1 with re-read migration, classified damage, linear growth, the captured delivery.harness.telemetry.v1 row's additive seat, resolved-model, store-sourced duration, and observed-axis-absence members over the observed store contract, the stream-ingest/closeout-capture/combined reading bases with the declared session-dedup combination rule, the storage identity the peak-pause window-scoped zero-spend evidence counts over, the metrics report's dispatch and burn-rate reads over the same families, aggregates-only privacy, the separate trigger-only host-local JSONL lifecycle compaction telemetry (`delivery.compaction.telemetry.v1`) at `<state root>/compaction-telemetry/<REF>/compaction-telemetry.jsonl` outside the state record kinds and capsule events, and the host-local step done command telemetry (`delivery.command.telemetry.v1`) at `<projectStateRoot>/command-telemetry/<changeRef>/command-telemetry.jsonl` with its eight-part duration split, declared bounds and breaches."
+summary: "Harness telemetry v2: per-step token, calls, and cost ingest beside the delivered opencode JSONL drain with present-zero distinguished from omitted, five-dimension attribution joined from session economics and command-audit identity, one bounded read-only per-session totals query at stream close captured as a harness.telemetry.baseline record, schema-versioned additive step and baseline record families under delivery.telemetry.storage.v1 with re-read migration, classified damage, linear growth, the captured delivery.harness.telemetry.v1 row's additive seat, resolved-model, store-sourced duration, and observed-axis-absence members over the observed store contract, the stream-ingest/closeout-capture/combined reading bases with the declared session-dedup combination rule, the storage identity the peak-pause window-scoped zero-spend evidence counts over, the metrics report's dispatch and burn-rate reads over the same families, aggregates-only privacy, the separate trigger-only host-local JSONL lifecycle compaction telemetry (`delivery.compaction.telemetry.v1`) at `<state root>/compaction-telemetry/<REF>/compaction-telemetry.jsonl` outside the state record kinds and capsule events, the host-local step done command telemetry (`delivery.command.telemetry.v1`) at `<projectStateRoot>/command-telemetry/<changeRef>/command-telemetry.jsonl` with its eight-part duration split, declared bounds and breaches, and the opt-in host-local resource-accounting JSONL sink (`delivery.resource.span.v1` bounded worker/gate/gate-step spans and `delivery.resource.sample.v1` host sample intervals) at `<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`, bounded at 4096 bytes per record with retention/maxBytes oldest retirement and aggregate-only privacy, feeding the additive metrics `resources` section."
 links:
-  related_changes: ["GH-291", "GH-294", "GH-299", "GH-335", "GH-381", "GH-384", "GH-532", "GH-543", "GH-584", "GH-616", "GH-556"]
+  related_changes: ["GH-291", "GH-294", "GH-299", "GH-335", "GH-381", "GH-384", "GH-532", "GH-543", "GH-584", "GH-616", "GH-556", "GH-593"]
   related_decisions: ["ADR-0003", "ADR-0008", "TDR-0004", "TDR-0016", "TDR-0040", "TDR-0043"]
   contracts:
     - "packages/core/src/contracts/telemetry.ts"
@@ -16,6 +16,7 @@ links:
     - "packages/core/src/contracts/harness-telemetry.ts"
     - "packages/core/src/contracts/economics.ts"
     - "packages/core/src/contracts/harness.ts"
+    - "packages/core/src/contracts/resources.ts"
 ---
 
 # Feature: Harness Telemetry v2
@@ -159,6 +160,122 @@ The record is non-gating operational evidence: a missing state root, malformed r
 
 **Step done boundary.** Recorded-outcome admission executes no inline cited command execution; `alreadyDone` is checked before admission; rendered step verify verdicts are executor-attested with preflight, coder/step evidence, verify gates and the merge transaction backing verification; the eight-part `delivery.command.telemetry.v1` split reports bounds and breaches; commitlint keeps its 15000 ms default timeout; the 2500 ms per-batch fence wait bound (`STEP_DONE_FENCE_WAIT_MS`) sits within `stateWriteMs` 6000 ms; hooks and signing are bypassed with zero hook and signing bypass durations; commit telemetry is async; and two-batch state closure lands in at most two fenced `appendBatch` state writes with one tree read. The 2500 ms per-batch fence wait bound applies to a caller asking nothing, while an explicit or environment ask raises it up to 30000 ms.
 
+## 4c. Resource accounting telemetry
+
+Opt-in resource accounting is a separate host-local observation plane outside
+the state ledger and the change capsule. Its sink is the JSONL file
+`<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`
+written by the adapters host store
+(`packages/adapters/src/host/resource-accounting-store.ts`), with directory
+mode `0700` and file mode `0600`. It carries two data-only record identities:
+`delivery.resource.span.v1` for a bounded worker, gate or declared-step span,
+and `delivery.resource.sample.v1` for a bounded host sample interval carrying
+`intervalStartMs`, `intervalEndMs`, `cpuTimeDeltaMs` and `memoryUsedBytes`.
+Each record is capped at 4096 bytes and an oversize, malformed or unknown-key
+record is refused non-gating. Parsing validates each field with cast-free
+narrowing helpers, and the single `resolveResourcesSettings` declaration with
+its `RESOURCE_DEFAULTS` export backs the one `resolveResourceConfig` guard and
+`createResourceSampler` composition.
+
+**Opt-in and defaults.** The `resources` branch ships `resources.enabled: false` with
+`sampleIntervalMs` 1000, `retentionDays` 7 and `maxBytes` 16777216
+([Configuration Layer](feature-config-layer.md#the-resources-configuration-branch)).
+The `resolveResourceConfig` guard resolves the branch before work: a disabled
+or unset branch starts no sampler, appends nothing and creates no sink file,
+so worker and gate paths stay byte-identical and `metrics` gains only the
+additive tenth `resources` key and digest block; an invalid field is refused
+`config.value.invalid` at `resources.<field>` before any work begins. The
+production tier runner (`scripts/gate/tier.ts`), the battery entries
+(`scripts/gate/battery-durations.ts`) and the CLI gate commands (`verify gates`,
+`verify gate-run` and the `--quality-gates` recorder) resolve the branch before
+any step, gate or child work: when enabled they wire the host-local resource
+store, an epoch `Date.now()` clock and an active-only sampler running on a
+worker thread so it keeps ticking while blocking `spawnSync` steps execute; the
+worker CLI composition uses the same shared store, epoch clock, host-facts
+reader and sampler composition. When off they create no store or sampler and
+perform zero sampler or append work.
+
+**Spans.** A worker span is recorded per spawned, resumed or delivered session
+with the existing identity refs only: `workItemRef` as `changeRef`, available
+`attemptId`/`runId`/`sessionId`, `role`/`seat`, `harnessKind`, `startedAtMs`,
+an observed `endedAtMs` and `status` `closed`; an unobserved end is `unclosed`
+with no fabricated `endedAtMs`, and the production composition registers an
+exit and signal flush (`SIGINT`/`SIGTERM`, re-raising the signal after the
+flush) so an open worker span is written as `unclosed` on an unobserved
+session end. A gate span and one child `gate-step` span per
+declared step are recorded for gate commands, the tier runner and battery
+entries with `gateId`, `changeRef`, `headSha`, optional `tier`, parent
+`parentSpanId`, `stepId`, `startedAtMs`, an observed end and `status`, where
+the child carries its gate's `parentSpanId` and the gate stays open across its
+steps. No span carries a pid, raw argv, environment, prompt, transcript, diff
+or credential.
+
+**Sampling and join.** A bounded sampler reads injected host facts at
+`sampleIntervalMs` only while at least one span is active, records the
+CPU-time delta between consecutive reads and the memory-used snapshot, and
+appends one sample record; no timer runs with zero active spans, and clock,
+facts, sampler or append failures are swallowed with append refusals counted.
+At every active span start/end transition — including sequential sibling step
+boundaries and the closing flush at span end — the sampler boundary-clips and
+flushes the pending interval at the transition instant and restarts its
+baseline there, so no emitted interval straddles a step boundary;
+sequential sibling steps therefore receive unique per-step facts while their
+gate's facts aggregate descendant and self intervals with no double count, and
+only genuinely concurrent non-ancestor spans are shared. The default
+host-facts reader is host-wide and process-tree inclusive: it sums host CPU
+time across `os.cpus()` and reports host memory used as `totalmem() - freemem()`,
+so spawned child and worker work moves the facts, behind the injected
+`readHostFacts` seam rather than the calling process only. The reader and
+sampling loop are one shared implementation embedded once and run on both the
+main thread and the worker thread; the child-CPU test covers the worker-thread
+reader.
+
+Join is a parent/child hierarchy through `parentSpanId`: an interval covering
+a span and its own descendant attributes to the deepest active descendant and
+adds to each ancestor so a gate's facts aggregate its descendant and self
+intervals with no double counting. Only an interval covering genuinely
+concurrent spans outside an ancestor-descendant relation — concurrent siblings,
+two gate runs, or worker plus gate — marks every affected overlapping span
+`shared` with no per-span value; overlap and shared detection runs over every
+matched span before the 50-row report cap, so a span below the cap still marks
+a reported span shared. An
+unclosed span is bounded to the observed horizon (never beyond the next
+unrelated span start), keeps `partial` coverage and never poisons later spans.
+A span with no covering sample is `none`/`unknown` with absent facts; a closed
+uniquely covered span with contiguous samples is `complete`/`zero` when both
+sums are zero and `complete`/`measured` otherwise; a gap or an unclosed
+boundary is `partial`/`partial`. Values are never guessed or split.
+
+**Sink bounds and retention.** Appends serialize per sink through a short
+bounded exclusive lock wait: a fresh foreign lock refuses early after 100 ms
+with counted `state.write.failed` non-gating, and a lock older than 1 s is
+reclaimed as stale. Appends take an append-only path while within
+`retentionDays` and `maxBytes`; at the real default `maxBytes` bound of
+16777216 a full sink retires a batch of oldest records (about one sixteenth of
+the bound, capped at 1 MiB) in one locked atomic replace and restores
+append-only headroom, so appends stay amortized and batched rather than
+rewriting the whole file per append. Under serialization rejected writes are
+counted and lost writes stay tracked as zero, with records older than
+`retentionDays` or retired for `maxBytes` counted as truncation. Rejection,
+loss, retirement and truncation counters persist in the sink's accounting
+sidecar across instances and surface in the metrics `resources` omissions as
+`rejected-write`, `lost-write`, `retired` and `truncated-write` (with
+`truncated` set for any persisted accounting omission). Retirement touches only
+this sink's own records. A read skips malformed lines and counts them, and a
+missing or wholly unreadable/undecodable sink is classified
+`resource.sink-missing` or `resource.sink-damaged` absence rather than zero,
+still carrying its persisted accounting omissions.
+
+**Boundaries and failure posture.** Every append, sampler or span failure is
+swallowed and never changes an outcome, exit code, output, ledger or capsule
+bytes. The sink is host-local, outside the state ledger, the record kinds, the
+derived documents, the capsule events, the salvage path and the repair path,
+and adds no schema-version bump or migration. The privacy boundary is
+aggregate-only: records carry identity refs and times only — no raw argv, pid,
+environment, prompt, transcript, diff or credential — and never raw payloads.
+The additive metrics `resources` read section is specified in
+[Metrics Report and Burn-Rate Alarms](feature-metrics.md).
+
 ## 5. Reading bases
 
 The per-ref projection rule governs every telemetry read over this storage: the families read, the steps read the window-scoped zero-spend evidence composes, and the per-ref baseline records read — the composition seam of the baseline append's fence-scoped idempotency pre-read and post-verified read. Each read answers exactly one work-item ref per invocation; the families read returns that ref's step records, baseline records, harness session records, and capture-outcome records — nothing else. A ledger record whose key falls under a family prefix and names a different ref is skipped in ledger order: it contributes no record, no evidence, no count, and no classification, and its kind and payload are never inspected. `state.store.torn` is reserved for records that are themselves invalid and for requested-ref damage: a family key whose ref remainder is empty (the bare prefix) tears at its own record's position, a requested-ref key carrying the wrong family kind tears at its position, and a requested-ref payload that fails validation tears under its delivered classification. Every preserved tear names the safe location — the store path and the offending record's ledger sequence. Every read composes exactly one verified pass over the ledger, in ledger order, with work linear in total ledger records — the baseline append keeps its delivered helper shape of one idempotency pre-read, one append, and one post-verified read, with no added store read — and the global verified read still parses every record, checks sequence contiguity, and recomputes every checksum regardless of key, so physical damage is caught for every ref.
@@ -185,6 +302,7 @@ The metrics report is the second declared consumer: its `dispatch` block reads t
 - Context-trace extraction is read-only over held root session trees including harness-spawned delegate child sessions and performs no session resume, steer, spawn, or content projection; outside-declared-directories paths are stored by class alone with the path omitted.
 - Ingest runs on the composition edge only, beside the delivered adapter drain. It adds no process primitive, spawn/kill capability, environment-variable handling, blocking work, or network call.
 - The spend read path performs zero harness-store queries; baseline records are capture-time only.
+- Resource-accounting spans and samples carry aggregate identity references, instants and numeric CPU/memory facts only: no raw argv, pid, environment, prompt, transcript, diff or credential may enter the sink or the metrics `resources` payload, and any forged extra key is refused non-gating.
 
 ## 7. Quality assurance
 
@@ -192,6 +310,7 @@ The metrics report is the second declared consumer: its `dispatch` block reads t
 |---|---|---|
 | Ingest and attribution | `telemetry-ingest`, `telemetry-attribution` | I-01..I-07 degradation matrix, non-interference, failure accounting, five dimensions, no misattribution. |
 | Storage | `telemetry-storage-migration`, `telemetry-storage-damage`, `telemetry-storage-growth`, `telemetry-storage-coexistence` | Re-read migration equality, `state.*` damage identities, linear growth, both planes coexisting. |
+| Resource accounting | `config-resolver`, `telemetry-storage-growth`, `telemetry-privacy`, `telemetry-attribution`, `telemetry-timing`, `harness-opencode-resume-stream`, `metrics-report` | Sink path/modes/cap/retention, zero privacy canaries, unique and shared join, coverage vocabulary, bounded worker spans with existing refs and unobserved `unclosed` end, and the additive metrics `resources` section. |
 | Reading bases | `telemetry-foreign-ref-skip` | The multi-ref classification matrix (TC-TELEMETRY-040..056) over every per-ref telemetry read — the families projection, the steps read, and the baseline idempotency pre/post reads through the real delivered helper: well-formed foreign family keys skipped without kind or payload inspection, bare-prefix malformed keys tearing at their own position in both families, requested-ref kind-mismatch and payload tears preserved at exact locations, idempotency preserved with pre-existing records byte-identical, the single-verified-pass bound at ledger scale with no added store read, single-ref golden equality, and the golden-before-fix regression named for the GH-381 review advisory, joined by the spend fold. |
 | Timing and basis | `telemetry-timing`, `spend-v2-fold-basis` | Delivered-record durations, stall and restart joins, S-01..S-09 basis cells. |
 | Cross-cutting | `telemetry-disclosure`, `telemetry-determinism`, `telemetry-privacy`, `telemetry-audit-compose`, `telemetry-hermetic`, `telemetry-mutants` | Disclosure, determinism, privacy, audit composition, offline posture, and the disabling honesty mutants. |

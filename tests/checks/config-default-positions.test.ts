@@ -300,7 +300,8 @@ describe("GH-546 archive defaults positions", () => {
     ) as { positions: Record<string, number>; sourceHash: string };
     expect(shipped.positions.archive).toBeGreaterThan(0);
     expect(shipped.positions.archive).toBeLessThan(shipped.positions.compaction ?? -1);
-    expect(Object.keys(shipped.positions).at(-1)).toBe("compaction");
+    expect(shipped.positions.compaction).toBeLessThan(shipped.positions.resources ?? -1);
+    expect(Object.keys(shipped.positions).at(-1)).toBe("resources");
     const effective = resolveConfig({ defaultPositions: shipped });
     expect(effective.ok).toBe(true);
     if (effective.ok) {

@@ -3417,6 +3417,42 @@ export {
   type PhaseTransitionRecord,
   REGISTRY_SCHEMA_VERSION,
 } from "./registry.js";
+// The opt-in resource accounting vocabulary (GH-593 API-02, DEC-02..DEC-05):
+// schema ids, closed vocabularies, bounds, sink names, absence reasons and
+// record/section types. Data and types only; the pure join lives in the domain.
+export {
+  RESOURCE_ABSENCE_REASONS,
+  RESOURCE_COVERAGE_STATUSES,
+  RESOURCE_COVERAGES,
+  RESOURCE_DEFAULTS,
+  RESOURCE_DIRECTORY_NAME,
+  RESOURCE_FILE_NAME,
+  RESOURCE_RECORD_MAX_BYTES,
+  RESOURCE_REPORT_MAX_SPANS,
+  RESOURCE_REPORT_OMISSION_REASONS,
+  RESOURCE_SAMPLE_SCHEMA_ID,
+  RESOURCE_SPAN_KINDS,
+  RESOURCE_SPAN_SCHEMA_ID,
+  RESOURCE_SPAN_STATUSES,
+  type ResourceAbsenceReason,
+  type ResourceCoverage,
+  type ResourceCoverageStatus,
+  type ResourceJoinedSpan,
+  type ResourceReportAbsent,
+  type ResourceReportOmission,
+  type ResourceReportOmissionReason,
+  type ResourceReportPresent,
+  type ResourceReportRow,
+  type ResourceReportSection,
+  type ResourceSampleRecord,
+  type ResourceSinkAccounting,
+  type ResourceSpanFacts,
+  type ResourceSpanKind,
+  type ResourceSpanRecord,
+  type ResourceSpanStatus,
+  type ResourcesSettings,
+  resolveResourcesSettings,
+} from "./resources.js";
 // The command-surface envelope lives beside the generic `Result<T, E>` and does
 // not replace it (DEC-1). See `./result` for the full contract documentation.
 export {

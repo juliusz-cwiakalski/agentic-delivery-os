@@ -2058,6 +2058,21 @@ export {
   selectProjectGroups,
   validateProjectGroupsDocument,
 } from "./project-groups.js";
+// The pure opt-in resource accounting rules (GH-593 PH-01; API-01, API-03):
+// settings validation, record builders, unique overlap join, coverage and the
+// bounded report section.
+export {
+  buildResourceReport,
+  buildResourceSampleRecord,
+  buildResourceSpanRecord,
+  joinResourceSamples,
+  RESOURCE_DEFAULTS,
+  type ResourceReportInput,
+  type ResourceSampleInput,
+  type ResourceSpanInput,
+  type ResourcesSettings,
+  resolveResourcesSettings,
+} from "./resources.js";
 export {
   isLargeChange,
   isReviewReader,

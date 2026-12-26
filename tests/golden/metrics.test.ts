@@ -79,6 +79,21 @@ describe("the metrics goldens are committed bytes", () => {
     insufficient.dispose();
   }, 30_000);
 
+  test("the machine golden carries the additive tenth resources key after truncated", () => {
+    const data = JSON.parse(golden("bare.json")) as Record<string, unknown>;
+    expect(Object.keys(data).slice(-2)).toEqual(["truncated", "resources"]);
+    expect(data.resources).toEqual({
+      state: "absent",
+      ref: METRICS_REF,
+      reason: "resource.sink-missing",
+      omitted: 0,
+      omissions: [],
+    });
+    expect(golden("bare.txt")).toContain(
+      "Resources: absent ref=GH-299 reason=resource.sink-missing omitted=0\n  omissions=none",
+    );
+  }, 30_000);
+
   test("the regeneration script exists as the explicit reviewed command", () => {
     const script = readFileSync(join(GOLDEN, "regenerate.ts"), "utf8");
     expect(script).toContain("export const regenerate");

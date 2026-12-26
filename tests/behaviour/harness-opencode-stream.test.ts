@@ -7,7 +7,13 @@
  * through the fake starter; no harness CLI is invoked.
  */
 import { describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { createOpencodeSession } from "../../packages/adapters/src/harness/index";
+import {
+  guardResourceWorkerSpans,
+  resolveResourceConfig,
+} from "../../packages/adapters/src/host/index";
 import type { HarnessEvidence, HarnessSessionPort } from "../../packages/core/src/contracts/index";
 import {
   assembleLiveness,
@@ -663,6 +669,129 @@ describe("TC-OCS-048 the pinned error event makes failureReported falsifiable", 
   }, 30_000);
 });
 
+describe("TC-16 characterization baseline: resources unset leaves the worker path inert", () => {
+  test("the worker stream output and exit stay byte-identical and create no resource file", async () => {
+    mkdirSync(join(process.cwd(), "tmp/tmpdir"), { recursive: true });
+    const root = mkdtempSync(join(process.cwd(), "tmp/tmpdir/gh593-worker-baseline-"));
+    try {
+      const runOnce = async (): Promise<string> => {
+        const fake = fakeFor({ lines: HAPPY_PATH_LINES, autoEnd: true });
+        const port = makePort(fake);
+        const spawned = await port.spawn({
+          ...spawnInput(),
+          descriptor: { ...SPAWN_ENV_DESCRIPTOR, workDirectory: root },
+        });
+        expect(spawned.ok).toBe(true);
+        if (!spawned.ok) throw new Error("spawn failed");
+        const collected = await evidenceOf(port, spawned.value);
+        return JSON.stringify({
+          handle: spawned.value,
+          evidence: collected,
+          invocations: fake.invocations.map((entry) => ({
+            file: entry.file,
+            args: entry.args,
+          })),
+        });
+      };
+      const first = await runOnce();
+      const second = await runOnce();
+      expect(second).toBe(first);
+      expect(first).not.toContain("resource-accounting");
+      expect(readdirSync(root)).toEqual([]);
+      expect(existsSync(join(root, "resource-accounting"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
+
 // Keep the case-id union referenced so a case rename is a compile error.
 const CASE_IDS: readonly StreamCaseId[] = STREAM_CASES.map((testCase) => testCase.id);
 void CASE_IDS;
+
+describe("GH-593 TC-02 off and invalid resource guard keep the worker path inert", () => {
+  const workerOutput = async (port: HarnessSessionPort, root: string): Promise<string> => {
+    const spawned = await port.spawn({
+      ...spawnInput(),
+      descriptor: { ...SPAWN_ENV_DESCRIPTOR, workDirectory: root },
+    });
+    expect(spawned.ok).toBe(true);
+    if (!spawned.ok) throw new Error("spawn failed");
+    const collected = await evidenceOf(port, spawned.value);
+    return JSON.stringify({ handle: spawned.value, evidence: collected });
+  };
+
+  test("resources disabled returns the untouched port with zero sampler starts, zero appends and byte-identical output", async () => {
+    mkdirSync(join(process.cwd(), "tmp/tmpdir"), { recursive: true });
+    const root = mkdtempSync(join(process.cwd(), "tmp/tmpdir/gh593-worker-off-"));
+    try {
+      const baselineFake = fakeFor({ lines: HAPPY_PATH_LINES, autoEnd: true });
+      const baseline = await workerOutput(makePort(baselineFake), root);
+
+      const offFake = fakeFor({ lines: HAPPY_PATH_LINES, autoEnd: true });
+      const basePort = makePort(offFake);
+      const sampler = { begin: 0, end: 0, appends: 0 };
+      const guard = guardResourceWorkerSpans(
+        basePort,
+        { resources: { enabled: false } },
+        {
+          sink: {
+            append: () => {
+              sampler.appends += 1;
+              return { ok: true };
+            },
+          },
+          nowMs: () => 1000,
+          sampler: {
+            beginSpan: () => {
+              sampler.begin += 1;
+            },
+            endSpan: () => {
+              sampler.end += 1;
+            },
+          },
+        },
+      );
+      expect(guard.ok).toBe(true);
+      if (!guard.ok) return;
+      expect(guard.active).toBe(false);
+      expect(guard.port).toBe(basePort);
+      const guarded = await workerOutput(guard.port, root);
+      expect(guarded).toBe(baseline);
+      expect(sampler).toEqual({ begin: 0, end: 0, appends: 0 });
+      expect(readdirSync(root)).toEqual([]);
+      expect(existsSync(join(root, "resource-accounting"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  test("invalid resources fields refuse config.value.invalid naming resources.<field> before work", () => {
+    const defaults = resolveResourceConfig({});
+    expect(defaults).toEqual({
+      ok: true,
+      active: false,
+      settings: { enabled: false, sampleIntervalMs: 1000, retentionDays: 7, maxBytes: 16777216 },
+    });
+    const basePort = makePort(fakeFor({ lines: HAPPY_PATH_LINES, autoEnd: true }));
+    const options = {
+      sink: { append: () => ({ ok: true }) },
+      nowMs: () => 1000,
+    };
+    const cases: readonly [Readonly<Record<string, unknown>>, string][] = [
+      [{ resources: { enabled: "yes" } }, "resources.enabled"],
+      [{ resources: { sampleIntervalMs: 0 } }, "resources.sampleIntervalMs"],
+      [{ resources: { retentionDays: -1 } }, "resources.retentionDays"],
+      [{ resources: { maxBytes: true } }, "resources.maxBytes"],
+    ];
+    for (const [values, key] of cases) {
+      const guard = guardResourceWorkerSpans(basePort, values, options);
+      expect(guard.ok, key).toBe(false);
+      if (!guard.ok) {
+        expect(guard.error.kind).toBe("config");
+        expect(guard.error.code).toBe("config.value.invalid");
+        expect(guard.error.key).toBe(key);
+      }
+    }
+  }, 30_000);
+});

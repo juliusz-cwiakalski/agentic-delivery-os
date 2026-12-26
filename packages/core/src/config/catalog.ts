@@ -929,6 +929,25 @@ const MESSAGE_BRANCH = {
 } as const satisfies CatalogField;
 
 /**
+ * The typed `resources` branch (GH-593 API-01, DEC-01).
+ *
+ * Opt-in resource accounting: `enabled` defaults false, and the three bounded
+ * settings carry the owner-fixed defaults in `PRODUCTION_DEFAULTS`. The schema
+ * owns the type split; `resolveResourcesSettings` validates the boolean and
+ * positive safe integer domains and refuses `config.value.invalid` at
+ * `resources.<field>` before work.
+ */
+const RESOURCES_BRANCH = {
+  type: "object",
+  fields: {
+    enabled: { type: "boolean" },
+    sampleIntervalMs: { type: "number" },
+    retentionDays: { type: "number" },
+    maxBytes: { type: "number" },
+  },
+} as const satisfies CatalogField;
+
+/**
  * The production catalog. `provider` is a typed branch (GH-182 F-1); its
  * dynamic-name maps use the additive record field kind (PD-F), while every
  * fixed branch keeps exact unknown-key discipline.
@@ -971,6 +990,7 @@ export const PRODUCTION_CATALOG = {
   poll: POLL_BRANCH,
   archive: ARCHIVE_BRANCH,
   compaction: COMPACTION_BRANCH,
+  resources: RESOURCES_BRANCH,
 } as const satisfies ConfigCatalog;
 
 export const fieldAt = (

@@ -6448,7 +6448,7 @@ const GH568_ROWS: readonly Gh568Row[] = [
   },
   {
     page: "doc/spec/features/feature-config-layer.md",
-    required: ["merge.held-landing-budget", "1800", "157", "config.value.invalid"],
+    required: ["merge.held-landing-budget", "1800", "162", "config.value.invalid"],
   },
   {
     page: "doc/spec/features/feature-coordinator-supervision.md",
@@ -11872,7 +11872,7 @@ const GH565_ROWS: readonly Gh565Row[] = [
       "boolean",
       "default false",
       "config.value.invalid",
-      "157",
+      "162",
       "landing branch",
     ],
   },
@@ -14838,7 +14838,7 @@ const GH546_PAGE_ROWS: readonly Gh546PageRow[] = [
       "## The archive configuration branch",
       "archive.enabled",
       "archive.sign",
-      "157 configuration keys",
+      "162 configuration keys",
       "`archive`, and `compaction` branches",
       "A wrong type or an unknown key under `archive` is refused `config.value.invalid`",
     ],
@@ -15631,7 +15631,7 @@ const GH586_ROWS: readonly Gh586Row[] = [
   },
   {
     page: "doc/spec/features/feature-state-layer.md",
-    lastUpdated: "2026-12-22",
+    lastUpdated: "2026-12-25",
     required: [
       "**Closeout lane-file destination:**",
       "`<state root>/closeout-lane-files/<workItemRef>/`",
@@ -17752,6 +17752,7 @@ type Gh669Row = {
   readonly required: readonly string[];
   readonly distribution: string;
   readonly metadata: boolean;
+  readonly lastUpdated?: string;
 };
 
 const GH669_REQUIRED_COMMON = [
@@ -17815,6 +17816,7 @@ const GH669_ROWS: readonly Gh669Row[] = [
     ],
     distribution: "internal",
     metadata: true,
+    lastUpdated: "2026-12-25",
   },
   {
     page: GH669_VERIFY_GATES_SPEC,
@@ -17825,6 +17827,7 @@ const GH669_ROWS: readonly Gh669Row[] = [
     ],
     distribution: "internal",
     metadata: true,
+    lastUpdated: "2026-12-26",
   },
   {
     page: GH669_DELIVERY_LIFECYCLE_SPEC,
@@ -17900,7 +17903,7 @@ export const gh669FrontMatterViolations = (
       failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
     }
     if (!row.metadata) continue;
-    const expectedLastUpdated = row.page === GH669_VERIFY_GATES_SPEC ? "2026-12-26" : "2026-12-24";
+    const expectedLastUpdated = row.lastUpdated ?? "2026-12-24";
     if (String(parsed.last_updated) !== expectedLastUpdated) {
       failures.push(`${row.page}: last_updated is not ${expectedLastUpdated}`);
     }
@@ -18006,8 +18009,7 @@ describe("GH-669 the seven goal docs, GH-595 pin wording and five-package minor 
         failures.push(`${row.page}: an altered ados_distribution was not detected`);
       }
       if (!row.metadata) continue;
-      const expectedLastUpdated =
-        row.page === GH669_VERIFY_GATES_SPEC ? "2026-12-26" : "2026-12-24";
+      const expectedLastUpdated = row.lastUpdated ?? "2026-12-24";
       const staleDate = (page: string): string | undefined =>
         page === row.page
           ? original.replace(`last_updated: ${expectedLastUpdated}`, "last_updated: 2026-12-23")
@@ -18061,6 +18063,532 @@ describe("GH-669 the seven goal docs, GH-595 pin wording and five-package minor 
     expect(
       gh669ChangesetViolations(original.replace(/release/giu, "shipment")).join("\n"),
     ).toContain("body does not name release");
+  });
+});
+
+/**
+ * GH-593 TC-12 — the ten reconciled current-truth pages state the opt-in
+ * resource-accounting contract: the additive `resources` config branch with
+ * the shipped defaults and 162 config keys, the host-local bounded span/sample
+ * JSONL sink and its retention/privacy, worker/gate/step spans with existing
+ * refs and no raw payload, the unchanged liveness/supervise no-CPU field, the
+ * additive tenth metrics `resources` section, and the real fast-tier overhead
+ * proof. Stale 154-key and nine-key claims and missing statements fail by name.
+ */
+type Gh593Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH593_PAGES = [
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-telemetry-v2.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/spec/features/feature-session-lifecycle-economics.md",
+  "doc/spec/features/feature-supervise.md",
+  "doc/spec/features/feature-metrics.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-adapter-reference-behavior.md",
+] as const;
+
+const GH593_LATE_PAGES = new Set([
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/spec/features/feature-verify-gates.md",
+]);
+
+const GH593_GLOBAL_STALE = [
+  "154 configuration keys",
+  "154-key ordinary catalog",
+  "154 `catalogPaths`",
+  "exactly nine keys",
+  "nine-key",
+  "the nine data keys",
+  "nine keys",
+] as const;
+
+const GH593_ROWS: readonly Gh593Row[] = [
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    required: [
+      "Resource accounting is not a state record",
+      "`<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`",
+      "`0700`",
+      "`0600`",
+      "4096",
+      "`resources.retentionDays`",
+      "`resources.maxBytes`",
+      "`resource.sink-missing`",
+      "`resource.sink-damaged`",
+      "`delivery.resource.span.v1`",
+      "`delivery.resource.sample.v1`",
+      "outside the state ledger",
+      "no raw argv, pid, environment, prompt, transcript, diff or credential",
+      "non-gating",
+      "host-wide and process-tree inclusive",
+      "deepest active descendant",
+      "without double counting",
+      "pre-cap overlap detection",
+      "rejected writes counted",
+      "lost writes tracked",
+      "epoch `Date.now()` clock",
+      "worker-thread sampler",
+      "boundary-clips and flushes intervals at every active span start/end transition including the closing flush at span end",
+      "one shared implementation across main and worker threads",
+      "production tier, battery and CLI gate commands",
+      "production worker spans record `unclosed` without a fabricated end on exit/signal flush",
+      "short bounded exclusive lock wait",
+      "batched atomic compaction",
+      "rejected, lost, retired and truncated counters persist",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-telemetry-v2.md",
+    required: [
+      "## 4c. Resource accounting telemetry",
+      "delivery.resource.span.v1",
+      "delivery.resource.sample.v1",
+      "4096",
+      "0700",
+      "0600",
+      "retentionDays",
+      "maxBytes",
+      "resource.sink-missing",
+      "resource.sink-damaged",
+      "aggregate-only",
+      "no raw argv, pid, environment, prompt, transcript, diff or credential",
+      "resources.enabled",
+      "sampleIntervalMs",
+      "complete",
+      "partial",
+      "shared",
+      "worker",
+      "gate-step",
+      "tenth",
+      "never guessed or split",
+      "host-wide and process-tree inclusive",
+      "deepest active descendant",
+      "aggregate its descendant and self intervals with no double counting",
+      "siblings, two gate runs, or worker plus gate",
+      "before the 50-row report cap",
+      "bounded to the observed horizon",
+      "worker thread",
+      "epoch `Date.now()` clock",
+      "rejected writes are counted",
+      "lost writes stay tracked",
+      "cast-free",
+      "boundary-clips and flushes the pending interval at the transition instant",
+      "closing flush at span end",
+      "sequential sibling steps",
+      "genuinely concurrent spans outside an ancestor-descendant relation",
+      "one shared implementation embedded once and run on both the main thread and the worker thread",
+      "worker-thread reader",
+      "exit and signal flush",
+      "short bounded exclusive lock wait",
+      "batch of oldest records",
+      "amortized and batched",
+      "rejected-write",
+      "lost-write",
+      "retired",
+      "truncated-write",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    required: [
+      "Opt-in resource accounting spans and fast-tier overhead proof (GH-593)",
+      "gate-step",
+      "no raw argv",
+      "resources.enabled",
+      "below 1%",
+      "real declared ten-step fast-tier run",
+      "PROOF-14",
+      "byte-identical",
+      "tenth `resources` key",
+      "resolve the `resources` branch before work",
+      "epoch `Date.now()` clock",
+      "worker thread",
+      "host-wide, process-tree-inclusive CPU-time total and memory-used bytes",
+      "deepest active descendant",
+      "real default `maxBytes` bound of 16777216",
+      "headroom below one record",
+      "production sampler with robust repeated measurement",
+      "boundary-clips and flushes its pending interval at every active span start/end transition including the closing flush at span end",
+      "sequential sibling step spans receive unique per-step facts",
+      "genuinely concurrent non-ancestor overlaps",
+      "one shared host-facts reader and sampling loop implementation",
+      "exit and signal flush",
+      "short bounded lock wait with early refusal on a fresh foreign lock and stale-lock reclamation",
+      "amortized and batched",
+      "persisted rejected, lost, retired and truncated counters",
+      "CLI gate commands",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    required: [
+      "Opt-in resource span recording (GH-593)",
+      "gate-step",
+      "parentSpanId",
+      "headSha",
+      "no raw argv",
+      "below 1%",
+      "resources.enabled",
+      "byte-identical",
+      "non-gating",
+      "config-override mode",
+      "resolve the `resources` branch before any step or child work",
+      "epoch `Date.now()` clock",
+      "worker thread",
+      "host-wide, process-tree-inclusive CPU-time total and memory-used bytes",
+      "deepest active descendant",
+      "non-ancestor-descendant overlaps",
+      "before the 50-row report cap",
+      "observed horizon",
+      "real default `maxBytes` bound of 16777216",
+      "headroom below one record",
+      "robust repeated measurement",
+      "failing test",
+      "proof's own cited test file(s)",
+      "boundary-clips and flushes its pending interval at every active span start/end transition including the closing flush at span end",
+      "sequential sibling step spans receive unique per-step facts",
+      "genuinely concurrent non-ancestor-descendant overlaps",
+      "one shared implementation embedded once",
+      "worker-thread reader is covered by the child-CPU test",
+      "short bounded lock wait with early refusal on a fresh foreign lock and stale-lock reclamation",
+      "batch of oldest records",
+      "amortized and batched",
+      "persisted rejected, lost, retired and truncated counters",
+      "Production worker spans record `unclosed` without a fabricated `endedAtMs` on the exit and signal flush",
+      "own-test set is non-empty",
+      "no own test path applies no exclusion",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-harness-adapters.md",
+    required: [
+      "## 6a. Opt-in resource accounting worker spans",
+      "delivery.resource.span.v1",
+      "worker span",
+      "unclosed",
+      "no fabricated `endedAtMs`",
+      "never a pid, raw argv, environment, prompt, transcript, diff or credential",
+      "resources.enabled",
+      "byte-identical",
+      "attemptId",
+      "harnessKind",
+      "host-wide, process-tree-inclusive CPU-time total and memory-used bytes",
+      "one shared sampler",
+      "epoch `Date.now()` clock",
+      "rejected writes counted",
+      "exit and signal flush (`exit`, `SIGINT` and `SIGTERM`, re-raising the signal after flushing)",
+      "one shared host-facts reader and sampling loop implementation",
+      "child-CPU test covers the worker-thread reader",
+      "boundary-clips and flushes its pending interval at every active span start/end transition including the closing flush at span end",
+      "short bounded lock wait with early refusal on a fresh foreign lock and stale-lock reclamation",
+      "batch of oldest records",
+      "amortized and batched",
+      "persisted rejected/lost/retired/truncated counters",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-session-lifecycle-economics.md",
+    required: [
+      "There is no CPU field in the shape, no CPU-derived value in the evaluation, and no CPU signal source.",
+      "No CPU field exists in the signal shape, no adapter maps a CPU fact, and a CPU-only reading cannot classify a verdict.",
+      "Resource accounting is not liveness",
+      "delivery.resource.span.v1",
+      "delivery.resource.sample.v1",
+      "resource-accounting/<changeRef>/resource-accounting.jsonl",
+      "never a liveness signal",
+      "host-wide, process-tree-inclusive CPU-time total and memory-used bytes",
+      "resolve the `resources` branch before work",
+      "aggregate descendant and self facts without double counting",
+      "one shared implementation across main and worker threads",
+      "production tier, battery and CLI gate commands",
+      "boundary-clips and flushes intervals at every active span start/end transition including the closing flush at span end",
+      "production worker spans flush unclosed on exit and signal",
+      "genuinely concurrent non-ancestor overlaps",
+      "pre-cap overlap detection",
+      "unclosed spans bounded to the observed horizon",
+      "short bounded lock wait with early refusal",
+      "amortized and batched",
+      "persists rejected, lost, retired and truncated counters surfaced in the metrics `resources` omissions",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-supervise.md",
+    required: [
+      "No pid, process start time, CPU, session identifier, or process-port value exists in the shape",
+      "Resource accounting is not a supervision input",
+      "resource-accounting/<changeRef>/resource-accounting.jsonl",
+      "never classification input",
+      "no CPU field",
+      "host-wide, process-tree-inclusive CPU-time total and memory-used bytes",
+      "resolve the `resources` branch before work",
+      "deepest active descendant",
+      "without double counting",
+      "one shared host-facts reader and sampling loop implementation",
+      "production tier, battery and CLI gate commands",
+      "boundary-clips and flushes intervals at every active span start/end transition including the closing flush at span end",
+      "production worker spans flush unclosed on exit and signal",
+      "genuinely concurrent non-ancestor overlaps",
+      "pre-cap overlap detection",
+      "short bounded lock wait with early refusal",
+      "batched retirement at the real default `maxBytes` bound",
+      "persisted rejected, lost, retired and truncated counters",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-metrics.md",
+    required: [
+      "exactly ten keys",
+      "additive tenth `resources`",
+      "appended after `truncated`",
+      "RESOURCE_REPORT_MAX_SPANS",
+      "resource.sink-missing",
+      "resource.sink-damaged",
+      "ref-mismatch",
+      "outside-window",
+      "span-cap",
+      "malformed-line",
+      "never zero",
+      "`shared`",
+      "`partial`",
+      "`zero`",
+      "`measured`",
+      "`unknown`",
+      "Resources: absent",
+      "host-local resource-accounting sink",
+      "host-wide, process-tree-inclusive reader",
+      "deepest active descendant",
+      "without double counting",
+      "before the 50-row report cap",
+      "observed horizon",
+      "rejected writes counted",
+      "lost writes tracked",
+      "serializes appends per sink",
+      "`rejected-write`",
+      "`lost-write`",
+      "`retired`",
+      "`truncated-write`",
+      "persisted rejected, lost, retired and truncated write counters",
+      "boundary-clips and flushes sample intervals at every active span start/end transition including the closing flush at span end",
+      "sequential sibling step intervals are unique",
+      "genuinely concurrent spans outside an ancestor-descendant relation",
+      "short bounded lock wait",
+      "batch of oldest records",
+      "amortized and batched",
+      "persisted accounting omission",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "## The resources configuration branch",
+      "`resources.enabled`",
+      "`resources.sampleIntervalMs`",
+      "`resources.retentionDays`",
+      "`resources.maxBytes`",
+      "`false`",
+      "`1000`",
+      "`7`",
+      "`16777216`",
+      "`config.value.invalid`",
+      "`resources.<field>`",
+      "162 configuration keys",
+      "162 `catalogPaths`",
+      "`resources` after `compaction`",
+      "single core declaration",
+      "one shared sampler",
+      "epoch `Date.now()` clock",
+      "worker-thread sampler",
+      "host-wide and process-tree inclusive",
+      "nested parent/child gate/step spans aggregate gate facts without double counting",
+      "rejected writes counted",
+      "lost writes tracked",
+      "CLI gate commands",
+      "one shared host-facts reader and sampling loop implementation",
+      "boundary-clips and flushes intervals at every active span start/end transition including the closing flush at span end",
+      "sequential sibling steps receive unique per-step facts",
+      "genuinely concurrent non-ancestor overlaps",
+      "production worker spans flush unclosed on exit and signal",
+      "short bounded lock wait with early refusal",
+      "batch of oldest records",
+      "amortized and batched",
+      "persisted rejected, lost, retired and truncated counters",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-adapter-reference-behavior.md",
+    required: [
+      "162 configuration keys",
+      "additive `resources` branch after `compaction`",
+      "tenth `resources` metrics key",
+      "production tier runner and battery entries resolve it before work",
+      "host-wide, process-tree inclusive",
+      "nested parent/child gate/step spans aggregate gate facts without double counting",
+      "CLI gate commands `verify gates`, `verify gate-run` and the `--quality-gates` recorder",
+      "boundary-clips and flushes intervals at every active span start/end transition including the closing flush at span end",
+      "sequential sibling steps receive unique per-step facts",
+      "one shared host-facts reader and sampling loop implementation",
+      "genuinely concurrent non-ancestor overlaps",
+      "production worker spans flush unclosed",
+      "short bounded lock wait with early refusal",
+      "batch of oldest records",
+      "amortized and batched",
+      "persists rejected/lost/retired/truncated counters",
+    ],
+  },
+];
+
+export const gh593Violations = (
+  rows: readonly Gh593Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH593_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-593 page set is not the declared ten resource-accounting pages");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const flat = flatDocText(text);
+    for (const phrase of GH593_GLOBAL_STALE) {
+      if (flat.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    for (const phrase of row.required) {
+      if (!flat.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.ados_distribution ?? "") !== "internal") {
+      failures.push(`${row.page}: ados_distribution is not preserved as internal`);
+    }
+    const expectedLastUpdated = GH593_LATE_PAGES.has(row.page) ? "2026-12-26" : "2026-12-25";
+    if (String(parsed.last_updated ?? "") !== expectedLastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${expectedLastUpdated}`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const related = Array.isArray(links.related_changes) ? links.related_changes.map(String) : [];
+    if (!related.includes("GH-593")) {
+      failures.push(`${row.page}: links.related_changes does not include GH-593`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-593 TC-12 the ten reconciled pages state the opt-in resource-accounting contract", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the ten declared pages carry every resource statement and no stale count", () => {
+    expect(GH593_PAGES.length).toBe(10);
+    expect(gh593Violations(GH593_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and a missing page fails by name", () => {
+    expect(gh593Violations(GH593_ROWS.slice(0, 9), pageText).join("\n")).toContain(
+      "GH-593 page set is not the declared ten resource-accounting pages",
+    );
+    const extra = [
+      ...GH593_ROWS,
+      { page: "doc/spec/features/feature-invented.md", required: ["x"] },
+    ];
+    expect(gh593Violations(extra, pageText).join("\n")).toContain(
+      "GH-593 page set is not the declared ten resource-accounting pages",
+    );
+  });
+
+  test("every required arm fails by name when removed", () => {
+    const failures: string[] = [];
+    for (const row of GH593_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh593Violations(GH593_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every stale count fails by name and a missing GH-593 trace fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH593_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of GH593_GLOBAL_STALE) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh593Violations(GH593_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+      const withoutTrace = (page: string): string | undefined =>
+        page === row.page ? original.split('"GH-593"').join('"GH-000"') : pageText(page);
+      if (
+        !gh593Violations(GH593_ROWS, withoutTrace)
+          .join("\n")
+          .includes("links.related_changes does not include GH-593")
+      ) {
+        failures.push(`${row.page}: missing GH-593 trace was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every page preserves ados_distribution internal and its last_updated pin", () => {
+    const failures: string[] = [];
+    for (const row of GH593_ROWS) {
+      const original = pageText(row.page) ?? "";
+      const expectedLastUpdated = GH593_LATE_PAGES.has(row.page) ? "2026-12-26" : "2026-12-25";
+      const wrongDistribution = (page: string): string | undefined =>
+        page === row.page
+          ? original.replace("ados_distribution: internal", "ados_distribution: redistributable")
+          : pageText(page);
+      if (
+        !gh593Violations(GH593_ROWS, wrongDistribution)
+          .join("\n")
+          .includes(`${row.page}: ados_distribution is not preserved as internal`)
+      ) {
+        failures.push(`${row.page}: an altered ados_distribution was not detected`);
+      }
+      const staleDate = (page: string): string | undefined =>
+        page === row.page
+          ? original.replace(`last_updated: ${expectedLastUpdated}`, "last_updated: 2026-12-24")
+          : pageText(page);
+      if (
+        !gh593Violations(GH593_ROWS, staleDate)
+          .join("\n")
+          .includes(`${row.page}: last_updated is not ${expectedLastUpdated}`)
+      ) {
+        failures.push(`${row.page}: a stale last_updated was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
   });
 });
 

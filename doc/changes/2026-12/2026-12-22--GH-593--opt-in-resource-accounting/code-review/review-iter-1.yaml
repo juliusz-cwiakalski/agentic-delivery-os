@@ -1,0 +1,135 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-593
+branch: feat/GH-593/opt-in-resource-accounting
+status: FAIL
+summary: "Round 1 reviewed the complete diff against main-tools (merge base 1cac7fca1, round-start candidate bafae8170, 82 files) with the GH-665 topology merged (ci-topology OK: 7 bash jobs intact, 19 TS jobs present). The off path, the additive tenth metrics key, the sink bounds/retention/privacy boundary, the config branch and the doc pins are solid and their proofs pass. Six material findings stand: the shipped host-facts readers measure the calling process rather than the host or the spawned worker/gate work (RFIND-14); the tier and battery runners record nothing in production when enabled and their default sampler cannot tick under blocking spawnSync steps (RFIND-15); the AC-10 below-1% proof measures an in-memory sink and a no-op sampler while the delivered sink costs 7-80 ms per append and the worker sampler blocks 1.1-4.5% of wall time (RFIND-16); the join marks every nested gate/step span shared so no gate run can ever report a fact (RFIND-17, design, escalation below); the PROOF-05/PROOF-14 obligation run recorded FAIL twice on the candidate with an unnamed assertion and a non-deterministic 1% wall-clock comparison (RFIND-18); and a removal check survived PROOF-19 because the revert set includes the proof own test file (RFIND-12). Plan audit: all six phases carry pm-notes entries and 17 step.done events match the 17 declared steps; the diff stays inside the declared paths. Spec compliance fails on ticket AC 3 (tier/battery runners), AC 4 (host facts) and the overhead NFR. Docs gap: the spec pages state the tier runner and battery entries record spans when enabled, which production does not do, and are silent on the fact source. INCIDENT: during the plan audit `jaiship workflow next GH-593` recorded the review phase complete and committed 6ac099ff6 while no finding stood yet, so the lifecycle reads `gates` although this round fails; the PM must reopen (see next_step)."
+severity_breakdown:
+  critical: 0
+  high: 5
+  medium: 4
+  low: 2
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: correctness
+    location: "packages/adapters/src/host/resource-sampler.ts:199"
+    message: "RFIND-14 (material, code). Both shipped host-facts readers sample the calling process only: process.cpuUsage() plus process.memoryUsage().rss here and in createDefaultGateSampler (scripts/gate/resource-spans.ts:109-126). Probe: two spawned children burned 1499.97 ms and 1499.85 ms of CPU while the reader cpuTimeTotalMs moved 25.232 -> 30.07 (delta 4.838 ms). The ticket requires host CPU-time delta and memory-used bytes; no test exercises either reader."
+    suggestion: "Read host-wide (or process-tree inclusive) facts behind the injected seam and test the production reader against real child work."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: high
+    confidence: high
+    category: correctness
+    location: "scripts/gate/resource-spans.ts:328"
+    message: "RFIND-15 (material, code). With resources.enabled true the tier runner and both battery CLI entries record nothing in production: tier.ts main passes no sink (tier.ts:229), configureGateSpanRecorder returns recorder undefined without a sink (resource-spans.ts:319-336), and battery-durations.ts never reads resources (:612, :2027-2031, :2152-2156). With a sink injected the default gate sampler recorded 0 samples across ten blocking spawnSync steps in 12050 ms (async control 12), and the default clock is performance.now() (tier.ts:132), so startedAtMs is process-relative. PROOF-05 and PROOF-16 pass only with injected sink, sampler and clock."
+    suggestion: "Wire the host store, epoch instants and a sampler that can tick into the script entry points, and prove them without doubles."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: high
+    confidence: high
+    category: coverage
+    location: "tests/gate/gate-wiring-invariants.test.ts:2335"
+    message: "RFIND-16 (material, coverage). The PROOF-14 ratio (below 0.01) measures the enabled run with an in-memory array sink and a counter-only sampler that never ticks, so none of the delivered cost is measured. The delivered sink rewrites the whole file per append: median 0.05 ms fresh, 7.26 ms at 10k records, 38.23 ms at 50k, 80.64 ms at 102917 records (the default maxBytes). The production-wired worker sampler held one span 4.2 s and blocked its event loop 1.2 ms fresh, 44.2 ms (1.1% of wall) at 10k records and 187.3 ms (4.5%) at 50k."
+    suggestion: "Measure the enabled run against the real store and sampler at a filled sink before claiming the below-1% NFR."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: high
+    confidence: high
+    category: plan-compliance
+    location: "packages/core/src/domain/resources.ts:246"
+    message: "RFIND-17 (material, design). The recorder keeps the gate span open across every step child (TC-17 asserts maxActive 2; verify-gates.ts:622-631 gives each child the gate own start and end), so every sample overlaps two spans and both become shared. Probe: gate plus 10 step children with 10 covering samples give all 11 spans shared/shared; the same steps without the parent give complete/measured cpu=400. Shared detection also sees only one changeRef sink and only the first 50 kept spans (cap applied before the join at resources.ts:403-411), and one abandoned unclosed span turns every later span shared. The ticket outcome (CPU/memory facts for gate executions) is unreachable for gate and step spans."
+    suggestion: "Decide in the contract how nested parent/child spans and competitors outside the kept set are classified. Escalation as recorded by the tool: flag contract, add-ons the pre-code reader (due delivery) and a consumer check (due gates), nextCommand `contract classify GH-593 --confirm contract --role pm`."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    severity: high
+    confidence: medium
+    category: coverage
+    location: "tests/gate/gate-wiring-invariants.test.ts:2408"
+    message: "RFIND-18 (material, coverage). PROOF-05 and PROOF-14 recorded FAIL on candidate bafae8170 in both obligation-run attempts (assertion-failure, 44 selected / 43 passed / 1 failed, 214280 ms and 216189 ms). The evidence body keeps only a truncated head of output, so the failing assertion is unnamed. The same command passed 44/44 in three direct runs including one under the exact policy environment. The only wall-clock-dependent assertion in the file is the TC-17 ratio; two replica off/on pairs gave raw deltas of -386 ms and -14298 ms, with the dominant step taking 72.0 s to 83.0 s across four runs against a 1% threshold."
+    suggestion: "Name the failing test in the obligation evidence body and replace the single-shot 1% wall-clock comparison with a stable measure."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    severity: medium
+    confidence: high
+    category: coverage
+    location: "tests/structure/reference-behavior.test.ts:842"
+    message: "RFIND-12 (material, coverage; auto-recorded by `obligation mutate --id PROOF-19 --removal`, mutant tree a64c8829). The removal survived because the revert set is every changed file matching a phase-level path and PH-05.paths declares the proof own test file beside the two pages it pins, so the base test (157 configuration keys) runs against the base docs. The same phase-level placement of test files in PH-01..PH-05 hollows out the removal check for every cited-command proof; PROOF-20 and PROOF-21 were killed only through undeclared test files."
+    suggestion: "Keep test files out of phase-level paths (step paths only) or exclude the proof own test from the revert. RFIND-13 restated this and was withdrawn as a duplicate."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    severity: medium
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-12/2026-12-22--GH-593--opt-in-resource-accounting/chg-GH-593-contract.yaml
+    message: "RFIND-19 (useful, contract). Fifteen proofs carry no command cite, so `obligation mutate --removal` refuses them and `obligation run` derives one test file: PROOF-17 ran only metrics-envelope (10 tests) though it names cmd-resource-consumer over three files, and PROOF-18 ran only harness-opencode-stream (33 tests, 95 ms) though it names cmd-characterization-baseline over five files."
+    suggestion: "Cite the named command on every proof as DEC-10 did for PROOF-05 and PROOF-14. Both full commands pass when run directly (31/31; five files)."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    severity: medium
+    confidence: medium
+    category: correctness
+    location: "packages/adapters/src/host/resource-accounting-store.ts:371"
+    message: "RFIND-20 (useful, code; not reproduced, established by reading). append() is an unlocked read-modify-write of the whole sink; two processes sharing one changeRef sink can drop each other records or earlier history, and the loss is not counted in omissions or truncation."
+    suggestion: "Serialize appends per sink (advisory lock or append-only writes) and count rejected or lost writes."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-9
+    severity: low
+    confidence: high
+    category: correctness
+    location: "packages/adapters/src/host/resource-sampler.ts:78"
+    message: "RFIND-21 (useful, code). The resources validation is implemented twice (resolveResourceConfig and resolveResourcesSettings), the sampling loop twice (createDefaultGateSampler and createResourceSampler) and the four defaults in four places, while contracts/resources.ts:5-11 states one declaration."
+    suggestion: "Have adapters compose the core resolver and one sampler; read the defaults from one export."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-10
+    severity: low
+    confidence: high
+    category: correctness
+    location: "packages/adapters/src/host/resource-accounting-store.ts:187"
+    message: "RFIND-22 (cosmetic, code). parseSpanRecord re-asserts loop-validated strings with `as string` casts (:187-197) plus kind and status casts (:185, :179), against .ai/rules/typescript.md section 0 and section 3."
+    suggestion: "Use a per-field validating helper that returns the narrowed string."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-11
+    severity: medium
+    confidence: medium
+    category: correctness
+    location: "packages/adapters/src/host/mutation-runner.ts:173"
+    message: "RFIND-23 (useful, process; outside this change, a ticket must be filed; not reproduced). The mutation copy is a recursive cpSync of the worktree into join(TMPDIR, jaiship-mutation, ...) with no exclusions, so a TMPDIR inside the worktree (the repository tmp/tmpdir convention) makes the copy recurse into itself."
+    suggestion: "Exclude the temporary root from the copy or place mutation copies outside the worktree."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-25T11:02:38Z"
+next_step: "RETURN_TO_DELIVERY and REVISION_REQUESTED. RFIND-12, 14, 15, 16 and 18 route to the coder and RFIND-17 and 19 to the contract author through the PM; the PM reopens with `jaiship workflow reopen GH-593 delivery --reason RFIND-14` (or review) because `jaiship workflow next GH-593` already recorded the review phase complete as commit 6ac099ff6 while no finding stood. Obligation evidence was recorded at candidate bafae8170; later commits change only change-folder artifacts."
