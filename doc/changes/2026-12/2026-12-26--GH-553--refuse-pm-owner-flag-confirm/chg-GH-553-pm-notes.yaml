@@ -55,6 +55,12 @@ notes:
   - text: "Retro: second gates battery failed at pnpm test on TC-INV-005 contract-plugin-current scratch regeneration; GH-553 touched no .opencode/.ados-claude path, so diagnose via @fixer (possible host/concurrency artifact) before rerunning and refresh obligations at final head."
     type: retro
     date: "2026-12-26"
+  - text: "Fixer diagnosis of TC-INV-005 battery failure: environment-only, caused by the battery being run with TMPDIR=$PWD/tmp/runner-tmpdir inside the repository; contract-plugin-current mkdtemp created scratch under tmp/runner-tmpdir while build-claude-plugin.sh allows only repo-local scratch root tmp/tmpdir/<per-test>. Default-env isolated run 19 pass 0 fail; with TMPDIR=$PWD/tmp/runner-tmpdir 18 pass 1 fail; .ados-claude/.opencode clean and current; GH-553 touched none of these files. No source change. Remedy: rerun battery with TMPDIR=$PWD/tmp/tmpdir (repo-local same-filesystem scratch inside the allowed root) after creating it, refresh candidate obligations at final head. Worktree clean; no commit from fixer."
+    type: info
+    date: "2026-12-26"
+  - text: "Retro: setting TMPDIR to a repo-local path outside tmp/tmpdir broke build-claude-plugin's scratch-root guard (TC-INV-005) while fixing /tmp cross-device clone flake (ci-baseline-parity); use TMPDIR=$PWD/tmp/tmpdir for repo-local temp paths to satisfy both."
+    type: retro
+    date: "2026-12-26"
   - text: "Retro: quality-gates battery failed at pnpm test with 3 failing cases (ci-baseline-parity depth-1 checkout, contract-production-composition TC-COMPOSE-435 owner removal, gate-wiring-invariants GH-593 TC-17 fast tier); diagnose via @fixer before any assumption of env flake, fix product-caused failures, then refresh required candidate obligations at the new head and rerun one battery."
     type: retro
     date: "2026-12-26"
