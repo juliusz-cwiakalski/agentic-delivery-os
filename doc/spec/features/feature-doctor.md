@@ -197,8 +197,8 @@ equal to `compaction` or prefixed `compaction.` has a layer other than
 yields `declared: true`. Only an otherwise-`ok` provider check with
 `declared: false` annotates: the check stays verdict `ok` and adds the closed
 reason `compaction-policy-absent` and the whole detail segment
-`; compaction policy not declared (compaction)`. Otherwise-`ok` provider reason
-precedence is `observed`, `park-active`, `compaction-policy-absent`,
+`; compaction policy not declared (compaction)`. Otherwise-`ok` provider
+four-reason precedence is `observed`, `park-active`, `compaction-policy-absent`,
 `owner-hold`, `announcement-recorded`; the four-reason cap
 (`DOCTOR_MAX_EVIDENCE_REASONS = 4`) keeps the first four, so
 `announcement-recorded` yields only when all five co-occur and both annotations

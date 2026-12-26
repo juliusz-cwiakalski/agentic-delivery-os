@@ -4565,13 +4565,15 @@ const GH532_ROWS: readonly Gh532Row[] = [
       "**`CompactionBoundarySeam`** bundles the optional lifecycle-only inputs each",
       "`HARNESS_LIFECYCLE_CAPABILITIES` stays four, `HARNESS_GAP_REASONS`",
       "`harness-compaction-unavailable` capability gap remains as stated",
-      "no live usage observer and no compaction port",
+      "read-only opencode usage observer is `createCompactionUsageObserver`",
+      "attaches no `CompactionPort`",
     ],
     stale: [
       "a new harness operation `compact`",
       "`CompactionUsageObserver` may invoke compaction",
       "`CompactionPort` observes usage",
       "HARNESS_OPERATIONS stays eight",
+      "no live usage observer and no compaction port",
     ],
   },
   {
@@ -4601,13 +4603,15 @@ const GH532_ROWS: readonly Gh532Row[] = [
       "Non-boundary paths never evaluate compaction",
       "data.compaction",
       "outcome `directive` or `port-invoked`",
-      "attaches no live usage observer and no port",
+      "attaches no compaction port",
+      "read-only opencode usage observer",
     ],
     stale: [
       "every `step done` evaluates compaction",
       "workflow status evaluates compaction",
       "role is required on `workflow-boundary`",
       "workflow reopen evaluates compaction",
+      "attaches no live usage observer and no port",
     ],
   },
   {
@@ -4619,12 +4623,13 @@ const GH532_ROWS: readonly Gh532Row[] = [
       "fails closed with the configuration failure before the verdict event is appended",
       "`review finding` (all verbs, including `add-batch`), `review finding list` and `review rounds` never evaluate compaction",
       'reason: "review-boundary"',
-      "attaches no live usage observer and no port",
+      "attaches the read-only opencode usage observer through `createProductionCompactionSeam` and no compaction port",
     ],
     stale: [
       "`review finding list` evaluates compaction",
       "the review boundary uses a hard-coded role",
       "`review-boundary` uses `coder` scope",
+      "attaches no live usage observer and no port",
     ],
   },
   {
@@ -12958,6 +12963,7 @@ const GH556_ROWS: readonly Gh556Row[] = [
     page: "doc/spec/features/feature-retro-pipeline.md",
     required: [
       "eighth evidence source",
+      "The nine delivered sources are",
       "context-trace.v1",
       "delivery.retro.context-trace.v1",
       "delivery.retro.context-trace-absent.v1",
@@ -13028,6 +13034,7 @@ const GH556_ROWS: readonly Gh556Row[] = [
     ],
     stale: [
       "seven delivered collector sources",
+      "The eight delivered sources are",
       "One of the seven declared evidence sources",
       "four-key report",
       "no `--change`",
@@ -18459,6 +18466,7 @@ const GH593_ROWS: readonly Gh593Row[] = [
   },
   {
     page: "doc/spec/features/feature-telemetry-v2.md",
+    lastUpdated: "2026-12-26",
     required: [
       "## 4c. Resource accounting telemetry",
       "delivery.resource.span.v1",
@@ -18583,6 +18591,7 @@ const GH593_ROWS: readonly Gh593Row[] = [
   },
   {
     page: "doc/spec/features/feature-harness-adapters.md",
+    lastUpdated: "2026-12-26",
     required: [
       "## 6a. Opt-in resource accounting worker spans",
       "delivery.resource.span.v1",
@@ -21083,5 +21092,608 @@ describe("GH-587 TC-05/TC-06 the reconciled specs pin sanitized gate.run persist
     expect(
       gh587ChangesetViolations((changeset ?? "").replace("Rollback:", "Recovery:")).join("\n"),
     ).toContain("does not state: rollback:");
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-566 TC-08/TC-09 — declared lifecycle compaction policy (TDR-0100)       */
+/* ------------------------------------------------------------------------- */
+
+type Gh566Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH566_PAGES = [
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/spec/features/feature-workflow-family.md",
+  "doc/spec/features/feature-finding-lifecycle.md",
+  "doc/spec/features/feature-telemetry-v2.md",
+  "doc/spec/features/feature-retro-pipeline.md",
+  "doc/spec/features/feature-doctor.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/doctor.md",
+  "doc/guides/change-lifecycle.md",
+] as const;
+
+const GH566_FRONT_MATTER_PAGES = [
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/spec/features/feature-workflow-family.md",
+  "doc/spec/features/feature-finding-lifecycle.md",
+  "doc/spec/features/feature-telemetry-v2.md",
+  "doc/spec/features/feature-retro-pipeline.md",
+  "doc/spec/features/feature-doctor.md",
+  "doc/guides/change-lifecycle.md",
+] as const;
+
+const GH566_TDR = "doc/decisions/TDR-0100-lifecycle-compaction-policy-declaration.md";
+const GH566_INDEX = "doc/decisions/00-index.md";
+const GH566_REGISTER = "doc/decisions/00-register.md";
+const GH566_CHANGESET = ".changeset/gh-566-declare-lifecycle-compaction-policy-minor.md";
+const GH566_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH566_ROWS: readonly Gh566Row[] = [
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "Declared repository policy (GH-566, TDR-0100).",
+      "base `compaction.soft-limit-tokens: 200000`",
+      "`coder`, `contract-author`, `doc-syncer`, `acceptance-author`, `pre-code-reader` and `reviewer` at `220000`",
+      "`roles.pm` at `200000` as explicit parity",
+      "stay unchanged at `120000` with empty override maps",
+      "role-less workflow boundary resolves the base `200000`",
+      "`compaction.roles.pm` can never match a workflow boundary",
+      "`readiness-reviewer` maps to `pre-code-reader`",
+      "`roles.contract-author` is declared config parity only",
+    ],
+    stale: ["no live usage observer", "attaches no live usage observer and no port"],
+  },
+  {
+    page: "doc/spec/features/feature-harness-adapters.md",
+    required: [
+      "The read-only opencode usage observer is `createCompactionUsageObserver`",
+      "`packages/adapters/src/harness/compaction-usage-observer.ts`",
+      "trimmed non-empty `OPENCODE_SESSION_ID`",
+      "`openHarnessStoreReadOnly` (`PRAGMA query_only`)",
+      "`session_v2`/`session_message` ordered `seq DESC`",
+      "legacy `session`/`message` ordered `time_created DESC, id DESC`",
+      "`input + output + reasoning + cache.read + cache.write`",
+      "all five are finite non-negative integers",
+      "never fabricates a token count",
+      "`createProductionCompactionSeam(options)`",
+      "attaches no `CompactionPort`",
+      "read-only opencode usage observer through `createProductionCompactionSeam` and no compaction port",
+    ],
+    stale: ["no live usage observer and no compaction port", "attaches no live usage observer and no port"],
+  },
+  {
+    page: "doc/spec/features/feature-workflow-family.md",
+    required: [
+      "Under the repository declaration (GH-566",
+      "committed `.jaiship/config.yaml` declares enabled true",
+      "base `200000`",
+      "`roles.pm` at `200000` as explicit parity while shipped defaults stay `120000`",
+      "The role-less workflow boundary resolves the base `200000`",
+      "`compaction.roles.pm` can never match it",
+      "`readiness-reviewer` maps to `pre-code-reader`",
+      "`roles.contract-author` is declared config parity only",
+      "read-only opencode usage observer through `createProductionCompactionSeam`",
+      "attaches no compaction port",
+    ],
+    stale: ["attaches no live usage observer and no port"],
+  },
+  {
+    page: "doc/spec/features/feature-finding-lifecycle.md",
+    required: [
+      "scope role is the reader from `REVIEW_READERS`",
+      "`readiness-reviewer` acts through the `pre-code-reader` reader role",
+      "base `200000` and `pre-code-reader`/`reviewer` at `220000`",
+      "attaches the read-only opencode usage observer through `createProductionCompactionSeam` and no compaction port",
+    ],
+    stale: ["attaches no live usage observer and no port"],
+  },
+  {
+    page: "doc/spec/features/feature-telemetry-v2.md",
+    required: [
+      "read by the ninth retro evidence source",
+      "read-only evidence for the retro pipeline",
+      "`compaction-telemetry` is the ninth retro evidence source, appended after `context-trace`",
+      "`readProductionCompactionTelemetry`",
+      "classifying a missing state root, empty file or unreadable store as absent",
+      "rather than reporting zero counts or inferring below-threshold evaluations",
+    ],
+    stale: ["compaction telemetry is not read by retro"],
+  },
+  {
+    page: "doc/spec/features/feature-retro-pipeline.md",
+    required: [
+      "The nine delivered sources are",
+      "`compaction-telemetry` is the ninth evidence source, appended after `context-trace`",
+      "`delivery.retro.compaction-telemetry.v1`",
+      "`delivery.retro.compaction-telemetry-absent.v1`",
+      "`compaction-telemetry.v1`",
+      "`compaction.telemetry-absent`",
+      "`state-root-missing`, `no-records` and `unreadable`",
+      "`compaction:schema:compaction-telemetry.v1`",
+      "`compaction:records:<n>`",
+      "`compaction:total:evaluated:<n>:directives:<n>:invocations:<n>`",
+      "`compaction:boundary:<reason>:evaluated:<n>:directives:<n>:invocations:<n>`",
+      "`compaction:state:absent`",
+      "`compaction:code:compaction.telemetry-absent`",
+      "`compaction:reason:<reason>`",
+      "never infer below-threshold evaluations",
+      "`readProductionCompactionTelemetry`",
+    ],
+    stale: ["The eight delivered sources are"],
+  },
+  {
+    page: "doc/spec/features/feature-doctor.md",
+    required: [
+      "Reasons (24, declared order)",
+      "`compaction-policy-absent`",
+      "Compaction-policy amendment",
+      "immediately after `owner-hold`",
+      "layer other than `defaults`",
+      "`PRODUCTION_DEFAULTS.compaction`",
+      "`readCompactionPolicy`",
+      "four-reason precedence",
+      "`observed`, `park-active`, `compaction-policy-absent`, `owner-hold`, `announcement-recorded`",
+      "`announcement-recorded` yields only when all five co-occur",
+      "`; compaction policy not declared (compaction)`",
+      "base detail yields first (to zero when needed)",
+      "compaction segment stays whole",
+      "owner-hold prefix stays whole",
+      "clamped by code points",
+      "keep both segments within 200",
+      "Owner-hold amendment",
+      "fourth reason",
+      "whole** hold segment is kept",
+      "sources stay 11",
+    ],
+    stale: ["Reasons (23, declared order)", "no live usage observer"],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/doctor.md",
+    required: [
+      "## Compaction policy annotation",
+      "non-defaults declaration predicate",
+      "compaction-policy-absent",
+      "immediately after `owner-hold`",
+      "`; compaction policy not declared (compaction)`",
+      "four-reason precedence",
+      "`observed`, `park-active`, `compaction-policy-absent`, `owner-hold`, `announcement-recorded`",
+      "`announcement-recorded` yields only when all five co-occur",
+      "base detail yields first (to zero when needed)",
+      "compaction segment stays whole",
+      "owner-hold prefix stays whole",
+      "clamped by code points",
+      "keep both segments within 200",
+      "## Owner hold",
+      "owner-hold",
+      "never cut mid-word",
+      "fix hint",
+      "exit change",
+      "<PREFIX>_OWNER_HOLD",
+    ],
+    stale: [],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    required: [
+      "## Lifecycle Compaction Policy",
+      "`enabled: true`",
+      "base `soft-limit-tokens: 200000`",
+      "roles `coder`, `contract-author`, `doc-syncer`, `acceptance-author`, `pre-code-reader` and `reviewer` at `220000`",
+      "`roles.pm` at `200000`",
+      "role-less `workflow-boundary`",
+      "`readiness-reviewer` maps to `pre-code-reader`",
+      "`roles.contract-author` is declared config parity only",
+      "read-only opencode usage observer",
+      "attaches no compaction port",
+      "`compaction-policy-absent` derived from non-defaults configuration origins",
+      "ninth retro evidence source",
+    ],
+    stale: [],
+  },
+];
+
+const GH566_FRONT_MATTER_PRIORS: Readonly<Record<string, readonly string[]>> = {
+  "doc/spec/features/feature-config-layer.md": ["GH-532", "TDR-0094"],
+  "doc/spec/features/feature-harness-adapters.md": ["GH-556", "TDR-0091"],
+  "doc/spec/features/feature-workflow-family.md": ["GH-532", "TDR-0094"],
+  "doc/spec/features/feature-finding-lifecycle.md": ["GH-532"],
+  "doc/spec/features/feature-telemetry-v2.md": ["GH-556", "TDR-0043"],
+  "doc/spec/features/feature-retro-pipeline.md": ["GH-556", "TDR-0009"],
+  "doc/spec/features/feature-doctor.md": ["GH-571", "TDR-0095"],
+  "doc/guides/change-lifecycle.md": ["GH-639", "TDR-0100"],
+};
+
+const gh566FrontMatter = (text: string): string | undefined => {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(text);
+  return match?.[1];
+};
+
+const gh566LinkLine = (frontMatter: string, key: string): string | undefined =>
+  frontMatter.split(/\r?\n/u).find((line) => line.trimStart().startsWith(`${key}:`));
+
+export const gh566DocViolations = (
+  rows: readonly Gh566Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH566_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-566 page set is not the declared nine");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh566FrontMatterViolations = (
+  pages: readonly string[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const page of pages) {
+    const text = pageText(page);
+    if (text === undefined) {
+      failures.push(`${page}: page does not exist`);
+      continue;
+    }
+    const fm = gh566FrontMatter(text);
+    if (fm === undefined) {
+      failures.push(`${page}: missing front matter`);
+      continue;
+    }
+    if (!fm.includes("last_updated: 2026-12-26")) {
+      failures.push(`${page}: last_updated is not 2026-12-26`);
+    }
+    const relatedChanges = gh566LinkLine(fm, "related_changes") ?? "";
+    const relatedDecisions = gh566LinkLine(fm, "related_decisions") ?? "";
+    if (!relatedChanges.includes('"GH-566"')) {
+      failures.push(`${page}: related_changes does not include GH-566`);
+    }
+    if (!relatedDecisions.includes('"TDR-0100"')) {
+      failures.push(`${page}: related_decisions does not include TDR-0100`);
+    }
+    for (const prior of GH566_FRONT_MATTER_PRIORS[page] ?? []) {
+      if (!relatedChanges.includes(`"${prior}"`) && !relatedDecisions.includes(`"${prior}"`)) {
+        failures.push(`${page}: prior front-matter entry ${prior} is not preserved`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh566TdrViolations = (
+  tdrText: string | undefined,
+  indexText: string | undefined,
+  registerText: string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  if (tdrText === undefined) return [`missing decision record: ${GH566_TDR}`];
+  const normalized = flatDocText(tdrText);
+  for (const phrase of [
+    "id: TDR-0100",
+    "decision_type: tdr",
+    "status: Proposed",
+    'owners: ["Juliusz Ćwiąkalski"]',
+    "decision_date: null",
+    "220000",
+    "200000",
+    "120000",
+    "coder",
+    "contract-author",
+    "doc-syncer",
+    "acceptance-author",
+    "pre-code-reader",
+    "reviewer",
+    "readiness-reviewer",
+    "compaction.roles.pm",
+    "can never match a workflow boundary",
+    "config parity only",
+    "input + output + reasoning + cache.read + cache.write",
+    "never fabricates a count",
+    'layer !== "defaults"',
+    "compaction-policy-absent",
+    "`observed`, `park-active`, `compaction-policy-absent`, `owner-hold`, `announcement-recorded`",
+    "DOCTOR_MAX_EVIDENCE_REASONS = 4",
+    "base detail yields first (to zero when needed)",
+    "compaction segment stays whole",
+    "owner-hold prefix stays whole",
+    "clamped by code points",
+    "; compaction policy not declared (compaction)",
+    "compaction-telemetry",
+    "ninth",
+    "context-trace",
+    "trigger-only",
+    "state-root-missing",
+    "no-records",
+    "unreadable",
+    "OQ-01",
+    "OQ-02",
+    "OQ-03",
+    "read-only production usage observer",
+    "five-lane",
+    "250k",
+    "300k",
+    "owner acceptance",
+    "GH-566 pull-request review",
+  ]) {
+    if (!normalized.includes(flatDocText(phrase))) {
+      failures.push(`TDR-0100: missing required phrase: ${phrase}`);
+    }
+  }
+  if (indexText === undefined) {
+    failures.push(`missing decision index: ${GH566_INDEX}`);
+  } else {
+    const index = flatDocText(indexText);
+    if (
+      !index.includes(
+        "| [TDR-0100](TDR-0100-lifecycle-compaction-policy-declaration.md) | TDR |",
+      )
+    ) {
+      failures.push("decision index: missing TDR-0100 row");
+    }
+    if (!index.includes("| Proposed | 2026-12-26 | Juliusz Ćwiąkalski |")) {
+      failures.push("decision index: TDR-0100 row lacks Proposed status or owner");
+    }
+    if (!index.includes("TDR-0099-jira-mcp-transport-and-workflow-mapping.md")) {
+      failures.push("decision index: prior TDR-0099 row is not preserved");
+    }
+  }
+  if (registerText === undefined) {
+    failures.push(`missing decision register: ${GH566_REGISTER}`);
+  } else {
+    const register = flatDocText(registerText);
+    if (
+      !register.includes(
+        "| Lifecycle compaction policy declaration | [TDR-0100](TDR-0100-lifecycle-compaction-policy-declaration.md) |",
+      )
+    ) {
+      failures.push("decision register: missing TDR-0100 binding row");
+    }
+    if (!register.includes("| Proposed |")) {
+      failures.push("decision register: missing Proposed status");
+    }
+    if (!register.includes("| Jira MCP transport and workflow mapping |")) {
+      failures.push("decision register: prior TDR-0099 binding row is not preserved");
+    }
+  }
+  return failures;
+};
+
+export const gh566ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH566_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = (parseYaml(match[1] ?? "") ?? {}) as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const body = (match[2] ?? "").trim();
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH566_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH566_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if (body.length === 0) {
+    failures.push("the changeset body is empty");
+    return failures;
+  }
+  const normalized = flatDocText(body).toLowerCase();
+  for (const phrase of [
+    "declared policy",
+    "observer",
+    "no compaction port",
+    "doctor",
+    "compaction-policy-absent",
+    "retro",
+    "compaction-telemetry",
+    "rollback",
+  ]) {
+    if (!normalized.includes(phrase)) {
+      failures.push(`the changeset body does not summarize: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-566 TC-08 TDR-0100 and decision registers state the declared compaction policy", () => {
+  test("TDR-0100 is Proposed with index and register rows and records the numbers, mappings and defaults", () => {
+    const tdr = existsSync(join(ROOT, GH566_TDR)) ? read(GH566_TDR) : undefined;
+    const index = read(GH566_INDEX);
+    const register = read(GH566_REGISTER);
+    expect(gh566TdrViolations(tdr, index, register)).toEqual([]);
+  });
+
+  test("missing record, index row or register row fails by name and mutations are detected", () => {
+    const tdr = read(GH566_TDR);
+    const index = read(GH566_INDEX);
+    const register = read(GH566_REGISTER);
+    expect(gh566TdrViolations(undefined, index, register).join("\n")).toContain(
+      "missing decision record",
+    );
+    expect(gh566TdrViolations(tdr, undefined, register).join("\n")).toContain(
+      "missing decision index",
+    );
+    expect(gh566TdrViolations(tdr, index, undefined).join("\n")).toContain(
+      "missing decision register",
+    );
+    expect(gh566TdrViolations(withoutPhrase(tdr, "status: Proposed"), index, register).join("\n")).toContain(
+      "TDR-0100: missing required phrase: status: Proposed",
+    );
+    const withoutIndexRow = index
+      .split(/\r?\n/u)
+      .filter((line) => !line.startsWith("| [TDR-0100]"))
+      .join("\n");
+    expect(gh566TdrViolations(tdr, withoutIndexRow, register).join("\n")).toContain(
+      "decision index: missing TDR-0100 row",
+    );
+    const withoutRegisterRow = register
+      .split(/\r?\n/u)
+      .filter((line) => !(line.startsWith("| Lifecycle compaction policy declaration |")))
+      .join("\n");
+    expect(gh566TdrViolations(tdr, index, withoutRegisterRow).join("\n")).toContain(
+      "decision register: missing TDR-0100 binding row",
+    );
+    const withoutPriorIndexRow = index
+      .split(/\r?\n/u)
+      .filter((line) => !line.startsWith("| [TDR-0099]"))
+      .join("\n");
+    expect(gh566TdrViolations(tdr, withoutPriorIndexRow, register).join("\n")).toContain(
+      "decision index: prior TDR-0099 row is not preserved",
+    );
+  });
+});
+
+describe("GH-566 TC-09 the reconciled docs, pins and changeset state the declared policy, observer, doctor annotation and retro source", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the nine declared pages carry every required phrase, no stale phrase and reconciled front matter", () => {
+    expect(GH566_PAGES).toHaveLength(9);
+    expect(GH566_FRONT_MATTER_PAGES).toHaveLength(8);
+    expect(gh566DocViolations(GH566_ROWS, pageText)).toEqual([]);
+    expect(gh566FrontMatterViolations(GH566_FRONT_MATTER_PAGES, pageText)).toEqual([]);
+    expect(gh532Violations(GH532_ROWS, pageText)).toEqual([]);
+    expect(gh556Violations(GH556_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set and every required/stale arm fail by name", () => {
+    expect(gh566DocViolations(GH566_ROWS.slice(0, 8), pageText).join("\n")).toContain(
+      "GH-566 page set is not the declared nine",
+    );
+    const failures: string[] = [];
+    for (const row of GH566_ROWS) {
+      const original = pageText(row.page) ?? "";
+      const normalizedOriginal = flatDocText(original);
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page
+            ? normalizedOriginal.split(flatDocText(phrase)).join("")
+            : pageText(page);
+        const found = gh566DocViolations(GH566_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh566DocViolations(GH566_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("front matter mutations fail by name for date, GH-566, TDR-0100 and prior entries", () => {
+    const target = "doc/spec/features/feature-config-layer.md";
+    const original = read(target);
+    const stale = (page: string): string | undefined =>
+      page === target
+        ? original.replace("last_updated: 2026-12-26", "last_updated: 2026-12-25")
+        : pageText(page);
+    expect(gh566FrontMatterViolations(GH566_FRONT_MATTER_PAGES, stale).join("\n")).toContain(
+      `${target}: last_updated is not 2026-12-26`,
+    );
+    const withoutGh566 = (page: string): string | undefined =>
+      page === target ? original.replace('"GH-566"', '"GH-999"') : pageText(page);
+    expect(gh566FrontMatterViolations(GH566_FRONT_MATTER_PAGES, withoutGh566).join("\n")).toContain(
+      `${target}: related_changes does not include GH-566`,
+    );
+    const withoutTdr = (page: string): string | undefined =>
+      page === target ? original.replace('"TDR-0100"', '"TDR-0999"') : pageText(page);
+    expect(gh566FrontMatterViolations(GH566_FRONT_MATTER_PAGES, withoutTdr).join("\n")).toContain(
+      `${target}: related_decisions does not include TDR-0100`,
+    );
+    const withoutPrior = (page: string): string | undefined =>
+      page === target ? original.replace('"GH-532"', '"GH-998"') : pageText(page);
+    expect(gh566FrontMatterViolations(GH566_FRONT_MATTER_PAGES, withoutPrior).join("\n")).toContain(
+      `${target}: prior front-matter entry GH-532 is not preserved`,
+    );
+  });
+
+  test("the owner-hold-doc pins keep owner-hold tokens and add compaction precedence and clamp wording", () => {
+    const pins = read("tests/checks/owner-hold-doc.test.ts");
+    for (const phrase of [
+      "compaction-policy-absent",
+      "compaction policy not declared (compaction)",
+      "four-reason precedence",
+      "base detail yields first (to zero when needed)",
+      "whole** hold segment is kept",
+      "never cut mid-word",
+      "<PREFIX>_OWNER_HOLD",
+    ]) {
+      expect(pins).toContain(phrase);
+    }
+  });
+
+  test("the GH-566 five-package minor changeset names the declared policy, observer, doctor annotation, retro source and rollback", () => {
+    const changeset = existsSync(join(ROOT, GH566_CHANGESET)) ? read(GH566_CHANGESET) : undefined;
+    expect(gh566ChangesetViolations(changeset)).toEqual([]);
+    expect(gh566ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh566ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/core at minor");
+    expect(
+      gh566ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("the changeset names testkit");
+    const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changeset ?? "");
+    expect(
+      gh566ChangesetViolations(front === null ? undefined : `---\n${front[1]}\n---\n`).join("\n"),
+    ).toContain("the changeset body is empty");
+    expect(
+      gh566ChangesetViolations((changeset ?? "").replace("Rollback:", "Recovery:")).join("\n"),
+    ).toContain("the changeset body does not summarize: rollback");
   });
 });

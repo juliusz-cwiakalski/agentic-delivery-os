@@ -115,7 +115,7 @@ non-failing annotation reason `compaction-policy-absent` immediately after
 `owner-hold` in the closed 24-reason set, and appends the whole detail segment
 `; compaction policy not declared (compaction)` to the existing bounded detail.
 
-Otherwise-`ok` provider reason precedence is `observed`, `park-active`,
+Otherwise-`ok` provider four-reason precedence is `observed`, `park-active`,
 `compaction-policy-absent`, `owner-hold`, `announcement-recorded`; the
 four-reason cap keeps the first four, so `announcement-recorded` yields only
 when all five co-occur and both annotations stay visible. Detail composition
