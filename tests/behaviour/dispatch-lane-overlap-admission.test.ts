@@ -3791,3 +3791,101 @@ describe("GH-686 live-scope source, precedence and resuming tolerance (PROOF-05)
     }
   }, 30_000);
 });
+
+/* ------------------------------------------------------------------------- */
+/* GH-686 RFIND-09 — a failed or torn durable lane-ledger read fails a fresh  */
+/* dispatch closed instead of resolving provisioning pending.                 */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-686 torn durable ledger fresh-dispatch fail-closed (PROOF-01)", () => {
+  test("a readable empty durable ledger resolves provisioning pending, waits through claim-fence and admits once the lane worktree record appears", async () => {
+    let seeded = false;
+    let harness: ReturnType<typeof createParityHarness>;
+    harness = createParityHarness({
+      label: "gh686-torn-control-provisioning",
+      ref: "GH-543",
+      extraRefs: ["GH-542"],
+      delay: async () => {
+        if (seeded) return;
+        seeded = true;
+        const worktree = join(harness.home, "worktrees", "GH-542");
+        gh585WriteLaneArtifacts(worktree, "GH-542", ["packages/core/src/a.ts"]);
+        gh686SeedLaneWorktree(harness.store, {
+          ref: "GH-542",
+          worktreePath: worktree,
+          recordedAt: "2026-11-08T09:30:00.000Z",
+        });
+      },
+    });
+    try {
+      gh686SeedParityLiveLease(harness, "GH-542");
+      gh585WriteLaneArtifacts(harness.checkout, "GH-543", ["packages/core/src/b.ts"]);
+      const run = await harness.run(["dispatch", "GH-543", "--json"]);
+      expect(run.exit).toBe(0);
+      const text = gh585OutputTextOf(run);
+      expect(text).not.toContain("scope:unreadable");
+      expect(text).not.toContain("scope:unresolved");
+      expect(harness.waits.filter((wait) => wait.reason === "claim-fence").length).toBeGreaterThan(
+        0,
+      );
+      expect(
+        gh585LeasesFor(harness.store, "GH-543").some(
+          (lease) => lease.operation === "acquired" || lease.operation === "taken-over",
+        ),
+      ).toBe(true);
+      expect(harness.guarded.spawns).toBeGreaterThan(0);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  const tornCases = [
+    { label: "lanes", prefix: "dispatch.lanes:", siblingWorktree: false },
+    { label: "lanes-sibling-worktree", prefix: "dispatch.lanes:", siblingWorktree: true },
+    { label: "worktrees", prefix: "dispatch.lane-worktrees:", siblingWorktree: false },
+  ] as const;
+
+  for (const torn of tornCases) {
+    test(`a torn ${torn.label} ledger fails a fresh dispatch closed with scope:unreadable and zero claim-fence waits`, async () => {
+      const harness = createParityHarness({
+        label: `gh686-torn-${torn.label}`,
+        ref: "GH-543",
+        extraRefs: ["GH-542"],
+        storeWrap: (opened: StateStorePort): StateStorePort =>
+          ({
+            ...opened,
+            readRecords: (prefix?: string) => {
+              if (prefix?.startsWith(torn.prefix)) {
+                return gh585StateFailureRead("state.store.torn");
+              }
+              return opened.readRecords(prefix);
+            },
+          }) as StateStorePort,
+      });
+      try {
+        if (torn.siblingWorktree) {
+          const worktree = join(harness.home, "worktrees", "GH-542");
+          gh585WriteLaneArtifacts(worktree, "GH-542", ["packages/core/src/a.ts"]);
+          gh686SeedLaneWorktree(harness.store, {
+            ref: "GH-542",
+            worktreePath: worktree,
+            recordedAt: "2026-11-08T09:30:00.000Z",
+          });
+        }
+        gh686SeedParityLiveLease(harness, "GH-542");
+        gh585WriteLaneArtifacts(harness.checkout, "GH-543", ["packages/core/src/b.ts"]);
+        const run = await harness.run(["dispatch", "GH-543", "--json"]);
+        const error = run.envelope?.error;
+        expect(error?.code).toBe("queue.lease-conflict");
+        const text = gh585OutputTextOf(run);
+        expect(text).toContain("scope:unreadable; ref:GH-542");
+        expect(text).not.toContain("scope:unresolved");
+        expect(text).not.toContain("retry-exhausted");
+        expect(harness.waits.filter((wait) => wait.reason === "claim-fence")).toHaveLength(0);
+        expect(gh585LeasesFor(harness.store, "GH-543")).toHaveLength(0);
+      } finally {
+        harness.dispose();
+      }
+    }, 30_000);
+  }
+});
