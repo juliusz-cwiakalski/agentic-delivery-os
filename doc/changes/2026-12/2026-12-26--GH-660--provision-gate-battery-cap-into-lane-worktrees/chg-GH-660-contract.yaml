@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-660"
 revision: 3
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Provision only the resolved gate-battery cap into admitted lane worktrees"
 kind: "feature"
 changeType: "feat"
@@ -310,7 +310,7 @@ work:
     - {path: "tests/structure/merge-classification-conformance.test.ts", reason: "Existing file references a pre-existing identifier in a declared source path that GH-660 keeps backward-compatible while adding the lane worktree gate-battery overlay allowlist, overlay contracts, adapter projection and production admission; this change does not modify this file."}
     - {path: "tests/structure/provider-policy-adoption-reference.test.ts", reason: "Existing file references a pre-existing identifier in a declared source path that GH-660 keeps backward-compatible while adding the lane worktree gate-battery overlay allowlist, overlay contracts, adapter projection and production admission; this change does not modify this file."}
 flags:
-  active: []
+  active: ["contract", "first-of-a-kind", "thin-coverage"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "Projection copies more than the allowlisted scalar, leaks a source credential, environment value, unrelated setting or cap value into the lane overlay, outcome, refusal detail, dispatch warning or envelope.", mitigation: "Keep the single-entry LANE_WORKTREE_CONFIG_OVERLAY_ALLOWLIST, isolate source canaries and unrelated values in config-sources and dispatch-production-worktree fixtures, assert warning and refusal text contains state, path or reason only, keep the secret-read-boundary scan clean and cover the end-to-end security scenario in the acceptance carrier."}
