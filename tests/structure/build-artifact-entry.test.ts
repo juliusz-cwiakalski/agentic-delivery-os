@@ -200,8 +200,7 @@ const GH664_DIRECT_PACKAGE_BUILD: Readonly<Record<string, string>> = {
 };
 
 const GH664_HELPER_PACKAGE_BUILD: Readonly<Record<string, string>> = {
-  core:
-    "bun run ../../scripts/gate/build-once.ts run --package . -- sh -c 'tsc -p tsconfig.json && bun run ../../scripts/checks/exports-parity.ts --generate-config-artifacts'",
+  core: "bun run ../../scripts/gate/build-once.ts run --package . -- sh -c 'tsc -p tsconfig.json && bun run ../../scripts/checks/exports-parity.ts --generate-config-artifacts'",
   cli: "bun run ../../scripts/gate/build-once.ts run --package . -- tsc -p tsconfig.json",
   adapters: "bun run ../../scripts/gate/build-once.ts run --package . -- tsc -p tsconfig.json",
   mcp: "bun run ../../scripts/gate/build-once.ts run --package . -- tsc -p tsconfig.json",

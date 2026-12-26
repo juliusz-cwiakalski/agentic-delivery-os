@@ -149,7 +149,9 @@ const gh664Canonical = (value: unknown): unknown => {
 };
 
 const gh664Hash = (value: unknown): string =>
-  createHash("sha256").update(JSON.stringify(gh664Canonical(value))).digest("hex");
+  createHash("sha256")
+    .update(JSON.stringify(gh664Canonical(value)))
+    .digest("hex");
 
 const GH664_DIRECT_BUILD: Readonly<Record<string, string>> = {
   core: "tsc -p tsconfig.json && bun run ../../scripts/checks/exports-parity.ts --generate-config-artifacts",
@@ -160,8 +162,7 @@ const GH664_DIRECT_BUILD: Readonly<Record<string, string>> = {
 };
 
 const GH664_HELPER_BUILD: Readonly<Record<string, string>> = {
-  core:
-    "bun run ../../scripts/gate/build-once.ts run --package . -- sh -c 'tsc -p tsconfig.json && bun run ../../scripts/checks/exports-parity.ts --generate-config-artifacts'",
+  core: "bun run ../../scripts/gate/build-once.ts run --package . -- sh -c 'tsc -p tsconfig.json && bun run ../../scripts/checks/exports-parity.ts --generate-config-artifacts'",
   cli: "bun run ../../scripts/gate/build-once.ts run --package . -- tsc -p tsconfig.json",
   adapters: "bun run ../../scripts/gate/build-once.ts run --package . -- tsc -p tsconfig.json",
   mcp: "bun run ../../scripts/gate/build-once.ts run --package . -- tsc -p tsconfig.json",
@@ -202,9 +203,7 @@ const gh664DistDigests = (distDirectory: string): Record<string, string> => {
       if (entry.isDirectory()) {
         walk(absolute, relativePath);
       } else if (entry.isFile()) {
-        results[relativePath] = createHash("sha256")
-          .update(readFileSync(absolute))
-          .digest("hex");
+        results[relativePath] = createHash("sha256").update(readFileSync(absolute)).digest("hex");
       }
     }
   };
@@ -271,9 +270,7 @@ const gh664PackViolations = (packed: Gh664Packed): string[] => {
     scripts: { ...(scripts ?? {}), build: direct },
   });
   if (gh664Hash(normalized) !== baseHash) {
-    failures.push(
-      `${label}: packed package.json has a delta beyond the build script field`,
-    );
+    failures.push(`${label}: packed package.json has a delta beyond the build script field`);
   }
   if (
     gh664Hash({ files: packed.manifest.files, exports: packed.manifest.exports }) !==
@@ -308,16 +305,16 @@ const gh664PackOne = (packageName: string, scratchRoot: string): Gh664Packed => 
   expect(tarball, `${packageName} tarball`).toBeDefined();
   const extracted = join(scratchRoot, `${packageName}-extracted`);
   mkdirSync(extracted, { recursive: true });
-  const untar = spawnSync(
-    "tar",
-    ["-xzf", join(destination, tarball ?? ""), "-C", extracted],
-    { encoding: "utf8", timeout: 120_000 },
-  );
+  const untar = spawnSync("tar", ["-xzf", join(destination, tarball ?? ""), "-C", extracted], {
+    encoding: "utf8",
+    timeout: 120_000,
+  });
   expect(untar.status, `${packageName} untar: ${String(untar.stderr)}`).toBe(0);
   const packageRoot = join(extracted, "package");
-  const manifest = JSON.parse(
-    readFileSync(join(packageRoot, "package.json"), "utf8"),
-  ) as Record<string, unknown>;
+  const manifest = JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8")) as Record<
+    string,
+    unknown
+  >;
   return {
     packageName,
     manifest,

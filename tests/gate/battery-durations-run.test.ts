@@ -2686,300 +2686,305 @@ const gh664DistFiles = (packageDir: string): Record<string, string> => {
 const gh664LogLines = (text: string): string[] =>
   text.split("\n").filter((line) => line.startsWith("build-once:"));
 
-if (GH664_OUTCOME === "keep") describe("GH-664 invocation-scoped validated build helper", () => {
-  test("TC-02 an unchanged second hook in one validated invocation reuses each package once and logs bounded relative lines", () => {
-    const fixture = createGh664Fixture("reuse");
-    try {
-      gh664ValidMarker(fixture);
-      const first = gh664RunHook(fixture, "core");
-      expect(first.status, first.stderr).toBe(0);
-      expect(gh664Counts(fixture, "core")).toBe(1);
-      expect(gh664Counts(fixture, "cli")).toBe(0);
-      const second = gh664RunHook(fixture, "core");
-      expect(second.status, second.stderr).toBe(0);
-      expect(gh664Counts(fixture, "core")).toBe(1);
-      const lines = gh664LogLines(`${first.stdout}${second.stdout}`);
-      expect(lines.some((line) => line.includes("reuse packages/core"))).toBe(true);
-      for (const line of lines) {
-        expect(line.length).toBeLessThanOrEqual(240);
-        expect(line).not.toContain(ROOT);
-        expect(line.startsWith("/")).toBe(false);
+if (GH664_OUTCOME === "keep")
+  describe("GH-664 invocation-scoped validated build helper", () => {
+    test("TC-02 an unchanged second hook in one validated invocation reuses each package once and logs bounded relative lines", () => {
+      const fixture = createGh664Fixture("reuse");
+      try {
+        gh664ValidMarker(fixture);
+        const first = gh664RunHook(fixture, "core");
+        expect(first.status, first.stderr).toBe(0);
+        expect(gh664Counts(fixture, "core")).toBe(1);
+        expect(gh664Counts(fixture, "cli")).toBe(0);
+        const second = gh664RunHook(fixture, "core");
+        expect(second.status, second.stderr).toBe(0);
+        expect(gh664Counts(fixture, "core")).toBe(1);
+        const lines = gh664LogLines(`${first.stdout}${second.stdout}`);
+        expect(lines.some((line) => line.includes("reuse packages/core"))).toBe(true);
+        for (const line of lines) {
+          expect(line.length).toBeLessThanOrEqual(240);
+          expect(line).not.toContain(ROOT);
+          expect(line.startsWith("/")).toBe(false);
+        }
+        const cliFirst = gh664RunHook(fixture, "cli");
+        expect(cliFirst.status, cliFirst.stderr).toBe(0);
+        expect(gh664Counts(fixture, "cli")).toBe(1);
+        const cliSecond = gh664RunHook(fixture, "cli");
+        expect(cliSecond.status, cliSecond.stderr).toBe(0);
+        expect(gh664Counts(fixture, "cli")).toBe(1);
+      } finally {
+        fixture.cleanup();
       }
-      const cliFirst = gh664RunHook(fixture, "cli");
-      expect(cliFirst.status, cliFirst.stderr).toBe(0);
-      expect(gh664Counts(fixture, "cli")).toBe(1);
-      const cliSecond = gh664RunHook(fixture, "cli");
-      expect(cliSecond.status, cliSecond.stderr).toBe(0);
-      expect(gh664Counts(fixture, "cli")).toBe(1);
-    } finally {
-      fixture.cleanup();
-    }
-  }, 60_000);
+    }, 60_000);
 
-  test("TC-02 source, lockfile, manifest, tsconfig, generated-input and dependency-output changes invalidate reuse before consumption", () => {
-    const fixture = createGh664Fixture("invalidate");
-    try {
-      gh664ValidMarker(fixture);
-      expect(gh664RunHook(fixture, "core").status).toBe(0);
-      expect(gh664Counts(fixture, "core")).toBe(1);
-      const mutate = (name: string, action: () => void): void => {
-        action();
-        const before = gh664Counts(fixture, "core");
-        const rebuilt = gh664RunHook(fixture, "core");
-        expect(rebuilt.status, `${name}: ${rebuilt.stderr}`).toBe(0);
-        expect(rebuilt.stdout, name).toContain("rebuild packages/core");
-        expect(gh664Counts(fixture, "core"), name).toBe(before + 1);
-        const reused = gh664RunHook(fixture, "core");
-        expect(reused.status, name).toBe(0);
-        expect(reused.stdout, name).toContain("reuse packages/core");
-        expect(gh664Counts(fixture, "core"), name).toBe(before + 1);
-      };
-      mutate("source", () => {
+    test("TC-02 source, lockfile, manifest, tsconfig, generated-input and dependency-output changes invalidate reuse before consumption", () => {
+      const fixture = createGh664Fixture("invalidate");
+      try {
+        gh664ValidMarker(fixture);
+        expect(gh664RunHook(fixture, "core").status).toBe(0);
+        expect(gh664Counts(fixture, "core")).toBe(1);
+        const mutate = (name: string, action: () => void): void => {
+          action();
+          const before = gh664Counts(fixture, "core");
+          const rebuilt = gh664RunHook(fixture, "core");
+          expect(rebuilt.status, `${name}: ${rebuilt.stderr}`).toBe(0);
+          expect(rebuilt.stdout, name).toContain("rebuild packages/core");
+          expect(gh664Counts(fixture, "core"), name).toBe(before + 1);
+          const reused = gh664RunHook(fixture, "core");
+          expect(reused.status, name).toBe(0);
+          expect(reused.stdout, name).toContain("reuse packages/core");
+          expect(gh664Counts(fixture, "core"), name).toBe(before + 1);
+        };
+        mutate("source", () => {
+          writeFileSync(
+            join(fixture.packageDir("core"), "src/index.ts"),
+            'export const value = "v2";\n',
+            "utf8",
+          );
+        });
+        expect(readFileSync(join(fixture.packageDir("core"), "dist/index.js"), "utf8")).toContain(
+          "v2",
+        );
+        mutate("lockfile", () => {
+          writeFileSync(
+            join(fixture.root, "pnpm-lock.yaml"),
+            "lockfileVersion: '9.0'\n# changed\n",
+            "utf8",
+          );
+        });
+        mutate("manifest", () => {
+          const manifestPath = join(fixture.packageDir("core"), "package.json");
+          const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<
+            string,
+            unknown
+          >;
+          manifest.description = "mutated manifest";
+          writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+        });
+        mutate("tsconfig", () => {
+          writeFileSync(
+            join(fixture.root, "tsconfig.json"),
+            '{"compilerOptions":{"strict":true}}\n',
+            "utf8",
+          );
+        });
+        mutate("generated-input", () => {
+          writeFileSync(
+            join(fixture.root, "scripts/checks/exports-parity.ts"),
+            "export {};\n// changed\n",
+            "utf8",
+          );
+        });
+        expect(gh664RunHook(fixture, "cli").status).toBe(0);
+        expect(gh664Counts(fixture, "cli")).toBe(1);
+        expect(gh664RunHook(fixture, "cli").status).toBe(0);
+        expect(gh664Counts(fixture, "cli")).toBe(1);
         writeFileSync(
           join(fixture.packageDir("core"), "src/index.ts"),
-          'export const value = "v2";\n',
+          'export const value = "v3";\n',
           "utf8",
         );
-      });
-      expect(readFileSync(join(fixture.packageDir("core"), "dist/index.js"), "utf8")).toContain(
-        "v2",
-      );
-      mutate("lockfile", () => {
-        writeFileSync(
-          join(fixture.root, "pnpm-lock.yaml"),
-          "lockfileVersion: '9.0'\n# changed\n",
-          "utf8",
-        );
-      });
-      mutate("manifest", () => {
-        const manifestPath = join(fixture.packageDir("core"), "package.json");
-        const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<string, unknown>;
-        manifest.description = "mutated manifest";
-        writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
-      });
-      mutate("tsconfig", () => {
-        writeFileSync(
-          join(fixture.root, "tsconfig.json"),
-          '{"compilerOptions":{"strict":true}}\n',
-          "utf8",
-        );
-      });
-      mutate("generated-input", () => {
-        writeFileSync(
-          join(fixture.root, "scripts/checks/exports-parity.ts"),
-          "export {};\n// changed\n",
-          "utf8",
-        );
-      });
-      expect(gh664RunHook(fixture, "cli").status).toBe(0);
-      expect(gh664Counts(fixture, "cli")).toBe(1);
-      expect(gh664RunHook(fixture, "cli").status).toBe(0);
-      expect(gh664Counts(fixture, "cli")).toBe(1);
-      writeFileSync(
-        join(fixture.packageDir("core"), "src/index.ts"),
-        'export const value = "v3";\n',
-        "utf8",
-      );
-      expect(gh664RunHook(fixture, "core").status).toBe(0);
-      const cliAfterCoreChange = gh664RunHook(fixture, "cli");
-      expect(cliAfterCoreChange.status, cliAfterCoreChange.stderr).toBe(0);
-      expect(cliAfterCoreChange.stdout).toContain("rebuild packages/cli");
-      expect(gh664Counts(fixture, "cli")).toBe(2);
-    } finally {
-      fixture.cleanup();
-    }
-  }, 60_000);
-
-  test("TC-02 missing or corrupt dist output rebuilds and rebuilt bytes and declarations equal a from-scratch reference", () => {
-    const fixture = createGh664Fixture("parity");
-    try {
-      gh664ValidMarker(fixture);
-      expect(gh664RunHook(fixture, "core").status).toBe(0);
-      expect(gh664Counts(fixture, "core")).toBe(1);
-      const referenceDir = join(fixture.root, "tmp/ref-core");
-      mkdirSync(join(referenceDir, "src"), { recursive: true });
-      writeFileSync(
-        join(referenceDir, "src/index.ts"),
-        readFileSync(join(fixture.packageDir("core"), "src/index.ts"), "utf8"),
-        "utf8",
-      );
-      writeFileSync(
-        join(referenceDir, "build.ts"),
-        readFileSync(join(fixture.packageDir("core"), "build.ts"), "utf8"),
-        "utf8",
-      );
-      const referenceEnv: NodeJS.ProcessEnv = { ...process.env };
-      delete referenceEnv.JAISHIP_BUILD_INVOCATION_TOKEN;
-      referenceEnv.GH664_COUNTS_DIR = join(fixture.root, "tmp/ref-counts");
-      const reference = spawnSync("bun", ["run", "build.ts"], {
-        cwd: referenceDir,
-        encoding: "utf8",
-        env: referenceEnv,
-      });
-      expect(reference.status, reference.stderr).toBe(0);
-      const referenceFiles = gh664DistFiles(referenceDir);
-      expect(referenceFiles["index.d.ts"]).toContain("declare const value");
-      expect(gh664DistFiles(fixture.packageDir("core"))).toEqual(referenceFiles);
-
-      rmSync(join(fixture.packageDir("core"), "dist/index.js"), { force: true });
-      const missing = gh664RunHook(fixture, "core");
-      expect(missing.status, missing.stderr).toBe(0);
-      expect(missing.stdout).toContain("rebuild packages/core");
-      expect(gh664Counts(fixture, "core")).toBe(2);
-      expect(gh664DistFiles(fixture.packageDir("core"))).toEqual(referenceFiles);
-
-      writeFileSync(join(fixture.packageDir("core"), "dist/index.d.ts"), "corrupt\n", "utf8");
-      const corrupt = gh664RunHook(fixture, "core");
-      expect(corrupt.status, corrupt.stderr).toBe(0);
-      expect(corrupt.stdout).toContain("rebuild packages/core");
-      expect(gh664Counts(fixture, "core")).toBe(3);
-      expect(gh664DistFiles(fixture.packageDir("core"))).toEqual(referenceFiles);
-    } finally {
-      fixture.cleanup();
-    }
-  }, 60_000);
-
-  test("TC-03 standalone build, typecheck, test and affected-test without a parent token always build required packages", () => {
-    const fixture = createGh664Fixture("standalone");
-    try {
-      for (const script of ["build", "typecheck", "test", "test:affected:run"]) {
-        gh664ResetCounts(fixture);
-        const env: NodeJS.ProcessEnv = { ...process.env };
-        delete env.JAISHIP_BUILD_INVOCATION_TOKEN;
-        const result = spawnSync("pnpm", [script], {
-          cwd: fixture.root,
-          encoding: "utf8",
-          env,
-        });
-        expect(result.status, `${script}: ${result.stderr}`).toBe(0);
-        expect(gh664Counts(fixture, "core"), script).toBe(1);
-        expect(gh664Counts(fixture, "cli"), script).toBe(1);
-        expect(existsSync(join(fixture.scratchBase, "invocations"))).toBe(false);
+        expect(gh664RunHook(fixture, "core").status).toBe(0);
+        const cliAfterCoreChange = gh664RunHook(fixture, "cli");
+        expect(cliAfterCoreChange.status, cliAfterCoreChange.stderr).toBe(0);
+        expect(cliAfterCoreChange.stdout).toContain("rebuild packages/cli");
+        expect(gh664Counts(fixture, "cli")).toBe(2);
+      } finally {
+        fixture.cleanup();
       }
-    } finally {
-      fixture.cleanup();
-    }
-  }, 90_000);
+    }, 60_000);
 
-  test("TC-03 a fresh checkout builds and foreign, stale or mismatched marker/token never authorizes reuse", () => {
-    const fixture = createGh664Fixture("isolation");
-    try {
-      const fresh = gh664RunHook(fixture, "core");
-      expect(fresh.status, fresh.stderr).toBe(0);
-      expect(gh664Counts(fixture, "core")).toBe(1);
-      expect(existsSync(join(fixture.packageDir("core"), "dist/index.js"))).toBe(true);
-
-      gh664WriteMarker(fixture, { pid: 999_999, startedMs: 1 });
-      const stale = gh664RunHook(fixture, "core");
-      expect(stale.status, stale.stderr).toBe(0);
-      expect(stale.stdout).toContain("build packages/core");
-      expect(gh664Counts(fixture, "core")).toBe(2);
-
-      const decoy = spawn("sleep", ["30"], { stdio: "ignore" });
+    test("TC-02 missing or corrupt dist output rebuilds and rebuilt bytes and declarations equal a from-scratch reference", () => {
+      const fixture = createGh664Fixture("parity");
       try {
-        const decoyPid = decoy.pid;
-        if (decoyPid === undefined) throw new Error("the decoy process has no pid");
-        const foreignStarted = gh664ProcStartMs(decoyPid);
-        if (foreignStarted === undefined) throw new Error("the decoy process stat is unavailable");
-        gh664WriteMarker(fixture, { pid: decoyPid, startedMs: foreignStarted });
-        const foreign = gh664RunHook(fixture, "core");
-        expect(foreign.status, foreign.stderr).toBe(0);
-        expect(foreign.stdout).toContain("build packages/core");
+        gh664ValidMarker(fixture);
+        expect(gh664RunHook(fixture, "core").status).toBe(0);
+        expect(gh664Counts(fixture, "core")).toBe(1);
+        const referenceDir = join(fixture.root, "tmp/ref-core");
+        mkdirSync(join(referenceDir, "src"), { recursive: true });
+        writeFileSync(
+          join(referenceDir, "src/index.ts"),
+          readFileSync(join(fixture.packageDir("core"), "src/index.ts"), "utf8"),
+          "utf8",
+        );
+        writeFileSync(
+          join(referenceDir, "build.ts"),
+          readFileSync(join(fixture.packageDir("core"), "build.ts"), "utf8"),
+          "utf8",
+        );
+        const referenceEnv: NodeJS.ProcessEnv = { ...process.env };
+        delete referenceEnv.JAISHIP_BUILD_INVOCATION_TOKEN;
+        referenceEnv.GH664_COUNTS_DIR = join(fixture.root, "tmp/ref-counts");
+        const reference = spawnSync("bun", ["run", "build.ts"], {
+          cwd: referenceDir,
+          encoding: "utf8",
+          env: referenceEnv,
+        });
+        expect(reference.status, reference.stderr).toBe(0);
+        const referenceFiles = gh664DistFiles(referenceDir);
+        expect(referenceFiles["index.d.ts"]).toContain("declare const value");
+        expect(gh664DistFiles(fixture.packageDir("core"))).toEqual(referenceFiles);
+
+        rmSync(join(fixture.packageDir("core"), "dist/index.js"), { force: true });
+        const missing = gh664RunHook(fixture, "core");
+        expect(missing.status, missing.stderr).toBe(0);
+        expect(missing.stdout).toContain("rebuild packages/core");
+        expect(gh664Counts(fixture, "core")).toBe(2);
+        expect(gh664DistFiles(fixture.packageDir("core"))).toEqual(referenceFiles);
+
+        writeFileSync(join(fixture.packageDir("core"), "dist/index.d.ts"), "corrupt\n", "utf8");
+        const corrupt = gh664RunHook(fixture, "core");
+        expect(corrupt.status, corrupt.stderr).toBe(0);
+        expect(corrupt.stdout).toContain("rebuild packages/core");
+        expect(gh664Counts(fixture, "core")).toBe(3);
+        expect(gh664DistFiles(fixture.packageDir("core"))).toEqual(referenceFiles);
+      } finally {
+        fixture.cleanup();
+      }
+    }, 60_000);
+
+    test("TC-03 standalone build, typecheck, test and affected-test without a parent token always build required packages", () => {
+      const fixture = createGh664Fixture("standalone");
+      try {
+        for (const script of ["build", "typecheck", "test", "test:affected:run"]) {
+          gh664ResetCounts(fixture);
+          const env: NodeJS.ProcessEnv = { ...process.env };
+          delete env.JAISHIP_BUILD_INVOCATION_TOKEN;
+          const result = spawnSync("pnpm", [script], {
+            cwd: fixture.root,
+            encoding: "utf8",
+            env,
+          });
+          expect(result.status, `${script}: ${result.stderr}`).toBe(0);
+          expect(gh664Counts(fixture, "core"), script).toBe(1);
+          expect(gh664Counts(fixture, "cli"), script).toBe(1);
+          expect(existsSync(join(fixture.scratchBase, "invocations"))).toBe(false);
+        }
+      } finally {
+        fixture.cleanup();
+      }
+    }, 90_000);
+
+    test("TC-03 a fresh checkout builds and foreign, stale or mismatched marker/token never authorizes reuse", () => {
+      const fixture = createGh664Fixture("isolation");
+      try {
+        const fresh = gh664RunHook(fixture, "core");
+        expect(fresh.status, fresh.stderr).toBe(0);
+        expect(gh664Counts(fixture, "core")).toBe(1);
+        expect(existsSync(join(fixture.packageDir("core"), "dist/index.js"))).toBe(true);
+
+        gh664WriteMarker(fixture, { pid: 999_999, startedMs: 1 });
+        const stale = gh664RunHook(fixture, "core");
+        expect(stale.status, stale.stderr).toBe(0);
+        expect(stale.stdout).toContain("build packages/core");
+        expect(gh664Counts(fixture, "core")).toBe(2);
+
+        const decoy = spawn("sleep", ["30"], { stdio: "ignore" });
+        try {
+          const decoyPid = decoy.pid;
+          if (decoyPid === undefined) throw new Error("the decoy process has no pid");
+          const foreignStarted = gh664ProcStartMs(decoyPid);
+          if (foreignStarted === undefined)
+            throw new Error("the decoy process stat is unavailable");
+          gh664WriteMarker(fixture, { pid: decoyPid, startedMs: foreignStarted });
+          const foreign = gh664RunHook(fixture, "core");
+          expect(foreign.status, foreign.stderr).toBe(0);
+          expect(foreign.stdout).toContain("build packages/core");
+          expect(gh664Counts(fixture, "core")).toBe(3);
+        } finally {
+          decoy.kill("SIGKILL");
+        }
+
+        gh664ValidMarker(fixture, "gh664-valid-token");
+        const wrongToken = gh664RunHook(fixture, "core", {
+          JAISHIP_BUILD_INVOCATION_TOKEN: "gh664-wrong-token",
+        });
+        expect(wrongToken.status, wrongToken.stderr).toBe(0);
+        expect(wrongToken.stdout).toContain("build packages/core");
+        expect(gh664Counts(fixture, "core")).toBe(4);
+
+        const matchingToken = gh664RunHook(fixture, "core", {
+          JAISHIP_BUILD_INVOCATION_TOKEN: "gh664-valid-token",
+        });
+        expect(matchingToken.status, matchingToken.stderr).toBe(0);
+        expect(matchingToken.stdout).toContain("build packages/core");
+        expect(gh664Counts(fixture, "core")).toBe(5);
+        const matchingReuse = gh664RunHook(fixture, "core", {
+          JAISHIP_BUILD_INVOCATION_TOKEN: "gh664-valid-token",
+        });
+        expect(matchingReuse.status, matchingReuse.stderr).toBe(0);
+        expect(matchingReuse.stdout).toContain("reuse packages/core");
+        expect(gh664Counts(fixture, "core")).toBe(5);
+
+        const startedMs = gh664ProcStartMs(process.pid);
+        if (startedMs === undefined) throw new Error("the test process stat is unavailable");
+        const markerDir = join(fixture.scratchBase, "invocations", `${process.pid}-${startedMs}`);
+        writeFileSync(join(markerDir, "marker.json"), "{ malformed\n", "utf8");
+        const malformed = gh664RunHook(fixture, "core");
+        expect(malformed.status, malformed.stderr).toBe(0);
+        expect(malformed.stdout).toContain("build packages/core");
+        expect(gh664Counts(fixture, "core")).toBe(6);
+      } finally {
+        fixture.cleanup();
+      }
+    }, 60_000);
+
+    test("TC-03 a failed build records no reusable state so the next run rebuilds", () => {
+      const fixture = createGh664Fixture("fail");
+      try {
+        gh664ValidMarker(fixture);
+        const first = gh664RunHook(fixture, "core");
+        expect(first.status, first.stderr).toBe(0);
+        expect(gh664Counts(fixture, "core")).toBe(1);
+        mkdirSync(join(fixture.root, "tmp"), { recursive: true });
+        writeFileSync(join(fixture.root, "tmp/fail-core"), "1\n", "utf8");
+        writeFileSync(
+          join(fixture.packageDir("core"), "src/index.ts"),
+          'export const value = "v-failing";\n',
+          "utf8",
+        );
+        const failed = gh664RunHook(fixture, "core");
+        expect(failed.status).not.toBe(0);
+        expect(gh664Counts(fixture, "core")).toBe(2);
+        rmSync(join(fixture.root, "tmp/fail-core"), { force: true });
+        const retried = gh664RunHook(fixture, "core");
+        expect(retried.status, retried.stderr).toBe(0);
+        expect(retried.stdout).toContain("rebuild packages/core");
+        expect(retried.stdout).not.toContain("reuse packages/core");
+        expect(gh664Counts(fixture, "core")).toBe(3);
+        const reused = gh664RunHook(fixture, "core");
+        expect(reused.status, reused.stderr).toBe(0);
+        expect(reused.stdout).toContain("reuse packages/core");
         expect(gh664Counts(fixture, "core")).toBe(3);
       } finally {
-        decoy.kill("SIGKILL");
+        fixture.cleanup();
       }
+    }, 60_000);
 
-      gh664ValidMarker(fixture, "gh664-valid-token");
-      const wrongToken = gh664RunHook(fixture, "core", {
-        JAISHIP_BUILD_INVOCATION_TOKEN: "gh664-wrong-token",
-      });
-      expect(wrongToken.status, wrongToken.stderr).toBe(0);
-      expect(wrongToken.stdout).toContain("build packages/core");
-      expect(gh664Counts(fixture, "core")).toBe(4);
-
-      const matchingToken = gh664RunHook(fixture, "core", {
-        JAISHIP_BUILD_INVOCATION_TOKEN: "gh664-valid-token",
-      });
-      expect(matchingToken.status, matchingToken.stderr).toBe(0);
-      expect(matchingToken.stdout).toContain("build packages/core");
-      expect(gh664Counts(fixture, "core")).toBe(5);
-      const matchingReuse = gh664RunHook(fixture, "core", {
-        JAISHIP_BUILD_INVOCATION_TOKEN: "gh664-valid-token",
-      });
-      expect(matchingReuse.status, matchingReuse.stderr).toBe(0);
-      expect(matchingReuse.stdout).toContain("reuse packages/core");
-      expect(gh664Counts(fixture, "core")).toBe(5);
-
-      const startedMs = gh664ProcStartMs(process.pid);
-      if (startedMs === undefined) throw new Error("the test process stat is unavailable");
-      const markerDir = join(fixture.scratchBase, "invocations", `${process.pid}-${startedMs}`);
-      writeFileSync(join(markerDir, "marker.json"), "{ malformed\n", "utf8");
-      const malformed = gh664RunHook(fixture, "core");
-      expect(malformed.status, malformed.stderr).toBe(0);
-      expect(malformed.stdout).toContain("build packages/core");
-      expect(gh664Counts(fixture, "core")).toBe(6);
-    } finally {
-      fixture.cleanup();
-    }
-  }, 60_000);
-
-  test("TC-03 a failed build records no reusable state so the next run rebuilds", () => {
-    const fixture = createGh664Fixture("fail");
-    try {
-      gh664ValidMarker(fixture);
-      const first = gh664RunHook(fixture, "core");
-      expect(first.status, first.stderr).toBe(0);
-      expect(gh664Counts(fixture, "core")).toBe(1);
-      mkdirSync(join(fixture.root, "tmp"), { recursive: true });
-      writeFileSync(join(fixture.root, "tmp/fail-core"), "1\n", "utf8");
-      writeFileSync(
-        join(fixture.packageDir("core"), "src/index.ts"),
-        'export const value = "v-failing";\n',
-        "utf8",
-      );
-      const failed = gh664RunHook(fixture, "core");
-      expect(failed.status).not.toBe(0);
-      expect(gh664Counts(fixture, "core")).toBe(2);
-      rmSync(join(fixture.root, "tmp/fail-core"), { force: true });
-      const retried = gh664RunHook(fixture, "core");
-      expect(retried.status, retried.stderr).toBe(0);
-      expect(retried.stdout).toContain("rebuild packages/core");
-      expect(retried.stdout).not.toContain("reuse packages/core");
-      expect(gh664Counts(fixture, "core")).toBe(3);
-      const reused = gh664RunHook(fixture, "core");
-      expect(reused.status, reused.stderr).toBe(0);
-      expect(reused.stdout).toContain("reuse packages/core");
-      expect(gh664Counts(fixture, "core")).toBe(3);
-    } finally {
-      fixture.cleanup();
-    }
-  }, 60_000);
-
-  test("TC-03 unrelated concurrent invocations in one workspace stay isolated and release their own markers", async () => {
-    const fixture = createGh664Fixture("concurrent");
-    const runCheck = (): Promise<number> => {
-      const env: NodeJS.ProcessEnv = { ...process.env };
-      delete env.JAISHIP_BUILD_INVOCATION_TOKEN;
-      return new Promise((resolvePromise) => {
-        const child = spawn("pnpm", ["check"], { cwd: fixture.root, env });
-        child.on("close", (code) => resolvePromise(code ?? 1));
-        child.on("error", () => resolvePromise(1));
-      });
-    };
-    try {
-      const statuses = await Promise.all([runCheck(), runCheck()]);
-      expect(statuses).toEqual([0, 0]);
-      expect(gh664Counts(fixture, "core")).toBe(2);
-      expect(gh664Counts(fixture, "cli")).toBe(2);
-      const invocations = join(fixture.scratchBase, "invocations");
-      const leftovers = existsSync(invocations) ? readdirSync(invocations) : [];
-      expect(leftovers).toEqual([]);
-    } finally {
-      fixture.cleanup();
-    }
-  }, 120_000);
-});
+    test("TC-03 unrelated concurrent invocations in one workspace stay isolated and release their own markers", async () => {
+      const fixture = createGh664Fixture("concurrent");
+      const runCheck = (): Promise<number> => {
+        const env: NodeJS.ProcessEnv = { ...process.env };
+        delete env.JAISHIP_BUILD_INVOCATION_TOKEN;
+        return new Promise((resolvePromise) => {
+          const child = spawn("pnpm", ["check"], { cwd: fixture.root, env });
+          child.on("close", (code) => resolvePromise(code ?? 1));
+          child.on("error", () => resolvePromise(1));
+        });
+      };
+      try {
+        const statuses = await Promise.all([runCheck(), runCheck()]);
+        expect(statuses).toEqual([0, 0]);
+        expect(gh664Counts(fixture, "core")).toBe(2);
+        expect(gh664Counts(fixture, "cli")).toBe(2);
+        const invocations = join(fixture.scratchBase, "invocations");
+        const leftovers = existsSync(invocations) ? readdirSync(invocations) : [];
+        expect(leftovers).toEqual([]);
+      } finally {
+        fixture.cleanup();
+      }
+    }, 120_000);
+  });
 
 const gh664QualityConfigYaml = (): string =>
   [
@@ -3055,223 +3060,226 @@ const gh664MarkerOf = (checkout: string): Record<string, unknown> | undefined =>
   return JSON.parse(readFileSync(markerPath, "utf8")) as Record<string, unknown>;
 };
 
-if (GH664_OUTCOME === "keep") describe("GH-664 TC-07 production recorder split-step marker and token", () => {
-  test("one recorder run passes the same token to pnpm typecheck and pnpm test in order, reuses validated packages on the second step and releases the marker", async () => {
-    const calls: {
-      readonly file: string;
-      readonly args: readonly string[];
-      readonly cwd: string;
-      readonly stepCredential: string | undefined;
-      readonly markerDuringCall: Record<string, unknown> | undefined;
-      readonly buildStatuses: readonly number[];
-    }[] = [];
-    const harnessRef: { current?: ReturnType<typeof createVerifyGatesProductionHarness> } = {};
-    const spawnRunner: HarnessSpawnRunner = async (file, args, options) => {
-      const current = harnessRef.current;
-      if (current === undefined) throw new Error("harness is not ready");
-      const markerDuringCall = gh664MarkerOf(current.checkout);
-      const env: NodeJS.ProcessEnv = { ...process.env, ...options.env };
-      env.PATH = process.env.PATH ?? "/usr/bin:/bin";
-      const buildStatuses: number[] = [];
-      for (const label of ["core", "cli"]) {
-        const built = spawnSync(
-          "bun",
-          [GH664_BUILD_ONCE, "run", "--package", ".", "--", "bun", "run", "build.ts"],
-          { cwd: join(current.checkout, "packages", label), encoding: "utf8", env },
-        );
-        buildStatuses.push(built.status ?? 1);
-      }
-      calls.push({
-        file,
-        args: [...args],
-        cwd: options.cwd,
-        stepCredential: options.env.JAISHIP_BUILD_INVOCATION_TOKEN,
-        markerDuringCall,
-        buildStatuses,
-      });
-      return { stdout: gh664AggregateCounts, stderr: "", status: 0, timedOut: false };
-    };
-    const harness = createVerifyGatesProductionHarness({
-      label: "gh664-recorder-split",
-      packageJson: {
-        scripts: {
-          check: "pnpm typecheck && pnpm test",
-          pretypecheck: "pnpm build",
-          pretest: "pnpm build",
-          build: "pnpm -r build",
-          typecheck: "tsc --noEmit",
-          test: "bun test",
-        },
-      },
-      configYaml: gh664QualityConfigYaml(),
-      spawnRunner,
-      clockMs: () => Date.now(),
-    });
-    harnessRef.current = harness;
-    try {
-      gh664SeedRecorderCheckout(harness.checkout);
-      const built = await harness.run([
-        "--json",
-        "verify",
-        "gates",
-        VG_PROD_REF,
-        "--quality-gates",
-      ]);
-      expect(built.exitCode, `${built.stdout}\n${built.stderr}`).toBe(0);
-      expect(calls.map((call) => [call.file, ...call.args])).toEqual([
-        ["pnpm", "typecheck"],
-        ["pnpm", "test"],
-      ]);
-      expect(calls.every((call) => call.cwd === harness.checkout)).toBe(true);
-      const token = calls[0]?.stepCredential;
-      expect(typeof token).toBe("string");
-      expect(token?.length ?? 0).toBeGreaterThan(0);
-      expect(calls[1]?.stepCredential).toBe(token);
-      for (const call of calls) {
-        expect(call.buildStatuses).toEqual([0, 0]);
-        expect(call.markerDuringCall).toMatchObject({
-          version: 1,
-          token,
-          ownerPid: process.pid,
-          kind: "recorder",
+if (GH664_OUTCOME === "keep")
+  describe("GH-664 TC-07 production recorder split-step marker and token", () => {
+    test("one recorder run passes the same token to pnpm typecheck and pnpm test in order, reuses validated packages on the second step and releases the marker", async () => {
+      const calls: {
+        readonly file: string;
+        readonly args: readonly string[];
+        readonly cwd: string;
+        readonly stepCredential: string | undefined;
+        readonly markerDuringCall: Record<string, unknown> | undefined;
+        readonly buildStatuses: readonly number[];
+      }[] = [];
+      const harnessRef: { current?: ReturnType<typeof createVerifyGatesProductionHarness> } = {};
+      const spawnRunner: HarnessSpawnRunner = async (file, args, options) => {
+        const current = harnessRef.current;
+        if (current === undefined) throw new Error("harness is not ready");
+        const markerDuringCall = gh664MarkerOf(current.checkout);
+        const env: NodeJS.ProcessEnv = { ...process.env, ...options.env };
+        env.PATH = process.env.PATH ?? "/usr/bin:/bin";
+        const buildStatuses: number[] = [];
+        for (const label of ["core", "cli"]) {
+          const built = spawnSync(
+            "bun",
+            [GH664_BUILD_ONCE, "run", "--package", ".", "--", "bun", "run", "build.ts"],
+            { cwd: join(current.checkout, "packages", label), encoding: "utf8", env },
+          );
+          buildStatuses.push(built.status ?? 1);
+        }
+        calls.push({
+          file,
+          args: [...args],
+          cwd: options.cwd,
+          stepCredential: options.env.JAISHIP_BUILD_INVOCATION_TOKEN,
+          markerDuringCall,
+          buildStatuses,
         });
-      }
-      const ownerStartedMs = calls[0]?.markerDuringCall?.ownerStartedMs;
-      expect(typeof ownerStartedMs).toBe("number");
-      expect(calls[1]?.markerDuringCall?.ownerStartedMs).toBe(ownerStartedMs);
-      expect(gh664CountsForCheckout(harness.checkout, "core")).toBe(1);
-      expect(gh664CountsForCheckout(harness.checkout, "cli")).toBe(1);
-      expect(gh664RecorderMarkerDirs(harness.checkout)).toEqual([]);
-    } finally {
-      harness.dispose();
-    }
-  }, 120_000);
-
-  test("a failing recorder step stops further steps preserving status and releases the marker", async () => {
-    const calls: string[] = [];
-    let markerSeen = false;
-    const harnessRef: { current?: ReturnType<typeof createVerifyGatesProductionHarness> } = {};
-    const spawnRunner: HarnessSpawnRunner = async (file, args) => {
-      calls.push(`${file} ${args.join(" ")}`);
-      const current = harnessRef.current;
-      if (current !== undefined && gh664MarkerOf(current.checkout) !== undefined) markerSeen = true;
-      return { stdout: "", stderr: "failed", status: 3, timedOut: false };
-    };
-    const harness = createVerifyGatesProductionHarness({
-      label: "gh664-recorder-fail",
-      packageJson: { scripts: { check: "pnpm typecheck && pnpm test" } },
-      configYaml: gh664QualityConfigYaml(),
-      spawnRunner,
-      clockMs: () => Date.now(),
-    });
-    harnessRef.current = harness;
-    try {
-      writeFileSync(join(harness.checkout, ".gitignore"), "tmp/\n", "utf8");
-      writeFileSync(
-        join(harness.checkout, "pnpm-workspace.yaml"),
-        'packages:\n  - "packages/*"\n',
-        "utf8",
-      );
-      const failed = await harness.run([
-        "--json",
-        "verify",
-        "gates",
-        VG_PROD_REF,
-        "--quality-gates",
-      ]);
-      expect(failed.exitCode).toBe(1);
-      expect(calls).toEqual(["pnpm typecheck"]);
-      expect(markerSeen).toBe(true);
-      expect(gh664RecorderMarkerDirs(harness.checkout)).toEqual([]);
-    } finally {
-      harness.dispose();
-    }
-  }, 60_000);
-
-  test("a timed-out recorder step stops further steps and releases the marker", async () => {
-    const calls: string[] = [];
-    let markerSeen = false;
-    const harnessRef: { current?: ReturnType<typeof createVerifyGatesProductionHarness> } = {};
-    const spawnRunner: HarnessSpawnRunner = async (file, args) => {
-      calls.push(`${file} ${args.join(" ")}`);
-      const current = harnessRef.current;
-      if (current !== undefined && gh664MarkerOf(current.checkout) !== undefined) markerSeen = true;
-      return { stdout: "", stderr: "timed out", status: 143, timedOut: true };
-    };
-    const harness = createVerifyGatesProductionHarness({
-      label: "gh664-recorder-timeout",
-      packageJson: { scripts: { check: "pnpm typecheck && pnpm test" } },
-      configYaml: gh664QualityConfigYaml(),
-      spawnRunner,
-      clockMs: () => Date.now(),
-    });
-    harnessRef.current = harness;
-    try {
-      writeFileSync(join(harness.checkout, ".gitignore"), "tmp/\n", "utf8");
-      writeFileSync(
-        join(harness.checkout, "pnpm-workspace.yaml"),
-        'packages:\n  - "packages/*"\n',
-        "utf8",
-      );
-      const timedOut = await harness.run([
-        "--json",
-        "verify",
-        "gates",
-        VG_PROD_REF,
-        "--quality-gates",
-      ]);
-      expect(timedOut.exitCode).toBe(1);
-      expect(calls).toEqual(["pnpm typecheck"]);
-      expect(markerSeen).toBe(true);
-      expect(gh664RecorderMarkerDirs(harness.checkout)).toEqual([]);
-    } finally {
-      harness.dispose();
-    }
-  }, 60_000);
-
-  test("the single-spawn path keeps base environment and creates no recorder marker", async () => {
-    const calls: {
-      readonly file: string;
-      readonly args: readonly string[];
-      readonly stepCredential: string | undefined;
-    }[] = [];
-    const spawnRunner: HarnessSpawnRunner = async (file, args, options) => {
-      calls.push({
-        file,
-        args: [...args],
-        stepCredential: options.env.JAISHIP_BUILD_INVOCATION_TOKEN,
+        return { stdout: gh664AggregateCounts, stderr: "", status: 0, timedOut: false };
+      };
+      const harness = createVerifyGatesProductionHarness({
+        label: "gh664-recorder-split",
+        packageJson: {
+          scripts: {
+            check: "pnpm typecheck && pnpm test",
+            pretypecheck: "pnpm build",
+            pretest: "pnpm build",
+            build: "pnpm -r build",
+            typecheck: "tsc --noEmit",
+            test: "bun test",
+          },
+        },
+        configYaml: gh664QualityConfigYaml(),
+        spawnRunner,
+        clockMs: () => Date.now(),
       });
-      return { stdout: gh664AggregateCounts, stderr: "", status: 0, timedOut: false };
-    };
-    const harness = createVerifyGatesProductionHarness({
-      label: "gh664-recorder-single",
-      packageJson: { scripts: { check: "pnpm build" } },
-      configYaml: gh664QualityConfigYaml(),
-      spawnRunner,
-      clockMs: () => Date.now(),
-    });
-    try {
-      writeFileSync(join(harness.checkout, ".gitignore"), "tmp/\n", "utf8");
-      writeFileSync(
-        join(harness.checkout, "pnpm-workspace.yaml"),
-        'packages:\n  - "packages/*"\n',
-        "utf8",
-      );
-      const single = await harness.run([
-        "--json",
-        "verify",
-        "gates",
-        VG_PROD_REF,
-        "--quality-gates",
-      ]);
-      expect(single.exitCode, `${single.stdout}\n${single.stderr}`).toBe(0);
-      expect(calls).toEqual([{ file: "bun", args: ["run", "check"], stepCredential: undefined }]);
-      expect(gh664RecorderMarkerDirs(harness.checkout)).toEqual([]);
-    } finally {
-      harness.dispose();
-    }
-  }, 60_000);
-});
+      harnessRef.current = harness;
+      try {
+        gh664SeedRecorderCheckout(harness.checkout);
+        const built = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
+        expect(built.exitCode, `${built.stdout}\n${built.stderr}`).toBe(0);
+        expect(calls.map((call) => [call.file, ...call.args])).toEqual([
+          ["pnpm", "typecheck"],
+          ["pnpm", "test"],
+        ]);
+        expect(calls.every((call) => call.cwd === harness.checkout)).toBe(true);
+        const token = calls[0]?.stepCredential;
+        expect(typeof token).toBe("string");
+        expect(token?.length ?? 0).toBeGreaterThan(0);
+        expect(calls[1]?.stepCredential).toBe(token);
+        for (const call of calls) {
+          expect(call.buildStatuses).toEqual([0, 0]);
+          expect(call.markerDuringCall).toMatchObject({
+            version: 1,
+            token,
+            ownerPid: process.pid,
+            kind: "recorder",
+          });
+        }
+        const ownerStartedMs = calls[0]?.markerDuringCall?.ownerStartedMs;
+        expect(typeof ownerStartedMs).toBe("number");
+        expect(calls[1]?.markerDuringCall?.ownerStartedMs).toBe(ownerStartedMs);
+        expect(gh664CountsForCheckout(harness.checkout, "core")).toBe(1);
+        expect(gh664CountsForCheckout(harness.checkout, "cli")).toBe(1);
+        expect(gh664RecorderMarkerDirs(harness.checkout)).toEqual([]);
+      } finally {
+        harness.dispose();
+      }
+    }, 120_000);
+
+    test("a failing recorder step stops further steps preserving status and releases the marker", async () => {
+      const calls: string[] = [];
+      let markerSeen = false;
+      const harnessRef: { current?: ReturnType<typeof createVerifyGatesProductionHarness> } = {};
+      const spawnRunner: HarnessSpawnRunner = async (file, args) => {
+        calls.push(`${file} ${args.join(" ")}`);
+        const current = harnessRef.current;
+        if (current !== undefined && gh664MarkerOf(current.checkout) !== undefined)
+          markerSeen = true;
+        return { stdout: "", stderr: "failed", status: 3, timedOut: false };
+      };
+      const harness = createVerifyGatesProductionHarness({
+        label: "gh664-recorder-fail",
+        packageJson: { scripts: { check: "pnpm typecheck && pnpm test" } },
+        configYaml: gh664QualityConfigYaml(),
+        spawnRunner,
+        clockMs: () => Date.now(),
+      });
+      harnessRef.current = harness;
+      try {
+        writeFileSync(join(harness.checkout, ".gitignore"), "tmp/\n", "utf8");
+        writeFileSync(
+          join(harness.checkout, "pnpm-workspace.yaml"),
+          'packages:\n  - "packages/*"\n',
+          "utf8",
+        );
+        const failed = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
+        expect(failed.exitCode).toBe(1);
+        expect(calls).toEqual(["pnpm typecheck"]);
+        expect(markerSeen).toBe(true);
+        expect(gh664RecorderMarkerDirs(harness.checkout)).toEqual([]);
+      } finally {
+        harness.dispose();
+      }
+    }, 60_000);
+
+    test("a timed-out recorder step stops further steps and releases the marker", async () => {
+      const calls: string[] = [];
+      let markerSeen = false;
+      const harnessRef: { current?: ReturnType<typeof createVerifyGatesProductionHarness> } = {};
+      const spawnRunner: HarnessSpawnRunner = async (file, args) => {
+        calls.push(`${file} ${args.join(" ")}`);
+        const current = harnessRef.current;
+        if (current !== undefined && gh664MarkerOf(current.checkout) !== undefined)
+          markerSeen = true;
+        return { stdout: "", stderr: "timed out", status: 143, timedOut: true };
+      };
+      const harness = createVerifyGatesProductionHarness({
+        label: "gh664-recorder-timeout",
+        packageJson: { scripts: { check: "pnpm typecheck && pnpm test" } },
+        configYaml: gh664QualityConfigYaml(),
+        spawnRunner,
+        clockMs: () => Date.now(),
+      });
+      harnessRef.current = harness;
+      try {
+        writeFileSync(join(harness.checkout, ".gitignore"), "tmp/\n", "utf8");
+        writeFileSync(
+          join(harness.checkout, "pnpm-workspace.yaml"),
+          'packages:\n  - "packages/*"\n',
+          "utf8",
+        );
+        const timedOut = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
+        expect(timedOut.exitCode).toBe(1);
+        expect(calls).toEqual(["pnpm typecheck"]);
+        expect(markerSeen).toBe(true);
+        expect(gh664RecorderMarkerDirs(harness.checkout)).toEqual([]);
+      } finally {
+        harness.dispose();
+      }
+    }, 60_000);
+
+    test("the single-spawn path keeps base environment and creates no recorder marker", async () => {
+      const calls: {
+        readonly file: string;
+        readonly args: readonly string[];
+        readonly stepCredential: string | undefined;
+      }[] = [];
+      const spawnRunner: HarnessSpawnRunner = async (file, args, options) => {
+        calls.push({
+          file,
+          args: [...args],
+          stepCredential: options.env.JAISHIP_BUILD_INVOCATION_TOKEN,
+        });
+        return { stdout: gh664AggregateCounts, stderr: "", status: 0, timedOut: false };
+      };
+      const harness = createVerifyGatesProductionHarness({
+        label: "gh664-recorder-single",
+        packageJson: { scripts: { check: "pnpm build" } },
+        configYaml: gh664QualityConfigYaml(),
+        spawnRunner,
+        clockMs: () => Date.now(),
+      });
+      try {
+        writeFileSync(join(harness.checkout, ".gitignore"), "tmp/\n", "utf8");
+        writeFileSync(
+          join(harness.checkout, "pnpm-workspace.yaml"),
+          'packages:\n  - "packages/*"\n',
+          "utf8",
+        );
+        const single = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
+        expect(single.exitCode, `${single.stdout}\n${single.stderr}`).toBe(0);
+        expect(calls).toEqual([{ file: "bun", args: ["run", "check"], stepCredential: undefined }]);
+        expect(gh664RecorderMarkerDirs(harness.checkout)).toEqual([]);
+      } finally {
+        harness.dispose();
+      }
+    }, 60_000);
+  });
 
 type Gh664HookRecord = {
   readonly perPackageBuilds: Readonly<Record<string, number>>;
@@ -3664,9 +3672,14 @@ const gh664ValidateMeasurementMarkdown = (markdown: string): string[] => {
 };
 
 const gh664MeasurementMarkdownOf = (record: unknown): string =>
-  ["# GH-664 measurement", "", "```gh-664-measurement", JSON.stringify(record, null, 2), "```", ""].join(
-    "\n",
-  );
+  [
+    "# GH-664 measurement",
+    "",
+    "```gh-664-measurement",
+    JSON.stringify(record, null, 2),
+    "```",
+    "",
+  ].join("\n");
 
 describe("GH-664 TC-11 committed measurement evidence validator", () => {
   test("committed measurement.md records both entry points, cold/warm counts, wall times, validation cost, direct candidate and matching outcome", () => {
@@ -3777,7 +3790,10 @@ const gh664CreateDirectFixture = (label: string): Gh664Fixture => {
   return fixture;
 };
 
-const gh664ReferenceDist = (fixture: Gh664Fixture, packageLabel: string): Record<string, string> => {
+const gh664ReferenceDist = (
+  fixture: Gh664Fixture,
+  packageLabel: string,
+): Record<string, string> => {
   const referenceDir = join(fixture.root, `tmp/ref-direct-${packageLabel}`);
   mkdirSync(join(referenceDir, "src"), { recursive: true });
   writeFileSync(
@@ -3790,7 +3806,10 @@ const gh664ReferenceDist = (fixture: Gh664Fixture, packageLabel: string): Record
     readFileSync(join(fixture.packageDir(packageLabel), "build.ts"), "utf8"),
     "utf8",
   );
-  const env: NodeJS.ProcessEnv = { ...process.env, GH664_COUNTS_DIR: join(fixture.root, "tmp/ref-counts") };
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    GH664_COUNTS_DIR: join(fixture.root, "tmp/ref-counts"),
+  };
   delete env.JAISHIP_BUILD_INVOCATION_TOKEN;
   const built = spawnSync("bun", ["run", "build.ts"], { cwd: referenceDir, encoding: "utf8", env });
   expect(built.status, built.stderr).toBe(0);
@@ -3801,22 +3820,26 @@ if (GH664_OUTCOME === "revert") {
   describe("GH-664 revert outcome direct package builds with no helper or marker", () => {
     test("TC-02 the helper is absent, root and package scripts are direct, and a direct fixture build matches a from-scratch reference with no marker or token read", () => {
       expect(existsSync(join(ROOT, "scripts/gate/build-once.ts"))).toBe(false);
-      const rootScripts = (
-        JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
-          scripts?: Record<string, string>;
-        }
-      ).scripts ?? {};
+      const rootScripts =
+        (
+          JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
+            scripts?: Record<string, string>;
+          }
+        ).scripts ?? {};
       expect(rootScripts.precheck).toBeUndefined();
       expect(rootScripts.postcheck).toBeUndefined();
       expect(rootScripts.build).toBe("pnpm -r build");
       expect(rootScripts.pretypecheck).toBe("pnpm build");
       expect(rootScripts.pretest).toBe("pnpm build");
       for (const [packageName, expected] of Object.entries(GH664_DIRECT_PACKAGE_BUILDS)) {
-        const scripts = (
-          JSON.parse(readFileSync(join(ROOT, "packages", packageName, "package.json"), "utf8")) as {
-            scripts?: Record<string, string>;
-          }
-        ).scripts ?? {};
+        const scripts =
+          (
+            JSON.parse(
+              readFileSync(join(ROOT, "packages", packageName, "package.json"), "utf8"),
+            ) as {
+              scripts?: Record<string, string>;
+            }
+          ).scripts ?? {};
         expect(scripts.build, packageName).toBe(expected);
       }
       const fixture = gh664CreateDirectFixture("direct-parity");
@@ -3872,7 +3895,11 @@ if (GH664_OUTCOME === "revert") {
       expect(source).not.toContain("createRecorderBuildInvocation");
       expect(source).not.toContain("releaseRecorderBuildInvocation");
       expect(source).not.toContain('kind: "recorder"');
-      const calls: { readonly file: string; readonly args: readonly string[]; readonly stepCredential: string | undefined }[] = [];
+      const calls: {
+        readonly file: string;
+        readonly args: readonly string[];
+        readonly stepCredential: string | undefined;
+      }[] = [];
       let mode: "success" | "fail" | "timeout" = "success";
       const markerPresent = (checkout: string): boolean => {
         for (const candidateBase of [
@@ -3890,7 +3917,8 @@ if (GH664_OUTCOME === "revert") {
           stepCredential: options.env.JAISHIP_BUILD_INVOCATION_TOKEN,
         });
         if (mode === "fail") return { stdout: "", stderr: "failed", status: 4, timedOut: false };
-        if (mode === "timeout") return { stdout: "", stderr: "timeout", status: 143, timedOut: true };
+        if (mode === "timeout")
+          return { stdout: "", stderr: "timeout", status: 143, timedOut: true };
         return { stdout: gh664AggregateCounts, stderr: "", status: 0, timedOut: false };
       };
       const harness = createVerifyGatesProductionHarness({
@@ -3901,7 +3929,13 @@ if (GH664_OUTCOME === "revert") {
         clockMs: () => Date.now(),
       });
       try {
-        const success = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+        const success = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
         expect(success.exitCode, `${success.stdout}\n${success.stderr}`).toBe(0);
         expect(calls.map((call) => [call.file, ...call.args])).toEqual([
           ["pnpm", "typecheck"],
@@ -3911,13 +3945,25 @@ if (GH664_OUTCOME === "revert") {
         expect(markerPresent(harness.checkout)).toBe(false);
         calls.length = 0;
         mode = "fail";
-        const failed = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+        const failed = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
         expect(failed.exitCode).toBe(1);
         expect(calls.map((call) => [call.file, ...call.args])).toEqual([["pnpm", "typecheck"]]);
         expect(markerPresent(harness.checkout)).toBe(false);
         calls.length = 0;
         mode = "timeout";
-        const timedOut = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+        const timedOut = await harness.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
         expect(timedOut.exitCode).toBe(1);
         expect(calls.map((call) => [call.file, ...call.args])).toEqual([["pnpm", "typecheck"]]);
         expect(markerPresent(harness.checkout)).toBe(false);
@@ -3934,7 +3980,13 @@ if (GH664_OUTCOME === "revert") {
       });
       try {
         mode = "success";
-        const result = await single.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+        const result = await single.run([
+          "--json",
+          "verify",
+          "gates",
+          VG_PROD_REF,
+          "--quality-gates",
+        ]);
         expect(result.exitCode, `${result.stdout}\n${result.stderr}`).toBe(0);
         expect(calls.map((call) => [call.file, ...call.args])).toEqual([["bun", "run", "check"]]);
         expect(calls[0]?.stepCredential).toBeUndefined();
