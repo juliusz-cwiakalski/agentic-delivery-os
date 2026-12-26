@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-555"
 revision: 1
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Reuse the shared OpenCode background service for lane sessions"
 kind: "feature"
 changeType: "feat"
@@ -397,7 +397,7 @@ work:
     - {path: "tests/types/harness-environment-marker.type-test.ts", reason: "Existing file references pre-existing identifier HarnessEnvironmentCredential of packages/core/src/contracts/harness.ts that GH-555 keeps backward-compatible; this change does not modify this file."}
     - {path: "tests/types/harness.type-test.ts", reason: "Existing file references pre-existing identifier HarnessExecutionKind of packages/core/src/contracts/harness.ts that GH-555 keeps backward-compatible; this change does not modify this file."}
 flags:
-  active: []
+  active: ["contract", "thin-coverage", "first-of-a-kind"]
   removed: []
   risks: []
 notes:
