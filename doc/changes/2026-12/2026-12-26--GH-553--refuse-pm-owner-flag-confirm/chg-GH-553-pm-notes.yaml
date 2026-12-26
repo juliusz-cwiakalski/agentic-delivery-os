@@ -73,6 +73,9 @@ notes:
   - text: "Retro: fourth gates battery attempt failed only on watchdog matrix 30s timeouts under host load ~15 (4 concurrent lanes + qemu VM); isolated pass confirms environment flake; rerun battery when load allows, follow-up out of scope to raise watchdog matrix timeouts / isolate watchdog-exit suite."
     type: retro
     date: "2026-12-26"
+  - text: "Gates battery rerun 3 at head 08108877c6344630ce99b4badb0006230ce5de77 (TMPDIR=$PWD/tmp/tmpdir): candidate obligations PASS 8/8 selected/executed/passed — PROOF-01/02 ev e3d38809a6b5, PROOF-03/04 ev 9690877a7569, PROOF-05 ev 3371e7048bef, PROOF-06 ev 520db8ff4bbf, PROOF-07 ev a0c93eed61b6 (PROOF-08 ts-aggregate non-gating). Battery outcome event seq 134 eventKey 9fe91fc711aa4685b6d8874472268c567518bb00d5e02c54b77da0fe2a123eb1: VERDICT pass 8/8 exit 0, steps 21/21 pass, tests selected 17955 executed 17955 passed 17955 failed 0 skipped 0, elapsedMs 1697437 boundMs 3894400 origin adaptive. Log tmp/run-logs-runner/2026-12-26/160326-verify-gates-quality-gates.log."
+    type: info
+    date: "2026-12-26"
   - text: "Retro: quality-gates battery failed at pnpm test with 3 failing cases (ci-baseline-parity depth-1 checkout, contract-production-composition TC-COMPOSE-435 owner removal, gate-wiring-invariants GH-593 TC-17 fast tier); diagnose via @fixer before any assumption of env flake, fix product-caused failures, then refresh required candidate obligations at the new head and rerun one battery."
     type: retro
     date: "2026-12-26"
