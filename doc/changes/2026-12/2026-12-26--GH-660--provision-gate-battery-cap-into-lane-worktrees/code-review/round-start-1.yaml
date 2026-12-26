@@ -1,7 +1,12 @@
 review_seat:
   seat: reviewer
-  role: reviewer
+  role: reviewer-2
   provider: zai-coding-plan
   model: glm-5.4
   profile: delivery
-  substituted: false
+  substituted: true
+  replacedSeat:
+    profile: delivery
+    seat: reviewer
+    provider: zai-coding-plan
+    model: glm-5.4
