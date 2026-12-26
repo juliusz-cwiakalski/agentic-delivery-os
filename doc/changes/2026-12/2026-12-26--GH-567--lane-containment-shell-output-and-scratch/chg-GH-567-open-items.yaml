@@ -1,10 +1,16 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-567"
-revision: 2
-generatedBy: "blockers sync@0.1.0"
+revision: 3
+generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-2b7c7d0e08e7ffb6499becb9219da51a"
+  key: "idem-9ce3989af652df7dd1c72e0206d4a309"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "RFIND-01/RFIND-03 owner acceptance: (1) accept de-scope of ticket done-when 'refusal message names allowed location' because harness 2.3.2 refusal is Permission denied: external_directory with no literal directory string, providing allowed locations proactively in every role bundle scopes, AGENTS.md and docs instead; (2) accept shell-tree read widening across host shell-output dirs for sh_*.out only (edit denied for non-edit seats, edit-* seat override documented, sibling/main/state refusals preserved). Confirm both under delegated owner authority?"
+    owner: "owner"
+    askedAt: "2026-12-26T23:08:12.366Z"
+    expires: "2027-01-15"
+    default: "Accept de-scope and widening; security flag left unconfirmed (no mapped security surface; widening is read-only sh_*.out with edit deny)"
 decisions: []
