@@ -147,27 +147,11 @@ export type VerifyGatesFinishedStep = {
 };
 
 /**
- * GH-667: deterministic vocabulary between declared local suite identifiers,
- * failing aggregate steps and CI check-run job names. Suite identifiers are
- * lower-case hyphenated tokens; a step or job name matches a suite when the
- * suite id (or a singular variant for tests/boundaries) appears as a bounded
- * token. The job-name form is strict: every remaining token must be a known CI
- * display-noise word, so arbitrary check names (including canary or path text)
- * stay untouched and compare verbatim.
+ * GH-667: deterministic vocabulary between declared local suite identifiers
+ * and failing aggregate steps. Suite identifiers are lower-case hyphenated
+ * tokens; a step matches a suite when the suite id (or a singular variant for
+ * tests/boundaries) appears as a bounded token.
  */
-const SYSTEMIC_JOB_NAME_NOISE_TOKENS: ReadonlySet<string> = new Set([
-  "ts",
-  "ci",
-  "check",
-  "checks",
-  "suite",
-  "suites",
-  "job",
-  "enforcement",
-  "aggregate",
-  "workflow",
-]);
-
 const systemicSuiteIdVariants = (suiteId: string): readonly string[] => {
   const lower = suiteId.toLowerCase();
   const variants = new Set<string>([lower]);
@@ -186,17 +170,8 @@ const systemicPatternChar = (value: string): string =>
 const systemicTextHasBoundedToken = (textLower: string, token: string): boolean =>
   new RegExp(`(?:^|[^a-z0-9])${systemicPatternChar(token)}(?:$|[^a-z0-9])`, "u").test(textLower);
 
-const systemicAlnumTokens = (value: string): readonly string[] =>
-  value
-    .toLowerCase()
-    .split(/[^a-z0-9]+/u)
-    .filter((token) => token.length > 0);
-
 /** Map one declared local aggregate step string to the local suites it names. */
-export const localSuitesForSystemicStep = (
-  text: string,
-  localSuites: readonly string[],
-): string[] => {
+const localSuitesForSystemicStep = (text: string, localSuites: readonly string[]): string[] => {
   const lower = text.toLowerCase();
   if (lower.trim().length === 0) return [];
   const matched: string[] = [];
@@ -211,56 +186,11 @@ export const localSuitesForSystemicStep = (
 };
 
 /**
- * Strictly map one CI check-run job name to a single local suite. Exact suite
- * ids are handled by the caller; this token rule accepts deterministic CI
- * display names such as `TS tests` or `TS boundary enforcement` and rejects
- * every name carrying unrecognized tokens.
- */
-export const localSuitesForSystemicJobName = (
-  name: string,
-  localSuites: readonly string[],
-): string[] | undefined => {
-  const trimmed = name.trim();
-  if (trimmed.length === 0) return undefined;
-  const tokens = systemicAlnumTokens(trimmed);
-  if (tokens.length === 0) return undefined;
-  const consumed = tokens.map(() => false);
-  const matchedSuites = new Set<string>();
-  for (const suite of localSuites) {
-    for (const variant of systemicSuiteIdVariants(suite)) {
-      const parts = systemicAlnumTokens(variant);
-      if (parts.length === 0) continue;
-      for (let index = 0; index + parts.length <= tokens.length; index += 1) {
-        let allMatch = true;
-        for (let offset = 0; offset < parts.length; offset += 1) {
-          if (tokens[index + offset] !== parts[offset] || consumed[index + offset] === true) {
-            allMatch = false;
-            break;
-          }
-        }
-        if (!allMatch) continue;
-        matchedSuites.add(suite);
-        for (let offset = 0; offset < parts.length; offset += 1) {
-          consumed[index + offset] = true;
-        }
-      }
-    }
-  }
-  for (let index = 0; index < tokens.length; index += 1) {
-    if (consumed[index] !== true && !SYSTEMIC_JOB_NAME_NOISE_TOKENS.has(tokens[index] ?? "")) {
-      return undefined;
-    }
-  }
-  if (matchedSuites.size !== 1) return undefined;
-  return [...matchedSuites];
-};
-
-/**
  * Derive the bounded local failure-identity checks from actual failing finished
  * steps when present, otherwise from the literal declared aggregate command,
  * otherwise from the declared local suite set.
  */
-export const deriveLocalSystemicFailureChecks = (input: {
+const deriveLocalSystemicFailureChecks = (input: {
   readonly failingSteps: readonly string[];
   readonly declaredCommand?: string;
   readonly localSuites: readonly string[];

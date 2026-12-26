@@ -781,8 +781,6 @@ import type { ReposRuntimeRead } from "./commands/repos.js";
 import type { StepCommitOptions } from "./commands/step.js";
 import type { SyncCommandRuntime } from "./commands/sync.js";
 import {
-  localSuitesForSystemicJobName,
-  localSuitesForSystemicStep,
   VERIFY_GATES_CI_POLL_MS,
   type VerifyGatesBatteryGuard,
   type VerifyGatesBatteryGuardAcquisition,
@@ -7810,6 +7808,101 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         if (next === undefined) return;
         current = next;
       }
+    };
+
+    /**
+     * GH-667: deterministic vocabulary between declared local suite identifiers,
+     * local aggregate steps and CI check-run job names. Local steps match a
+     * suite by bounded token; CI job names only match through an exact suite,
+     * a suite-map job, a workflow run command or a strict display-name token
+     * rule, so arbitrary/canary names compare verbatim.
+     */
+    const SYSTEMIC_JOB_NAME_NOISE_TOKENS: ReadonlySet<string> = new Set([
+      "ts",
+      "ci",
+      "check",
+      "checks",
+      "suite",
+      "suites",
+      "job",
+      "enforcement",
+      "aggregate",
+      "workflow",
+    ]);
+    const systemicSuiteIdVariants = (suiteId: string): readonly string[] => {
+      const lower = suiteId.toLowerCase();
+      const variants = new Set<string>([lower]);
+      if (lower.endsWith("ies") && lower.length > 3) {
+        variants.add(`${lower.slice(0, -3)}y`);
+      }
+      if (lower.endsWith("s") && !lower.endsWith("ss") && lower.length > 1) {
+        variants.add(lower.slice(0, -1));
+      }
+      return [...variants];
+    };
+    const systemicPatternChar = (value: string): string =>
+      value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+    const systemicTextHasBoundedToken = (textLower: string, token: string): boolean =>
+      new RegExp(`(?:^|[^a-z0-9])${systemicPatternChar(token)}(?:$|[^a-z0-9])`, "u").test(
+        textLower,
+      );
+    const systemicAlnumTokens = (value: string): readonly string[] =>
+      value
+        .toLowerCase()
+        .split(/[^a-z0-9]+/u)
+        .filter((token) => token.length > 0);
+    const localSuitesForSystemicStep = (text: string, localSuites: readonly string[]): string[] => {
+      const lower = text.toLowerCase();
+      if (lower.trim().length === 0) return [];
+      const matched: string[] = [];
+      for (const suite of localSuites) {
+        if (
+          systemicSuiteIdVariants(suite).some((variant) =>
+            systemicTextHasBoundedToken(lower, variant),
+          )
+        ) {
+          matched.push(suite);
+        }
+      }
+      return [...new Set(matched)].sort();
+    };
+    const localSuitesForSystemicJobName = (
+      name: string,
+      localSuites: readonly string[],
+    ): string[] | undefined => {
+      const trimmed = name.trim();
+      if (trimmed.length === 0) return undefined;
+      const tokens = systemicAlnumTokens(trimmed);
+      if (tokens.length === 0) return undefined;
+      const consumed = tokens.map(() => false);
+      const matchedSuites = new Set<string>();
+      for (const suite of localSuites) {
+        for (const variant of systemicSuiteIdVariants(suite)) {
+          const parts = systemicAlnumTokens(variant);
+          if (parts.length === 0) continue;
+          for (let index = 0; index + parts.length <= tokens.length; index += 1) {
+            let allMatch = true;
+            for (let offset = 0; offset < parts.length; offset += 1) {
+              if (tokens[index + offset] !== parts[offset] || consumed[index + offset] === true) {
+                allMatch = false;
+                break;
+              }
+            }
+            if (!allMatch) continue;
+            matchedSuites.add(suite);
+            for (let offset = 0; offset < parts.length; offset += 1) {
+              consumed[index + offset] = true;
+            }
+          }
+        }
+      }
+      for (let index = 0; index < tokens.length; index += 1) {
+        if (consumed[index] !== true && !SYSTEMIC_JOB_NAME_NOISE_TOKENS.has(tokens[index] ?? "")) {
+          return undefined;
+        }
+      }
+      if (matchedSuites.size !== 1) return undefined;
+      return [...matchedSuites];
     };
 
     type SystemicRemoteWorkflowJob = {
