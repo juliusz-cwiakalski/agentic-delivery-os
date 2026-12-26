@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-FINDING-LIFECYCLE
 status: Current
 created: 2026-12-07
-last_updated: 2026-12-15
+last_updated: 2026-12-26
 owners: ["engineering"]
 service: delivery-os
 summary: "The review finding life cycle: findings as `review.finding` events over a tool-allocated `RFIND-<nn>`, the five statuses and the transitions between them, the ten categories and their route by category, the three materialities and the non-material reason, the escalation a material finding in design, contract, security or data earns (its flag, that flag's add-ons and the `contract classify` command, never a severity word) and the process finding a material code finding on a missed surface is filed as, the earned-round rule with its two readers, ceilings and the reviewer's request for the answer before a further round, the acceptance rule of authority plus reason plus expiry, the `review verdict` that records the round decision and closes resolved findings, the `review finding add-batch` call that raises a whole round as one commit, the definition-of-done rule that no finding stays open, and the optional `review-boundary` compaction seam on `review verdict` that evaluates the typed compaction policy with the reader-role scope and returns a structured directive or invokes an attached compaction port with trigger-only host-local telemetry."
 links:
-  related_changes: ["GH-436", "GH-437", "GH-521", "GH-532"]
+  related_changes: ["GH-436", "GH-437", "GH-521", "GH-532", "GH-553"]
   contracts:
     - "packages/core/src/contracts/review.ts"
     - "packages/core/src/contracts/capsule.ts"
@@ -109,7 +109,7 @@ Escalation is a projection of the finding's category and materiality, and of not
 | `security` | `security` | `contract classify <ref> --confirm security --role owner` |
 | `data` | `data` | `contract classify <ref> --confirm data --role owner` |
 
-The answer names the flag, the add-ons that flag owes ([Brief](feature-brief.md) declares the same list) and that classify command, which is the one the contract family prints for a confirmed proposal: the role is the owner's for the four owner-only flags, because an owner-only flag is declared by the owner's answer to a gate. A `useful` or `cosmetic` finding names none, and neither does a `material` finding in `code`, `coverage`, `fact`, `environment`, `format` or `process`.
+The answer names the flag, the add-ons that flag owes ([Brief](feature-brief.md) declares the same list) and that classify command, which is the one the contract family prints for a confirmed proposal: the role is the owner's for the four owner-only flags, because an owner-only flag is declared by the owner's answer to a gate. An owner-only flag (`security`, `data`, `irreversible`, `protected-path`) is confirmed only with `--role owner`; a `--role pm` confirm of an owner-only flag is refused `change.role.forbidden` at `flags.active` before any write. A `useful` or `cosmetic` finding names none, and neither does a `material` finding in `code`, `coverage`, `fact`, `environment`, `format` or `process`.
 
 A `material` `code` finding that names a path the surface map assigns to a flag the contract does not carry is a misclassification, not a code defect: the answer reports a `process` finding that names the missed surface, the flag it earns and the classify command that declares it ([Contract](feature-contract.md), [Config Layer](feature-config-layer.md)). The read runs only for a material code finding that names a path, and a read that could not run — a composition that supplies none, or a map that does not resolve — is reported as unreadable rather than as "no surface is missed".
 
