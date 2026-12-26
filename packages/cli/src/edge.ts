@@ -236,6 +236,7 @@ import {
   readDaemonLanes,
   readDispatchAttemptHistory,
   readDispatchAttempts,
+  readDispatchLaneWorktrees,
   readDispatchLanes,
   readDispatchLastMessage,
   readDispatchLog,
@@ -302,6 +303,8 @@ import type { BrandingInputError, ResolverInput } from "@delivery-os/core/brandi
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import type {
   ClonesListData,
+  DispatchCleanupDecision,
+  DispatchFailureProvisioningFact,
   CredentialFailureProjection,
   CredentialFailureReason,
   OutboxEffectRecord,
@@ -9983,29 +9986,85 @@ export const createDispatchOperatorRuntime = (
  * error summary. A reused worktree (`created: false`), a run that provisioned
  * nothing, and a successful run are returned untouched.
  */
+const decideFailedWorktreeCleanup = (
+  provisioning: DispatchFailureProvisioningFact,
+  composition: DispatchComposition,
+  ref: string,
+): DispatchCleanupDecision => {
+  const path = provisioning.path;
+  if (provisioning.created !== true) {
+    return { outcome: "retain", path, reason: "reused" };
+  }
+  if (provisioning.acquired) {
+    return { outcome: "retain", path, reason: "acquired" };
+  }
+  if (provisioning.activeRecord === "failed") {
+    return { outcome: "retain", path, reason: "active-record-failed" };
+  }
+  if (provisioning.activeRecord !== "not-attempted") {
+    return { outcome: "retain", path, reason: "active-record" };
+  }
+  const lanes = readDispatchLanes(composition.store);
+  if (!lanes.ok) {
+    return { outcome: "retain", path, reason: "uncertain" };
+  }
+  for (const record of lanes.records) {
+    if (record.state === "active" && record.worktreePath === path) {
+      return { outcome: "retain", path, reason: "active-record" };
+    }
+  }
+  const worktrees = readDispatchLaneWorktrees(composition.store);
+  if (!worktrees.ok) {
+    return { outcome: "retain", path, reason: "uncertain" };
+  }
+  for (const record of worktrees.records) {
+    if (record.worktreePath !== path) continue;
+    if (record.ref !== ref) {
+      return { outcome: "retain", path, reason: "other-lane-record" };
+    }
+    if (record.attemptId !== provisioning.attemptId) {
+      return { outcome: "retain", path, reason: "other-attempt-record" };
+    }
+  }
+  if (composition.removeWorktree === undefined) {
+    return { outcome: "retain", path, reason: "uncertain" };
+  }
+  return { outcome: "remove", path, reason: "fresh-unowned-pre-session" };
+};
+
 const reclaimFailedWorktree = async (
   result: DispatchRunResult,
   composition: DispatchComposition,
+  ref: string,
 ): Promise<DispatchRunResult> => {
   if (result.ok) return result;
   const provisioning = result.error.provisioning;
-  if (provisioning === undefined || provisioning.created !== true) return result;
-  const remove = composition.removeWorktree;
-  if (remove === undefined) return result;
-  const removal = await remove({ path: provisioning.path });
-  if (removal.ok) {
-    // The seam is the authority; confirming its post-condition best-effort keeps
-    // a seam that reported success without a leftover directory honest. A
-    // refusal above never reaches here, so a dirty worktree is never forced.
-    try {
-      rmSync(provisioning.path, { recursive: true, force: true });
-    } catch {
-      // Best effort: a leftover never changes the failure verdict.
+  if (provisioning === undefined) return result;
+  const decision = decideFailedWorktreeCleanup(provisioning, composition, ref);
+  let disclosure: string;
+  if (decision.outcome === "retain") {
+    disclosure = `the lane worktree ${decision.path} was retained after the failure (reason: ${decision.reason})`;
+  } else {
+    const remove = composition.removeWorktree;
+    if (remove === undefined) {
+      disclosure = `the lane worktree ${decision.path} was retained after the failure (reason: uncertain)`;
+    } else {
+      const removal = await remove({ path: decision.path });
+      if (removal.ok) {
+        // The seam is the authority; confirming its post-condition best-effort keeps
+        // a seam that reported success without a leftover directory honest. A
+        // refusal above never reaches here, so a dirty worktree is never forced.
+        try {
+          rmSync(decision.path, { recursive: true, force: true });
+        } catch {
+          // Best effort: a leftover never changes the failure verdict.
+        }
+        disclosure = `the lane worktree ${decision.path} this attempt created was removed after the failure (reason: fresh-unowned-pre-session)`;
+      } else {
+        disclosure = `the lane worktree ${decision.path} this attempt created was retained after the failure (reason: dirty-refused; code: ${removal.code})`;
+      }
     }
   }
-  const disclosure = removal.ok
-    ? `the lane worktree ${provisioning.path} this attempt created was removed after the failure`
-    : `the lane worktree ${provisioning.path} this attempt created was retained: the removal refused (${removal.code}: ${removal.detail})`;
   const summary =
     result.error.summary === undefined ? disclosure : `${result.error.summary}; ${disclosure}`;
   return { ...result, error: { ...result.error, summary } };
@@ -10221,7 +10280,7 @@ export const createDispatchCommandRuntime = (
         ...(resumeMode === undefined ? {} : { resumeMode }),
         ...(prefillCostAcknowledged === undefined ? {} : { prefillCostAcknowledged }),
       });
-      return reclaimFailedWorktree(result, composition);
+      return reclaimFailedWorktree(result, composition, input.ref);
     },
   },
   ...(composition.gate === undefined
