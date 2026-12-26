@@ -437,9 +437,12 @@ on the provisioning refusal path and as the failure's additive
 existing path, starts no session, and never reconstructs uncommitted work, and
 nothing is re-provisioned while the run is in flight or its state cannot be
 observed, because resuming would attach a second client to a working session.
-Recovery and reuse stay within the countable bound of at most 9 local git
-invocations on a missing-worktree recovery resume (including `addWorktree` and the
-restored HEAD verification) and at most 8 on an existing-worktree reuse resume
+Recovery and reuse stay within the formula countable bound: with W the number of
+worktrees registered in the clone (one `rev-parse --absolute-git-dir` read per
+`git worktree list` entry) and b = 1 when a reuse resume is on a delivery branch
+(else 0), a missing-worktree recovery resume issues at most 7 + W local git
+invocations (including `addWorktree` and the restored HEAD verification) and an
+existing-worktree reuse resume issues at most 6 + W + b local git invocations
 (including the reuse verification), counted through the injected git child runner
 (`gitChildRunner`), with no new poll loop, timer or spawned process outside that
 injected git seam; cleanup issues only its dirty-refusing `removeWorktree` seam
