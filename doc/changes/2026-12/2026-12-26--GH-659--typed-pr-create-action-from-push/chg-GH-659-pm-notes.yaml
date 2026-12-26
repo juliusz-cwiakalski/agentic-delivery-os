@@ -61,3 +61,6 @@ notes:
   - text: "Retro: review round 1 material RFIND-10 surfaced because contract revision never re-ran `jaiship lint change` through its full steps after the declared merge.ts path was used by sync.md and no work.impactAnswers entry was authored; prevent recurrence by authoring impactAnswers for every reference from declared source paths to docs and running lint change to full-step green (not fail-fast pass) before delivery completion."
     type: retro
     date: "2026-12-26"
+  - text: "Review round 2 (reader=reviewer, round=2, seat zai-coding-plan/glm-5.4, receipt 6097fe7cc, report code-review/review-iter-2.yaml, finding commit bac3b3e3a, verdict 1ec900dfe, replay closure b65698bd7): PASS. RFIND-10 verified fixed (contract rev 7 work.impactAnswers for sync.md; lint change 9/9 steps 0 findings; plan validate valid; preflight 8/0) and closed via contract-author resolve claim 1763767d9; 16/16 candidate obligations fresh PASS with evidence criteriaProved true; base legs attempted (3 PASS, 13 ERROR unresolved-import accepted RFIND-16). New useful RFIND-21 (remediation used contract set without typed finding citation) accepted by pm expiry 2027-03-31; RFIND-11..20 accepted; no material finding left, round 3 not earned. Next: complete review -> gates; refresh candidate leg at final head before gates/dod."
+    type: info
+    date: "2026-12-26"
