@@ -56,9 +56,19 @@ describe("TC-HARNESS-033 the extension scenarios", () => {
   test("mode-unavailable asserts the identity and the requested mode", () => {
     const refused = run(
       "mode-unavailable",
-      baseFacts({ requestedMode: "managed-background-service" }),
+      baseFacts({ requestedMode: "running-server-client" }),
     );
     expect(refused.verdict).toBe("satisfied");
+    for (const supported of [
+      "managed-background-service",
+      "per-invocation-private-server",
+    ] as const) {
+      const available = run("mode-unavailable", baseFacts({ requestedMode: supported }));
+      expect(available.verdict, supported).toBe("mismatch");
+      expect(available.reasons.join(" "), supported).toContain(
+        "the requested non-default mode was reported available",
+      );
+    }
   });
 
   test("profile-propagation asserts one pair per invocation and the binding", () => {
@@ -123,7 +133,7 @@ describe("TC-HARNESS-033 the extension scenarios", () => {
     const missing = runHarnessConformanceScenario({
       registration: mutant,
       scenarioId: "mode-unavailable",
-      facts: baseFacts({ requestedMode: "managed-background-service" }),
+      facts: baseFacts({ requestedMode: "running-server-client" }),
     });
     expect(missing.verdict).toBe("mismatch");
     expect(missing.reasons.join(" ")).toContain("opencode");

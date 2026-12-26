@@ -141,14 +141,17 @@ describe("TC-HARNESS-010 GH-335 decision records", () => {
 });
 
 describe("TC-HARNESS-010 the record and the code cannot drift", () => {
-  test("the integration-mode record's chosen mode equals the delivered constant", () => {
-    const mode = read(MODE_RECORD);
+  test("the TDR-0100 chosen mode equals the delivered constant and TDR-0042 stays pinned", () => {
+    const current = read(TDR_0100);
     expect(HARNESS_MODES as readonly string[]).toContain(DEFAULT_HARNESS_MODE);
-    expect(DEFAULT_HARNESS_MODE).toBe("per-invocation-private-server");
-    expect(mode).toContain(`**Chosen mode value:** \`${DEFAULT_HARNESS_MODE}\``);
+    expect(DEFAULT_HARNESS_MODE).toBe("managed-background-service");
+    expect(current).toContain(`**Chosen mode value:** \`${DEFAULT_HARNESS_MODE}\``);
     for (const member of HARNESS_MODES) {
-      expect(mode, member).toContain(member);
+      expect(current, member).toContain(member);
     }
+    const prior = read(MODE_RECORD);
+    expect(prior).toContain("**Chosen mode value:** `per-invocation-private-server`");
+    expect(prior).toContain("rigor: R2");
   });
 });
 

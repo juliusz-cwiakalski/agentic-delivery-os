@@ -47,7 +47,12 @@ describe("TC-HARNESS-009 mode origin and refusal", () => {
       }
       expect(resolved.ok, fixture.id).toBe(true);
       if (resolved.ok) {
-        expect(resolved.value.mode, fixture.id).toBe(DEFAULT_HARNESS_MODE);
+        const expectedMode =
+          fixture.expectedMode ??
+          (fixture.id === "MODE-absent"
+            ? "managed-background-service"
+            : DEFAULT_HARNESS_MODE);
+        expect(resolved.value.mode, fixture.id).toBe(expectedMode);
         expect(resolved.value.modeOrigin, fixture.id).toBe(fixture.expected);
       }
     }
@@ -74,7 +79,7 @@ describe("TC-HARNESS-009 mode origin and refusal", () => {
       }
       const direct = resolveHarnessMode({ declared: undefined });
       expect(direct.ok).toBe(true);
-      if (direct.ok) expect(direct.mode).toBe(DEFAULT_HARNESS_MODE);
+      if (direct.ok) expect(direct.mode).toBe("managed-background-service");
     } finally {
       if (previous === undefined) delete process.env[MODE_AMBIENT_CANARY.variable];
       else process.env[MODE_AMBIENT_CANARY.variable] = previous;

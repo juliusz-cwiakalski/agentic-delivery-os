@@ -721,7 +721,7 @@ const GH335_MUTANTS: readonly Gh335Mutant[] = [
           kind: "opencode",
           observedVersion: "2.3.2",
           versionVerdict: "inside",
-          mode: "managed-background-service",
+          mode: "running-server-client",
         }) === undefined
       );
     },

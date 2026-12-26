@@ -203,11 +203,11 @@ describe("TC-HARNESS-006 the pinned deadline seam in production", () => {
     expect(invocations).toHaveLength(1);
   });
 
-  test("an unavailable requested mode refuses after an inside verdict", async () => {
+  test("an unavailable running-server-client request refuses after an inside verdict naming requested and supported modes", async () => {
     const { probe } = makeProbe({ stdout: "opencode v2.3.2", status: 0, timedOut: false });
     const admitted = await createHarnessAdmission({
       kind: "opencode",
-      mode: "managed-background-service",
+      mode: "running-server-client",
       registrations: productionHarnessRegistrations,
       versionProbe: probe,
       now: () => 0,
@@ -215,11 +215,27 @@ describe("TC-HARNESS-006 the pinned deadline seam in production", () => {
     expect(admitted.ok).toBe(false);
     if (admitted.ok) return;
     expect(admitted.error.code).toBe("harness.mode.unavailable");
+    expect(admitted.error.summary ?? "").toContain("running-server-client");
+    expect(admitted.error.summary ?? "").toContain("managed-background-service");
+    expect(admitted.error.summary ?? "").toContain("per-invocation-private-server");
     expect(admitted.error.harness).toEqual({
       kind: "opencode",
       observedVersion: "2.3.2",
       versionVerdict: "inside",
-      mode: "managed-background-service",
+      mode: "running-server-client",
     });
+  });
+
+  test("a supported managed-background-service admission returns ok with one probe invocation", async () => {
+    const inside = makeProbe({ stdout: "opencode v2.3.2", status: 0, timedOut: false });
+    const admitted = await createHarnessAdmission({
+      kind: "opencode",
+      mode: "managed-background-service",
+      registrations: productionHarnessRegistrations,
+      versionProbe: inside.probe,
+      now: () => 0,
+    })();
+    expect(admitted.ok).toBe(true);
+    expect(inside.invocations).toHaveLength(1);
   });
 });

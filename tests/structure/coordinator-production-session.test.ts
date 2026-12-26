@@ -121,6 +121,7 @@ const invokeCoordinator = async (input: {
 }): Promise<{
   readonly code: number;
   readonly data: Record<string, unknown> | undefined;
+  readonly error: Record<string, unknown> | undefined;
   readonly stderr: string;
   readonly store: StateStorePort | undefined;
 }> => {
@@ -178,12 +179,19 @@ const invokeCoordinator = async (input: {
     newRunId: () => "run-coordinator-production",
   });
   let data: Record<string, unknown> | undefined;
+  let error: Record<string, unknown> | undefined;
   try {
-    data = (JSON.parse(stdout.value) as { data?: Record<string, unknown> }).data;
+    const parsed = JSON.parse(stdout.value) as {
+      data?: Record<string, unknown>;
+      error?: Record<string, unknown>;
+    };
+    data = parsed.data;
+    error = parsed.error;
   } catch {
     data = undefined;
+    error = undefined;
   }
-  return { code, data, stderr: stderr.value, store: capturedStore };
+  return { code, data, error, stderr: stderr.value, store: capturedStore };
 };
 
 describe("coordinator production session effects", () => {
@@ -204,7 +212,54 @@ describe("coordinator production session effects", () => {
       );
       expect((data?.restarts as { count?: number } | undefined)?.count).toBe(0);
       expect(invocations).toHaveLength(1);
-      expect(invocations[0]?.args).toEqual(["--standalone", "run", "--format", "json"]);
+      expect(invocations[0]?.args).toEqual(["run", "--format", "json"]);
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("an explicit per-invocation-private-server configuration spawns with one --standalone", async () => {
+    const root = makeTempRoot("gh555-coordinator-per-invocation");
+    try {
+      const invocations: Array<{ readonly file: string; readonly args: readonly string[] }> = [];
+      const starter: HarnessSpawnStarter = (file, args) => {
+        invocations.push({ file, args });
+        return streamFor("ses-production-per-invocation");
+      };
+      const { code, stderr } = await invokeCoordinator({
+        root,
+        starter,
+        config: "harness:\n  mode: per-invocation-private-server\n",
+      });
+      expect(code, stderr).toBe(0);
+      expect(invocations).toHaveLength(1);
+      expect(invocations[0]?.args).toEqual([
+        "--standalone",
+        "run",
+        "--format",
+        "json",
+      ]);
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("a configured running-server-client coordinator tick refuses harness.mode.unavailable with zero starter invocations", async () => {
+    const root = makeTempRoot("gh555-coordinator-running-client");
+    try {
+      const invocations: Array<{ readonly file: string; readonly args: readonly string[] }> = [];
+      const starter: HarnessSpawnStarter = (file, args) => {
+        invocations.push({ file, args });
+        return streamFor("ses-production-running-client");
+      };
+      const { code, error, stderr } = await invokeCoordinator({
+        root,
+        starter,
+        config: "harness:\n  mode: running-server-client\n",
+      });
+      expect(code, stderr).not.toBe(0);
+      expect(error?.code).toBe("harness.mode.unavailable");
+      expect(invocations).toHaveLength(0);
     } finally {
       removeRoot(root);
     }
@@ -238,7 +293,6 @@ describe("coordinator production session effects", () => {
       );
       expect(invocations).toHaveLength(1);
       expect(invocations[0]?.args).toEqual([
-        "--standalone",
         "run",
         "--format",
         "json",
