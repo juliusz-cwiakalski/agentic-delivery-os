@@ -37,6 +37,9 @@ notes:
   - text: "Retro: calling `jaiship workflow next GH-694` while at state review advanced to gates before the reviewer round ran because no material finding stood and no further round was allowed; review round 1 still ran and recorded pass/verdict normally. Prevent recurrence: do not call workflow next at review until the reviewer verdict is recorded (same guard weakness seen at pre_code_read in GH-660)."
     type: retro
     date: "2026-12-26"
+  - text: "Gates state — range commit lint: `./scripts/lint-commit-range.sh --base main-tools` VERDICT PASS at head 40592a0a4ae46154c5254a2db77044fa9067e345; base main-tools source=explicit merge-base=f02d015762d08d498b0c39a97e71b45a3f3fd350; 42 commits in range; offending commits 0; distinct rules hit 0; commitlint binary node_modules/.bin/commitlint (origin repository-local; ref refs/remotes/origin/main-tools); mode none."
+    type: info
+    date: "2026-12-26"
   - text: "Contract READY at revision 3 (authored by @contract-author through the contract family; commits d35b2b5ef set, d245d47a2 revise, 273d9ae9c set). Flag confirmed: contract (pm). History-only proposals data, protected-path, irreversible, thin-coverage and first-of-a-kind left unconfirmed; no security/data path match so no acceptance-author phase. Shape flagged (one active flag, two phases PH-01/PH-02) with 4 criteria and proofs. `lint change GH-694` pass (warnings only); `plan validate GH-694` valid tier=full readyForDevelopment=true; `preflight GH-694` pass checks=8 misses=0 (typed-block skipped: ticket carries no typed block), after a transient preflight command failure re-ran green with GITHUB_TOKEN. Fold advanced intake -> contract -> preflight -> pre_code_read (commits b77b4ec1e, 23dd0c660, f075ead6d). Next: pre-code reader round 1 via @readiness-reviewer."
     type: info
     date: "2026-12-26"
