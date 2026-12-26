@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-555"
-revision: 2
-generatedBy: "contract add@0.1.0"
+revision: 3
+generatedBy: "contract set@0.1.0"
 title: "Reuse the shared OpenCode background service for lane sessions"
 kind: "feature"
 changeType: "feat"
@@ -16,6 +16,9 @@ milestone: "M6: Efficient change delivery"
 goal:
   statement: "Select managed-background-service as the supported delivered harness.mode default reusing the shared OpenCode background service for lane sessions, keep per-invocation-private-server supported and selectable, keep running-server-client declared-but-refused naming requested and supported modes, add per-mode production arguments and mode-aware stop targeting, extend tests and reconcile specs and changeset, record the decision in TDR-0100 and the concurrent-lane RSS/CPU measurement with the obsolete workspace-local shim, and leave the owner-only irreversible flag to the owner gate with a rollback plan."
   docs:
+    - "doc/decisions/TDR-0100-opencode-shared-background-service-mode.md"
+    - "doc/decisions/00-index.md"
+    - "doc/decisions/00-register.md"
     - "doc/spec/features/feature-config-layer.md"
     - "doc/spec/features/feature-harness-adapters.md"
     - "doc/spec/features/feature-dispatch-engine.md"
