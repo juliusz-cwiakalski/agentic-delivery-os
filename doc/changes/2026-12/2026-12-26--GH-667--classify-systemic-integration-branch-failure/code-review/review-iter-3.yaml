@@ -1,0 +1,52 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-667
+branch: feat/GH-667/classify-systemic-integration-branch-failure
+candidate: "25926c975b78f0ebd4040cf800a6ada8b60c3d54"
+tree: d57ad62a9556d2d0c077b31f785763da245f3c1f
+merge_base: "699f0e1e5ca911d60bc6217044ec6b8861d402ed"
+contract_revision: 14
+status: PASS
+summary: "The remediation fixes RFIND-21 on both paths: through the real composer with the repository's suite map and committed workflow, none of the five jobs that merely run test-named scripts is treated as the tests suite any more, so a fix lane whose head is green on TS tests is not refused behind them and no entry is written while the base's TS tests is green, while the positive recording and refusal shapes and every negative control still behave. All 21 runnable proofs record a fresh PASS with available evidence on this candidate, every base leg is now attempted, the four gate vectors and the aggregate gate itself exit 0, and the reconciled specs and pins describe exactly the implemented rule. No material finding stands and no new finding is raised; the round passes and RFIND-21 closes with its verdict."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+plan_gaps: []
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings: []
+rfind_21_verification:
+  status: "the coder's resolution claim is verified; RFIND-21 closes with this round's verdict"
+  fixed: "The workflow-file read and the run-command token mapping are deleted from the composer; a CI job name now canonicalizes only through an exact local suite id (production.ts:7915), an exact declared suite-map job (7916-7920) or the strict display-name rule that requires every token to be consumed by exactly one suite or a fixed noise token (7849-7886), and any unmapped name leaves the whole set verbatim."
+  arms: "24 arms assert the contract-required behaviour (P1 to P4c, E2E, N1 to N3, X1 x5, X1e, X4, X2, X2b, X2c, O1 to O3), all passing. Refusal path: a fix lane green on TS tests and the aggregate is not refused when its only red job is TS wall-clock latency budgets, Doc distribution drift guard, Inception doc-set consistency guard, TS exports publint attw or TS publish guard, one at a time or all five together, and a true record is also not applied when an unrelated job is red beside the cause. Recording path: no entry is written while the base's TS tests is green, with the aggregate red or green and with one unrelated job or all five. Positives kept: the round-1 shapes record tests; the repository shape records tests with mode 0600 and stops at the failing step; TS boundary enforcement, TS format check and TS typecheck record boundaries, format and typecheck; a real record then refuses the next lane pre-slot with zero spawns, no new gate.outcome and an unchanged slot listing."
+  coder_fixtures: "Four RFIND-21 fixtures read the committed ci.yml and are discriminating: the recording negative asserts that no record exists after a failing battery, which the round-2 code violated, the refusal negative asserts exit 0 without refusal detail, which the round-2 code violated, and the positive asserts that the record exists."
+  proofs: "PROOF-05 and PROOF-14 PASS 60/60 on this candidate with the four new fixtures."
+evidence:
+  remediation_delta: "One source commit, 1d781d53d (packages/cli/src/production.ts and tests/behaviour/verify-gates-persistence.test.ts); tests/checks/doc-conformance.test.ts pins and the two spec pages were aligned by dd51cfc6a. All five non-capsule files changed since the round-2 verdict are declared plan paths and no other path changed. Plan validate verdict valid; 14 step.done events for the 14 declared steps with PH-03-S02, PH-03-S03 and PH-04-S01 re-done; pm-notes entries name the reopened phases, the commits and the test results; no dead reference to the deleted workflow vocabulary remains."
+  spec_wording: "feature-verify-gates.md and feature-quality-gates-and-pr.md now state that CI job names are canonicalized only through the exact local suite id, the declared suite-map jobs mapping and the strict job-name vocabulary, with arbitrary and unmapped names verbatim, and the doc-conformance pins follow; the text matches production.ts:7849-7940."
+  candidate_leg: "Recorded on 25926c975 tree d57ad62a9 through jaiship obligation run --leg candidate: PROOF-01 through PROOF-19, PROOF-21 (239 tests) and PROOF-22 (105 tests) PASS on the first attempt."
+  base_leg: "PROOF-10, PROOF-11 and PROOF-22 had no recorded base leg after rounds 1 and 2; recorded in this round. PROOF-22 PASS 105 on base; PROOF-10 and PROOF-11 record ERROR missing-symbol on base, the accepted RFIND-15 class (the change's own test file imports exports that the merge base lacks), so they are attempted and not red. Every proof except PROOF-20 now has a recorded base leg."
+  proof_20: "PROOF-20 (gate ts-aggregate, required for merge) still cannot be recorded because the gate is not a policy vector; the tool reports it UNATTEMPTED on both legs (accepted RFIND-16), so the brief's definition of done reads criteriaProved=false with PROOF-20 the only unproven proof and 21 proven. Reviewer-observed instead: pnpm check exit 0 on this tree from 08:33:57Z to 08:47:30Z with the documented host workarounds, battery 17872 pass 0 fail across 1996 files, then 42 and 11 more tests passing and every remaining check clean."
+  vectors_at_candidate: "pnpm lint exit 0 (warnings and infos only); pnpm format:check exit 0 (4057 files); pnpm typecheck exit 0; pnpm check:boundaries exit 0."
+  reproduction: "doc/changes/2026-12/2026-12-26--GH-667--classify-systemic-integration-branch-failure/.local/repro-gh667-round3.test.ts (git-ignored scratch), bun test 24 pass in 4.21 s, log /tmp/opencode/gh-667-review/round3/repro-round3.log. The same shapes reproduced the defect on the round-2 tree (round2/repro-round2.log), which is the removal-equivalent evidence."
+  removal_check: "jaiship obligation mutate --removal was requested for PROOF-05 and PROOF-14 and refused (change.ref.unresolved: the obligation cites no command; a mutation needs one to run), the accepted RFIND-17; no fault was simulated by hand."
+  fallback_observation: "The declared-command fallback identity is reachable since the suite-map aggregate job canonicalizes to all eight suites: a timed-out chain step against a base red on the aggregate only records all eight suites (T1), not when the base is also red on TS tests (T1b), and such a record refuses a lane whose only red job is the aggregate (T2) but not a lane also red on TS tests (T2c). Every lane it refuses is already blocked by the base's own aggregate failure and a fix lane that turns the aggregate green is cleared, so this is consistent with the name-level model and the owner-declared suite map; recorded as an observation, not a finding. Log /tmp/opencode/gh-667-review/round3/repro-round3-fallback.log."
+  limits_observed: "O1 a base red on two suites, O3 a true cause beside an unrelated red job and O2 a suite with no dedicated CI job are conservatively not classified and run the normal battery; the accepted RFIND-23 tracks the reach."
+  notes: "Not raised as findings: the RFIND-21 fixtures still inject the committed ci.yml although the composer no longer reads it for vocabulary (the two remaining readers, ciGateNames and ciMirrors, are unrelated features); commits 3eeba2f7c and 0542456f1 are capsule-only while their subjects name files they do not change, which a squash merge erases."
+  resolve_record: "jaiship review finding resolve GH-667 RFIND-21 --by reviewer was refused (change.schema.invalid: only a raised finding resolves; RFIND-21 is resolved), as in round 2, so the verification evidence is recorded here and the verdict closes the finding."
+  flags: "thin-coverage met and data met; contract unmet (a consumer check, due at gates) and irreversible unmet (sign-off, an owner act); handover absent. Round-1 and round-2 non-material findings RFIND-10 to RFIND-20, RFIND-22 and RFIND-23 stay accepted by the PM with expiry 2027-03-31."
+  verdict_commit: "this report rides the commit that records the round-3 verdict"
+  logs: "/tmp/opencode/gh-667-review/round3 (repro-round3.log, repro-round3-fallback.log, obligation-candidate.log, obligation-base.log, pnpm-check.log, gate-vectors.log, gate-lint.log, gate-format-check.log, gate-typecheck.log, gate-check-boundaries.log, mutate-removal.log, brief.log, brief-final.log, finding-resolve-21.log)"
+reviewed_at: "2026-12-26T08:48:30Z"
+next_step: PROCEED
