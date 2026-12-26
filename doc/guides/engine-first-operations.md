@@ -7,7 +7,7 @@ last_updated: 2026-12-26
 owners: ["engineering"]
 summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the managed worktree hierarchy, the three local-state scopes and `jaiship context scopes <ref>`, the lane containment carve-outs and default-root limits, and the declared residuals."
 links:
-  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-585", "GH-611", "GH-565", "GH-573", "GH-586", "GH-666", "GH-659"]
+  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-585", "GH-611", "GH-565", "GH-573", "GH-586", "GH-666", "GH-659", "GH-686"]
   related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089", "ADR-0015"]
 ---
 
@@ -202,7 +202,7 @@ A refused second lane is one of four identities, and each names what to fix:
 | Refusal | Meaning | Remedy |
 |---|---|---|
 | `queue.single-flight` (exit `1`) | The same work item already has a live lane, or a stale same-ref lease younger than two TTLs whose recorded session's run is in flight; the envelope-root `detail.holder` names the holder, and the stale same-ref lease/in-flight session refusal carries a bounded detail stating the stale lease and the in-flight session. | Wait for that lane to end, or resume it instead of dispatching again. For the stale same-ref lease/in-flight session refusal, wait for the session's run to end or end it, then retry; the refusal lifts at the latest at two TTLs. |
-| `queue.lease-conflict` (exit `1`) | One of the claim's admission conditions refuses this lane: declared-path overlap, whose bounded detail names `overlap:<refs>; shared:<paths>` (a live lane's declared paths overlap the request); unreadable scope, whose detail names `scope:unreadable; ref:<ref>` for a live lane or `requesting-scope:unreadable` for the requesting ref's own scope (fresh dispatch; a recorded-lane resume tolerates another live lane's unreadable lease or declared-scope record, while a refusal for the requesting lane's own unreadable record names that lane ref and bounded relative record key); unresolved scope, whose detail names `scope:unresolved; ref:<ref>` with `cause:retry-exhausted` or `cause:snapshot-fixed`; repo-exclusive lease, whose detail names `scope:repo-exclusive; ref:<ref>`; or lane cap at every cap, whose detail names `lane-cap`, with `cap:<n>; live:<n>` only above cap `1` and the newest other-ref live lease, or the lane cap full without a live-scope reader. | declared-path overlap: wait for or sequence behind the named lane; unreadable scope: restore or inspect the named lane's or requesting ref's worktree contract or plan, then retry; unresolved scope: retry, then inspect the named ref's lane record; repo-exclusive lease: wait for the operator or daemon holder to release or expire; lane cap: wait for a lane to end, raise lane.max-concurrent-lanes, or close out a merged lane. |
+| `queue.lease-conflict` (exit `1`) | One of the claim's admission conditions refuses this lane: declared-path overlap, whose bounded detail names `overlap:<refs>; shared:<paths>` (a live lane's declared paths overlap the request); unreadable scope, whose detail names `scope:unreadable; ref:<ref>` for a live lane or `requesting-scope:unreadable` for the requesting ref's own scope (fresh dispatch; a recorded-lane resume tolerates another live lane's unreadable lease or declared-scope record, while a refusal for the requesting lane's own unreadable record names that lane ref and bounded relative record key); unresolved scope, whose detail names `scope:unresolved; ref:<ref>` with `cause:retry-exhausted` or `cause:snapshot-fixed`; repo-exclusive lease, whose detail names `scope:repo-exclusive; ref:<ref>`; or lane cap at every cap, whose detail names `lane-cap`, with `cap:<n>; live:<n>` only above cap `1` and the newest other-ref live lease, or the lane cap full without a live-scope reader; under the GH-686 provisioning arm a provisioning live lane is a live lease whose ref has no durable `dispatch.lane` record and no durable `dispatch.lane-worktree` record yet, or a newly claimed live lease whose `acquiredAt` is later than the newest durable record's `recordedAt` and whose recorded worktree path is absent on disk while re-provisioning runs, so live-scope resolution applies one precedence — the newest `dispatch.lane` record decides, a `worktreePath` reading that worktree and a pathless record reading the invoking checkout regardless of any `dispatch.lane-worktree` record, else the newest pre-session `dispatch.lane-worktree` record's `worktreePath` — and the provisioning lane is provisioning pending, re-resolved outside the fence through the bounded `claim-fence` wait within `queue.lease-ttl` (default 90 000 ms), admitted by resolved overlap once readable, and refused at the bound with detail `; scope:unresolved; ref:<ref>; cause:retry-exhausted` naming the ref with no lease appended, while a genuinely unreadable existing lane still fails closed with `scope:unreadable; ref:<ref>` | declared-path overlap: wait for or sequence behind the named lane; unreadable scope: restore or inspect the named lane's or requesting ref's worktree contract or plan, then retry; unresolved scope: retry, then inspect the named ref's lane record; repo-exclusive lease: wait for the operator or daemon holder to release or expire; lane cap: wait for a lane to end, raise lane.max-concurrent-lanes, or close out a merged lane. |
 | `queue.budget-unmet` (exit `1`) | The declared budget cannot fund a further lane. The summary names the floor, the required total, and the declared balance or its absence. | Declare `lane.paid-balance` at least `lane.min-paid-balance-per-lane × (live + 1)`, or lower the floor. |
 | `queue.sync-budget-exhausted` (exit `1`) | A fresh dispatch whose requesting ref already consumed its own sync iteration; the claim detail `lane:<ref>; iteration:<n>` projects into `error.summary`. | Resume the recorded lane with `--resume-prompt` (which skips only this refusal), or let the lane finish; there is no second merge per fresh lane claim. |
 
@@ -773,8 +773,24 @@ resolved overlap refuses `queue.lease-conflict` naming the overlap
 detail), and another live lane's unreadable lease or declared-scope record is
 tolerated while a refusal for the requesting lane's own unreadable record names
 the requesting lane ref and bounded relative record key (`ref:<lane>; record:<bounded
-key or source>`, no host path or secret); fresh-dispatch fail-closed admission,
-readable no-lane resolution and the park stay unchanged.
+key or source>`, no host path or secret); outside the GH-686 provisioning arm,
+fresh-dispatch fail-closed admission, readable no-lane resolution and the park
+stay unchanged. Under the GH-686 provisioning arm, a provisioning live lane is
+a live lease whose ref has no durable `dispatch.lane` record and no durable
+`dispatch.lane-worktree` record yet, or a newly claimed live lease whose
+`acquiredAt` is later than the newest durable record's `recordedAt` and whose
+recorded worktree path is absent on disk while re-provisioning runs; live-scope
+resolution applies one precedence — a durable `dispatch.lane` record decides
+from its newest record (a `worktreePath` reads that worktree and a pathless
+record reads the invoking checkout regardless of any `dispatch.lane-worktree`
+record), else the newest pre-session `dispatch.lane-worktree` record's
+`worktreePath`; the provisioning live lane is provisioning pending, re-resolved
+outside the fence through the injected `claim-fence` delay within
+`queue.lease-ttl` (default 90 000 ms, existing 1 000 ms step), admitted by resolved overlap once
+readable, and a still-live still-unreadable provisioning lane at the bound
+refuses `queue.lease-conflict` detail `; scope:unresolved; ref:<ref>;
+cause:retry-exhausted` naming the ref with no lease appended, while a genuinely
+unreadable existing lane still fails closed with `scope:unreadable; ref:<ref>`.
 
 `jaiship sync --open` is the post-landing form: it takes no positional and no
 `--check` (a ref with `--open`, `--open` with `--check`, or a non-boolean `--open`

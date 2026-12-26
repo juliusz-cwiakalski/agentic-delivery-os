@@ -471,10 +471,22 @@ no path for the engine: that is every ticket at its first dispatch (the lane wri
 worktree) and every resume run from the main checkout (the contract stays in the lane's worktree until it
 lands), so the overlap rule refuses neither, and the check below is the only check of paths before either;
 the rule bites only an invocation whose checkout holds the contract. Two refusals start no lane and name no
-path: a live lane whose scope cannot be read (a lease with no lane record yet, a contract that does not
-parse) refuses a claim fail closed, and a live repository-exclusive lease (the daemon's, or an operator's
-`queue claim`) refuses every lane. A lane that edits a file without declaring it meets the collision at its
-sync or its review.
+path: a genuinely unreadable existing live lane (a durable record whose recorded worktree is absent where
+the live lease does not postdate the newest durable record, or a contract that does not parse) refuses a
+claim fail closed with `scope:unreadable; ref:<ref>`, and a live repository-exclusive lease (the daemon's,
+or an operator's `queue claim`) refuses every lane. Under the GH-686 provisioning arm, a provisioning live
+lane is not a genuinely unreadable existing lane: a provisioning live lane is a live lease whose ref has no
+durable `dispatch.lane` record and no durable `dispatch.lane-worktree` record yet, or a newly claimed live
+lease whose `acquiredAt` is later than the newest durable record's `recordedAt` and whose recorded worktree
+path is absent on disk while re-provisioning runs, resolves provisioning pending, is re-resolved outside
+the fence through the injected `claim-fence` delay (existing 1 000 ms step) within `queue.lease-ttl`
+(default 90 000 ms), is admitted by resolved overlap once readable, and refuses `queue.lease-conflict`
+detail `; scope:unresolved; ref:<ref>; cause:retry-exhausted` naming the ref with no lease appended at the
+bound; live-scope resolution applies one precedence — a durable `dispatch.lane` record decides from its
+newest record (a `worktreePath` reads that worktree and a pathless record reads the invoking checkout
+regardless of any `dispatch.lane-worktree` record), and only when no `dispatch.lane` record exists does
+the newest pre-session `dispatch.lane-worktree` record's `worktreePath` supply the worktree. A lane that
+edits a file without declaring it meets the collision at its sync or its review.
 
 **Which verdict stands: the engine's.** A refused dispatch or resume starts no lane, whatever the check
 found. When every path the refusal names is a shared file outside the lifecycle core, the CEO records the

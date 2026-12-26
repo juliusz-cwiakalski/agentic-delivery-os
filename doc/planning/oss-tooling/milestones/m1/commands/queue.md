@@ -115,7 +115,7 @@ produced):
 | Removal of a ref with no entry | `queue.entry.unobserved` | 1 |
 | Removal or claim blocked by a precondition (`lease-held`, owner hold) | `queue.precondition.unmet` | 1 |
 | Claim for another ref while a live lease is held in one repository | `queue.lease-conflict` | 1 |
-| Claim when a live lane's declared paths overlap, its scope is unreadable, or the lane cap is full without a live-scope reader; the declared budget cannot fund it; or on a fresh dispatch the requesting ref consumed its own sync iteration (a recorded-lane resume skips only that refusal). That skips-only scope is the sync-iteration verdict alone: every other admission verdict still applies to a resuming lane | `queue.lease-conflict` (the overlap detail names the refs and shared paths; without a scope reader, above cap `1`, `cap:<n>; live:<n>`), `queue.budget-unmet`, `queue.sync-budget-exhausted` (fresh dispatch detail `lane:<ref>; iteration:<n>`) | 1 |
+| Claim when a live lane's declared paths overlap, its scope is unreadable, or the lane cap is full without a live-scope reader; the declared budget cannot fund it; or on a fresh dispatch the requesting ref consumed its own sync iteration (a recorded-lane resume skips only that refusal). That skips-only scope is the sync-iteration verdict alone: every other admission verdict still applies to a resuming lane; under the GH-686 provisioning arm a provisioning live lane is a live lease whose ref has no durable `dispatch.lane` record and no durable `dispatch.lane-worktree` record yet, or a newly claimed live lease whose `acquiredAt` is later than the newest durable record's `recordedAt` and whose recorded worktree path is absent on disk while re-provisioning runs, re-resolved outside the fence through the bounded `claim-fence` wait within `queue.lease-ttl` (default 90 000 ms), admitted by resolved overlap once readable, and refused `; scope:unresolved; ref:<ref>; cause:retry-exhausted` naming the ref with no lease appended at the bound while a genuinely unreadable existing lane still fails closed with `scope:unreadable; ref:<ref>` | `queue.lease-conflict` (the overlap detail names the refs and shared paths; without a scope reader, above cap `1`, `cap:<n>; live:<n>`; the provisioning bound detail is `; scope:unresolved; ref:<ref>; cause:retry-exhausted`; a genuinely unreadable existing lane keeps `scope:unreadable; ref:<ref>`), `queue.budget-unmet`, `queue.sync-budget-exhausted` (fresh dispatch detail `lane:<ref>; iteration:<n>`) | 1 |
 | Out-of-vocabulary reason, non-canonical ref, malformed grammar | `input.value.rejected` | 1 |
 | Cycle-closing add | `queue.dependency-cycle` | 1 |
 | Tracker credential rejected during reconcile | `provider.auth.rejected` | 1 |
@@ -422,7 +422,7 @@ has exactly one outcome:
 | Path | Live lease state | Outcome |
 |---|---|---|
 | dispatch family (`dispatch run`, composed daemon supervision claim) | recorded ref = requested ref, any holder | refused `queue.single-flight` at exit 1, envelope-root `detail.holder` names the holder; zero records, zero events |
-| dispatch family | a live lane's declared paths overlap the request, or its contract or plan cannot be read | refused `queue.lease-conflict` at exit 1, the bounded detail naming the overlapping refs and shared paths, or the unreadable or `repo-exclusive` scope |
+| dispatch family | a live lane's declared paths overlap the request, a genuinely unreadable existing live lane's contract or plan cannot be read, or a provisioning live lane under the GH-686 provisioning arm (a live lease whose ref has no durable `dispatch.lane` record and no durable `dispatch.lane-worktree` record yet, or a newly claimed live lease whose `acquiredAt` is later than the newest durable record's `recordedAt` and whose recorded worktree path is absent on disk while re-provisioning runs, re-resolved outside the fence through the bounded `claim-fence` wait within `queue.lease-ttl` with live-scope precedence newest `dispatch.lane` record deciding — `worktreePath` reading that worktree, a pathless record reading the invoking checkout regardless of any `dispatch.lane-worktree` record — else newest pre-session `dispatch.lane-worktree` record's `worktreePath`) is still live and unreadable at the bound | refused `queue.lease-conflict` at exit 1, the bounded detail naming the overlapping refs and shared paths, or the unreadable or `repo-exclusive` scope, or `; scope:unresolved; ref:<ref>; cause:retry-exhausted` for the provisioning bound with no lease appended, while the genuinely unreadable existing lane keeps `scope:unreadable; ref:<ref>` |
 | dispatch family | live lane count ≥ `lane.max-concurrent-lanes` when the claim is composed without a live-scope reader | refused `queue.lease-conflict` at exit 1; above cap `1` the detail appends `cap:<n>; live:<n>` and names the newest other-ref live lease |
 | dispatch family | a fresh dispatch whose requesting ref consumed its own sync iteration (a recorded-lane resume skips only this refusal). That skips-only scope is the sync-iteration verdict alone: every other admission verdict still applies to a resuming lane | refused `queue.sync-budget-exhausted` at exit 1, naming the requesting ref with detail `lane:<ref>; iteration:<n>` |
 | dispatch family | the declared budget cannot fund a further lane | refused `queue.budget-unmet` at exit 1, naming the floor, the required total, and the declared balance or its absence |
@@ -459,8 +459,26 @@ lane slot. A composed dispatch claim resolves every live lane's declared paths
 before the fence (each live lease's ref is read from that lane's recorded
 worktree; the requesting ref reads the invoking checkout) and admits a disjoint
 lane independent of the numeric cap; two lanes whose declared paths overlap
-serialize, and a live lane whose contract or plan exists but cannot be read fails
-closed, while a prep lane with no contract and no plan contributes no paths. The
+serialize, and a genuinely unreadable existing lane (a durable record whose
+recorded worktree is absent where the live lease does not postdate the newest
+durable record, or whose contract or plan exists but cannot be read) fails
+closed, while a prep lane with no contract and no plan contributes no paths.
+Under the GH-686 provisioning arm, a provisioning live lane is a live lease whose
+ref has no durable `dispatch.lane` record and no durable `dispatch.lane-worktree`
+record yet, or a newly claimed live lease whose `acquiredAt` is later than the
+newest durable record's `recordedAt` and whose recorded worktree path is absent
+on disk while re-provisioning runs; live-scope resolution applies one precedence
+— a durable `dispatch.lane` record decides from its newest record (a
+`worktreePath` reads that worktree and a pathless record reads the invoking
+checkout regardless of any `dispatch.lane-worktree` record), else the newest
+pre-session `dispatch.lane-worktree` record's `worktreePath`; a provisioning
+live lane is provisioning pending, re-resolved outside the fence through the
+injected `claim-fence` delay (existing 1 000 ms step) within `queue.lease-ttl`
+(default 90 000 ms), admitted by resolved overlap once readable, and a still-live
+still-unreadable provisioning lane at the bound refuses `queue.lease-conflict`
+detail `; scope:unresolved; ref:<ref>; cause:retry-exhausted` naming the ref with
+no lease appended, while a genuinely unreadable existing lane still fails closed
+with `scope:unreadable; ref:<ref>`. The
 cap is `lane.max-concurrent-lanes` (positive integer, shipped default `1`): it is
 the resource bound for overlapping admission and the refusal bound for a claim
 composed without a live-scope reader. The budget is
@@ -503,8 +521,24 @@ in the bounded detail (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>;
 earliestTakeoverAt:<iso>; overlap:<sorted refs>; shared:<sorted paths>`); a refusal
 concerning the requesting lane's own unreadable record names the requesting lane
 ref and bounded relative record key or source (`ref:<lane>; record:<bounded key or
-source>`, no host path or secret). Fresh-dispatch fail-closed admission, readable
-no-lane resolution and the park stay unchanged. A cap above `1` with
+source>`, no host path or secret). Outside the GH-686 provisioning arm,
+fresh-dispatch fail-closed admission, readable no-lane resolution and the park
+stay unchanged. Under the GH-686 provisioning arm, a provisioning live lane is a
+live lease whose ref has no durable `dispatch.lane` record and no durable
+`dispatch.lane-worktree` record yet, or a newly claimed live lease whose
+`acquiredAt` is later than the newest durable record's `recordedAt` and whose
+recorded worktree path is absent on disk while re-provisioning runs; live-scope
+resolution applies one precedence — a durable `dispatch.lane` record decides
+from its newest record (a `worktreePath` reads that worktree and a pathless
+record reads the invoking checkout regardless of any `dispatch.lane-worktree`
+record), else the newest pre-session `dispatch.lane-worktree` record's
+`worktreePath`; the provisioning live lane is provisioning pending, re-resolved
+outside the fence through the injected `claim-fence` delay within
+`queue.lease-ttl` (default 90 000 ms), admitted by resolved overlap once
+readable, and a still-live still-unreadable provisioning lane at the bound
+refuses `queue.lease-conflict` detail `; scope:unresolved; ref:<ref>;
+cause:retry-exhausted` naming the ref with no lease appended, while a genuinely
+unreadable existing lane still fails closed with `scope:unreadable; ref:<ref>`. A cap above `1` with
 `lane.disable-worktrees: true` is refused at configuration validation with
 `config.value.invalid` naming `lane.max-concurrent-lanes` (the worktree guard). A
 work item whose plan declares two or more member repositories is refused
