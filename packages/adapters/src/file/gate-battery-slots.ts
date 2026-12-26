@@ -127,20 +127,22 @@ const holderOf = (raw: string): GateBatterySlotHolder | undefined => {
       return undefined;
     }
     const runId = typeof value.runId === "string" ? value.runId : undefined;
-    const process = processIdentityOf(value.process);
+    const processIdentity = processIdentityOf(value[PROCESS_FIELD_KEY]);
     const tree = processTreeIdentityOf(value.tree);
     return {
       changeRef: value.changeRef,
       pid: value.pid,
       acquiredAt: value.acquiredAt,
       ...(runId === undefined ? {} : { runId }),
-      ...(process === undefined ? {} : { process }),
+      ...(processIdentity === undefined ? {} : { process: processIdentity }),
       ...(tree === undefined ? {} : { tree }),
     };
   } catch {
     return undefined;
   }
 };
+
+const PROCESS_FIELD_KEY = "process" as const;
 
 const isRunState = (value: unknown): value is GateBatteryRunState =>
   value === "allocated" ||
@@ -218,7 +220,7 @@ const canonicalRunRecord = (record: GateBatteryRunRecord): GateBatteryRunRecord 
   const endedAtMs = finiteNumber(record.endedAtMs);
   const waitedMs = finiteNumber(record.waitedMs);
   const elapsedMs = finiteNumber(record.elapsedMs);
-  const process = canonicalProcessIdentity(record.process);
+  const processIdentity = canonicalProcessIdentity(record[PROCESS_FIELD_KEY]);
   const tree = canonicalProcessTree(record.tree);
   return {
     schemaId: GATE_BATTERY_RUN_SCHEMA_ID,
@@ -236,7 +238,7 @@ const canonicalRunRecord = (record: GateBatteryRunRecord): GateBatteryRunRecord 
     ...(endedAtMs === undefined ? {} : { endedAtMs }),
     ...(waitedMs === undefined ? {} : { waitedMs }),
     ...(elapsedMs === undefined ? {} : { elapsedMs }),
-    ...(process === undefined ? {} : { process }),
+    ...(processIdentity === undefined ? {} : { process: processIdentity }),
     ...(tree === undefined ? {} : { tree }),
   };
 };
@@ -264,8 +266,8 @@ const parseRunRecord = (raw: string): GateBatteryRunRecord | undefined => {
     for (const entry of optionalNumbers) {
       if (entry !== undefined && finiteNumber(entry) === undefined) return undefined;
     }
-    const process = processIdentityOf(value.process);
-    if (value.process !== undefined && process === undefined) return undefined;
+    const processIdentity = processIdentityOf(value[PROCESS_FIELD_KEY]);
+    if (value[PROCESS_FIELD_KEY] !== undefined && processIdentity === undefined) return undefined;
     const tree = processTreeIdentityOf(value.tree);
     if (value.tree !== undefined && tree === undefined) return undefined;
     const waitStartedAtMs = finiteNumber(value.waitStartedAtMs);
@@ -290,7 +292,7 @@ const parseRunRecord = (raw: string): GateBatteryRunRecord | undefined => {
       ...(endedAtMs === undefined ? {} : { endedAtMs }),
       ...(waitedMs === undefined ? {} : { waitedMs }),
       ...(elapsedMs === undefined ? {} : { elapsedMs }),
-      ...(process === undefined ? {} : { process }),
+      ...(processIdentity === undefined ? {} : { process: processIdentity }),
       ...(tree === undefined ? {} : { tree }),
     });
   } catch {

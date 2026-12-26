@@ -1362,18 +1362,30 @@ export const createVerifyGatesQualityHandler = (
       const nowMs = quality.nowMs ?? runtime.nowMs;
       const sleep =
         quality.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-      const runId: GateBatteryRunId = quality.newRunId?.() ?? globalThis.crypto.randomUUID();
+      // The run identity exists only when a durable identity seam is composed
+      // (a slot port, the run ledger or the injected generator); the legacy
+      // uncoordinated recorder path keeps its delivered diagnostics unchanged.
+      const hasRunIdentity =
+        quality.newRunId !== undefined || gateBatterySlots !== undefined || runLedger !== undefined;
+      const runId: GateBatteryRunId | undefined = hasRunIdentity
+        ? (quality.newRunId?.() ?? globalThis.crypto.randomUUID())
+        : undefined;
       const allocatedAtMs = nowMs();
-      const runBaseRecord: Pick<
-        GateBatteryRunRecord,
-        "schemaId" | "runId" | "changeRef" | "allocatedAtMs" | "waitStartedAtMs"
-      > = {
-        schemaId: GATE_BATTERY_RUN_SCHEMA_ID,
-        runId,
-        changeRef: ref,
-        allocatedAtMs,
-        waitStartedAtMs: allocatedAtMs,
-      };
+      const runBaseRecord:
+        | Pick<
+            GateBatteryRunRecord,
+            "schemaId" | "runId" | "changeRef" | "allocatedAtMs" | "waitStartedAtMs"
+          >
+        | undefined =
+        runId === undefined
+          ? undefined
+          : {
+              schemaId: GATE_BATTERY_RUN_SCHEMA_ID,
+              runId,
+              changeRef: ref,
+              allocatedAtMs,
+              waitStartedAtMs: allocatedAtMs,
+            };
       let waitedMs = 0;
       let slotName: string | undefined;
       let acquiredAtMs: number | undefined;
@@ -1389,7 +1401,7 @@ export const createVerifyGatesQualityHandler = (
         endedAtMs: number,
         elapsedMsValue: number | undefined,
       ): void => {
-        if (terminalRecorded) return;
+        if (terminalRecorded || runBaseRecord === undefined) return;
         writeRunRecord({
           ...runBaseRecord,
           state: "terminal",
@@ -1405,7 +1417,7 @@ export const createVerifyGatesQualityHandler = (
       };
       try {
         if (gateBatterySlots !== undefined) {
-          if (runLedger !== undefined) {
+          if (runLedger !== undefined && runBaseRecord !== undefined) {
             try {
               writeRunRecord({ ...runBaseRecord, state: "waiting" });
             } catch (error) {
@@ -1417,7 +1429,11 @@ export const createVerifyGatesQualityHandler = (
           for (;;) {
             let acquisition: GateBatterySlotAcquisition;
             try {
-              acquisition = gateBatterySlots.acquire({ changeRef: ref, limit, runId });
+              acquisition = gateBatterySlots.acquire({
+                changeRef: ref,
+                limit,
+                ...(runId === undefined ? {} : { runId }),
+              });
             } catch (error) {
               return unavailable("slot store", error);
             }
@@ -1426,7 +1442,7 @@ export const createVerifyGatesQualityHandler = (
               waitedMs = nowMs() - firstAttemptAt;
               slotName = acquisition.slot;
               acquiredAtMs = nowMs();
-              if (runLedger !== undefined) {
+              if (runLedger !== undefined && runBaseRecord !== undefined) {
                 try {
                   writeRunRecord({
                     ...runBaseRecord,
@@ -1476,7 +1492,7 @@ export const createVerifyGatesQualityHandler = (
         }
         runStartedAt = runtime.nowMs();
         startedAtMs = nowMs();
-        if (runLedger !== undefined) {
+        if (runLedger !== undefined && runBaseRecord !== undefined) {
           try {
             writeRunRecord({
               ...runBaseRecord,
@@ -1497,7 +1513,11 @@ export const createVerifyGatesQualityHandler = (
             cwd: command.cwd,
             ...(command.steps === undefined ? {} : { steps: command.steps }),
           },
-          { timeoutMs: boundMs, changeRef: ref, runId },
+          {
+            timeoutMs: boundMs,
+            changeRef: ref,
+            ...(runId === undefined ? {} : { runId }),
+          },
         );
       } catch (error) {
         if (runLedger !== undefined && startedAtMs !== undefined) {
@@ -1616,7 +1636,7 @@ export const createVerifyGatesQualityHandler = (
             }));
       const diagnostics = buildQualityGatesDiagnostics({
         changeRef: ref,
-        runId,
+        ...(runId === undefined ? {} : { runId }),
         state: verdict === "pass" ? "passed" : run.timedOut ? "timed-out" : "failed",
         steps: finishedSteps,
         ...(failingStepHint === undefined ? {} : { failingStep: failingStepHint }),
