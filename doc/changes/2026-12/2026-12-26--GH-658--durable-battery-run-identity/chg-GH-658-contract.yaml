@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-658"
-revision: 10
-generatedBy: "contract path-sync@0.1.0"
+revision: 11
+generatedBy: "contract revise@0.1.0"
 title: "Give every quality-gates battery one durable run identity, slot ownership and terminal outcome"
 kind: "feature"
 changeType: "feat"
@@ -227,7 +227,7 @@ work:
         - {path: ".changeset/gh-658-durable-battery-run-identity-minor.md", access: "read", edit: "add"}
       steps:
         - id: "PH-03-S01"
-          action: "Update doc/spec/features/feature-verify-gates.md, feature-state-layer.md, feature-quality-gates-and-pr.md (DEC-06): host-local ledger `<projectStateRoot>/gate-battery-runs.jsonl` in delivery.gate-battery.run.v1; run ID allocated pre-wait, joined across wait/acquisition/child/terminal; the quality-gates diagnostics document/checkpoint adds same additive runId; additive holder fields, legacy compat, no migration; process-tree ownership, PID-reuse/unknown-liveness/TTL rules; reconcile waiting/running caller loss: one terminal resolution, fail-closed ownership/terminal evidence; bounded metadata mode 0600, 4096-byte rows; retain newest 200/project pruning only older terminal rows on append, never nonterminal; unchanged verify.max-concurrent-gate-batteries (default 2), per-lane guard, duration-sampling format, gate.outcome authority; last_updated 2026-12-26; append GH-658 to related_changes, prior kept."
+          action: "Reconcile doc/spec/features/feature-verify-gates.md, feature-state-layer.md and feature-quality-gates-and-pr.md (DEC-06): host-local ledger `<projectStateRoot>/gate-battery-runs.jsonl` in delivery.gate-battery.run.v1; run ID allocated pre-wait, joined across wait/acquisition/child/terminal; the quality-gates diagnostics document/checkpoint adds same additive runId; additive holder fields, legacy compat, no migration; process-tree ownership, PID-reuse/unknown-liveness/TTL rules; reconcile waiting/running caller loss: one terminal resolution, fail-closed ownership/terminal evidence; bounded metadata mode 0600, 4096-byte rows; retain newest 200/project pruning only older terminal rows on append, never nonterminal; unchanged verify.max-concurrent-gate-batteries (default 2), per-lane guard, duration-sampling format, gate.outcome authority; last_updated 2026-12-26; append GH-658 to related_changes, prior kept."
           verify: [{cite: "cmd-doc-conformance"}]
         - id: "PH-03-S02"
           action: "Update tests/checks/doc-conformance.test.ts front-matter and stale-date pins for the three updated spec pages to last_updated 2026-12-26 preserving prior phrases, and add a GH-658 pin for the durable run identity, additive holder and process-tree ownership, reconciliation, bounded metadata, retention 200, the diagnostics document runId join, exact unchanged key verify.max-concurrent-gate-batteries and unchanged behavior statements; add .changeset/gh-658-durable-battery-run-identity-minor.md on the owner-confirmed irreversible .changeset/** surface declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent and a non-empty body naming normal-revert rollback with no schema, data, state or migration effect."
