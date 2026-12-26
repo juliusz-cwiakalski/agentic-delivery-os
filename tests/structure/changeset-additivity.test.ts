@@ -24,7 +24,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = process.cwd();
@@ -439,5 +439,148 @@ describe("TC-SYNC-011 mutation controls fail by name", () => {
     expect(detail).toContain("@delivery-os/cli");
     expect(detail).toContain("expected 0.0.0");
     expect(detail).toContain("received 0.0.1");
+  });
+});
+
+
+/**
+ * GH-664 TC-09 — the delivered changeset is a five-package minor addition on
+ * the irreversible `.changeset/**` surface whose body matches the outcome
+ * recorded in measurement.md and carries a normal-revert rollback plan.
+ */
+const GH664_CHANGESET = ".changeset/gh-664-build-workspace-packages-once-minor.md";
+const GH664_MEASUREMENT =
+  "doc/changes/2026-12/2026-12-26--GH-664--build-workspace-packages-once/measurement.md";
+
+type Gh664ChangesetOutcome = "keep" | "revert";
+
+const gh664OutcomeOf = (text: string): Gh664ChangesetOutcome | undefined => {
+  const match = /```gh-664-measurement\s*\n([\s\S]*?)\n```/u.exec(text);
+  if (match?.[1] === undefined) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(match[1]);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
+    const outcome = (parsed as Record<string, unknown>).outcome;
+    return outcome === "keep" || outcome === "revert" ? outcome : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const gh664ChangesetViolations = (
+  text: string | undefined,
+  outcome: Gh664ChangesetOutcome,
+): string[] => {
+  if (text === undefined) return [`missing changeset: ${GH664_CHANGESET}`];
+  const parsed = parseChangeset(text);
+  if (parsed === null) {
+    return [`${GH664_CHANGESET}: changeset front matter is malformed`];
+  }
+  const violations: string[] = [];
+  const expected = expectedFrontMatter();
+  const declared = Object.keys(parsed.packages).sort();
+  const expectedNames = Object.keys(expected).sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expectedNames)) {
+    violations.push(
+      `${GH664_CHANGESET}: does not declare exactly the five fixed-group packages at minor (got ${declared.join(", ") || "none"})`,
+    );
+  }
+  if (Object.hasOwn(parsed.packages, "@delivery-os/testkit")) {
+    violations.push(`${GH664_CHANGESET}: @delivery-os/testkit must not be declared`);
+  }
+  for (const pkg of FIXED_PACKAGES) {
+    const bump = parsed.packages[pkg];
+    if (bump !== undefined && bump !== "minor") {
+      violations.push(`${GH664_CHANGESET}: ${pkg} is declared ${bump}, expected minor`);
+    }
+  }
+  const body = parsed.body.trim();
+  if (body.length === 0) {
+    violations.push(`${GH664_CHANGESET}: changeset body is empty`);
+  }
+  const lower = body.toLowerCase();
+  if (outcome === "keep") {
+    if (!lower.includes("validated invocation") || !lower.includes("helper")) {
+      violations.push(
+        `${GH664_CHANGESET}: body does not describe the delivered keep outcome (validated invocation helper)`,
+      );
+    }
+  } else if (
+    !lower.includes("direct-build retention") ||
+    !lower.includes("no helper") ||
+    !lower.includes("recorder token")
+  ) {
+    violations.push(
+      `${GH664_CHANGESET}: body does not describe the delivered revert outcome (measured direct-build retention with no helper or recorder token)`,
+    );
+  }
+  const rollbackIndex = lower.indexOf("rollback");
+  if (rollbackIndex < 0) {
+    violations.push(`${GH664_CHANGESET}: changeset body has no rollback plan`);
+  } else if (body.slice(rollbackIndex + "rollback".length).trim().length < 20) {
+    violations.push(`${GH664_CHANGESET}: changeset rollback plan body is empty`);
+  }
+  return violations;
+};
+
+describe("GH-664 TC-09 outcome-aware five-package minor changeset", () => {
+  test("the committed changeset matches the measurement outcome with five packages at minor, testkit absent and a rollback plan", () => {
+    const measurementText = readFileSync(join(ROOT, GH664_MEASUREMENT), "utf8");
+    const outcome = gh664OutcomeOf(measurementText);
+    expect(outcome === "keep" || outcome === "revert").toBe(true);
+    if (outcome === undefined) return;
+    const changeset = existsSync(join(ROOT, GH664_CHANGESET))
+      ? readFileSync(join(ROOT, GH664_CHANGESET), "utf8")
+      : undefined;
+    expect(gh664ChangesetViolations(changeset, outcome)).toEqual([]);
+  });
+
+  test("mutation controls fail by name for missing file, bad package shape, empty body, missing rollback and wrong outcome", () => {
+    const validKeep = `---
+${fiveMinorLines()}
+---
+
+Add the validated invocation helper \`scripts/gate/build-once.ts\` so each package builds at most once in one validated invocation.
+
+Rollback reverts the change commits and restores the prior direct build scripts.
+`;
+    expect(gh664ChangesetViolations(undefined, "keep").join("\n")).toContain(
+      `missing changeset: ${GH664_CHANGESET}`,
+    );
+    expect(gh664ChangesetViolations(validKeep, "keep")).toEqual([]);
+    expect(
+      gh664ChangesetViolations(
+        validKeep.replace('"@delivery-os/cli": minor', '"@delivery-os/cli": patch'),
+        "keep",
+      ).join("\n"),
+    ).toContain("@delivery-os/cli is declared patch, expected minor");
+    expect(
+      gh664ChangesetViolations(
+        validKeep.replace('"@delivery-os/opencode": minor', '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor'),
+        "keep",
+      ).join("\n"),
+    ).toContain("@delivery-os/testkit must not be declared");
+    expect(
+      gh664ChangesetViolations(validKeep.replace(/\n---\n[\s\S]*$/u, "\n---\n"), "keep").join("\n"),
+    ).toContain("changeset body is empty");
+    expect(
+      gh664ChangesetViolations(validKeep.replace(/rollback/giu, "recovery"), "keep").join("\n"),
+    ).toContain("has no rollback plan");
+    expect(gh664ChangesetViolations(validKeep, "revert").join("\n")).toContain(
+      "does not describe the delivered revert outcome",
+    );
+    expect(
+      gh664ChangesetViolations(
+        `---
+${fiveMinorLines()}
+---
+
+Measured direct-build retention with no helper or recorder token.
+
+Rollback reverts the change commits and restores the prior direct build scripts.
+`,
+        "revert",
+      ),
+    ).toEqual([]);
   });
 });
