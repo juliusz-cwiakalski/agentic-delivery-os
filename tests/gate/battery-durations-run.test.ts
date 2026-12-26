@@ -18,6 +18,19 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
+import { resourceAccountingFilePath } from "../../packages/adapters/src/host/index";
+import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
+import {
+  type HarnessSpawnRunner,
+  RESOURCE_SAMPLE_SCHEMA_ID,
+  RESOURCE_SPAN_SCHEMA_ID,
+  type ResourceSpanRecord,
+} from "../../packages/core/src/contracts/index";
+import {
+  buildResourceSampleRecord,
+  buildResourceSpanRecord,
+  joinResourceSamples,
+} from "../../packages/core/src/domain/resources";
 import {
   AFFECTED_TIMING_PATH_RELATIVE,
   BUNFIG_IGNORE_PATTERNS,
@@ -37,24 +50,16 @@ import {
   WALL_CLOCK_BUDGET_SUITES,
   wallClockIgnorePatterns,
 } from "../../scripts/gate/battery-durations";
-import { createReleaseRepo } from "../checks/changeset-support";
-import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
-import {
-  RESOURCE_SAMPLE_SCHEMA_ID,
-  RESOURCE_SPAN_SCHEMA_ID,
-  type ResourceSpanRecord,
-} from "../../packages/core/src/contracts/index";
-import {
-  buildResourceSampleRecord,
-  buildResourceSpanRecord,
-  joinResourceSamples,
-} from "../../packages/core/src/domain/resources";
 import { resolveProductionStateRoot } from "../../scripts/gate/resource-spans";
-import { resourceAccountingFilePath } from "../../packages/adapters/src/host/index";
+import { createReleaseRepo } from "../checks/changeset-support";
 import { childGreen } from "../fixtures/gate/scripts/child-green";
 import { childRed } from "../fixtures/gate/scripts/child-red";
 import { childWritesFixture } from "../fixtures/gate/scripts/child-writes-fixture";
 import { childWritesGarbage } from "../fixtures/gate/scripts/child-writes-garbage";
+import {
+  createVerifyGatesProductionHarness,
+  VG_PROD_REF,
+} from "../fixtures/verify-gates/production-composition";
 
 const ROOT = process.cwd();
 const IGNORE_ARGUMENTS = batteryIgnorePatterns().map(
@@ -2596,7 +2601,12 @@ const gh664RunHook = (
 
 const gh664WriteMarker = (
   fixture: Gh664Fixture,
-  input: { readonly pid: number; readonly startedMs: number; readonly token?: string; readonly kind?: "root" | "recorder" },
+  input: {
+    readonly pid: number;
+    readonly startedMs: number;
+    readonly token?: string;
+    readonly kind?: "root" | "recorder";
+  },
 ): string => {
   const token = input.token ?? "gh664-valid-token";
   const kind = input.kind ?? "root";
@@ -2638,6 +2648,14 @@ const gh664Counts = (fixture: Gh664Fixture, packageLabel: string): number => {
     .filter((line) => line.length > 0).length;
 };
 
+const gh664CountsForCheckout = (checkout: string, packageLabel: string): number => {
+  const path = join(checkout, "tmp/counts", `${packageLabel}.txt`);
+  if (!existsSync(path)) return 0;
+  return readFileSync(path, "utf8")
+    .split("\n")
+    .filter((line) => line.length > 0).length;
+};
+
 const gh664ResetCounts = (fixture: Gh664Fixture): void => {
   rmSync(join(fixture.root, "tmp/counts"), { recursive: true, force: true });
 };
@@ -2652,9 +2670,7 @@ const gh664DistFiles = (packageDir: string): Record<string, string> => {
 };
 
 const gh664LogLines = (text: string): string[] =>
-  text
-    .split("\n")
-    .filter((line) => line.startsWith("build-once:"));
+  text.split("\n").filter((line) => line.startsWith("build-once:"));
 
 describe("GH-664 invocation-scoped validated build helper", () => {
   test("TC-02 an unchanged second hook in one validated invocation reuses each package once and logs bounded relative lines", () => {
@@ -2883,11 +2899,7 @@ describe("GH-664 invocation-scoped validated build helper", () => {
 
       const startedMs = gh664ProcStartMs(process.pid);
       if (startedMs === undefined) throw new Error("the test process stat is unavailable");
-      const markerDir = join(
-        fixture.scratchBase,
-        "invocations",
-        `${process.pid}-${startedMs}`,
-      );
+      const markerDir = join(fixture.scratchBase, "invocations", `${process.pid}-${startedMs}`);
       writeFileSync(join(markerDir, "marker.json"), "{ malformed\n", "utf8");
       const malformed = gh664RunHook(fixture, "core");
       expect(malformed.status, malformed.stderr).toBe(0);
@@ -2953,4 +2965,655 @@ describe("GH-664 invocation-scoped validated build helper", () => {
       fixture.cleanup();
     }
   }, 120_000);
+});
+
+const gh664QualityConfigYaml = (): string =>
+  [
+    "verify:",
+    "  suite-map:",
+    "    schemaVersion: delivery.verify.suite-map.v1",
+    "    jobs:",
+    "      - job: local",
+    "        suites:",
+    "          - tests",
+    "          - lint",
+    "    local:",
+    "      - tests",
+    "      - lint",
+    "",
+  ].join("\n");
+
+const gh664AggregateCounts = "2 pass\n0 fail\n\nRan 2 tests across 1 file.\n";
+
+const gh664SeedRecorderCheckout = (checkout: string): void => {
+  writeFileSync(join(checkout, ".gitignore"), "tmp/\n", "utf8");
+  writeFileSync(join(checkout, "pnpm-workspace.yaml"), 'packages:\n  - "packages/*"\n', "utf8");
+  for (const definition of [
+    { label: "core", name: "@delivery-os/core", deps: [] as string[] },
+    { label: "cli", name: "@delivery-os/cli", deps: ["@delivery-os/core"] },
+  ]) {
+    const dir = join(checkout, "packages", definition.label);
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writeFileSync(
+      join(dir, "package.json"),
+      `${JSON.stringify(
+        {
+          name: definition.name,
+          version: "0.0.0",
+          private: true,
+          ...(definition.deps.length === 0
+            ? {}
+            : {
+                dependencies: Object.fromEntries(
+                  definition.deps.map((dep) => [dep, "workspace:*"]),
+                ),
+              }),
+          scripts: {
+            build: `bun run ${GH664_BUILD_ONCE} run --package . -- bun run build.ts`,
+          },
+        },
+        null,
+        2,
+      )}\n`,
+      "utf8",
+    );
+    writeFileSync(join(dir, "build.ts"), gh664BuildScript(definition.label), "utf8");
+    writeFileSync(join(dir, "src/index.ts"), 'export const value = "v1";\n', "utf8");
+  }
+};
+
+const gh664RecorderMarkerDirs = (checkout: string): string[] => {
+  const base = join(checkout, "tmp/tmpdir/build-once-invocations/invocations");
+  if (!existsSync(base)) return [];
+  return readdirSync(base).sort();
+};
+
+const gh664MarkerOf = (checkout: string): Record<string, unknown> | undefined => {
+  const dirs = gh664RecorderMarkerDirs(checkout);
+  if (dirs.length !== 1) return undefined;
+  const markerPath = join(
+    checkout,
+    "tmp/tmpdir/build-once-invocations/invocations",
+    dirs[0] ?? "",
+    "marker.json",
+  );
+  if (!existsSync(markerPath)) return undefined;
+  return JSON.parse(readFileSync(markerPath, "utf8")) as Record<string, unknown>;
+};
+
+describe("GH-664 TC-07 production recorder split-step marker and token", () => {
+  test("one recorder run passes the same token to pnpm typecheck and pnpm test in order, reuses validated packages on the second step and releases the marker", async () => {
+    const calls: {
+      readonly file: string;
+      readonly args: readonly string[];
+      readonly cwd: string;
+      readonly stepCredential: string | undefined;
+      readonly markerDuringCall: Record<string, unknown> | undefined;
+      readonly buildStatuses: readonly number[];
+    }[] = [];
+    const harnessRef: { current?: ReturnType<typeof createVerifyGatesProductionHarness> } = {};
+    const spawnRunner: HarnessSpawnRunner = async (file, args, options) => {
+      const current = harnessRef.current;
+      if (current === undefined) throw new Error("harness is not ready");
+      const markerDuringCall = gh664MarkerOf(current.checkout);
+      const env: NodeJS.ProcessEnv = { ...process.env, ...options.env };
+      env.PATH = process.env.PATH ?? "/usr/bin:/bin";
+      const buildStatuses: number[] = [];
+      for (const label of ["core", "cli"]) {
+        const built = spawnSync(
+          "bun",
+          [GH664_BUILD_ONCE, "run", "--package", ".", "--", "bun", "run", "build.ts"],
+          { cwd: join(current.checkout, "packages", label), encoding: "utf8", env },
+        );
+        buildStatuses.push(built.status ?? 1);
+      }
+      calls.push({
+        file,
+        args: [...args],
+        cwd: options.cwd,
+        stepCredential: options.env.JAISHIP_BUILD_INVOCATION_TOKEN,
+        markerDuringCall,
+        buildStatuses,
+      });
+      return { stdout: gh664AggregateCounts, stderr: "", status: 0, timedOut: false };
+    };
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh664-recorder-split",
+      packageJson: {
+        scripts: {
+          check: "pnpm typecheck && pnpm test",
+          pretypecheck: "pnpm build",
+          pretest: "pnpm build",
+          build: "pnpm -r build",
+          typecheck: "tsc --noEmit",
+          test: "bun test",
+        },
+      },
+      configYaml: gh664QualityConfigYaml(),
+      spawnRunner,
+      clockMs: () => Date.now(),
+    });
+    harnessRef.current = harness;
+    try {
+      gh664SeedRecorderCheckout(harness.checkout);
+      const built = await harness.run([
+        "--json",
+        "verify",
+        "gates",
+        VG_PROD_REF,
+        "--quality-gates",
+      ]);
+      expect(built.exitCode, `${built.stdout}\n${built.stderr}`).toBe(0);
+      expect(calls.map((call) => [call.file, ...call.args])).toEqual([
+        ["pnpm", "typecheck"],
+        ["pnpm", "test"],
+      ]);
+      expect(calls.every((call) => call.cwd === harness.checkout)).toBe(true);
+      const token = calls[0]?.stepCredential;
+      expect(typeof token).toBe("string");
+      expect(token?.length ?? 0).toBeGreaterThan(0);
+      expect(calls[1]?.stepCredential).toBe(token);
+      for (const call of calls) {
+        expect(call.buildStatuses).toEqual([0, 0]);
+        expect(call.markerDuringCall).toMatchObject({
+          version: 1,
+          token,
+          ownerPid: process.pid,
+          kind: "recorder",
+        });
+      }
+      const ownerStartedMs = calls[0]?.markerDuringCall?.ownerStartedMs;
+      expect(typeof ownerStartedMs).toBe("number");
+      expect(calls[1]?.markerDuringCall?.ownerStartedMs).toBe(ownerStartedMs);
+      expect(gh664CountsForCheckout(harness.checkout, "core")).toBe(1);
+      expect(gh664CountsForCheckout(harness.checkout, "cli")).toBe(1);
+      expect(gh664RecorderMarkerDirs(harness.checkout)).toEqual([]);
+    } finally {
+      harness.dispose();
+    }
+  }, 120_000);
+
+  test("a failing recorder step stops further steps preserving status and releases the marker", async () => {
+    const calls: string[] = [];
+    let markerSeen = false;
+    const harnessRef: { current?: ReturnType<typeof createVerifyGatesProductionHarness> } = {};
+    const spawnRunner: HarnessSpawnRunner = async (file, args) => {
+      calls.push(`${file} ${args.join(" ")}`);
+      const current = harnessRef.current;
+      if (current !== undefined && gh664MarkerOf(current.checkout) !== undefined) markerSeen = true;
+      return { stdout: "", stderr: "failed", status: 3, timedOut: false };
+    };
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh664-recorder-fail",
+      packageJson: { scripts: { check: "pnpm typecheck && pnpm test" } },
+      configYaml: gh664QualityConfigYaml(),
+      spawnRunner,
+      clockMs: () => Date.now(),
+    });
+    harnessRef.current = harness;
+    try {
+      writeFileSync(join(harness.checkout, ".gitignore"), "tmp/\n", "utf8");
+      writeFileSync(
+        join(harness.checkout, "pnpm-workspace.yaml"),
+        'packages:\n  - "packages/*"\n',
+        "utf8",
+      );
+      const failed = await harness.run([
+        "--json",
+        "verify",
+        "gates",
+        VG_PROD_REF,
+        "--quality-gates",
+      ]);
+      expect(failed.exitCode).toBe(1);
+      expect(calls).toEqual(["pnpm typecheck"]);
+      expect(markerSeen).toBe(true);
+      expect(gh664RecorderMarkerDirs(harness.checkout)).toEqual([]);
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
+
+  test("a timed-out recorder step stops further steps and releases the marker", async () => {
+    const calls: string[] = [];
+    let markerSeen = false;
+    const harnessRef: { current?: ReturnType<typeof createVerifyGatesProductionHarness> } = {};
+    const spawnRunner: HarnessSpawnRunner = async (file, args) => {
+      calls.push(`${file} ${args.join(" ")}`);
+      const current = harnessRef.current;
+      if (current !== undefined && gh664MarkerOf(current.checkout) !== undefined) markerSeen = true;
+      return { stdout: "", stderr: "timed out", status: 143, timedOut: true };
+    };
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh664-recorder-timeout",
+      packageJson: { scripts: { check: "pnpm typecheck && pnpm test" } },
+      configYaml: gh664QualityConfigYaml(),
+      spawnRunner,
+      clockMs: () => Date.now(),
+    });
+    harnessRef.current = harness;
+    try {
+      writeFileSync(join(harness.checkout, ".gitignore"), "tmp/\n", "utf8");
+      writeFileSync(
+        join(harness.checkout, "pnpm-workspace.yaml"),
+        'packages:\n  - "packages/*"\n',
+        "utf8",
+      );
+      const timedOut = await harness.run([
+        "--json",
+        "verify",
+        "gates",
+        VG_PROD_REF,
+        "--quality-gates",
+      ]);
+      expect(timedOut.exitCode).toBe(1);
+      expect(calls).toEqual(["pnpm typecheck"]);
+      expect(markerSeen).toBe(true);
+      expect(gh664RecorderMarkerDirs(harness.checkout)).toEqual([]);
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
+
+  test("the single-spawn path keeps base environment and creates no recorder marker", async () => {
+    const calls: {
+      readonly file: string;
+      readonly args: readonly string[];
+      readonly stepCredential: string | undefined;
+    }[] = [];
+    const spawnRunner: HarnessSpawnRunner = async (file, args, options) => {
+      calls.push({
+        file,
+        args: [...args],
+        stepCredential: options.env.JAISHIP_BUILD_INVOCATION_TOKEN,
+      });
+      return { stdout: gh664AggregateCounts, stderr: "", status: 0, timedOut: false };
+    };
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh664-recorder-single",
+      packageJson: { scripts: { check: "pnpm build" } },
+      configYaml: gh664QualityConfigYaml(),
+      spawnRunner,
+      clockMs: () => Date.now(),
+    });
+    try {
+      writeFileSync(join(harness.checkout, ".gitignore"), "tmp/\n", "utf8");
+      writeFileSync(
+        join(harness.checkout, "pnpm-workspace.yaml"),
+        'packages:\n  - "packages/*"\n',
+        "utf8",
+      );
+      const single = await harness.run([
+        "--json",
+        "verify",
+        "gates",
+        VG_PROD_REF,
+        "--quality-gates",
+      ]);
+      expect(single.exitCode, `${single.stdout}\n${single.stderr}`).toBe(0);
+      expect(calls).toEqual([{ file: "bun", args: ["run", "check"], stepCredential: undefined }]);
+      expect(gh664RecorderMarkerDirs(harness.checkout)).toEqual([]);
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
+});
+
+type Gh664HookRecord = {
+  readonly perPackageBuilds: Readonly<Record<string, number>>;
+  readonly wallMs: number;
+};
+
+type Gh664CandidateRecord = {
+  readonly cold: Gh664HookRecord;
+  readonly warm: Gh664HookRecord;
+  readonly endToEndWallMs: number;
+  readonly validationCostMs: number;
+};
+
+type Gh664EntryRecord = {
+  readonly id: string;
+  readonly label: string;
+  readonly keep: Gh664CandidateRecord;
+  readonly direct: Gh664CandidateRecord;
+};
+
+type Gh664MeasurementRecord = {
+  readonly schema: string;
+  readonly candidateHead: string;
+  readonly directCandidate: { readonly pin: string; readonly description: string };
+  readonly packages: readonly string[];
+  readonly entryPoints: readonly Gh664EntryRecord[];
+  readonly outcome: "keep" | "revert";
+};
+
+const GH664_ENTRY_IDS = ["pnpm-check-pre-hooks", "recorder-split-steps"] as const;
+
+const gh664IsRecordValue = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const gh664FiniteNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
+const gh664ValidateCounts = (
+  packages: readonly string[],
+  label: string,
+  counts: unknown,
+  failures: string[],
+  checkAtMostOne: boolean,
+): Record<string, number> => {
+  const normalized: Record<string, number> = {};
+  if (!gh664IsRecordValue(counts)) {
+    failures.push(`${label}: per-package build counts missing`);
+    return normalized;
+  }
+  for (const packageName of packages) {
+    const value = counts[packageName];
+    if (!gh664FiniteNumber(value) || value < 0 || !Number.isInteger(value)) {
+      failures.push(`${label}: build count missing or invalid for ${packageName}`);
+      continue;
+    }
+    normalized[packageName] = value;
+    if (checkAtMostOne && value > 1) {
+      failures.push(`${label}: warm build count for ${packageName} exceeds one (${value})`);
+    }
+  }
+  for (const key of Object.keys(counts)) {
+    if (!packages.includes(key)) failures.push(`${label}: unknown package ${key}`);
+  }
+  return normalized;
+};
+
+const gh664EntryNetSavingMs = (entry: Gh664EntryRecord): number =>
+  entry.direct.warm.wallMs - entry.keep.warm.wallMs;
+
+const gh664EntryColdRegressed = (entry: Gh664EntryRecord): boolean =>
+  entry.keep.cold.wallMs > entry.direct.cold.wallMs;
+
+const gh664ValidateMeasurementRecord = (record: unknown): string[] => {
+  const failures: string[] = [];
+  if (!gh664IsRecordValue(record)) return ["measurement record is not an object"];
+  if (record.schema !== "gh-664-measurement.v1") failures.push("measurement schema is invalid");
+  if (typeof record.candidateHead !== "string" || record.candidateHead.length < 7) {
+    failures.push("candidate head is missing");
+  }
+  const direct = record.directCandidate;
+  if (
+    !gh664IsRecordValue(direct) ||
+    typeof direct.pin !== "string" ||
+    direct.pin.length === 0 ||
+    typeof direct.description !== "string" ||
+    direct.description.length === 0
+  ) {
+    failures.push("direct-build candidate reference is missing");
+  }
+  const packagesRaw = record.packages;
+  const packages =
+    Array.isArray(packagesRaw) && packagesRaw.every((entry) => typeof entry === "string")
+      ? (packagesRaw as readonly string[])
+      : [];
+  if (packages.length === 0) failures.push("package list is missing");
+  const entriesRaw = record.entryPoints;
+  if (!Array.isArray(entriesRaw)) {
+    failures.push("entry point rows are missing");
+    return failures;
+  }
+  const entries = entriesRaw.filter(gh664IsRecordValue) as unknown as readonly Gh664EntryRecord[];
+  if (entries.length !== entriesRaw.length) failures.push("an entry point row is not an object");
+  for (const id of GH664_ENTRY_IDS) {
+    if (!entries.some((entry) => entry.id === id)) {
+      failures.push(`entry point row missing for ${id}`);
+    }
+  }
+  let shouldKeep = entries.length > 0;
+  const savingFailures: string[] = [];
+  const coldFailures: string[] = [];
+  for (const entry of entries) {
+    const label = `${String(entry.id)}`;
+    for (const side of ["keep", "direct"] as const) {
+      const candidate = entry[side];
+      if (!gh664IsRecordValue(candidate)) {
+        failures.push(`${label} ${side}: candidate record missing`);
+        shouldKeep = false;
+        continue;
+      }
+      const coldCounts = gh664ValidateCounts(
+        packages,
+        `${label} ${side} cold`,
+        gh664IsRecordValue(candidate.cold) ? candidate.cold.perPackageBuilds : undefined,
+        failures,
+        false,
+      );
+      const warmCounts = gh664ValidateCounts(
+        packages,
+        `${label} ${side} warm`,
+        gh664IsRecordValue(candidate.warm) ? candidate.warm.perPackageBuilds : undefined,
+        failures,
+        side === "keep",
+      );
+      for (const packageName of packages) {
+        const coldValue = gh664IsRecordValue(candidate.cold)
+          ? (candidate.cold.perPackageBuilds as Record<string, unknown> | undefined)?.[packageName]
+          : undefined;
+        if (!gh664FiniteNumber(coldValue) || coldValue < 1) {
+          failures.push(
+            `${label} ${side} cold: per-package build count for ${packageName} must be at least one`,
+          );
+        }
+        if (
+          side === "keep" &&
+          warmCounts[packageName] !== undefined &&
+          coldCounts[packageName] !== undefined
+        ) {
+          if (coldCounts[packageName] + warmCounts[packageName] > 1) {
+            failures.push(
+              `${label} keep: total invocation build count for ${packageName} exceeds one`,
+            );
+          }
+        }
+      }
+      if (
+        !gh664IsRecordValue(candidate.cold) ||
+        !gh664FiniteNumber(candidate.cold.wallMs) ||
+        candidate.cold.wallMs <= 0
+      ) {
+        failures.push(`${label} ${side}: cold wall time missing`);
+      }
+      if (
+        !gh664IsRecordValue(candidate.warm) ||
+        !gh664FiniteNumber(candidate.warm.wallMs) ||
+        candidate.warm.wallMs <= 0
+      ) {
+        failures.push(`${label} ${side}: warm wall time missing`);
+      }
+      if (!gh664FiniteNumber(candidate.endToEndWallMs) || candidate.endToEndWallMs <= 0) {
+        failures.push(`${label} ${side}: end-to-end wall time missing`);
+      }
+      if (!gh664FiniteNumber(candidate.validationCostMs) || candidate.validationCostMs < 0) {
+        failures.push(`${label} ${side}: validation cost missing`);
+      }
+    }
+  }
+  for (const entry of entries) {
+    const label = `${String(entry.id)}`;
+    if (!gh664IsRecordValue(entry.keep) || !gh664IsRecordValue(entry.direct)) continue;
+    const netSaving = gh664EntryNetSavingMs(entry);
+    if (!(netSaving > 0)) {
+      savingFailures.push(
+        `${label}: net saving after validation cost is not positive (${netSaving} ms)`,
+      );
+    }
+    if (gh664EntryColdRegressed(entry)) {
+      coldFailures.push(
+        `${label}: cold-run wall time regressed against the direct-build candidate`,
+      );
+    }
+  }
+  shouldKeep = shouldKeep && savingFailures.length === 0 && coldFailures.length === 0;
+  const outcome = record.outcome;
+  if (outcome !== "keep" && outcome !== "revert") {
+    failures.push("outcome must be keep or revert");
+  } else if (outcome === "keep" && !shouldKeep) {
+    failures.push(...savingFailures, ...coldFailures);
+    failures.push(
+      "outcome keep is not supported by positive after-cost saving on both entry points",
+    );
+  } else if (outcome === "revert" && shouldKeep) {
+    failures.push("outcome revert mismatches the recorded net-benefit arithmetic");
+  }
+  return failures;
+};
+
+const gh664Packages = ["adapters", "cli", "core", "mcp", "opencode", "testkit"] as const;
+
+const gh664CountsAll = (value: number): Record<string, number> =>
+  Object.fromEntries(gh664Packages.map((name) => [name, value]));
+
+const gh664FixtureEntry = (input: {
+  readonly id: string;
+  readonly keepColdWallMs?: number;
+  readonly keepWarmWallMs: number;
+  readonly keepValidationCostMs?: number;
+  readonly directColdWallMs?: number;
+  readonly directWarmWallMs: number;
+  readonly keepWarmCounts?: Record<string, number>;
+}): Gh664EntryRecord => ({
+  id: input.id,
+  label: input.id,
+  keep: {
+    cold: {
+      perPackageBuilds: gh664CountsAll(1),
+      wallMs: input.keepColdWallMs ?? 5_000,
+    },
+    warm: {
+      perPackageBuilds: input.keepWarmCounts ?? gh664CountsAll(0),
+      wallMs: input.keepWarmWallMs,
+    },
+    endToEndWallMs: (input.keepColdWallMs ?? 5_000) + input.keepWarmWallMs + 20_000,
+    validationCostMs: input.keepValidationCostMs ?? 300,
+  },
+  direct: {
+    cold: { perPackageBuilds: gh664CountsAll(1), wallMs: input.directColdWallMs ?? 5_000 },
+    warm: { perPackageBuilds: gh664CountsAll(1), wallMs: input.directWarmWallMs },
+    endToEndWallMs: (input.directColdWallMs ?? 5_000) + input.directWarmWallMs + 20_000,
+    validationCostMs: 0,
+  },
+});
+
+const gh664FixtureRecord = (
+  overrides: Partial<Gh664MeasurementRecord> = {},
+  entries: readonly Gh664EntryRecord[] = [
+    gh664FixtureEntry({
+      id: "pnpm-check-pre-hooks",
+      keepWarmWallMs: 400,
+      directWarmWallMs: 8_000,
+    }),
+    gh664FixtureEntry({
+      id: "recorder-split-steps",
+      keepWarmWallMs: 450,
+      directWarmWallMs: 8_200,
+    }),
+  ],
+): Gh664MeasurementRecord => ({
+  schema: "gh-664-measurement.v1",
+  candidateHead: "1234567890abcdef1234567890abcdef12345678",
+  directCandidate: {
+    pin: "direct-build-candidate-diff",
+    description: "direct root pre-hooks and package build scripts",
+  },
+  packages: [...gh664Packages],
+  entryPoints: [...entries],
+  outcome: "keep",
+  ...overrides,
+});
+
+describe("GH-664 TC-01 measurement fixture arithmetic and outcome decision", () => {
+  test("positive after-cost saving on both entry points selects keep and warm keep builds stay at most one per package", () => {
+    const record = gh664FixtureRecord();
+    expect(gh664ValidateMeasurementRecord(record)).toEqual([]);
+    for (const entry of record.entryPoints) {
+      expect(gh664EntryNetSavingMs(entry)).toBeGreaterThan(0);
+      expect(gh664EntryColdRegressed(entry)).toBe(false);
+      for (const packageName of record.packages) {
+        expect(entry.keep.cold.perPackageBuilds[packageName]).toBe(1);
+        expect(entry.keep.warm.perPackageBuilds[packageName]).toBe(0);
+        expect(entry.direct.warm.perPackageBuilds[packageName]).toBe(1);
+      }
+    }
+  });
+
+  test("net loss, inconclusive equal timings or cold regression selects revert and rejects a keep claim", () => {
+    const netLoss = gh664FixtureRecord({ outcome: "revert" }, [
+      gh664FixtureEntry({
+        id: "pnpm-check-pre-hooks",
+        keepWarmWallMs: 8_500,
+        directWarmWallMs: 8_000,
+      }),
+      gh664FixtureEntry({
+        id: "recorder-split-steps",
+        keepWarmWallMs: 8_600,
+        directWarmWallMs: 8_200,
+      }),
+    ]);
+    expect(gh664ValidateMeasurementRecord(netLoss)).toEqual([]);
+    expect(gh664ValidateMeasurementRecord({ ...netLoss, outcome: "keep" }).join("\n")).toContain(
+      "outcome keep is not supported",
+    );
+
+    const inconclusive = gh664FixtureRecord({ outcome: "revert" }, [
+      gh664FixtureEntry({
+        id: "pnpm-check-pre-hooks",
+        keepWarmWallMs: 8_000,
+        directWarmWallMs: 8_000,
+      }),
+      gh664FixtureEntry({
+        id: "recorder-split-steps",
+        keepWarmWallMs: 8_200,
+        directWarmWallMs: 8_200,
+      }),
+    ]);
+    expect(gh664ValidateMeasurementRecord(inconclusive)).toEqual([]);
+    expect(
+      gh664ValidateMeasurementRecord({ ...inconclusive, outcome: "keep" }).join("\n"),
+    ).toContain("not positive");
+
+    const coldRegression = gh664FixtureRecord({ outcome: "revert" }, [
+      gh664FixtureEntry({
+        id: "pnpm-check-pre-hooks",
+        keepColdWallMs: 6_000,
+        directColdWallMs: 5_000,
+        keepWarmWallMs: 400,
+        directWarmWallMs: 8_000,
+      }),
+      gh664FixtureEntry({
+        id: "recorder-split-steps",
+        keepWarmWallMs: 450,
+        directWarmWallMs: 8_200,
+      }),
+    ]);
+    expect(gh664ValidateMeasurementRecord(coldRegression)).toEqual([]);
+    expect(
+      gh664ValidateMeasurementRecord({ ...coldRegression, outcome: "keep" }).join("\n"),
+    ).toContain("cold-run wall time regressed");
+
+    const repeatedKeep = gh664FixtureRecord({}, [
+      gh664FixtureEntry({
+        id: "pnpm-check-pre-hooks",
+        keepWarmWallMs: 400,
+        directWarmWallMs: 8_000,
+        keepWarmCounts: gh664CountsAll(1),
+      }),
+      gh664FixtureEntry({
+        id: "recorder-split-steps",
+        keepWarmWallMs: 450,
+        directWarmWallMs: 8_200,
+      }),
+    ]);
+    expect(gh664ValidateMeasurementRecord(repeatedKeep).join("\n")).toContain(
+      "total invocation build count for adapters exceeds one",
+    );
+    expect(
+      gh664ValidateMeasurementRecord({ ...repeatedKeep, outcome: "revert" }).join("\n"),
+    ).toContain("outcome revert mismatches");
+  });
 });

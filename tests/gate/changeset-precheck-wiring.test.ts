@@ -663,3 +663,56 @@ describe("GH-664 build-once wiring and real root pnpm lifecycle", () => {
     }
   }, 120_000);
 });
+
+describe("GH-664 TC-04 production split-step recorder marker composition", () => {
+  const productionSource = (): string =>
+    readFileSync(join(ROOT, "packages/cli/src/production.ts"), "utf8");
+
+  test("production.ts mints one recorder-owned marker, passes its token to parsed split steps, and releases it in a finally without changing order or first-failure semantics", () => {
+    const source = productionSource();
+    expect(source).toContain(
+      'const BUILD_INVOCATION_TOKEN_ENV = "JAISHIP_BUILD_INVOCATION_TOKEN";',
+    );
+    expect(source).toContain(
+      'const BUILD_INVOCATION_SCRATCH = "tmp/tmpdir/build-once-invocations";',
+    );
+    expect(source).toContain('"jaiship-build-once-invocations"');
+    expect(source).toContain("randomBytes(24)");
+    expect(source).toContain('kind: "recorder"');
+    expect(source).toContain("ownerPid: process.pid");
+    expect(source).toContain("mode: 0o700");
+    expect(source).toContain("mode: 0o600");
+    expect(source).toContain("const buildInvocation = createRecorderBuildInvocation(command.cwd);");
+    expect(source).toContain("[BUILD_INVOCATION_TOKEN_ENV]: buildInvocation.token");
+    expect(source).toContain("releaseRecorderBuildInvocation(buildInvocation)");
+    expect((source.match(/JAISHIP_BUILD_INVOCATION_TOKEN/gu) ?? []).length).toBe(1);
+
+    const parsedStepsAt = source.indexOf("const parsedSteps:");
+    const singleFallbackAt = source.indexOf("return runSingle();", parsedStepsAt);
+    const mintAt = source.indexOf(
+      "const buildInvocation = createRecorderBuildInvocation(command.cwd);",
+    );
+    const splitSpawnAt = source.indexOf("const spawnSplitTracked =");
+    const loopAt = source.indexOf("for (const step of parsedSteps)", mintAt);
+    const splitCallAt = source.indexOf(
+      "result = await spawnSplitTracked(step.file, step.args, command.cwd, remainingMs);",
+    );
+    const timedOutAt = source.indexOf("if (result.timedOut)", splitCallAt);
+    const nonzeroAt = source.indexOf("if (result.status !== 0)", splitCallAt);
+    const finallyAt = source.indexOf("} finally {", loopAt);
+    const releaseAt = source.indexOf("releaseRecorderBuildInvocation(buildInvocation)", finallyAt);
+    expect(parsedStepsAt).toBeGreaterThan(0);
+    expect(singleFallbackAt).toBeGreaterThan(parsedStepsAt);
+    expect(singleFallbackAt).toBeLessThan(mintAt);
+    expect(mintAt).toBeLessThan(splitSpawnAt);
+    expect(splitSpawnAt).toBeLessThan(loopAt);
+    expect(loopAt).toBeLessThan(splitCallAt);
+    expect(splitCallAt).toBeLessThan(timedOutAt);
+    expect(splitCallAt).toBeLessThan(nonzeroAt);
+    expect(loopAt).toBeLessThan(finallyAt);
+    expect(finallyAt).toBeLessThan(releaseAt);
+    expect(source.slice(finallyAt, releaseAt + 120)).toContain(
+      "if (buildInvocation !== undefined) releaseRecorderBuildInvocation(buildInvocation);",
+    );
+  }, 30_000);
+});
