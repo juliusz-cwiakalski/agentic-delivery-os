@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-667"
-revision: 1
+revision: 2
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-095fb684d3fca42a0240649ff91f788e"
+  key: "idem-fa84b4efeb085cb001ba1984d5712f59"
   outcome: "applied"
 blockers:
   - ref: 1
@@ -11,5 +11,10 @@ blockers:
     owner: "contract-author"
     due: "PH-02"
     raisedAt: "2026-12-26T02:09:16.543Z"
+  - ref: 2
+    text: "PH-02 phase verify ts-format gate is red: pnpm format:check reports only the PH-01 declared acceptance carrier tests/acceptance/gh-667-systemic-base-failure-classification.acceptance.test.ts (biome format would reflow the node:fs import and helper signatures). The coder may not edit or commit a declared acceptance test path; acceptance-author should format that carrier so the PH-02 phase ts-format gate can pass."
+    owner: "acceptance-author"
+    due: "PH-02"
+    raisedAt: "2026-12-26T02:09:52.411Z"
 questions: []
 decisions: []
