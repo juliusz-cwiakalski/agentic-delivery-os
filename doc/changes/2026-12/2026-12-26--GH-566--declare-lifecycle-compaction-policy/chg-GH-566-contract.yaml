@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-566"
 revision: 4
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Declare the lifecycle compaction policy for the delivery seats so that boundary compaction takes effect"
 kind: "feature"
 changeType: "feat"
@@ -396,7 +396,7 @@ work:
     - {path: "tests/structure/state-scope.test.ts", reason: "Existing file pins a pre-existing identifier in a declared GH-566 source path kept backward-compatible while adding the declared repository compaction policy, read-only usage observer, doctor missing-policy annotation and retro compaction-telemetry source; this change does not modify this file."}
     - {path: "tests/behaviour/retro-denied.test.ts", reason: "Existing file pins a pre-existing identifier in a declared GH-566 source path kept backward-compatible while adding the declared repository compaction policy, read-only usage observer, doctor missing-policy annotation and retro compaction-telemetry source; this change does not modify this file."}
 flags:
-  active: []
+  active: ["contract", "thin-coverage", "first-of-a-kind"]
   removed: []
   risks: []
 notes:
