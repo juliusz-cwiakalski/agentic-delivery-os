@@ -64,3 +64,6 @@ notes:
   - text: "State recovery 2026-12-26: reopened review (commit e6ce8e32c, reason RFIND-09) and reopening delivery for the doc-syncer identity-wording re-run; review round 2 follows after delivery completes. RFIND-09 remains resolved awaiting the round-2 verdict; all other findings settled."
     type: info
     date: "2026-12-26"
+  - text: "Doc-syncer follow-up after RFIND-09 (delivery reopened with VFACT-01): step reopen PH-04-S01 c1d5b63ee, step done PH-04-S01 --role doc-syncer a649f5078. Reconciled feature-verify-gates.md and feature-quality-gates-and-pr.md identity derivation wording (check names from actual failing finished steps mapped to declared local suites; unmapped verbatim; fallback aggregate command then suite set; CI job names canonicalized via suite-map jobs, workflow run commands and strict job-name vocabulary; arbitrary names verbatim; multi-failure intersection); feature-state-layer.md unchanged; doc-conformance pins added without weakening. Verify: lint change green, doc-conformance 277 pass, acceptance carrier 15 pass, typecheck/format/boundaries green, full pnpm test green, pnpm check green (host workarounds TMPDIR=$PWD/tmp/tmpdir and commit.gpgsign=false). Next: complete delivery -> review round 2 (earned by material RFIND-09, ceiling 3)."
+    type: info
+    date: "2026-12-26"
