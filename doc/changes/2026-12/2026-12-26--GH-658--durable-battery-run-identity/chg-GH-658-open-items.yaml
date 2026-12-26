@@ -1,10 +1,15 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-658"
-revision: 2
+revision: 3
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-f76f36ca9ea6357435ee7a9a52315ccc"
+  key: "idem-035a53a8a423134da09734b7a318dce0"
   outcome: "applied"
-blockers: []
+blockers:
+  - ref: 1
+    text: "PH-01-S03 step done refused fallback.internal: the message names foreign tracker references: GH-656. The PH-01-S03 action embeds the foreign reference GH-656 (the GH-656 quality-gates diagnostics document/checkpoint), and PH-02-S03 and PH-03-S01 actions do as well; the derived step.done commit message cannot land until the contract-author scrubs the foreign tracker references from those three actions through contract revise (preserving the diagnostics meaning, e.g. 'the quality-gates diagnostics document/checkpoint'). PH-01 code/tests are green and preflight passes; steps PH-01-S01 and PH-01-S02 are landed; PH-01-S03 remains open."
+    owner: "contract-author"
+    due: "PH-01"
+    raisedAt: "2026-12-26T02:07:42.321Z"
 questions: []
 decisions: []
