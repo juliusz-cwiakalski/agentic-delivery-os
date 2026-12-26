@@ -1,0 +1,111 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-660
+branch: feat/GH-660/provision-gate-battery-cap-into-lane-worktrees
+status: PASS
+summary: "Round 3 (reviewer, zai-coding-plan/glm-5.4) over contract revision 14 at candidate 2e40648b6. RFIND-22, RFIND-21 and RFIND-23 are resolved and verified by reproduction: the local index reader decodes version 2, 3 and 4 entries with SHA-1 and SHA-256 object ids and fails closed on an undecodable index, a tracked overlay is refused without overwrite on version 4 and SHA-256 indices while an untracked target still projects on both, admission spawns the same five git child processes as before with no ls-files or check-ignore, in-checkout strict acquisition still answers config.key.unknown, pnpm check exits 0, and the remediation rides reopened declared steps with step.done events, an acceptance-author carrier re-land and a delivery note. No material finding stands, so the round passes and closes RFIND-21, RFIND-22 and RFIND-23. Five non-material findings are recorded: split-index and sparse-index lanes are refused as tracked-target although the target is untracked (RFIND-28), the version 4 and SHA-256 fixtures assert only refusals (RFIND-29), the reader does not verify the index checksum (RFIND-30), the remediation record misattributes one commit and reuses the step messages (RFIND-31), and the round-3 ceiling raise occupies the reviewer's pass-verdict key (RFIND-32)."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 3
+  low: 2
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    rfind: RFIND-28
+    raised_by: reviewer
+    severity: medium
+    confidence: high
+    category: correctness
+    location: "packages/cli/src/production.ts:4713"
+    message: "laneConfigIndexTracksPath fails closed on the split-index (link) and sparse-index (sdir) layouts and the caller reports them as tracked-target, so a lane whose index uses either layout is refused at admission although the overlay target is untracked; reproduced through the production composition with core.splitIndex=true and with cone sparse-checkout plus index.sparse=true."
+    suggestion: "Follow the link extension to the shared index and treat sparse directory entries as tracked prefixes, or refuse these layouts with a bounded detail that names the unsupported index layout, and state the limitation in both specs."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-29
+    raised_by: reviewer
+    severity: medium
+    confidence: high
+    category: coverage
+    location: "tests/behaviour/dispatch-production-worktree.test.ts:3158"
+    message: "The version 4 and SHA-256 fixtures added for RFIND-22 assert only the refusal of a tracked target, which the fail-closed branch at production.ts:4862 also produces, so a decoder that refused every version 4 or SHA-256 index would keep TC-14 and the carrier green; no case projects on those indices."
+    suggestion: "Add one positive projection case for each layout to TC-14 or TC-09 and to the carrier so the decoder is pinned to decode, not only to refuse."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-30
+    raised_by: reviewer
+    severity: low
+    confidence: high
+    category: correctness
+    location: "packages/cli/src/production.ts:4649"
+    message: "laneConfigIndexTracksPath judges an index decodable from structure alone: it never verifies the trailing checksum and ignores unknown entry flag bits, so a byte-damaged index that git itself refuses (exit 128 on 0xffff0000 flags) is answered untracked; an intact git-written index is unaffected."
+    suggestion: "Verify the trailer hash, accepting the index.skipHash zero trailer, and reject unknown flag bits so a damaged index fails closed like an undecodable one."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-31
+    raised_by: reviewer
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: "doc/changes/2026-12/2026-12-26--GH-660--provision-gate-battery-cap-into-lane-worktrees/chg-GH-660-pm-notes.yaml:73"
+    message: "The round-2 remediation record is inaccurate in two places: the delivery note and the RFIND-23 resolution attribute the TC-14 version 4 and SHA-256 fixtures to PH-03-S02 commit e8b133f03, which changes only events.jsonl, and the three remediation commits reuse their step's declared action as the message, so none names the remediation it carries. The re-delivery itself is in order."
+    suggestion: "Correct the note's commit attribution and give remediation commits on a reopened step a message that names the remediation."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-32
+    raised_by: reviewer
+    severity: medium
+    confidence: high
+    category: process
+    location: "packages/cli/src/commands/review.ts:892"
+    message: "Outside this change's scope: `jaiship review rounds allowed --allow` records the ceiling raise through buildReviewVerdict with verdict pass, so the capsule held a round-3 pass (sequence 214, commit ec82f438a, 08:17:43Z) before any reviewer ran the round, under the same event key the reviewer's own round-3 pass would carry; no ticket tracks it, so a ticket must be filed."
+    suggestion: "Record a ceiling raise under its own event identity and let nextReviewerRound count reviewer verdicts only."
+    suppressed: false
+    published_url: null
+    published_at: null
+evidence:
+  candidate: "2e40648b6dc086ee820c43d855148d7a4ec35c73"
+  merge_base: "699f0e1e5ca911d60bc6217044ec6b8861d402ed"
+  contract_revision: 14
+  bundle: "sha256:a7b0d90ab9b95bbcc434353421f2f2af6d768b4caae4112ca0e15ac05637f788"
+  findings_commit: "525e06d827b2979d7fb7e6effdb7f6912dbf9359"
+  remediation_delta: "4470e2bc3..2e40648b6 reviewed: packages/cli/src/production.ts (index decoder for version 2, 3 and 4 entries with SHA-1 and SHA-256 object ids read from the repository config, extension walk, biome format), tests/behaviour/dispatch-production-worktree.test.ts (TC-14 version 4 and SHA-256 tracked fixtures) and the PH-01 acceptance carrier (22nd test); the carrier rode 659fac5d0 and the other two 4c11da143, while e8b133f03 changes only events.jsonl (RFIND-31)."
+  candidate_leg: "jaiship obligation run GH-660 --leg candidate: PROOF-01..23 all PASS on candidate 2e40648b6, tree 7ec03eb9b1 (gate.run sequences 215 to 237): config-sources 45, config-cli 24, dispatch-production-worktree 53, slot-contention 4, acceptance carrier 22, ignore-rules 5, secret-read-boundary 30, doc-conformance 276, port-inventory 18, content-inventory 14 and changeset-additivity 12, each 0 failed 0 skipped; 12 evidence bodies on the candidate, all available and tool-observed. PROOF-24 ts-aggregate is CI's job and exits 0 locally (aggregate)."
+  base_leg: "jaiship obligation run GH-660 --leg base --scope acceptance: ERROR, red kind unresolved-import (0 pass 1 error, evidence 4b377a2fc3fd), the accepted RFIND-26: the base copy carries no node_modules, so the expected red of the edited 22-test carrier is not observable by the tool; the PH-01 record for the original carrier stands (sequence 52, FAIL 4 pass 17 fail, assertion-failure)."
+  aggregate: "pnpm check exit 0 at 2e40648b6 with TMPDIR on the repository filesystem (08:40:52Z to 08:55:54Z): lint 0 (232 warnings, 292 infos), format:check clean over 4056 files, typecheck 0, changeset-precheck satisfied (1 changeset, 35 changed paths), pnpm test 17871 pass 0 fail in 831.65 s plus 42 serial and 11 wall-clock pass 0 fail, and boundaries, memory (0 errors), forbidden-literals, new-code-naming, vocabulary-prose, namespace-tree, id-prefix-register, harness-seat-binding, prompt-conformance, v1-frontmatter, help-guide-coverage, contract-schema-examples, surface-map, retired-phase-callers and exports-parity all 0; no watchdog timeout in this run."
+  plan: "plan validate valid, tier full, contract projection; 10 of 10 declared steps carry step.done, the three reopened steps again at sequences 207 to 209; delivery was reopened on RFIND-22 (sequence 203) and completed at 213 after the delivery note and the resolutions; pm-notes carry a delivery note per PH-01..PH-04 and the round-2 remediation note. The plan diff refusal stands (RFIND-18), so the 22 changed non-artifact paths were compared with the declared paths by read-only git diff: none outside. verify change still answers verify.ledger.incomplete (RFIND-18)."
+  watchlist: "Import and test touches only; ownerGateRequired false; no CI workflow or test configuration touch."
+  mutation: "jaiship obligation mutate GH-660 --id PROOF-10 --removal --role reviewer refused \"change.ref.unresolved: the obligation PROOF-10 cites no command; a mutation needs one to run\" (RFIND-17 stands accepted, not re-raised)."
+  reproduction:
+    - "R1 (RFIND-22, decoder): the two functions extracted verbatim from production.ts:4597-4720 at 2e40648b6 run over 33 real git 2.53.0 indices: version 2, 3 and 4 with SHA-1 and SHA-256 object ids over tracked and untracked targets, feature.manyFiles, untracked cache, resolve-undo, intent-to-add extended flags, index.skipHash, a linked worktree index read against the common config, a mixed-case objectFormat key and version 4 with multi-byte strip varints all answer as git ls-files --error-unmatch (29 correct); split index (link) and sparse index (sdir) answer ok=false, which production maps to a tracked-target refusal (RFIND-28); truncated, zeroed, bad-version and wrong-count corruptions fail closed and one byte-damaged index is answered untracked (RFIND-30)."
+    - "R2 (RFIND-22, production): through the production composition with a repository-local cap of 1 and an untracked ignored target, admission writes the overlay with mode 0600 and exactly the cap on index.version=4, on object-format=sha256 and on both (dispatch exit 0, 'lane worktree config overlay present' warning, the lane resolves cap 1 from its own overlay, lane index version=4); the recorded TC-14 and carrier runs refuse the tracked target on both layouts without overwrite and roll the created worktree back."
+    - "R3 (no new child process): a PATH git shim around one admission records the same five calls on the default, version 4, SHA-256 and no-override admissions (worktree list --porcelain, rev-parse --path-format=absolute --git-common-dir, rev-parse --absolute-git-dir, worktree add --detach, for-each-ref); no ls-files, check-ignore, ls-tree or object-format probe."
+    - "R4 (in-checkout semantics unchanged): the delta touches only the index reader and its call site; a repository-local file with an unknown key makes `config get lane.disable-worktrees` exit 1 config.key.unknown."
+    - "R5 (RFIND-28): core.splitIndex=true makes git worktree add write a link-extension lane index with 0 local entries and a sharedindex file, and dispatch exits 1 dispatch.session.spawn-failed 'lane worktree config overlay refused (tracked-target)' for a target git reports untracked; cone sparse-checkout with index.sparse=true does the same over an sdir lane index; the same fixture without the setting admits and writes."
+    - "R6 (RFIND-30): a tracked SHA-1 version 2 index with bytes 64-96 set to 0xFF answers ok tracked=false while git status and git ls-files exit 128 on the same file."
+    - "R7 (RFIND-23): delivery reopened 06:54:06Z (028c7bbdc), PH-01-S01, PH-03-S01 and PH-03-S02 reopened (59531ef40, 4dc68b6f0, 9cd32d022), step.done 207 to 209 land 659fac5d0 (Role: acceptance-author), 4c11da143 and e8b133f03, and the delivery note plus the RFIND-21 and RFIND-23 resolutions precede delivery complete at 08:17:15Z (f7488b817)."
+    - "R8 (RFIND-21): pnpm exec biome format packages/cli/src/production.ts reports nothing to fix and pnpm check exits 0."
+    - "R9 (RFIND-32): the round-3 ceiling raise (sequence 214, commit ec82f438a, 08:17:43Z) carries the event key deriveCapsuleEventKey of reader, round 3 and pass (d1dbad3084a423ba), so this round's pass verdict is a duplicate append and the pre-dated event stays the verdict of record."
+  prior_findings: "RFIND-21, RFIND-22 and RFIND-23 verified remediated and closed by this verdict; RFIND-03, RFIND-07, RFIND-08, RFIND-12 to RFIND-20 and RFIND-24 to RFIND-27 stay accepted and are not re-raised."
+plan_gaps: "OPEN_PHASES none; EVIDENCE_MISSING none for the declared steps (RFIND-31 records the note's wrong commit attribution for PH-03-S02); SCOPE_DEVIATION none."
+test_coverage_gaps: "No case projects on a version 4 or SHA-256 index (RFIND-29); no mutation or removal evidence is possible for this change (RFIND-17)."
+reviewed_at: "2026-12-26T08:58:00Z"
+next_step: "PROCEED: no material finding stands, the round passes and closes RFIND-21, RFIND-22 and RFIND-23; RFIND-28, RFIND-29, RFIND-30, RFIND-31 and RFIND-32 await PM acceptance with a reason and an expiry, and RFIND-28 and RFIND-32 name follow-up tickets (split and sparse index layouts; the ceiling raise sharing the reviewer verdict key)."
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false

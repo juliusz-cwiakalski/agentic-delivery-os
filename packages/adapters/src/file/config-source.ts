@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import type {
   ConfigAcquisition,
   ConfigFailure,
@@ -6,11 +7,21 @@ import type {
   ConfigPriorOutcome,
   ConfigSkippedLayer,
   ConfigSourceFacts,
+  ConfigValue,
+  LaneWorktreeConfigOverlayFact,
+  LaneWorktreeConfigOverlayOutcome,
+  LaneWorktreeConfigOverlayRefusal,
+  LaneWorktreeConfigOverlayRefusalReason,
   VerifyCommittedConfigDocumentRead,
 } from "@delivery-os/core/contracts";
+import { LANE_WORKTREE_CONFIG_OVERLAY_ALLOWLIST } from "@delivery-os/core/contracts";
+import { stringify } from "yaml";
 import { parseConfigYaml } from "./yaml-parser.js";
 
 export type RuntimePlatform = "linux" | "darwin" | "win32";
+
+/** The repository-local operator configuration file name. */
+export const LOCAL_CONFIG_FILE_NAME = "config.local.yaml" as const;
 
 /** Injected filesystem facts. Tests supply deterministic maps; production wraps fs. */
 export type FileSystemFacts = {
@@ -305,4 +316,303 @@ export const runtimePlatform = (): RuntimePlatform => {
   if (process.platform === "darwin") return "darwin";
   if (process.platform === "win32") return "win32";
   return "linux";
+};
+
+/**
+ * The single allowlisted overlay key split into its section and field. Derived
+ * from the core allowlist so the reader and writer can never drift from it.
+ */
+const overlayKeyParts = (): { readonly section: string; readonly field: string } => {
+  const key = LANE_WORKTREE_CONFIG_OVERLAY_ALLOWLIST[0];
+  const dot = key.indexOf(".");
+  return { section: key.slice(0, dot), field: key.slice(dot + 1) };
+};
+
+const isConfigMapping = (
+  value: ConfigValue | undefined,
+): value is { readonly [key: string]: ConfigValue } =>
+  value !== undefined && value !== null && typeof value === "object" && !Array.isArray(value);
+
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The lane worktree override read outcome (GH-660 API-2, DEC-02). */
+export type LaneWorktreeConfigOverrideRead =
+  | { readonly ok: true; readonly state: "absent" }
+  | {
+      readonly ok: true;
+      readonly state: "present";
+      readonly value: unknown;
+      readonly sourcePath: string;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: "source-config-invalid";
+      readonly detail: string;
+      readonly path: string;
+    };
+
+/**
+ * Read the allowlisted lane worktree configuration override from the invoking
+ * checkout's repository-local layer only (GH-660 API-2, DEC-02).
+ *
+ * Eligibility mirrors the delivered repository-local order exactly:
+ * selected-config, then CI-disabled when `CI=true` and the layer is not enabled,
+ * then no-git-root, then missing. The current-identity file wins silently; the
+ * prior-identity file is read only when the current file is absent. Only the
+ * allowlisted key's raw value and the real repository-local source path are
+ * returned; unrelated keys never cross the boundary and an unreadable or
+ * unparseable eligible file refuses as `source-config-invalid` without falling
+ * back to the prior candidate.
+ */
+export const readLaneWorktreeConfigOverride = (
+  input: FileAcquisitionInput,
+): LaneWorktreeConfigOverrideRead => {
+  if (input.selectedConfig !== undefined) return { ok: true, state: "absent" };
+  if (input.environment.CI === "true" && !input.enableProjectLocalConfig) {
+    return { ok: true, state: "absent" };
+  }
+  const root = input.explicitProjectRoot || input.gitRoot || undefined;
+  if (root === undefined) return { ok: true, state: "absent" };
+  const currentFile = under(root, input.configurationDirectoryName, "config.local.yaml");
+  const priorFile =
+    input.priorConfigurationDirectoryName === undefined
+      ? undefined
+      : under(root, input.priorConfigurationDirectoryName, "config.local.yaml");
+  let file: string | undefined;
+  if (input.fs.exists(currentFile)) file = currentFile;
+  else if (priorFile !== undefined && input.fs.exists(priorFile)) file = priorFile;
+  if (file === undefined) return { ok: true, state: "absent" };
+
+  let text: string;
+  try {
+    text = input.fs.readText(file);
+  } catch {
+    return {
+      ok: false,
+      reason: "source-config-invalid",
+      detail: `the repository-local configuration could not be read at ${file}`,
+      path: file,
+    };
+  }
+  const parsed = parseConfigYaml(text, "repository-local", file);
+  if (!parsed.ok) {
+    return {
+      ok: false,
+      reason: "source-config-invalid",
+      detail: `the repository-local configuration could not be parsed at ${file}`,
+      path: file,
+    };
+  }
+  const { section, field } = overlayKeyParts();
+  const values = parsed.facts.values;
+  const branch = isPlainRecord(values) ? values[section] : undefined;
+  if (!isPlainRecord(branch) || !Object.hasOwn(branch, field)) {
+    return { ok: true, state: "absent" };
+  }
+  return { ok: true, state: "present", value: branch[field], sourcePath: file };
+};
+
+/** One injected lstat fact used by the overlay projection. */
+export type LaneWorktreeConfigOverlayFileStat = {
+  readonly isSymbolicLink: boolean;
+  readonly isDirectory: boolean;
+  readonly uid?: number;
+};
+
+/** The injected filesystem facts the overlay projection needs (GH-660 API-2). */
+export type LaneWorktreeConfigOverlayFileSystem = {
+  readonly lstat: (path: string) => LaneWorktreeConfigOverlayFileStat | undefined;
+  readonly readText: (path: string) => string;
+  readonly makeDirectory: (path: string) => void;
+  readonly writeExclusive: (path: string, content: string, mode: number) => void;
+  readonly rename: (from: string, to: string) => void;
+  readonly chmod: (path: string, mode: number) => void;
+  readonly unlink: (path: string) => void;
+  readonly tempPath?: (directory: string) => string;
+};
+
+/** The injected ownership facts compared against the expected process uid. */
+export type LaneWorktreeConfigOverlayOwnershipFacts = {
+  readonly expectedUid?: number;
+  readonly ownerUidOf: (path: string) => number | undefined;
+};
+
+/** Everything the safe overlay projection consumes (GH-660 API-2, DEC-03, DEC-04). */
+export type ProjectLaneWorktreeConfigOverlayInput = {
+  readonly worktreePath: string;
+  readonly configurationDirectoryName: string;
+  readonly cap: number;
+  readonly fs: LaneWorktreeConfigOverlayFileSystem;
+  readonly ownership: LaneWorktreeConfigOverlayOwnershipFacts;
+  readonly tracked: boolean;
+  readonly ignored: boolean;
+};
+
+const overlayFileMode = 0o600;
+let overlayTempOrdinal = 0;
+
+const defaultOverlayTempPath = (directory: string): string => {
+  overlayTempOrdinal += 1;
+  return `${directory}/.config.local.yaml.tmp-${String(process.pid)}-${String(overlayTempOrdinal)}`;
+};
+
+const overlayRefusal = (
+  reason: LaneWorktreeConfigOverlayRefusalReason,
+  targetPath: string,
+  detail?: string,
+): LaneWorktreeConfigOverlayOutcome => {
+  const refusal: LaneWorktreeConfigOverlayRefusal = {
+    reason,
+    detail: detail ?? `lane worktree config overlay refused (${reason}) at ${targetPath}`,
+    ...(targetPath.length === 0 ? {} : { path: targetPath }),
+  };
+  return { ok: false, refusal };
+};
+
+const overlaySafeDirectoryName = (name: string): boolean =>
+  name.length > 0 &&
+  name !== "." &&
+  name !== ".." &&
+  !name.includes("/") &&
+  !name.includes("\\") &&
+  !name.includes("\0");
+
+const overlayTargetPath = (
+  worktreePath: string,
+  configurationDirectoryName: string,
+): string | undefined => {
+  if (!isAbsolute(worktreePath) || worktreePath.includes("\0")) return undefined;
+  if (!overlaySafeDirectoryName(configurationDirectoryName)) return undefined;
+  const base = resolve(worktreePath);
+  const directory = join(base, configurationDirectoryName);
+  const target = join(directory, "config.local.yaml");
+  return target.startsWith(`${base}${sep}`) ? target : undefined;
+};
+
+const ownershipMismatch = (
+  ownership: LaneWorktreeConfigOverlayOwnershipFacts,
+  path: string,
+): boolean => {
+  if (ownership.expectedUid === undefined) return false;
+  const owner = ownership.ownerUidOf(path);
+  return owner !== undefined && owner !== ownership.expectedUid;
+};
+
+/**
+ * Project only the validated gate-battery cap into an admitted worktree's own
+ * ignored `<configurationDirectoryName>/config.local.yaml` (GH-660 API-2,
+ * DEC-03, DEC-04).
+ *
+ * The target resolves strictly inside the worktree; symlink targets or config
+ * directories, escaping paths, owner uid mismatches, tracked or unignored
+ * targets, conflicting caps and malformed or non-mapping existing documents
+ * refuse with their typed reason without overwriting or leaving a temporary
+ * sibling. Unrelated existing lane-local values survive in parsed form, an
+ * identical cap returns `unchanged` with no rewrite, and the write goes through
+ * a same-directory exclusive 0600 temporary file renamed into place with final
+ * mode 0600. Outcome and refusal text carry state, path and reason only.
+ */
+export const projectLaneWorktreeConfigOverlay = (
+  input: ProjectLaneWorktreeConfigOverlayInput,
+): LaneWorktreeConfigOverlayOutcome => {
+  const targetPath = overlayTargetPath(input.worktreePath, input.configurationDirectoryName);
+  if (targetPath === undefined) {
+    return overlayRefusal(
+      "symlink-target",
+      `${input.worktreePath}/${input.configurationDirectoryName}/config.local.yaml`,
+    );
+  }
+  if (!Number.isInteger(input.cap) || input.cap < 1) {
+    return overlayRefusal("invalid-cap", targetPath);
+  }
+  const directory = dirname(targetPath);
+  let directoryStat: LaneWorktreeConfigOverlayFileStat | undefined;
+  try {
+    directoryStat = input.fs.lstat(directory);
+  } catch {
+    return overlayRefusal("write-failed", targetPath);
+  }
+  if (directoryStat !== undefined) {
+    if (directoryStat.isSymbolicLink) return overlayRefusal("symlink-target", targetPath);
+    if (!directoryStat.isDirectory) return overlayRefusal("malformed-existing", targetPath);
+    if (ownershipMismatch(input.ownership, directory)) {
+      return overlayRefusal("unowned-target", targetPath);
+    }
+  }
+  let targetStat: LaneWorktreeConfigOverlayFileStat | undefined;
+  try {
+    targetStat = input.fs.lstat(targetPath);
+  } catch {
+    return overlayRefusal("malformed-existing", targetPath);
+  }
+  if (targetStat !== undefined) {
+    if (targetStat.isSymbolicLink) return overlayRefusal("symlink-target", targetPath);
+    if (targetStat.isDirectory) return overlayRefusal("malformed-existing", targetPath);
+    if (ownershipMismatch(input.ownership, targetPath)) {
+      return overlayRefusal("unowned-target", targetPath);
+    }
+  }
+  if (input.tracked) return overlayRefusal("tracked-target", targetPath);
+  if (!input.ignored) return overlayRefusal("unignored-target", targetPath);
+
+  const { section, field } = overlayKeyParts();
+  let existing: { readonly [key: string]: ConfigValue } | undefined;
+  if (targetStat !== undefined) {
+    let text: string;
+    try {
+      text = input.fs.readText(targetPath);
+    } catch {
+      return overlayRefusal("malformed-existing", targetPath);
+    }
+    const parsed = parseConfigYaml(text, "repository-local", targetPath);
+    if (!parsed.ok) return overlayRefusal("malformed-existing", targetPath);
+    existing = { ...parsed.facts.values };
+    const branch = existing[section];
+    if (branch !== undefined && !isConfigMapping(branch)) {
+      return overlayRefusal("malformed-existing", targetPath);
+    }
+    if (isConfigMapping(branch) && Object.hasOwn(branch, field)) {
+      if (branch[field] === input.cap) {
+        const overlay: LaneWorktreeConfigOverlayFact = { state: "unchanged", path: targetPath };
+        return { ok: true, overlay };
+      }
+      return overlayRefusal("conflicting-cap", targetPath);
+    }
+  }
+  const nextRoot: Record<string, ConfigValue> = existing === undefined ? {} : { ...existing };
+  const existingBranch = nextRoot[section];
+  const nextBranch: Record<string, ConfigValue> = isConfigMapping(existingBranch)
+    ? { ...existingBranch }
+    : {};
+  nextBranch[field] = input.cap;
+  nextRoot[section] = nextBranch;
+
+  let content: string;
+  try {
+    content = stringify(nextRoot);
+    if (!content.endsWith("\n")) content = `${content}\n`;
+  } catch {
+    return overlayRefusal("write-failed", targetPath);
+  }
+  try {
+    if (directoryStat === undefined) input.fs.makeDirectory(directory);
+    const tempPath = input.fs.tempPath?.(directory) ?? defaultOverlayTempPath(directory);
+    try {
+      input.fs.writeExclusive(tempPath, content, overlayFileMode);
+      input.fs.chmod(tempPath, overlayFileMode);
+      input.fs.rename(tempPath, targetPath);
+    } catch {
+      try {
+        input.fs.unlink(tempPath);
+      } catch {
+        // Best-effort cleanup; the refusal still names only reason and path.
+      }
+      return overlayRefusal("write-failed", targetPath);
+    }
+  } catch {
+    return overlayRefusal("write-failed", targetPath);
+  }
+  const overlay: LaneWorktreeConfigOverlayFact = { state: "present", path: targetPath };
+  return { ok: true, overlay };
 };

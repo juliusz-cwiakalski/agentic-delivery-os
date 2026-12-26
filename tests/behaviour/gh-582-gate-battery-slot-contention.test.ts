@@ -34,6 +34,8 @@ import {
 
 const ROOT = process.cwd();
 const MODULE_PATH = join(ROOT, "packages/adapters/src/file/gate-battery-slots.ts");
+const CONFIG_SOURCE_PATH = join(ROOT, "packages/adapters/src/file/config-source.ts");
+const CONFIG_INDEX_PATH = join(ROOT, "packages/core/src/config/index.ts");
 
 const gh658CallerProcess = { pid: 7001, startIdentity: "start-caller-7001" } as const;
 const gh658ChildProcess = { pid: 7101, startIdentity: "start-child-7101" } as const;
@@ -286,6 +288,98 @@ describe("GH-582 RFIND-14 cross-process slot contention", () => {
   }, 30_000);
 });
 
+const overlayContentionWorkerSource = (): string =>
+  [
+    `import { acquireFileConfig, nodeFileSystemFacts, runtimePlatform } from ${JSON.stringify(CONFIG_SOURCE_PATH)};`,
+    `import { resolveConfig } from ${JSON.stringify(CONFIG_INDEX_PATH)};`,
+    `import { createGateBatterySlotStore } from ${JSON.stringify(MODULE_PATH)};`,
+    'import { closeSync, openSync, readFileSync, readdirSync, rmSync } from "node:fs";',
+    'import { join } from "node:path";',
+    "const [worktreePath, configurationDirectoryName, hostRoot, ref, activeDir, startAtText, holdMsText] =",
+    "  process.argv.slice(2);",
+    "const startAt = Number(startAtText);",
+    "const holdMs = Number(holdMsText);",
+    "const acquiredConfig = acquireFileConfig({",
+    "  platform: runtimePlatform(),",
+    '  homeDirectory: "/nonexistent-gh660-home",',
+    "  environment: {},",
+    "  gitRoot: worktreePath,",
+    "  enableSystemConfig: false,",
+    "  enableUserConfig: false,",
+    "  enableProjectLocalConfig: true,",
+    "  configurationDirectoryName,",
+    "  fs: nodeFileSystemFacts(),",
+    "});",
+    'if (!acquiredConfig.ok) throw new Error("config acquisition failed");',
+    "const resolved = resolveConfig({ sources: acquiredConfig.sources });",
+    'if (!resolved.ok) throw new Error("config resolution failed");',
+    "const verify = resolved.value.values.verify;",
+    "const resolvedCap = verify && typeof verify === 'object' && !Array.isArray(verify)",
+    "  ? verify['max-concurrent-gate-batteries']",
+    "  : undefined;",
+    "const limit = typeof resolvedCap === 'number' ? resolvedCap : -1;",
+    "const isAlive = (pid) => {",
+    "  if (pid === process.pid) return true;",
+    "  try {",
+    "    process.kill(pid, 0);",
+    "    return true;",
+    "  } catch (error) {",
+    '    return Boolean(error && typeof error === "object" && error.code === "EPERM");',
+    "  }",
+    "};",
+    "const store = createGateBatterySlotStore({ hostRoot, pid: process.pid, isAlive });",
+    "const delay = startAt - Date.now();",
+    "if (delay > 0) Bun.sleepSync(delay);",
+    "let lease;",
+    "for (let attempt = 0; attempt < 15000 && lease === undefined; attempt += 1) {",
+    "  const result = store.acquire({ changeRef: ref, limit });",
+    "  if (result.ok) lease = result;",
+    '  else if (result.reason === "full") Bun.sleepSync(2);',
+    "  else throw new Error(result.detail);",
+    "}",
+    'if (lease === undefined) throw new Error("timed out acquiring a slot");',
+    "const acquiredAt = Date.now();",
+    "const marker = join(activeDir, lease.slot);",
+    "let markerFd;",
+    "const conflicts = [];",
+    "try {",
+    "  markerFd = openSync(marker, 'wx', 0o600);",
+    "} catch (error) {",
+    "  if (error && typeof error === 'object' && error.code === 'EEXIST') {",
+    '    conflicts.push("duplicate:" + lease.slot);',
+    "  } else {",
+    "    throw error;",
+    "  }",
+    "}",
+    "try {",
+    "  const holder = JSON.parse(readFileSync(lease.path, 'utf8'));",
+    "  if (holder.changeRef !== ref || holder.pid !== process.pid) {",
+    '    conflicts.push("holder:" + lease.slot);',
+    "  }",
+    "  const visible = readdirSync(join(hostRoot, 'gate-battery-slots')).filter((name) =>",
+    "    /^slot-\\d+$/.test(name),",
+    "  );",
+    '  if (visible.length > limit) conflicts.push("limit:" + String(visible.length));',
+    "  Bun.sleepSync(holdMs);",
+    "} finally {",
+    "  if (markerFd !== undefined) {",
+    "    closeSync(markerFd);",
+    "    rmSync(marker, { force: true });",
+    "  }",
+    "}",
+    "const releasedAt = Date.now();",
+    "store.release(lease);",
+    "console.log(",
+    "  JSON.stringify({",
+    "    pid: process.pid,",
+    "    resolvedCap,",
+    "    conflicts,",
+    "    intervals: [{ acquiredAt, releasedAt, path: lease.path }],",
+    "    slotDirectory: join(hostRoot, 'gate-battery-slots'),",
+    "  }),",
+    ");",
+  ].join("\n");
+
 describe("GH-582 RFIND-15 holder publication and unparseable grace", () => {
   test("a fresh unparseable holder is preserved, an aged one is reaped, and a written holder stays visible", () => {
     const hostRoot = tempHostRoot();
@@ -338,6 +432,101 @@ describe("GH-582 RFIND-15 holder publication and unparseable grace", () => {
       rmSync(hostRoot, { recursive: true, force: true });
     }
   }, 30_000);
+});
+
+describe("GH-660 TC-13 two worktree overlays resolve cap one and contend on the shared host slot root", () => {
+  test("two real worker processes read cap one from their worktree overlays and never overlap at cap one", async () => {
+    const root = tempHostRoot();
+    try {
+      const hostRoot = join(root, "host");
+      const configurationDirectoryName = ".delivery-os";
+      const worktreeA = join(root, "worktrees", "a");
+      const worktreeB = join(root, "worktrees", "b");
+      const activeDir = join(root, "active");
+      mkdirSync(join(hostRoot, "gate-battery-slots"), { recursive: true });
+      mkdirSync(activeDir, { recursive: true });
+      for (const worktree of [worktreeA, worktreeB]) {
+        const configDir = join(worktree, configurationDirectoryName);
+        mkdirSync(configDir, { recursive: true });
+        writeFileSync(
+          join(configDir, "config.local.yaml"),
+          "verify:\n  max-concurrent-gate-batteries: 1\n",
+        );
+      }
+      const workerPath = join(root, "overlay-contention-worker.ts");
+      writeFileSync(workerPath, overlayContentionWorkerSource(), "utf8");
+      const startAt = Date.now() + 500;
+      const spawnWorker = (worktree: string, ref: string) =>
+        Bun.spawn(
+          [
+            process.execPath,
+            workerPath,
+            worktree,
+            configurationDirectoryName,
+            hostRoot,
+            ref,
+            activeDir,
+            String(startAt),
+            "250",
+          ],
+          { cwd: ROOT, stdout: "pipe", stderr: "pipe" },
+        );
+      const children = [spawnWorker(worktreeA, "GH-660-A"), spawnWorker(worktreeB, "GH-660-B")];
+      const outcomes = await Promise.all(
+        children.map(async (child) => ({
+          exitCode: await child.exited,
+          stdout: await new Response(child.stdout).text(),
+          stderr: await new Response(child.stderr).text(),
+        })),
+      );
+      const reports = outcomes.map((outcome) => {
+        if (outcome.exitCode !== 0) {
+          throw new Error(
+            `overlay contention worker exited ${String(outcome.exitCode)}: ${outcome.stderr}`,
+          );
+        }
+        return lastJsonLine(outcome.stdout, outcome.stderr);
+      });
+      const slotDirectory = join(hostRoot, "gate-battery-slots");
+      for (const report of reports) {
+        expect(report.resolvedCap).toBe(1);
+        expect(report.conflicts).toEqual([]);
+        expect(report.slotDirectory).toBe(slotDirectory);
+        const intervals = Array.isArray(report.intervals) ? report.intervals : [];
+        expect(intervals).toHaveLength(1);
+      }
+      const firstReport = reports[0];
+      const secondReport = reports[1];
+      const firstIntervals =
+        firstReport !== undefined && Array.isArray(firstReport.intervals)
+          ? firstReport.intervals
+          : [];
+      const secondIntervals =
+        secondReport !== undefined && Array.isArray(secondReport.intervals)
+          ? secondReport.intervals
+          : [];
+      const firstInterval = firstIntervals[0];
+      const secondInterval = secondIntervals[0];
+      if (
+        typeof firstInterval !== "object" ||
+        firstInterval === null ||
+        typeof secondInterval !== "object" ||
+        secondInterval === null
+      ) {
+        throw new Error("worker report intervals are malformed");
+      }
+      const firstStart = Number((firstInterval as Record<string, unknown>).acquiredAt);
+      const firstEnd = Number((firstInterval as Record<string, unknown>).releasedAt);
+      const secondStart = Number((secondInterval as Record<string, unknown>).acquiredAt);
+      const secondEnd = Number((secondInterval as Record<string, unknown>).releasedAt);
+      expect(Number.isFinite(firstStart)).toBe(true);
+      expect(Number.isFinite(secondStart)).toBe(true);
+      expect(firstEnd <= secondStart || secondEnd <= firstStart).toBe(true);
+      expect(readdirSync(activeDir)).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
 });
 
 describe("GH-658 TC-03 process-tree, reused-PID, unknown-liveness ownership", () => {

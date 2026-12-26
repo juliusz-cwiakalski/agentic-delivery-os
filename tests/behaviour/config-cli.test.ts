@@ -4,7 +4,13 @@
  */
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { createLegacyCompat } from "@delivery-os/adapters/legacy";
+import {
+  nodeFileSystemFacts,
+  runtimePlatform,
+} from "../../packages/adapters/src/file/config-source";
 import type { ConfigCatalog } from "@delivery-os/core";
 import type { BrandingInputError, ResolverInput } from "@delivery-os/core/branding";
 import type { BrandIdentity, Result } from "@delivery-os/core/contracts";
@@ -689,4 +695,100 @@ describe("GH-365 TC-IDENTITY-003 the pre-freeze environment is inert and ADOS_WO
     expect(built.brand.binaryName).toBe("acme");
     expect(built.brand.configDirectoryName).toBe(".acme");
   }, 30_000);
+});
+
+describe("GH-660 TC-08 config CLI resolves the overlay from the admitted worktree only", () => {
+  const runConfigCliInDirectory = async (directory: string) => {
+    const base = nodeFileSystemFacts();
+    const reads: string[] = [];
+    const built = createConfigProgram({
+      workingName: "delivery-os",
+      environment: {},
+      cwd: directory,
+      homeDirectory: "/nonexistent-gh660-home",
+      platform: runtimePlatform(),
+      fs: {
+        exists: (path) => base.exists(path),
+        readText: (path) => {
+          reads.push(path);
+          return base.readText(path);
+        },
+      },
+    });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return undefined;
+    const stdout = bufferSink();
+    const stderr = bufferSink();
+    const exitCode = await runCli(
+      [
+        "config",
+        "get",
+        "verify.max-concurrent-gate-batteries",
+        "--show-origin",
+        "--json",
+        "--enable-project-local-config",
+      ],
+      { stdout, stderr },
+      {
+        brand: built.brand,
+        clock: { now: () => 0 },
+        newRunId: () => "run-gh660-config-cli",
+        secrets: built.secrets,
+        program: built.program,
+      },
+    );
+    const envelope = JSON.parse(stdout.value) as {
+      data?: { value?: unknown; origin?: unknown };
+    };
+    return {
+      exitCode,
+      value: envelope.data?.value,
+      origin: envelope.data?.origin,
+      stdout: stdout.value,
+      stderr: stderr.value,
+      reads,
+    };
+  };
+
+  test("the admitted worktree resolves cap one from its own repository-local layer and reads no invoking checkout path", async () => {
+    mkdirSync(join(ROOT, "tmp", "tmpdir"), { recursive: true });
+    const root = mkdtempSync(join(ROOT, "tmp", "tmpdir", "gh660-config-cli-"));
+    try {
+      const worktree = join(root, "worktree");
+      const checkout = join(root, "checkout");
+      const configDirectoryName = ".delivery-os";
+      const worktreeConfigDir = join(worktree, configDirectoryName);
+      const checkoutConfigDir = join(checkout, configDirectoryName);
+      mkdirSync(worktreeConfigDir, { recursive: true });
+      mkdirSync(checkoutConfigDir, { recursive: true });
+      expect(spawnSync("git", ["init", "-q"], { cwd: worktree }).status).toBe(0);
+      expect(spawnSync("git", ["init", "-q"], { cwd: checkout }).status).toBe(0);
+      const worktreeLocal = join(worktreeConfigDir, "config.local.yaml");
+      const checkoutLocal = join(checkoutConfigDir, "config.local.yaml");
+      writeFileSync(worktreeLocal, "verify:\n  max-concurrent-gate-batteries: 1\n");
+      writeFileSync(checkoutLocal, "verify:\n  max-concurrent-gate-batteries: 5\n");
+
+      const inWorktree = await runConfigCliInDirectory(worktree);
+      expect(inWorktree?.exitCode).toBe(0);
+      expect(inWorktree?.value).toBe(1);
+      expect(String(inWorktree?.origin)).toContain("layer=repository-local");
+      expect(String(inWorktree?.origin)).toContain(worktreeLocal);
+      expect(inWorktree?.reads).toContain(worktreeLocal);
+      expect(
+        (inWorktree?.reads ?? []).some(
+          (path) => path === checkoutLocal || path.startsWith(`${checkout}/`),
+        ),
+      ).toBe(false);
+      expect(`${inWorktree?.stdout ?? ""}\n${inWorktree?.stderr ?? ""}`).not.toContain(checkout);
+
+      const inCheckout = await runConfigCliInDirectory(checkout);
+      expect(inCheckout?.exitCode).toBe(0);
+      expect(inCheckout?.value).toBe(5);
+      expect(String(inCheckout?.origin)).toContain(checkoutLocal);
+      expect(inCheckout?.reads).toContain(checkoutLocal);
+      expect(inCheckout?.reads).not.toContain(worktreeLocal);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

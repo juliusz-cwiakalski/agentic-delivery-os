@@ -1,0 +1,70 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-660
+branch: feat/GH-660/provision-gate-battery-cap-into-lane-worktrees
+seat: reviewer-second-seat
+provider: deepseek
+model: deepseek/deepseek-flash
+status: FAIL
+summary: >
+  Security second review seat for round 1 on a different model class
+  (deepseek/deepseek-flash vs first seat zai-coding-plan/glm-5.4). Reproduced
+  the change and all declared suites pass (config-sources, secret-read-boundary,
+  ignore-rules, dispatch-production-worktree, config-cli, slot-contention,
+  changeset-additivity, content-inventory, acceptance carrier). Two material
+  findings stand: an unauthorized global pruning of repository-local config in
+  production acquisition changes in-checkout semantics, and admission adds two
+  synchronous git child processes contrary to the no-subprocess NFR. One useful
+  coverage finding records a non-root unowned-target test no-op. No verdict
+  recorded by this seat.
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 1
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: RFIND-10
+    severity: high
+    confidence: high
+    category: contract
+    location: packages/cli/src/production.ts:4549
+    message: >
+      production acquireProjectConfiguration silently prunes all non-catalog keys
+      from the repository-local layer for every production config acquisition,
+      changing in-checkout semantics and contradicting AC-06/feature-config-layer.md:83,87.
+    suggestion: >
+      Remove the global pruning and the added spec sentence, or obtain explicit
+      contract/owner authorization for tolerant repository-local acquisition.
+  - id: RFIND-11
+    severity: high
+    confidence: high
+    category: security
+    location: packages/cli/src/production.ts:4701
+    message: >
+      lane admission spawns two new synchronous git child processes via
+      processGitRunner (ls-files and check-ignore), violating the ticket
+      no-subprocess NFR and API-3/AC-07 no-overlay-child-process rule and
+      bypassing the injected git seam.
+    suggestion: >
+      Source tracked/ignored facts from existing local reads or the injected git
+      seam with no new subprocess, or obtain explicit owner NFR revision.
+  - id: RFIND-12
+    severity: medium
+    confidence: high
+    category: coverage
+    location: tests/acceptance/gh-660-lane-worktree-gate-battery-cap.acceptance.test.ts:1060
+    message: >
+      Unowned-target acceptance and production tests early-return passing on
+      non-root runners (reproduced uid 1000), leaving production ownership wiring
+      unexercised end-to-end; adapter TC-05 covers the refusal with injected facts.
+    suggestion: >
+      Inject ownership facts into production or add a non-privileged production
+      refusal test so TC-01/PROOF-17's unowned claim is non-vacuous.
+reviewed_at: 2026-12-26T05:40:00Z
+next_step: >
+  FAIL: RFIND-10 contract material and RFIND-11 security material return the
+  change to remediation (PM routes contract revision and coder fix respectively).
