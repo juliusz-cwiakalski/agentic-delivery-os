@@ -1,0 +1,139 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-686
+branch: fix/GH-686/concurrent-fresh-dispatch-admission
+status: FAIL
+summary: "The change delivers the provisioning-lane admission arm cleanly: a live lane with no durable record yet, or a newly claimed lease re-provisioning an absent recorded worktree, resolves provisioning pending and a sibling fresh dispatch waits through the existing 1000 ms claim-fence step bounded by queue.lease-ttl, while a genuinely unreadable existing lane still fails closed; all seven selected proofs pass on candidate 1ed354814 with recorded evidence, the whole-change removal is killed, and the 13 declared current-truth pages discriminate (157 violations on merge-base text). One material regression is reproduced on the production composition: a failed dispatch.lane or dispatch.lane-worktree ledger read is now treated as no durable record, so a torn ledger stalls every fresh dispatch 90 s and then reports a lane conflict (or admits at once when a lane-worktree record exists), where the merge base refused at once with scope:unreadable; this contradicts AC-05's unchanged-determinism rule and RSK-02's stated mitigation while PROOF-06 still passes. The round fails on that root cause (RFIND-09); eight non-material findings cover a conditional TDR pin, a proof join narrower than its predicate, three design follow-ups and three tooling defects outside the diff."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 2
+  low: 6
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+candidate:
+  reviewed_commit: "1ed354814b0f7dbfbef8a8f547f07bc23261b446"
+  merge_base: "37a63f50347d622c196b059f729e19f67e54a437"
+  base_branch_tip: d11654a
+  contract_revision: 8
+  shape: phased
+  flags: "contract, thin-coverage, irreversible"
+findings:
+  - id: F-1
+    rfind: RFIND-09
+    materiality: material
+    severity: high
+    confidence: high
+    category: correctness
+    location: "packages/cli/src/production.ts:12667"
+    message: "A failed dispatch.lane or dispatch.lane-worktree ledger read is treated as no durable record: durableLaneFactOf maps a failed read to an absent lane fact, readLiveDeclaredScope (packages/cli/src/edge.ts:1237) resolves an absent fact provisioning pending, and the fresh-dispatch arm (production.ts:12776) returns the typed state failure only for a resuming lane. Reproduced with a live sibling lease and a torn ledger: 90 claim-fence waits (90 000 ms) then queue.lease-conflict scope:unresolved cause:retry-exhausted, or admission at once when the sibling has a lane-worktree record; the merge base refused at once with scope:unreadable. Breaks AC-05's unchanged-determinism rule and RSK-02's mitigation while PROOF-06 passes."
+    suggestion: "Answer unreadable (fail closed at once, as on the merge base) or the typed state failure when a ledger read fails instead of an absent fact, and add fresh-dispatch cases for a torn dispatch.lanes: and a torn dispatch.lane-worktrees: ledger asserting zero claim-fence waits."
+    suppressed: false
+  - id: F-2
+    rfind: RFIND-10
+    materiality: useful
+    severity: medium
+    confidence: high
+    category: coverage
+    location: "tests/checks/doc-conformance.test.ts:13043"
+    message: "The GH-686 pins on TDR-0078 and TDR-0080 are conditional on the page already mentioning GH-686 (doc-conformance.test.ts:13043, :10549-10551, :10673; lane-admission-spec-current-truth.test.ts:420), so removing the amendments passes PROOF-07: with both records reverted to merge base the two suites still pass 311 of 311 (control 311 of 311)."
+    suggestion: "Drop the three skips and the legacy B-5 fallback now that both records carry the amendment; the candidate passes unconditionally."
+    suppressed: false
+  - id: F-3
+    rfind: RFIND-11
+    materiality: useful
+    severity: medium
+    confidence: high
+    category: spec-compliance
+    location: doc/changes/2026-12/2026-12-26--GH-686--concurrent-fresh-dispatch-admission/chg-GH-686-contract.yaml
+    message: "PROOF-07's predicate requires both suites to exit 0 but the proof joins only TC-06, so the recorded run executed doc-conformance alone (294 pass); TC-07's lane-admission suite is joined to no proof and no cited command. It passes on the candidate (17 pass)."
+    suggestion: "Join TC-07 into PROOF-07 or cite a command that runs both suites."
+    suppressed: false
+  - id: F-4
+    rfind: RFIND-12
+    materiality: useful
+    severity: low
+    confidence: high
+    category: design
+    location: "packages/cli/src/edge.ts:1240"
+    message: "The re-provisioning arm keys only on the recorded worktree path being absent: a postdating lease whose recorded path exists but whose doc/changes is not yet checked out resolves unreadable and refuses a sibling at once. Reproduced by direct call; reachable during same-path re-provisioning for about 10 ms idle on this repository."
+    suggestion: "Follow-up: treat rootAbsent on a postdating lease's recorded path as provisioning pending."
+    suppressed: false
+  - id: F-5
+    rfind: RFIND-13
+    materiality: useful
+    severity: low
+    confidence: medium
+    category: design
+    location: "packages/core/src/app/dispatch.ts:1437"
+    message: "For a first-time lane the dispatch.lane-worktree record is appended only after provisionWorktree returns (dependency install and gate build included), so a sibling fresh dispatch waits out the whole provisioning although a disjoint scope is readable right after checkout."
+    suggestion: "Follow-up: append the lane-worktree record right after worktree creation; this also shortens the RFIND-06 residual."
+    suppressed: false
+  - id: F-6
+    rfind: RFIND-14
+    materiality: useful
+    severity: low
+    confidence: medium
+    category: design
+    location: "packages/cli/src/production.ts:12680"
+    message: "For a ref whose newest dispatch.lane record is pathless while a dispatch.lane-worktree record exists, live-scope resolution (DEC-01) reads the invoking checkout but provisioning (production.ts:12037-12048) reuses the lane-worktree path, so a sibling's scope is read from a different root than the lane runs in until session acquisition. Identical to the merge base for pathless records."
+    suggestion: "Follow-up: align the scope-read root with the provisioning root, or record the divergence as an accepted decision."
+    suppressed: false
+  - id: F-7
+    rfind: RFIND-15
+    materiality: useful
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/cli/src/production.ts:6237"
+    message: "jaiship plan diff GH-686 always refuses because the composition injects no diff reader (edge.ts:4838-4839 answers unreadable; commands/plan.ts:136-143); scope was audited with a read-only git diff instead (no deviation). Outside this change's diff; a tooling ticket must be filed."
+    suggestion: "Inject a repository diff reader into the plan runtime."
+    suppressed: false
+  - id: F-8
+    rfind: RFIND-16
+    materiality: useful
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/adapters/src/host/obligation-runner.ts:178"
+    message: "The obligation family leaves the merge-required test-method proofs with no tool-recorded discrimination evidence here: the base leg records ERROR unresolved-import for all seven selected obligations (the materialized merge base gets no dependencies) and the removal check refuses every proof that cites no command; only the command-citing PROOF-06 was mutable and its removal was killed. Outside this change's diff; nearest open ticket #684 describes a different symptom."
+    suggestion: "File or widen a tooling ticket so the base leg provides dependencies and test-method proofs can be mutated."
+    suppressed: false
+  - id: F-9
+    rfind: RFIND-17
+    materiality: useful
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/core/src/messages/validate.ts:203"
+    message: "Commit-message composer limits: a review round of ten or more findings cannot land in one add-batch call (the Findings trailer exceeds trailerLineMax 100; this round's first submission was refused with consequence unknown although nothing landed), and step-commit subjects truncate to one or two words when the step title's second word is a long path. The commit-range gate passes. Outside this change's diff; tooling tickets must be filed."
+    suggestion: "Wrap or split the Findings trailer and answer not_landed; derive the step-commit subject before the path token."
+    suppressed: false
+remediation:
+  - "[high] packages/cli/src/production.ts:12667 — a failed lane or lane-worktree ledger read is resolved as no durable record (provisioning pending); fix: fail closed at once (unreadable, or the typed state failure) when a ledger read fails, and add the two torn-ledger fresh-dispatch cases (RFIND-09, coder via jaiship workflow reopen GH-686 delivery --reason RFIND-09)"
+evidence:
+  candidate_leg: "jaiship obligation run GH-686 --leg candidate: 7 of 7 PASS on 1ed354814 (PROOF-01/04/05 82/82, PROOF-02 47/47, PROOF-03 6/6, PROOF-06 135/135, PROOF-07 294/294 doc-conformance only); PROOF-08 not selected"
+  removal_check: "jaiship obligation mutate GH-686 --id PROOF-06 --removal --role reviewer: killed by an assertion in the GH-686 production-composition suite, evidence 2fa75a4f; refused for PROOF-01..05 and PROOF-07 (method test cites no command)"
+  base_leg: "ERROR unresolved-import for PROOF-01..07 (not red); acceptance scope refuses; expectedOnBase unverified by the tool"
+  extra_suites: "lane-admission-spec-current-truth 17/17, changeset-additivity 12/12, pnpm typecheck exit 0, biome lint and format on changed TypeScript exit 0 (5 pre-existing warnings), pnpm check:boundaries exit 0"
+  proof07_discrimination: "suite checker on merge-base page text: 157 violations on the 13 declared pages, 0 on the TDR pages and 0 on the candidate"
+  tdr_only_removal: "both PROOF-07 suites 311 pass with TDR-0078 and TDR-0080 reverted to merge base (control 311 pass)"
+  scope_audit: "git diff --name-only 37a63f5...HEAD: 24 changed files outside the change folder, all within PH-01..PH-04 declared paths; plan diff refused"
+  plan_steps: "11 of 11 declared steps carry step.done; PH-01..PH-04 pm-notes entries present"
+  watchlist: "no CI workflow or test configuration touched; ownerGateRequired false"
+  merge_preview: "git merge-tree against main-tools tip d11654a: no conflict markers (main-tools is one commit ahead, GH-587)"
+  logs: ".local/review-r1/ in the change folder"
+observed_not_recorded:
+  - "review finding list and review round-start answer nextCommand with a hardcoded --verdict pass, and review verdict does not refuse a pass while a material finding of the round stands (packages/cli/src/commands/review.ts:862, :1134, :1222)"
+  - "jaiship verify change GH-686 answers verify.ledger.incomplete with all 11 phases missing before the quality-gates phase has run"
+reviewed_at: "2026-12-26T18:55:11Z"
+next_step: RETURN_TO_DELIVERY
