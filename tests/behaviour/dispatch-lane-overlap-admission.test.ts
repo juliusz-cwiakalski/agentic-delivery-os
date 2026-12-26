@@ -24,7 +24,10 @@ import {
   createProductionComposer,
   type ProductionCompositionFacts,
 } from "../../packages/cli/src/production";
-import { appendDispatchLane } from "../../packages/core/src/app/dispatch-ledger";
+import {
+  appendDispatchLane,
+  appendDispatchLaneWorktree,
+} from "../../packages/core/src/app/dispatch-ledger";
 import {
   claimDispatchLease,
   claimQueueLease,
@@ -40,6 +43,7 @@ import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
 import {
   type BrandIdentity,
   DISPATCH_LANE_PAYLOAD_SCHEMA,
+  DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA,
   type DispatchLaneRecord,
   type DispatchTranscriptRead,
   type DispatchTranscriptResult,
@@ -75,6 +79,7 @@ const REPO = "github.com/acme/widgets";
 /** One live lane's declared scope as the composition resolved it before the fence. */
 type LiveDeclaredScope =
   | { readonly ref: string; readonly status: "resolved"; readonly scope: PlanScope }
+  | { readonly ref: string; readonly status: "provisioning" }
   | { readonly ref: string; readonly status: "unreadable" };
 
 /** The additive declared-scope input the lane claim accepts. */
@@ -545,7 +550,7 @@ describe("AC-03 the pre-fence live-scope reader fails closed on an absent source
     }
   }, 30_000);
 
-  test("a live lane with no lane record yet is unreadable and refuses the claim", () => {
+  test("a live lane with no lane record yet resolves provisioning and a fixed snapshot refuses unresolved", () => {
     const fixture = makeAuditStore("gh472-overlap-no-worktree");
     seed(fixture.store, "GH-212");
     seed(fixture.store, "GH-213");
@@ -557,7 +562,7 @@ describe("AC-03 the pre-fence live-scope reader fails closed on an absent source
       checkoutRoot: process.cwd(),
       fs: nodePmNotesFileSystemFacts(),
     });
-    expect(liveScope.status).toBe("unreadable");
+    expect(liveScope.status).toBe("provisioning");
 
     const refused = claim(fixture.store, "GH-213", {
       cap: 2,
@@ -568,7 +573,10 @@ describe("AC-03 the pre-fence live-scope reader fails closed on an absent source
       },
     });
     expect(refused.ok).toBe(false);
-    if (!refused.ok) expect(refused.code).toBe("queue.lease-conflict");
+    if (!refused.ok) {
+      expect(refused.code).toBe("queue.lease-conflict");
+      expect(refused.detail).toContain("scope:unresolved; ref:GH-212; cause:snapshot-fixed");
+    }
   }, 30_000);
 
   test("a readable worktree with no contract or plan is prep-empty and does not block", () => {
@@ -2771,3 +2779,1015 @@ const gh585ConcurrentResumeFixture = (label: string) => {
     dispose: () => removeRoot(home),
   };
 };
+
+/* ------------------------------------------------------------------------- */
+/* GH-686 — provisioning-window admission, live-scope precedence and the      */
+/* bounded-wait / genuinely-unreadable refusal table.                         */
+/* ------------------------------------------------------------------------- */
+
+const GH686_PARITY_REPOSITORY = "github.com/owner/repo";
+
+const gh686SeedRecordedLane = (
+  store: StateStorePort,
+  input: {
+    readonly ref: string;
+    readonly sessionId: string;
+    readonly state?: "active" | "terminal";
+    readonly worktreePath?: string;
+    readonly recordedAt: string;
+  },
+): void => {
+  const state = input.state ?? "terminal";
+  const record: DispatchLaneRecord = {
+    schema: DISPATCH_LANE_PAYLOAD_SCHEMA,
+    ref: input.ref,
+    repository: GH686_PARITY_REPOSITORY,
+    attemptId: `attempt-gh686-${input.ref}`,
+    sessionId: input.sessionId,
+    harnessKind: "opencode",
+    owner: { processId: 4242, startedAt: NOW_ISO },
+    iterationOrdinal: 1,
+    restartsConsumed: 0,
+    state,
+    ...(state === "terminal" ? { lastToken: "pr-open", lastOutcome: "completed" } : {}),
+    ...(input.worktreePath === undefined ? {} : { worktreePath: input.worktreePath }),
+    recordedAt: input.recordedAt,
+  };
+  const appended = appendDispatchLane(store, `gh686-seed-lane-${input.ref}`, record);
+  expect(appended.ok).toBe(true);
+};
+
+const gh686SeedLaneWorktree = (
+  store: StateStorePort,
+  input: { readonly ref: string; readonly worktreePath: string; readonly recordedAt: string },
+): void => {
+  const appended = appendDispatchLaneWorktree(store, `gh686-seed-worktree-${input.ref}`, {
+    schema: DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA,
+    ref: input.ref,
+    repository: GH686_PARITY_REPOSITORY,
+    attemptId: `attempt-gh686-${input.ref}`,
+    owner: { processId: 4242, startedAt: NOW_ISO },
+    harnessKind: "opencode",
+    worktreePath: input.worktreePath,
+    recordedAt: input.recordedAt,
+  });
+  expect(appended.ok).toBe(true);
+};
+
+const gh686SeedParityLiveLease = (
+  harness: ReturnType<typeof createParityHarness>,
+  ref: string,
+): void => {
+  const nowMs = harness.clock.nowMs();
+  const claimed = claimQueueLease(harness.store, {
+    ref,
+    holder: "dispatch",
+    runner: "dispatch",
+    weightClass: "standard",
+    nowIso: new Date(nowMs).toISOString(),
+    nowMs,
+    fenceToken: `gh686-seed-live-lease-${ref}`,
+    noRenewal: true,
+    lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+  });
+  expect(claimed.ok).toBe(true);
+};
+
+const gh686ClockAndWaits = (startMs: number) => {
+  const clock = makeClock(startMs);
+  const waits: { readonly reason: string; readonly ms: number }[] = [];
+  return {
+    clock,
+    waits,
+    delay: async (ms: number, reason: string): Promise<void> => {
+      waits.push({ reason, ms });
+      clock.advance(ms);
+    },
+  };
+};
+
+describe("GH-686 provisioning-window admission and re-provisioning absence (PROOF-01)", () => {
+  test("a live lease with no durable lane record yet waits through claim-fence and admits once a readable disjoint scope appears", async () => {
+    const fixture = makeAuditStore("gh686-provisioning-wait-admit");
+    try {
+      seed(fixture.store, "GH-220");
+      seed(fixture.store, "GH-221");
+      expect(claim(fixture.store, "GH-220", { cap: 1 }).ok).toBe(true);
+      const pending = readLiveDeclaredScope({
+        ref: "GH-220",
+        lane: undefined,
+        checkoutRoot: process.cwd(),
+        fs: nodePmNotesFileSystemFacts(),
+      });
+      expect(pending.status).toBe("provisioning");
+      const { clock, waits, delay } = gh686ClockAndWaits(NOW_MS + 1_000);
+      const resolverCalls: (readonly string[])[] = [];
+      let round = 0;
+      const outcome = await claimDispatchLease(fixture.store, {
+        ref: "GH-221",
+        nowIso: clock.nowIso,
+        nowMs: clock.nowMs,
+        fenceToken: "gh686-wait-no-record",
+        lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+        declaredScope: { requestedScope: { files: ["src/b.ts"] }, live: [pending] },
+        resolveDeclaredScopes: (refs) => {
+          resolverCalls.push([...refs]);
+          round += 1;
+          return round === 1
+            ? [{ ref: "GH-220", status: "provisioning" as const }]
+            : [{ ref: "GH-220", status: "resolved" as const, scope: { files: ["src/a.ts"] } }];
+        },
+        delay,
+      } as Parameters<typeof claimDispatchLease>[1]);
+      expect(outcome.ok).toBe(true);
+      expect(waits).toEqual([
+        { reason: "claim-fence", ms: 1_000 },
+        { reason: "claim-fence", ms: 1_000 },
+      ]);
+      expect(resolverCalls).toEqual([["GH-220"], ["GH-220"]]);
+      expect(gh585LeasesFor(fixture.store, "GH-221")).toHaveLength(1);
+    } finally {
+      removeRoot(fixture.root);
+    }
+  }, 30_000);
+
+  test("a live lease with no durable lane record yet whose resolved scope overlaps refuses naming the overlap and shared paths with no lease appended", async () => {
+    const fixture = makeAuditStore("gh686-provisioning-overlap");
+    try {
+      seed(fixture.store, "GH-222");
+      seed(fixture.store, "GH-223");
+      expect(claim(fixture.store, "GH-222", { cap: 2 }).ok).toBe(true);
+      const pending = readLiveDeclaredScope({
+        ref: "GH-222",
+        lane: undefined,
+        checkoutRoot: process.cwd(),
+        fs: nodePmNotesFileSystemFacts(),
+      });
+      expect(pending.status).toBe("provisioning");
+      const { clock, waits, delay } = gh686ClockAndWaits(NOW_MS + 1_000);
+      const outcome = await claimDispatchLease(fixture.store, {
+        ref: "GH-223",
+        nowIso: clock.nowIso,
+        nowMs: clock.nowMs,
+        fenceToken: "gh686-overlap-no-record",
+        lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+        declaredScope: { requestedScope: { files: ["src/shared.ts"] }, live: [pending] },
+        resolveDeclaredScopes: () => [
+          { ref: "GH-222", status: "resolved", scope: { files: ["src/shared.ts"] } },
+        ],
+        delay,
+      } as Parameters<typeof claimDispatchLease>[1]);
+      expect(outcome.ok).toBe(false);
+      if (!outcome.ok) {
+        expect(outcome.code).toBe("queue.lease-conflict");
+        expect(outcome.summary).toContain("overlap:GH-222");
+        expect(outcome.summary).toContain("shared:src/shared.ts");
+      }
+      expect(waits).toEqual([{ reason: "claim-fence", ms: 1_000 }]);
+      expect(gh585LeasesFor(fixture.store, "GH-223")).toHaveLength(0);
+    } finally {
+      removeRoot(fixture.root);
+    }
+  }, 30_000);
+
+  test("a newly claimed re-provisioning lease whose recorded worktree is absent resolves provisioning and admits through the wait once the worktree is re-created", async () => {
+    const root = makeTempRoot("gh686-reprovisioning-admit");
+    const fixture = makeAuditStore("gh686-reprovisioning-admit");
+    try {
+      const worktree = join(root, "worktrees", "GH-224");
+      const fs = nodePmNotesFileSystemFacts();
+      const pending = readLiveDeclaredScope({
+        ref: "GH-224",
+        lane: { worktreePath: worktree },
+        checkoutRoot: root,
+        fs,
+        acquiredAt: "2026-11-28T10:01:00Z",
+        recordedAt: "2026-11-28T10:00:00Z",
+      });
+      expect(pending.status).toBe("provisioning");
+      gh585WriteLaneArtifacts(worktree, "GH-224", ["src/a.ts"]);
+      const readable = readLiveDeclaredScope({
+        ref: "GH-224",
+        lane: { worktreePath: worktree },
+        checkoutRoot: root,
+        fs,
+      });
+      expect(readable.status).toBe("resolved");
+      if (readable.status === "resolved") expect(readable.scope.files).toContain("src/a.ts");
+
+      seed(fixture.store, "GH-224");
+      seed(fixture.store, "GH-225");
+      expect(claim(fixture.store, "GH-224", { cap: 1 }).ok).toBe(true);
+      const { clock, waits, delay } = gh686ClockAndWaits(NOW_MS + 1_000);
+      const outcome = await claimDispatchLease(fixture.store, {
+        ref: "GH-225",
+        nowIso: clock.nowIso,
+        nowMs: clock.nowMs,
+        fenceToken: "gh686-reprovisioning-admit",
+        lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+        declaredScope: { requestedScope: { files: ["src/b.ts"] }, live: [pending] },
+        resolveDeclaredScopes: () => [readable],
+        delay,
+      } as Parameters<typeof claimDispatchLease>[1]);
+      expect(outcome.ok).toBe(true);
+      expect(waits).toEqual([{ reason: "claim-fence", ms: 1_000 }]);
+      expect(gh585LeasesFor(fixture.store, "GH-225")).toHaveLength(1);
+    } finally {
+      removeRoot(root);
+      removeRoot(fixture.root);
+    }
+  }, 30_000);
+
+  test("a newly claimed re-provisioning lease whose re-created worktree overlaps refuses naming the overlapping ref and shared path with no lease appended", async () => {
+    const root = makeTempRoot("gh686-reprovisioning-overlap");
+    const fixture = makeAuditStore("gh686-reprovisioning-overlap");
+    try {
+      const worktree = join(root, "worktrees", "GH-226");
+      const fs = nodePmNotesFileSystemFacts();
+      const pending = readLiveDeclaredScope({
+        ref: "GH-226",
+        lane: { worktreePath: worktree },
+        checkoutRoot: root,
+        fs,
+        acquiredAt: "2026-11-28T10:01:00Z",
+        recordedAt: "2026-11-28T10:00:00Z",
+      });
+      expect(pending.status).toBe("provisioning");
+      gh585WriteLaneArtifacts(worktree, "GH-226", ["src/shared.ts"]);
+      const readable = readLiveDeclaredScope({
+        ref: "GH-226",
+        lane: { worktreePath: worktree },
+        checkoutRoot: root,
+        fs,
+      });
+      expect(readable.status).toBe("resolved");
+
+      seed(fixture.store, "GH-226");
+      seed(fixture.store, "GH-227");
+      expect(claim(fixture.store, "GH-226", { cap: 2 }).ok).toBe(true);
+      const { clock, waits, delay } = gh686ClockAndWaits(NOW_MS + 1_000);
+      const outcome = await claimDispatchLease(fixture.store, {
+        ref: "GH-227",
+        nowIso: clock.nowIso,
+        nowMs: clock.nowMs,
+        fenceToken: "gh686-reprovisioning-overlap",
+        lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+        declaredScope: { requestedScope: { files: ["src/shared.ts"] }, live: [pending] },
+        resolveDeclaredScopes: () => [readable],
+        delay,
+      } as Parameters<typeof claimDispatchLease>[1]);
+      expect(outcome.ok).toBe(false);
+      if (!outcome.ok) {
+        expect(outcome.code).toBe("queue.lease-conflict");
+        expect(outcome.summary).toContain("overlap:GH-226");
+        expect(outcome.summary).toContain("shared:src/shared.ts");
+      }
+      expect(waits).toEqual([{ reason: "claim-fence", ms: 1_000 }]);
+      expect(gh585LeasesFor(fixture.store, "GH-227")).toHaveLength(0);
+    } finally {
+      removeRoot(root);
+      removeRoot(fixture.root);
+    }
+  }, 30_000);
+});
+
+describe("GH-686 stale and genuinely unreadable refusal table (PROOF-04)", () => {
+  test("an absent recorded worktree resolves provisioning only when the newly claimed lease postdates the newest durable record", () => {
+    const root = makeTempRoot("gh686-live-scope-absence");
+    try {
+      const gone = join(root, "gone-worktree");
+      const fs = nodePmNotesFileSystemFacts();
+      expect(
+        readLiveDeclaredScope({
+          ref: "GH-230",
+          lane: { worktreePath: gone },
+          checkoutRoot: root,
+          fs,
+          acquiredAt: "2026-11-28T10:01:00Z",
+          recordedAt: "2026-11-28T10:00:00Z",
+        }).status,
+      ).toBe("provisioning");
+      expect(
+        readLiveDeclaredScope({
+          ref: "GH-230",
+          lane: { worktreePath: gone },
+          checkoutRoot: root,
+          fs,
+          acquiredAt: "2026-11-28T10:00:00Z",
+          recordedAt: "2026-11-28T10:00:00Z",
+        }).status,
+      ).toBe("unreadable");
+      expect(
+        readLiveDeclaredScope({
+          ref: "GH-230",
+          lane: { worktreePath: gone },
+          checkoutRoot: root,
+          fs,
+          acquiredAt: "2026-11-28T09:59:00Z",
+          recordedAt: "2026-11-28T10:00:00Z",
+        }).status,
+      ).toBe("unreadable");
+      expect(
+        readLiveDeclaredScope({
+          ref: "GH-230",
+          lane: { worktreePath: gone },
+          checkoutRoot: root,
+          fs,
+          acquiredAt: "2026-11-28T10:01:00Z",
+        }).status,
+      ).toBe("unreadable");
+    } finally {
+      removeRoot(root);
+    }
+  }, 30_000);
+
+  test("a durable record with an absent worktree whose live lease does not postdate it refuses scope:unreadable with zero lease appended", () => {
+    const root = makeTempRoot("gh686-unreadable-absent");
+    const fixture = makeAuditStore("gh686-unreadable-absent");
+    try {
+      const gone = join(root, "gone-worktree");
+      const liveScope = readLiveDeclaredScope({
+        ref: "GH-232",
+        lane: { worktreePath: gone },
+        checkoutRoot: root,
+        fs: nodePmNotesFileSystemFacts(),
+        acquiredAt: NOW_ISO,
+        recordedAt: NOW_ISO,
+      });
+      expect(liveScope.status).toBe("unreadable");
+
+      seed(fixture.store, "GH-232");
+      seed(fixture.store, "GH-233");
+      expect(claim(fixture.store, "GH-232", { cap: 2 }).ok).toBe(true);
+      const leasesBefore = leaseCount(fixture.store);
+      const refused = claim(fixture.store, "GH-233", {
+        cap: 2,
+        offsetMs: 1_000,
+        declaredScope: {
+          requestedScope: { files: ["src/b.ts"] },
+          live: [liveScope],
+        },
+      });
+      expect(refused.ok).toBe(false);
+      if (!refused.ok) {
+        expect(refused.code).toBe("queue.lease-conflict");
+        expect(refused.detail).toContain("; scope:unreadable; ref:GH-232");
+      }
+      expect(leaseCount(fixture.store)).toBe(leasesBefore);
+    } finally {
+      removeRoot(root);
+      removeRoot(fixture.root);
+    }
+  }, 30_000);
+
+  test("a durable record whose contract or plan is unreadable or invalid refuses scope:unreadable with zero lease appended", () => {
+    const root = makeTempRoot("gh686-unreadable-artifacts");
+    const fixture = makeAuditStore("gh686-unreadable-artifacts");
+    try {
+      const fs = nodePmNotesFileSystemFacts();
+      const contractWorktree = join(root, "contract-worktree");
+      const contractFolder = join(
+        contractWorktree,
+        "doc",
+        "changes",
+        "2026-12",
+        "2026-12-26--GH-234--fixture",
+      );
+      mkdirSync(contractFolder, { recursive: true });
+      writeFileSync(
+        join(contractFolder, "chg-GH-234-contract.yaml"),
+        "schemaVersion: [unterminated\n",
+        "utf8",
+      );
+      const contractScope = readLiveDeclaredScope({
+        ref: "GH-234",
+        lane: { worktreePath: contractWorktree },
+        checkoutRoot: root,
+        fs,
+        acquiredAt: "2026-11-28T10:01:00Z",
+        recordedAt: "2026-11-28T10:00:00Z",
+      });
+      expect(contractScope.status).toBe("unreadable");
+
+      const planWorktree = join(root, "plan-worktree");
+      const planFolder = join(
+        planWorktree,
+        "doc",
+        "changes",
+        "2026-12",
+        "2026-12-26--GH-235--fixture",
+      );
+      mkdirSync(planFolder, { recursive: true });
+      writeFileSync(
+        join(planFolder, "chg-GH-235-plan.yaml"),
+        "schemaVersion: [unterminated\n",
+        "utf8",
+      );
+      const planScope = readLiveDeclaredScope({
+        ref: "GH-235",
+        lane: { worktreePath: planWorktree },
+        checkoutRoot: root,
+        fs,
+        acquiredAt: "2026-11-28T10:01:00Z",
+        recordedAt: "2026-11-28T10:00:00Z",
+      });
+      expect(planScope.status).toBe("unreadable");
+
+      seed(fixture.store, "GH-234");
+      seed(fixture.store, "GH-236");
+      expect(claim(fixture.store, "GH-234", { cap: 2 }).ok).toBe(true);
+      const leasesBefore = leaseCount(fixture.store);
+      const refused = claim(fixture.store, "GH-236", {
+        cap: 2,
+        offsetMs: 1_000,
+        declaredScope: {
+          requestedScope: { files: ["src/b.ts"] },
+          live: [contractScope],
+        },
+      });
+      expect(refused.ok).toBe(false);
+      if (!refused.ok) {
+        expect(refused.code).toBe("queue.lease-conflict");
+        expect(refused.detail).toContain("; scope:unreadable; ref:GH-234");
+      }
+      expect(leaseCount(fixture.store)).toBe(leasesBefore);
+    } finally {
+      removeRoot(root);
+      removeRoot(fixture.root);
+    }
+  }, 30_000);
+
+  test("a still-live provisioning lease past the wait bound refuses scope:unresolved retry-exhausted with zero lease appended", async () => {
+    const root = makeTempRoot("gh686-unresolved-bound");
+    try {
+      for (const arm of ["no-record", "re-provisioning"] as const) {
+        const fixture = makeAuditStore(`gh686-unresolved-bound-${arm}`);
+        try {
+          seed(fixture.store, "GH-240");
+          seed(fixture.store, "GH-241");
+          expect(claim(fixture.store, "GH-240", { cap: 2 }).ok).toBe(true);
+          const pending =
+            arm === "no-record"
+              ? readLiveDeclaredScope({
+                  ref: "GH-240",
+                  lane: undefined,
+                  checkoutRoot: process.cwd(),
+                  fs: nodePmNotesFileSystemFacts(),
+                })
+              : readLiveDeclaredScope({
+                  ref: "GH-240",
+                  lane: { worktreePath: join(root, `gone-${arm}`) },
+                  checkoutRoot: root,
+                  fs: nodePmNotesFileSystemFacts(),
+                  acquiredAt: new Date(NOW_MS + 1_000).toISOString(),
+                  recordedAt: NOW_ISO,
+                });
+          expect(pending.status).toBe("provisioning");
+          const { clock, waits, delay } = gh686ClockAndWaits(NOW_MS + 1_000);
+          let resolverCalls = 0;
+          const outcome = await claimDispatchLease(fixture.store, {
+            ref: "GH-241",
+            ttlMs: 2_000,
+            nowIso: clock.nowIso,
+            nowMs: clock.nowMs,
+            fenceToken: `gh686-unresolved-${arm}`,
+            lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+            declaredScope: { requestedScope: { files: ["src/b.ts"] }, live: [pending] },
+            resolveDeclaredScopes: (refs) => {
+              resolverCalls += 1;
+              return refs.map((ref) => ({ ref, status: "provisioning" as const }));
+            },
+            delay,
+          } as Parameters<typeof claimDispatchLease>[1]);
+          expect(outcome.ok).toBe(false);
+          if (!outcome.ok) {
+            expect(outcome.code).toBe("queue.lease-conflict");
+            expect(outcome.summary).toContain(
+              "; scope:unresolved; ref:GH-240; cause:retry-exhausted",
+            );
+            expect((outcome.summary ?? "").length).toBeLessThanOrEqual(QUEUE_MAX_DETAIL_CHARS);
+          }
+          expect(waits).toEqual([
+            { reason: "claim-fence", ms: 1_000 },
+            { reason: "claim-fence", ms: 1_000 },
+          ]);
+          expect(resolverCalls).toBe(2);
+          expect(gh585LeasesFor(fixture.store, "GH-241")).toHaveLength(0);
+        } finally {
+          removeRoot(fixture.root);
+        }
+      }
+    } finally {
+      removeRoot(root);
+    }
+  }, 30_000);
+
+  test("a provisioning lease that becomes stale at the wait bound no longer blocks and admission re-decides to admit", async () => {
+    for (const arm of ["no-record", "re-provisioning"] as const) {
+      const root = makeTempRoot(`gh686-stale-${arm}`);
+      const fixture = makeAuditStore(`gh686-stale-${arm}`);
+      try {
+        seed(fixture.store, "GH-242");
+        seed(fixture.store, "GH-243");
+        const leased = claimQueueLease(fixture.store, {
+          ref: "GH-242",
+          holder: "dispatch",
+          runner: "dispatch",
+          weightClass: "standard",
+          nowIso: NOW_ISO,
+          nowMs: NOW_MS,
+          fenceToken: `gh686-stale-lease-${arm}`,
+          noRenewal: true,
+          ttlMs: 2_000,
+          lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+        });
+        expect(leased.ok).toBe(true);
+        const recordedAt = new Date(NOW_MS - 60_000).toISOString();
+        if (arm === "re-provisioning") {
+          gh686SeedRecordedLane(fixture.store, {
+            ref: "GH-242",
+            sessionId: "ses-gh242",
+            state: "terminal",
+            worktreePath: join(root, "gone-gh242"),
+            recordedAt,
+          });
+        }
+        const pending =
+          arm === "no-record"
+            ? readLiveDeclaredScope({
+                ref: "GH-242",
+                lane: undefined,
+                checkoutRoot: process.cwd(),
+                fs: nodePmNotesFileSystemFacts(),
+              })
+            : readLiveDeclaredScope({
+                ref: "GH-242",
+                lane: { worktreePath: join(root, "gone-gh242") },
+                checkoutRoot: root,
+                fs: nodePmNotesFileSystemFacts(),
+                acquiredAt: NOW_ISO,
+                recordedAt,
+              });
+        expect(pending.status).toBe("provisioning");
+        const { clock, waits, delay } = gh686ClockAndWaits(NOW_MS + 1_000);
+        const outcome = await claimDispatchLease(fixture.store, {
+          ref: "GH-243",
+          ttlMs: 2_000,
+          nowIso: clock.nowIso,
+          nowMs: clock.nowMs,
+          fenceToken: `gh686-stale-admit-${arm}`,
+          lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+          declaredScope: { requestedScope: { files: ["src/b.ts"] }, live: [pending] },
+          resolveDeclaredScopes: (refs) =>
+            refs.map((ref) => ({ ref, status: "provisioning" as const })),
+          delay,
+        } as Parameters<typeof claimDispatchLease>[1]);
+        expect(outcome.ok).toBe(true);
+        expect(waits).toEqual([{ reason: "claim-fence", ms: 1_000 }]);
+        expect(gh585LeasesFor(fixture.store, "GH-243")).toHaveLength(1);
+      } finally {
+        removeRoot(root);
+        removeRoot(fixture.root);
+      }
+    }
+  }, 30_000);
+
+  test("a live repo-exclusive lease keeps the scope:repo-exclusive refusal with zero lease appended", () => {
+    const fixture = makeAuditStore("gh686-repo-exclusive");
+    try {
+      seed(fixture.store, "GH-236");
+      seed(fixture.store, "GH-237");
+      expect(claim(fixture.store, "GH-236", { holder: "operator", lane: false }).ok).toBe(true);
+      const leasesBefore = leaseCount(fixture.store);
+      const refused = claim(fixture.store, "GH-237", {
+        cap: 2,
+        offsetMs: 1_000,
+        declaredScope: {
+          requestedScope: { files: ["src/b.ts"] },
+          live: [{ ref: "GH-236", status: "resolved", scope: { files: ["src/a.ts"] } }],
+        },
+      });
+      expect(refused.ok).toBe(false);
+      if (!refused.ok) {
+        expect(refused.code).toBe("queue.lease-conflict");
+        expect(refused.detail).toContain("; scope:repo-exclusive; ref:GH-236");
+      }
+      expect(leaseCount(fixture.store)).toBe(leasesBefore);
+    } finally {
+      removeRoot(fixture.root);
+    }
+  }, 30_000);
+});
+
+describe("GH-686 live-scope source, precedence and resuming tolerance (PROOF-05)", () => {
+  test("a re-created worktree with doc/changes resolves prep-empty, and a pathless in-checkout lane reads the invoking checkout", () => {
+    const root = makeTempRoot("gh686-live-scope-sources");
+    try {
+      const fs = nodePmNotesFileSystemFacts();
+      const worktree = join(root, "re-created-worktree");
+      mkdirSync(join(worktree, "doc", "changes"), { recursive: true });
+      const prepEmpty = readLiveDeclaredScope({
+        ref: "GH-250",
+        lane: { worktreePath: worktree },
+        checkoutRoot: root,
+        fs,
+        acquiredAt: "2026-11-28T10:01:00Z",
+        recordedAt: "2026-11-28T10:00:00Z",
+      });
+      expect(prepEmpty.status).toBe("resolved");
+      if (prepEmpty.status === "resolved") expect(prepEmpty.scope).toEqual({});
+
+      const checkout = join(root, "checkout");
+      mkdirSync(join(checkout, "doc", "changes"), { recursive: true });
+      const emptyCheckout = readLiveDeclaredScope({
+        ref: "GH-250",
+        lane: {},
+        checkoutRoot: checkout,
+        fs,
+      });
+      expect(emptyCheckout.status).toBe("resolved");
+      if (emptyCheckout.status === "resolved") expect(emptyCheckout.scope).toEqual({});
+
+      gh585WriteLaneArtifacts(checkout, "GH-250", ["src/a.ts"]);
+      const inCheckout = readLiveDeclaredScope({
+        ref: "GH-250",
+        lane: {},
+        checkoutRoot: checkout,
+        fs,
+      });
+      expect(inCheckout.status).toBe("resolved");
+      if (inCheckout.status === "resolved") expect(inCheckout.scope.files).toContain("src/a.ts");
+    } finally {
+      removeRoot(root);
+    }
+  }, 30_000);
+
+  test("a pre-session dispatch.lane-worktree record supplies the live lane scope when no dispatch.lane record exists and an overlapping fresh request refuses naming the ref and shared path", async () => {
+    const harness = createParityHarness({
+      label: "gh686-lane-worktree-overlap",
+      ref: "GH-543",
+      extraRefs: ["GH-542"],
+    });
+    try {
+      const worktree = join(harness.home, "worktrees", "GH-542");
+      gh585WriteLaneArtifacts(worktree, "GH-542", ["packages/core/src/a.ts"]);
+      gh686SeedLaneWorktree(harness.store, {
+        ref: "GH-542",
+        worktreePath: worktree,
+        recordedAt: "2026-11-08T09:00:00.000Z",
+      });
+      gh686SeedParityLiveLease(harness, "GH-542");
+      gh585WriteLaneArtifacts(harness.checkout, "GH-543", ["packages/core/src/a.ts"]);
+      const run = await harness.run(["dispatch", "GH-543", "--json"]);
+      const error = run.envelope?.error;
+      expect(error?.code).toBe("queue.lease-conflict");
+      const text = `${String(error?.summary ?? "")} ${JSON.stringify(run.envelope ?? {})}`;
+      expect(text).toContain("overlap:GH-542");
+      expect(text).toContain("shared:packages/core/src/a.ts");
+      expect(gh585LeasesFor(harness.store, "GH-543")).toHaveLength(0);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("a pre-session dispatch.lane-worktree record supplies the live lane scope and a disjoint fresh request is admitted independent of the numeric cap", async () => {
+    const harness = createParityHarness({
+      label: "gh686-lane-worktree-disjoint",
+      ref: "GH-543",
+      extraRefs: ["GH-542"],
+    });
+    try {
+      const worktree = join(harness.home, "worktrees", "GH-542");
+      gh585WriteLaneArtifacts(worktree, "GH-542", ["packages/core/src/a.ts"]);
+      gh686SeedLaneWorktree(harness.store, {
+        ref: "GH-542",
+        worktreePath: worktree,
+        recordedAt: "2026-11-08T09:00:00.000Z",
+      });
+      gh686SeedParityLiveLease(harness, "GH-542");
+      gh585WriteLaneArtifacts(harness.checkout, "GH-543", ["packages/core/src/b.ts"]);
+      const run = await harness.run(["dispatch", "GH-543", "--json"]);
+      expect(run.exit).toBe(0);
+      expect(
+        gh585LeasesFor(harness.store, "GH-543").some(
+          (lease) => lease.operation === "acquired" || lease.operation === "taken-over",
+        ),
+      ).toBe(true);
+      expect(harness.guarded.spawns).toBeGreaterThan(0);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("the newest dispatch.lane worktreePath wins over older lane records and any dispatch.lane-worktree record", async () => {
+    const harness = createParityHarness({
+      label: "gh686-lane-precedence",
+      ref: "GH-543",
+      extraRefs: ["GH-542"],
+    });
+    try {
+      const older = join(harness.home, "worktrees", "GH-542-older");
+      gh585WriteLaneArtifacts(older, "GH-542", ["packages/core/src/b.ts"]);
+      const winner = join(harness.home, "worktrees", "GH-542-winner");
+      gh585WriteLaneArtifacts(winner, "GH-542", ["packages/core/src/a.ts"]);
+      const laneWorktree = join(harness.home, "worktrees", "GH-542-worktree-record");
+      gh585WriteLaneArtifacts(laneWorktree, "GH-542", ["packages/core/src/b.ts"]);
+      gh686SeedRecordedLane(harness.store, {
+        ref: "GH-542",
+        sessionId: "ses-gh542-older",
+        state: "terminal",
+        worktreePath: older,
+        recordedAt: "2026-11-08T08:00:00.000Z",
+      });
+      gh686SeedRecordedLane(harness.store, {
+        ref: "GH-542",
+        sessionId: "ses-gh542-winner",
+        state: "terminal",
+        worktreePath: winner,
+        recordedAt: "2026-11-08T09:00:00.000Z",
+      });
+      gh686SeedLaneWorktree(harness.store, {
+        ref: "GH-542",
+        worktreePath: laneWorktree,
+        recordedAt: "2026-11-08T09:30:00.000Z",
+      });
+      gh686SeedParityLiveLease(harness, "GH-542");
+      gh585WriteLaneArtifacts(harness.checkout, "GH-543", ["packages/core/src/a.ts"]);
+      const run = await harness.run(["dispatch", "GH-543", "--json"]);
+      const error = run.envelope?.error;
+      expect(error?.code).toBe("queue.lease-conflict");
+      const text = `${String(error?.summary ?? "")} ${JSON.stringify(run.envelope ?? {})}`;
+      expect(text).toContain("overlap:GH-542");
+      expect(text).toContain("shared:packages/core/src/a.ts");
+      expect(gh585LeasesFor(harness.store, "GH-543")).toHaveLength(0);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("a newest pathless dispatch.lane record reads the invoking checkout even beside a dispatch.lane-worktree record", async () => {
+    const harness = createParityHarness({
+      label: "gh686-pathless-precedence",
+      ref: "GH-543",
+      extraRefs: ["GH-542"],
+    });
+    try {
+      const laneWorktree = join(harness.home, "worktrees", "GH-542-worktree-record");
+      gh585WriteLaneArtifacts(laneWorktree, "GH-542", ["packages/core/src/b.ts"]);
+      gh686SeedLaneWorktree(harness.store, {
+        ref: "GH-542",
+        worktreePath: laneWorktree,
+        recordedAt: "2026-11-08T09:30:00.000Z",
+      });
+      gh686SeedRecordedLane(harness.store, {
+        ref: "GH-542",
+        sessionId: "ses-gh542-pathless",
+        state: "terminal",
+        recordedAt: "2026-11-08T09:00:00.000Z",
+      });
+      gh585WriteLaneArtifacts(harness.checkout, "GH-542", ["packages/core/src/a.ts"]);
+      gh585WriteLaneArtifacts(harness.checkout, "GH-543", ["packages/core/src/a.ts"]);
+      gh686SeedParityLiveLease(harness, "GH-542");
+      const run = await harness.run(["dispatch", "GH-543", "--json"]);
+      const error = run.envelope?.error;
+      expect(error?.code).toBe("queue.lease-conflict");
+      const text = `${String(error?.summary ?? "")} ${JSON.stringify(run.envelope ?? {})}`;
+      expect(text).toContain("overlap:GH-542");
+      expect(text).toContain("shared:packages/core/src/a.ts");
+      expect(gh585LeasesFor(harness.store, "GH-543")).toHaveLength(0);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("a recorded absent worktree whose live lease does not postdate the newest durable record fails fresh admission closed with scope:unreadable", async () => {
+    const harness = createParityHarness({
+      label: "gh686-recorded-absence-unreadable",
+      ref: "GH-543",
+      extraRefs: ["GH-542"],
+    });
+    try {
+      const gone = join(harness.home, "worktrees", "GH-542-gone");
+      gh686SeedRecordedLane(harness.store, {
+        ref: "GH-542",
+        sessionId: "ses-gh542-gone",
+        state: "terminal",
+        worktreePath: gone,
+        recordedAt: "2026-11-08T10:00:00.000Z",
+      });
+      gh686SeedParityLiveLease(harness, "GH-542");
+      gh585WriteLaneArtifacts(harness.checkout, "GH-543", ["packages/core/src/b.ts"]);
+      const run = await harness.run(["dispatch", "GH-543", "--json"]);
+      const error = run.envelope?.error;
+      expect(error?.code).toBe("queue.lease-conflict");
+      const text = `${String(error?.summary ?? "")} ${JSON.stringify(run.envelope ?? {})}`;
+      expect(text).toContain("scope:unreadable; ref:GH-542");
+      expect(gh585LeasesFor(harness.store, "GH-543")).toHaveLength(0);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("a newly claimed lease postdating the newest durable record re-provisions an absent worktree as provisioning, waits, and admits once the worktree is re-created", async () => {
+    let recreated = false;
+    let harness: ReturnType<typeof createParityHarness>;
+    harness = createParityHarness({
+      label: "gh686-reprovisioning-production-admit",
+      ref: "GH-543",
+      extraRefs: ["GH-542"],
+      delay: async () => {
+        if (recreated) return;
+        recreated = true;
+        gh585WriteLaneArtifacts(join(harness.home, "worktrees", "GH-542"), "GH-542", [
+          "packages/core/src/a.ts",
+        ]);
+      },
+    });
+    try {
+      const worktree = join(harness.home, "worktrees", "GH-542");
+      gh686SeedRecordedLane(harness.store, {
+        ref: "GH-542",
+        sessionId: "ses-gh542-reprovision",
+        state: "terminal",
+        worktreePath: worktree,
+        recordedAt: "2026-11-08T09:00:00.000Z",
+      });
+      gh686SeedParityLiveLease(harness, "GH-542");
+      gh585WriteLaneArtifacts(harness.checkout, "GH-543", ["packages/core/src/b.ts"]);
+      const run = await harness.run(["dispatch", "GH-543", "--json"]);
+      expect(run.exit).toBe(0);
+      expect(harness.waits.some((wait) => wait.reason === "claim-fence")).toBe(true);
+      expect(
+        gh585LeasesFor(harness.store, "GH-543").some(
+          (lease) => lease.operation === "acquired" || lease.operation === "taken-over",
+        ),
+      ).toBe(true);
+      expect(harness.guarded.spawns).toBeGreaterThan(0);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("a newly claimed re-provisioning lease whose re-created worktree overlaps refuses naming the overlapping ref and shared path with no lease appended", async () => {
+    let recreated = false;
+    let harness: ReturnType<typeof createParityHarness>;
+    harness = createParityHarness({
+      label: "gh686-reprovisioning-production-overlap",
+      ref: "GH-543",
+      extraRefs: ["GH-542"],
+      delay: async () => {
+        if (recreated) return;
+        recreated = true;
+        gh585WriteLaneArtifacts(join(harness.home, "worktrees", "GH-542"), "GH-542", [
+          "packages/core/src/b.ts",
+        ]);
+      },
+    });
+    try {
+      const worktree = join(harness.home, "worktrees", "GH-542");
+      gh686SeedRecordedLane(harness.store, {
+        ref: "GH-542",
+        sessionId: "ses-gh542-reprovision-overlap",
+        state: "terminal",
+        worktreePath: worktree,
+        recordedAt: "2026-11-08T09:00:00.000Z",
+      });
+      gh686SeedParityLiveLease(harness, "GH-542");
+      gh585WriteLaneArtifacts(harness.checkout, "GH-543", ["packages/core/src/b.ts"]);
+      const run = await harness.run(["dispatch", "GH-543", "--json"]);
+      const error = run.envelope?.error;
+      expect(error?.code).toBe("queue.lease-conflict");
+      const text = `${String(error?.summary ?? "")} ${JSON.stringify(run.envelope ?? {})}`;
+      expect(text).toContain("overlap:GH-542");
+      expect(text).toContain("shared:packages/core/src/b.ts");
+      expect(harness.waits.some((wait) => wait.reason === "claim-fence")).toBe(true);
+      expect(gh585LeasesFor(harness.store, "GH-543")).toHaveLength(0);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("a resuming lane tolerates another live lane provisioning with no durable record", async () => {
+    const harness = createParityHarness({
+      label: "gh686-resume-provisioning",
+      ref: "GH-543",
+      extraRefs: ["GH-542"],
+    });
+    try {
+      gh585WriteLaneArtifacts(harness.checkout, "GH-543", ["packages/core/src/b.ts"]);
+      gh585SeedRecordedLane(harness.store, {
+        ref: "GH-543",
+        sessionId: "ses-gh543",
+        state: "terminal",
+      });
+      gh686SeedParityLiveLease(harness, "GH-542");
+      const run = await harness.run([
+        "dispatch",
+        "GH-543",
+        "--resume-prompt",
+        "continue",
+        "--json",
+      ]);
+      expect(run.exit).toBe(0);
+      const text = gh585OutputTextOf(run);
+      expect(text).not.toContain("scope:unreadable");
+      expect(text).not.toContain("scope:unresolved");
+      expect(text).not.toContain("queue.lease-conflict");
+      expect(
+        gh585LeasesFor(harness.store, "GH-543").some(
+          (lease) => lease.operation === "acquired" || lease.operation === "taken-over",
+        ),
+      ).toBe(true);
+      expect(harness.guarded.resumes).toBeGreaterThan(0);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("a resuming lane tolerates another live lane whose durable record is genuinely unreadable", async () => {
+    const harness = createParityHarness({
+      label: "gh686-resume-unreadable",
+      ref: "GH-543",
+      extraRefs: ["GH-542"],
+    });
+    try {
+      gh585WriteLaneArtifacts(harness.checkout, "GH-543", ["packages/core/src/b.ts"]);
+      gh585SeedRecordedLane(harness.store, {
+        ref: "GH-543",
+        sessionId: "ses-gh543",
+        state: "terminal",
+      });
+      gh686SeedRecordedLane(harness.store, {
+        ref: "GH-542",
+        sessionId: "ses-gh542-gone",
+        state: "terminal",
+        worktreePath: join(harness.home, "worktrees", "GH-542-gone"),
+        recordedAt: "2026-11-08T10:00:00.000Z",
+      });
+      gh686SeedParityLiveLease(harness, "GH-542");
+      const run = await harness.run([
+        "dispatch",
+        "GH-543",
+        "--resume-prompt",
+        "continue",
+        "--json",
+      ]);
+      expect(run.exit).toBe(0);
+      const text = gh585OutputTextOf(run);
+      expect(text).not.toContain("scope:unreadable");
+      expect(text).not.toContain("scope:unresolved");
+      expect(text).not.toContain("queue.lease-conflict");
+      expect(
+        gh585LeasesFor(harness.store, "GH-543").some(
+          (lease) => lease.operation === "acquired" || lease.operation === "taken-over",
+        ),
+      ).toBe(true);
+      expect(harness.guarded.resumes).toBeGreaterThan(0);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("a resuming lane beside a provisioning lane keeps its own requesting-record refusal with no lease appended", async () => {
+    const harness = createParityHarness({
+      label: "gh686-resume-own-unreadable",
+      ref: "GH-543",
+      extraRefs: ["GH-542"],
+    });
+    try {
+      gh585SeedRecordedLane(harness.store, {
+        ref: "GH-543",
+        sessionId: "ses-gh543",
+        state: "terminal",
+      });
+      gh686SeedParityLiveLease(harness, "GH-542");
+      const folder = join(
+        harness.checkout,
+        "doc",
+        "changes",
+        "2026-12",
+        "2026-12-19--GH-543--fixture",
+      );
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(
+        join(folder, "chg-GH-543-contract.yaml"),
+        "schemaVersion: [unterminated\n",
+        "utf8",
+      );
+      const run = await harness.run([
+        "dispatch",
+        "GH-543",
+        "--resume-prompt",
+        "continue",
+        "--json",
+      ]);
+      const error = run.envelope?.error;
+      expect(error?.code).toBe("queue.lease-conflict");
+      const text = JSON.stringify(run.envelope ?? {});
+      expect(text).toContain("ref:GH-543");
+      expect(gh585LeasesFor(harness.store, "GH-543")).toHaveLength(0);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+});

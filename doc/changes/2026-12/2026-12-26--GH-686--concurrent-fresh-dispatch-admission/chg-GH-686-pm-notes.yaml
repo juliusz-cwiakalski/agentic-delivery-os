@@ -37,3 +37,9 @@ notes:
   - text: "Pre-code read round 3 (reader=pre-code-reader, round=3, contract rev 8, record readiness-review/readiness-iter-3.md, resolves+closes RFIND-07, commits eca14cb51/056ebc6c5, verdict pass): PASS/READY. RFIND-07 verified (all 12 GH585_ROWS fresh-dispatch pages with base line numbers, GH585_D11_PHRASES B-5, GH630_PRESERVED_PHRASES queue-ready copy, S01/S02/AC-06/VFACT-11/PROOF-07/TC-06/TC-07/API-3/DEC-03/RSK-04 aligned; S02 includes feature-scheduling-engine); RFIND-08 settled (word removed). No new findings; DoD met; lint change/preflight/doc-conformance 291/lane-admission truth 14 green. Fold advanced pre_code_read -> delivery. Next: dispatch PH-01 to @coder."
     type: info
     date: "2026-12-26"
+  - text: "Plan phase PH-01 complete as phase commit 1a49cfc57 (step commits 68980e41a, daeaff828c, ccee1faa5): provisioning pending arm in QueueLiveDeclaredScope with claim-fence re-resolve and pinned scope:unresolved retry-exhausted refusal, readLiveDeclaredScope provisioning/postdating re-provisioning absence and live-scope precedence, production live-scope wiring; existing and new admission tests green."
+    type: info
+    date: "2026-12-26"
+  - text: "Plan phase PH-02 complete across step commits 12d191604 (PH-02-S01), 63278ee17 (PH-02-S02), 10160b977 (PH-02-S03); phase commit is the commit carrying this note. Verification: cmd-overlap 82 pass/0 fail, cmd-production-worktree 47 pass/0 fail, cmd-wave 6 pass/0 fail, cmd-typecheck exit 0; only PH-02 declared test paths changed (contract byte-identical). Coverage: provisioning-window wait/admit/overlap no-record and newly claimed re-provisioning arms, pinned scope:unreadable and scope:unresolved retry-exhausted refusals, stale lease, repo-exclusive, live-scope source/precedence/resuming tolerance, production concurrent fresh dispatch/re-provisioning sibling/wave cap-two/unreadable refusal, wave completion/conflict/lane-cap."
+    type: info
+    date: "2026-12-26"
