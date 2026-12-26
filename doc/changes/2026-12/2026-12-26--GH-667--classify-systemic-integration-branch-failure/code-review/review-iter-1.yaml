@@ -1,0 +1,188 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-667
+branch: feat/GH-667/classify-systemic-integration-branch-failure
+candidate: f3d84950562fb56d1301481f722fc389335797d6
+merge_base: "699f0e1e5ca911d60bc6217044ec6b8861d402ed"
+contract_revision: 14
+status: FAIL
+summary: "The pure model, the bounded mode-0600 store, the refusal output and the unchanged classifier, waiver and held-landing pins are solid and every runnable proof is green on the merge candidate, but the production composition never persists a systemic classification: the recorder keys the failure identity on the whole declared local suite set instead of the failing steps and compares it with CI job names, so in this repository's own configuration (8 local suites against jobs such as TS tests) the sets can never be equal and the pre-slot refusal cannot fire. Every green proof rests on a single-suite fixture whose suite id and injected check-run name are both the one word tests; the defect was reproduced through the real composer. The round fails on RFIND-09 and returns the change to delivery."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 10
+  low: 1
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+plan_gaps: []
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    rfind: RFIND-09
+    severity: high
+    confidence: high
+    category: correctness
+    materiality: material
+    location: "packages/cli/src/commands/verify-gates.ts:1594"
+    message: "Production never records a systemic classification, so the pre-slot refusal cannot fire outside the test harness. The identity is built from the whole declared local suite set (suites) rather than the failing finished steps, and production compares it with CI job names; with 8 declared suites against jobs such as TS tests the sets can never be equal, so readBaseEvidence always returns undefined."
+    suggestion: "Derive the identity from the failing finished steps, define and test the vocabulary rule between local failing steps and CI job names (the suite map already declares jobs to suites), add a production-composition fixture with a multi-suite battery and a real CI job name, and record the rule in DEC-05 and the specs."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-10
+    severity: medium
+    confidence: medium
+    category: correctness
+    materiality: useful
+    location: "packages/cli/src/production.ts:4170"
+    message: "Stale-lock takeover is not ownership-checked; two reapers can each remove the other's fresh lock and finally unlinks the lock path unconditionally, so two writers may merge concurrently and lose one classification (the document stays untorn)."
+    suggestion: "Verify the removed lock's token or inode before removal and before release, as the gate-battery slot lock does."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-11
+    severity: medium
+    confidence: medium
+    category: correctness
+    materiality: useful
+    location: "packages/cli/src/production.ts:4218"
+    message: "An unreadable record is never replaced and the write refusal is discarded without a diagnostic, so a corrupt or empty file silently disables classification recording on that host; the temporary file is renamed without fsync and the strict 0600 read check has no non-POSIX path."
+    suggestion: "Overwrite an unavailable document under the lock, fsync before rename, and surface the refusal reason."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-12
+    severity: medium
+    confidence: high
+    category: correctness
+    materiality: useful
+    location: "packages/cli/src/production.ts:8280"
+    message: "A non-matching lookup runs git merge-base through the git seam on every invocation before the bounded read, while the ticket NFR and both spec pages say a non-match adds one bounded local read and no process."
+    suggestion: "Reuse the merge base the GH-657 admission facts already resolve, or correct the spec and ticket wording."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-13
+    severity: medium
+    confidence: high
+    category: correctness
+    materiality: useful
+    location: "packages/cli/src/commands/verify-gates.ts:1436"
+    message: "Only the newest fresh entry at the integration base is confirmed; when it answers cleared, ambiguous or unavailable the remaining fresh entries for the same base are never evaluated, so an older second cause can never refuse."
+    suggestion: "Decide whether to continue over the remaining fresh entries under the same bounded confirmation and pin the choice in API-2."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-14
+    severity: medium
+    confidence: medium
+    category: correctness
+    materiality: useful
+    location: "packages/cli/src/production.ts:8346"
+    message: "A declared candidate probe is read as confirmed on any non-zero exit, so a crashing or environmentally failing probe would refuse an unaffected candidate; production declares no probe today, so the path is latent."
+    suggestion: "Require a dedicated exit code or a structured probe result and treat anything else as unavailable."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    rfind: RFIND-15
+    severity: medium
+    confidence: high
+    category: spec-compliance
+    materiality: useful
+    location: "doc/changes/2026-12/2026-12-26--GH-667--classify-systemic-integration-branch-failure/chg-GH-667-contract.yaml:126"
+    message: "The declared expectedOnBase disagrees with the recorded base leg for fourteen proofs; PROOF-21 is declared green but records FAIL, PROOF-17/18/19 are declared red but record PASS, and nine proofs record ERROR missing-symbol rather than a red because their tests statically import the new exports."
+    suggestion: "Align the declarations with the recorded base leg and load the new symbols the way the acceptance carrier does so the base red is an assertion."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    rfind: RFIND-16
+    severity: medium
+    confidence: high
+    category: process
+    materiality: useful
+    location: ".jaiship/config.yaml:216"
+    message: "PROOF-20 (gate ts-aggregate, requiredForMerge) has no recorded status and cannot get one because the gate is not a policy vector; a repository-wide limitation outside this change that needs a ticket."
+    suggestion: "File a ticket to make the aggregate gate a policy vector or to define how gate-kind proofs are recorded."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-9
+    rfind: RFIND-17
+    severity: medium
+    confidence: high
+    category: coverage
+    materiality: useful
+    location: ".jaiship/mutation/default.yaml:1"
+    message: "No mutant-leg evidence can be recorded; all six requested removal mutations were refused because the test-method proofs cite a test path rather than a command, and the only fault set targets an unrelated file."
+    suggestion: "File a ticket so obligation mutate derives the command from a test reference the way obligation run does."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-10
+    rfind: RFIND-18
+    severity: medium
+    confidence: high
+    category: process
+    materiality: useful
+    location: "tests/structure/contract-production-composition.test.ts:3044"
+    message: "PROOF-22 recorded FAIL then PASS on retry, so it is FLAKY and never PASS at this candidate; the one failure is the GH-543 five-lane step-done latency protocol, a host-load-sensitive wall-clock budget unrelated to the modified contracts surface."
+    suggestion: "File a ticket for the flaky latency test and obtain a clean PROOF-22 PASS on the remediated candidate before the gates phase."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-11
+    rfind: RFIND-19
+    severity: medium
+    confidence: high
+    category: process
+    materiality: useful
+    location: "tests/acceptance/gh-667-systemic-base-failure-classification.acceptance.test.ts:1"
+    message: "Commit 383254e5b re-committed the data acceptance carrier during PH-02 although DEC-10 and PROOF-03 declare it read-only after PH-01; the edit is format-only and attributed to acceptance-author, so no acceptance intent changed."
+    suggestion: "Add a format gate to PH-01's verify list so an authored carrier never needs a second commit."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-12
+    rfind: RFIND-20
+    severity: low
+    confidence: high
+    category: format
+    materiality: cosmetic
+    location: "tests/behaviour/merge-classification.test.ts:1"
+    message: "The merge-classification and merge-waivers suites re-nest existing tests under a describe block, re-wrapping about 2,500 lines for two added pins each; every base test title is preserved but the added pins are hidden in review."
+    suggestion: "Add new pins without re-nesting existing tests."
+    suppressed: false
+    published_url: null
+    published_at: null
+evidence:
+  scope_audit: "all 29 changed non-capsule paths are declared plan paths and every declared path is touched; no out-of-scope change"
+  step_completion: "14 step.done events for the 14 declared steps; phase commits 957fa9aa1, d7baf07b6, 15a193764, 838fc04ec named with test results in pm-notes notes"
+  candidate_leg: "21 proofs recorded on f3d84950 tree 3f1131d0 between 04:53Z and 04:57Z; 20 PASS, PROOF-22 FAIL (170e7da0df) then PASS on retry (1759a53088) which folds to FLAKY"
+  candidate_leg_missing: "PROOF-20 refused change.ref.unresolved because gate ts-aggregate is not a policy vector"
+  base_leg: "PROOF-03/09/15 FAIL assertion-failure (7 pass 8 fail, fba409ff); PROOF-12 FAIL (14 pass 1 fail, d88ea798); PROOF-16 FAIL (266 pass 11 fail, bddbf790); PROOF-17/18/19 PASS; PROOF-01/02/04/05/06/07/08/13/14 ERROR missing-symbol; PROOF-21 FAIL (206 pass 1 fail, d98e94dc)"
+  base_leg_note: "a first acceptance base attempt at 04:58:17Z without the documented TMPDIR workaround recorded ERROR unresolved-import for PROOF-03/09/12/15/21"
+  mutation: "six removal requests refused change.ref.unresolved, cites no command; no fault simulated by hand"
+  admitted_vectors_at_candidate: "pnpm lint exit 0; pnpm format:check exit 0 (4057 files); pnpm typecheck exit 0; pnpm check:boundaries exit 0"
+  full_battery: "see full_battery_result"
+  full_battery_result: "pending at report time; log /tmp/opencode/gh-667-review/pnpm-test.log"
+  reproduction: "doc/changes/2026-12/2026-12-26--GH-667--classify-systemic-integration-branch-failure/.local/repro-gh667-identity.test.ts; log /tmp/opencode/gh-667-review/repro-identity.log (control recorded, multi-suite not recorded, real CI job name not recorded)"
+  logs: "/tmp/opencode/gh-667-review (obligation-per-proof.log, obligation-proof22-retry.log, obligation-base-acceptance-2.log, obligation-base-per-proof.log, mutate-removal.log, gate-lint.log, gate-format.log, gate-typecheck.log, gate-boundaries.log)"
+  finding_commits: "505e2aac43aef9589c4f31edf8d2448b8a14cd71 (RFIND-09..14), a7dea7be95fde9d7a1b9d21d5aa43edc68173938 (RFIND-15..20)"
+  batch_note: "the single-call batch was refused by the tool (fallback.internal, the trailer line is 128 characters at 12 findings) so the round landed as two gated batches of six"
+reviewed_at: "2026-12-26T05:08:35Z"
+next_step: RETURN_TO_DELIVERY
