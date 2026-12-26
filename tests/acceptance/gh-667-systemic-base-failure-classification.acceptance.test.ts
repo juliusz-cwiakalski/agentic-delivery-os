@@ -33,14 +33,7 @@
  * fixtures; the failure evidence is injected).
  */
 import { describe, expect, test } from "bun:test";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -219,9 +212,7 @@ const eventsOf = (harness: VerifyGatesProductionHarness): readonly JsonRecord[] 
   }
 };
 
-const gateOutcomePayloadsOf = (
-  harness: VerifyGatesProductionHarness,
-): readonly JsonRecord[] =>
+const gateOutcomePayloadsOf = (harness: VerifyGatesProductionHarness): readonly JsonRecord[] =>
   eventsOf(harness)
     .filter((event) => event.kind === "gate.outcome")
     .map((event) => asRecord(event.payload));
@@ -245,8 +236,7 @@ const entryOf = (input: {
   },
   ...(input.fixRef === undefined ? {} : { fixRef: input.fixRef }),
   classifiedAt: input.classifiedAt,
-  expiresAt:
-    input.expiresAt ?? new Date(Date.parse(input.classifiedAt) + TTL_MS).toISOString(),
+  expiresAt: input.expiresAt ?? new Date(Date.parse(input.classifiedAt) + TTL_MS).toISOString(),
 });
 
 const seedRecordText = (
@@ -539,7 +529,9 @@ describe("GH-667 data acceptance carrier (AC-01..AC-05)", () => {
     }
     const production = await productionModule();
     expect(typeof production.readSystemicBaseFailureFile, "read store export").toBe("function");
-    expect(typeof production.recordSystemicBaseFailureEntry, "record store export").toBe("function");
+    expect(typeof production.recordSystemicBaseFailureEntry, "record store export").toBe(
+      "function",
+    );
   }, 60_000);
 
   test("AC-01 a positive base observation records one mode-0600 bounded entry and its lookup governs the next run", async () => {
@@ -561,9 +553,7 @@ describe("GH-667 data acceptance carrier (AC-01..AC-05)", () => {
       expect(statSync(recordPath).size).toBeLessThanOrEqual(FILE_MAX_BYTES);
       const record = asRecord(JSON.parse(readFileSync(recordPath, "utf8")));
       expect(record.schemaId).toBe(RECORD_SCHEMA);
-      const entries = Array.isArray(record.entries)
-        ? record.entries.filter(isRecord)
-        : [];
+      const entries = Array.isArray(record.entries) ? record.entries.filter(isRecord) : [];
       expect(entries).toHaveLength(1);
       const entry = entries[0] ?? {};
       expect(entry.repository).toBe(cloneKeyOf(harness));
@@ -921,13 +911,7 @@ describe("GH-667 data acceptance carrier (AC-01..AC-05)", () => {
       setCheckRunReply(refusal.harness, {
         head: [{ name: leakyCheck, conclusion: "failure" }],
       });
-      const json = await refusal.harness.run([
-        "--json",
-        "verify",
-        "gates",
-        REF,
-        "--quality-gates",
-      ]);
+      const json = await refusal.harness.run(["--json", "verify", "gates", REF, "--quality-gates"]);
       expect(json.exitCode, json.stderr).toBe(1);
       expect(errorOf(json).code).toBe("verify.gates.failed");
       expect(refusal.calls).toEqual([]);
@@ -1187,11 +1171,7 @@ describe("GH-667 data acceptance carrier (AC-01..AC-05)", () => {
         "recordSystemicBaseFailureEntry",
         "production store",
       );
-      const readFn = functionExport(
-        production,
-        "readSystemicBaseFailureFile",
-        "production store",
-      );
+      const readFn = functionExport(production, "readSystemicBaseFailureFile", "production store");
       const absent = asRecord(readFn(harness.stateLocation));
       expect(absent.status).toBe("absent");
 
@@ -1296,9 +1276,10 @@ describe("GH-667 data acceptance carrier (AC-01..AC-05)", () => {
       failureClass: "own",
       basis: "observed",
     });
-    expect(
-      classifyCiFailure({ ...baseBundle, rerunPassedChecks: ["CI / test"] }),
-    ).toEqual({ failureClass: "flaky", basis: "observed" });
+    expect(classifyCiFailure({ ...baseBundle, rerunPassedChecks: ["CI / test"] })).toEqual({
+      failureClass: "flaky",
+      basis: "observed",
+    });
     expect(
       classifyCiFailure({
         ...baseBundle,
@@ -1452,8 +1433,6 @@ describe("GH-667 data acceptance carrier (AC-01..AC-05)", () => {
         "attempt-jobs",
       ],
     });
-    expect(heldLandingWakeQuestionId("GH-568", "a".repeat(40))).toBe(
-      "q-held-GH-568-aaaaaaaaaaaa",
-    );
+    expect(heldLandingWakeQuestionId("GH-568", "a".repeat(40))).toBe("q-held-GH-568-aaaaaaaaaaaa");
   }, 60_000);
 });
