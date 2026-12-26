@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-566"
-revision: 2
+revision: 3
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-8951c58fd3e53aaa821c5967e3c7b0ad"
+  key: "idem-9fbb99c47552b1c52a12b1af8deafe9d"
   outcome: "applied"
 blockers: []
 questions:
@@ -19,4 +19,10 @@ questions:
     askedAt: "2026-12-26T21:57:21.862Z"
     expires: "2026-12-29T00:00:00Z"
     default: "Yes - in-change criteria prove the deterministic deliverables; the five-lane trend is a post-merge observation on the ticket, not an in-change proof."
+  - ref: 3
+    text: "Configuration-scope question: should the soft-limit policy (220k coder/contract-author/doc-syncer/acceptance-author at phase completion, 200k pm at workflow transitions, 220k reviewer/readiness-reviewer at review boundaries) be declared in this repository's committed .jaiship/config.yaml (the project configuration the seam reads) or change the shipped product defaults in packages/core/src/config/defaults.ts for every adopter?"
+    owner: "owner"
+    askedAt: "2026-12-26T21:57:45.253Z"
+    expires: "2026-12-29T00:00:00Z"
+    default: "Declare the policy in this repository's committed .jaiship/config.yaml (enabled true, per-role soft limits, all three boundaries on); keep shipped product defaults unchanged."
 decisions: []
