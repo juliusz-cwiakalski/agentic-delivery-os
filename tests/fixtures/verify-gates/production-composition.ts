@@ -14,7 +14,7 @@
  * end to end.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { FileSystemFacts } from "../../../packages/adapters/src/file/config";
 import { nodeFileSystemFacts } from "../../../packages/adapters/src/file/index";
@@ -41,7 +41,7 @@ import { streamStarterFromRunner } from "../harness/stream";
 import {
   brandOf,
   cloneScopeFor,
-  createHostFixture,
+  guardStateFixtureRoot,
   type HostFixture,
   stateOverrideVariable,
 } from "../projects/state-scope";
@@ -491,11 +491,35 @@ const buildCheckout = (
   return { root, headSha };
 };
 
+const createProductionHostFixture = (label: string): HostFixture => {
+  const brand = brandOf();
+  const base = "/tmp/opencode";
+  mkdirSync(base, { recursive: true });
+  const hostRoot = mkdtempSync(join(base, `gh288-${label}-host-`));
+  const home = mkdtempSync(join(base, `gh288-${label}-home-`));
+  guardStateFixtureRoot(hostRoot, { brand });
+  guardStateFixtureRoot(home, { brand });
+  const environment = {
+    HOME: home,
+    [stateOverrideVariable(brand)]: hostRoot,
+  };
+  return {
+    brand,
+    hostRoot,
+    home,
+    environment,
+    dispose: () => {
+      rmSync(hostRoot, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    },
+  };
+};
+
 export const createVerifyGatesProductionHarness = (
   options: VerifyGatesProductionHarnessOptions,
 ): VerifyGatesProductionHarness => {
   const brand = brandOf();
-  const host = createHostFixture(options.label);
+  const host = createProductionHostFixture(options.label);
   const base = `${host.hostRoot}-vg-prod`;
   const checkout = buildCheckout(base, options);
   const counter = { value: 0 };

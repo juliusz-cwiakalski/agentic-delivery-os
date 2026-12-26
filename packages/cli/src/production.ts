@@ -372,6 +372,7 @@ import {
   normalizeDispatchRepositoryKey,
   normalizeRepositoryKey,
   normalizeRepositoryRemote,
+  normalizeSystemicFailureChecks,
   type OpenSyncCandidate,
   type OpenSyncCandidateList,
   type OpenSyncPorts,
@@ -653,6 +654,7 @@ import {
   QUALITY_GATES_RUNS_FILE_NAME,
   QUALITY_GATES_SCRIPT_NAME,
   QUEUE_DEFAULT_NEXT_ACTIONS,
+  SYSTEMIC_BASE_FAILURE_CONFIRM_TIMEOUT_MS,
   SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES,
   SYSTEMIC_BASE_FAILURE_FILE_NAME,
   SYSTEMIC_BASE_FAILURE_LOCK_FILE_NAME,
@@ -662,8 +664,11 @@ import {
   SYSTEMIC_BASE_FAILURE_RETENTION_LIMIT,
   SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
   type SystemicBaseFailureEntry,
+  type SystemicBaseFailureEvidenceObservation,
+  type SystemicBaseFailureLookup,
   type SystemicBaseFailureRead,
   type SystemicBaseFailureRecord,
+  type SystemicCandidateConfirmation,
   QUEUE_PARK_RECORD_KIND,
   QUEUE_REF_PATTERN,
   type QualityGatesDiagnostics,
@@ -1502,6 +1507,13 @@ const harnessKindOf = (value: string | undefined): HarnessKind | undefined =>
     : undefined;
 
 /** Construction facts the bin passes to the production composer. */
+/** One declared candidate-specific confirmation probe (GH-667 DEC-05). */
+export type SystemicCandidateProbeDeclaration = (query: {
+  readonly repository: string;
+  readonly integrationSha: string;
+  readonly checks: readonly string[];
+}) => { readonly file: string; readonly args: readonly string[]; readonly cwd?: string } | undefined;
+
 export type ProductionCompositionFacts = {
   readonly environment: Readonly<Record<string, string | undefined>>;
   readonly cwd: string;
@@ -1525,6 +1537,13 @@ export type ProductionCompositionFacts = {
    * inject a recording runner so composition is proven without a harness process.
    */
   readonly harnessSpawnRunner?: HarnessSpawnRunner;
+  /**
+   * The optional declared candidate-specific systemic confirmation probe
+   * (GH-667 DEC-05). Production uses it only when candidate check-run evidence
+   * at the head SHA is absent, under a 30_000 ms cap through the injected spawn
+   * seam; undefined means no probe is declared for the failure identity.
+   */
+  readonly systemicCandidateProbe?: SystemicCandidateProbeDeclaration;
   /**
    * The injected delivery static-check runner seam (GH-581). Production omits
    * it and spawns each resolved `GATE_STEP_TABLE` argv as a real child; tests
@@ -8252,6 +8271,227 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           } catch (error) {
             throw tagFactFailure(error, factStage);
           }
+        },
+        systemicBaseClassification: {
+          lookup: async (): Promise<SystemicBaseFailureLookup> => {
+            try {
+              const integrationSha = await mergeBaseOf();
+              if (
+                integrationSha === undefined ||
+                !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(integrationSha)
+              ) {
+                return { status: "absent" };
+              }
+              const read = readSystemicBaseFailureFile(stateDirectory);
+              if (read.status === "absent") return { status: "absent" };
+              if (read.status === "unavailable") {
+                return { status: "unavailable", detail: read.detail };
+              }
+              return {
+                status: "read",
+                repository: cloneKey,
+                integrationSha,
+                record: read.record,
+              };
+            } catch {
+              return { status: "unavailable", detail: "classification store read failed" };
+            }
+          },
+          confirm: async (match): Promise<SystemicCandidateConfirmation> => {
+            const matchChecks = Array.isArray(match.checks)
+              ? normalizeSystemicFailureChecks(match.checks)
+              : undefined;
+            if (matchChecks === undefined) {
+              return { status: "unavailable", detail: "classification checks are invalid" };
+            }
+            const runCandidateProbe = async (): Promise<SystemicCandidateConfirmation> => {
+              const probe = facts.systemicCandidateProbe;
+              if (probe === undefined) {
+                return { status: "unavailable", detail: "no candidate evidence or probe" };
+              }
+              let declared:
+                | { readonly file: string; readonly args: readonly string[]; readonly cwd?: string }
+                | undefined;
+              try {
+                declared = probe({
+                  repository: cloneKey,
+                  integrationSha: match.integrationSha,
+                  checks: [...matchChecks],
+                });
+              } catch {
+                return { status: "unavailable", detail: "candidate probe resolution failed" };
+              }
+              if (declared === undefined) {
+                return { status: "unavailable", detail: "no candidate probe declared" };
+              }
+              const environment: Record<string, string> = {};
+              for (const [key, value] of Object.entries(facts.environment)) {
+                if (typeof value === "string") environment[key] = value;
+              }
+              let result: Awaited<ReturnType<HarnessSpawnRunner>>;
+              try {
+                result = await harnessSpawnRunner(declared.file, [...declared.args], {
+                  cwd: declared.cwd ?? cwd,
+                  env: environment,
+                  timeout: SYSTEMIC_BASE_FAILURE_CONFIRM_TIMEOUT_MS,
+                });
+              } catch {
+                return { status: "unavailable", detail: "candidate probe failed" };
+              }
+              if (result.timedOut) {
+                return { status: "unavailable", detail: "candidate probe timed out" };
+              }
+              if (result.status === 0) return { status: "cleared" };
+              return {
+                status: "confirmed",
+                checks: matchChecks,
+                source: "candidate-check",
+                observedAt: nowIso(),
+              };
+            };
+            try {
+              const headSha = await commitRuntime.currentHead();
+              if (
+                headSha === undefined ||
+                !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(headSha)
+              ) {
+                return { status: "unavailable", detail: "candidate head is unresolved" };
+              }
+              const page = await client.readPipelineRun(headSha, VERIFY_GATES_CI_RUN_LIMIT);
+              if (!page.ok) {
+                if (page.code === "provider.not-found") return await runCandidateProbe();
+                return { status: "unavailable", detail: "candidate check-run read unavailable" };
+              }
+              if (page.value.pageItemCount >= VERIFY_GATES_CI_RUN_LIMIT) {
+                return { status: "unavailable", detail: "candidate check-run evidence is truncated" };
+              }
+              if (page.value.items.length === 0) return await runCandidateProbe();
+              const jobs = page.value.items.flatMap((run) => run.jobs);
+              if (
+                jobs.some(
+                  (job) =>
+                    job.jobState === "running" ||
+                    job.jobState === "queued" ||
+                    job.jobState === "canceled",
+                )
+              ) {
+                return { status: "ambiguous", detail: "candidate check-run evidence is pending" };
+              }
+              const failedJobs = jobs.filter((job) => job.jobState === "failed");
+              if (failedJobs.length === 0) {
+                if (jobs.some((job) => job.jobState === "succeeded")) return { status: "cleared" };
+                return { status: "unavailable", detail: "candidate evidence is incomplete" };
+              }
+              const failedChecks = normalizeSystemicFailureChecks(
+                failedJobs.map((job) => job.jobName),
+              );
+              if (failedChecks === undefined) {
+                return { status: "ambiguous", detail: "candidate failing checks are invalid" };
+              }
+              const sameChecks =
+                failedChecks.length === matchChecks.length &&
+                failedChecks.every((name, index) => name === matchChecks[index]);
+              if (!sameChecks) return { status: "cleared" };
+              const observedMs = Math.max(
+                ...failedJobs.map((job) => {
+                  const parsed = Date.parse(job.completedAt ?? job.startedAt ?? "");
+                  return Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY;
+                }),
+              );
+              return {
+                status: "confirmed",
+                checks: matchChecks,
+                source: "same-candidate-evidence",
+                observedAt: Number.isFinite(observedMs) ? new Date(observedMs).toISOString() : nowIso(),
+              };
+            } catch {
+              return { status: "unavailable", detail: "candidate confirmation failed" };
+            }
+          },
+          readBaseEvidence: async (
+            _changeRef,
+            query,
+          ): Promise<SystemicBaseFailureEvidenceObservation | undefined> => {
+            try {
+              const currentBase = await mergeBaseOf();
+              const querySha = typeof query.integrationSha === "string" ? query.integrationSha : "";
+              const integrationSha = querySha.length > 0 ? querySha : currentBase;
+              if (
+                integrationSha === undefined ||
+                !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(integrationSha) ||
+                (currentBase !== undefined && integrationSha !== currentBase)
+              ) {
+                return undefined;
+              }
+              const checks = Array.isArray(query.checks)
+                ? normalizeSystemicFailureChecks(query.checks)
+                : undefined;
+              if (checks === undefined) return undefined;
+              const repository =
+                typeof query.repository === "string" && query.repository.length > 0
+                  ? query.repository
+                  : cloneKey;
+              if (repository !== cloneKey) return undefined;
+              const page = await client.readPipelineRun(integrationSha, VERIFY_GATES_CI_RUN_LIMIT);
+              if (!page.ok) return undefined;
+              if (page.value.pageItemCount >= VERIFY_GATES_CI_RUN_LIMIT) return undefined;
+              if (page.value.items.length === 0) return undefined;
+              const jobs = page.value.items.flatMap((run) => run.jobs);
+              if (
+                jobs.some(
+                  (job) =>
+                    job.jobState === "running" ||
+                    job.jobState === "queued" ||
+                    job.jobState === "canceled",
+                )
+              ) {
+                return undefined;
+              }
+              const failedJobs = jobs.filter((job) => job.jobState === "failed");
+              if (failedJobs.length === 0) return undefined;
+              const failedChecks = normalizeSystemicFailureChecks(
+                failedJobs.map((job) => job.jobName),
+              );
+              if (failedChecks === undefined) return undefined;
+              const sameChecks =
+                failedChecks.length === checks.length &&
+                failedChecks.every((name, index) => name === checks[index]);
+              if (!sameChecks) return undefined;
+              const observedMs = Math.max(
+                ...failedJobs.map((job) => {
+                  const parsed = Date.parse(job.completedAt ?? job.startedAt ?? "");
+                  return Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY;
+                }),
+              );
+              const observedAt = Number.isFinite(observedMs)
+                ? new Date(observedMs).toISOString()
+                : nowIso();
+              return {
+                repository: cloneKey,
+                integrationSha,
+                checks,
+                evidence: {
+                  kind: "integration-base-observation",
+                  baseSha: integrationSha,
+                  observedAt,
+                  repository: cloneKey,
+                  checks: failedChecks,
+                  complete: true,
+                  available: true,
+                  evidenceStatus: "observed",
+                },
+              };
+            } catch {
+              return undefined;
+            }
+          },
+          record: (entry) => {
+            try {
+              recordSystemicBaseFailureEntry(stateDirectory, entry);
+            } catch {
+              // A classification write refusal is non-gating (GH-667 DEC-04).
+            }
+          },
         },
       },
     });
