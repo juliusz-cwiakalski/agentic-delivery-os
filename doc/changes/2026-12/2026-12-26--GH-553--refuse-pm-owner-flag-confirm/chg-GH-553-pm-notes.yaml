@@ -61,6 +61,12 @@ notes:
   - text: "Retro: setting TMPDIR to a repo-local path outside tmp/tmpdir broke build-claude-plugin's scratch-root guard (TC-INV-005) while fixing /tmp cross-device clone flake (ci-baseline-parity); use TMPDIR=$PWD/tmp/tmpdir for repo-local temp paths to satisfy both."
     type: retro
     date: "2026-12-26"
+  - text: "Gates battery rerun at head 0e966da29beff2fcc4040f4846dfdaff549bf160 with TMPDIR=$PWD/tmp/tmpdir: candidate obligations fresh PASS PROOF-01/02 ev 9d0c8cd233b6, PROOF-03/04 ev e5099b2b0934, PROOF-05 ev 5346e6c35607, PROOF-06 ev 758b80c62b1a, PROOF-07 ev 7b73171a09cc (8/8). Battery outcome event seq 104 eventKey a542a15532718ce8640bcb4e91df2bbd001716d766156c1cd4ef80ee7ec0235f: VERDICT fail 0/8, elapsedMs 1342756 boundMs 3831310; lint/format:check/typecheck/changeset-precheck pass, pnpm test fail 1 of 17955: tests/gate/gate-wiring-invariants.test.ts GH-593 TC-17 real fast-tier off/on overhead and active-only sampling > the real declared ten-step fast tier runs off and... (known host-load flake class per GH-658 pm-notes: child test-structure 5s default timeout / GH-543 remainderMs breach under concurrent lane load; not yet assumed). Log tmp/run-logs-runner/2026-12-26/145200-verify-gates-quality-gates.log. Delegating reproduction/diagnosis to @fixer."
+    type: info
+    date: "2026-12-26"
+  - text: "Retro: third gates battery failed only on GH-593 TC-17 fast-tier real run under concurrent host load after all other 17954 tests passed; diagnose isolated via @fixer, then rerun battery when host load allows and refresh obligations at final head."
+    type: retro
+    date: "2026-12-26"
   - text: "Retro: quality-gates battery failed at pnpm test with 3 failing cases (ci-baseline-parity depth-1 checkout, contract-production-composition TC-COMPOSE-435 owner removal, gate-wiring-invariants GH-593 TC-17 fast tier); diagnose via @fixer before any assumption of env flake, fix product-caused failures, then refresh required candidate obligations at the new head and rerun one battery."
     type: retro
     date: "2026-12-26"
