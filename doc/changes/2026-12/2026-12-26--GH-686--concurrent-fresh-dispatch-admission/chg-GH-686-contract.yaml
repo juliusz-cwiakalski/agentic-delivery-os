@@ -348,7 +348,7 @@ work:
     - {path: "tests/structure/queue-removal-contract.test.ts", reason: "Existing file references pre-existing exported identifiers that GH-686 keeps backward-compatible while fixing provisioning-window dispatch admission and live lane declared-scope resolution; this change does not modify this file. (references removeQueueDependency from packages/core/src/app/queue.ts)"}
     - {path: "tests/structure/queue-surface.test.ts", reason: "Existing file references pre-existing exported identifiers that GH-686 keeps backward-compatible while fixing provisioning-window dispatch admission and live lane declared-scope resolution; this change does not modify this file. (references queueIncidentRecordKey from packages/core/src/app/queue.ts)"}
 flags:
-  active: ["contract", "thin-coverage"]
+  active: ["contract", "thin-coverage", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "A provisioning wait could block or fail on a slow provisioner whose worktree creation outlives the queue lease TTL, or could refuse a legitimately slow concurrent lane.", mitigation: "Reuse the existing queue.lease-ttl 90 000 ms budget with the 1 000 ms claim-fence step; re-decide from observed live leases when the bound is spent so a lease that went stale at the TTL no longer blocks; tests cover both the wait-and-admit window and the budget-spent refusal with the injected delay/clock."}
