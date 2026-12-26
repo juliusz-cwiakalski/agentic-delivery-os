@@ -145,5 +145,3 @@ Additional templates are listed in [templates/README.md](templates/README.md), i
 - Command definitions: `.opencode/commands/*.md`
 - System bootstrap: `AGENTS.md`
 - PM configuration: `.ai/agent/pm-instructions.md`
-
-<!-- dirty probe -->
