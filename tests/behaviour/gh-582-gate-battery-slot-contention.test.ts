@@ -3,6 +3,7 @@
  * holder handling, and atomic holder publication over the real file adapter.
  */
 import { describe, expect, test } from "bun:test";
+import { spawn } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -15,11 +16,19 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { createNodeProcessPort } from "../../packages/adapters/src/daemon/index";
 import { createGateBatterySlotStore } from "../../packages/adapters/src/file/gate-battery-slots";
+import { createHostSpawnRunner } from "../../packages/adapters/src/host/index";
+import {
+  createQualityGatesOwnershipPort,
+  createQualityGatesTrackedSpawn,
+  mergeOwnedTrees,
+} from "../../packages/cli/src/production";
 import {
   GATE_BATTERY_RUNS_FILE_NAME,
   GATE_BATTERY_RUN_ROW_MAX_BYTES,
   GATE_BATTERY_RUN_SCHEMA_ID,
+  type GateBatteryProcessTreeIdentity,
   type GateBatteryRunRecord,
 } from "../../packages/core/src/contracts/index";
 
@@ -532,6 +541,440 @@ describe("GH-658 TC-03 process-tree, reused-PID, unknown-liveness ownership", ()
       expect(treeResult.releasedSlots).toEqual([]);
       expect(treeResult.resolvedRuns).toEqual([]);
       expect(unknownTree.runLedger.read("run-gh658-2")).toMatchObject({ state: "running" });
+    } finally {
+      rmSync(hostRoot, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
+
+describe("GH-658 production ownership seam over real foreground processes and bounded trees", () => {
+  const waitForValue = async <T>(read: () => T | undefined, timeoutMs = 3_000): Promise<T> => {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      const value = read();
+      if (value !== undefined) return value;
+      if (Date.now() >= deadline) throw new Error("timed out waiting for process observation");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  };
+
+  const treeIdentities = (tree: GateBatteryProcessTreeIdentity | undefined) =>
+    tree === undefined
+      ? []
+      : [...(tree.child === undefined ? [] : [tree.child]), ...(tree.descendants ?? [])];
+
+  test("the production port discovers a real foreground child and descendant, refuses a reused PID, and terminates only the owned tree", async () => {
+    const nodeProcess = createNodeProcessPort();
+    const port = createQualityGatesOwnershipPort(nodeProcess, process.pid);
+    const before = new Set(port.childPids());
+    const child = spawn(
+      process.execPath,
+      [
+        "-e",
+        'const { spawn } = require("node:child_process"); spawn(process.execPath, ["-e", "setInterval(()=>{},1000)"], { stdio: "ignore" }); setInterval(()=>{},1000);',
+      ],
+      { stdio: "ignore" },
+    );
+    const spawnedPids: number[] = [];
+    try {
+      if (child.pid === undefined) throw new Error("child did not spawn");
+      spawnedPids.push(child.pid);
+      const tree = await waitForValue(() => {
+        const discovered = port.discoverChildTree(before);
+        return discovered !== undefined &&
+          discovered.child?.pid === child.pid &&
+          (discovered.descendants?.length ?? 0) > 0
+          ? discovered
+          : undefined;
+      });
+      expect(tree.child?.pid).toBe(child.pid);
+      const descendant = tree.descendants?.[0];
+      expect(descendant).toBeDefined();
+      if (descendant === undefined) return;
+      spawnedPids.push(descendant.pid);
+      expect(nodeProcess.isAlive(child.pid)).toBe(true);
+      expect(nodeProcess.isAlive(descendant.pid)).toBe(true);
+      expect(port.processPort.observeTree?.(tree)).toEqual({ kind: "alive", tree });
+
+      const reused = { child: { pid: child.pid, startIdentity: "reused-pid-identity" } } as const;
+      expect(port.processPort.observeTree?.(reused)).toEqual({ kind: "terminated" });
+      expect(port.processPort.terminateTree?.(reused)).toEqual({ kind: "terminated" });
+      expect(nodeProcess.isAlive(child.pid)).toBe(true);
+      expect(nodeProcess.isAlive(descendant.pid)).toBe(true);
+
+      const exited = new Promise<NodeJS.Signals | null>((resolve) => {
+        child.once("exit", (_code, signal) => resolve(signal));
+      });
+      const termination = port.processPort.terminateTree?.(tree);
+      expect(termination?.kind === "terminated" || termination?.kind === "surviving").toBe(true);
+      const signal = await Promise.race([
+        exited,
+        new Promise<"timeout">((resolve) => setTimeout(() => resolve("timeout"), 3_000)),
+      ]);
+      expect(signal).not.toBe("timeout");
+      expect(signal).not.toBeNull();
+      await waitForValue(() =>
+        !nodeProcess.isAlive(child.pid) && !nodeProcess.isAlive(descendant.pid) ? true : undefined,
+      );
+      expect(port.processPort.observeTree?.(tree)).toEqual({ kind: "terminated" });
+    } finally {
+      for (const pid of spawnedPids) {
+        if (!nodeProcess.isAlive(pid)) continue;
+        try {
+          process.kill(pid, "SIGKILL");
+        } catch {
+          // The process already exited between the check and the signal.
+        }
+      }
+    }
+  }, 30_000);
+
+  test("production tracked spawn reports the merged owned tree through onOwnedTree across two real spawns", async () => {
+    const firstIdentity = { pid: 11, startIdentity: "start-11" } as const;
+    const descendantIdentity = { pid: 12, startIdentity: "start-12" } as const;
+    const nextIdentity = { pid: 13, startIdentity: "start-13" } as const;
+    const left = {
+      child: firstIdentity,
+      descendants: [descendantIdentity],
+      processGroupId: 10,
+    } as const;
+    const right = {
+      child: firstIdentity,
+      descendants: [descendantIdentity, nextIdentity],
+      processGroupId: 11,
+    } as const;
+    expect(mergeOwnedTrees(undefined, undefined)).toBeUndefined();
+    expect(mergeOwnedTrees(undefined, right)).toEqual(right);
+    expect(mergeOwnedTrees(left, undefined)).toEqual(left);
+    expect(mergeOwnedTrees(left, right)).toEqual({
+      child: firstIdentity,
+      descendants: [descendantIdentity, nextIdentity],
+      processGroupId: 10,
+    });
+
+    const nodeProcess = createNodeProcessPort();
+    const ownershipPort = createQualityGatesOwnershipPort(nodeProcess, process.pid);
+    const observed: GateBatteryProcessTreeIdentity[] = [];
+    const environment = Object.fromEntries(
+      Object.entries(process.env).filter(
+        (entry): entry is [string, string] => typeof entry[1] === "string",
+      ),
+    );
+    const tracked = createQualityGatesTrackedSpawn({
+      ownershipPort,
+      spawnRunner: createHostSpawnRunner(),
+      environment,
+      onOwnedTree: (tree) => {
+        observed.push(tree);
+      },
+    });
+    const first = await tracked(
+      process.execPath,
+      ["-e", "setTimeout(() => {}, 200)"],
+      process.cwd(),
+      10_000,
+    );
+    expect(first.status).toBe(0);
+    const second = await tracked(
+      process.execPath,
+      ["-e", "setTimeout(() => {}, 200)"],
+      process.cwd(),
+      10_000,
+    );
+    expect(second.status).toBe(0);
+    expect(observed).toHaveLength(2);
+    const firstTree = observed[0];
+    const secondTree = observed[1];
+    const firstPid = firstTree?.child?.pid;
+    expect(firstPid).toBeGreaterThan(0);
+    expect(secondTree?.child?.pid).toBe(firstPid);
+    const mergedPids = treeIdentities(secondTree).map((identity) => identity.pid);
+    expect(mergedPids).toContain(firstPid);
+    const secondPid = secondTree?.descendants?.find((identity) => identity.pid !== firstPid)?.pid;
+    expect(secondPid).toBeGreaterThan(0);
+    expect(mergedPids).toContain(secondPid);
+
+    let callbackFailures = 0;
+    const trackedWithThrowingCallback = createQualityGatesTrackedSpawn({
+      ownershipPort,
+      spawnRunner: createHostSpawnRunner(),
+      environment,
+      onOwnedTree: () => {
+        callbackFailures += 1;
+        throw new Error("recorder ownership callback failure");
+      },
+    });
+    const third = await trackedWithThrowingCallback(
+      process.execPath,
+      ["-e", "setTimeout(() => {}, 100)"],
+      process.cwd(),
+      10_000,
+    );
+    expect(third.status).toBe(0);
+    expect(callbackFailures).toBe(1);
+  }, 30_000);
+
+  test("production terminateTree reports terminated and unknown post-signal outcomes and signals the recorded group", () => {
+    const childIdentity = { pid: 88021, startIdentity: "88021" } as const;
+    const descendantIdentity = { pid: 88022, startIdentity: "88022" } as const;
+    const tree = {
+      child: childIdentity,
+      descendants: [descendantIdentity],
+      processGroupId: 88029,
+    } as const;
+
+    const alive = new Map<number, number>([
+      [childIdentity.pid, 88021],
+      [descendantIdentity.pid, 88022],
+    ]);
+    const terminatedSignals: {
+      readonly pid: number;
+      readonly signal: NodeJS.Signals | 0 | undefined;
+    }[] = [];
+    const terminatedNodeProcess = createNodeProcessPort({
+      startTimeMsImpl: (pid) => alive.get(pid),
+      killImpl: (pid, signal) => {
+        if (signal === 0 || signal === undefined) return alive.has(pid);
+        terminatedSignals.push({ pid, signal });
+        if (alive.has(pid)) alive.delete(pid);
+        return true;
+      },
+    });
+    const terminatedPort = createQualityGatesOwnershipPort(terminatedNodeProcess, process.pid);
+    expect(terminatedPort.processPort.terminateTree?.(tree)).toEqual({ kind: "terminated" });
+    expect(terminatedSignals).toContainEqual({
+      pid: -tree.processGroupId,
+      signal: "SIGTERM",
+    });
+
+    let signalled = false;
+    const unknownSignals: {
+      readonly pid: number;
+      readonly signal: NodeJS.Signals | 0 | undefined;
+    }[] = [];
+    const unknownNodeProcess = createNodeProcessPort({
+      startTimeMsImpl: () => (signalled ? undefined : 88021),
+      killImpl: (_pid, signal) => {
+        if (signal === 0 || signal === undefined) return true;
+        unknownSignals.push({ pid: _pid, signal });
+        signalled = true;
+        return true;
+      },
+    });
+    const unknownPort = createQualityGatesOwnershipPort(unknownNodeProcess, process.pid);
+    const outcome = unknownPort.processPort.terminateTree?.({ child: childIdentity });
+    expect(outcome?.kind).toBe("unknown");
+    expect(unknownSignals).toHaveLength(1);
+    expect(unknownSignals[0]?.signal).toBe("SIGTERM");
+  }, 30_000);
+
+  test("the production ownership port reports unknown liveness without signalling and keeps the slot held", () => {
+    const hostRoot = tempHostRoot();
+    try {
+      const callerIdentity = { pid: 88010, startIdentity: "start-caller-88010" } as const;
+      const childIdentity = { pid: 88011, startIdentity: "start-child-88011" } as const;
+      const tree = { child: childIdentity } as const;
+      const signals: { readonly pid: number; readonly signal: NodeJS.Signals | 0 | undefined }[] =
+        [];
+      const nodeProcess = createNodeProcessPort({
+        startTimeMsImpl: () => undefined,
+        killImpl: (pid, signal) => {
+          if (signal === 0 || signal === undefined) return pid === childIdentity.pid;
+          signals.push({ pid, signal });
+          return true;
+        },
+      });
+      const ownershipPort = createQualityGatesOwnershipPort(nodeProcess, callerIdentity.pid);
+      expect(ownershipPort.processPort.observeProcess?.(childIdentity.pid)).toEqual({
+        kind: "unknown",
+      });
+      expect(ownershipPort.processPort.observeTree?.(tree)).toEqual({ kind: "unknown" });
+      expect(ownershipPort.processPort.terminateTree?.(tree)).toEqual({ kind: "unknown" });
+      expect(signals).toEqual([]);
+
+      const store = createGateBatterySlotStore({
+        hostRoot,
+        stateRoot: hostRoot,
+        pid: 7999,
+        isAlive: (pid) => nodeProcess.isAlive(pid),
+        nowMs: () => 9_999_999_999,
+        processPort: ownershipPort.processPort,
+      });
+      const directory = slotDirectoryOf(hostRoot);
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(
+        slotFileOf(hostRoot, 1),
+        JSON.stringify({
+          changeRef: "GH-658",
+          pid: callerIdentity.pid,
+          acquiredAt: "2026-12-20T00:00:00.000Z",
+          runId: "run-gh658-prod-unknown",
+          process: callerIdentity,
+          tree,
+        }),
+        { mode: 0o600 },
+      );
+      store.runLedger.write({
+        schemaId: GATE_BATTERY_RUN_SCHEMA_ID,
+        runId: "run-gh658-prod-unknown",
+        changeRef: "GH-658",
+        state: "running",
+        allocatedAtMs: 1,
+        waitStartedAtMs: 1,
+        acquiredAtMs: 2,
+        startedAtMs: 3,
+        slot: "slot-01",
+        process: callerIdentity,
+        tree,
+      });
+      const result = store.reconcile({ nowMs: 9_999_999_999 });
+      expect(result.releasedSlots).toEqual([]);
+      expect(result.resolvedRuns).toEqual([]);
+      expect(result.heldRuns).toHaveLength(1);
+      expect(existsSync(slotFileOf(hostRoot, 1))).toBe(true);
+      expect(store.runLedger.read("run-gh658-prod-unknown")?.state).toBe("running");
+      expect(signals).toEqual([]);
+    } finally {
+      rmSync(hostRoot, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  test("a surviving descendant reported by the production terminateTree keeps the slot reserved across reconciliation", () => {
+    const hostRoot = tempHostRoot();
+    try {
+      const callerIdentity = { pid: 88000, startIdentity: "88000" } as const;
+      const childIdentity = { pid: 88001, startIdentity: "88001" } as const;
+      const descendantIdentity = { pid: 88002, startIdentity: "88002" } as const;
+      const tree = { child: childIdentity, descendants: [descendantIdentity] } as const;
+      const alive = new Map<number, number>([
+        [childIdentity.pid, 88001],
+        [descendantIdentity.pid, 88002],
+      ]);
+      const signals: { readonly pid: number; readonly signal: NodeJS.Signals | 0 | undefined }[] =
+        [];
+      const nodeProcess = createNodeProcessPort({
+        startTimeMsImpl: (pid) => alive.get(pid),
+        killImpl: (pid, signal) => {
+          if (signal === 0 || signal === undefined) return alive.has(pid);
+          signals.push({ pid, signal });
+          if (pid === childIdentity.pid) alive.delete(childIdentity.pid);
+          return true;
+        },
+      });
+      const ownershipPort = createQualityGatesOwnershipPort(nodeProcess, callerIdentity.pid);
+      expect(ownershipPort.processPort.observeTree?.(tree)).toEqual({ kind: "alive", tree });
+      const termination = ownershipPort.processPort.terminateTree?.(tree);
+      expect(termination?.kind).toBe("surviving");
+      expect(termination?.tree?.descendants).toContainEqual(descendantIdentity);
+      expect(
+        signals.some((entry) => entry.pid === childIdentity.pid && entry.signal === "SIGTERM"),
+      ).toBe(true);
+      expect(
+        signals.some((entry) => entry.pid === descendantIdentity.pid && entry.signal === "SIGKILL"),
+      ).toBe(true);
+      expect(alive.has(descendantIdentity.pid)).toBe(true);
+
+      const store = createGateBatterySlotStore({
+        hostRoot,
+        stateRoot: hostRoot,
+        pid: 7999,
+        isAlive: (pid) => nodeProcess.isAlive(pid),
+        nowMs: () => 9_000,
+        processPort: ownershipPort.processPort,
+      });
+      const directory = slotDirectoryOf(hostRoot);
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(
+        slotFileOf(hostRoot, 1),
+        JSON.stringify({
+          changeRef: "GH-658",
+          pid: callerIdentity.pid,
+          acquiredAt: "2026-12-20T00:00:00.000Z",
+          runId: "run-gh658-prod-survivor",
+          process: callerIdentity,
+          tree,
+        }),
+        { mode: 0o600 },
+      );
+      store.runLedger.write({
+        schemaId: GATE_BATTERY_RUN_SCHEMA_ID,
+        runId: "run-gh658-prod-survivor",
+        changeRef: "GH-658",
+        state: "running",
+        allocatedAtMs: 1,
+        waitStartedAtMs: 1,
+        acquiredAtMs: 2,
+        startedAtMs: 3,
+        slot: "slot-01",
+        process: callerIdentity,
+        tree,
+      });
+      const result = store.reconcile({ nowMs: 9_000 });
+      expect(result.releasedSlots).toEqual([]);
+      expect(result.resolvedRuns).toEqual([]);
+      expect(result.heldRuns).toHaveLength(1);
+      expect(existsSync(slotFileOf(hostRoot, 1))).toBe(true);
+      const held = store.runLedger.read("run-gh658-prod-survivor");
+      expect(held?.state).toBe("running");
+      expect(treeIdentities(held?.tree)).toContainEqual(descendantIdentity);
+    } finally {
+      rmSync(hostRoot, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  test("a running row without an owned tree is held after caller loss because ownership cannot be proven", () => {
+    const hostRoot = tempHostRoot();
+    try {
+      let terminations = 0;
+      const callerIdentity = { pid: 7001, startIdentity: "start-caller-7001" } as const;
+      const store = createGateBatterySlotStore({
+        hostRoot,
+        stateRoot: hostRoot,
+        pid: 7999,
+        isAlive: () => true,
+        processPort: {
+          observeProcess: (pid) =>
+            pid === callerIdentity.pid
+              ? { kind: "gone" }
+              : { kind: "alive", identity: { pid, startIdentity: `start-${String(pid)}` } },
+          terminateTree: () => {
+            terminations += 1;
+            return { kind: "terminated" };
+          },
+        },
+      });
+      const directory = slotDirectoryOf(hostRoot);
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(
+        slotFileOf(hostRoot, 1),
+        JSON.stringify({
+          changeRef: "GH-658",
+          pid: callerIdentity.pid,
+          acquiredAt: "2026-12-20T00:00:00.000Z",
+          runId: "run-gh658-no-tree",
+          process: callerIdentity,
+        }),
+        { mode: 0o600 },
+      );
+      store.runLedger.write({
+        schemaId: GATE_BATTERY_RUN_SCHEMA_ID,
+        runId: "run-gh658-no-tree",
+        changeRef: "GH-658",
+        state: "running",
+        allocatedAtMs: 1,
+        waitStartedAtMs: 1,
+        acquiredAtMs: 2,
+        startedAtMs: 3,
+        slot: "slot-01",
+        process: callerIdentity,
+      });
+      const result = store.reconcile({ nowMs: 9_000 });
+      expect(result.releasedSlots).toEqual([]);
+      expect(result.resolvedRuns).toEqual([]);
+      expect(result.heldRuns).toHaveLength(1);
+      expect(existsSync(slotFileOf(hostRoot, 1))).toBe(true);
+      expect(store.runLedger.read("run-gh658-no-tree")?.state).toBe("running");
+      expect(terminations).toBe(0);
     } finally {
       rmSync(hostRoot, { recursive: true, force: true });
     }

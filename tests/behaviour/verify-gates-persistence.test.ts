@@ -47,6 +47,7 @@ import {
   VERIFY_GATES_MAX_CITATION_NAMES,
   GATE_BATTERY_RUNS_FILE_NAME,
   GATE_BATTERY_RUN_SCHEMA_ID,
+  type GateBatteryProcessTreeIdentity,
   type GateBatteryRunLedgerPort,
   type GateBatteryRunRecord,
   type GateBatterySlotPort,
@@ -581,7 +582,12 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
           readonly cwd: string;
           readonly steps?: readonly string[];
         },
-        options: { readonly timeoutMs: number },
+        options: {
+          readonly timeoutMs: number;
+          readonly changeRef?: string;
+          readonly runId?: string;
+          readonly onOwnedTree?: (tree: GateBatteryProcessTreeIdentity) => void;
+        },
       ) => Promise<{
         readonly stdout: string;
         readonly stderr: string;
@@ -1428,6 +1434,134 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
         } else {
           expect(() => baseStore.runLedger.read(entry.runId)).toThrow();
         }
+      }
+    } finally {
+      rmSync(hostRoot, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  test("GH-658 TC-04 the recorder records an observed owned tree on the running ledger row and slot holder before terminal", async () => {
+    const hostRoot = gh658TempHostRoot();
+    try {
+      const store = createGateBatterySlotStore({
+        hostRoot,
+        stateRoot: hostRoot,
+        pid: 7001,
+        isAlive: () => true,
+        processPort: {
+          observeProcess: (pid) => ({
+            kind: "alive",
+            identity: { pid, startIdentity: `start-${String(pid)}` },
+          }),
+        },
+        nowMs: () => 5_000,
+      });
+      const tree = {
+        child: { pid: 7101, startIdentity: "start-7101" },
+        descendants: [{ pid: 7102, startIdentity: "start-7102" }],
+      } as const;
+      const { capsule, requests } = recorder();
+      const reads = { lifecycle: 0, provider: 0, verification: 0 };
+      let runningRow: GateBatteryRunRecord | undefined;
+      let holderTree: unknown;
+      const runtime = qualityRuntime(capsule, reads, {
+        gateBatterySlots: store,
+        gateBatteryRunLedger: store.runLedger,
+        newRunId: () => "run-gh658-owned-tree",
+        runAggregate: async (_command, options) => {
+          options.onOwnedTree?.(tree);
+          runningRow = store.runLedger.read("run-gh658-owned-tree");
+          const holderText = readFileSync(join(hostRoot, "gate-battery-slots", "slot-01"), "utf8");
+          holderTree = (JSON.parse(holderText) as { readonly tree?: unknown }).tree;
+          return { stdout: "2 pass\n0 fail\n", stderr: "", status: 0, timedOut: false };
+        },
+      });
+      const outcome = await run(["verify", "gates", "GH-658", "--quality-gates"], runtime);
+      expect(outcome.exitCode).toBe(0);
+      expect(runningRow).toMatchObject({ state: "running", tree });
+      expect(holderTree).toEqual(tree);
+      const terminal = store.runLedger.read("run-gh658-owned-tree");
+      expect(terminal).toMatchObject({ state: "terminal", terminalOutcome: "pass", tree });
+      expect(requests).toHaveLength(1);
+      expect(requests[0]?.payload).toMatchObject({
+        gateSet: "delivery.quality-gates.v1:tests,lint",
+      });
+    } finally {
+      rmSync(hostRoot, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  test("GH-658 TC-04 an ownership write failure after spawn yields unavailable and never green", async () => {
+    const hostRoot = gh658TempHostRoot();
+    try {
+      const baseStore = createGateBatterySlotStore({
+        hostRoot,
+        stateRoot: hostRoot,
+        pid: 7001,
+        isAlive: () => true,
+        processPort: {
+          observeProcess: (pid) => ({
+            kind: "alive",
+            identity: { pid, startIdentity: `start-${String(pid)}` },
+          }),
+        },
+        nowMs: () => 5_000,
+      });
+      const tree = { child: { pid: 7201, startIdentity: "start-7201" } } as const;
+      const failingSlots: GateBatterySlotPort = {
+        acquire: (request) => baseStore.acquire(request),
+        release: (slot) => baseStore.release(slot),
+        updateOwnership: () => {
+          throw new Error("ownership update failed");
+        },
+        reconcile: (input) => baseStore.reconcile(input),
+      };
+      const droppingTreeLedger: GateBatteryRunLedgerPort = {
+        write: (record) => {
+          if (record.state === "running" && record.tree !== undefined) return;
+          baseStore.runLedger.write(record);
+        },
+        read: (runId) => baseStore.runLedger.read(runId),
+        list: () => baseStore.runLedger.list(),
+      };
+      const cases = [
+        {
+          runId: "run-gh658-ownership-slot-failure",
+          slots: failingSlots,
+          ledger: baseStore.runLedger,
+        },
+        {
+          runId: "run-gh658-ownership-ledger-failure",
+          slots: baseStore,
+          ledger: droppingTreeLedger,
+        },
+      ] as const;
+      for (const entry of cases) {
+        const { capsule, requests } = recorder();
+        let spawns = 0;
+        const runtime = qualityRuntime(
+          capsule,
+          { lifecycle: 0, provider: 0, verification: 0 },
+          {
+            gateBatterySlots: entry.slots,
+            gateBatteryRunLedger: entry.ledger,
+            newRunId: () => entry.runId,
+            runAggregate: async (_command, options) => {
+              spawns += 1;
+              options.onOwnedTree?.(tree);
+              return { stdout: "2 pass\n0 fail\n", stderr: "", status: 0, timedOut: false };
+            },
+          },
+        );
+        const outcome = await run(["verify", "gates", "GH-658", "--quality-gates"], runtime);
+        expect(outcome.exitCode).toBe(2);
+        expect(errorOf(outcome).code).toBe("verify.gates.unavailable");
+        expect(spawns).toBe(1);
+        expect(requests).toHaveLength(0);
+        expect(entry.ledger.read(entry.runId)).toMatchObject({
+          state: "terminal",
+          terminalOutcome: "fail",
+        });
       }
     } finally {
       rmSync(hostRoot, { recursive: true, force: true });

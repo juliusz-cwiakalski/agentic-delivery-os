@@ -1411,12 +1411,12 @@ const readProcChildrenPids = (pid: number): readonly number[] => {
   }
 };
 
-type QualityGatesOwnershipObservation =
+export type QualityGatesOwnershipObservation =
   | { readonly kind: "alive"; readonly identity: GateBatteryProcessIdentity }
   | { readonly kind: "gone" }
   | { readonly kind: "unknown" };
 
-type QualityGatesTreeObservation =
+export type QualityGatesTreeObservation =
   | { readonly kind: "terminated" }
   | {
       readonly kind: "alive" | "surviving" | "unknown";
@@ -1424,7 +1424,7 @@ type QualityGatesTreeObservation =
     };
 
 /** The foreground process-tree tracking/termination port for the recorder child. */
-const createQualityGatesOwnershipPort = (
+export const createQualityGatesOwnershipPort = (
   nodeProcess: ReturnType<typeof createNodeProcessPort>,
   ownPid: number,
 ) => {
@@ -1555,7 +1555,7 @@ const createQualityGatesOwnershipPort = (
 };
 
 /** Merge two observed execution-tree identities without unbounded growth. */
-const mergeOwnedTrees = (
+export const mergeOwnedTrees = (
   current: GateBatteryProcessTreeIdentity | undefined,
   next: GateBatteryProcessTreeIdentity | undefined,
 ): GateBatteryProcessTreeIdentity | undefined => {
@@ -1583,6 +1583,46 @@ const mergeOwnedTrees = (
     ...(child === undefined ? {} : { child }),
     ...(descendants.length === 0 ? {} : { descendants }),
     ...(processGroupId === undefined ? {} : { processGroupId }),
+  };
+};
+
+/**
+ * Track the foreground child tree of each aggregate spawn through the injected
+ * ownership port and report the merged owned tree as soon as it is observed
+ * (GH-658 AC-03). The tree is bounded to the recorder's own children; nothing
+ * detaches and no background process or timer is started.
+ */
+export const createQualityGatesTrackedSpawn = (input: {
+  readonly ownershipPort: ReturnType<typeof createQualityGatesOwnershipPort>;
+  readonly spawnRunner: HarnessSpawnRunner;
+  readonly environment: Readonly<Record<string, string>>;
+  readonly onOwnedTree?: (tree: GateBatteryProcessTreeIdentity) => void;
+}): ((
+  file: string,
+  args: readonly string[],
+  cwd: string,
+  timeout: number,
+) => Promise<Awaited<ReturnType<HarnessSpawnRunner>>>) => {
+  let accumulatedOwnedTree: GateBatteryProcessTreeIdentity | undefined;
+  return async (file, args, cwd, timeout) => {
+    const beforeChildren = new Set(input.ownershipPort.childPids());
+    const pending = input.spawnRunner(file, [...args], {
+      cwd,
+      env: input.environment,
+      timeout,
+    });
+    const discovered = input.ownershipPort.discoverChildTree(beforeChildren);
+    if (discovered !== undefined) {
+      accumulatedOwnedTree = mergeOwnedTrees(accumulatedOwnedTree, discovered);
+      if (accumulatedOwnedTree !== undefined) {
+        try {
+          input.onOwnedTree?.(accumulatedOwnedTree);
+        } catch {
+          // The recorder records its own ownership failure and fails closed.
+        }
+      }
+    }
+    return await pending;
   };
 };
 
@@ -7879,32 +7919,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           for (const [key, value] of Object.entries(facts.environment)) {
             if (typeof value === "string") environment[key] = value;
           }
-          let accumulatedOwnedTree: GateBatteryProcessTreeIdentity | undefined;
-          const spawnTracked = async (
-            file: string,
-            args: readonly string[],
-            cwd: string,
-            timeout: number,
-          ): Promise<Awaited<ReturnType<HarnessSpawnRunner>>> => {
-            const beforeChildren = new Set(qualityGatesOwnershipPort.childPids());
-            const pending = harnessSpawnRunner(file, [...args], {
-              cwd,
-              env: environment,
-              timeout,
-            });
-            const discovered = qualityGatesOwnershipPort.discoverChildTree(beforeChildren);
-            if (discovered !== undefined) {
-              accumulatedOwnedTree = mergeOwnedTrees(accumulatedOwnedTree, discovered);
-              if (accumulatedOwnedTree !== undefined) {
-                try {
-                  options.onOwnedTree?.(accumulatedOwnedTree);
-                } catch {
-                  // The recorder records its own ownership failure and fails closed.
-                }
-              }
-            }
-            return await pending;
-          };
+          const spawnTracked = createQualityGatesTrackedSpawn({
+            ownershipPort: qualityGatesOwnershipPort,
+            spawnRunner: harnessSpawnRunner,
+            environment,
+            ...(options.onOwnedTree === undefined ? {} : { onOwnedTree: options.onOwnedTree }),
+          });
           const runSingle = () =>
             spawnTracked(command.file, command.args, command.cwd, options.timeoutMs);
           if (command.steps === undefined || command.steps.length === 0) {
