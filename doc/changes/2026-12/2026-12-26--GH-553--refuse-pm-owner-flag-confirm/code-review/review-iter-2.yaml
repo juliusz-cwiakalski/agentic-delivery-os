@@ -1,0 +1,218 @@
+iteration: 2
+status: PASS
+version: 1
+mode: local
+work_item_ref: GH-553
+branch: fix/GH-553/refuse-pm-owner-flag-confirm
+base: "main-tools (merge base 9b61e47a75c95264684c5da48486c4ade65761f6)"
+candidate: "0aceb51a1210ab04f5ab0e711906be277609b132"
+candidate_tree: "3db0482f739e63306a812990b9beebef171162b7"
+head_at_record: "318d19d146f9b2d72fe936259ea54eb1d8ea2e3e"
+contract_revision: 3
+bundle: "sha256:ad268d8972b6fd563cd68e257003282f92b58750092b83e67cbd4acd875e4f77"
+summary: "Round 2 re-reviews the remediation of RFIND-05 and nothing else moved: two files changed since the round-1 candidate, packages/core/src/domain/contract-write.ts (+11, the classify isReplay hook returns false when request.confirm carries an owner-only flag and the role is not owner) and tests/behaviour/contract-cli-classify.test.ts (+78, the already-active regression case). RFIND-05 is confirmed fixed: a non-owner confirm of an already-active owner-only flag now reaches the mutation and is refused change.role.forbidden at flags.active for all four flags and both non-owner writer roles, with zero bytes, events and commits, and mixed confirms refuse whole in every ordering; replay answers are preserved for owner and PM retries; removal rules are unchanged. The new regression case is red without the fix and green with it. All seven gating proofs are fresh PASS on the candidate and every gate the reviewer re-ran is green. No material finding stands. Two non-material findings are recorded: an unpinned replay answer for an owner-role retry (RFIND-07, coverage) and a remediation that landed through the lifecycle sweep commit without a step.done event (RFIND-08, process)."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 2
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    rfind: RFIND-07
+    severity: low
+    confidence: high
+    category: coverage
+    materiality: useful
+    route: coder
+    location: "tests/behaviour/contract-cli-classify.test.ts:225"
+    message: "No delivered case pins the replay answer of an owner-role retry for an already-active owner-only flag. The remediation guard (contract-write.ts:3456-3463) falls through to the no-change replay only because request.role is owner, and the transaction has no unchanged-document short-circuit after mutate (change-write-transaction.ts steps 10-12 write bytes, append change.classified and commit), so dropping the role half of the guard would keep every delivered suite green while each owner retry appends a duplicate event and commit. The N-4 case at contract-cli-classify.test.ts:121-150 and the idempotency suites cover the PM flag contract with role pm only. The behaviour is correct today (reviewer probe B3-B5), so the finding is non-material."
+    suggestion: "Add one case that confirms an owner-only flag with --role owner, repeats the identical command and expects arm contract, replayed true, still one change.classified event and one commit."
+    cites:
+      - PROOF-02
+      - AC-02
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-08
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    route: pm
+    location: "doc/changes/2026-12/2026-12-26--GH-553--refuse-pm-owner-flag-confirm/events.jsonl:53"
+    message: "The RFIND-05 remediation did not land as a recorded step. The source and test changes were swept into the lifecycle commit a10d3aee0 \"fix(workflow): record delivery complete\" (trailers Refs: GH-553 and Areas: workflow, no RFIND-05 reference) instead of a commit-primitive step or phase commit, and no step.done followed the delivery reopen (capsule events 51 reopen, 52 complete, 53 resolve); the first-landing events at sequence 27 and 29 remain the only step evidence, the new regression case rides the PH-01-S03 declared path while the resolve cites PH-01-S01 alone, and .opencode/agents/coder.md:155 states a step is recorded only by its step done event. No gate is broken and the pm-notes note names both commits, so the link from RFIND-05 to the carrying commit survives only there."
+    suggestion: "Accept as a delivery-record note, or file a tooling ticket so a lifecycle completion cannot swallow uncommitted declared-path changes."
+    cites:
+      - RFIND-05
+    suppressed: false
+    published_url: null
+    published_at: null
+rfind_05:
+  status: "confirmed fixed"
+  resolution_claim: "reviewer-visible resolve event at sequence 53: by coder, step PH-01-S01 (commit 55b22198c)"
+  remediation_delta: "git diff 29b193de9..HEAD outside the change folder touches exactly two files: packages/core/src/domain/contract-write.ts (+11 at 3453-3463, inside the classify isReplay hook, before the no-change replay) and tests/behaviour/contract-cli-classify.test.ts (+78, one new case at 225-301). Docs, pins, CLI guidance and the changeset are byte-identical to round 1."
+  mechanism: "For a classify request whose confirm list carries any of CONTRACT_OWNER_FLAGS and whose role is not owner, the hook now returns false, so runTypedChangeWrite proceeds past the receipt arm to the mutation, where the GH-553 role check at contract-write.ts:2715 appends change.role.forbidden at flags.active and the failure return yields zero bytes, no event and no commit. An owner request, or one confirming PM flags only, is unchanged."
+  evidence:
+    - "Obligation PROOF-01 candidate PASS 8/8 on 0aceb51a1 (was 7/7 in round 1); evidence 72808b66... available, tool-observed"
+    - "Probe A: role pm and role contract-author, each of security, data, irreversible, protected-path already active: refused change.role.forbidden naming the flag and the owner-answer gate, field flags.active; bytes unchanged, 0 events, 0 commits, revision 4"
+    - "Probe C1-C4: mixed confirms refuse whole in either order, with a valid PM removal beside them, and with three active owner-only flags at once; no flag applied"
+    - "Probe B1-B5: PM-flag retries and owner-role retries of one, all four and mixed already-active owner-only flags answer arm contract, replayed true, 0 events, 0 commits"
+    - "Probe D1-D3: PM removal of an active owner-only flag without the owner answer is still refused; owner removal lands after the answer; an owner re-confirm after removal lands as a new event"
+    - "Removal check: round-1 tree 29b193de9 (confirm-loop fix present, isReplay fix absent) plus only the HEAD test file, built outside the source tree: 7 pass, 1 fail, the failure being the new already-active case at line 242 (replay arm received)"
+plan_status: ALL_STEPS_DONE
+plan_gaps: []
+scope_audit:
+  plan_diff_command: "refused (RFIND-06, accepted); never read as a pass"
+  method: "read-only `git diff --name-status <merge-base>...HEAD` compared with the declared PH-01 and PH-02 paths"
+  result: "No scope deviation. Eleven changed paths outside the change folder, every one declared: PH-01 (packages/core/src/domain/contract-write.ts, packages/cli/src/commands/contract.ts, the three behaviour suites) and PH-02 (feature-contract.md, feature-finding-lifecycle.md, change-lifecycle.md, 20-lifecycle-guide.md, doc-conformance.test.ts, the changeset). tests/structure/changeset-additivity.test.ts is declared read-only and is unmodified. No protected path, no prompt path, no frozen historical example, no other change folder."
+  steps_landed: "8 of 8 step.done events from the first delivery, PH-01-S01..S05 and PH-02-S01..S03. The remediation rode PH-01's declared paths but recorded no fresh step.done (RFIND-08); its landing commit is a10d3aee0."
+criteria:
+  - id: AC-01
+    verdict: PASS
+    note: "PROOF-01 PASS 8/8. The refusal holds for a flag that is not yet active (round 1) and for one that is already active (probe A, all four flags, both non-owner roles), with zero bytes, no event, no commit and mixed whole refusal in either order."
+  - id: AC-02
+    verdict: PASS
+    note: "PROOF-02, PROOF-03 and PROOF-05 PASS; owner-role confirm, owner-answer removal, all four PM flags confirm and VFACT removal, per-proposal role commands and read-only propose reproduced, plus owner and PM replay retries (probe B)."
+  - id: AC-03
+    verdict: PASS
+    note: "PROOF-04 PASS 4/4; packages/cli/src/commands/contract.ts is unchanged since round 1."
+  - id: AC-04
+    verdict: PASS
+    note: "The three behaviour suites exit 0 (8, 4 and 4 tests) and now carry the already-active regression case over all four owner-only flags beside the round-1 cases."
+  - id: AC-05
+    verdict: PASS
+    note: "PROOF-06 PASS 292/292 and PROOF-07 PASS 12/12; documents, pins and changeset are unchanged since round 1. lint change pass, preflight pass 8 checks 0 misses, plan validate valid, typecheck exit 0, boundaries exit 0, lint and format:check exit 0, changeset-precheck satisfied, commit-range lint PASS over 40 commits. PROOF-08 stays non-gating with quality gates and CI."
+test_coverage_gaps:
+  - "No delivered case pins the replay answer of an owner-role retry for an already-active owner-only flag (RFIND-07); the reviewer probe covers it this round only."
+  - "The already-active case uses --role pm, as AC-01 and PROOF-01 specify; role contract-author on an already-active owner-only flag is covered by reviewer probe A only."
+obligation_runs:
+  leg: candidate
+  candidate: "0aceb51a1210ab04f5ab0e711906be277609b132"
+  tree: "3db0482f739e63306a812990b9beebef171162b7"
+  results:
+    - id: PROOF-01
+      status: PASS
+      counts: "8/8"
+      evidence_available: true
+    - id: PROOF-02
+      status: PASS
+      counts: "8/8"
+      evidence_available: true
+    - id: PROOF-03
+      status: PASS
+      counts: "4/4"
+      evidence_available: true
+    - id: PROOF-04
+      status: PASS
+      counts: "4/4"
+      evidence_available: true
+    - id: PROOF-05
+      status: PASS
+      counts: "4/4"
+      evidence_available: true
+    - id: PROOF-06
+      status: PASS
+      counts: "292/292"
+      evidence_available: true
+    - id: PROOF-07
+      status: PASS
+      counts: "12/12"
+      evidence_available: true
+    - id: PROOF-08
+      status: NOT_RUN
+      note: "non-gating gate command; left to quality gates and CI"
+  evidence_trust: tool-observed
+  base_leg: "`obligation run --leg base --scope acceptance` refused \"no obligation matches leg base scope acceptance\": the change carries no security or data flag, so there is no acceptance set."
+  removal_check: "`obligation mutate GH-553 --id PROOF-01 --removal --role reviewer` refused again with \"the obligation PROOF-01 cites no command; a mutation needs one to run\", so no mutant leg was recorded and no fault was injected by hand. Substitute evidence gathered outside the source tree by tree composition only: the round-1 candidate 29b193de9 extracted with git archive, built, with only the HEAD contract-cli-classify.test.ts added, answers 7 pass 1 fail, the single failure being the new already-active case. The remediation's removal is killed by the delivered test."
+reproduction:
+  reviewer_probe:
+    what: "scratch test over the delivered write harness and CLI handler in the per-change local scope, 6 groups, 175 assertions, all green"
+    results:
+      - "A pm and contract-author, already-active owner-only flag, each of four: refused change.role.forbidden, zero bytes, 0 events, 0 commits"
+      - "B1-B5 PM-flag and owner-role retries of already-active flags: arm contract, replayed true, 0 events, 0 commits"
+      - "C1-C4 mixed refusals refuse whole in either order and with three active owner-only flags"
+      - "D1 PM removal of an active owner-only flag without the owner answer: refused change.role.forbidden"
+      - "D2, D2c removal of an inactive flag, remove-only request: replay on base and candidate alike (see observations)"
+      - "D2b new PM flag plus inactive owner-only removal: change.ref.unresolved nothing to remove, nothing applied"
+      - "D3 owner removal lands after the answer; owner re-confirm after removal lands as a second event"
+      - "E PM confirm of an active owner-only flag with a stale expected revision: change.revision.stale; the owner retry replays"
+      - "F owner confirming a new PM flag beside an active owner-only flag: lands, one event"
+  suites:
+    - command: "bun test tests/behaviour/contract-cli-classify.test.ts"
+      result: "8 pass 0 fail"
+    - command: "bun test tests/behaviour/contract-classify-correction.test.ts"
+      result: "4 pass 0 fail"
+    - command: "bun test tests/behaviour/contract-classify-propose.test.ts"
+      result: "4 pass 0 fail"
+    - command: "bun test tests/structure/changeset-additivity.test.ts"
+      result: "12 pass 0 fail"
+    - command: "bun test tests/checks/doc-conformance.test.ts"
+      result: "292 pass 0 fail"
+    - command: "bun test tests/behaviour/contract (31 files)"
+      result: "249 pass 0 fail"
+  gates:
+    - command: "pnpm typecheck (with the full pnpm build)"
+      result: "exit 0"
+    - command: "biome check on the two files changed since round 1"
+      result: "exit 0"
+    - command: "pnpm lint"
+      result: "exit 0"
+    - command: "pnpm format:check"
+      result: "exit 0"
+    - command: "bun run scripts/checks/changeset-precheck.ts"
+      result: "satisfied, 1 changeset added"
+    - command: "./scripts/lint-commit-range.sh --base main-tools"
+      result: "PASS, 40 commits, 0 offending"
+    - command: "jaiship lint change GH-553"
+      result: "verdict pass"
+    - command: "jaiship preflight GH-553"
+      result: "verdict pass, 8 checks, 0 misses (typed-block skipped: tracker block unknown)"
+    - command: "jaiship plan validate GH-553"
+      result: "valid, tier full, readyForDevelopment true"
+    - command: "jaiship review rounds allowed GH-553 --reader reviewer --round 2"
+      result: "allowed, earned by a material finding"
+    - command: "jaiship review rounds allowed GH-553 --reader reviewer --round 3"
+      result: "not earned: the round before carries no material finding"
+    - command: "jaiship verify change GH-553"
+      result: "verify.ledger.incomplete, result partial: the eleven-phase ledger is unpopulated while the change is in flight; observed, not a finding"
+watchlist:
+  touches: 5
+  detail: "packages/cli/src/commands/contract.ts (import, PROOF-01..05) and four test files (contract-cli-classify PROOF-01/02, contract-classify-correction PROOF-05, contract-classify-propose PROOF-03/04, doc-conformance PROOF-06). The remediation touched the contract-cli-classify test path, so PROOF-01 and PROOF-02 were re-run fresh on the candidate."
+  owner_gate_required: false
+  owner_gate_paths: []
+owner_gate:
+  flag: irreversible
+  state: pending
+  detail: "Open item question 1, \"owner gate: irreversible requires sign-off\" (owner), asked 2026-12-26T10:10:34Z, still unanswered. Reported by the reviewer and never cleared by the reviewer: the owner signs it with blockers answer including the rollback-plan add-on before completion."
+escalation: none
+escalation_note: "RFIND-07 is a non-material coverage finding and RFIND-08 a non-material process finding; neither category nor materiality earns a flag, so no classify command is attached."
+prior_findings: "RFIND-01..04 and RFIND-06 accepted and settled; none re-raised. RFIND-05 resolved by the coder through PH-01-S01 and verified this round; this verdict closes it."
+observations:
+  - "The round-1 report mis-transcribed its candidate SHA (…ceb89c…); the capsule gate.run events and the tree hash carry the true value 29b193de923c2f35383730664ceb59c6b0d7cf21 (tree 63b891436f83e226b2320d098ee61162af2e12e6). Recorded here, not rewritten there."
+  - "The round-1 scope audit counted twelve changed paths outside the change folder; the true count is eleven, the read-only changeset-additivity suite being unmodified."
+  - "A removal that changes nothing (an inactive flag in a remove-only request) answers as a replay on the merge base and the candidate alike, which is what makes a retried removal idempotent under N-4; the mutation's change.ref.unresolved \"nothing to remove\" is reached only when the request also changes state. Outside GH-553 (NG-01, removal rules unchanged); observed, not raised."
+  - "A PM confirm of an already-active owner-only flag with a stale --expect-revision now answers change.revision.stale, because transaction step 5 precedes the mutation; it is still a refusal with zero writes, and the owner retry still replays before the expectation checks."
+  - "The new case names its all-active refusal target `replayTarget`; the name describes the pre-fix answer it guards against."
+  - "The lane containment rejected a `--json` bundle redirect outside the worktree (permission.rejected external_directory); the bundle and its sections were read from stdout."
+structured_report:
+  Status: PASS
+  "Round Verdict": pass
+  "Findings Count": "2 issues (0c / 0h / 0m / 2l / 0i)"
+  "Plan Status": ALL_STEPS_DONE
+  "Plan Gaps": "none (OPEN_PHASES 0, EVIDENCE_MISSING 0, SCOPE_DEVIATION 0)"
+  "Test Coverage Gaps": "owner-role retry replay for an already-active owner-only flag is unpinned (RFIND-07)"
+  "Next Step": PROCEED
+reviewed_at: "2026-12-26T11:56:34Z"
+next_step: PROCEED
+further_round: "Not earned. Round 3 would need a material finding in round 2 and there is none (`jaiship review rounds allowed GH-553 --reader reviewer --round 3` answers not earned). The non-material findings go to their routes: RFIND-07 (coverage) to the coder, RFIND-08 (process) to the PM, each settled by a fix or a PM acceptance before the definition of done is met. The owner gate for irreversible stays pending."
