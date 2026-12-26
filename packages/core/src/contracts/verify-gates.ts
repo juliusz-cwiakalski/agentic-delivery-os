@@ -874,3 +874,167 @@ export type VerifyGatesHeadReport = {
   /** The operator remedy when the bound was reached (R45). */
   readonly remedy?: string;
 };
+
+/* ------------------------------------------------------------------------- */
+/* GH-667 — systemic base-failure classification record and pre-slot refusal. */
+/* Additive: one bounded host-local project-state record keyed on repository, */
+/* exact full integration SHA and sorted unique check names; no error-table  */
+/* row, reason token, gate.outcome key or record kind change.                 */
+/* ------------------------------------------------------------------------- */
+
+/** The host-local classification record file name. */
+export const SYSTEMIC_BASE_FAILURE_FILE_NAME = "systemic-base-failures.json" as const;
+
+/** The host-local exclusive lock file name. */
+export const SYSTEMIC_BASE_FAILURE_LOCK_FILE_NAME = "systemic-base-failures.lock" as const;
+
+/** The schema id of the host-local systemic base-failure record. */
+export const SYSTEMIC_BASE_FAILURE_SCHEMA_ID = "delivery.systemic-base-failure.v1" as const;
+
+/** The maximum number of retained classifications. */
+export const SYSTEMIC_BASE_FAILURE_RETENTION_LIMIT = 100 as const;
+
+/** The classification evidence lifetime in milliseconds (24 hours). */
+export const SYSTEMIC_BASE_FAILURE_EVIDENCE_TTL_MS = 86_400_000 as const;
+
+/** The bounded candidate-confirmation timeout in milliseconds. */
+export const SYSTEMIC_BASE_FAILURE_CONFIRM_TIMEOUT_MS = 30_000 as const;
+
+/** The maximum number of normalized check names in an identity. */
+export const SYSTEMIC_BASE_FAILURE_MAX_CHECKS = 20 as const;
+
+/** The maximum character length of each bounded field. */
+export const SYSTEMIC_BASE_FAILURE_FIELD_MAX_CHARS = 120 as const;
+
+/** The read cap and serialized write-document budget in bytes. */
+export const SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES = 524_288 as const;
+
+/** The maximum attempts to acquire the exclusive store lock. */
+export const SYSTEMIC_BASE_FAILURE_LOCK_MAX_ATTEMPTS = 40 as const;
+
+/** The delay between two lock-acquisition attempts in milliseconds. */
+export const SYSTEMIC_BASE_FAILURE_LOCK_RETRY_MS = 50 as const;
+
+/** The age after which an existing lock may be taken over in milliseconds. */
+export const SYSTEMIC_BASE_FAILURE_LOCK_STALE_MS = 10_000 as const;
+
+/** Positive base evidence observed at the exact integration SHA. */
+export type SystemicBaseFailureEvidence = {
+  readonly kind: "integration-base-observation";
+  readonly baseSha: string;
+  readonly observedAt: string;
+};
+
+/** One persisted systemic base-failure classification entry. */
+export type SystemicBaseFailureEntry = {
+  readonly repository: string;
+  readonly integrationSha: string;
+  readonly checks: readonly string[];
+  readonly evidence: SystemicBaseFailureEvidence;
+  readonly fixRef?: string;
+  readonly classifiedAt: string;
+  readonly expiresAt: string;
+};
+
+/** The host-local classification record document. */
+export type SystemicBaseFailureRecord = {
+  readonly schemaId: typeof SYSTEMIC_BASE_FAILURE_SCHEMA_ID;
+  readonly entries: readonly SystemicBaseFailureEntry[];
+};
+
+/** The result of reading the host-local classification record. */
+export type SystemicBaseFailureRead =
+  | { readonly status: "read"; readonly record: SystemicBaseFailureRecord }
+  | { readonly status: "absent" }
+  | { readonly status: "unavailable"; readonly detail: string };
+
+/** The result of one repository + exact integration SHA lookup. */
+export type SystemicBaseFailureLookup =
+  | {
+      readonly status: "read";
+      readonly repository: string;
+      readonly integrationSha: string;
+      readonly record: SystemicBaseFailureRecord;
+    }
+  | { readonly status: "absent" }
+  | { readonly status: "unavailable"; readonly detail: string };
+
+/** The bounded candidate-specific confirmation outcome. */
+export type SystemicCandidateConfirmation =
+  | {
+      readonly status: "confirmed";
+      readonly checks: readonly string[];
+      readonly source: "candidate-check" | "same-candidate-evidence";
+      readonly observedAt: string;
+    }
+  | { readonly status: "cleared" }
+  | { readonly status: "unavailable"; readonly detail?: string }
+  | { readonly status: "ambiguous"; readonly detail?: string };
+
+/** The pure pre-slot admission decision: proceed to full verification or refuse. */
+export type SystemicBaseFailureDecision =
+  | { readonly verdict: "proceed"; readonly reason: string }
+  | {
+      readonly verdict: "refuse";
+      readonly integrationSha: string;
+      readonly checks: readonly string[];
+      readonly evidence: SystemicBaseFailureEvidence;
+      readonly fixRef?: string;
+      readonly confirmationSource: "candidate-check" | "same-candidate-evidence";
+      readonly reason: string;
+    };
+
+/** The bounded, scrubbed refusal detail emitted on a confirmed match. */
+export type SystemicBaseFailureRefusalDetail = {
+  readonly integrationSha: string;
+  readonly checks: readonly string[];
+  readonly evidence: SystemicBaseFailureEvidence;
+  readonly fixRef?: string;
+  readonly confirmationSource: "candidate-check" | "same-candidate-evidence";
+  readonly reason: string;
+};
+
+/**
+ * One bounded base observation candidate supplied to the pure derivation.
+ * Validation flags make incomplete, unavailable, timed-out, truncated or
+ * over-budget observations explicit so they are never classified.
+ */
+export type SystemicBaseFailureEvidenceObservation = {
+  readonly repository: string;
+  readonly integrationSha: string;
+  readonly checks: readonly string[];
+  readonly evidence: SystemicBaseFailureEvidence & {
+    readonly repository?: string;
+    readonly checks?: readonly string[];
+    readonly complete?: boolean;
+    readonly available?: boolean;
+    readonly evidenceStatus?: string;
+    readonly timedOut?: boolean;
+    readonly truncated?: boolean;
+    readonly overBudget?: boolean;
+    readonly fixRef?: string;
+  };
+  readonly fixRef?: string;
+};
+
+/** The injected systemic base-failure classification seam on the recorder. */
+export type SystemicBaseClassificationPort = {
+  readonly lookup: (
+    changeRef: string,
+  ) => Promise<SystemicBaseFailureLookup> | SystemicBaseFailureLookup;
+  readonly confirm: (
+    match: SystemicBaseFailureEntry,
+  ) => Promise<SystemicCandidateConfirmation> | SystemicCandidateConfirmation;
+  readonly readBaseEvidence: (
+    changeRef: string,
+    query: {
+      readonly repository: string;
+      readonly integrationSha: string;
+      readonly checks: readonly string[];
+    },
+  ) =>
+    | Promise<SystemicBaseFailureEvidenceObservation | undefined>
+    | SystemicBaseFailureEvidenceObservation
+    | undefined;
+  readonly record: (entry: SystemicBaseFailureEntry) => void | Promise<void>;
+};

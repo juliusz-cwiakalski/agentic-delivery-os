@@ -33,6 +33,18 @@ import {
   type QualityGatesFailingCase,
   type QualityGatesStepDiagnostic,
   STATUS_OWNER_ATTENTION_LABELS,
+  SYSTEMIC_BASE_FAILURE_EVIDENCE_TTL_MS,
+  SYSTEMIC_BASE_FAILURE_FIELD_MAX_CHARS,
+  SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES,
+  SYSTEMIC_BASE_FAILURE_MAX_CHECKS,
+  SYSTEMIC_BASE_FAILURE_RETENTION_LIMIT,
+  SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+  type SystemicBaseFailureDecision,
+  type SystemicBaseFailureEntry,
+  type SystemicBaseFailureEvidence,
+  type SystemicBaseFailureRead,
+  type SystemicBaseFailureRecord,
+  type SystemicBaseFailureRefusalDetail,
   VERIFY_GATES_CI_RUN_LIMIT,
   VERIFY_GATES_GATE_ORDER,
   VERIFY_GATES_INTEGRATION_BASE,
@@ -65,6 +77,7 @@ import {
   type VerifyGateVerdict,
   type WorkItem,
 } from "#contracts";
+import { normalizeSystemicFailureChecks } from "./merge-held-landing.js";
 import { evaluateRequiredJobGate, ownerAttentionLabels } from "./merge-probe.js";
 import type { VerifyLedgerEvaluation } from "./verify-change.js";
 
@@ -2400,5 +2413,211 @@ export const parseQualityGatesDiagnostics = (text: string): QualityGatesDiagnost
     truncatedFields: Math.trunc(parsed.truncatedFields),
     ...(typeof parsed.stdoutTail === "string" ? { stdoutTail: parsed.stdoutTail } : {}),
     ...(typeof parsed.stderrTail === "string" ? { stderrTail: parsed.stderrTail } : {}),
+  };
+};
+
+/* ------------------------------------------------------------------------- */
+/* GH-667 — systemic base-failure record and refusal detail helpers.          */
+/* Pure: validate the bounded record within the 524_288-byte read cap, emit  */
+/* compact JSON and cap/redact refusal fields. Never throws.                  */
+/* ------------------------------------------------------------------------- */
+
+const SYSTEMIC_CHAR_COUNT = (value: string): number => [...value].length;
+
+const SYSTEMIC_ENTRY_KEYS = new Set([
+  "repository",
+  "integrationSha",
+  "checks",
+  "evidence",
+  "fixRef",
+  "classifiedAt",
+  "expiresAt",
+]);
+const SYSTEMIC_EVIDENCE_KEYS = new Set(["kind", "baseSha", "observedAt"]);
+const SYSTEMIC_FULL_SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u;
+const SYSTEMIC_FIX_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
+
+const systemicFieldOk = (value: string): boolean =>
+  value.length > 0 && SYSTEMIC_CHAR_COUNT(value) <= SYSTEMIC_BASE_FAILURE_FIELD_MAX_CHARS;
+
+const systemicTimeMs = (value: string): number | undefined => {
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+};
+
+const unavailableRecord = (detail: string): SystemicBaseFailureRead => ({
+  status: "unavailable",
+  detail,
+});
+
+const parseSystemicEntry = (value: unknown): SystemicBaseFailureEntry | undefined => {
+  if (!isRecord(value)) return undefined;
+  for (const key of Object.keys(value)) {
+    if (!SYSTEMIC_ENTRY_KEYS.has(key)) return undefined;
+  }
+  const repository = value.repository;
+  const integrationSha = value.integrationSha;
+  if (typeof repository !== "string" || !systemicFieldOk(repository)) return undefined;
+  if (typeof integrationSha !== "string" || !SYSTEMIC_FULL_SHA.test(integrationSha)) {
+    return undefined;
+  }
+  if (!Array.isArray(value.checks)) return undefined;
+  const rawChecks: string[] = [];
+  for (const check of value.checks) {
+    if (typeof check !== "string") return undefined;
+    rawChecks.push(check);
+  }
+  const checks = normalizeSystemicFailureChecks(rawChecks);
+  if (
+    checks === undefined ||
+    checks.length !== rawChecks.length ||
+    !checks.every((check, index) => check === rawChecks[index])
+  ) {
+    return undefined;
+  }
+  if (!isRecord(value.evidence)) return undefined;
+  for (const key of Object.keys(value.evidence)) {
+    if (!SYSTEMIC_EVIDENCE_KEYS.has(key)) return undefined;
+  }
+  const evidence = value.evidence;
+  if (evidence.kind !== "integration-base-observation") return undefined;
+  if (typeof evidence.baseSha !== "string" || !SYSTEMIC_FULL_SHA.test(evidence.baseSha)) {
+    return undefined;
+  }
+  if (evidence.baseSha !== integrationSha) return undefined;
+  if (typeof evidence.observedAt !== "string" || systemicTimeMs(evidence.observedAt) === undefined) {
+    return undefined;
+  }
+  let fixRef: string | undefined;
+  if (value.fixRef !== undefined) {
+    if (typeof value.fixRef !== "string") return undefined;
+    const trimmed = value.fixRef.trim();
+    if (!systemicFieldOk(trimmed) || !SYSTEMIC_FIX_REF.test(trimmed)) return undefined;
+    fixRef = trimmed;
+  }
+  if (typeof value.classifiedAt !== "string" || typeof value.expiresAt !== "string") {
+    return undefined;
+  }
+  const classifiedMs = systemicTimeMs(value.classifiedAt);
+  const expiresMs = systemicTimeMs(value.expiresAt);
+  if (
+    classifiedMs === undefined ||
+    expiresMs === undefined ||
+    expiresMs !== classifiedMs + SYSTEMIC_BASE_FAILURE_EVIDENCE_TTL_MS
+  ) {
+    return undefined;
+  }
+  return {
+    repository,
+    integrationSha,
+    checks,
+    evidence: {
+      kind: "integration-base-observation",
+      baseSha: evidence.baseSha,
+      observedAt: evidence.observedAt,
+    },
+    ...(fixRef === undefined ? {} : { fixRef }),
+    classifiedAt: value.classifiedAt,
+    expiresAt: value.expiresAt,
+  };
+};
+
+/**
+ * Parse one host-local systemic base-failure record document. Malformed text,
+ * a wrong schema, over-cap content or any invalid/over-cap entry returns
+ * unavailable and never throws.
+ */
+export const parseSystemicBaseFailureRecord = (text: string): SystemicBaseFailureRead => {
+  if (typeof text !== "string") return unavailableRecord("record content is not text");
+  const byteLength = new TextEncoder().encode(text).length;
+  if (byteLength > SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES) {
+    return unavailableRecord(`record content exceeds ${String(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES)} bytes`);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return unavailableRecord("record content is malformed JSON");
+  }
+  if (!isRecord(parsed)) return unavailableRecord("record content is not an object");
+  if (parsed.schemaId !== SYSTEMIC_BASE_FAILURE_SCHEMA_ID) {
+    return unavailableRecord("record schema is not delivery.systemic-base-failure.v1");
+  }
+  if (!Array.isArray(parsed.entries)) {
+    return unavailableRecord("record entries are not an array");
+  }
+  if (parsed.entries.length > SYSTEMIC_BASE_FAILURE_RETENTION_LIMIT) {
+    return unavailableRecord("record exceeds the retention limit");
+  }
+  const entries: SystemicBaseFailureEntry[] = [];
+  for (const rawEntry of parsed.entries) {
+    const entry = parseSystemicEntry(rawEntry);
+    if (entry === undefined) return unavailableRecord("record entry is invalid");
+    entries.push(entry);
+  }
+  return {
+    status: "read",
+    record: { schemaId: SYSTEMIC_BASE_FAILURE_SCHEMA_ID, entries },
+  };
+};
+
+/** Serialize one systemic base-failure record as compact JSON text. */
+export const serializeSystemicBaseFailureRecord = (
+  record: SystemicBaseFailureRecord,
+): string =>
+  JSON.stringify({
+    schemaId: record.schemaId,
+    entries: record.entries.map((entry) => ({
+      repository: entry.repository,
+      integrationSha: entry.integrationSha,
+      checks: [...entry.checks],
+      evidence: {
+        kind: entry.evidence.kind,
+        baseSha: entry.evidence.baseSha,
+        observedAt: entry.evidence.observedAt,
+      },
+      ...(entry.fixRef === undefined ? {} : { fixRef: entry.fixRef }),
+      classifiedAt: entry.classifiedAt,
+      expiresAt: entry.expiresAt,
+    })),
+  });
+
+const clampSystemicChars = (value: string, max: number): string => {
+  const chars = [...value];
+  return chars.length <= max ? value : chars.slice(0, max).join("");
+};
+
+const systemicRefusalText = (value: string, redact?: (text: string) => string): string =>
+  clampSystemicChars(
+    redact === undefined ? value : redact(value),
+    SYSTEMIC_BASE_FAILURE_FIELD_MAX_CHARS,
+  );
+
+/**
+ * Build the bounded refusal detail from a refuse decision: at most 20 check
+ * names and every string capped at 120 characters, with the caller's redactor
+ * applied before bounding.
+ */
+export const systemicBaseFailureRefusalDetail = (
+  decision: Extract<SystemicBaseFailureDecision, { readonly verdict: "refuse" }>,
+  redact?: (text: string) => string,
+): SystemicBaseFailureRefusalDetail => {
+  const checks = decision.checks
+    .slice(0, SYSTEMIC_BASE_FAILURE_MAX_CHECKS)
+    .map((check) => systemicRefusalText(check, redact));
+  const evidence: SystemicBaseFailureEvidence = {
+    kind: "integration-base-observation",
+    baseSha: systemicRefusalText(decision.evidence.baseSha, redact),
+    observedAt: systemicRefusalText(decision.evidence.observedAt, redact),
+  };
+  return {
+    integrationSha: systemicRefusalText(decision.integrationSha, redact),
+    checks,
+    evidence,
+    ...(decision.fixRef === undefined
+      ? {}
+      : { fixRef: systemicRefusalText(decision.fixRef, redact) }),
+    confirmationSource: decision.confirmationSource,
+    reason: systemicRefusalText(decision.reason, redact),
   };
 };
