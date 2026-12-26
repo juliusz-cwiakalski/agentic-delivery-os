@@ -1,15 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-658"
-revision: 1
+revision: 2
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-69b369d2212d0d3b8c241ee5964e0af1"
+  key: "idem-f76f36ca9ea6357435ee7a9a52315ccc"
   outcome: "applied"
-blockers:
-  - ref: 1
-    text: "PH-01-S01 step done refused commit.commitlint-failed: rendered body is 1391 characters; the cap is 1200. The declared step action is 1173 characters and action plus verify evidence is 1281, so the step cannot land until the contract-author shortens the PH-01-S01 action (PH-03-S01 at 1153 will hit the same cap) through contract revise; PH-01 code and tests are complete and green in the worktree."
-    owner: "contract-author"
-    due: "PH-01"
-    raisedAt: "2026-12-26T01:25:42.286Z"
+blockers: []
 questions: []
 decisions: []
