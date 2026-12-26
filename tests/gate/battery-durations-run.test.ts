@@ -7,7 +7,7 @@
  * repository scratch root `tmp/tmpdir/`.
  */
 import { describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -2435,4 +2435,522 @@ describe("GH-593 TC-05 production battery entry records real spans with epoch in
       rmSync(root, { recursive: true, force: true });
     }
   }, 30_000);
+});
+
+const GH664_BUILD_ONCE = join(ROOT, "scripts/gate/build-once.ts");
+
+type Gh664FixturePackage = {
+  readonly dir: string;
+  readonly label: string;
+  readonly name: string;
+  readonly dependencyNames: readonly string[];
+};
+
+type Gh664Fixture = {
+  readonly root: string;
+  readonly scratchBase: string;
+  readonly packages: Readonly<Record<string, Gh664FixturePackage>>;
+  readonly packageDir: (label: string) => string;
+  readonly cleanup: () => void;
+};
+
+const gh664ProcStartMs = (pid: number): number | undefined => {
+  try {
+    const text = readFileSync(`/proc/${pid}/stat`, "utf8");
+    const closing = text.lastIndexOf(")");
+    const fields = text
+      .slice(closing + 2)
+      .trim()
+      .split(/\s+/u);
+    const ticks = Number(fields[19]);
+    const bootLine = readFileSync("/proc/stat", "utf8")
+      .split("\n")
+      .find((line) => line.startsWith("btime "));
+    const bootSeconds = Number(bootLine?.slice("btime ".length));
+    if (!Number.isFinite(ticks) || !Number.isFinite(bootSeconds)) return undefined;
+    return Math.trunc(bootSeconds * 1000 + ticks * 10);
+  } catch {
+    return undefined;
+  }
+};
+
+const gh664BuildScript = (label: string): string =>
+  [
+    'import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";',
+    'import { join } from "node:path";',
+    "const dir = import.meta.dir;",
+    "const label = " + JSON.stringify(label) + ";",
+    'const countsDir = process.env.GH664_COUNTS_DIR ?? join(dir, "../../tmp/counts");',
+    "mkdirSync(countsDir, { recursive: true });",
+    'appendFileSync(join(countsDir, `${label}.txt`), "1\\n");',
+    'if (existsSync(join(dir, "../../tmp/fail-" + label))) process.exit(1);',
+    'const source = readFileSync(join(dir, "src/index.ts"), "utf8");',
+    'const match = /export const value = "([^"]*)";/.exec(source);',
+    'const value = match?.[1] ?? "missing";',
+    'const dist = join(dir, "dist");',
+    "mkdirSync(dist, { recursive: true });",
+    'writeFileSync(join(dist, "index.js"), `export const value = ${JSON.stringify(value)};\\n`);',
+    'writeFileSync(join(dist, "index.d.ts"), "export declare const value: string;\\n");',
+    "",
+  ].join("\n");
+
+const createGh664Fixture = (label: string): Gh664Fixture => {
+  const root = mkdtempSync(join(ROOT, `tmp/tmpdir/gh664-${label}-`));
+  mkdirSync(join(root, "packages"), { recursive: true });
+  mkdirSync(join(root, "scripts/checks"), { recursive: true });
+  writeFileSync(join(root, ".gitignore"), "tmp/\n", "utf8");
+  writeFileSync(join(root, "pnpm-workspace.yaml"), 'packages:\n  - "packages/*"\n', "utf8");
+  writeFileSync(join(root, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n", "utf8");
+  writeFileSync(join(root, "tsconfig.json"), '{"compilerOptions":{}}\n', "utf8");
+  writeFileSync(join(root, "scripts/checks/exports-parity.ts"), "export {};\n", "utf8");
+  writeFileSync(join(root, "noop.ts"), "process.exit(0);\n", "utf8");
+  const helper = GH664_BUILD_ONCE;
+  writeFileSync(
+    join(root, "package.json"),
+    `${JSON.stringify(
+      {
+        name: "gh664-fixture-root",
+        version: "0.0.0",
+        private: true,
+        scripts: {
+          build: "pnpm -r build",
+          precheck: `bun run ${helper} open-root`,
+          check: "pnpm -r build && pnpm -r build",
+          postcheck: `bun run ${helper} close`,
+          pretypecheck: "pnpm build",
+          typecheck: "bun run noop.ts",
+          pretest: "pnpm build",
+          test: "bun run noop.ts",
+          "pretest:affected:run": "pnpm build",
+          "test:affected:run": "bun run noop.ts",
+        },
+      },
+      null,
+      2,
+    )}\n`,
+    "utf8",
+  );
+  const definitions: readonly {
+    readonly label: string;
+    readonly name: string;
+    readonly dependencyNames: readonly string[];
+  }[] = [
+    { label: "core", name: "@delivery-os/core", dependencyNames: [] },
+    { label: "cli", name: "@delivery-os/cli", dependencyNames: ["@delivery-os/core"] },
+  ];
+  const packages: Record<string, Gh664FixturePackage> = {};
+  for (const definition of definitions) {
+    const dir = join(root, "packages", definition.label);
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writeFileSync(
+      join(dir, "package.json"),
+      `${JSON.stringify(
+        {
+          name: definition.name,
+          version: "0.0.0",
+          private: true,
+          ...(definition.dependencyNames.length === 0
+            ? {}
+            : {
+                dependencies: Object.fromEntries(
+                  definition.dependencyNames.map((dependency) => [dependency, "workspace:*"]),
+                ),
+              }),
+          scripts: {
+            build: `bun run ${helper} run --package . -- bun run build.ts`,
+          },
+        },
+        null,
+        2,
+      )}\n`,
+      "utf8",
+    );
+    writeFileSync(join(dir, "build.ts"), gh664BuildScript(definition.label), "utf8");
+    writeFileSync(join(dir, "src/index.ts"), 'export const value = "v1";\n', "utf8");
+    writeFileSync(join(dir, "tsconfig.json"), '{"extends":"../../tsconfig.json"}\n', "utf8");
+    packages[definition.label] = { dir, ...definition };
+  }
+  return {
+    root,
+    scratchBase: join(root, "tmp/tmpdir/build-once-invocations"),
+    packages,
+    packageDir: (packageLabel) => join(root, "packages", packageLabel),
+    cleanup: () => rmSync(root, { recursive: true, force: true }),
+  };
+};
+
+const gh664RunHook = (
+  fixture: Gh664Fixture,
+  packageLabel: string,
+  extraEnv?: Readonly<Record<string, string>>,
+) => {
+  const environment: NodeJS.ProcessEnv = { ...process.env };
+  delete environment.JAISHIP_BUILD_INVOCATION_TOKEN;
+  for (const [key, value] of Object.entries(extraEnv ?? {})) environment[key] = value;
+  return spawnSync(
+    "bun",
+    [GH664_BUILD_ONCE, "run", "--package", ".", "--", "bun", "run", "build.ts"],
+    { cwd: fixture.packageDir(packageLabel), encoding: "utf8", env: environment },
+  );
+};
+
+const gh664WriteMarker = (
+  fixture: Gh664Fixture,
+  input: { readonly pid: number; readonly startedMs: number; readonly token?: string; readonly kind?: "root" | "recorder" },
+): string => {
+  const token = input.token ?? "gh664-valid-token";
+  const kind = input.kind ?? "root";
+  const directory = join(
+    fixture.scratchBase,
+    "invocations",
+    `${input.pid}-${Math.trunc(input.startedMs)}`,
+  );
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  writeFileSync(
+    join(directory, "marker.json"),
+    `${JSON.stringify({
+      version: 1,
+      token,
+      ownerPid: input.pid,
+      ownerStartedMs: Math.trunc(input.startedMs),
+      kind,
+    })}\n`,
+    { mode: 0o600 },
+  );
+  return directory;
+};
+
+const gh664ValidMarker = (fixture: Gh664Fixture, token?: string): void => {
+  const startedMs = gh664ProcStartMs(process.pid);
+  if (startedMs === undefined) throw new Error("the test process stat is unavailable");
+  gh664WriteMarker(fixture, {
+    pid: process.pid,
+    startedMs,
+    ...(token === undefined ? {} : { token }),
+  });
+};
+
+const gh664Counts = (fixture: Gh664Fixture, packageLabel: string): number => {
+  const path = join(fixture.root, "tmp/counts", `${packageLabel}.txt`);
+  if (!existsSync(path)) return 0;
+  return readFileSync(path, "utf8")
+    .split("\n")
+    .filter((line) => line.length > 0).length;
+};
+
+const gh664ResetCounts = (fixture: Gh664Fixture): void => {
+  rmSync(join(fixture.root, "tmp/counts"), { recursive: true, force: true });
+};
+
+const gh664DistFiles = (packageDir: string): Record<string, string> => {
+  const dist = join(packageDir, "dist");
+  const files: Record<string, string> = {};
+  for (const name of readdirSync(dist).sort()) {
+    files[name] = readFileSync(join(dist, name), "utf8");
+  }
+  return files;
+};
+
+const gh664LogLines = (text: string): string[] =>
+  text
+    .split("\n")
+    .filter((line) => line.startsWith("build-once:"));
+
+describe("GH-664 invocation-scoped validated build helper", () => {
+  test("TC-02 an unchanged second hook in one validated invocation reuses each package once and logs bounded relative lines", () => {
+    const fixture = createGh664Fixture("reuse");
+    try {
+      gh664ValidMarker(fixture);
+      const first = gh664RunHook(fixture, "core");
+      expect(first.status, first.stderr).toBe(0);
+      expect(gh664Counts(fixture, "core")).toBe(1);
+      expect(gh664Counts(fixture, "cli")).toBe(0);
+      const second = gh664RunHook(fixture, "core");
+      expect(second.status, second.stderr).toBe(0);
+      expect(gh664Counts(fixture, "core")).toBe(1);
+      const lines = gh664LogLines(`${first.stdout}${second.stdout}`);
+      expect(lines.some((line) => line.includes("reuse packages/core"))).toBe(true);
+      for (const line of lines) {
+        expect(line.length).toBeLessThanOrEqual(240);
+        expect(line).not.toContain(ROOT);
+        expect(line.startsWith("/")).toBe(false);
+      }
+      const cliFirst = gh664RunHook(fixture, "cli");
+      expect(cliFirst.status, cliFirst.stderr).toBe(0);
+      expect(gh664Counts(fixture, "cli")).toBe(1);
+      const cliSecond = gh664RunHook(fixture, "cli");
+      expect(cliSecond.status, cliSecond.stderr).toBe(0);
+      expect(gh664Counts(fixture, "cli")).toBe(1);
+    } finally {
+      fixture.cleanup();
+    }
+  }, 60_000);
+
+  test("TC-02 source, lockfile, manifest, tsconfig, generated-input and dependency-output changes invalidate reuse before consumption", () => {
+    const fixture = createGh664Fixture("invalidate");
+    try {
+      gh664ValidMarker(fixture);
+      expect(gh664RunHook(fixture, "core").status).toBe(0);
+      expect(gh664Counts(fixture, "core")).toBe(1);
+      const mutate = (name: string, action: () => void): void => {
+        action();
+        const before = gh664Counts(fixture, "core");
+        const rebuilt = gh664RunHook(fixture, "core");
+        expect(rebuilt.status, `${name}: ${rebuilt.stderr}`).toBe(0);
+        expect(rebuilt.stdout, name).toContain("rebuild packages/core");
+        expect(gh664Counts(fixture, "core"), name).toBe(before + 1);
+        const reused = gh664RunHook(fixture, "core");
+        expect(reused.status, name).toBe(0);
+        expect(reused.stdout, name).toContain("reuse packages/core");
+        expect(gh664Counts(fixture, "core"), name).toBe(before + 1);
+      };
+      mutate("source", () => {
+        writeFileSync(
+          join(fixture.packageDir("core"), "src/index.ts"),
+          'export const value = "v2";\n',
+          "utf8",
+        );
+      });
+      expect(readFileSync(join(fixture.packageDir("core"), "dist/index.js"), "utf8")).toContain(
+        "v2",
+      );
+      mutate("lockfile", () => {
+        writeFileSync(
+          join(fixture.root, "pnpm-lock.yaml"),
+          "lockfileVersion: '9.0'\n# changed\n",
+          "utf8",
+        );
+      });
+      mutate("manifest", () => {
+        const manifestPath = join(fixture.packageDir("core"), "package.json");
+        const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<string, unknown>;
+        manifest.description = "mutated manifest";
+        writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+      });
+      mutate("tsconfig", () => {
+        writeFileSync(
+          join(fixture.root, "tsconfig.json"),
+          '{"compilerOptions":{"strict":true}}\n',
+          "utf8",
+        );
+      });
+      mutate("generated-input", () => {
+        writeFileSync(
+          join(fixture.root, "scripts/checks/exports-parity.ts"),
+          "export {};\n// changed\n",
+          "utf8",
+        );
+      });
+      expect(gh664RunHook(fixture, "cli").status).toBe(0);
+      expect(gh664Counts(fixture, "cli")).toBe(1);
+      expect(gh664RunHook(fixture, "cli").status).toBe(0);
+      expect(gh664Counts(fixture, "cli")).toBe(1);
+      writeFileSync(
+        join(fixture.packageDir("core"), "src/index.ts"),
+        'export const value = "v3";\n',
+        "utf8",
+      );
+      expect(gh664RunHook(fixture, "core").status).toBe(0);
+      const cliAfterCoreChange = gh664RunHook(fixture, "cli");
+      expect(cliAfterCoreChange.status, cliAfterCoreChange.stderr).toBe(0);
+      expect(cliAfterCoreChange.stdout).toContain("rebuild packages/cli");
+      expect(gh664Counts(fixture, "cli")).toBe(2);
+    } finally {
+      fixture.cleanup();
+    }
+  }, 60_000);
+
+  test("TC-02 missing or corrupt dist output rebuilds and rebuilt bytes and declarations equal a from-scratch reference", () => {
+    const fixture = createGh664Fixture("parity");
+    try {
+      gh664ValidMarker(fixture);
+      expect(gh664RunHook(fixture, "core").status).toBe(0);
+      expect(gh664Counts(fixture, "core")).toBe(1);
+      const referenceDir = join(fixture.root, "tmp/ref-core");
+      mkdirSync(join(referenceDir, "src"), { recursive: true });
+      writeFileSync(
+        join(referenceDir, "src/index.ts"),
+        readFileSync(join(fixture.packageDir("core"), "src/index.ts"), "utf8"),
+        "utf8",
+      );
+      writeFileSync(
+        join(referenceDir, "build.ts"),
+        readFileSync(join(fixture.packageDir("core"), "build.ts"), "utf8"),
+        "utf8",
+      );
+      const referenceEnv: NodeJS.ProcessEnv = { ...process.env };
+      delete referenceEnv.JAISHIP_BUILD_INVOCATION_TOKEN;
+      referenceEnv.GH664_COUNTS_DIR = join(fixture.root, "tmp/ref-counts");
+      const reference = spawnSync("bun", ["run", "build.ts"], {
+        cwd: referenceDir,
+        encoding: "utf8",
+        env: referenceEnv,
+      });
+      expect(reference.status, reference.stderr).toBe(0);
+      const referenceFiles = gh664DistFiles(referenceDir);
+      expect(referenceFiles["index.d.ts"]).toContain("declare const value");
+      expect(gh664DistFiles(fixture.packageDir("core"))).toEqual(referenceFiles);
+
+      rmSync(join(fixture.packageDir("core"), "dist/index.js"), { force: true });
+      const missing = gh664RunHook(fixture, "core");
+      expect(missing.status, missing.stderr).toBe(0);
+      expect(missing.stdout).toContain("rebuild packages/core");
+      expect(gh664Counts(fixture, "core")).toBe(2);
+      expect(gh664DistFiles(fixture.packageDir("core"))).toEqual(referenceFiles);
+
+      writeFileSync(join(fixture.packageDir("core"), "dist/index.d.ts"), "corrupt\n", "utf8");
+      const corrupt = gh664RunHook(fixture, "core");
+      expect(corrupt.status, corrupt.stderr).toBe(0);
+      expect(corrupt.stdout).toContain("rebuild packages/core");
+      expect(gh664Counts(fixture, "core")).toBe(3);
+      expect(gh664DistFiles(fixture.packageDir("core"))).toEqual(referenceFiles);
+    } finally {
+      fixture.cleanup();
+    }
+  }, 60_000);
+
+  test("TC-03 standalone build, typecheck, test and affected-test without a parent token always build required packages", () => {
+    const fixture = createGh664Fixture("standalone");
+    try {
+      for (const script of ["build", "typecheck", "test", "test:affected:run"]) {
+        gh664ResetCounts(fixture);
+        const env: NodeJS.ProcessEnv = { ...process.env };
+        delete env.JAISHIP_BUILD_INVOCATION_TOKEN;
+        const result = spawnSync("pnpm", [script], {
+          cwd: fixture.root,
+          encoding: "utf8",
+          env,
+        });
+        expect(result.status, `${script}: ${result.stderr}`).toBe(0);
+        expect(gh664Counts(fixture, "core"), script).toBe(1);
+        expect(gh664Counts(fixture, "cli"), script).toBe(1);
+        expect(existsSync(join(fixture.scratchBase, "invocations"))).toBe(false);
+      }
+    } finally {
+      fixture.cleanup();
+    }
+  }, 90_000);
+
+  test("TC-03 a fresh checkout builds and foreign, stale or mismatched marker/token never authorizes reuse", () => {
+    const fixture = createGh664Fixture("isolation");
+    try {
+      const fresh = gh664RunHook(fixture, "core");
+      expect(fresh.status, fresh.stderr).toBe(0);
+      expect(gh664Counts(fixture, "core")).toBe(1);
+      expect(existsSync(join(fixture.packageDir("core"), "dist/index.js"))).toBe(true);
+
+      gh664WriteMarker(fixture, { pid: 999_999, startedMs: 1 });
+      const stale = gh664RunHook(fixture, "core");
+      expect(stale.status, stale.stderr).toBe(0);
+      expect(stale.stdout).toContain("build packages/core");
+      expect(gh664Counts(fixture, "core")).toBe(2);
+
+      const decoy = spawn("sleep", ["30"], { stdio: "ignore" });
+      try {
+        const decoyPid = decoy.pid;
+        if (decoyPid === undefined) throw new Error("the decoy process has no pid");
+        const foreignStarted = gh664ProcStartMs(decoyPid);
+        if (foreignStarted === undefined) throw new Error("the decoy process stat is unavailable");
+        gh664WriteMarker(fixture, { pid: decoyPid, startedMs: foreignStarted });
+        const foreign = gh664RunHook(fixture, "core");
+        expect(foreign.status, foreign.stderr).toBe(0);
+        expect(foreign.stdout).toContain("build packages/core");
+        expect(gh664Counts(fixture, "core")).toBe(3);
+      } finally {
+        decoy.kill("SIGKILL");
+      }
+
+      gh664ValidMarker(fixture, "gh664-valid-token");
+      const wrongToken = gh664RunHook(fixture, "core", {
+        JAISHIP_BUILD_INVOCATION_TOKEN: "gh664-wrong-token",
+      });
+      expect(wrongToken.status, wrongToken.stderr).toBe(0);
+      expect(wrongToken.stdout).toContain("build packages/core");
+      expect(gh664Counts(fixture, "core")).toBe(4);
+
+      const matchingToken = gh664RunHook(fixture, "core", {
+        JAISHIP_BUILD_INVOCATION_TOKEN: "gh664-valid-token",
+      });
+      expect(matchingToken.status, matchingToken.stderr).toBe(0);
+      expect(matchingToken.stdout).toContain("build packages/core");
+      expect(gh664Counts(fixture, "core")).toBe(5);
+      const matchingReuse = gh664RunHook(fixture, "core", {
+        JAISHIP_BUILD_INVOCATION_TOKEN: "gh664-valid-token",
+      });
+      expect(matchingReuse.status, matchingReuse.stderr).toBe(0);
+      expect(matchingReuse.stdout).toContain("reuse packages/core");
+      expect(gh664Counts(fixture, "core")).toBe(5);
+
+      const startedMs = gh664ProcStartMs(process.pid);
+      if (startedMs === undefined) throw new Error("the test process stat is unavailable");
+      const markerDir = join(
+        fixture.scratchBase,
+        "invocations",
+        `${process.pid}-${startedMs}`,
+      );
+      writeFileSync(join(markerDir, "marker.json"), "{ malformed\n", "utf8");
+      const malformed = gh664RunHook(fixture, "core");
+      expect(malformed.status, malformed.stderr).toBe(0);
+      expect(malformed.stdout).toContain("build packages/core");
+      expect(gh664Counts(fixture, "core")).toBe(6);
+    } finally {
+      fixture.cleanup();
+    }
+  }, 60_000);
+
+  test("TC-03 a failed build records no reusable state so the next run rebuilds", () => {
+    const fixture = createGh664Fixture("fail");
+    try {
+      gh664ValidMarker(fixture);
+      const first = gh664RunHook(fixture, "core");
+      expect(first.status, first.stderr).toBe(0);
+      expect(gh664Counts(fixture, "core")).toBe(1);
+      mkdirSync(join(fixture.root, "tmp"), { recursive: true });
+      writeFileSync(join(fixture.root, "tmp/fail-core"), "1\n", "utf8");
+      writeFileSync(
+        join(fixture.packageDir("core"), "src/index.ts"),
+        'export const value = "v-failing";\n',
+        "utf8",
+      );
+      const failed = gh664RunHook(fixture, "core");
+      expect(failed.status).not.toBe(0);
+      expect(gh664Counts(fixture, "core")).toBe(2);
+      rmSync(join(fixture.root, "tmp/fail-core"), { force: true });
+      const retried = gh664RunHook(fixture, "core");
+      expect(retried.status, retried.stderr).toBe(0);
+      expect(retried.stdout).toContain("rebuild packages/core");
+      expect(retried.stdout).not.toContain("reuse packages/core");
+      expect(gh664Counts(fixture, "core")).toBe(3);
+      const reused = gh664RunHook(fixture, "core");
+      expect(reused.status, reused.stderr).toBe(0);
+      expect(reused.stdout).toContain("reuse packages/core");
+      expect(gh664Counts(fixture, "core")).toBe(3);
+    } finally {
+      fixture.cleanup();
+    }
+  }, 60_000);
+
+  test("TC-03 unrelated concurrent invocations in one workspace stay isolated and release their own markers", async () => {
+    const fixture = createGh664Fixture("concurrent");
+    const runCheck = (): Promise<number> => {
+      const env: NodeJS.ProcessEnv = { ...process.env };
+      delete env.JAISHIP_BUILD_INVOCATION_TOKEN;
+      return new Promise((resolvePromise) => {
+        const child = spawn("pnpm", ["check"], { cwd: fixture.root, env });
+        child.on("close", (code) => resolvePromise(code ?? 1));
+        child.on("error", () => resolvePromise(1));
+      });
+    };
+    try {
+      const statuses = await Promise.all([runCheck(), runCheck()]);
+      expect(statuses).toEqual([0, 0]);
+      expect(gh664Counts(fixture, "core")).toBe(2);
+      expect(gh664Counts(fixture, "cli")).toBe(2);
+      const invocations = join(fixture.scratchBase, "invocations");
+      const leftovers = existsSync(invocations) ? readdirSync(invocations) : [];
+      expect(leftovers).toEqual([]);
+    } finally {
+      fixture.cleanup();
+    }
+  }, 120_000);
 });
