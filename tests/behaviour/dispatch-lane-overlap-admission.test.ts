@@ -43,6 +43,7 @@ import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
 import {
   type BrandIdentity,
   DISPATCH_LANE_PAYLOAD_SCHEMA,
+  DISPATCH_LANE_WORKTREE_KEY_PREFIX,
   DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA,
   type DispatchLaneRecord,
   type DispatchTranscriptRead,
@@ -3793,9 +3794,20 @@ describe("GH-686 live-scope source, precedence and resuming tolerance (PROOF-05)
 });
 
 /* ------------------------------------------------------------------------- */
-/* GH-686 RFIND-09 — a failed or torn durable lane-ledger read fails a fresh  */
-/* dispatch closed instead of resolving provisioning pending.                 */
+/* GH-686 RFIND-09 / RFIND-19 — a failed or torn durable lane-ledger read     */
+/* fails a fresh dispatch closed instead of resolving provisioning pending,   */
+/* while a decisive dispatch.lane record stays decisive for fresh and resume. */
 /* ------------------------------------------------------------------------- */
+
+const gh686SeedMalformedLaneWorktree = (store: StateStorePort, ref: string): void => {
+  gh585AppendRaw(
+    store,
+    `gh686-seed-malformed-worktree-${ref}`,
+    "queue.entry",
+    `${DISPATCH_LANE_WORKTREE_KEY_PREFIX}${ref}`,
+    { schema: "delivery.queue.entry.v1", ref },
+  );
+};
 
 describe("GH-686 torn durable ledger fresh-dispatch fail-closed (PROOF-01)", () => {
   test("a readable empty durable ledger resolves provisioning pending, waits through claim-fence and admits once the lane worktree record appears", async () => {
@@ -3888,4 +3900,108 @@ describe("GH-686 torn durable ledger fresh-dispatch fail-closed (PROOF-01)", () 
       }
     }, 30_000);
   }
+
+  test("a malformed dispatch.lane-worktrees record beside a sibling with no durable record fails a fresh dispatch closed with scope:unreadable and zero claim-fence waits", async () => {
+    const harness = createParityHarness({
+      label: "gh686-malformed-worktrees-fresh-closed",
+      ref: "GH-543",
+      extraRefs: ["GH-542"],
+    });
+    try {
+      gh686SeedMalformedLaneWorktree(harness.store, "GH-544");
+      gh686SeedParityLiveLease(harness, "GH-542");
+      gh585WriteLaneArtifacts(harness.checkout, "GH-543", ["packages/core/src/b.ts"]);
+      const run = await harness.run(["dispatch", "GH-543", "--json"]);
+      const error = run.envelope?.error;
+      expect(error?.code).toBe("queue.lease-conflict");
+      const text = gh585OutputTextOf(run);
+      expect(text).toContain("scope:unreadable; ref:GH-542");
+      expect(text).not.toContain("scope:unresolved");
+      expect(text).not.toContain("retry-exhausted");
+      expect(harness.waits.filter((wait) => wait.reason === "claim-fence")).toHaveLength(0);
+      expect(gh585LeasesFor(harness.store, "GH-543")).toHaveLength(0);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("a malformed dispatch.lane-worktrees record does not override a decisive dispatch.lane record: a fresh disjoint dispatch is admitted", async () => {
+    const harness = createParityHarness({
+      label: "gh686-malformed-worktrees-fresh-lane-record",
+      ref: "GH-543",
+      extraRefs: ["GH-542"],
+    });
+    try {
+      const worktree = join(harness.home, "worktrees", "GH-542");
+      gh585WriteLaneArtifacts(worktree, "GH-542", ["packages/core/src/a.ts"]);
+      gh686SeedRecordedLane(harness.store, {
+        ref: "GH-542",
+        sessionId: "ses-gh542",
+        state: "terminal",
+        worktreePath: worktree,
+        recordedAt: "2026-11-08T09:00:00.000Z",
+      });
+      gh686SeedMalformedLaneWorktree(harness.store, "GH-544");
+      gh686SeedParityLiveLease(harness, "GH-542");
+      gh585WriteLaneArtifacts(harness.checkout, "GH-543", ["packages/core/src/b.ts"]);
+      const run = await harness.run(["dispatch", "GH-543", "--json"]);
+      expect(run.exit).toBe(0);
+      const text = gh585OutputTextOf(run);
+      expect(text).not.toContain("scope:unreadable");
+      expect(text).not.toContain("queue.lease-conflict");
+      expect(
+        gh585LeasesFor(harness.store, "GH-543").some(
+          (lease) => lease.operation === "acquired" || lease.operation === "taken-over",
+        ),
+      ).toBe(true);
+      expect(harness.guarded.spawns).toBeGreaterThan(0);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("a malformed dispatch.lane-worktrees record does not admit a resuming lane past a live overlapping dispatch.lane-recorded sibling", async () => {
+    const harness = createParityHarness({
+      label: "gh686-malformed-worktrees-resume-overlap",
+      ref: "GH-543",
+      extraRefs: ["GH-542"],
+    });
+    try {
+      const worktree = join(harness.home, "worktrees", "GH-542");
+      gh585WriteLaneArtifacts(worktree, "GH-542", ["packages/core/src/b.ts"]);
+      gh686SeedRecordedLane(harness.store, {
+        ref: "GH-542",
+        sessionId: "ses-gh542",
+        state: "terminal",
+        worktreePath: worktree,
+        recordedAt: "2026-11-08T09:00:00.000Z",
+      });
+      gh686SeedMalformedLaneWorktree(harness.store, "GH-544");
+      gh686SeedParityLiveLease(harness, "GH-542");
+      gh585WriteLaneArtifacts(harness.checkout, "GH-543", ["packages/core/src/b.ts"]);
+      gh585SeedRecordedLane(harness.store, {
+        ref: "GH-543",
+        sessionId: "ses-gh543",
+        state: "terminal",
+      });
+      const run = await harness.run([
+        "dispatch",
+        "GH-543",
+        "--resume-prompt",
+        "continue",
+        "--json",
+      ]);
+      expect(run.exit).not.toBe(0);
+      const error = run.envelope?.error;
+      expect(error?.code).toBe("queue.lease-conflict");
+      const text = `${String(error?.summary ?? "")} ${JSON.stringify(run.envelope ?? {})}`;
+      expect(text).toContain("overlap:GH-542");
+      expect(text).toContain("shared:packages/core/src/b.ts");
+      expect(text).not.toContain("scope:unreadable");
+      expect(gh585LeasesFor(harness.store, "GH-543")).toHaveLength(0);
+      expect(harness.guarded.resumes).toBe(0);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
 });
