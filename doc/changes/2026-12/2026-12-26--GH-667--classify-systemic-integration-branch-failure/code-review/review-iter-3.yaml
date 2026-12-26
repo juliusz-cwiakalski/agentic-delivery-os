@@ -8,12 +8,12 @@ tree: d57ad62a9556d2d0c077b31f785763da245f3c1f
 merge_base: "699f0e1e5ca911d60bc6217044ec6b8861d402ed"
 contract_revision: 14
 status: PASS
-summary: "The remediation fixes RFIND-21 on both paths: through the real composer with the repository's suite map and committed workflow, none of the five jobs that merely run test-named scripts is treated as the tests suite any more, so a fix lane whose head is green on TS tests is not refused behind them and no entry is written while the base's TS tests is green, while the positive recording and refusal shapes and every negative control still behave. All 21 runnable proofs record a fresh PASS with available evidence on this candidate, every base leg is now attempted, the four gate vectors and the aggregate gate itself exit 0, and the reconciled specs and pins describe exactly the implemented rule. No material finding stands and no new finding is raised; the round passes and RFIND-21 closes with its verdict."
+summary: "The remediation fixes RFIND-21 on both paths: through the real composer with the repository's suite map and committed workflow, none of the five jobs that merely run test-named scripts is treated as the tests suite any more, so a fix lane whose head is green on TS tests is not refused behind them and no entry is written while the base's TS tests is green, while the positive recording and refusal shapes and every negative control still behave. All 21 runnable proofs record a fresh PASS with available evidence on this candidate, every base leg except the unrecordable PROOF-20 is attempted, the four gate vectors and the aggregate gate itself exit 0, and the reconciled specs and pins describe exactly the implemented rule. No material finding stands and RFIND-21 closes with this round's verdict. One useful out-of-scope process finding, RFIND-25, records a review-family defect met while recording the verdict; it is routed to the PM, needs a ticket, and does not affect the round."
 severity_breakdown:
   critical: 0
   high: 0
   medium: 0
-  low: 0
+  low: 1
   info: 0
 spec_compliance: PASS
 plan_compliance: PASS
@@ -25,7 +25,19 @@ review_seat:
   model: glm-5.4
   profile: delivery
   substituted: false
-findings: []
+findings:
+  - id: F-1
+    rfind: RFIND-25
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: "packages/cli/src/commands/review.ts:892"
+    message: "Out of scope for GH-667. `review rounds allowed --allow` records the ceiling raise as a review.verdict event with verdict pass under the seat's own event key (review.ts:892-898, finding-lifecycle.ts:838-845), so the capsule append answers duplicate for the reviewer's real pass of that round (adapters/src/file/capsule.ts:252-258). Established with the repository's deriveCapsuleEventKey: reviewer round 3 pass is a7a439e0f6ba, the allowance event written by 25926c975; the verdict commit 392f54e16 carried no verdict event, and the pre-code round 3 dropped the same way (b361dc9f6 then cdcddf605). From the raise until the review the merge-readiness checks reviewVerdictStands and noFurtherRound read passed (production.ts:16177-16191, 16559-16576, 16680-16688)."
+    suggestion: "File a ticket: record the ceiling raise under its own event kind or key, never as a pass verdict. RFIND-24 was withdrawn as the same finding with one mis-cited location."
+    suppressed: false
+    published_url: null
+    published_at: null
 rfind_21_verification:
   status: "the coder's resolution claim is verified; RFIND-21 closes with this round's verdict"
   fixed: "The workflow-file read and the run-command token mapping are deleted from the composer; a CI job name now canonicalizes only through an exact local suite id (production.ts:7915), an exact declared suite-map job (7916-7920) or the strict display-name rule that requires every token to be consumed by exactly one suite or a fixed noise token (7849-7886), and any unmapped name leaves the whole set verbatim."
@@ -46,7 +58,9 @@ evidence:
   notes: "Not raised as findings: the RFIND-21 fixtures still inject the committed ci.yml although the composer no longer reads it for vocabulary (the two remaining readers, ciGateNames and ciMirrors, are unrelated features); commits 3eeba2f7c and 0542456f1 are capsule-only while their subjects name files they do not change, which a squash merge erases."
   resolve_record: "jaiship review finding resolve GH-667 RFIND-21 --by reviewer was refused (change.schema.invalid: only a raised finding resolves; RFIND-21 is resolved), as in round 2, so the verification evidence is recorded here and the verdict closes the finding."
   flags: "thin-coverage met and data met; contract unmet (a consumer check, due at gates) and irreversible unmet (sign-off, an owner act); handover absent. Round-1 and round-2 non-material findings RFIND-10 to RFIND-20, RFIND-22 and RFIND-23 stay accepted by the PM with expiry 2027-03-31."
-  verdict_commit: "this report rides the commit that records the round-3 verdict"
+  verdict_commit: "392f54e16 records the round-3 verdict (pass, round_earned=no, seat reviewer, substituted no) and closes RFIND-21; the first form of this report rode that commit."
+  verdict_record: "jaiship review verdict GH-667 --reader reviewer --round 3 --verdict pass returned verdict pass, round_earned=no, seat reviewer, substituted no, closed RFIND-21 (log /tmp/opencode/gh-667-review/round3/review-verdict.log) and committed 392f54e16, which appended the RFIND-21 closure and 24 gate.run evidence events but no review.verdict event: the round-3 pass key was already held by the ceiling-raise event that `review rounds allowed --allow` wrote at 08:26:52Z in 25926c975, so the append answered duplicate (RFIND-25). The reviewer's verdict is therefore evidenced by commit 392f54e16 (trailers Review-Round 3 and Review-Verdict pass), its log, and this artifact, which closeout ingests; a fail would have had a distinct key and been recorded."
+  process_finding: "RFIND-25 (useful, process, route pm) was raised after the verdict commit, at 5ad32f378, and replaces RFIND-24, withdrawn at cb028d938 for citing packages/core/src/domain/capsule.ts:410-411, which is the closeout gap read and not the append. It is the only open finding, so the findings definition of done reads not met until the PM accepts it (jaiship review finding accept GH-667 RFIND-25 --by pm --reason <text> --expires <YYYY-MM-DD>). This revision of the report is uncommitted by design and rides that accept commit, as the round-1 revision rode bf83989cc; the round-3 verdict itself is unaffected."
   logs: "/tmp/opencode/gh-667-review/round3 (repro-round3.log, repro-round3-fallback.log, obligation-candidate.log, obligation-base.log, pnpm-check.log, gate-vectors.log, gate-lint.log, gate-format-check.log, gate-typecheck.log, gate-check-boundaries.log, mutate-removal.log, brief.log, brief-final.log, finding-resolve-21.log)"
-reviewed_at: "2026-12-26T08:48:30Z"
+reviewed_at: "2026-12-26T09:01:15Z"
 next_step: PROCEED
