@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-553"
-revision: 3
-generatedBy: "contract add@0.1.0"
+revision: 4
+generatedBy: "contract path-sync@0.1.0"
 title: "Refuse PM-role confirmation of owner-only flags"
 kind: "fix"
 changeType: "fix"
@@ -109,6 +109,7 @@ work:
         - "tests/behaviour/contract-cli-classify.test.ts"
         - "tests/behaviour/contract-classify-correction.test.ts"
         - "tests/behaviour/contract-classify-propose.test.ts"
+        - "tests/structure/contract-production-composition.test.ts"
       steps:
         - id: "PH-01-S01"
           action: "In packages/core/src/domain/contract-write.ts classify confirm loop (around lines 2708-2717) implement DEC-01: when a confirm flag is in CONTRACT_OWNER_FLAGS (security, data, irreversible, protected-path) and request.role is not `owner`, push failure code change.role.forbidden at field flags.active with summary naming the flag and that it is confirmed only by the owner's answer to a gate; keep collecting failures so mixed confirm refuses whole before any parse, byte write, event or commit; leave owner-role confirm accepted without hasOwnerAnswer and leave the remove loop VFACT/owner-answer checks unchanged."
