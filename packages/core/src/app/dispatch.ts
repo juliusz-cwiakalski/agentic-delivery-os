@@ -20,6 +20,7 @@ import {
   DISPATCH_DIVERGENCE_PAYLOAD_SCHEMA,
   DISPATCH_LANE_PAYLOAD_SCHEMA,
   DISPATCH_LANE_SYNC_RECORD_OUTCOMES,
+  DISPATCH_FAILURE_ACTIVE_RECORD_STATES,
   DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA,
   DISPATCH_MAX_ENVIRONMENTAL_READMISSIONS,
   DISPATCH_MAX_ERROR_DETAIL_CHARS,
@@ -33,17 +34,21 @@ import {
   type DispatchEnvelopePushBlock,
   type DispatchEpisodeFact,
   type DispatchEvidenceClass,
+  type DispatchFailureActiveRecordState,
+  type DispatchFailureProvisioningFact,
   type DispatchHandoverState,
   type DispatchLaneRecord,
   type DispatchLaneSeats,
   type DispatchLaneSyncRecord,
   type DispatchObservedRun,
   type DispatchPhaseLedger,
+  type DispatchProvisioningRefusal,
   type DispatchPushParityPort,
   type DispatchPushParityReading,
   type DispatchResumeMode,
   type DispatchStopCause,
   type DispatchStopParkReason,
+  type DispatchWorktreeRecoveryRefusalReason,
   type DispatchResumeNotStartedReason,
   type DispatchTranscriptRead,
   dispatchLaneSyncCauseEvidenceRef,
@@ -470,7 +475,14 @@ export type DispatchWorktreeProvisioning =
       readonly overlay?: LaneWorktreeConfigOverlayFact;
     }
   | { readonly ok: true; readonly mode: "in-checkout" }
-  | { readonly ok: false; readonly code: string; readonly detail: string };
+  | {
+      readonly ok: false;
+      readonly code: string;
+      readonly detail: string;
+      /** GH-666: additive recovery refusal path and closed reason when known. */
+      readonly path?: string;
+      readonly reason?: DispatchWorktreeRecoveryRefusalReason;
+    };
 
 /**
  * The dispatch-owned profile-window watch composition (GH-413 F-1..F-4, F-11;
@@ -772,10 +784,9 @@ export type DispatchRunResult =
          * provisioning so the composition can clean up only what it created
          * (GH-472 AC-05, DEC-06).
          */
-        readonly provisioning?: {
-          readonly path: string;
-          readonly created: boolean;
-        };
+        readonly provisioning?: DispatchFailureProvisioningFact;
+        /** GH-666: the typed non-destructive provisioning refusal, when one carried path and reason. */
+        readonly provisioningRefusal?: DispatchProvisioningRefusal;
       };
     };
 
@@ -1110,7 +1121,7 @@ const livenessReadings = (
  */
 const runDispatchOnce = async (
   ports: DispatchPorts,
-  out: { provisioning?: { readonly path: string; readonly created: boolean } },
+  out: { provisioning?: DispatchFailureProvisioningFact },
 ): Promise<DispatchRunResult> => {
   // Nomination gate (GH-294 F-1, TDR-0028 D1): the first admission predicate —
   // before the credential preflight, the owner-hold gate, and the lease claim.
@@ -1390,12 +1401,17 @@ const runDispatchOnce = async (
     const provisioned =
       ports.provisionWorktree === undefined ? undefined : await ports.provisionWorktree();
     if (provisioned !== undefined && !provisioned.ok) {
+      const provisioningRefusal: DispatchProvisioningRefusal | undefined =
+        provisioned.path !== undefined && provisioned.reason !== undefined
+          ? { path: provisioned.path, code: provisioned.code, reason: provisioned.reason }
+          : undefined;
       return {
         ok: false,
         error: {
           kind: "dispatch",
           code: "dispatch.session.spawn-failed",
           summary: `the lane worktree could not be provisioned (${provisioned.code}): ${provisioned.detail}`,
+          ...(provisioningRefusal === undefined ? {} : { provisioningRefusal }),
         },
       };
     }
@@ -1409,6 +1425,9 @@ const runDispatchOnce = async (
       out.provisioning = {
         path: provisionedWorktree.worktreePath,
         created: provisionedWorktree.created === true,
+        acquired: false,
+        activeRecord: "not-attempted",
+        attemptId,
       };
     }
     const laneWorktreePath = provisionedWorktree?.worktreePath;
@@ -2011,6 +2030,9 @@ const runDispatchOnce = async (
         heldSessionIds.push(session.value.sessionId);
       }
       heldSession = session.value;
+      if (out.provisioning !== undefined) {
+        out.provisioning = { ...out.provisioning, acquired: true };
+      }
       // The recorded pass (GH-422 F-5, DEC-8, AC-F5-3, NFR-4): a session
       // acquisition that FOLLOWS an earlier acquisition — a restart re-entered
       // inside the run, or a resume after a standing park, which consumes no
@@ -2046,6 +2068,12 @@ const runDispatchOnce = async (
           recordedAt: now,
         });
         if (!active.ok) laneAppendFailed = true;
+        if (out.provisioning !== undefined) {
+          const activeRecord: DispatchFailureActiveRecordState = active.ok
+            ? "persisted"
+            : (DISPATCH_FAILURE_ACTIVE_RECORD_STATES[1] as DispatchFailureActiveRecordState);
+          out.provisioning = { ...out.provisioning, activeRecord };
+        }
       }
       // F-5(c): the recovery record is appended only after the real session
       // acquisition succeeded, never before a resume that might fail.
@@ -3322,7 +3350,7 @@ const runDispatchOnce = async (
  * nothing are unchanged.
  */
 export const runDispatch = async (ports: DispatchPorts): Promise<DispatchRunResult> => {
-  const out: { provisioning?: { readonly path: string; readonly created: boolean } } = {};
+  const out: { provisioning?: DispatchFailureProvisioningFact } = {};
   const result = await runDispatchOnce(ports, out);
   if (result.ok || out.provisioning === undefined) return result;
   return {

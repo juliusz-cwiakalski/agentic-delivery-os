@@ -1,0 +1,150 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-666
+branch: fix/GH-666/preserve-active-lane-worktrees
+status: FAIL
+summary: "Round 1 of the reviewer seat on 694d7abfbf (merge base 699f0e1e5c), contract revision 8. The cleanup gate, the typed refusal envelope and the additive contract types are delivered as the contract describes and PROOF-01 to PROOF-07 PASS on the merge candidate with available tool-observed evidence. Three material findings stand: the reuse arm now refuses an existing lane worktree whose recorded path differs from the re-derived placement where the merge base resumed in it (RFIND-09, code); idle recovery takes the live local branch head as a restore candidate, which restores where DEC-03 and OQ-02 require a typed refusal (RFIND-10, code); and the ticket NFR on subprocesses is proven only by a lexical regex while the measured git invocation count rose from 3 to 9 in recovery and from 4 to 8 on every reuse (RFIND-11, contract). Six useful and two cosmetic findings are recorded and do not fail the round."
+severity_breakdown:
+  critical: 0
+  high: 3
+  medium: 3
+  low: 5
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    rfind: RFIND-09
+    materiality: material
+    severity: high
+    confidence: high
+    category: correctness
+    location: "packages/cli/src/production.ts:10698"
+    message: "Reuse-arm regression. `recordedPathOwnedByAnotherLane` includes `path !== placement.worktreePath` and the reuse arm applies it before the delivered verification, so an existing lane worktree recorded off the current placement refuses with `path-other-lane`. Probe P1: the merge base resumes with one spawn at the recorded path; the candidate refuses with zero spawns and zero git reads. DEC-03 and PH-03-S01 scope the owned-placement check to the missing-worktree recovery arm; AC-05 and PROOF-06 keep re-entry semantics unchanged."
+    suggestion: "Keep only the other-lane ownership test in the reuse arm and drop the placement-equality term; add a reuse case with a recorded path that differs from the placement."
+    suppressed: false
+  - id: F-2
+    rfind: RFIND-10
+    materiality: material
+    severity: high
+    confidence: high
+    category: correctness
+    location: "packages/cli/src/production.ts:10899"
+    message: "Idle recovery adds the live local branch head to the restore candidates, which DEC-03, PH-03-S01 and OQ-02 do not name. Probe P9: with no recorded head it restores at the local tip and spawns a session where AC-04 requires `recorded-commit-unavailable`. Probe P5: one recorded head plus one later local commit refuses `recorded-commit-ambiguous` where DEC-03 restores at the recorded head. The reconciled spec row and operations guide describe the local-head behaviour, so contract, code and docs disagree."
+    suggestion: "Treat only recorded heads as candidates, or revise DEC-03 and OQ-02 first if the local head is meant to count; pin both shapes in TC-05."
+    suppressed: false
+  - id: F-3
+    rfind: RFIND-11
+    materiality: material
+    severity: high
+    confidence: high
+    category: spec-compliance
+    location: "tests/behaviour/dispatch-worktree-lifecycle.test.ts:1541"
+    message: "The NFR `no new poll loop or extra subprocess` (ticket, AC-05, NG-05, API-3, PROOF-06) is contradicted by DEC-03's own mandated git reads and is asserted by a regex over source text that cannot observe git-seam invocations. Measured through the injected git child runner on identical fixtures: a recovery resume issues 9 git invocations against 3 on the merge base, and a reuse resume 8 against 4 because listWorktrees now runs on every reuse."
+    suggestion: "State a countable bound in the contract and make TC-06 count invocations through gitChildRunner."
+    suppressed: false
+  - id: F-4
+    rfind: RFIND-12
+    materiality: useful
+    severity: medium
+    confidence: high
+    category: testing
+    location: "packages/cli/src/edge.ts:9998"
+    message: "The acquisition guard is not pinned. Every fixture with `acquired: true` also sets `laneOwner: true`, and the reason assertions are alternations, so deleting the guard leaves every suite green. Probe P6 shows only this guard retains the contract-modelled state `acquired: true, activeRecord: not-attempted`, which the merge base removes. Not material: the production composition always supplies a lane owner."
+    suggestion: "Add a no-lane-owner late-error case to TC-01 asserting zero removeWorktree calls, the retained tree and `reason: acquired`."
+    suppressed: false
+  - id: F-5
+    rfind: RFIND-13
+    materiality: useful
+    severity: medium
+    confidence: high
+    category: design
+    location: "packages/cli/src/production.ts:10905"
+    message: "Reach of recovery and cleanup as delivered, each conformant with a decision: two distinct recorded heads refuse as ambiguous (P4); a missing worktree recorded off the placement refuses in the recovery arm (P8); from the second consecutive pre-session failure on a fresh unowned worktree is retained as `other-attempt-record` (P7)."
+    suggestion: "Decide and state these semantics in DEC-01, DEC-03 and OQ-01, and pin them with tests."
+    suppressed: false
+  - id: F-6
+    rfind: RFIND-14
+    materiality: useful
+    severity: medium
+    confidence: high
+    category: plan-compliance
+    location: "doc/changes/2026-12/2026-12-26--GH-666--preserve-active-lane-worktrees/chg-GH-666-contract.yaml:1"
+    message: "PROOF-01 to PROOF-07 cite tests and no command, so `jaiship obligation mutate --removal` refuses each of the seven and no proof can receive a tool-recorded mutation."
+    suggestion: "Cite the plan's commands (cmd-cleanup, cmd-recovery, cmd-production-worktree, cmd-lifecycle) on the proofs."
+    suppressed: false
+  - id: F-7
+    rfind: RFIND-15
+    materiality: useful
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/adapters/src/host/obligation-runner.ts:178"
+    message: "Outside this change's scope; a ticket must be filed or GH-684 extended. The base leg is a bare merge-base worktree with no dependency materialization, so all seven base-leg runs record ERROR `unresolved-import` and no `expectedOnBase: red` is established."
+    suggestion: "Materialize workspace dependencies in the merge-base copy, or record the leg as environment rather than a vacuous result."
+    suppressed: false
+  - id: F-8
+    rfind: RFIND-16
+    materiality: useful
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/cli/src/commands/plan.ts:1"
+    message: "Outside this change's scope; a ticket must be filed. `jaiship plan diff GH-666` and the `--against 699f0e1e5` form both refuse `input.value.rejected: repository diff for GH-666 could not be read`. The scope audit used a read-only `git diff 699f0e1e5...HEAD`: 16 files outside doc/changes, each declared by PH-01 to PH-05."
+    suggestion: "Leave the runtime defect with the plan family's owner."
+    suppressed: false
+  - id: F-9
+    rfind: RFIND-17
+    materiality: useful
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/core/src/messages/references.ts:35"
+    message: "Outside this change's scope; a ticket must be filed. `review finding add-batch` cannot land ten findings: the `Findings:` trailer joins every id on one line against a 100-character cap, and the batch fails as `fallback.internal` with unknown consequence instead of a typed refusal. This round therefore landed as two gated batches of 9 and 2."
+    suggestion: "Fold or continue the Findings trailer, or refuse with a typed input error naming the per-batch maximum."
+    suppressed: false
+  - id: F-10
+    rfind: RFIND-18
+    materiality: cosmetic
+    severity: low
+    confidence: high
+    category: correctness
+    location: "packages/core/src/app/dispatch.ts:2054"
+    message: "`DISPATCH_FAILURE_ACTIVE_RECORD_STATES[1] as DispatchFailureActiveRecordState` is a redundant cast on a positional index; .ai/rules/typescript.md says never assert an indexed read."
+    suggestion: "Use a named constant for the failed state or the literal."
+    suppressed: false
+  - id: F-11
+    rfind: RFIND-19
+    materiality: cosmetic
+    severity: low
+    confidence: medium
+    category: correctness
+    location: "packages/cli/src/edge.ts:10064"
+    message: "`removal-refused` is declared and pinned but never produced, while every seam refusal is disclosed as `dirty-refused` although the seam also refuses unreadable trees (VFACT-08)."
+    suggestion: "Emit `removal-refused` for a non-dirty seam refusal or drop the unused member."
+    suppressed: false
+obligations:
+  candidate: "PROOF-01 to PROOF-07 PASS at 694d7abfbf, tree 1692467616cf, evidence available, trust tool-observed."
+  base: "PROOF-01 to PROOF-07 ERROR unresolved-import (RFIND-15); acceptance-scope base leg refuses: no obligation in the acceptance scope."
+  mutation: "`obligation mutate --removal --role reviewer` refused for PROOF-01 to PROOF-07: the obligation cites no command (RFIND-14). No survived mutation is recorded."
+  plan_commands: "cmd-docs, cmd-ports, cmd-content, test-doc-distribution.sh and pnpm typecheck reproduced green by the reviewer; the coder's aggregate pnpm check log was read, not re-run; lint-commit-range PASS over 54 commits."
+plan_audit:
+  status: MISMATCH
+  steps_landed: "11 of 11 declared steps carry a step.done event; every completed phase has a pm-notes notes entry naming its step landings, phase commit and test result."
+  scope: "16 changed files outside doc/changes, each declared by PH-01 to PH-05; no SCOPE_DEVIATION."
+  gaps: "No OPEN_PHASES and no EVIDENCE_MISSING. MISMATCH: PH-03-S01 is recorded done but resolves the restore commit from a head its action does not name (RFIND-10), and PH-05-S01 declares re-entry unchanged while the reuse arm refuses an off-placement recorded path (RFIND-09)."
+test_coverage_gaps:
+  - "No reuse case with a recorded path that differs from the placement (RFIND-09)."
+  - "No recovery case with no recorded head and one local delivery branch, nor with a recorded head behind the local branch (RFIND-10)."
+  - "No late-error case without a lane owner pinning the acquisition guard (RFIND-12)."
+  - "TC-06 asserts the subprocess clause lexically and cannot see git-seam invocations (RFIND-11)."
+reviewed_at: "2026-12-26T04:04:13Z"
+next_step: RETURN_TO_DELIVERY

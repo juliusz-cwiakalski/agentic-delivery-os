@@ -60,7 +60,7 @@
  *    read-only CONTAINER refuses safely.
  */
 import { describe, expect, test } from "bun:test";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import {
   chmodSync,
   chownSync,
@@ -86,7 +86,11 @@ import {
   nodeFileSystemFacts,
   runtimePlatform,
 } from "../../packages/adapters/src/file/config-source";
-import { createGitBranchSeam, createGitMergeSeam } from "../../packages/adapters/src/git/index";
+import {
+  createGitBranchSeam,
+  createGitMergeSeam,
+  type GitChildRunner,
+} from "../../packages/adapters/src/git/index";
 import {
   type DispatchWorktreeProvisioning,
   runDispatch,
@@ -121,6 +125,7 @@ import {
   type CredentialReference,
   type DispatchLaneRecord,
   type HarnessSpawnRunner,
+  DISPATCH_ATTEMPT_RECORD_KIND,
   QUEUE_PARK_RECORD_KIND,
   type QueueParkRecord,
   type StateJsonValue,
@@ -200,6 +205,10 @@ type Harness = {
     hook: ((input: { readonly args: readonly string[]; readonly cwd: string }) => void) | undefined,
   ) => void;
   readonly git: (cwd: string, args: readonly string[]) => string;
+  readonly worktreeRemoveCalls: readonly string[];
+  readonly setSpawnRefuses: (value: boolean) => void;
+  readonly setFailAttemptAppend: (value: boolean) => void;
+  readonly setDirtyProvision: (value: boolean) => void;
   readonly dispose: () => void;
 };
 
@@ -236,6 +245,14 @@ const makeHarness = (
     readonly indexVersion?: 2 | 3 | 4;
     /** git init --object-format value; absent keeps git's default SHA-1 repository. */
     readonly objectFormat?: "sha1" | "sha256";
+    /** GH-666: the session spawn returns a refusal without a session id. */
+    readonly spawnRefuses?: boolean;
+    /** GH-666: `dispatch.attempt` appends fail after the run (late error). */
+    readonly failAttemptAppend?: boolean;
+    /** GH-666: successful provisioning children leave an untracked file. */
+    readonly dirtyProvision?: boolean;
+    /** GH-666: record `git worktree remove` calls through the injected runner. */
+    readonly recordGitCalls?: boolean;
   } = {},
 ): Harness => {
   const workingName = options.workingName ?? WORKING_NAME;
@@ -330,6 +347,10 @@ const makeHarness = (
     env: Readonly<Record<string, string>>;
   }[] = [];
   const credentialReferences: CredentialReference[] = [];
+  const worktreeRemoveCalls: string[] = [];
+  let spawnRefusesFlag = options.spawnRefuses === true;
+  let failAttemptAppendFlag = options.failAttemptAppend === true;
+  let dirtyProvisionFlag = options.dirtyProvision === true;
   let provisionExit: (args: readonly string[]) => number | undefined =
     options.provisionExit ?? (() => undefined);
   let onProvisioningChild:
@@ -350,6 +371,9 @@ const makeHarness = (
         // F-25 rollback refusal shape.
         writeFileSync(join(spawnOptions.cwd, "leftover-partial-install.txt"), "partial\n");
       }
+      if (status === 0 && dirtyProvisionFlag && spawnOptions.cwd !== undefined) {
+        writeFileSync(join(spawnOptions.cwd, "provision-dirty.txt"), "dirty provisioning output\n");
+      }
       return {
         stdout: "",
         stderr: "synthetic install/build child failure\n",
@@ -362,6 +386,14 @@ const makeHarness = (
       return { stdout: "opencode v2.3.2", stderr: "", status: 0, timedOut: false };
     }
     sessionSpawns.push({ file, cwd: spawnOptions.cwd, env: spawnOptions.env });
+    if (spawnRefusesFlag) {
+      return {
+        stdout: "",
+        stderr: "synthetic spawn refusal\n",
+        status: 1,
+        timedOut: false,
+      };
+    }
     return {
       stdout: JSON.stringify({
         session: { id: "session-404" },
@@ -392,7 +424,60 @@ const makeHarness = (
       return { ok: true, material: { value: "synthetic-credential" } };
     },
   };
+  const attemptWrap =
+    options.failAttemptAppend === undefined
+      ? undefined
+      : (inner: StateStorePort): StateStorePort =>
+          ({
+            ...inner,
+            append: (handle, request) => {
+              if (failAttemptAppendFlag && request.kind === DISPATCH_ATTEMPT_RECORD_KIND) {
+                return {
+                  ok: false as const,
+                  error: { code: "state.write.failed", location: { path: "state/ledger.log" } },
+                };
+              }
+              return inner.append(handle, request);
+            },
+          }) as StateStorePort;
+  const recordingGitRunner: GitChildRunner | undefined =
+    options.recordGitCalls === true
+      ? (file, args, spawnOptions) =>
+          new Promise((resolve) => {
+            const index = args.indexOf("worktree");
+            if (index >= 0 && args[index + 1] === "remove") {
+              const removedPath = args[index + 2];
+              if (removedPath !== undefined) worktreeRemoveCalls.push(removedPath);
+            }
+            execFile(
+              file,
+              [...args],
+              {
+                timeout: spawnOptions.timeout,
+                cwd: spawnOptions.cwd,
+                maxBuffer: spawnOptions.maxBuffer,
+                killSignal: spawnOptions.killSignal,
+              },
+              (error, stdout, stderr) => {
+                const status =
+                  error === null
+                    ? 0
+                    : typeof (error as { code?: unknown }).code === "number"
+                      ? (error as { code: number }).code
+                      : 1;
+                resolve({
+                  stdout: String(stdout ?? ""),
+                  stderr: String(stderr ?? ""),
+                  status,
+                  timedOut: error !== null && (error as { killed?: boolean }).killed === true,
+                });
+              },
+            );
+          })
+      : undefined;
   const program = createProductionComposer({
+    ...(attemptWrap === undefined ? {} : { stateStoreWrap: attemptWrap }),
+    ...(recordingGitRunner === undefined ? {} : { gitChildRunner: recordingGitRunner }),
     ...(options.useProductionVersionProbe === true
       ? {}
       : {
@@ -510,6 +595,16 @@ const makeHarness = (
     },
     setOnProvisioningChild: (hook) => {
       onProvisioningChild = hook;
+    },
+    worktreeRemoveCalls,
+    setSpawnRefuses: (value) => {
+      spawnRefusesFlag = value;
+    },
+    setFailAttemptAppend: (value) => {
+      failAttemptAppendFlag = value;
+    },
+    setDirtyProvision: (value) => {
+      dirtyProvisionFlag = value;
     },
     git,
     dispose: () => {
@@ -3462,4 +3557,186 @@ describe("GH-660 TC-16/17 missing default, CI, prior identity, in-checkout and s
       harness.dispose();
     }
   }, 60_000);
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-666 — production git fixtures: ownership-guarded cleanup disclosure.    */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-666 TC-03 production git fixtures for ownership-guarded failed-dispatch cleanup", () => {
+  const lanePlacementPath = (harness: Harness, ref: string): string =>
+    resolveLaneWorktreePlacement({
+      hostRoot: harness.hostRoot,
+      cloneKey: harness.cloneKey,
+      ref,
+    }).worktreePath;
+
+  const errorSummaryOf = (dispatch: {
+    readonly envelope: Record<string, unknown> | undefined;
+  }): string => {
+    const error = dispatch.envelope?.error as Record<string, unknown> | undefined;
+    return String(error?.summary ?? "");
+  };
+
+  test("a fresh clean pre-session failure removes the created worktree through the seam once and discloses path and reason", async () => {
+    const harness = makeHarness("gh666-clean-pre", {
+      spawnRefuses: true,
+      failAttemptAppend: true,
+      recordGitCalls: true,
+    });
+    try {
+      const ref = "GH-6661";
+      await dispatchRef(harness, ref);
+      const dispatch = await harness.run(["dispatch", ref, "--json"]);
+      expect(dispatch.exitCode).not.toBe(0);
+      const path = lanePlacementPath(harness, ref);
+      expect(existsSync(path)).toBe(false);
+      // The dirty-refusing remove seam removed the clean fresh worktree once.
+      expect(harness.worktreeRemoveCalls).toEqual([path]);
+      expect(harness.git(harness.repo, ["worktree", "list", "--porcelain"])).not.toContain(
+        `worktree ${path}`,
+      );
+      // The own lane-worktree record existed at decision time.
+      const worktrees = readDispatchLaneWorktrees(harness.store);
+      expect(
+        worktrees.ok ? worktrees.records.filter((record) => record.ref === ref).length : -1,
+      ).toBeGreaterThan(0);
+      const summary = errorSummaryOf(dispatch);
+      expect(summary).toContain(path);
+      expect(summary).toMatch(/removed/u);
+      expect(summary).toContain("fresh-unowned-pre-session");
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("a fresh dirty pre-session failure is refused by the seam, retained and disclosed with path and code", async () => {
+    const harness = makeHarness("gh666-dirty-pre", {
+      spawnRefuses: true,
+      failAttemptAppend: true,
+      dirtyProvision: true,
+      recordGitCalls: true,
+    });
+    try {
+      const ref = "GH-6662";
+      await dispatchRef(harness, ref);
+      const dispatch = await harness.run(["dispatch", ref, "--json"]);
+      expect(dispatch.exitCode).not.toBe(0);
+      const path = lanePlacementPath(harness, ref);
+      expect(existsSync(path)).toBe(true);
+      expect(readFileSync(join(path, "provision-dirty.txt"), "utf8")).toBe(
+        "dirty provisioning output\n",
+      );
+      expect(harness.worktreeRemoveCalls).toEqual([]);
+      expect(harness.git(harness.repo, ["worktree", "list", "--porcelain"])).toContain(
+        `worktree ${path}`,
+      );
+      const summary = errorSummaryOf(dispatch);
+      expect(summary).toContain(path);
+      expect(summary).toMatch(/retained/u);
+      expect(summary).toContain("closeout.branch.unsafe");
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("an adopted worktree stays registered and byte-identical after a failed dispatch", async () => {
+    const harness = makeHarness("gh666-adopted", {
+      spawnRefuses: true,
+      failAttemptAppend: true,
+      recordGitCalls: true,
+    });
+    try {
+      const ref = "GH-6663";
+      const path = lanePlacementPath(harness, ref);
+      mkdirSync(dirname(path), { recursive: true });
+      harness.git(harness.repo, ["worktree", "add", "--detach", path, "main-tools"]);
+      const headBefore = harness.git(path, ["rev-parse", "HEAD"]);
+      const readmeBefore = readFileSync(join(path, "README.md"));
+      await dispatchRef(harness, ref);
+      const dispatch = await harness.run(["dispatch", ref, "--json"]);
+      expect(dispatch.exitCode).not.toBe(0);
+      expect(harness.worktreeRemoveCalls).toEqual([]);
+      expect(existsSync(path)).toBe(true);
+      expect(readFileSync(join(path, "README.md"))).toEqual(readmeBefore);
+      expect(harness.git(path, ["rev-parse", "HEAD"])).toBe(headBefore);
+      expect(harness.git(harness.repo, ["worktree", "list", "--porcelain"])).toContain(
+        `worktree ${path}`,
+      );
+      const summary = errorSummaryOf(dispatch);
+      expect(summary).toContain(path);
+      expect(summary).toMatch(/retained/u);
+      expect(summary).toContain("reused");
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("a reused worktree stays registered and byte-identical after a failed dispatch", async () => {
+    const harness = makeHarness("gh666-reused", {
+      spawnRefuses: false,
+      failAttemptAppend: false,
+      recordGitCalls: true,
+    });
+    try {
+      const ref = "GH-6664";
+      await dispatchRef(harness, ref);
+      const first = await harness.run(["dispatch", ref, "--json"]);
+      expect([0, 2]).toContain(first.exitCode);
+      const path = lanePlacementPath(harness, ref);
+      expect(existsSync(path)).toBe(true);
+      const headBefore = harness.git(path, ["rev-parse", "HEAD"]);
+      const readmeBefore = readFileSync(join(path, "README.md"));
+      harness.setSpawnRefuses(true);
+      harness.setFailAttemptAppend(true);
+      const failed = await harness.run(["dispatch", ref, "--json"]);
+      expect(failed.exitCode).not.toBe(0);
+      expect(harness.worktreeRemoveCalls).toEqual([]);
+      expect(existsSync(path)).toBe(true);
+      expect(readFileSync(join(path, "README.md"))).toEqual(readmeBefore);
+      expect(harness.git(path, ["rev-parse", "HEAD"])).toBe(headBefore);
+      const linked = harness
+        .git(harness.repo, ["worktree", "list", "--porcelain"])
+        .split("\n\n")
+        .filter((block) => block.includes(`worktree ${path}`));
+      expect(linked).toHaveLength(1);
+      const summary = errorSummaryOf(failed);
+      expect(summary).toContain(path);
+      expect(summary).toMatch(/retained/u);
+      expect(summary).toContain("reused");
+    } finally {
+      harness.dispose();
+    }
+  }, 45_000);
+
+  test("a late post-acquisition error on a fresh worktree retains it with identical files and HEAD, zero removals and a retention disclosure", async () => {
+    const harness = makeHarness("gh666-late", {
+      failAttemptAppend: true,
+      recordGitCalls: true,
+    });
+    try {
+      const ref = "GH-6665";
+      await dispatchRef(harness, ref);
+      const dispatch = await harness.run(["dispatch", ref, "--json"]);
+      expect(dispatch.exitCode).not.toBe(0);
+      const path = lanePlacementPath(harness, ref);
+      expect(existsSync(path)).toBe(true);
+      expect(harness.worktreeRemoveCalls).toEqual([]);
+      expect(readFileSync(join(path, "README.md"))).toEqual(
+        readFileSync(join(harness.repo, "README.md")),
+      );
+      expect(harness.git(path, ["rev-parse", "HEAD"])).toBe(
+        harness.git(harness.repo, ["rev-parse", "main-tools"]),
+      );
+      expect(harness.git(harness.repo, ["worktree", "list", "--porcelain"])).toContain(
+        `worktree ${path}`,
+      );
+      const summary = errorSummaryOf(dispatch);
+      expect(summary).toContain(path);
+      expect(summary).toMatch(/retained/u);
+      expect(summary).toMatch(/reason: acquired|reason: active-record/u);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
 });
