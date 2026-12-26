@@ -18108,6 +18108,7 @@ const GH669_ROWS: readonly Gh669Row[] = [
     ],
     distribution: "internal",
     metadata: true,
+    lastUpdated: "2026-12-26",
   },
   {
     page: GH669_PREFLIGHT_SPEC,
@@ -20097,6 +20098,350 @@ describe("GH-659 TC-15 the ten reconciled pages and guide state the bounded PR-t
     if (existsSync(join(ROOT, GH659_CHANGESET))) {
       expect(gh659ChangesetViolations(read(GH659_CHANGESET))).toEqual([]);
     }
+  });
+});
+
+/**
+ * GH-553 — the owner-only flag confirm rule: the contract and
+ * finding-lifecycle specs, the lifecycle guide and the review-aid example
+ * state that owner-only flags (`security`, `data`, `irreversible`,
+ * `protected-path`) are confirmed only with `--role owner` and that a
+ * `--role pm` confirm of an owner-only flag is refused before any write,
+ * while PM flags confirm with `--role pm`; the two spec pages carry
+ * last_updated 2026-12-26 and GH-553 in related_changes preserving prior
+ * entries and ados_distribution; and the five-package minor changeset
+ * `.changeset/gh-553-refuse-pm-owner-flag-confirm-minor.md` exists with
+ * testkit absent and a non-empty rollback body.
+ */
+const GH553_CONTRACT_SPEC = "doc/spec/features/feature-contract.md";
+const GH553_FINDING_SPEC = "doc/spec/features/feature-finding-lifecycle.md";
+const GH553_LIFECYCLE_GUIDE = "doc/guides/change-lifecycle.md";
+const GH553_LIFECYCLE_AID =
+  "doc/planning/concepts/structured-change-artifacts/20-lifecycle-guide.md";
+const GH553_PAGES = [
+  GH553_CONTRACT_SPEC,
+  GH553_FINDING_SPEC,
+  GH553_LIFECYCLE_GUIDE,
+  GH553_LIFECYCLE_AID,
+] as const;
+const GH553_CHANGESET = ".changeset/gh-553-refuse-pm-owner-flag-confirm-minor.md";
+const GH553_CHANGESET_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+type Gh553Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH553_ROWS: readonly Gh553Row[] = [
+  {
+    page: GH553_CONTRACT_SPEC,
+    required: [
+      "The PM's four flags (`contract`, `environment-bound`, `first-of-a-kind`, `thin-coverage`) are confirmed with `--role pm` and removed only with a `VFACT-`",
+      "the owner's four (`security`, `data`, `irreversible`, `protected-path`) are confirmed only with `--role owner` (the owner's answer to a gate) and removed only after the owner's answer to a gate",
+      "A `--role pm` confirm of an owner-only flag is refused before any write, with `change.role.forbidden` at `flags.active`",
+      "The command carries the owner's role for the four owner-only flags, because that declaration is the owner's answer to a gate and a `--role pm` confirm of an owner-only flag is refused.",
+    ],
+    stale: [
+      "The PM's four flags (`contract`, `environment-bound`, `first-of-a-kind`, `thin-coverage`) are removed only with a `VFACT-`",
+    ],
+  },
+  {
+    page: GH553_FINDING_SPEC,
+    required: [
+      "An owner-only flag (`security`, `data`, `irreversible`, `protected-path`) is confirmed only with `--role owner`; a `--role pm` confirm of an owner-only flag is refused `change.role.forbidden` at `flags.active` before any write.",
+    ],
+    stale: [],
+  },
+  {
+    page: GH553_LIFECYCLE_GUIDE,
+    required: [
+      "`@pm` confirms the PM flags with `contract classify <workItemRef> --confirm <flags> --role pm`",
+      "The PM's four flags (`contract`, `environment-bound`, `first-of-a-kind`, `thin-coverage`) confirm with `--role pm` and are removed only with a `VFACT-`",
+      "the owner's four (`security`, `data`, `irreversible`, `protected-path`) are confirmed only with `--role owner` and removed only after the owner's answer to a gate",
+      "A `--role pm` confirm of an owner-only flag is refused before any write.",
+    ],
+    stale: [
+      "`@pm` confirms a proposal with `contract classify <workItemRef> --confirm <flags> --role pm`",
+    ],
+  },
+  {
+    page: GH553_LIFECYCLE_AID,
+    required: [
+      "`contract` and `first-of-a-kind` are confirmed at intake by the PM with `--role pm`, `data` and `protected-path` are confirmed at intake by the owner with `--role owner`",
+      "PM->>tool: contract classify GH-416 --confirm contract,first-of-a-kind --role pm",
+      "owner->>tool: contract classify GH-416 --confirm data,protected-path --role owner",
+    ],
+    stale: [
+      "PM->>tool: contract classify GH-416 --confirm data,contract,first-of-a-kind,protected-path",
+    ],
+  },
+];
+
+const GH553_FRONT_MATTER: readonly {
+  readonly page: string;
+  readonly distribution: string;
+  readonly keepsRelatedChanges: readonly string[];
+}[] = [
+  {
+    page: GH553_CONTRACT_SPEC,
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-435", "GH-526", "GH-544", "GH-584", "GH-669"],
+  },
+  {
+    page: GH553_FINDING_SPEC,
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-436", "GH-437", "GH-521", "GH-532"],
+  },
+];
+
+export const gh553Violations = (
+  rows: readonly Gh553Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH553_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-553 page set is not the declared four reconciled documents");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh553FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH553_FRONT_MATTER) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh586FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.ados_distribution) !== row.distribution) {
+      failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
+    }
+    if (String(parsed.last_updated) !== "2026-12-26") {
+      failures.push(`${row.page}: last_updated is not 2026-12-26`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const related = Array.isArray(links.related_changes) ? links.related_changes.map(String) : [];
+    if (!related.includes("GH-553")) {
+      failures.push(`${row.page}: links.related_changes does not include GH-553`);
+    }
+    for (const prior of row.keepsRelatedChanges) {
+      if (!related.includes(prior)) {
+        failures.push(`${row.page}: links.related_changes lost prior entry ${prior}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh553ChangesetViolations = (text: string | undefined): string[] => {
+  if (text === undefined) return [`missing changeset: ${GH553_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
+  if (match === null) {
+    return [`${GH553_CHANGESET} has malformed front matter: no parseable --- block`];
+  }
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = (parseYaml(match[1] ?? "") ?? {}) as Record<string, unknown>;
+  } catch {
+    return [`${GH553_CHANGESET} has malformed front matter: unparseable YAML`];
+  }
+  const body = (match[2] ?? "").trim();
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH553_CHANGESET_PACKAGES].sort())) {
+    failures.push(`${GH553_CHANGESET}: does not name exactly the five fixed-group packages`);
+  }
+  for (const packageName of GH553_CHANGESET_PACKAGES) {
+    if (parsed[packageName] !== "minor") {
+      failures.push(`${GH553_CHANGESET}: ${packageName} is not minor`);
+    }
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push(`${GH553_CHANGESET}: declares @delivery-os/testkit, which must be absent`);
+  }
+  if (body.length === 0) {
+    failures.push(`${GH553_CHANGESET}: body is empty`);
+    return failures;
+  }
+  const normalized = flatDocText(body).toLowerCase();
+  for (const phrase of [
+    "rollback",
+    "owner-only",
+    "refuse",
+    "revert",
+    "no schema",
+    "stored data",
+    "state",
+    "migration",
+    "configuration",
+  ]) {
+    if (!normalized.includes(phrase)) {
+      failures.push(`${GH553_CHANGESET}: body does not state: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-553 the reconciled specs, guide, review-aid example and changeset state the owner-only confirm rule", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the four reconciled documents state the owner-only confirm role rule and PM refusal before any write", () => {
+    expect(GH553_PAGES.length).toBe(4);
+    expect(gh553Violations(GH553_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required and stale arm fails by name", () => {
+    expect(gh553Violations(GH553_ROWS.slice(0, 3), pageText).join("\n")).toContain(
+      "GH-553 page set is not the declared four reconciled documents",
+    );
+    const failures: string[] = [];
+    for (const row of GH553_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh553Violations(GH553_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh553Violations(GH553_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  }, 30000);
+
+  test("the two spec pages pin last_updated 2026-12-26, GH-553, preserved prior entries and ados_distribution", () => {
+    expect(gh553FrontMatterViolations(pageText)).toEqual([]);
+  });
+
+  test("spec front matter fails by name on stale date, missing GH-553, lost prior entry and altered distribution", () => {
+    const failures: string[] = [];
+    for (const row of GH553_FRONT_MATTER) {
+      const page = row.page;
+      const original = pageText(page) ?? "";
+      const staleDate = (target: string): string | undefined =>
+        target === page
+          ? original.replace("last_updated: 2026-12-26", "last_updated: 2026-12-24")
+          : pageText(target);
+      if (
+        !gh553FrontMatterViolations(staleDate)
+          .join("\n")
+          .includes(`${page}: last_updated is not 2026-12-26`)
+      ) {
+        failures.push(`${page}: a stale last_updated was not detected`);
+      }
+      const missingChange = (target: string): string | undefined =>
+        target === page ? original.split('"GH-553"').join('"GH-000"') : pageText(target);
+      if (
+        !gh553FrontMatterViolations(missingChange)
+          .join("\n")
+          .includes(`${page}: links.related_changes does not include GH-553`)
+      ) {
+        failures.push(`${page}: a missing GH-553 related_changes entry was not detected`);
+      }
+      const prior = row.keepsRelatedChanges[0] ?? "GH-000";
+      const lostPrior = (target: string): string | undefined =>
+        target === page ? original.split(`"${prior}"`).join('"GH-000"') : pageText(target);
+      if (
+        !gh553FrontMatterViolations(lostPrior)
+          .join("\n")
+          .includes(`${page}: links.related_changes lost prior entry ${prior}`)
+      ) {
+        failures.push(`${page}: a lost prior related_changes entry was not detected`);
+      }
+      const alteredDistribution = (target: string): string | undefined =>
+        target === page
+          ? original.replace(
+              `ados_distribution: ${row.distribution}`,
+              `ados_distribution: ${row.distribution === "internal" ? "redistributable" : "internal"}`,
+            )
+          : pageText(target);
+      if (
+        !gh553FrontMatterViolations(alteredDistribution)
+          .join("\n")
+          .includes(`${page}: ados_distribution is not preserved as ${row.distribution}`)
+      ) {
+        failures.push(`${page}: an altered ados_distribution was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the GH-553 changeset names the five fixed packages at minor with testkit absent and a rollback body", () => {
+    const path = GH553_CHANGESET;
+    expect(existsSync(join(ROOT, path)), path).toBe(true);
+    const text = existsSync(join(ROOT, path)) ? read(path) : undefined;
+    expect(gh553ChangesetViolations(text)).toEqual([]);
+    expect(gh553ChangesetViolations(undefined).join("\n")).toContain(
+      `missing changeset: ${GH553_CHANGESET}`,
+    );
+    const original = text ?? "";
+    expect(
+      gh553ChangesetViolations(
+        original.replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("@delivery-os/mcp is not minor");
+    expect(
+      gh553ChangesetViolations(
+        original.replace(
+          '"@delivery-os/opencode": minor\n---',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor\n---',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    expect(
+      gh553ChangesetViolations(original.replace(/rollback/giu, "recovery")).join("\n"),
+    ).toContain("body does not state: rollback");
+    expect(
+      gh553ChangesetViolations(original.replace(/no schema/giu, "additive")).join("\n"),
+    ).toContain("body does not state: no schema");
   });
 });
 

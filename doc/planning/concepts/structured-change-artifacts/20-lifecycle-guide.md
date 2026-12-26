@@ -250,8 +250,9 @@ sequenceDiagram
 
 ## Sequence: a flagged or phased change
 
-GH-416, a phased change of three phases, written by the contract author: `data`, `contract`,
-`first-of-a-kind` and `protected-path` are confirmed at intake, `security` is removed by the
+GH-416, a phased change of three phases, written by the contract author: `contract` and
+`first-of-a-kind` are confirmed at intake by the PM with `--role pm`, `data` and `protected-path`
+are confirmed at intake by the owner with `--role owner`, `security` is removed by the
 owner, and the review adds `thin-coverage`. The acceptance author runs only with `security`
 or `data`; the pre-code reader runs for every flagged or phased change.
 
@@ -276,7 +277,8 @@ sequenceDiagram
     Note right of tool: the proposal: data, contract, first-of-a-kind, protected-path, security
     PM->>tool: contract add GH-416 --section facts
     Note right of tool: VFACT-05 allocated and returned: the verified fact behind the removal of security, recorded before the gate is published
-    PM->>tool: contract classify GH-416 --confirm data,contract,first-of-a-kind,protected-path
+    PM->>tool: contract classify GH-416 --confirm contract,first-of-a-kind --role pm
+    owner->>tool: contract classify GH-416 --confirm data,protected-path --role owner
     PM->>tool: blockers publish GH-416
     Note right of PM: an owner gate with no default, carrying a takeover packet: security, which only the owner removes
     owner->>tool: blockers answer GH-416

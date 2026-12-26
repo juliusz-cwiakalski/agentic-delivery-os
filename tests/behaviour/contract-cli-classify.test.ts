@@ -175,6 +175,203 @@ describe("TC-CLI-004 contract classify writes only flags and appends one classif
   });
 });
 
+describe("GH-553 owner-only confirmation requires the owner role (TC-01, TC-02)", () => {
+  const OWNER_ONLY_FLAGS = ["security", "data", "irreversible", "protected-path"] as const;
+  const PM_FLAGS = ["contract", "environment-bound", "first-of-a-kind", "thin-coverage"] as const;
+
+  test("PM-role confirm of each owner-only flag is refused before any write, and a mixed confirm refuses whole", async () => {
+    const target = createHarness({ contract: CONTRACT_AT_FOUR });
+    harness = target;
+    const before = target.readContractFile();
+
+    for (const flag of OWNER_ONLY_FLAGS) {
+      const refused = await invoke(target, ["classify", CHANGE_REF, "--confirm", flag], {
+        "--confirm": flag,
+        "--role": "pm",
+      });
+      const error = refused.error as
+        | { readonly code?: unknown; readonly summary?: unknown }
+        | undefined;
+      expect(error?.code).toBe("change.role.forbidden");
+      expect(String(error?.summary)).toContain(
+        `${flag} is confirmed only by the owner's answer to a gate`,
+      );
+      expect(String(error?.summary)).toContain("field flags.active");
+      expect(target.readContractFile()).toBe(before);
+      expect(target.events()).toHaveLength(0);
+      expect(target.commits).toHaveLength(0);
+      expect(storedContract(target).revision).toBe(4);
+      expect(storedContract(target).flags.active).not.toContain(flag);
+    }
+
+    const mixed = await invoke(target, ["classify", CHANGE_REF, "--confirm", "contract,security"], {
+      "--confirm": "contract,security",
+      "--role": "pm",
+    });
+    const mixedError = mixed.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
+    expect(mixedError?.code).toBe("change.role.forbidden");
+    expect(String(mixedError?.summary)).toContain(
+      "security is confirmed only by the owner's answer to a gate",
+    );
+    expect(target.readContractFile()).toBe(before);
+    expect(target.events()).toHaveLength(0);
+    expect(target.commits).toHaveLength(0);
+    expect(storedContract(target).revision).toBe(4);
+    expect(storedContract(target).flags.active).toEqual([]);
+  });
+
+  test("PM-role confirm of an already-active owner-only flag is refused before the replay answer", async () => {
+    const activeOwnerOnly = CONTRACT_AT_FOUR.replace(
+      "flags: {active: [], removed: [], risks: []}",
+      'flags: {active: ["security", "data", "irreversible", "protected-path"], removed: [], risks: []}',
+    );
+    for (const flag of OWNER_ONLY_FLAGS) {
+      const target = createHarness({ contract: activeOwnerOnly });
+      harness = target;
+      const before = target.readContractFile();
+
+      const refused = await invoke(target, ["classify", CHANGE_REF, "--confirm", flag], {
+        "--confirm": flag,
+        "--role": "pm",
+      });
+      const error = refused.error as
+        | { readonly code?: unknown; readonly summary?: unknown }
+        | undefined;
+      expect(refused.arm).not.toBe("contract");
+      expect(error?.code).toBe("change.role.forbidden");
+      expect(String(error?.summary)).toContain(
+        `${flag} is confirmed only by the owner's answer to a gate`,
+      );
+      expect(String(error?.summary)).toContain("field flags.active");
+      expect(target.readContractFile()).toBe(before);
+      expect(target.events()).toHaveLength(0);
+      expect(target.commits).toHaveLength(0);
+      expect(storedContract(target).revision).toBe(4);
+      expect(storedContract(target).flags.active).toContain(flag);
+      target.dispose();
+      harness = undefined;
+    }
+
+    const mixedTarget = createHarness({ contract: activeOwnerOnly });
+    harness = mixedTarget;
+    const mixedBefore = mixedTarget.readContractFile();
+    const mixed = await invoke(
+      mixedTarget,
+      ["classify", CHANGE_REF, "--confirm", "contract,security"],
+      { "--confirm": "contract,security", "--role": "pm" },
+    );
+    const mixedError = mixed.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
+    expect(mixedError?.code).toBe("change.role.forbidden");
+    expect(String(mixedError?.summary)).toContain(
+      "security is confirmed only by the owner's answer to a gate",
+    );
+    expect(mixedTarget.readContractFile()).toBe(mixedBefore);
+    expect(mixedTarget.events()).toHaveLength(0);
+    expect(mixedTarget.commits).toHaveLength(0);
+    expect(storedContract(mixedTarget).flags.active).not.toContain("contract");
+    mixedTarget.dispose();
+    harness = undefined;
+
+    const allActive = activeOwnerOnly.replace(
+      'flags: {active: ["security", "data", "irreversible", "protected-path"], removed: [], risks: []}',
+      'flags: {active: ["contract", "security", "data", "irreversible", "protected-path"], removed: [], risks: []}',
+    );
+    const replayTarget = createHarness({ contract: allActive });
+    harness = replayTarget;
+    const replayBefore = replayTarget.readContractFile();
+    const allActiveMixed = await invoke(
+      replayTarget,
+      ["classify", CHANGE_REF, "--confirm", "contract,security"],
+      { "--confirm": "contract,security", "--role": "pm" },
+    );
+    const allActiveError = allActiveMixed.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
+    expect(allActiveError?.code).toBe("change.role.forbidden");
+    expect(String(allActiveError?.summary)).toContain(
+      "security is confirmed only by the owner's answer to a gate",
+    );
+    expect(replayTarget.readContractFile()).toBe(replayBefore);
+    expect(replayTarget.events()).toHaveLength(0);
+    expect(replayTarget.commits).toHaveLength(0);
+  });
+
+  test("PM flags confirm and remove with a VFACT-, owner-only flags confirm with the owner role, and owner removal needs the owner answer", async () => {
+    for (const flag of PM_FLAGS) {
+      const target = createHarness({ contract: CONTRACT_AT_FOUR });
+      harness = target;
+      const confirmed = await invoke(target, ["classify", CHANGE_REF, "--confirm", flag], {
+        "--confirm": flag,
+        "--role": "pm",
+      });
+      expect(confirmed.arm).toBe("contract");
+      expect(storedContract(target).flags.active).toContain(flag);
+      expect(target.events().filter((event) => event.kind === "change.classified")).toHaveLength(1);
+
+      const before = target.readContractFile();
+      const withoutFact = await invoke(target, ["classify", CHANGE_REF, "--remove", flag], {
+        "--remove": flag,
+        "--role": "pm",
+      });
+      const error = withoutFact.error as { readonly code?: unknown } | undefined;
+      expect(error?.code).toBe("change.role.forbidden");
+      expect(target.readContractFile()).toBe(before);
+      expect(storedContract(target).flags.active).toContain(flag);
+
+      const removed = await invoke(
+        target,
+        ["classify", CHANGE_REF, "--remove", flag, "--reason", "VFACT-02"],
+        { "--remove": flag, "--reason": "VFACT-02", "--role": "pm" },
+      );
+      expect(removed.arm).toBe("contract");
+      expect(storedContract(target).flags.active).not.toContain(flag);
+      expect(storedContract(target).flags.removed).toEqual([{ flag, reason: "VFACT-02" }]);
+      target.dispose();
+      harness = undefined;
+    }
+
+    for (const flag of OWNER_ONLY_FLAGS) {
+      let answered = false;
+      const target = createHarness({
+        contract: CONTRACT_AT_FOUR,
+        hasOwnerAnswer: (_ref, candidate) => answered && candidate === flag,
+      });
+      harness = target;
+      const confirmed = await invoke(target, ["classify", CHANGE_REF, "--confirm", flag], {
+        "--confirm": flag,
+        "--role": "owner",
+      });
+      expect(confirmed.arm).toBe("contract");
+      expect(storedContract(target).flags.active).toContain(flag);
+
+      const before = target.readContractFile();
+      const refused = await invoke(target, ["classify", CHANGE_REF, "--remove", flag], {
+        "--remove": flag,
+        "--role": "owner",
+      });
+      const error = refused.error as { readonly code?: unknown } | undefined;
+      expect(error?.code).toBe("change.role.forbidden");
+      expect(target.readContractFile()).toBe(before);
+      expect(storedContract(target).flags.active).toContain(flag);
+
+      answered = true;
+      const removed = await invoke(target, ["classify", CHANGE_REF, "--remove", flag], {
+        "--remove": flag,
+        "--role": "owner",
+      });
+      expect(removed.arm).toBe("contract");
+      expect(storedContract(target).flags.active).not.toContain(flag);
+      expect(storedContract(target).flags.removed).toEqual([{ flag, reason: "classify write" }]);
+      target.dispose();
+      harness = undefined;
+    }
+  });
+});
+
 describe("TC-CLI-004 classify on a change with no contract and with an unknown milestone (R-2, N-14)", () => {
   test("a change with no contract answers the stored-document refusal and names the first action", async () => {
     const target = createHarness();
