@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-553"
-revision: 1
-generatedBy: "contract classify@0.1.0"
+revision: 2
+generatedBy: "contract path-sync@0.1.0"
 title: "Refuse PM-role confirmation of owner-only flags"
 kind: "fix"
 changeType: "fix"
@@ -151,6 +151,7 @@ work:
         - "doc/planning/concepts/structured-change-artifacts/20-lifecycle-guide.md"
         - "tests/checks/doc-conformance.test.ts"
         - {path: ".changeset/gh-553-refuse-pm-owner-flag-confirm-minor.md", edit: "add"}
+        - {path: "tests/structure/changeset-additivity.test.ts", access: "read"}
       steps:
         - id: "PH-02-S01"
           action: "Reconcile GH-553 classification docs and pins per DEC-03: feature-contract.md classify bullet states owner-only flags (security, data, irreversible, protected-path) are confirmed only with --role owner and a --role pm confirm is refused before any write while PM flags confirm with --role pm; feature-finding-lifecycle.md states the same refusal beside the owner-role table; change-lifecycle.md:252 names PM flags for PM confirm and owner role/answer for owner-only; 20-lifecycle-guide.md:279 splits PM confirm and owner-only owner confirm; set last_updated 2026-12-26 and append GH-553 to related_changes preserving prior entries/ados_distribution; update tests/checks/doc-conformance.test.ts date pins and add the GH-553 pin; leave frozen historical examples and feature-open-items-store.md unchanged."
