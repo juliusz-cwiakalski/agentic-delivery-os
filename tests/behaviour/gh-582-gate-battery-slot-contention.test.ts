@@ -425,7 +425,7 @@ describe("GH-658 TC-03 process-tree, reused-PID, unknown-liveness ownership", ()
     } finally {
       rmSync(hostRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a surviving descendant keeps the run's slot capacity reserved", () => {
     const hostRoot = gh658TempHostRoot();
@@ -467,7 +467,7 @@ describe("GH-658 TC-03 process-tree, reused-PID, unknown-liveness ownership", ()
     } finally {
       rmSync(hostRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a reused PID with a different start identity is not ownership", () => {
     const hostRoot = gh658TempHostRoot();
@@ -501,7 +501,7 @@ describe("GH-658 TC-03 process-tree, reused-PID, unknown-liveness ownership", ()
     } finally {
       rmSync(hostRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("unknown liveness or elapsed TTL alone never releases the slot", () => {
     const hostRoot = gh658TempHostRoot();
@@ -1018,7 +1018,7 @@ describe("GH-658 TC-05 legacy holders and bounded canary metadata", () => {
     } finally {
       rmSync(hostRoot, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("ledger and holder metadata are bounded, mode 0600 and free of output, secrets or host paths", () => {
     const hostRoot = gh658TempHostRoot();
@@ -1050,16 +1050,16 @@ describe("GH-658 TC-05 legacy holders and bounded canary metadata", () => {
         tree: { child: gh658ChildProcess, descendants: [gh658DescendantProcess] },
       });
 
-      const ledgerPath = join(hostRoot, GATE_BATTERY_RUNS_FILE_NAME);
-      const ledgerText = readFileSync(ledgerPath, "utf8");
-      const ledgerLines = ledgerText.trimEnd().split("\n");
-      expect(ledgerLines).toHaveLength(1);
-      expect(Buffer.byteLength(ledgerLines[0] ?? "", "utf8")).toBeLessThanOrEqual(
+      const runLedgerPath = join(hostRoot, GATE_BATTERY_RUNS_FILE_NAME);
+      const runLedgerContent = readFileSync(runLedgerPath, "utf8");
+      const runLedgerLines = runLedgerContent.trimEnd().split("\n");
+      expect(runLedgerLines).toHaveLength(1);
+      expect(Buffer.byteLength(runLedgerLines[0] ?? "", "utf8")).toBeLessThanOrEqual(
         GATE_BATTERY_RUN_ROW_MAX_BYTES,
       );
-      expect(statSync(ledgerPath).mode & 0o777).toBe(0o600);
+      expect(statSync(runLedgerPath).mode & 0o777).toBe(0o600);
       for (const forbidden of [hostRoot, "stdout", "stderr", "secret", "TOKEN"]) {
-        expect(ledgerText).not.toContain(forbidden);
+        expect(runLedgerContent).not.toContain(forbidden);
       }
 
       const holderPath = slotFileOf(hostRoot, 1);

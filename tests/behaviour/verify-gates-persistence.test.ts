@@ -1631,8 +1631,8 @@ describe("GH-517 TC-02 the lifecycle quality-gates recorder", () => {
       expect(terminals[0]?.runId).toBe("run-gh658-t-005");
       expect(terminals[199]?.runId).toBe("run-gh658-t-204");
       expect(rows).toHaveLength(203);
-      const ledgerText = readFileSync(join(hostRoot, GATE_BATTERY_RUNS_FILE_NAME), "utf8");
-      const lines = ledgerText.trimEnd().split("\n");
+      const runLedgerContent = readFileSync(join(hostRoot, GATE_BATTERY_RUNS_FILE_NAME), "utf8");
+      const lines = runLedgerContent.trimEnd().split("\n");
       expect(lines).toHaveLength(203);
       for (const line of lines) {
         expect(Buffer.byteLength(line, "utf8")).toBeLessThanOrEqual(4096);

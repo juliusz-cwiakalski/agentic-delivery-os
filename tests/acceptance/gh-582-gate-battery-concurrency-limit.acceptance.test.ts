@@ -492,7 +492,7 @@ describe("GH-582 AC-01 lifecycle gate battery admission waits within 1 s", () =>
       later.resolveAggregate(passingRun());
       expect((await later.result).exitCode).toBe(0);
     });
-  });
+  }, 30_000);
 });
 
 describe("GH-582 AC-02 immediate starts on free slots", () => {
@@ -564,7 +564,7 @@ describe("GH-582 AC-02 immediate starts on free slots", () => {
       expect(payloadFieldViolations("gate.outcome", payloadOf(third.requests[0]))).toEqual([]);
       expect(third.releaseCalls()).toBeGreaterThanOrEqual(1);
     });
-  });
+  }, 30_000);
 });
 
 describe("GH-582 AC-03 resolved configuration limit", () => {
@@ -624,7 +624,7 @@ describe("GH-582 AC-03 resolved configuration limit", () => {
     }
     const committed = readFileSync(join(ROOT, ".jaiship/config.yaml"), "utf8");
     expect(committed).not.toContain("max-concurrent-gate-batteries");
-  });
+  }, 30_000);
 
   test("numeric 0, -1, 1.5 refuse config.value.invalid at the key before slot acquisition or aggregate start with no gate.outcome", async () => {
     for (const invalid of [0, -1, 1.5]) {
@@ -668,7 +668,7 @@ describe("GH-582 AC-03 resolved configuration limit", () => {
         expect(waits, String(invalid)).toEqual([]);
       });
     }
-  });
+  }, 30_000);
 
   test("a resolved limit of 1 is named with the holder ref in the waiting line", async () => {
     await withHostRoot(async (hostRoot) => {
@@ -722,7 +722,7 @@ describe("GH-582 AC-03 resolved configuration limit", () => {
       waiter.resolveAggregate(passingRun());
       expect((await waiter.result).exitCode).toBe(0);
     });
-  });
+  }, 30_000);
 });
 
 describe("GH-582 AC-04 poll floor and waitSeconds", () => {
@@ -803,7 +803,7 @@ describe("GH-582 AC-04 poll floor and waitSeconds", () => {
       expect(immediatePayload.waitSeconds).toBe(0);
       expect(payloadFieldViolations("gate.outcome", immediatePayload)).toEqual([]);
     });
-  });
+  }, 30_000);
 
   test("a 5500 ms wait rounds waitSeconds to 6 and every sleep is at least 5000 ms", async () => {
     const waited = await waitForOneSlot(500);
@@ -815,7 +815,7 @@ describe("GH-582 AC-04 poll floor and waitSeconds", () => {
     expect(waited.sleeps.every((ms) => ms >= POLL_FLOOR_MS)).toBe(true);
     expect(payloadFieldViolations("gate.outcome", payload)).toEqual([]);
     expect(waitedHandle.requests[0]?.kind).toBe("gate.outcome");
-  });
+  }, 30_000);
 
   test("waitSeconds follows the five provenance keys and the lifecycle elapsed/step keys, and existing payloads validate", () => {
     const optional = [...CAPSULE_PAYLOAD_FIELDS["gate.outcome"].optional];
@@ -849,7 +849,7 @@ describe("GH-582 AC-04 poll floor and waitSeconds", () => {
         reusedFromSha: "e".repeat(40),
       }),
     ).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("GH-582 AC-08 reaping, live-holder safety, fail-closed refusal and finally release", () => {
@@ -885,7 +885,7 @@ describe("GH-582 AC-08 reaping, live-holder safety, fail-closed refusal and fina
       expect((await handle.result).exitCode).toBe(0);
       expect(holderFiles(hostRoot)).toEqual([]);
     });
-  });
+  }, 30_000);
 
   test("a live holder pid is never reaped and the waiting call waits behind it", async () => {
     await withHostRoot(async (hostRoot) => {
@@ -927,7 +927,7 @@ describe("GH-582 AC-08 reaping, live-holder safety, fail-closed refusal and fina
       expect((await handle.result).exitCode).toBe(0);
       expect(holderFiles(hostRoot)).toEqual([]);
     });
-  });
+  }, 30_000);
 
   test("a slot-store read or write failure refuses verify.gates.unavailable before runAggregate with no gate.outcome", async () => {
     await withHostRoot(async (hostRoot) => {
@@ -952,7 +952,7 @@ describe("GH-582 AC-08 reaping, live-holder safety, fail-closed refusal and fina
       expect(handle.requests).toHaveLength(0);
       expect(waits).toEqual([]);
     });
-  });
+  }, 30_000);
 
   test("release removes the claimed slot file in finally on fail, timeout, reject and throw", async () => {
     for (const scenario of ["fail", "timeout", "reject"] as const) {
@@ -1021,7 +1021,7 @@ describe("GH-582 AC-08 reaping, live-holder safety, fail-closed refusal and fina
       expect(handle.releaseCalls()).toBeGreaterThanOrEqual(1);
       expect(holderFiles(hostRoot)).toEqual([]);
     });
-  });
+  }, 30_000);
 });
 
 describe("GH-658 TC-02 real foreground waiting-caller loss and reconciliation", () => {

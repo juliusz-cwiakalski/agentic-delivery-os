@@ -1403,7 +1403,9 @@ export const createVerifyGatesQualityHandler = (
       let ownedTree: GateBatteryProcessTreeIdentity | undefined;
       let ownershipWriteError: unknown;
       const writeRunRecord = (record: GateBatteryRunRecord): void => {
-        runLedger?.write(record);
+        if (runLedger === undefined) return;
+        const writeLedgerRow = runLedger.write;
+        writeLedgerRow(record);
       };
       const recordOwnedTree = (tree: GateBatteryProcessTreeIdentity): void => {
         if (terminalRecorded) return;
