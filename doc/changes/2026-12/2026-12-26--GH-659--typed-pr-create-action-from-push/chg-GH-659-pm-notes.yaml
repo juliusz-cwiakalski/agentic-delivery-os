@@ -67,3 +67,12 @@ notes:
   - text: "Range lint gate at head ad919f3246d237a53ad3d29ec9dd2058240d2c10: VERDICT PASS (exit 0), base main-tools merge-base 699f0e1e5ca911d60bc6217044ec6b8861d402ed, 77 commits in range, 0 offending commits, 0 distinct rules, mode none (passing), commitlint node_modules/.bin/commitlint origin repository-local ref refs/remotes/origin/main-tools. Review complete recorded ad919f324 advancing review -> gates. Next: refresh required candidate obligations at head then delegate quality-gates battery to @runner."
     type: info
     date: "2026-12-26"
+  - text: "Quality-gates battery at head d2ed325df (outcome event seq 193, eventKey 2c3aed4cbf2ee3e4e0147936e48ee4a936a920f26f34d9e97c7de09d9fe51e29): VERDICT fail 0/8, failingStep pnpm test, boundMs 3600000 origin adaptive elapsedMs 1384905; 17837 executed, 4 failed. Failing cases: state-shard-independence (interleaved appends contiguous no busy), harness-telemetry-bounds (union over session cap truncates counted omission), harness-telemetry-opencode (context-trace grammar vectors), provider-legacy-absence (no production module reads legacy policy path). Required candidate obligations PROOF-01..16 all fresh PASS at d2ed325df before battery. Log ./tmp/run-logs-runner/2026-12-26/072218-gh659-verify-gates-quality-gates.log. Delegating reproduction/diagnosis to @fixer; suspected environment/load flake under concurrent lanes but not assumed."
+    type: info
+    date: "2026-12-26"
+  - text: "Retro: quality-gates battery failed at pnpm test with 4 unrelated behavior/structure failures (state-shard-independence, harness-telemetry-bounds, harness-telemetry-opencode, provider-legacy-absence) under concurrent lane load; diagnose via @fixer, keep one recorded battery outcome, and refresh required candidate obligations at the final head before rerunning the battery to avoid stale-proof admission refusal."
+    type: retro
+    date: "2026-12-26"
+  - text: "Fixer diagnosis of gates battery failures: all 4 are environment-load flakes with Bun default 5s per-test timeout (state-shard-independence 3 pass 2.26s, harness-telemetry-bounds 4 pass 4.73s, harness-telemetry-opencode 10 pass 5.04s, provider-legacy-absence 4 pass 3.40s isolated at d2ed325df with repo-local TMPDIR; none in GH-659 diff; corroborated by PH-04 green full aggregate 17837 pass). No source/contract change needed. Next: commit pm-notes, refresh candidate obligations at new head, rerun the single quality-gates battery when load allows."
+    type: info
+    date: "2026-12-26"
