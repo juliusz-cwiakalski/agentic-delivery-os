@@ -3466,6 +3466,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "telemetryStepAtVersion",
     "telemetryStepKey",
   ],
+  "adapters/src/harness/compaction-usage-observer.ts": ["createCompactionUsageObserver"],
   "adapters/src/harness/telemetry-session-totals.ts": ["createOpencodeSessionTotalsReader"],
   "core/src/contracts/spend.ts": [
     "SPEND_AGENT_ORDER",
