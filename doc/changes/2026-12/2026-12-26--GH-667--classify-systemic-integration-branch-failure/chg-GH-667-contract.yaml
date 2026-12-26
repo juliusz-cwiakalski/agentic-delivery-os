@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-667"
-revision: 12
-generatedBy: "contract revise@0.1.0"
+revision: 13
+generatedBy: "contract path-sync@0.1.0"
 title: "Classify systemic integration-branch failures before repeating the battery"
 kind: "feature"
 changeType: "feat"
@@ -231,6 +231,7 @@ work:
         - "tests/behaviour/merge-waivers.test.ts"
         - "tests/fixtures/verify-gates/production-composition.ts"
         - "tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts"
+        - ".changeset/gh-667-classify-systemic-integration-branch-failure-minor.md"
       steps:
         - id: "PH-03-S01"
           action: "In packages/cli/src/commands/verify-gates.ts add optional systemicBaseClassification on VerifyGatesQualityRuntime per DEC-04 and evaluate lookup after the delivered readAdmission evaluation and before admitBattery and gateBatterySlots.acquire: call confirm only for fresh matching entries, on confirmed match return verify.gates.failed at exit 1 with bounded scrubbed summary and detail.report.systemicBaseFailure per DEC-06 and zero marker/slot acquisitions, waits, aggregate spawns, run records, checkpoints or gate.outcome, proceed on absent/unavailable/non-match/cleared/ambiguous/expired/changed-base/new-cause/storage-failure without recording a pass or refusal from unavailable evidence, record one classification after a failed run only from positive base evidence with swallowed write refusal, keep delivered behavior when the port is absent, and add no new error-table row, reason token or existing field change."
