@@ -12,6 +12,7 @@ import {
   type DoctorCheckoutFacts,
   type DoctorCheckResult,
   type DoctorCiFacts,
+  type DoctorCompactionPolicyFact,
   type DoctorCredentialPresence,
   type DoctorParkFoldRead,
   type DoctorProviderConfigRead,
@@ -187,6 +188,7 @@ export type DoctorWorld = {
     readonly credentials?: readonly DoctorProviderCredentialPresence[];
     readonly fold?: DoctorParkFoldRead;
     readonly ownerHold?: OwnerHoldFact;
+    readonly compactionPolicy?: DoctorCompactionPolicyFact;
   };
   readonly state?: DoctorStateStoresRead;
   readonly ci?: Partial<DoctorCiFacts>;
@@ -335,6 +337,12 @@ export const fakeDoctorRuntime = (
     ...(world.provider?.ownerHold === undefined
       ? {}
       : { readOwnerHold: () => world.provider?.ownerHold ?? { active: false } }),
+    ...(world.provider?.compactionPolicy === undefined
+      ? {}
+      : {
+          readCompactionPolicy: () =>
+            world.provider?.compactionPolicy ?? { declared: true },
+        }),
     nowIso: () => FIXED_NOW,
     nowMs: () => FIXED_NOW_MS,
   };
