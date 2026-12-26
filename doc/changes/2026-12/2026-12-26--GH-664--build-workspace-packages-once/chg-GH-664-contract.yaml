@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-664"
 revision: 1
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Build workspace packages once within one validated invocation"
 kind: "feature"
 changeType: "perf"
@@ -347,7 +347,7 @@ work:
     - {path: "tests/structure/verify-gates-suite-map-reference.test.ts", reason: "Existing file references pre-existing packages/cli/src/production.ts exports that GH-664 keeps backward-compatible while routing workspace package builds through one validated invocation and reconciling specs, pins and changeset; this change does not modify this file."}
     - {path: "tests/types/daemon-mount.type-test.ts", reason: "Existing file references pre-existing packages/cli/src/production.ts exports that GH-664 keeps backward-compatible while routing workspace package builds through one validated invocation and reconciling specs, pins and changeset; this change does not modify this file."}
 flags:
-  active: []
+  active: ["thin-coverage"]
   removed: []
   risks: []
 notes:
