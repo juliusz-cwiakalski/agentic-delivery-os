@@ -40,8 +40,8 @@
  *    record with no duplicate, torn or partial record.
  */
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { createLanesCommandDefinition } from "../../packages/cli/src/commands/lanes";
 import { createMergeCommandRuntime } from "../../packages/cli/src/edge";
 import { projectBoard, renderBoardHuman } from "../../packages/core/src/domain/owner-gate-sla";
@@ -50,6 +50,8 @@ import { PRODUCTION_CATALOG, resolveConfig } from "../../packages/core/src/index
 import {
   appendMergeGateVerification,
   appendPhaseTransition,
+  readMergeGateVerifications,
+  readMergeHeldLandings,
   readMergeWaivers,
 } from "../../packages/core/src/state/index";
 import { shippedPolicy } from "../fixtures/board/matrix";
@@ -67,10 +69,12 @@ import { laneFacts } from "../fixtures/queue/lanes/harness";
 import { runProgram } from "../fixtures/queue-ready/harness";
 import {
   createVerifyGatesProductionHarness,
+  VG_PROD_DEFAULT_CONTRACT_YAML,
   type VerifyGatesProductionHarness,
   VG_PROD_JOBS,
   VG_PROD_REF,
 } from "../fixtures/verify-gates/production-composition";
+import { git } from "../fixtures/projects/temp-repos";
 import { SYNTHETIC_BRAND } from "../golden/helpers";
 
 type JsonRecord = Record<string, unknown>;
@@ -1686,4 +1690,188 @@ describe("AC-14 concurrent held/wake and CI waiver listing rehearsal", () => {
       harness.dispose();
     }
   }, 30_000);
+});
+
+// ---------------------------------------------------------------------------
+// GH-667 — confirmed systemic pre-slot refusal is never a pass or merge record.
+// ---------------------------------------------------------------------------
+
+describe("AC-13 GH-667 systemic pre-slot refusal appends no pass or merge record", () => {
+  const NOW_ISO = "2026-12-26T10:00:00.000Z";
+  const BASE_ISO = "2026-12-26T08:00:00.000Z";
+  const CANDIDATE_ISO = "2026-12-26T09:59:00.000Z";
+  const SYSTEMIC_RECORD_SCHEMA = "delivery.systemic-base-failure.v1";
+  const SYSTEMIC_CONFIG_YAML = [
+    "commandPolicy:",
+    "  allow:",
+    "    - [bun, test]",
+    "surfaceMap:",
+    "  schemaVersion: delivery.surface-map.v1",
+    "  flags:",
+    "    contract:",
+    "      - packages/core/src/contracts/**",
+    "  protected:",
+    "    - packages/core/src/contracts/**",
+    "verify:",
+    "  suite-map:",
+    "    schemaVersion: delivery.verify.suite-map.v1",
+    "    jobs:",
+    "      - job: local",
+    "        suites:",
+    "          - tests",
+    "    local:",
+    "      - tests",
+    "",
+  ].join("\n");
+
+  test("a confirmed systemic refusal appends no pass gate.outcome, merge.gate-verification, held-landing or waiver record and keeps classifier constants and routed counts unchanged", async () => {
+    const contracts = await contractModule();
+    expect(requireExport(contracts, ["CI_FAILURE_CLASSES"], "CI_FAILURE_CLASSES")).toEqual([
+      "own",
+      "systemic",
+      "flaky",
+      "infrastructure",
+    ]);
+    expect(requireExport(contracts, ["STATE_ROUTED_KIND_COUNT"], "STATE_ROUTED_KIND_COUNT")).toBe(
+      64,
+    );
+    const changeKinds = requireExport(
+      contracts,
+      ["STATE_CHANGE_SHARD_KINDS"],
+      "STATE_CHANGE_SHARD_KINDS",
+    );
+    expect(Array.isArray(changeKinds)).toBe(true);
+    if (Array.isArray(changeKinds)) expect(changeKinds.length).toBe(16);
+
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh667-ac04-systemic-no-pass",
+      packageJson: { scripts: { check: "bun test" } },
+      configYaml: SYSTEMIC_CONFIG_YAML,
+      contractYaml: VG_PROD_DEFAULT_CONTRACT_YAML,
+      spawnRunner: async () => {
+        throw new Error("the aggregate battery must not spawn on a confirmed refusal");
+      },
+      clockIso: () => NOW_ISO,
+    });
+    try {
+      const baseSha = git(harness.checkout, ["merge-base", "HEAD", "main-tools"]).trim();
+      mkdirSync(harness.stateLocation, { recursive: true, mode: 0o700 });
+      const recordPath = join(harness.stateLocation, "systemic-base-failures.json");
+      writeFileSync(
+        recordPath,
+        JSON.stringify({
+          schemaId: SYSTEMIC_RECORD_SCHEMA,
+          entries: [
+            {
+              repository: basename(harness.stateLocation),
+              integrationSha: baseSha,
+              checks: ["tests"],
+              evidence: {
+                kind: "integration-base-observation",
+                baseSha,
+                observedAt: BASE_ISO,
+              },
+              fixRef: "GH-651",
+              classifiedAt: BASE_ISO,
+              expiresAt: new Date(Date.parse(BASE_ISO) + 86_400_000).toISOString(),
+            },
+          ],
+        }),
+        { encoding: "utf8", mode: 0o600 },
+      );
+      chmodSync(recordPath, 0o600);
+      harness.setReply((url: string) => {
+        if (url.includes(`/commits/${baseSha}/check-runs`)) {
+          return {
+            status: 200,
+            body: {
+              check_runs: [
+                {
+                  id: 1,
+                  name: "tests",
+                  status: "completed",
+                  conclusion: "success",
+                  started_at: BASE_ISO,
+                  completed_at: BASE_ISO,
+                },
+              ],
+            },
+          };
+        }
+        if (url.includes(`/commits/${harness.headSha}/check-runs`)) {
+          return {
+            status: 200,
+            body: {
+              check_runs: [
+                {
+                  id: 2,
+                  name: "tests",
+                  status: "completed",
+                  conclusion: "failure",
+                  started_at: CANDIDATE_ISO,
+                  completed_at: CANDIDATE_ISO,
+                },
+              ],
+            },
+          };
+        }
+        return harness.defaultReply(url) as {
+          readonly status: number;
+          readonly body: unknown;
+        };
+      });
+      const run = await harness.run(["--json", "verify", "gates", PR_REF, "--quality-gates"]);
+      expect(run.exitCode).toBe(1);
+      const error = asRecord(run.envelope?.error);
+      expect(error.code).toBe("verify.gates.failed");
+      expect(run.envelope?.data).toBeUndefined();
+      const report = asRecord(asRecord(run.envelope?.detail).report);
+      expect(asRecord(report.systemicBaseFailure).integrationSha).toBe(baseSha);
+
+      const eventsPath = join(
+        harness.checkout,
+        `doc/changes/2026-11/2026-11-23--${PR_REF}--verify-gates-persistence/events.jsonl`,
+      );
+      const eventKinds = existsSync(eventsPath)
+        ? readFileSync(eventsPath, "utf8")
+            .split("\n")
+            .filter((line) => line.length > 0)
+            .flatMap((line) => {
+              try {
+                return [asString(asRecord(JSON.parse(line)).kind)];
+              } catch {
+                return [];
+              }
+            })
+        : [];
+      expect(eventKinds).not.toContain("gate.outcome");
+      expect(eventKinds).not.toContain("merge.gate-verification");
+      expect(eventKinds).not.toContain("merge.held-landing");
+      expect(eventKinds).not.toContain("merge.waiver");
+
+      const verifications = readMergeGateVerifications(harness.store as never, PR_REF);
+      expect(verifications.ok).toBe(true);
+      if (verifications.ok) expect(verifications.records).toEqual([]);
+      const held = readMergeHeldLandings(harness.store as never, PR_REF);
+      expect(held.ok).toBe(true);
+      if (held.ok) expect(held.records).toEqual([]);
+      const waivers = readMergeWaivers(harness.store as never, PR_REF);
+      expect(waivers.ok).toBe(true);
+      if (waivers.ok) expect(waivers.records).toEqual([]);
+      const allRecords = harness.store.readRecords();
+      expect(allRecords.ok).toBe(true);
+      if (allRecords.ok) {
+        const forbidden = new Set([
+          "merge.gate-verification",
+          "merge.held-landing",
+          "merge.waiver",
+        ]);
+        expect(
+          allRecords.value.records.filter((record) => forbidden.has(String(record.kind))),
+        ).toEqual([]);
+      }
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
 });

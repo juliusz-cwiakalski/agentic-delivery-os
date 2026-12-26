@@ -1512,7 +1512,9 @@ export type SystemicCandidateProbeDeclaration = (query: {
   readonly repository: string;
   readonly integrationSha: string;
   readonly checks: readonly string[];
-}) => { readonly file: string; readonly args: readonly string[]; readonly cwd?: string } | undefined;
+}) =>
+  | { readonly file: string; readonly args: readonly string[]; readonly cwd?: string }
+  | undefined;
 
 export type ProductionCompositionFacts = {
   readonly environment: Readonly<Record<string, string | undefined>>;
@@ -8351,10 +8353,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             };
             try {
               const headSha = await commitRuntime.currentHead();
-              if (
-                headSha === undefined ||
-                !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(headSha)
-              ) {
+              if (headSha === undefined || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(headSha)) {
                 return { status: "unavailable", detail: "candidate head is unresolved" };
               }
               const page = await client.readPipelineRun(headSha, VERIFY_GATES_CI_RUN_LIMIT);
@@ -8363,7 +8362,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 return { status: "unavailable", detail: "candidate check-run read unavailable" };
               }
               if (page.value.pageItemCount >= VERIFY_GATES_CI_RUN_LIMIT) {
-                return { status: "unavailable", detail: "candidate check-run evidence is truncated" };
+                return {
+                  status: "unavailable",
+                  detail: "candidate check-run evidence is truncated",
+                };
               }
               if (page.value.items.length === 0) return await runCandidateProbe();
               const jobs = page.value.items.flatMap((run) => run.jobs);
@@ -8402,7 +8404,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 status: "confirmed",
                 checks: matchChecks,
                 source: "same-candidate-evidence",
-                observedAt: Number.isFinite(observedMs) ? new Date(observedMs).toISOString() : nowIso(),
+                observedAt: Number.isFinite(observedMs)
+                  ? new Date(observedMs).toISOString()
+                  : nowIso(),
               };
             } catch {
               return { status: "unavailable", detail: "candidate confirmation failed" };

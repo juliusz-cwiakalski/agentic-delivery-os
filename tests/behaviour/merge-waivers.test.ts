@@ -4,8 +4,14 @@
  * missing-declaration refusal is its own identity.
  */
 import { describe, expect, test } from "bun:test";
-import { MERGE_WAIVER_SCHEMA } from "../../packages/core/src/contracts/index";
+import { basename } from "node:path";
+import {
+  MERGE_WAIVER_SCHEMA,
+  OWNER_GATE_SLA_POLICY,
+} from "../../packages/core/src/contracts/index";
+import { classifyCiFailure } from "../../packages/core/src/domain/merge-held-landing";
 import { authorizeMergeWaiver } from "../../packages/core/src/domain/merge-waiver";
+import { readMergeWaivers } from "../../packages/core/src/state/index";
 import {
   baseCheckRuns,
   baseWorkItem,
@@ -16,6 +22,13 @@ import {
   verificationRecord,
   waiverRecord,
 } from "../fixtures/merge/harness";
+import { git } from "../fixtures/projects/temp-repos";
+import {
+  createVerifyGatesProductionHarness,
+  systemicBaseFailureStoreForRehearsal,
+  VG_PROD_DEFAULT_CONTRACT_YAML,
+  VG_PROD_REF,
+} from "../fixtures/verify-gates/production-composition";
 
 const MINUTE = 60_000;
 const isoAt = (offsetMs: number): string => new Date(MERGE_CLOCK_MS + offsetMs).toISOString();
@@ -604,4 +617,206 @@ describe("GH-568 TC-05 ci-green waiver policy, refusals and additive record", ()
       harness.cleanup();
     }
   });
+});
+
+describe("GH-667 systemic pre-slot admission leaves waiver rules and listings unchanged", () => {
+  const NOW_ISO = "2026-12-26T10:00:00.000Z";
+  const BASE_ISO = "2026-12-26T08:00:00.000Z";
+  const CANDIDATE_ISO = "2026-12-26T09:59:00.000Z";
+  const SUITE_MAP_CONFIG = [
+    "commandPolicy:",
+    "  allow:",
+    "    - [bun, test]",
+    "surfaceMap:",
+    "  schemaVersion: delivery.surface-map.v1",
+    "  flags:",
+    "    contract:",
+    "      - packages/core/src/contracts/**",
+    "  protected:",
+    "    - packages/core/src/contracts/**",
+    "verify:",
+    "  suite-map:",
+    "    schemaVersion: delivery.verify.suite-map.v1",
+    "    jobs:",
+    "      - job: local",
+    "        suites:",
+    "          - tests",
+    "    local:",
+    "      - tests",
+    "",
+  ].join("\n");
+
+  test("PROOF-11 own and unavailable-own refuse every principal with own-failure-class and non-own classes keep the delivered authorization", () => {
+    const ciEntry = { id: "ci-green", recipe: "ci-green", surface: "battery" } as const;
+    const declaration = {
+      gateId: "ci-green",
+      authorizer: "owner-principal",
+      reason: "tracked fix",
+      fixTicket: "GH-900",
+    };
+    const ownClassifications = [
+      classifyCiFailure({
+        failingChecks: ["CI / test"],
+        sameFailuresOnIntegrationBranch: [],
+        sameFailuresOnOtherOpenPrs: [],
+        rerunPassedChecks: [],
+        workflowStartFailed: false,
+      }),
+      classifyCiFailure({
+        failingChecks: ["CI / test"],
+        sameFailuresOnIntegrationBranch: [],
+        sameFailuresOnOtherOpenPrs: [],
+        rerunPassedChecks: [],
+        workflowStartFailed: false,
+        unavailable: true,
+      }),
+    ];
+    expect(ownClassifications[0]).toEqual({ failureClass: "own", basis: "observed" });
+    expect(ownClassifications[1]).toEqual({ failureClass: "own", basis: "unavailable-own" });
+    for (const principal of ["owner-principal", "reviewer-principal", "someone-else"]) {
+      for (const classification of ownClassifications) {
+        const verdict = authorizeMergeWaiver({
+          declaration: { ...declaration, authorizer: principal },
+          changeRef: "GH-568",
+          entry: ciEntry,
+          policy: OWNER_GATE_SLA_POLICY,
+          ownerPrincipal: "owner-principal",
+          authorizedAt: NOW_ISO,
+          ciClassification: {
+            failureClass: classification.failureClass,
+            checks: ["tests"],
+          },
+        });
+        expect(verdict).toMatchObject({
+          ok: false,
+          code: "merge.waiver-unauthorized",
+          reason: "own-failure-class",
+        });
+      }
+    }
+    for (const failureClass of ["systemic", "flaky", "infrastructure"] as const) {
+      const authorized = authorizeMergeWaiver({
+        declaration,
+        changeRef: "GH-568",
+        entry: ciEntry,
+        policy: OWNER_GATE_SLA_POLICY,
+        ownerPrincipal: "owner-principal",
+        authorizedAt: NOW_ISO,
+        ciClassification: { failureClass, checks: ["tests"] },
+      });
+      expect(authorized).toMatchObject({ ok: true, gateClass: "ci-failure" });
+      const missingReason = authorizeMergeWaiver({
+        declaration: { ...declaration, reason: "  " },
+        changeRef: "GH-568",
+        entry: ciEntry,
+        policy: OWNER_GATE_SLA_POLICY,
+        ownerPrincipal: "owner-principal",
+        authorizedAt: NOW_ISO,
+        ciClassification: { failureClass, checks: ["tests"] },
+      });
+      expect(missingReason).toMatchObject({
+        ok: false,
+        code: "merge.waiver-unauthorized",
+        reason: "reason-required",
+      });
+      const missingFix = authorizeMergeWaiver({
+        declaration: { gateId: "ci-green", authorizer: "owner-principal", reason: "tracked" },
+        changeRef: "GH-568",
+        entry: ciEntry,
+        policy: OWNER_GATE_SLA_POLICY,
+        ownerPrincipal: "owner-principal",
+        authorizedAt: NOW_ISO,
+        ciClassification: { failureClass, checks: ["tests"] },
+      });
+      expect(missingFix).toMatchObject({
+        ok: false,
+        code: "merge.waiver-unauthorized",
+        reason: "fix-ticket-required",
+      });
+    }
+  });
+
+  test("PROOF-11 a confirmed systemic pre-slot refusal creates no waiver record and no listing request", async () => {
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh667-proof11-no-waiver",
+      packageJson: { scripts: { check: "bun test" } },
+      configYaml: SUITE_MAP_CONFIG,
+      contractYaml: VG_PROD_DEFAULT_CONTRACT_YAML,
+      spawnRunner: async () => {
+        throw new Error("the aggregate battery must not spawn on a confirmed refusal");
+      },
+      clockIso: () => NOW_ISO,
+    });
+    try {
+      const baseSha = git(harness.checkout, ["merge-base", "HEAD", "main-tools"]).trim();
+      const recorded = systemicBaseFailureStoreForRehearsal({
+        stateDirectory: harness.stateLocation,
+        entry: {
+          repository: basename(harness.stateLocation),
+          integrationSha: baseSha,
+          checks: ["tests"],
+          evidence: {
+            kind: "integration-base-observation",
+            baseSha,
+            observedAt: BASE_ISO,
+          },
+          fixRef: "GH-651",
+          classifiedAt: BASE_ISO,
+          expiresAt: new Date(Date.parse(BASE_ISO) + 86_400_000).toISOString(),
+        },
+      });
+      expect(recorded.record?.ok).toBe(true);
+      harness.setReply((url: string) => {
+        if (url.includes(`/commits/${baseSha}/check-runs`)) {
+          return {
+            status: 200,
+            body: {
+              check_runs: [
+                {
+                  id: 1,
+                  name: "tests",
+                  status: "completed",
+                  conclusion: "success",
+                  started_at: BASE_ISO,
+                  completed_at: BASE_ISO,
+                },
+              ],
+            },
+          };
+        }
+        if (url.includes(`/commits/${harness.headSha}/check-runs`)) {
+          return {
+            status: 200,
+            body: {
+              check_runs: [
+                {
+                  id: 2,
+                  name: "tests",
+                  status: "completed",
+                  conclusion: "failure",
+                  started_at: CANDIDATE_ISO,
+                  completed_at: CANDIDATE_ISO,
+                },
+              ],
+            },
+          };
+        }
+        return harness.defaultReply(url) as { readonly status: number; readonly body: unknown };
+      });
+      const run = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+      expect(run.exitCode).toBe(1);
+      expect((run.envelope?.error as Record<string, unknown> | undefined)?.code).toBe(
+        "verify.gates.failed",
+      );
+      const waivers = readMergeWaivers(harness.store as never, VG_PROD_REF);
+      expect(waivers.ok).toBe(true);
+      if (waivers.ok) expect(waivers.records).toEqual([]);
+      const mutating = harness.transportRequests.filter(
+        (request) => String(request.method).toUpperCase() !== "GET",
+      );
+      expect(mutating).toEqual([]);
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
 });

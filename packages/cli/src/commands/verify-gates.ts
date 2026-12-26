@@ -746,10 +746,7 @@ const systemicAdmissionRefusal = (
     `reason=${detail.reason}`,
     `fix the integration base then re-run jaiship verify gates ${changeRef} --quality-gates`,
   ].join("; ");
-  const summary = markerLine(
-    redact === undefined ? composed : redact(composed),
-    512,
-  );
+  const summary = markerLine(redact === undefined ? composed : redact(composed), 512);
   return {
     ok: false,
     error: {
@@ -1391,7 +1388,11 @@ export const createVerifyGatesQualityHandler = (
       } catch {
         lookup = undefined;
       }
-      if (lookup !== undefined && lookup.status === "read" && Array.isArray(lookup.record?.entries)) {
+      if (
+        lookup !== undefined &&
+        lookup.status === "read" &&
+        Array.isArray(lookup.record?.entries)
+      ) {
         systemicIdentity = {
           repository: lookup.repository,
           integrationSha: lookup.integrationSha,

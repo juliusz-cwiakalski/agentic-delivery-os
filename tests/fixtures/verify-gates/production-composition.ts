@@ -200,6 +200,14 @@ export type VerifyGatesProductionHarnessOptions = {
   readonly contractYaml?: string;
   /** Registered credential values the composed program and CLI redact with. */
   readonly registeredSecrets?: readonly string[];
+  /** Optional declared systemic candidate confirmation probe (GH-667). */
+  readonly systemicCandidateProbe?: (query: {
+    readonly repository: string;
+    readonly integrationSha: string;
+    readonly checks: readonly string[];
+  }) =>
+    | { readonly file: string; readonly args: readonly string[]; readonly cwd?: string }
+    | undefined;
 };
 
 /**
@@ -623,6 +631,9 @@ export const createVerifyGatesProductionHarness = (
       ...(options.registeredSecrets === undefined
         ? {}
         : { registeredSecrets: options.registeredSecrets }),
+      ...(options.systemicCandidateProbe === undefined
+        ? {}
+        : { systemicCandidateProbe: options.systemicCandidateProbe }),
     });
     return composer(brand);
   };

@@ -4,8 +4,8 @@
  * consumed unchanged and proven live by mutation.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { evaluateMergeLanding } from "../../packages/core/src/app/merge-landing-decision";
 import {
   evaluateHeldLanding,
@@ -26,7 +26,16 @@ import {
   type MergeWorkflowRunEvidence,
   type OwnerGateSlaPolicy,
 } from "../../packages/core/src/contracts/index";
+import {
+  classifyCiFailure,
+  evaluateSystemicBaseFailureAdmission,
+} from "../../packages/core/src/domain/merge-held-landing";
 import { authorizeMergeWaiver } from "../../packages/core/src/domain/merge-waiver";
+import {
+  readMergeGateVerifications,
+  readMergeHeldLandings,
+  readMergeWaivers,
+} from "../../packages/core/src/state/index";
 import {
   baseWorkItem,
   createMergeHarness,
@@ -35,6 +44,13 @@ import {
   MERGE_REF,
   verificationRecord,
 } from "../fixtures/merge/harness";
+import { git } from "../fixtures/projects/temp-repos";
+import {
+  createVerifyGatesProductionHarness,
+  systemicBaseFailureStoreForRehearsal,
+  VG_PROD_DEFAULT_CONTRACT_YAML,
+  VG_PROD_REF,
+} from "../fixtures/verify-gates/production-composition";
 
 const ROOT = process.cwd();
 const MINUTE = 60_000;
@@ -789,4 +805,299 @@ describe("GH-565 AC-06 flag-on held classification hands off without a landing w
     expect(records[0]).not.toHaveProperty("wake");
     expect(records[0]).not.toHaveProperty("landing");
   });
+});
+
+describe("GH-667 systemic base-failure admission separation from merge classification", () => {
+  const NOW_MS = Date.parse("2026-12-26T10:00:00.000Z");
+  const NOW_ISO = "2026-12-26T10:00:00.000Z";
+  const SHA = "a".repeat(40);
+  const BASE_ISO = "2026-12-26T08:00:00.000Z";
+  const CANDIDATE_ISO = "2026-12-26T09:59:00.000Z";
+  const RECORD_SCHEMA = "delivery.systemic-base-failure.v1";
+  const SUITE_MAP_CONFIG = [
+    "commandPolicy:",
+    "  allow:",
+    "    - [bun, test]",
+    "surfaceMap:",
+    "  schemaVersion: delivery.surface-map.v1",
+    "  flags:",
+    "    contract:",
+    "      - packages/core/src/contracts/**",
+    "  protected:",
+    "    - packages/core/src/contracts/**",
+    "verify:",
+    "  suite-map:",
+    "    schemaVersion: delivery.verify.suite-map.v1",
+    "    jobs:",
+    "      - job: local",
+    "        suites:",
+    "          - tests",
+    "    local:",
+    "      - tests",
+    "",
+  ].join("\n");
+
+  test("PROOF-10 the systemic model is exercised without classifyCiFailure, keeps classifier precedence and own/unavailable-own non-waivable, and never emits a pass", () => {
+    const entry = {
+      repository: "repo-clone-key",
+      integrationSha: SHA,
+      checks: ["tests"],
+      evidence: {
+        kind: "integration-base-observation" as const,
+        baseSha: SHA,
+        observedAt: BASE_ISO,
+      },
+      fixRef: "GH-651",
+      classifiedAt: BASE_ISO,
+      expiresAt: new Date(Date.parse(BASE_ISO) + 86_400_000).toISOString(),
+    };
+    const lookup = {
+      status: "read" as const,
+      repository: "repo-clone-key",
+      integrationSha: SHA,
+      record: { schemaId: RECORD_SCHEMA as never, entries: [entry] },
+    };
+    const refused = evaluateSystemicBaseFailureAdmission({
+      repository: "repo-clone-key",
+      integrationSha: SHA,
+      checks: ["tests"],
+      nowMs: NOW_MS,
+      lookup,
+      confirmation: {
+        status: "confirmed",
+        checks: ["tests"],
+        source: "same-candidate-evidence",
+        observedAt: CANDIDATE_ISO,
+      },
+    });
+    expect(refused).toMatchObject({
+      verdict: "refuse",
+      integrationSha: SHA,
+      checks: ["tests"],
+      fixRef: "GH-651",
+      confirmationSource: "same-candidate-evidence",
+    });
+
+    // The merge classifier independently classes the same check as own when
+    // no branch/peer evidence exists; the systemic verdict is not derived from it.
+    expect(
+      classifyCiFailure({
+        failingChecks: ["tests"],
+        sameFailuresOnIntegrationBranch: [],
+        sameFailuresOnOtherOpenPrs: [],
+        rerunPassedChecks: [],
+        workflowStartFailed: false,
+      }),
+    ).toEqual({ failureClass: "own", basis: "observed" });
+    expect(
+      classifyCiFailure({
+        failingChecks: ["tests"],
+        sameFailuresOnIntegrationBranch: ["tests"],
+        sameFailuresOnOtherOpenPrs: [],
+        rerunPassedChecks: ["tests"],
+        workflowStartFailed: false,
+      }),
+    ).toEqual({ failureClass: "systemic", basis: "observed" });
+    expect(
+      classifyCiFailure({
+        failingChecks: ["tests"],
+        sameFailuresOnIntegrationBranch: ["tests"],
+        sameFailuresOnOtherOpenPrs: [],
+        rerunPassedChecks: [],
+        workflowStartFailed: true,
+      }),
+    ).toEqual({ failureClass: "infrastructure", basis: "observed" });
+    for (const variant of [
+      { unavailable: true },
+      { timedOut: true },
+      { truncated: true },
+      { overBudget: true },
+      { evidenceStatus: "unavailable" as const },
+      { requestsUsed: 17 },
+    ]) {
+      expect(
+        classifyCiFailure({
+          failingChecks: ["tests"],
+          sameFailuresOnIntegrationBranch: ["tests"],
+          sameFailuresOnOtherOpenPrs: [],
+          rerunPassedChecks: [],
+          workflowStartFailed: false,
+          ...variant,
+        }),
+      ).toEqual({ failureClass: "own", basis: "unavailable-own" });
+      const ownWaiver = authorizeMergeWaiver({
+        declaration: {
+          gateId: "ci-green",
+          authorizer: "owner-principal",
+          reason: "tracked fix",
+          fixTicket: "GH-900",
+        },
+        changeRef: "GH-568",
+        entry: { id: "ci-green", recipe: "ci-green", surface: "battery" },
+        policy: OWNER_GATE_SLA_POLICY,
+        ownerPrincipal: "owner-principal",
+        authorizedAt: NOW_ISO,
+        ciClassification: { failureClass: "own", checks: ["tests"] },
+      });
+      expect(ownWaiver).toMatchObject({
+        ok: false,
+        code: "merge.waiver-unauthorized",
+        reason: "own-failure-class",
+      });
+    }
+
+    // Every non-refusal decision is proceed, never pass.
+    for (const input of [
+      { ...lookup, status: "absent" as const },
+      { ...lookup, status: "unavailable" as const, detail: "corrupt" },
+    ]) {
+      const decision = evaluateSystemicBaseFailureAdmission({
+        repository: "repo-clone-key",
+        integrationSha: SHA,
+        checks: ["tests"],
+        nowMs: NOW_MS,
+        lookup: input as never,
+      });
+      expect(decision.verdict).toBe("proceed");
+      expect(decision.verdict).not.toBe("pass");
+    }
+    const cleared = evaluateSystemicBaseFailureAdmission({
+      repository: "repo-clone-key",
+      integrationSha: SHA,
+      checks: ["tests"],
+      nowMs: NOW_MS,
+      lookup,
+      confirmation: { status: "cleared" },
+    });
+    expect(cleared.verdict).toBe("proceed");
+    const expired = evaluateSystemicBaseFailureAdmission({
+      repository: "repo-clone-key",
+      integrationSha: SHA,
+      checks: ["tests"],
+      nowMs: NOW_MS,
+      lookup: {
+        ...lookup,
+        record: {
+          schemaId: RECORD_SCHEMA as never,
+          entries: [
+            {
+              ...entry,
+              classifiedAt: "2026-12-25T08:00:00.000Z",
+              expiresAt: "2026-12-26T09:00:00.000Z",
+            },
+          ],
+        },
+      },
+      confirmation: {
+        status: "confirmed",
+        checks: ["tests"],
+        source: "same-candidate-evidence",
+        observedAt: CANDIDATE_ISO,
+      },
+    });
+    expect(expired.verdict).toBe("proceed");
+
+    const source = readFileSync(
+      join(ROOT, "packages/core/src/domain/merge-held-landing.ts"),
+      "utf8",
+    );
+    const section = source.slice(
+      source.indexOf("GH-667 — pure systemic base-failure classification model"),
+    );
+    expect(section.length).toBeGreaterThan(0);
+    expect(section).not.toContain("classifyCiFailure(");
+  });
+
+  test("PROOF-10 a confirmed pre-slot refusal creates no merge gate-verification, held-landing, waiver or pass gate.outcome record", async () => {
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh667-proof10-no-records",
+      packageJson: { scripts: { check: "bun test" } },
+      configYaml: SUITE_MAP_CONFIG,
+      contractYaml: VG_PROD_DEFAULT_CONTRACT_YAML,
+      spawnRunner: async () => {
+        throw new Error("the aggregate battery must not spawn on a confirmed refusal");
+      },
+      clockIso: () => NOW_ISO,
+    });
+    try {
+      const baseSha = git(harness.checkout, ["merge-base", "HEAD", "main-tools"]).trim();
+      const recorded = systemicBaseFailureStoreForRehearsal({
+        stateDirectory: harness.stateLocation,
+        entry: {
+          repository: basename(harness.stateLocation),
+          integrationSha: baseSha,
+          checks: ["tests"],
+          evidence: {
+            kind: "integration-base-observation",
+            baseSha,
+            observedAt: BASE_ISO,
+          },
+          fixRef: "GH-651",
+          classifiedAt: BASE_ISO,
+          expiresAt: new Date(Date.parse(BASE_ISO) + 86_400_000).toISOString(),
+        },
+      });
+      expect(recorded.record?.ok).toBe(true);
+      harness.setReply((url: string) => {
+        if (url.includes(`/commits/${baseSha}/check-runs`)) {
+          return {
+            status: 200,
+            body: {
+              check_runs: [
+                {
+                  id: 1,
+                  name: "tests",
+                  status: "completed",
+                  conclusion: "success",
+                  started_at: BASE_ISO,
+                  completed_at: BASE_ISO,
+                },
+              ],
+            },
+          };
+        }
+        if (url.includes(`/commits/${harness.headSha}/check-runs`)) {
+          return {
+            status: 200,
+            body: {
+              check_runs: [
+                {
+                  id: 2,
+                  name: "tests",
+                  status: "completed",
+                  conclusion: "failure",
+                  started_at: CANDIDATE_ISO,
+                  completed_at: CANDIDATE_ISO,
+                },
+              ],
+            },
+          };
+        }
+        return harness.defaultReply(url) as { readonly status: number; readonly body: unknown };
+      });
+      const run = await harness.run(["--json", "verify", "gates", VG_PROD_REF, "--quality-gates"]);
+      expect(run.exitCode).toBe(1);
+      expect((run.envelope?.error as Record<string, unknown> | undefined)?.code).toBe(
+        "verify.gates.failed",
+      );
+      const verifications = readMergeGateVerifications(harness.store as never, VG_PROD_REF);
+      expect(verifications.ok).toBe(true);
+      if (verifications.ok) expect(verifications.records).toEqual([]);
+      const held = readMergeHeldLandings(harness.store as never, VG_PROD_REF);
+      expect(held.ok).toBe(true);
+      if (held.ok) expect(held.records).toEqual([]);
+      const waivers = readMergeWaivers(harness.store as never, VG_PROD_REF);
+      expect(waivers.ok).toBe(true);
+      if (waivers.ok) expect(waivers.records).toEqual([]);
+      const eventsPath = join(
+        harness.checkout,
+        `doc/changes/2026-11/2026-11-23--${VG_PROD_REF}--verify-gates-persistence/events.jsonl`,
+      );
+      if (existsSync(eventsPath)) {
+        expect(readFileSync(eventsPath, "utf8")).not.toContain("gate.outcome");
+      }
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
 });
