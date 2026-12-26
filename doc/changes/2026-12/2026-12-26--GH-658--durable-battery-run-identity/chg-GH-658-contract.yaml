@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-658"
-revision: 5
+revision: 6
 generatedBy: "contract revise@0.1.0"
 title: "Give every quality-gates battery one durable run identity, slot ownership and terminal outcome"
 kind: "feature"
@@ -140,7 +140,7 @@ work:
         - "tests/behaviour/quality-gates-execution-evidence.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "In packages/core/src/contracts/verify-gates.ts add the additive run identity, run lifecycle and terminal outcome types, the additive slot holder and ownership identity types, the ledger schema-id constant GATE_BATTERY_RUN_SCHEMA_ID = delivery.gate-battery.run.v1, the ledger file name constant gate-battery-runs.jsonl and the retention default constant 200 with the 4096-byte metadata row cap, following DEC-01, DEC-02 and DEC-05, and add the additive runId field to the QualityGatesDiagnostics type; in packages/core/src/domain/verify-gates.ts extend buildQualityGatesDiagnostics, serializeQualityGatesDiagnostics and parseQualityGatesDiagnostics to carry runId additively while legacy diagnostics documents without runId still parse; re-export every new type and constant through packages/core/src/contracts/index.ts; register every new contracts export in tests/fixtures/ports/v1-contract-inventory.json and every new executable export in tests/structure/content-inventory.test.ts; add verify-gates.ts:GATE_BATTERY_RUN_SCHEMA_ID = delivery.gate-battery.run.v1 to tests/fixtures/events/state-additivity-baseline.json so the contract-constant additivity suites stay green."
+          action: "In packages/core/src/contracts/verify-gates.ts add additive run identity, lifecycle/terminal outcome, slot holder/ownership identity types, constants GATE_BATTERY_RUN_SCHEMA_ID = delivery.gate-battery.run.v1, gate-battery-runs.jsonl, retention 200, 4096-byte row cap (DEC-01, DEC-02, DEC-05), and runId on QualityGatesDiagnostics; in packages/core/src/domain/verify-gates.ts extend buildQualityGatesDiagnostics, serializeQualityGatesDiagnostics, parseQualityGatesDiagnostics for additive runId, legacy runId-less documents parse; re-export via packages/core/src/contracts/index.ts; register new contracts exports in tests/fixtures/ports/v1-contract-inventory.json, executable exports in tests/structure/content-inventory.test.ts; add verify-gates.ts:GATE_BATTERY_RUN_SCHEMA_ID = delivery.gate-battery.run.v1 to tests/fixtures/events/state-additivity-baseline.json keeping additivity suites green."
           paths:
             - "packages/core/src/contracts/verify-gates.ts"
             - "packages/core/src/domain/verify-gates.ts"
@@ -233,7 +233,7 @@ work:
         - {path: ".changeset/gh-658-durable-battery-run-identity-minor.md", edit: "add"}
       steps:
         - id: "PH-03-S01"
-          action: "Update doc/spec/features/feature-verify-gates.md, doc/spec/features/feature-state-layer.md and doc/spec/features/feature-quality-gates-and-pr.md per DEC-06: state the host-local run ledger `<projectStateRoot>/gate-battery-runs.jsonl` under delivery.gate-battery.run.v1, one run ID allocated before waiting and joined across wait/acquisition/child/terminal, the GH-656 quality-gates diagnostics document/checkpoint carrying the additive runId joining the same run identity, additive holder fields with legacy holder compatibility and no migration, process-tree ownership with PID-reuse/unknown-liveness/TTL rules, safe reconciliation of waiting and running caller loss with once-only terminal resolution and fail-closed ownership/terminal evidence, bounded metadata mode 0600 with 4096-byte rows, retention newest 200 runs per project pruning only older terminal rows on append and never nonterminal, and the unchanged host slot limit key verify.max-concurrent-gate-batteries (default 2), per-lane guard, duration-sampling format and gate.outcome authority; update last_updated to 2026-12-26 and append GH-658 to related_changes preserving prior entries."
+          action: "Update doc/spec/features/feature-verify-gates.md, feature-state-layer.md, feature-quality-gates-and-pr.md (DEC-06): host-local ledger `<projectStateRoot>/gate-battery-runs.jsonl` in delivery.gate-battery.run.v1; run ID allocated pre-wait, joined across wait/acquisition/child/terminal; GH-656 diagnostics document/checkpoint adds same additive runId; additive holder fields, legacy compat, no migration; process-tree ownership, PID-reuse/unknown-liveness/TTL rules; reconcile waiting/running caller loss: one terminal resolution, fail-closed ownership/terminal evidence; bounded metadata mode 0600, 4096-byte rows; retain newest 200/project pruning only older terminal rows on append, never nonterminal; unchanged verify.max-concurrent-gate-batteries (default 2), per-lane guard, duration-sampling format, gate.outcome authority; last_updated 2026-12-26; append GH-658 to related_changes, prior kept."
           paths:
             - "doc/spec/features/feature-verify-gates.md"
             - "doc/spec/features/feature-state-layer.md"
