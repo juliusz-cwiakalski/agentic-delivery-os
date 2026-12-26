@@ -2583,7 +2583,9 @@ describe("GH-666 TC-03 production git fixtures for ownership-guarded failed-disp
       );
       // The own lane-worktree record existed at decision time.
       const worktrees = readDispatchLaneWorktrees(harness.store);
-      expect(worktrees.ok ? worktrees.records.filter((record) => record.ref === ref).length : -1).toBeGreaterThan(0);
+      expect(
+        worktrees.ok ? worktrees.records.filter((record) => record.ref === ref).length : -1,
+      ).toBeGreaterThan(0);
       const summary = errorSummaryOf(dispatch);
       expect(summary).toContain(path);
       expect(summary).toMatch(/removed/u);

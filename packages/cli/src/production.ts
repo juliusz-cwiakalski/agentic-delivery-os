@@ -10935,10 +10935,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           baseRef: input.baseRef,
           deliveryHead: recordedCommit,
         });
-        if (
-          restoredCheckout.state === "missing" ||
-          restoredCheckout.head !== recordedCommit
-        ) {
+        if (restoredCheckout.state === "missing" || restoredCheckout.head !== recordedCommit) {
           return recoveryRefusal(
             "worktree-provision-refused",
             recordedPath,

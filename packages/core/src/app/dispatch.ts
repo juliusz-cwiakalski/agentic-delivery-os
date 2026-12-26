@@ -20,6 +20,7 @@ import {
   DISPATCH_DIVERGENCE_PAYLOAD_SCHEMA,
   DISPATCH_LANE_PAYLOAD_SCHEMA,
   DISPATCH_LANE_SYNC_RECORD_OUTCOMES,
+  DISPATCH_FAILURE_ACTIVE_RECORD_STATES,
   DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA,
   DISPATCH_MAX_ENVIRONMENTAL_READMISSIONS,
   DISPATCH_MAX_ERROR_DETAIL_CHARS,
@@ -2050,7 +2051,7 @@ const runDispatchOnce = async (
         if (out.provisioning !== undefined) {
           const activeRecord: DispatchFailureActiveRecordState = active.ok
             ? "persisted"
-            : "failed";
+            : (DISPATCH_FAILURE_ACTIVE_RECORD_STATES[1] as DispatchFailureActiveRecordState);
           out.provisioning = { ...out.provisioning, activeRecord };
         }
       }

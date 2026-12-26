@@ -1391,11 +1391,7 @@ describe("GH-666 compatibility and NFR posture", () => {
       "recorded-commit-ambiguous",
       "path-other-lane",
     ]);
-    expect(DISPATCH_FAILURE_ACTIVE_RECORD_STATES).toEqual([
-      "persisted",
-      "failed",
-      "not-attempted",
-    ]);
+    expect(DISPATCH_FAILURE_ACTIVE_RECORD_STATES).toEqual(["persisted", "failed", "not-attempted"]);
 
     const cleanupDecisions: readonly DispatchCleanupDecision[] = [
       { outcome: "remove", path: "/tmp/gh666/worktree", reason: "fresh-unowned-pre-session" },

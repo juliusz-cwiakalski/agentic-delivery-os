@@ -42,7 +42,10 @@ import {
   DISPATCH_LANE_PAYLOAD_SCHEMA,
   DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA,
 } from "../../packages/core/src/contracts/index";
-import { DISPATCH_ATTEMPT_RECORD_KIND, DISPATCH_LANE_RECORD_KIND } from "../../packages/core/src/contracts/index";
+import {
+  DISPATCH_ATTEMPT_RECORD_KIND,
+  DISPATCH_LANE_RECORD_KIND,
+} from "../../packages/core/src/contracts/index";
 import {
   COMPLETED_EVIDENCE,
   createDispatchState,
@@ -356,7 +359,6 @@ describe("AC-05 a fresh worktree holding local changes is retained and disclosed
   }, 30_000);
 });
 
-
 // ---------------------------------------------------------------------------
 // GH-666 — ownership-guarded failed-dispatch cleanup and disclosure.
 // ---------------------------------------------------------------------------
@@ -447,7 +449,7 @@ const makeGh666Composition = (
     harnesses,
     defaultHarness: "opencode",
     descriptor: { kind: "headless", workDirectory: "/nowhere", environment: [] },
-    prompt: () => "deliver",
+    prompt: () => "GH666-PROMPT-SECRET",
     repository: () => "github.com/owner/repo",
     ...(options.laneOwner === true
       ? { laneOwner: { processId: 4242, startedAt: DISPATCH_NOW } }
@@ -577,7 +579,7 @@ describe("GH-666 TC-01 a late error after session acquisition retains the fresh 
       expect(summary).toContain(fixture.worktreePath);
       expect(summary).toMatch(/retained/u);
       expect(summary).toMatch(/reason: acquired|reason: active-record-failed/u);
-      expect(summary).not.toContain("deliver");
+      expect(summary).not.toContain("GH666-PROMPT-SECRET");
     } finally {
       fixture.dispose();
     }

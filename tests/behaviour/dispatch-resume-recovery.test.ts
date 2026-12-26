@@ -687,7 +687,9 @@ describe("GH-666 TC-04 an advancing base and a missing idle active-lane worktree
       expect(harness.worktreeRemoveCalls).toEqual([]);
       const worktrees = readDispatchLaneWorktrees(harness.store);
       expect(
-        worktrees.ok ? latestDispatchLaneWorktreeFor(worktrees.records, ref)?.worktreePath : undefined,
+        worktrees.ok
+          ? latestDispatchLaneWorktreeFor(worktrees.records, ref)?.worktreePath
+          : undefined,
       ).toBe(recordedPath);
     } finally {
       harness.dispose();
@@ -861,14 +863,7 @@ describe("GH-666 TC-05 non-destructive typed recovery refusals", () => {
       seedGh666ActiveLane(harness, ref, recordedPath);
       expect((await harness.run(["queue", "add", ref, "--json"])).exitCode).toBe(0);
       const dispatch = await harness.runDispatchRaw(ref);
-      expectTypedRefusal(
-        harness,
-        ref,
-        recordedPath,
-        dispatch,
-        "run-live",
-        "lane-worktree-missing",
-      );
+      expectTypedRefusal(harness, ref, recordedPath, dispatch, "run-live", "lane-worktree-missing");
       expect(existsSync(recordedPath)).toBe(false);
     } finally {
       harness.dispose();

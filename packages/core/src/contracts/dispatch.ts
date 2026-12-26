@@ -1232,8 +1232,7 @@ export type DispatchLaneWorktreeRecord = {
 /** The two cleanup outcomes: remove only a fresh unowned pre-session tree, else retain. */
 export const DISPATCH_CLEANUP_DECISION_OUTCOMES = ["remove", "retain"] as const;
 
-export type DispatchCleanupDecisionOutcome =
-  (typeof DISPATCH_CLEANUP_DECISION_OUTCOMES)[number];
+export type DispatchCleanupDecisionOutcome = (typeof DISPATCH_CLEANUP_DECISION_OUTCOMES)[number];
 
 /** The closed cleanup decision reasons (removal and retention). */
 export const DISPATCH_CLEANUP_DECISION_REASONS = [
