@@ -12649,28 +12649,76 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /**
+     * GH-686: one live lane's newest durable lane fact under one precedence —
+     * the newest `dispatch.lane` record decides (a `worktreePath` reads that
+     * worktree; a pathless record reads the invoking checkout regardless of any
+     * `dispatch.lane-worktree` record), and only when no `dispatch.lane` record
+     * exists does the newest `dispatch.lane-worktree` record supply the path;
+     * no durable record of either kind answers an absent lane fact. The newest
+     * durable record's recorded instant feeds the re-provisioning predicate.
+     */
+    const durableLaneFactOf = (
+      ref: string,
+    ): {
+      readonly lane: { readonly worktreePath?: string } | undefined;
+      readonly recordedAt: string | undefined;
+    } => {
+      const lanes = readDispatchLanes(store);
+      const laneRecord = lanes.ok ? latestDispatchLaneFor(lanes.records, ref) : undefined;
+      const worktrees = readDispatchLaneWorktrees(store);
+      const worktreeRecord = worktrees.ok
+        ? latestDispatchLaneWorktreeFor(worktrees.records, ref)
+        : undefined;
+      let recordedAt: string | undefined;
+      if (laneRecord !== undefined) recordedAt = laneRecord.recordedAt;
+      if (
+        worktreeRecord !== undefined &&
+        (recordedAt === undefined || Date.parse(worktreeRecord.recordedAt) > Date.parse(recordedAt))
+      ) {
+        recordedAt = worktreeRecord.recordedAt;
+      }
+      if (laneRecord !== undefined) {
+        return {
+          lane:
+            laneRecord.worktreePath === undefined ? {} : { worktreePath: laneRecord.worktreePath },
+          recordedAt,
+        };
+      }
+      if (worktreeRecord !== undefined) {
+        return { lane: { worktreePath: worktreeRecord.worktreePath }, recordedAt };
+      }
+      return { lane: undefined, recordedAt };
+    };
+    /** Resolve one live lane's declared scope with the durable fact and lease instant. */
+    const liveDeclaredScopeOf = (ref: string, acquiredAt: string | undefined) => {
+      const fact = durableLaneFactOf(ref);
+      return readLiveDeclaredScope({
+        ref,
+        lane: fact.lane,
+        checkoutRoot: cwd,
+        fs: notesFs,
+        ...(acquiredAt === undefined ? {} : { acquiredAt }),
+        ...(fact.recordedAt === undefined ? {} : { recordedAt: fact.recordedAt }),
+      });
+    };
+    /**
      * GH-611 A-1: resolve only the refs asked for, outside the claim fence.
      * The composition supplies this resolver to `claimDispatchLease`; the claim
-     * asks it only for live leases its fenced read found and the snapshot lacks.
+     * asks it for live leases its fenced read found and the snapshot lacks or
+     * still holds as provisioning pending (GH-686), re-resolving each
+     * claim-fence round until readable.
      */
     const resolveLiveDeclaredScopes = (refs: readonly string[]) => {
-      const lanes = readDispatchLanes(store);
-      const laneOf = (ref: string): { readonly worktreePath?: string } | undefined => {
-        if (!lanes.ok) return undefined;
-        let found: { readonly worktreePath?: string } | undefined;
-        for (const record of lanes.records) {
-          if (record.ref === ref) found = record;
-        }
-        return found;
+      const activeRead = readActiveLeases(store, nowMs());
+      const acquiredAtOf = (ref: string): string | undefined => {
+        if (!activeRead.ok) return undefined;
+        const lease = activeRead.active.find(
+          (candidate) =>
+            candidate.ref === ref && !isLeaseStale(candidate.heartbeatAgeMs, candidate.ttlMs),
+        );
+        return lease?.acquiredAt;
       };
-      return refs.map((ref) =>
-        readLiveDeclaredScope({
-          ref,
-          lane: laneOf(ref),
-          checkoutRoot: cwd,
-          fs: notesFs,
-        }),
-      );
+      return refs.map((ref) => liveDeclaredScopeOf(ref, acquiredAtOf(ref)));
     };
     /**
      * The admission declared-scope facts (GH-472 AC-03, DEC-05/PROOF-03).
@@ -12728,30 +12776,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       if (resume && !lanes.ok) {
         return { ok: false, kind: "state", code: lanes.code };
       }
-      const laneOf = (ref: string): { readonly worktreePath?: string } | undefined => {
-        if (!lanes.ok) return undefined;
-        let found: { readonly worktreePath?: string } | undefined;
-        for (const record of lanes.records) {
-          if (record.ref === ref) found = record;
-        }
-        return found;
-      };
       return {
         ok: true,
         requestingScopeUnreadable: false,
         snapshot: {
           requestedScope: requested.scope,
-          // A live lane with no record yet (still provisioning) or whose
-          // recorded worktree is gone is unreadable and fails admission closed;
-          // an in-checkout lane reads the invoking checkout (RFIND-22).
-          live: live.map((lease) =>
-            readLiveDeclaredScope({
-              ref: lease.ref,
-              lane: laneOf(lease.ref),
-              checkoutRoot: cwd,
-              fs: notesFs,
-            }),
-          ),
+          // GH-686: a live lane with no durable record yet, or a newly claimed
+          // re-provisioning lease whose recorded worktree is absent, resolves
+          // provisioning pending; a genuinely unreadable existing lane fails
+          // closed. An in-checkout lane reads the invoking checkout (RFIND-22).
+          live: live.map((lease) => liveDeclaredScopeOf(lease.ref, lease.acquiredAt)),
         },
       };
     };
