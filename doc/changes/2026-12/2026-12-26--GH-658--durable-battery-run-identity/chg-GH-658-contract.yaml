@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-658"
-revision: 9
-generatedBy: "contract revise@0.1.0"
+revision: 10
+generatedBy: "contract path-sync@0.1.0"
 title: "Give every quality-gates battery one durable run identity, slot ownership and terminal outcome"
 kind: "feature"
 changeType: "feat"
@@ -180,6 +180,9 @@ work:
         - "packages/cli/src/commands/verify-gates.ts"
         - "packages/cli/src/production.ts"
         - "packages/core/src/contracts/verify-gates.ts"
+        - "tests/behaviour/gh-582-gate-battery-slot-contention.test.ts"
+        - "tests/behaviour/verify-gates-persistence.test.ts"
+        - "tests/acceptance/gh-582-gate-battery-concurrency-limit.acceptance.test.ts"
       steps:
         - id: "PH-02-S01"
           action: "In packages/adapters/src/file/gate-battery-slots.ts implement DEC-02 and DEC-03 ownership and reconciliation: extend holder records additively with runId, process identity (pid plus start identity) and owned execution-tree identity through injected process-tree/liveness ports; prove ownership only by matching identity and tree, never by PID alone; treat PID reuse as non-ownership; keep runs held on unknown liveness or elapsed TTL alone; serialize reconciliation under the exclusive slot lock so a waiting-caller loss records one non-green abandoned row with no child and no slot while other holders stay intact, and a proven-terminated running run releases only its own slot with once-only terminal resolution across competing reconcilers; keep legacy holder reads, limit, lock, reaping and release behavior for legacy holders unchanged."
