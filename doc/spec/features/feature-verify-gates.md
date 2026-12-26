@@ -437,7 +437,23 @@ recorder consults one bounded host-local project-state artifact at
 `delivery.systemic-base-failure.v1`, mode `0600`. The entry identity is the
 repository identity, the exact full integration SHA and the sorted unique check
 names (trimmed, deduplicated and sorted ascending; at most 20 check names, each
-at most 120 characters). Each entry carries positive base evidence of kind
+at most 120 characters). Check names come from the actual failing finished
+steps when the aggregate reports them, mapped to the declared local suites by
+bounded token matching on each suite identifier (with singular/plural
+variants), an unmapped failing step string staying verbatim; when no failing
+finished step is mapped, the literal declared aggregate command maps to the
+declared local suites, falling back to the declared local suite set. CI job
+names are canonicalized into the same stored identity through the declared
+suite-map jobs, the workflow run commands (mapped to local suites by the same
+bounded-token rule) and a strict job-name vocabulary that accepts only matched
+suite tokens plus the fixed noise tokens `ts`, `ci`, `check`, `checks`, `suite`,
+`suites`, `job`, `enforcement`, `aggregate` and `workflow` with exactly one
+matched suite, while arbitrary names stay verbatim; when several failures map,
+the stored checks are the intersection of their local suites when nonempty and
+otherwise the normalized names. The same canonical identity applies to positive
+base-evidence recording, candidate confirmation and refusal matching, so a real
+CI job name such as `TS tests` maps to the declared local suite `tests`. Each
+entry carries positive base evidence of kind
 `integration-base-observation` with `baseSha` equal to that exact integration
 SHA and `observedAt`, an optional bounded `fixRef` of at most 120 characters,
 `classifiedAt` and `expiresAt`; evidence is accepted only from a complete,
