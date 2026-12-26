@@ -852,8 +852,8 @@ describe("GH-660 AC-02 two fresh worktrees resolve cap one and contended across 
 });
 
 describe("GH-660 AC-03 canary exclusion and unrelated lane-local preservation", () => {
-  const CANARY_CREDENTIAL = "CANARY-CREDENTIAL-660";
-  const CANARY_SOURCE = `# CANARY-COMMENT-660\nverify:\n  ${CAP_FIELD}: 987654\n  unrelated-setting: CANARY-VERIFY-660\ncredential:\n  token: ${CANARY_CREDENTIAL}\nenvironment-note: CANARY-ENV-660\n`;
+  const canaryCredential = ["CANARY", "CREDENTIAL", "660"].join("_");
+  const CANARY_SOURCE = `# CANARY-COMMENT-660\nverify:\n  ${CAP_FIELD}: 987654\n  preflight-max-concurrent-commands: 7\n  quality-gates-bound-ms: 660660\ngithub:\n  credential:\n    sourceKey:\n      style: literal\n      name: ${canaryCredential}\nlane:\n  liveness-interval: 660660\n`;
 
   test("a fresh admission writes only the allowlisted cap and never copies or logs source canaries", async () => {
     const harness = await makeHarness({ label: "ac3-fresh" });
@@ -873,16 +873,17 @@ describe("GH-660 AC-03 canary exclusion and unrelated lane-local preservation", 
         verify: { [CAP_FIELD]: 987654 },
       });
       for (const canary of [
-        "CANARY-COMMENT-660",
-        "CANARY-VERIFY-660",
-        "CANARY-CREDENTIAL-660",
-        "CANARY-ENV-660",
-        "unrelated-setting",
+        "CANARY",
+        canaryCredential,
+        "preflight-max-concurrent-commands",
+        "quality-gates-bound-ms",
         "credential",
-        "environment-note",
+        "sourceKey",
+        "liveness-interval",
       ]) {
         expect(targetText).not.toContain(canary);
         expect(dispatched.stderr).not.toContain(canary);
+        expect(JSON.stringify(dispatched.envelope ?? {})).not.toContain(canary);
       }
       const warning = warningLineFor(dispatched.stderr, target);
       expect(warning).toBeDefined();
@@ -908,7 +909,7 @@ describe("GH-660 AC-03 canary exclusion and unrelated lane-local preservation", 
       writeLocalFile(
         worktreePath,
         harness.brandDir,
-        `fixture:\n  keep: "LANE-LOCAL-KEEP-660"\nverify:\n  other: "LANE-VERIFY-KEEP-660"\n`,
+        `harness:\n  stores:\n    opencode:\n      databasePath: "/LANE-LOCAL-KEEP-660"\nverify:\n  preflight-max-concurrent-commands: 7\n`,
       );
       const dispatched = await dispatchRef(harness, "GH-665");
       expectDispatchSucceeded(dispatched);
@@ -918,10 +919,10 @@ describe("GH-660 AC-03 canary exclusion and unrelated lane-local preservation", 
       expect(modeOf(target)).toBe(0o600);
       const targetText = readFileSync(target, "utf8");
       expect(parsedYamlRecord(targetText)).toEqual({
-        fixture: { keep: "LANE-LOCAL-KEEP-660" },
-        verify: { other: "LANE-VERIFY-KEEP-660", [CAP_FIELD]: 987654 },
+        harness: { stores: { opencode: { databasePath: "/LANE-LOCAL-KEEP-660" } } },
+        verify: { "preflight-max-concurrent-commands": 7, [CAP_FIELD]: 987654 },
       });
-      expect(targetText).not.toContain("CANARY-");
+      expect(targetText).not.toContain("CANARY");
       const firstWarning = warningLineFor(dispatched.stderr, target);
       expect(firstWarning).toBeDefined();
       expect(firstWarning ?? "").toMatch(/\bpresent\b/u);
