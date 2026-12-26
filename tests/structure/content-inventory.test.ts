@@ -3996,6 +3996,8 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "MERGE_COMPOSITION_EMITTABLE_CODES",
     "MERGE_COMPOSITION_GATE_FAMILY",
     "appendQualityGatesRunRecord",
+    "readSystemicBaseFailureFile",
+    "recordSystemicBaseFailureEntry",
     "composeProductionStateStore",
     "createLaneFilePreservation",
     "createLaneLogSweep",

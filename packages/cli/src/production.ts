@@ -11,13 +11,18 @@
 import { createHash } from "node:crypto";
 import {
   appendFileSync,
+  chmodSync,
+  closeSync,
   cpSync,
   existsSync,
+  fstatSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
+  readSync,
   readlinkSync,
   realpathSync,
   renameSync,
@@ -357,6 +362,7 @@ import {
   measurementMissingSource,
   measurementSeats,
   measurementStatus,
+  mergeSystemicBaseFailureEntries,
   mergeWorkflowTransitions,
   messageLayerSources,
   messageMetaOf,
@@ -393,6 +399,7 @@ import {
   parseProjectIdentityMarker,
   parseQualityGatesRunDurations,
   parseReviewSeatRecord,
+  parseSystemicBaseFailureRecord,
   parseSurfaceMap,
   planCloseoutMeasurement,
   planLogAppend,
@@ -483,6 +490,7 @@ import {
   serializeIdentityMarker,
   serializeQualityGatesDiagnostics,
   serializeQualityGatesRunRecord,
+  serializeSystemicBaseFailureRecord,
   spawnTitleFor,
   spendChangeOutboxGap,
   spendChangeOutboxGapIsEmpty,
@@ -491,6 +499,7 @@ import {
   stateScopeRoots,
   stateServiceAvailability,
   suiteMapReadOfDocument,
+  systemicBaseFailureKey,
   type TelemetryAttributionSubstrates,
   type TelemetryClaimedIdentity,
   type TelemetrySessionTotalsReader,
@@ -644,6 +653,17 @@ import {
   QUALITY_GATES_RUNS_FILE_NAME,
   QUALITY_GATES_SCRIPT_NAME,
   QUEUE_DEFAULT_NEXT_ACTIONS,
+  SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES,
+  SYSTEMIC_BASE_FAILURE_FILE_NAME,
+  SYSTEMIC_BASE_FAILURE_LOCK_FILE_NAME,
+  SYSTEMIC_BASE_FAILURE_LOCK_MAX_ATTEMPTS,
+  SYSTEMIC_BASE_FAILURE_LOCK_RETRY_MS,
+  SYSTEMIC_BASE_FAILURE_LOCK_STALE_MS,
+  SYSTEMIC_BASE_FAILURE_RETENTION_LIMIT,
+  SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+  type SystemicBaseFailureEntry,
+  type SystemicBaseFailureRead,
+  type SystemicBaseFailureRecord,
   QUEUE_PARK_RECORD_KIND,
   QUEUE_REF_PATTERN,
   type QualityGatesDiagnostics,
@@ -4012,6 +4032,239 @@ export const appendQualityGatesRunRecord = (
     serializeQualityGatesRunRecord(record),
     { flag: "a", encoding: "utf8", mode: QUALITY_GATES_RUNS_FILE_MODE },
   );
+};
+
+/** The non-gating result of recording one systemic base-failure entry. */
+export type SystemicBaseFailureWriteResult =
+  | { readonly ok: true; readonly entries: number }
+  | {
+      readonly ok: false;
+      readonly reason:
+        | "invalid-entry"
+        | "storage-unavailable"
+        | "lock-unavailable"
+        | "read-unavailable"
+        | "oversized";
+      readonly detail: string;
+    };
+
+const systemicUnavailable = (detail: string): SystemicBaseFailureRead => ({
+  status: "unavailable",
+  detail,
+});
+
+const systemicWriteRefusal = (
+  reason: Extract<SystemicBaseFailureWriteResult, { readonly ok: false }>["reason"],
+  detail: string,
+): SystemicBaseFailureWriteResult => ({ ok: false, reason, detail });
+
+/**
+ * Read the bounded host-local systemic base-failure record. A missing file is
+ * `absent`; an unreadable, wrong-mode, malformed, wrong-schema or over-cap
+ * file is `unavailable` and never throws.
+ */
+export const readSystemicBaseFailureFile = (
+  stateDirectory: string,
+): SystemicBaseFailureRead => {
+  const path = join(stateDirectory, SYSTEMIC_BASE_FAILURE_FILE_NAME);
+  let stat: ReturnType<typeof statSync>;
+  try {
+    stat = statSync(path);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException | undefined)?.code;
+    if (code === "ENOENT") return { status: "absent" };
+    return systemicUnavailable("record file could not be inspected");
+  }
+  if (!stat.isFile()) return systemicUnavailable("record path is not a regular file");
+  if (stat.size > SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES) {
+    return systemicUnavailable(
+      `record content exceeds ${String(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES)} bytes`,
+    );
+  }
+  if ((stat.mode & 0o777) !== 0o600) {
+    return systemicUnavailable("record file mode is not 0600");
+  }
+  let descriptor: number | undefined;
+  try {
+    descriptor = openSync(path, "r");
+    const opened = fstatSync(descriptor);
+    if (!opened.isFile()) return systemicUnavailable("record path is not a regular file");
+    if (opened.size > SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES) {
+      return systemicUnavailable(
+        `record content exceeds ${String(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES)} bytes`,
+      );
+    }
+    if ((opened.mode & 0o777) !== 0o600) {
+      return systemicUnavailable("record file mode is not 0600");
+    }
+    const buffer = Buffer.alloc(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES + 1);
+    let total = 0;
+    while (total <= SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES) {
+      const remaining = Math.min(
+        SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES + 1 - total,
+        65_536,
+      );
+      const read = readSync(descriptor, buffer, total, remaining, null);
+      if (read <= 0) break;
+      total += read;
+    }
+    if (total > SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES) {
+      return systemicUnavailable(
+        `record content exceeds ${String(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES)} bytes`,
+      );
+    }
+    return parseSystemicBaseFailureRecord(buffer.subarray(0, total).toString("utf8"));
+  } catch {
+    return systemicUnavailable("record file could not be read");
+  } finally {
+    if (descriptor !== undefined) {
+      try {
+        closeSync(descriptor);
+      } catch {
+        // Best-effort descriptor cleanup.
+      }
+    }
+  }
+};
+
+const systemicLockWait = (milliseconds: number): void => {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+};
+
+const acquireSystemicBaseFailureLock = (lockPath: string): boolean => {
+  for (
+    let attempt = 0;
+    attempt < SYSTEMIC_BASE_FAILURE_LOCK_MAX_ATTEMPTS;
+    attempt += 1
+  ) {
+    try {
+      const descriptor = openSync(lockPath, "wx", 0o600);
+      try {
+        chmodSync(lockPath, 0o600);
+      } finally {
+        closeSync(descriptor);
+      }
+      return true;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | undefined)?.code;
+      if (code !== "EEXIST" && code !== "EISDIR") {
+        return false;
+      }
+      try {
+        const stat = statSync(lockPath);
+        const ageMs = Date.now() - stat.mtimeMs;
+        if (ageMs >= SYSTEMIC_BASE_FAILURE_LOCK_STALE_MS) {
+          try {
+            rmSync(lockPath, { recursive: true, force: true });
+          } catch {
+            // A concurrent reaper may have removed it already.
+          }
+          continue;
+        }
+      } catch (statError) {
+        const statCode = (statError as NodeJS.ErrnoException | undefined)?.code;
+        if (statCode === "ENOENT") continue;
+        return false;
+      }
+      if (attempt < SYSTEMIC_BASE_FAILURE_LOCK_MAX_ATTEMPTS - 1) {
+        systemicLockWait(SYSTEMIC_BASE_FAILURE_LOCK_RETRY_MS);
+      }
+    }
+  }
+  return false;
+};
+
+/**
+ * Record one systemic base-failure entry through one exclusive mode-0600 lock
+ * and an atomic mode-0600 temporary write + rename. Under the lock the existing
+ * record is read, merged newest-per-key with newest-100 retention and trimmed
+ * oldest-first until the compact serialized document is within the 524_288-byte
+ * write budget; a single newest entry over the cap or any lock/read/write
+ * failure returns a non-gating refusal leaving the previous document intact.
+ */
+export const recordSystemicBaseFailureEntry = (
+  stateDirectory: string,
+  entry: SystemicBaseFailureEntry,
+): SystemicBaseFailureWriteResult => {
+  if (systemicBaseFailureKey(entry) === undefined) {
+    return systemicWriteRefusal("invalid-entry", "entry identity is invalid");
+  }
+  try {
+    mkdirSync(stateDirectory, { recursive: true, mode: 0o700 });
+  } catch {
+    return systemicWriteRefusal("storage-unavailable", "state directory is unavailable");
+  }
+  const lockPath = join(stateDirectory, SYSTEMIC_BASE_FAILURE_LOCK_FILE_NAME);
+  if (!acquireSystemicBaseFailureLock(lockPath)) {
+    return systemicWriteRefusal("lock-unavailable", "classification record lock is busy");
+  }
+  const destination = join(stateDirectory, SYSTEMIC_BASE_FAILURE_FILE_NAME);
+  let temporary: string | undefined;
+  try {
+    const existing = readSystemicBaseFailureFile(stateDirectory);
+    if (existing.status === "unavailable") {
+      return systemicWriteRefusal("read-unavailable", "classification record is unavailable");
+    }
+    const existingEntries =
+      existing.status === "read" ? existing.record.entries : [];
+    let entries = mergeSystemicBaseFailureEntries(
+      existingEntries,
+      entry,
+      SYSTEMIC_BASE_FAILURE_RETENTION_LIMIT,
+    );
+    if (entries.length === 0) {
+      return systemicWriteRefusal("invalid-entry", "entry could not be merged");
+    }
+    const record: SystemicBaseFailureRecord = {
+      schemaId: SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+      entries,
+    };
+    let serialized = serializeSystemicBaseFailureRecord(record);
+    while (
+      Buffer.byteLength(serialized, "utf8") > SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES &&
+      entries.length > 1
+    ) {
+      entries = entries.slice(0, -1);
+      serialized = serializeSystemicBaseFailureRecord({
+        schemaId: SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+        entries,
+      });
+    }
+    if (Buffer.byteLength(serialized, "utf8") > SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES) {
+      return systemicWriteRefusal(
+        "oversized",
+        "the newest entry alone exceeds the serialized record byte budget",
+      );
+    }
+    temporary = join(
+      stateDirectory,
+      `.${SYSTEMIC_BASE_FAILURE_FILE_NAME}.${globalThis.crypto.randomUUID()}.tmp`,
+    );
+    writeFileSync(temporary, serialized, {
+      encoding: "utf8",
+      mode: 0o600,
+      flag: "wx",
+    });
+    chmodSync(temporary, 0o600);
+    renameSync(temporary, destination);
+    temporary = undefined;
+    return { ok: true, entries: entries.length };
+  } catch {
+    return systemicWriteRefusal("storage-unavailable", "classification record write failed");
+  } finally {
+    if (temporary !== undefined) {
+      try {
+        unlinkSync(temporary);
+      } catch {
+        // Best-effort cleanup of the failed staging file.
+      }
+    }
+    try {
+      unlinkSync(lockPath);
+    } catch {
+      // Best-effort lock release.
+    }
+  }
 };
 
 /** Shell syntax characters the direct (shell-less) spawner cannot reproduce. */
