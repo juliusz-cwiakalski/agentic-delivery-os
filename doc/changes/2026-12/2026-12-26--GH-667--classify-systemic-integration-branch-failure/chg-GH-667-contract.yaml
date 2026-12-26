@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-667"
-revision: 6
+revision: 7
 generatedBy: "contract set@0.1.0"
 title: "Classify systemic integration-branch failures before repeating the battery"
 kind: "feature"
@@ -139,23 +139,18 @@ work:
   phases:
     - id: "PH-01"
       title: "Write systemic classification acceptance tests"
-      goal: "Because the owner-authored ticket declares the data flag, PH-01 is the acceptance-author phase first in array, PH-id and dependency order: author the data acceptance carrier tests/acceptance/gh-667-systemic-base-failure-classification.acceptance.test.ts (edit add) first before any coder phase covering AC-01 to AC-05 end to end through the production composer and extend the existing held-landing acceptance suite with AC-04 unchanged-path pins; write no source file under packages and cite no command vector over the absent carrier in this phase."
+      goal: "Because the owner-authored ticket declares the data flag, PH-01 is the acceptance-author phase first in array, PH-id and dependency order: author the data acceptance carrier tests/acceptance/gh-667-systemic-base-failure-classification.acceptance.test.ts (edit add) first before any coder phase covering AC-01 to AC-05 end to end through the production composer and its systemic no-pass refusal pins; keep the existing held-landing acceptance suite unchanged in this phase, write no source file under packages and cite no command vector over the absent carrier in this phase."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
       paths:
         - {path: "tests/acceptance/gh-667-systemic-base-failure-classification.acceptance.test.ts", edit: "add"}
-        - "tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Author tests/acceptance/gh-667-systemic-base-failure-classification.acceptance.test.ts (edit add) first before every coder phase per DEC-09: drive the production composer with injected check-run evidence, clocks, probes and project-state store to cover positive-base-evidence recording with mode 0600 and newest-100 bound, matching/unrelated-same-name/other-repository and concurrent-write fixtures, confirmed pre-slot refusal with zero slots and refusal facts check/SHA/evidence/fixRef, fix-lane and stale-record/changed-base/expired/new-cause/ambiguous/unavailable negative controls running normal full verification, canary privacy and writer-refusal fallback; use no credential or external service and edit no source file."
-          paths:
-            - {path: "tests/acceptance/gh-667-systemic-base-failure-classification.acceptance.test.ts", edit: "add"}
+          action: "Author tests/acceptance/gh-667-systemic-base-failure-classification.acceptance.test.ts (edit add) first before every coder phase per DEC-09/DEC-10: drive the production composer with injected check-run evidence, clocks, probes and project-state store to cover positive-base-evidence recording with mode 0600 and newest-100 bound, matching/unrelated-same-name/other-repository and concurrent-write fixtures, confirmed pre-slot refusal with zero slots and refusal facts check/SHA/evidence/fixRef, fix-lane and stale-record/changed-base/expired/new-cause/ambiguous/unavailable negative controls running normal full verification, canary privacy and writer-refusal fallback; use no credential or external service and edit no source file."
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-01-S02"
-          action: "Extend tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts with GH-667 pins for AC-04: keep every delivered AC-13/AC-14 case unchanged, assert classifyCiFailure precedence and own/unavailable-own remain unchanged and non-waivable, and assert a confirmed systemic pre-slot refusal appends no pass gate.outcome, merge.gate-verification, held-landing or waiver record."
-          paths:
-            - "tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts"
-          verify: [{cite: "cmd-held-landing-acceptance"}]
-      verify: [{cite: "cmd-typecheck"}, {cite: "cmd-held-landing-acceptance"}]
+          action: "Add the confirmed systemic no-pass pins to tests/acceptance/gh-667-systemic-base-failure-classification.acceptance.test.ts (edit add) for AC-04: assert a confirmed systemic pre-slot refusal appends no pass gate.outcome, merge.gate-verification, held-landing or waiver record, and assert classifyCiFailure precedence, own/unavailable-own non-waivable and the unchanged GH-568 held-landing behavior remain intact; do not edit tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts in PH-01."
+          verify: [{cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-typecheck"}]
       dependsOn: []
       handover:
         required: false
@@ -163,7 +158,7 @@ work:
       executor: "acceptance-author"
     - id: "PH-02"
       title: "Implement shared systemic failure model and store"
-      goal: "Add the additive systemic base-failure contracts, pure normalization/evidence/retention/matching/decision model, bounded record parse/serialize/refusal-detail helpers and the locked atomic mode-0600 project-state store with concurrent-write retention, canary and writer-refusal coverage, plus the pure and store behaviour tests and inventory registrations; do not edit the declared acceptance test path."
+      goal: "Add the additive systemic base-failure contracts, pure normalization/evidence/retention/matching/decision model, bounded record parse/serialize/refusal-detail helpers and the locked atomic mode-0600 project-state store with concurrent-write retention, canary and writer-refusal coverage, plus the pure and store behaviour tests and inventory registrations; open PH-02 with the green characterization baseline over the delivered quality-gates/merge/held-landing suites and run the named consumer check, all before any packages/**/src edit, and do not edit the declared acceptance test path."
       criteria: ["AC-01", "AC-03", "AC-05"]
       paths:
         - "packages/core/src/contracts/verify-gates.ts"
@@ -180,6 +175,9 @@ work:
         - "tests/behaviour/verify-gates-persistence.test.ts"
         - "tests/fixtures/verify-gates/production-composition.ts"
       steps:
+        - id: "PH-02-S05"
+          action: "Record the thin-coverage characterization baseline before any packages/**/src edit per DEC-11: run cmd-characterization-baseline over the delivered quality-gates, merge and held-landing suites (tests/behaviour/quality-gates-execution-evidence.test.ts, tests/behaviour/verify-gates-lifecycle.test.ts, tests/behaviour/verify-gates-persistence.test.ts, tests/behaviour/verify-gates-output.test.ts, tests/behaviour/merge-classification.test.ts, tests/behaviour/merge-waivers.test.ts, tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts) green and record that baseline, confirming PH-01 edited only the declared acceptance carrier."
+          verify: [{cite: "cmd-characterization-baseline"}]
         - id: "PH-02-S01"
           action: "In packages/core/src/contracts/verify-gates.ts add the SYSTEMIC_BASE_FAILURE_* constants and SystemicBaseFailure*, SystemicCandidateConfirmation, SystemicBaseFailureDecision and SystemicBaseFailureRefusalDetail types per DEC-01/DEC-02/DEC-04/DEC-06, re-export through packages/core/src/contracts/index.ts, and register every new contracts export in tests/fixtures/ports/v1-contract-inventory.json."
           paths:
@@ -197,27 +195,27 @@ work:
             - "tests/structure/content-inventory.test.ts"
           verify: [{cite: "cmd-content-inventory"}, {cite: "cmd-typecheck"}]
         - id: "PH-02-S03"
-          action: "In packages/cli/src/production.ts add exported readSystemicBaseFailureFile and recordSystemicBaseFailureEntry per DEC-02: bounded 262_144-byte read with absent/unavailable classification for missing, unreadable, oversized, wrong-mode, malformed or wrong-schema files; exclusive lock systemic-base-failures.lock mode 0600 with 40 attempts 50 ms apart and 10_000 ms stale takeover, locked merge keeping newest per key and newest 100 entries, temporary mode-0600 write and atomic rename, non-gating refusal on lock/read/write failure; register both exports in tests/structure/content-inventory.test.ts."
+          action: "In packages/cli/src/production.ts add exported readSystemicBaseFailureFile and recordSystemicBaseFailureEntry per DEC-01/DEC-02: bounded 524_288-byte read with absent/unavailable classification for missing, unreadable, content over 524_288 bytes, wrong-mode, malformed or wrong-schema files (sized so a writer-valid maximum 100-entry record round-trips readable); exclusive lock systemic-base-failures.lock mode 0600 with 40 attempts 50 ms apart and 10_000 ms stale takeover, locked merge keeping newest per key and newest 100 entries, temporary mode-0600 write and atomic rename, non-gating refusal on lock/read/write failure; register both exports in tests/structure/content-inventory.test.ts."
           paths:
             - "packages/cli/src/production.ts"
             - "tests/structure/content-inventory.test.ts"
           verify: [{cite: "cmd-content-inventory"}, {cite: "cmd-typecheck"}]
         - id: "PH-02-S04"
-          action: "Add tests/behaviour/systemic-base-failure-classification.test.ts (edit add) per PROOF-02 and PROOF-13 covering matching, unrelated same-name, other-repository, concurrent-write merge with newest-100 retention, mode 0600, 262_144-byte bounded read, corrupt/oversized/wrong-mode unavailable, canary privacy with no secret/log/host path persisted and non-gating writer refusal; extend tests/behaviour/quality-gates-execution-evidence.test.ts with the pure normalization/key/evidence-validation/retention/matching/decision cases per PROOF-01 and PROOF-07; update tests/fixtures/verify-gates/production-composition.ts and tests/behaviour/verify-gates-persistence.test.ts fixtures needed for the production store and injected check-run evidence without editing declared acceptance paths."
+          action: "Add tests/behaviour/systemic-base-failure-classification.test.ts (edit add) per PROOF-02 and PROOF-13 covering matching, unrelated same-name, other-repository, concurrent-write merge with newest-100 retention, mode 0600, bounded 524_288-byte read, a writer-valid maximum record of 100 entries each with 20 check names of 120 characters and 120-character repository and fixRef round-tripping as readable while external content over 524_288 bytes yields unavailable, corrupt/oversized/wrong-mode unavailable, canary privacy with no secret/log/host path persisted and non-gating writer refusal (this new store suite is exercised by its TC-06 obligation run, not a command vector); extend tests/behaviour/quality-gates-execution-evidence.test.ts with the pure normalization/key/evidence-validation/retention/matching/decision cases per PROOF-01 and PROOF-07; update tests/fixtures/verify-gates/production-composition.ts and tests/behaviour/verify-gates-persistence.test.ts fixtures needed for the production store and injected check-run evidence without editing declared acceptance paths."
           paths:
             - {path: "tests/behaviour/systemic-base-failure-classification.test.ts", edit: "add"}
             - "tests/behaviour/quality-gates-execution-evidence.test.ts"
             - "tests/fixtures/verify-gates/production-composition.ts"
             - "tests/behaviour/verify-gates-persistence.test.ts"
-          verify: [{gate: "ts-test"}, {cite: "cmd-gates-evidence"}, {cite: "cmd-gates-persistence"}]
-      verify: [{cite: "cmd-contract-inventory"}, {cite: "cmd-content-inventory"}, {cite: "cmd-gates-evidence"}, {gate: "ts-test"}, {cite: "cmd-gates-persistence"}, {cite: "cmd-typecheck"}, {gate: "ts-format"}, {cite: "cmd-boundaries"}]
+          verify: [{cite: "cmd-gates-evidence"}, {cite: "cmd-gates-persistence"}]
+      verify: [{cite: "cmd-characterization-baseline"}, {cite: "cmd-contract-inventory"}, {cite: "cmd-content-inventory"}, {cite: "cmd-gates-evidence"}, {cite: "cmd-gates-persistence"}, {cite: "cmd-typecheck"}, {gate: "ts-format"}, {cite: "cmd-boundaries"}, {cite: "cmd-consumer-check"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
         nextInputs: []
     - id: "PH-03"
       title: "Wire pre-slot systemic admission into recorder"
-      goal: "Wire the optional systemicBaseClassification port into the lifecycle quality-gates recorder so a confirmed fresh match refuses before marker and slot acquisition with zero counters and bounded scrubbed facts while non-match does one bounded read and no process and every negative or storage-failure case runs normal full verification; compose production lookup, candidate confirmation and positive-base-evidence recording; extend lifecycle, persistence, output, merge-classification and merge-waivers suites and verify the already-authored acceptance carrier without editing declared acceptance paths."
+      goal: "Wire the optional systemicBaseClassification port into the lifecycle quality-gates recorder so a confirmed fresh match refuses before marker and slot acquisition with zero counters and bounded scrubbed facts while non-match does one bounded read and no process and every negative or storage-failure case runs normal full verification; compose production lookup, candidate confirmation and positive-base-evidence recording; extend lifecycle, persistence, output, merge-classification, merge-waivers and held-landing acceptance suites, run the named consumer check and the full ts-test gate now that the acceptance carrier is green, and verify the already-authored acceptance carrier without editing declared acceptance paths."
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
       paths:
         - "packages/cli/src/commands/verify-gates.ts"
@@ -228,6 +226,7 @@ work:
         - "tests/behaviour/merge-classification.test.ts"
         - "tests/behaviour/merge-waivers.test.ts"
         - "tests/fixtures/verify-gates/production-composition.ts"
+        - "tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts"
       steps:
         - id: "PH-03-S01"
           action: "In packages/cli/src/commands/verify-gates.ts add optional systemicBaseClassification on VerifyGatesQualityRuntime per DEC-04 and evaluate lookup after the delivered readAdmission evaluation and before admitBattery and gateBatterySlots.acquire: call confirm only for fresh matching entries, on confirmed match return verify.gates.failed at exit 1 with bounded scrubbed summary and detail.report.systemicBaseFailure per DEC-06 and zero marker/slot acquisitions, waits, aggregate spawns, run records, checkpoints or gate.outcome, proceed on absent/unavailable/non-match/cleared/ambiguous/expired/changed-base/new-cause/storage-failure without recording a pass or refusal from unavailable evidence, record one classification after a failed run only from positive base evidence with swallowed write refusal, keep delivered behavior when the port is absent, and add no new error-table row, reason token or existing field change."
@@ -247,12 +246,13 @@ work:
             - "tests/behaviour/verify-gates-output.test.ts"
           verify: [{cite: "cmd-gates-lifecycle"}, {cite: "cmd-gates-persistence"}, {cite: "cmd-gates-output"}]
         - id: "PH-03-S04"
-          action: "Extend tests/behaviour/merge-classification.test.ts per PROOF-10 and tests/behaviour/merge-waivers.test.ts per PROOF-11 with pins that classifier precedence, own/unavailable-own non-waivable, waiver rules and the GH-568 path stay unchanged and that the systemic model never calls classifyCiFailure and no pre-slot decision records a pass or merge/waiver/held-landing record; run the already-authored acceptance carrier without editing it."
+          action: "Extend tests/behaviour/merge-classification.test.ts per PROOF-10 and tests/behaviour/merge-waivers.test.ts per PROOF-11 with pins that classifier precedence, own/unavailable-own non-waivable, waiver rules and the GH-568 path stay unchanged and that the systemic model never calls classifyCiFailure and no pre-slot decision records a pass or merge/waiver/held-landing record; extend tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts per PROOF-12 keeping every delivered AC-13/AC-14 case unchanged and adding pins that a confirmed systemic pre-slot refusal appends no pass gate.outcome, merge.gate-verification, held-landing or waiver record and that classifier constants and routed counts are unchanged; run the already-authored acceptance carrier without editing it."
           paths:
             - "tests/behaviour/merge-classification.test.ts"
             - "tests/behaviour/merge-waivers.test.ts"
+            - "tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts"
           verify: [{cite: "cmd-merge-classification"}, {cite: "cmd-merge-waivers"}, {gate: "ts-test"}, {cite: "cmd-held-landing-acceptance"}]
-      verify: [{cite: "cmd-gates-lifecycle"}, {cite: "cmd-gates-persistence"}, {cite: "cmd-gates-output"}, {cite: "cmd-merge-classification"}, {cite: "cmd-merge-waivers"}, {gate: "ts-test"}, {cite: "cmd-held-landing-acceptance"}, {cite: "cmd-typecheck"}, {gate: "ts-format"}, {cite: "cmd-boundaries"}]
+      verify: [{cite: "cmd-gates-lifecycle"}, {cite: "cmd-gates-persistence"}, {cite: "cmd-gates-output"}, {cite: "cmd-merge-classification"}, {cite: "cmd-merge-waivers"}, {gate: "ts-test"}, {cite: "cmd-held-landing-acceptance"}, {cite: "cmd-typecheck"}, {gate: "ts-format"}, {cite: "cmd-boundaries"}, {cite: "cmd-consumer-check"}]
       dependsOn: ["PH-02"]
       handover:
         required: false
@@ -269,7 +269,7 @@ work:
         - {path: ".changeset/gh-667-classify-systemic-integration-branch-failure-minor.md", edit: "add"}
       steps:
         - id: "PH-04-S01"
-          action: "Update doc/spec/features/feature-verify-gates.md and doc/spec/features/feature-quality-gates-and-pr.md per API-4 to state the systemic base-failure classification record at <projectStateRoot>/systemic-base-failures.json (schema delivery.systemic-base-failure.v1, mode 0600, bounded 262_144-byte read, newest 100 retention, 24-hour expiry, locked atomic merge, not a state record kind with no migration), exact repository + full base SHA + sorted unique check names identity, positive-base-evidence-only rule, bounded candidate confirmation without the battery result, zero-slot pre-slot refusal naming check/SHA/evidence/fixRef and never a pass, non-match one bounded read and no process, fallback to normal full verification on fix-lane/changed-base/expired/new-cause/ambiguous/unavailable evidence or storage failure, bounded scrubbed output, and unchanged classifier precedence/own-unavailable-own/waiver/GH-568 held-landing; update doc/spec/features/feature-state-layer.md with the artifact row and not-a-state-record paragraph; set last_updated 2026-12-26 and append GH-667 to related_changes preserving prior entries and TDR-0098."
+          action: "Update doc/spec/features/feature-verify-gates.md and doc/spec/features/feature-quality-gates-and-pr.md per API-4 to state the systemic base-failure classification record at <projectStateRoot>/systemic-base-failures.json (schema delivery.systemic-base-failure.v1, mode 0600, bounded 524_288-byte read, newest 100 retention, 24-hour expiry, locked atomic merge, not a state record kind with no migration), exact repository + full base SHA + sorted unique check names identity, positive-base-evidence-only rule, bounded candidate confirmation without the battery result, zero-slot pre-slot refusal naming check/SHA/evidence/fixRef and never a pass, non-match one bounded read and no process, fallback to normal full verification on fix-lane/changed-base/expired/new-cause/ambiguous/unavailable evidence or storage failure, bounded scrubbed output, and unchanged classifier precedence/own-unavailable-own/waiver/GH-568 held-landing; update doc/spec/features/feature-state-layer.md with the artifact row and not-a-state-record paragraph; set last_updated 2026-12-26 and append GH-667 to related_changes preserving prior entries and TDR-0098."
           paths:
             - "doc/spec/features/feature-verify-gates.md"
             - "doc/spec/features/feature-quality-gates-and-pr.md"
@@ -282,13 +282,13 @@ work:
             - {path: ".changeset/gh-667-classify-systemic-integration-branch-failure-minor.md", edit: "add"}
           verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-changeset"}]
         - id: "PH-04-S03"
-          action: "Run final verification for the completed change: doc-conformance, changeset additivity, port and content inventories, every proof suite including the data acceptance carrier and the unchanged-classifier/waiver/held-landing pins, typecheck, boundaries, format and the ts-aggregate gate; confirm every changed path stays within the declared set, no acceptance test path was edited by a coder phase, and no error-table, configuration, prompt, CI, privacy-rule, lint-change or surface-map rule file changed."
+          action: "Run final verification for the completed change: doc-conformance, changeset additivity, port and content inventories, every proof suite including the data acceptance carrier and the unchanged-classifier/waiver/held-landing pins, the named consumer check, typecheck, boundaries, format and the ts-aggregate gate; confirm every changed path stays within the declared set, no acceptance test path was edited by a coder phase, and no error-table, configuration, prompt, CI, privacy-rule, lint-change or surface-map rule file changed."
           paths:
             - "doc/spec/features/feature-verify-gates.md"
             - "doc/spec/features/feature-quality-gates-and-pr.md"
             - "doc/spec/features/feature-state-layer.md"
-          verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-changeset"}, {cite: "cmd-contract-inventory"}, {cite: "cmd-content-inventory"}, {cite: "cmd-gates-evidence"}, {gate: "ts-test"}, {cite: "cmd-gates-lifecycle"}, {cite: "cmd-gates-persistence"}, {cite: "cmd-gates-output"}, {cite: "cmd-merge-classification"}, {cite: "cmd-merge-waivers"}, {cite: "cmd-held-landing-acceptance"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}, {gate: "ts-format"}, {gate: "ts-aggregate"}]
-      verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-changeset"}, {cite: "cmd-contract-inventory"}, {cite: "cmd-content-inventory"}, {cite: "cmd-gates-evidence"}, {gate: "ts-test"}, {cite: "cmd-gates-lifecycle"}, {cite: "cmd-gates-persistence"}, {cite: "cmd-gates-output"}, {cite: "cmd-merge-classification"}, {cite: "cmd-merge-waivers"}, {cite: "cmd-held-landing-acceptance"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}, {gate: "ts-format"}, {gate: "ts-aggregate"}]
+          verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-changeset"}, {cite: "cmd-contract-inventory"}, {cite: "cmd-content-inventory"}, {cite: "cmd-gates-evidence"}, {gate: "ts-test"}, {cite: "cmd-gates-lifecycle"}, {cite: "cmd-gates-persistence"}, {cite: "cmd-gates-output"}, {cite: "cmd-merge-classification"}, {cite: "cmd-merge-waivers"}, {cite: "cmd-held-landing-acceptance"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}, {gate: "ts-format"}, {gate: "ts-aggregate"}, {cite: "cmd-consumer-check"}]
+      verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-changeset"}, {cite: "cmd-contract-inventory"}, {cite: "cmd-content-inventory"}, {cite: "cmd-gates-evidence"}, {gate: "ts-test"}, {cite: "cmd-gates-lifecycle"}, {cite: "cmd-gates-persistence"}, {cite: "cmd-gates-output"}, {cite: "cmd-merge-classification"}, {cite: "cmd-merge-waivers"}, {cite: "cmd-held-landing-acceptance"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}, {gate: "ts-format"}, {gate: "ts-aggregate"}, {cite: "cmd-consumer-check"}]
       dependsOn: ["PH-03"]
       handover:
         required: false
@@ -308,6 +308,8 @@ work:
     - {name: "cmd-held-landing-acceptance", spec: {argv: ["bun", "test", "tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-boundaries", spec: {argv: ["pnpm", "check:boundaries"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-characterization-baseline", spec: {argv: ["bun", "test", "tests/behaviour/quality-gates-execution-evidence.test.ts", "tests/behaviour/verify-gates-lifecycle.test.ts", "tests/behaviour/verify-gates-persistence.test.ts", "tests/behaviour/verify-gates-output.test.ts", "tests/behaviour/merge-classification.test.ts", "tests/behaviour/merge-waivers.test.ts", "tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-consumer-check", spec: {argv: ["bun", "test", "tests/structure/verify-gates-contract.test.ts", "tests/structure/verify-gates-exports.test.ts", "tests/structure/contract-production-composition.test.ts", "tests/structure/port-contract-inventory.test.ts", "tests/structure/content-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
   impactAnswers:
     - {path: "tests/acceptance/gh-582-gate-battery-concurrency-limit.acceptance.test.ts", reason: "Existing file references pre-existing exported identifiers that GH-667 keeps backward-compatible while adding the systemic base-failure classification model, store, pre-slot refusal and specs; this change does not modify this file."}
     - {path: "tests/behaviour/verify-gates-head-mode.test.ts", reason: "Existing file references pre-existing exported identifiers that GH-667 keeps backward-compatible while adding the systemic base-failure classification model, store, pre-slot refusal and specs; this change does not modify this file."}
