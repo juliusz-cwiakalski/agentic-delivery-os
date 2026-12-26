@@ -220,7 +220,7 @@ work:
     - {path: "tests/structure/retro-contract.test.ts", reason: "Existing retro contract suite referencing CONTEXT_BUNDLE_ROLES; role vocabulary is unchanged and this change does not modify this file; cmd-consumer-check runs it."}
     - {path: "doc/spec/features/feature-retro-pipeline.md", reason: "Existing retro feature spec referencing CONTEXT_BUNDLE_ROLES; the role list is unchanged and this change does not modify this page."}
 flags:
-  active: ["contract", "thin-coverage", "first-of-a-kind"]
+  active: ["contract", "thin-coverage", "first-of-a-kind", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "The static shell-output carve-out widens the external gate to the whole `~/.local/share/opencode/shell/` tree for any session, lets grep reach that tree and lets the four edit-* seats' appended read/edit allow override the shell-tree read and edit denies.", mitigation: "Keep the external shell allows ordered beside the existing rules, place the shell read deny before the `sh_*.out` read allow, add the shell edit deny, disclose the static session-unbound, grep-tree and seat-override limits in the config comment, TDR-0089, feature pages and guidance, and pin every seat's read, edit and preserved sibling, main-checkout, state-store and env outcomes in tests/checks/harness-lane-containment.test.ts."}
