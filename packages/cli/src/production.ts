@@ -4590,39 +4590,133 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       };
     };
     /**
-     * Whether one repository-relative path is tracked in the worktree's git
-     * index (GH-660 API-3 local tracked fact). Reads the local index file only;
-     * no git child process is spawned.
+     * The object-name width of the repository index (GH-660 API-3 local
+     * tracked fact). Reads the repository config file only; defaults to SHA-1
+     * and refuses an unknown object format so an undecodable index fails closed.
      */
-    const laneConfigIndexTracksPath = (indexPath: string, relativeTarget: string): boolean => {
+    const laneConfigIndexHashLength = (configPath: string): number | undefined => {
+      let text: string;
+      try {
+        text = readFileSync(configPath, "utf8");
+      } catch {
+        return undefined;
+      }
+      let section = "";
+      for (const rawLine of text.split(/\r?\n/u)) {
+        const line = rawLine.trim();
+        if (line.length === 0 || line.startsWith("#") || line.startsWith(";")) continue;
+        if (line.startsWith("[")) {
+          const heading = /^\[\s*([A-Za-z0-9.-]+)(?:\s+"(?:[^"\\]|\\.)*")?\s*\]/u.exec(line);
+          section = heading?.[1]?.toLowerCase() ?? "";
+          continue;
+        }
+        if (section !== "extensions") continue;
+        const equals = line.indexOf("=");
+        const key = (equals < 0 ? line : line.slice(0, equals)).trim().toLowerCase();
+        if (key !== "objectformat") continue;
+        const rawValue = (equals < 0 ? "" : line.slice(equals + 1)).trim();
+        const value = rawValue
+          .replace(/[;#].*$/u, "")
+          .trim()
+          .replace(/^"(.*)"$/u, "$1");
+        if (value === "sha256") return 32;
+        if (value === "sha1") return 20;
+        return undefined;
+      }
+      return 20;
+    };
+    /**
+     * Whether one repository-relative path is tracked in the worktree's git
+     * index (GH-660 API-3 local tracked fact). Reads the local index and
+     * repository config files only; no git child process is spawned. Version
+     * 2, 3 and 4 entries and SHA-1/SHA-256 object ids are decoded; an index
+     * that cannot be decoded or carries a mandatory unsupported extension
+     * fails closed instead of answering untracked.
+     */
+    const laneConfigIndexTracksPath = (
+      indexPath: string,
+      configPath: string,
+      relativeTarget: string,
+    ): { readonly ok: true; readonly tracked: boolean } | { readonly ok: false } => {
       let bytes: Buffer;
       try {
         bytes = readFileSync(indexPath);
-      } catch {
-        return false;
+      } catch (error) {
+        const code =
+          error instanceof Error && "code" in error && typeof error.code === "string"
+            ? error.code
+            : undefined;
+        return code === "ENOENT" ? { ok: true, tracked: false } : { ok: false };
       }
-      if (bytes.length < 12 || bytes.toString("ascii", 0, 4) !== "DIRC") return false;
+      const hashLength = laneConfigIndexHashLength(configPath);
+      if (hashLength === undefined) return { ok: false };
+      if (bytes.length < 12 + hashLength || bytes.toString("ascii", 0, 4) !== "DIRC") {
+        return { ok: false };
+      }
       const version = bytes.readUInt32BE(4);
-      if (version !== 2 && version !== 3) return false;
+      if (version !== 2 && version !== 3 && version !== 4) return { ok: false };
       const entryCount = bytes.readUInt32BE(8);
+      const targetBytes = Buffer.from(relativeTarget, "utf8");
       let offset = 12;
-      for (let index = 0; index < entryCount && offset + 62 <= bytes.length; index += 1) {
-        const flags = bytes.readUInt16BE(60 + offset);
+      let previousPath = Buffer.alloc(0);
+      let found = false;
+      for (let index = 0; index < entryCount; index += 1) {
+        const fixedLength = 40 + hashLength + 2;
+        if (offset + fixedLength > bytes.length) return { ok: false };
+        const flags = bytes.readUInt16BE(offset + 40 + hashLength);
         const extended = version >= 3 && (flags & 0x4000) !== 0;
-        const fixed = extended ? 64 : 62;
-        if (offset + fixed > bytes.length) return false;
-        const nameLength = flags & 0x0fff;
-        const nameStart = offset + fixed;
-        const nameEnd =
-          nameLength < 0x0fff ? nameStart + nameLength : bytes.indexOf(0, nameStart);
-        if (nameEnd < 0 || nameEnd > bytes.length) return false;
-        const name = bytes.toString("utf8", nameStart, nameEnd);
-        if (name === relativeTarget) return true;
-        const entryLength = (fixed + (nameEnd - nameStart) + 8) & ~7;
-        if (entryLength <= 0) return false;
-        offset += entryLength;
+        const fixedWithExtended = fixedLength + (extended ? 2 : 0);
+        if (offset + fixedWithExtended > bytes.length) return { ok: false };
+        const nameStart = offset + fixedWithExtended;
+        if (version === 4) {
+          let cursor = nameStart;
+          const first = bytes[cursor];
+          if (first === undefined) return { ok: false };
+          cursor += 1;
+          let current = first;
+          let stripLength = current & 0x7f;
+          while ((current & 0x80) !== 0) {
+            if (cursor >= bytes.length) return { ok: false };
+            stripLength += 1;
+            current = bytes[cursor] ?? 0;
+            cursor += 1;
+            stripLength = stripLength * 128 + (current & 0x7f);
+            if (!Number.isSafeInteger(stripLength)) return { ok: false };
+          }
+          if (stripLength > previousPath.length) return { ok: false };
+          const suffixEnd = bytes.indexOf(0, cursor);
+          if (suffixEnd < 0) return { ok: false };
+          const prefix = previousPath.subarray(0, previousPath.length - stripLength);
+          const suffix = bytes.subarray(cursor, suffixEnd);
+          const name = Buffer.concat([prefix, suffix]);
+          if (name.equals(targetBytes)) found = true;
+          previousPath = name;
+          offset = suffixEnd + 1;
+        } else {
+          const nameLength = flags & 0x0fff;
+          const nameEnd =
+            nameLength < 0x0fff ? nameStart + nameLength : bytes.indexOf(0, nameStart);
+          if (nameEnd < nameStart || nameEnd > bytes.length) return { ok: false };
+          const name = bytes.subarray(nameStart, nameEnd);
+          if (name.equals(targetBytes)) found = true;
+          const entryLength = (fixedWithExtended + (nameEnd - nameStart) + 8) & ~7;
+          if (entryLength <= 0) return { ok: false };
+          offset += entryLength;
+        }
       }
-      return false;
+      const trailerStart = bytes.length - hashLength;
+      if (offset > trailerStart) return { ok: false };
+      while (offset < trailerStart) {
+        if (offset + 8 > trailerStart) return { ok: false };
+        const signature = bytes.toString("ascii", offset, offset + 4);
+        const firstByte = signature.charCodeAt(0);
+        if (!(firstByte >= 0x41 && firstByte <= 0x5a)) return { ok: false };
+        const extensionSize = bytes.readUInt32BE(offset + 4);
+        const nextOffset = offset + 8 + extensionSize;
+        if (nextOffset > trailerStart) return { ok: false };
+        offset = nextOffset;
+      }
+      return { ok: true, tracked: found };
     };
     const laneConfigIgnoreRules = (
       file: string,
@@ -4756,10 +4850,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
       const relativeTarget = `${brand.configDirectoryName}/${LOCAL_CONFIG_FILE_NAME}`;
       const checkout = readCheckoutIdentity({ cwd: worktreePath, io: nodeRepositoryIo() });
-      const tracked =
-        checkout.kind === "resolved"
-          ? laneConfigIndexTracksPath(join(checkout.gitDir, "index"), relativeTarget)
-          : false;
+      let tracked = false;
+      if (checkout.kind === "resolved") {
+        const indexRead = laneConfigIndexTracksPath(
+          join(checkout.gitDir, "index"),
+          join(checkout.commonDir, "config"),
+          relativeTarget,
+        );
+        // An index that cannot be decoded or carries an unsupported mandatory
+        // extension is refused as tracked-target rather than answering untracked.
+        tracked = indexRead.ok ? indexRead.tracked : true;
+      }
       const ignored =
         checkout.kind === "resolved"
           ? laneConfigTargetIgnored(

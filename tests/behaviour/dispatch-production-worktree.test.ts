@@ -232,6 +232,10 @@ const makeHarness = (
     readonly trackedLocalOverride?: string;
     readonly disableWorktrees?: boolean;
     readonly environmentExtra?: Readonly<Record<string, string>>;
+    /** Written as git config index.version before the base commit creates the index. */
+    readonly indexVersion?: 2 | 3 | 4;
+    /** git init --object-format value; absent keeps git's default SHA-1 repository. */
+    readonly objectFormat?: "sha1" | "sha256";
   } = {},
 ): Harness => {
   const workingName = options.workingName ?? WORKING_NAME;
@@ -244,10 +248,19 @@ const makeHarness = (
   mkdirSync(repo, { recursive: true });
   const git = (cwd: string, args: readonly string[]): string =>
     execFileSync("git", [...args], { cwd, encoding: "utf8" }).trim();
-  git(repo, ["init", "-q", "-b", "main-tools"]);
+  git(repo, [
+    "init",
+    "-q",
+    "-b",
+    "main-tools",
+    ...(options.objectFormat === undefined ? [] : [`--object-format=${options.objectFormat}`]),
+  ]);
   git(repo, ["config", "user.email", "gh404@example.invalid"]);
   git(repo, ["config", "user.name", "GH-404 Production Fixture"]);
   git(repo, ["config", "commit.gpgsign", "false"]);
+  if (options.indexVersion !== undefined) {
+    git(repo, ["config", "index.version", String(options.indexVersion)]);
+  }
   writeFileSync(join(repo, "README.md"), "fixture\n");
   writeFileSync(
     join(repo, ".gitignore"),
@@ -3139,6 +3152,45 @@ describe("GH-660 TC-14 refusal mapping, created rollback and reused/adopted pres
       ]);
     } finally {
       adopted.dispose();
+    }
+  }, 120_000);
+
+  test("tracked fresh target refuses on version 4 and SHA-256 indices without overwrite", async () => {
+    const variants: ReadonlyArray<{
+      readonly label: string;
+      readonly options: {
+        readonly indexVersion?: 2 | 3 | 4;
+        readonly objectFormat?: "sha1" | "sha256";
+      };
+    }> = [
+      { label: "gh660-tc14-tracked-v4", options: { indexVersion: 4 } },
+      { label: "gh660-tc14-tracked-sha256", options: { objectFormat: "sha256" } },
+    ];
+    for (const variant of variants) {
+      const harness = makeHarness(variant.label, {
+        brandFreeIgnore: true,
+        trackedLocalOverride: `verify:\n  ${GH660_CAP_FIELD}: 1\n`,
+        ...variant.options,
+      });
+      try {
+        const worktreePath = harness.worktreePathOf("GH-714");
+        const target = harness.targetOf("GH-714");
+        const sourceBytes = readFileSync(gh660LocalPathIn(harness.repo, harness.brandDir), "utf8");
+        const refused = await gh660DispatchRef(harness, "GH-714");
+        expect(refused.exitCode, variant.label).toBe(1);
+        gh660ExpectProvisionRefusal(refused, "tracked-target", target);
+        expect(existsSync(target), variant.label).toBe(false);
+        expect(existsSync(worktreePath), variant.label).toBe(false);
+        expect(harness.git(harness.repo, ["worktree", "list", "--porcelain"])).not.toContain(
+          worktreePath,
+        );
+        expect(
+          readFileSync(gh660LocalPathIn(harness.repo, harness.brandDir), "utf8"),
+          variant.label,
+        ).toBe(sourceBytes);
+      } finally {
+        harness.dispose();
+      }
     }
   }, 120_000);
 });
