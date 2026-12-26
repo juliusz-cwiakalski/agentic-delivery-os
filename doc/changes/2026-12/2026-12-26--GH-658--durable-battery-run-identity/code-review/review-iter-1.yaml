@@ -1,5 +1,18 @@
+version: 1
 iteration: 1
+mode: local
+work_item_ref: GH-658
+branch: feat/GH-658/durable-battery-run-identity
 status: FAIL
+summary: "Round 1 FAIL with one material coverage finding; the change does what the ticket asks and I found no functional defect in it. Reviewed head ecc280952a098ded3177b9f8f5668ac166011a44 against merge base 699f0e1e5, contract revision 12 (bundle sha256:c54e36cc658145fd8175904c1a2a9f8bba062ee75d9516d825a9af2a29dba5ca) and ticket GH-658. Plan is complete and in scope: plan validate valid (3 phases, tier full), 13 of 13 declared steps carry step.done, each phase has a pm-notes delivery note naming its phase commit (d884c2a32, 789adef70, cf224a436) and test results, and a read-only git diff shows 19 changed files all inside declared phase paths (plan diff itself refused, RFIND-16). Fresh candidate-leg obligation runs on ecc280952 all PASS with available tool-observed evidence bodies: PROOF-01 59/59 bae2c95333d0, PROOF-02 13/13 70d144cd3401, PROOF-03 9/9 4e1910608cf9, PROOF-04 51/51 a2f6724b94b4, PROOF-05 9/9 5bc9cd38453a, PROOF-06 51/51 9dcc6dd21245, PROOF-07 13/13 a00e5251bca3, PROOF-08 276/276 d6e14a8bc817, PROOF-09 12/12 50b24855f542, PROOF-11 30/30 bf306cff129e. Not proven and never read as a pass: PROOF-10 (ts-aggregate) refused because a gate is not a policy vector (requiredForMerge false, as its notProven note expects; the quality-gates battery and CI confirm it); the base acceptance leg recorded ERROR unresolved-import for PROOF-02 and PROOF-07 (evidence d3c8cc4ac0d7, neither red nor green on base, RFIND-14); obligation mutate refused every proof (RFIND-15), so no mutation evidence exists; verify change answers partial, as expected mid-lifecycle. The material gap: PROOF-03 proves AC-03 only through an injected fake terminateTree, and a coverage run over the 23 quality-gates and production-composition suites (465 tests, all green) executes none of the production path that implements it, so a regression that identifies a process by PID alone or never records the owned tree would pass every proof suite. A scratch real-process reproduction through the composed production program (real host runner, SIGKILLed running recorder) showed the delivered code working on this Linux host: the child tree was discovered and recorded in the ledger and holder, the orphan kept its slot, reconciliation terminated only the owned tree (an unrelated decoy survived), and the run resolved abandoned exactly once with the slot released on a later reconciliation."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 3
+  low: 4
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
 review_seat:
   seat: reviewer
   role: reviewer
@@ -7,3 +20,86 @@ review_seat:
   model: glm-5.4
   profile: delivery
   substituted: false
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: coverage
+    location: "packages/cli/src/production.ts:1425"
+    message: "RFIND-09 (material, coverage, route=coder): the production ownership path that implements AC-03 is executed by no suite. Measured with bun test --coverage over 23 suites (465 tests): production.ts onOwnedTree call site 7897-7901 0 of 5 lines hit, inspectTree 1464-1477 0 of 13, the start-identity check before signalling (identityState 1441-1450) unexecuted, terminateTree signalling 1511-1519 0 of 8, mergeOwnedTrees 1559-1586 0 of 26; verify-gates.ts recordOwnedTree 1409-1432 0 of 22 and the ownershipWriteError non-green path 1612-1619 unexecuted; gate-battery-slots.ts line 842 (running row without tree) unexecuted. TC-03 injects terminateTree: (tree) => ({ kind: 'terminated' }) and never calls onOwnedTree, so a mutation that identifies a process by PID alone, signals an unrelated pid, or never records the owned tree survives every proof suite. Not an observed defect: the real-process reproduction behaved correctly on this host."
+    suggestion: "Add a real-process acceptance case through the production composition with the real host runner and a real aggregate child tree (SIGKILL the running recorder; assert the orphan tree is terminated, an unrelated decoy survives, the slot is released and the row resolves abandoned exactly once on a later reconciliation), a recorder case that invokes onOwnedTree (running row gains the tree, holder updated, failed ownership write is non-green) and an adapter case for a running row with no tree. The PM reopens delivery with --reason RFIND-09 so it rides a declared plan step; a coverage finding earns no flag."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: medium
+    confidence: high
+    category: design
+    location: "packages/adapters/src/file/gate-battery-slots.ts:842"
+    message: "RFIND-10 (useful, design, route=contract-author): a running ledger row with no recorded tree identity can never be reconciled. reconcileLocked answers unknown on every pass (line 842), additive holders are exempt from dead-pid reaping (line 527) and nonterminal rows are never pruned, so the slot stays reserved with no typed resolution path. The recorder leaves exactly this when the caller dies between the running write (verify-gates.ts line 1566) and the first onOwnedTree, and every killed running recorder leaves it where /proc/<pid>/task/<pid>/children yields no child (readProcChildrenPids returns empty off Linux or without PROC_CHILDREN). Reproduced: a dead caller's running row with a slot-01 holder stayed held through 50 day-spaced reconciliations and a new battery at limit 1 answered full. Non-material because the ticket assumption and contract OQ-01/DEC-03 decide that unknown ownership stays held pending safe reconciliation."
+    suggestion: "Decide and document one resolution path: record the child identity in the same step as the running transition, or specify a typed identity-checked operator reconciliation for a permanently held run in feature-verify-gates.md. It becomes material if a supported host cannot observe /proc children."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: low
+    confidence: medium
+    category: code
+    location: "packages/cli/src/production.ts:1511"
+    message: "RFIND-11 (useful, code, route=coder): terminateTree re-inspects synchronously straight after SIGTERM and again straight after SIGKILL, so SIGKILL always follows SIGTERM without grace and a signalled tree is still reported surviving on the first reconciliation; liveness is kill(pid,0), which also succeeds for zombies, so release waits on the orphan reaper. Observed: the first reconciliation after SIGKILL left the run held with the tree already dead, the second resolved abandoned and released. Fails closed and works as designed on this host (NG-03 forbids timers)."
+    suggestion: "Treat a zombie (state Z in /proc/<pid>/stat) as gone in observeProcess and document that the first reconciliation after termination reports surviving; material only on a supported host whose PID 1 does not reap orphans."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: low
+    confidence: high
+    category: code
+    location: "packages/cli/src/production.ts:1507"
+    message: "RFIND-12 (useful, code, route=coder): signalTree signals the whole process group when groupAlive alone is true, that is on isAlive(-processGroupId) with no identity-verified member alive, which is PID-alone authorization to signal and could hit an unrelated group after a process-group id is reused. Unreachable in the delivered composition (the quality-gates runner is the non-detached createHostSpawnRunner, so processGroupId is never recorded) and unexecuted by any suite."
+    suggestion: "Signal the group only when at least one identity-verified member is alive (drop the groupAlive arm); material only if a detached process-group runner is ever composed for the quality-gates aggregate."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    severity: low
+    confidence: high
+    category: code
+    location: "packages/adapters/src/file/gate-battery-slots.ts:658"
+    message: "RFIND-13 (cosmetic, code, route=coder): a caller killed mid-write leaves its temporary file for good: the ledger temp under the project state root (lines 658-661) and the holder temp in the slot directory (lines 494-495) are removed only on a caught error or renamed on success and are never swept. Mode 0600, bounded, never read; litter only."
+    suggestion: "Sweep stale .tmp files older than the existing unparseable-holder grace under the directory lock, or accept as is."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    severity: medium
+    confidence: high
+    category: process
+    location: "packages/adapters/src/host/obligation-runner.ts:178"
+    message: "RFIND-14 (useful, process, route=pm): pre-existing and outside this change. createNodeObligationTree.materializeBase (lines 178-199) materializes the merge base with a bare git worktree add and copies only the test files, with no dependency install or node_modules link, so any suite that imports an npm package errors at load. jaiship obligation run GH-658 --leg base --scope acceptance recorded ERROR unresolved-import for PROOF-02 and PROOF-07 (Cannot find package 'yaml' from tests/fixtures/verify-gates/cases/harness.ts; 0 pass 1 fail 1 error; evidence d3c8cc4ac0d7): neither the expected red for PROOF-02 nor the expected green for PROOF-07 is established on base. No ticket tracks it (GH-587 covers path sanitization in the same error path only)."
+    suggestion: "File a ticket to link or install dependencies in the materialized base tree so base legs can assert; the criteria stand on their candidate-leg PASS evidence meanwhile."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    severity: medium
+    confidence: high
+    category: process
+    location: "packages/core/src/domain/obligation-mutate.ts:222"
+    message: "RFIND-15 (useful, process, route=pm): pre-existing and outside this change. obligation mutate needs the proof to cite a command, and every GH-658 proof is method test with a TC-nn citation: jaiship obligation mutate GH-658 --id PROOF-01 --removal --role reviewer answered change.ref.unresolved 'the obligation PROOF-01 cites no command; a mutation needs one to run'. No fault-set or removal evidence is obtainable for this change; no declared fault set targets its files either. PROOF-10 is refused the same way as a gate that is not a policy vector, as its own notProven note expects."
+    suggestion: "File a ticket so mutate resolves a method-test proof to its bun test <path> command the way the run verb does; until then the reviewer records the refusal as evidence, never as a pass."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/cli/src/commands/plan.ts:136"
+    message: "RFIND-16 (useful, process, route=pm): pre-existing and outside this change. jaiship plan diff refuses for every change in this lane: plan diff GH-658 answers input.value.rejected 'repository diff for GH-658 could not be read' (runtime.readDiff not ok), with and without --no-service, and the control GH-434 refuses the same way. The refusal was not read as a pass: scope was audited against a read-only git diff (19 changed files, all inside declared phase paths, no scope deviation)."
+    suggestion: "File a ticket for the plan diff reader in dispatched lanes; the plan audit itself is complete."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-26T04:00:09Z"
+next_step: "RETURN_TO_DELIVERY. RFIND-09 is material (coverage, route=coder, no flag earned): the PM reopens delivery with jaiship workflow reopen GH-658 delivery --reason RFIND-09 so the real-process coverage rides a declared plan step, then requests round 2 with jaiship review rounds allowed GH-658 --reader reviewer --round 2 (round 1 was earned and recorded by the verdict, commit 1682af4a5a9d1943c4b36b29c3f9cf4a6e698362; findings commit 872aaf473ef0e016b4f59c0610e27537330529b3). RFIND-10 is a revision request for the contract author through the PM; RFIND-11, RFIND-12 and RFIND-13 return to the coder; RFIND-14, RFIND-15 and RFIND-16 go to the PM as tickets to file. Still open before completion and not findings: the irreversible owner sign-off with the rollback add-on (jaiship blockers sync GH-658) and PROOF-10 through the quality-gates battery and CI."
