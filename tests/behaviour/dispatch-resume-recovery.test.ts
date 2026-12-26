@@ -15,6 +15,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { type CliStreams, runCli } from "../../packages/cli/src/index";
+import { createGitBranchSeam } from "@delivery-os/adapters/git";
 import { type GitChildRunner } from "../../packages/adapters/src/git/index";
 import { createProductionComposer } from "../../packages/cli/src/production";
 import {
@@ -891,6 +892,109 @@ describe("GH-666 TC-05 non-destructive typed recovery refusals", () => {
         "lane-worktree-missing",
       );
       expect(existsSync(recordedPath)).toBe(false);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+});
+
+describe("GH-666 RFIND-09 the reuse arm accepts a recorded path off the current placement", () => {
+  test("an active lane worktree recorded off-placement is reused and spawned in unchanged", async () => {
+    const harness = makeRealRepoHarness("gh666-reuse-off-placement", { recordGitCalls: true });
+    try {
+      const ref = "GH-666";
+      const offPlacement = join(dirname(harness.repo), "off-placement-lane");
+      mkdirSync(dirname(offPlacement), { recursive: true });
+      const added = await createGitBranchSeam({
+        cwd: harness.repo,
+        timeoutMs: 10_000,
+      }).addWorktree({
+        path: offPlacement,
+        baseRef: "main-tools",
+      });
+      expect(added.ok).toBe(true);
+      seedGh666ActiveLane(harness, ref, offPlacement);
+      expect((await harness.run(["queue", "add", ref, "--json"])).exitCode).toBe(0);
+      const dispatch = await harness.run(["dispatch", ref, "--json"]);
+      expect(dispatch.envelope?.error).toBeUndefined();
+      expect(dispatch.envelope?.data).toBeDefined();
+      expect(harness.sessionSpawns.at(-1)?.cwd).toBe(offPlacement);
+      expect(harness.worktreeRemoveCalls).toEqual([]);
+      expect(harness.git(offPlacement, ["rev-parse", "HEAD"])).toBe(
+        harness.git(harness.repo, ["rev-parse", "main-tools"]),
+      );
+      expect(harness.git(offPlacement, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe("HEAD");
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+});
+
+describe("GH-666 RFIND-10 idle recovery restores only recorded heads", () => {
+  test("no recorded head with a local delivery branch refuses recorded-commit-unavailable and spawns nothing", async () => {
+    const harness = makeRealRepoHarness("gh666-local-only-unavailable", {
+      runObservationRead: gh666IdleRead,
+      runObservationCapability: () => true,
+      recordGitCalls: true,
+    });
+    try {
+      const ref = "GH-666";
+      const branch = `feat/${ref}/local-only`;
+      makeGh666DeliveryBranch(harness, ref, branch);
+      const recordedPath = gh666RecordedPath(harness, ref);
+      seedGh666ActiveLane(harness, ref, recordedPath);
+      expect((await harness.run(["queue", "add", ref, "--json"])).exitCode).toBe(0);
+      const dispatch = await harness.runDispatchRaw(ref);
+      const error = dispatch.error as
+        | {
+            readonly code?: string;
+            readonly summary?: string;
+            readonly provisioningRefusal?: Record<string, unknown>;
+          }
+        | undefined;
+      expect(error?.code).toBe("dispatch.session.spawn-failed");
+      expect(error?.provisioningRefusal).toEqual({
+        path: recordedPath,
+        code: "lane-worktree-missing",
+        reason: "recorded-commit-unavailable",
+      });
+      expect(error?.summary).toContain("does not reconstruct uncommitted work");
+      expect(harness.sessionSpawns).toHaveLength(0);
+      expect(harness.worktreeRemoveCalls).toEqual([]);
+      expect(existsSync(recordedPath)).toBe(false);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("one recorded head plus a later local commit restores at the recorded head", async () => {
+    const harness = makeRealRepoHarness("gh666-recorded-behind-local", {
+      runObservationRead: gh666IdleRead,
+      runObservationCapability: () => true,
+      recordGitCalls: true,
+    });
+    try {
+      const ref = "GH-666";
+      const branch = `feat/${ref}/recorded-behind-local`;
+      const recordedCommit = makeGh666DeliveryBranch(harness, ref, branch);
+      seedGh666LaneSync(harness, ref, branch, recordedCommit);
+      harness.git(harness.repo, ["checkout", "-q", branch]);
+      writeFileSync(join(harness.repo, "later-local.txt"), "later local commit\n");
+      harness.git(harness.repo, ["add", "later-local.txt"]);
+      harness.git(harness.repo, ["commit", "-q", "-m", "later local"]);
+      const localTip = harness.git(harness.repo, ["rev-parse", "HEAD"]);
+      harness.git(harness.repo, ["checkout", "-q", "main-tools"]);
+      expect(localTip).not.toBe(recordedCommit);
+      const recordedPath = gh666RecordedPath(harness, ref);
+      seedGh666ActiveLane(harness, ref, recordedPath);
+      expect((await harness.run(["queue", "add", ref, "--json"])).exitCode).toBe(0);
+      const dispatch = await harness.run(["dispatch", ref, "--json"]);
+      expect(dispatch.envelope?.error).toBeUndefined();
+      expect(dispatch.envelope?.data).toBeDefined();
+      expect(harness.git(recordedPath, ["rev-parse", "HEAD"])).toBe(recordedCommit);
+      expect(harness.git(recordedPath, ["rev-parse", "HEAD"])).not.toBe(localTip);
+      expect(harness.sessionSpawns.at(-1)?.cwd).toBe(recordedPath);
+      expect(harness.worktreeRemoveCalls).toEqual([]);
     } finally {
       harness.dispose();
     }

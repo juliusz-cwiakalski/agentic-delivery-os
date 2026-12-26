@@ -10685,22 +10685,22 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           return match !== null && match[1] !== input.ref;
         });
       };
+      const otherLaneOwnsRecordedPath = async (path: string): Promise<boolean> =>
+        otherRefOwnsRecordedPath(path) || (await registeredWorktreeOfOtherLane(path));
       const recordedPathOwnedByAnotherLane = async (path: string): Promise<boolean> =>
-        path !== placement.worktreePath ||
-        otherRefOwnsRecordedPath(path) ||
-        (await registeredWorktreeOfOtherLane(path));
+        path !== placement.worktreePath || (await otherLaneOwnsRecordedPath(path));
       // The reuse verification (review F-1, Decision 1): the recorded worktree
       // is THE lane's worktree — observed, never assumed. Accepted states:
       // DETACHED at the base tip (the provisioned state) or a delivery-convention
       // branch `<type>/<REF>/...` (the lane's own lifecycle moved the worktree
       // onto its delivery branch). A genuinely foreign branch refuses.
       if (recordedPath !== undefined && existsSync(recordedPath)) {
-        if (await recordedPathOwnedByAnotherLane(recordedPath)) {
+        if (await otherLaneOwnsRecordedPath(recordedPath)) {
           return recoveryRefusal(
             "worktree-provision-refused",
             recordedPath,
             "path-other-lane",
-            `the recorded lane worktree ${recordedPath} recorded for ${input.ref} belongs to another lane or is not this ref's verified owned placement path; resume never removes or re-provisions another lane's path and does not reconstruct uncommitted work`,
+            `the recorded lane worktree ${recordedPath} recorded for ${input.ref} belongs to another lane; resume never removes or re-provisions another lane's path and does not reconstruct uncommitted work`,
           );
         }
         const laneGit = createGitBranchSeam({
@@ -10849,7 +10849,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               : -1,
         );
         let deliveryBranch: string | undefined;
-        let localBranchHeads: readonly { readonly name: string; readonly head: string }[] = [];
         const unavailableRefusal = (): DispatchWorktreeProvisioning =>
           recoveryRefusal(
             "lane-worktree-missing",
@@ -10876,7 +10875,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             deliveryBranch = newest.branch;
           }
         } else {
-          localBranchHeads = await gitBranches.listBranches({ workItemRef: input.ref });
+          const localBranchHeads = await gitBranches.listBranches({
+            workItemRef: input.ref,
+          });
           if (localBranchHeads.length === 0) return unavailableRefusal();
           if (localBranchHeads.length > 1) return ambiguousRefusal();
           deliveryBranch = localBranchHeads[0]?.name;
@@ -10893,13 +10894,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           if (record.branch !== identifiedBranch) continue;
           const head = record.headAfter ?? record.headBefore;
           if (head !== undefined && head.length > 0) headCandidates.add(head);
-        }
-        if (localBranchHeads.length > 0) {
-          const local = localBranchHeads[0];
-          if (local !== undefined) headCandidates.add(local.head);
-        } else {
-          const localBranch = await gitBranches.readBranch({ branch: identifiedBranch });
-          if (localBranch !== undefined) headCandidates.add(localBranch.head);
         }
         if (headCandidates.size === 0) return unavailableRefusal();
         if (headCandidates.size > 1) return ambiguousRefusal();
