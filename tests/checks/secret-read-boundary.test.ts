@@ -402,15 +402,11 @@ describe("GH-660 TC-19 overlay reader and writer keep the secret-read boundary c
     expect(
       SECRET_READ_ALLOWLIST.some(
         (entry) =>
-          entry.path.includes("config-source") ||
-          entry.path.includes("lane-worktree-config"),
+          entry.path.includes("config-source") || entry.path.includes("lane-worktree-config"),
       ),
     ).toBe(false);
 
-    const source = readFileSync(
-      join(ROOT, "packages/adapters/src/file/config-source.ts"),
-      "utf8",
-    );
+    const source = readFileSync(join(ROOT, "packages/adapters/src/file/config-source.ts"), "utf8");
     expect(source.length).toBeGreaterThan(0);
     const root = mkdtempSync(join(tmpdir(), "gh660-config-source-secret-"));
     try {

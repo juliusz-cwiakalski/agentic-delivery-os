@@ -18016,10 +18016,7 @@ describe("GH-669 the seven goal docs, GH-595 pin wording and five-package minor 
       const expectedLastUpdated = row.lastUpdated ?? "2026-12-24";
       const staleDate = (page: string): string | undefined =>
         page === row.page
-          ? original.replace(
-              `last_updated: ${expectedLastUpdated}`,
-              "last_updated: 2026-12-23",
-            )
+          ? original.replace(`last_updated: ${expectedLastUpdated}`, "last_updated: 2026-12-23")
           : pageText(page);
       if (
         !gh669FrontMatterViolations(staleDate)
@@ -18415,10 +18412,8 @@ const GH660_PAGES = [
   "doc/spec/features/feature-dispatch-engine.md",
 ] as const;
 
-const GH660_CHANGESET =
-  ".changeset/gh-660-provision-gate-battery-cap-into-lane-worktrees-minor.md";
-const GH660_CARRIER =
-  "tests/acceptance/gh-660-lane-worktree-gate-battery-cap.acceptance.test.ts";
+const GH660_CHANGESET = ".changeset/gh-660-provision-gate-battery-cap-into-lane-worktrees-minor.md";
+const GH660_CARRIER = "tests/acceptance/gh-660-lane-worktree-gate-battery-cap.acceptance.test.ts";
 
 const GH660_PACKAGES = [
   "@delivery-os/core",

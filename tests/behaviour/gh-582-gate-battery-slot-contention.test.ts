@@ -450,10 +450,7 @@ describe("GH-660 TC-13 two worktree overlays resolve cap one and contend on the 
           ],
           { cwd: ROOT, stdout: "pipe", stderr: "pipe" },
         );
-      const children = [
-        spawnWorker(worktreeA, "GH-660-A"),
-        spawnWorker(worktreeB, "GH-660-B"),
-      ];
+      const children = [spawnWorker(worktreeA, "GH-660-A"), spawnWorker(worktreeB, "GH-660-B")];
       const outcomes = await Promise.all(
         children.map(async (child) => ({
           exitCode: await child.exited,
@@ -463,7 +460,9 @@ describe("GH-660 TC-13 two worktree overlays resolve cap one and contend on the 
       );
       const reports = outcomes.map((outcome) => {
         if (outcome.exitCode !== 0) {
-          throw new Error(`overlay contention worker exited ${String(outcome.exitCode)}: ${outcome.stderr}`);
+          throw new Error(
+            `overlay contention worker exited ${String(outcome.exitCode)}: ${outcome.stderr}`,
+          );
         }
         return lastJsonLine(outcome.stdout, outcome.stderr);
       });

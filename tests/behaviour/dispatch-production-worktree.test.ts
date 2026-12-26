@@ -87,7 +87,10 @@ import {
   runtimePlatform,
 } from "../../packages/adapters/src/file/config-source";
 import { createGitBranchSeam, createGitMergeSeam } from "../../packages/adapters/src/git/index";
-import { type DispatchWorktreeProvisioning, runDispatch } from "../../packages/core/src/app/dispatch";
+import {
+  type DispatchWorktreeProvisioning,
+  runDispatch,
+} from "../../packages/core/src/app/dispatch";
 import { createMergeCommandRuntime } from "../../packages/cli/src/edge";
 import { type CliStreams, runCli } from "../../packages/cli/src/index";
 import { createLaneLogSweep, createProductionComposer } from "../../packages/cli/src/production";
@@ -2593,9 +2596,7 @@ const gh660ResolveCapInDirectory = (
     enableUserConfig: false,
     enableProjectLocalConfig: true,
     configurationDirectoryName,
-    ...(priorConfigurationDirectoryName === undefined
-      ? {}
-      : { priorConfigurationDirectoryName }),
+    ...(priorConfigurationDirectoryName === undefined ? {} : { priorConfigurationDirectoryName }),
     fs: nodeFileSystemFacts(),
   });
   expect(acquired.ok).toBe(true);
@@ -2637,9 +2638,7 @@ const gh660ErrorSummaryOf = (result: {
   return typeof error?.summary === "string" ? error.summary : "";
 };
 
-const gh660ErrorCodeOf = (result: {
-  readonly envelope: Gh660JsonRecord | undefined;
-}): unknown => {
+const gh660ErrorCodeOf = (result: { readonly envelope: Gh660JsonRecord | undefined }): unknown => {
   const error =
     gh660IsRecord(result.envelope) && gh660IsRecord(result.envelope.error)
       ? result.envelope.error
@@ -3327,9 +3326,7 @@ describe("GH-660 TC-16/17 missing default, CI, prior identity, in-checkout and s
       const secondTarget = harness.targetOf("GH-719");
       expect(existsSync(secondTarget)).toBe(true);
       if (!existsSync(secondTarget)) return;
-      expect(
-        gh660CapValueOf(gh660ParsedYamlRecord(readFileSync(secondTarget, "utf8"))),
-      ).toBe(3);
+      expect(gh660CapValueOf(gh660ParsedYamlRecord(readFileSync(secondTarget, "utf8")))).toBe(3);
       expect(readFileSync(priorLocal, "utf8")).toBe(priorBytes);
     } finally {
       harness.dispose();

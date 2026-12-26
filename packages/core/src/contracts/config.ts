@@ -243,8 +243,7 @@ export type MessageTemplatesConfigValue = {
 export const LANE_WORKTREE_CONFIG_OVERLAY_ALLOWLIST = [
   "verify.max-concurrent-gate-batteries",
 ] as const;
-export type LaneWorktreeConfigOverlayKey =
-  (typeof LANE_WORKTREE_CONFIG_OVERLAY_ALLOWLIST)[number];
+export type LaneWorktreeConfigOverlayKey = (typeof LANE_WORKTREE_CONFIG_OVERLAY_ALLOWLIST)[number];
 
 /** The overlay admission state: written, identical, or no eligible override. */
 export type LaneWorktreeConfigOverlayState = "present" | "unchanged" | "absent";

@@ -4561,9 +4561,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * 0600, enforced by chmod and renamed into place; failures propagate to the
      * adapter so it cleans the temporary sibling and refuses write-failed.
      */
-    const isConfigTree = (
-      value: ConfigValue,
-    ): value is { readonly [key: string]: ConfigValue } =>
+    const isConfigTree = (value: ConfigValue): value is { readonly [key: string]: ConfigValue } =>
       typeof value === "object" && value !== null && !Array.isArray(value);
 
     const pruneConfigRecordToCatalog = (
@@ -4586,9 +4584,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
 
     const pruneConfigValueToCatalog = (value: ConfigValue, field: CatalogField): ConfigValue => {
       if (field.type === "object") {
-        return isConfigTree(value)
-          ? pruneConfigRecordToCatalog(value, field.fields, false)
-          : value;
+        return isConfigTree(value) ? pruneConfigRecordToCatalog(value, field.fields, false) : value;
       }
       if (field.type === "record") {
         if (!isConfigTree(value)) return value;
@@ -4659,7 +4655,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       worktreePath: string,
     ):
       | { readonly ok: true; readonly overlay: LaneWorktreeConfigOverlayFact }
-      | { readonly ok: false; readonly code: "worktree-provision-refused"; readonly detail: string } => {
+      | {
+          readonly ok: false;
+          readonly code: "worktree-provision-refused";
+          readonly detail: string;
+        } => {
       const gitRoot = gitRootForConfig();
       const override = readLaneWorktreeConfigOverride({
         platform: runtimePlatform(),

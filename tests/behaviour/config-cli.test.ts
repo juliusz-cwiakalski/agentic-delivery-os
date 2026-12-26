@@ -7,7 +7,10 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createLegacyCompat } from "@delivery-os/adapters/legacy";
-import { nodeFileSystemFacts, runtimePlatform } from "../../packages/adapters/src/file/config-source";
+import {
+  nodeFileSystemFacts,
+  runtimePlatform,
+} from "../../packages/adapters/src/file/config-source";
 import type { ConfigCatalog } from "@delivery-os/core";
 import type { BrandingInputError, ResolverInput } from "@delivery-os/core/branding";
 import type { BrandIdentity, Result } from "@delivery-os/core/contracts";
