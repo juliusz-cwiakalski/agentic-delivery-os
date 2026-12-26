@@ -6,6 +6,7 @@
 
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
+import { rmSync } from "node:fs";
 import {
   createBunSqliteStoreOpener,
   createOpencodeContextTraceExtractor,
@@ -16,6 +17,7 @@ import {
   type BuiltStore,
   buildCorruptStore,
   buildOpencodeStore,
+  PRIVACY_CANARY,
   ROOT_SESSION,
 } from "../fixtures/harness/opencode-store/build";
 import { extractOpencode, ROOT_BINDING } from "../fixtures/harness/telemetry-attempts";
@@ -673,5 +675,295 @@ describe("GH-556 TC-03 opencode context-trace grammar vectors", () => {
     database.exec("DROP TABLE session_v2; DROP TABLE session_message;");
     database.close();
     expect(extractContext(unsupported, [ROOT_SESSION]).absence?.reason).toBe("unreadable-store");
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-566 TC-02 — read-only compaction usage observer over the real store.   */
+/* ------------------------------------------------------------------------- */
+
+type CompactionObserverRecord = Record<string, unknown>;
+
+const isObserverRecord = (value: unknown): value is CompactionObserverRecord =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const loadCreateCompactionUsageObserver = async (): Promise<
+  (options: CompactionObserverRecord) => unknown
+> => {
+  const loaded: unknown = await import("../../packages/adapters/src/harness/index.ts");
+  const factory = isObserverRecord(loaded) ? loaded.createCompactionUsageObserver : undefined;
+  if (typeof factory !== "function") {
+    throw new Error("createCompactionUsageObserver is not exported from the harness subpath");
+  }
+  return (options: CompactionObserverRecord): unknown =>
+    Reflect.apply(factory, undefined, [options]);
+};
+
+const OBSERVER_INPUT: CompactionObserverRecord = {
+  changeRef: "GH-566",
+  boundary: "phase-boundary",
+  scope: { role: "coder" },
+  softLimitTokens: 200000,
+};
+
+const observeUsageResult = async (
+  observer: unknown,
+  input: CompactionObserverRecord = OBSERVER_INPUT,
+): Promise<unknown> => {
+  let value: unknown;
+  if (typeof observer === "function") {
+    value = Reflect.apply(observer, undefined, [input]);
+  } else if (isObserverRecord(observer) && typeof observer.observe === "function") {
+    value = Reflect.apply(observer.observe, observer, [input]);
+  } else {
+    throw new Error("the compaction usage observer is not callable");
+  }
+  return await Promise.resolve(value);
+};
+
+const updateCurrentRootMessageData = (storePath: string, data: unknown): void => {
+  const database = new Database(storePath);
+  try {
+    database
+      .prepare("UPDATE session_message SET data = ? WHERE id = ?")
+      .run(typeof data === "string" ? data : JSON.stringify(data), "msg_root_2");
+  } finally {
+    database.close();
+  }
+};
+
+describe("GH-566 TC-02 read-only opencode compaction usage observer", () => {
+  test("reads the latest assistant message of trimmed OPENCODE_SESSION_ID from current and legacy stores and closes the handle", async () => {
+    const factory = await loadCreateCompactionUsageObserver();
+    const current = buildOpencodeStore();
+    try {
+      const database = new Database(current.path);
+      try {
+        database.prepare("UPDATE session_message SET data = ? WHERE id = ?").run(
+          JSON.stringify({
+            tokens: { input: 999999, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+          }),
+          "msg_child_1",
+        );
+      } finally {
+        database.close();
+      }
+      const statements: string[] = [];
+      let closed = false;
+      const baseOpener = createBunSqliteStoreOpener();
+      const opener = (path: string) => {
+        const opened = baseOpener(path);
+        if (!opened.ok) return opened;
+        return {
+          ok: true as const,
+          handle: {
+            query: opened.handle.query,
+            execute: opened.handle.execute,
+            close: () => {
+              closed = true;
+              opened.handle.close();
+            },
+          },
+        };
+      };
+      const observer = factory({
+        environment: { OPENCODE_SESSION_ID: "  ses_root  " },
+        harnessKind: "opencode",
+        storePath: current.path,
+        opener,
+        onStatement: (sql: string) => statements.push(sql),
+      });
+      const result = await observeUsageResult(observer);
+      expect(result).toEqual({ observed: true, currentTokens: 10 });
+      expect(closed).toBe(true);
+      expect(JSON.stringify(result)).not.toContain(PRIVACY_CANARY);
+      expect(statements[0]).toContain("PRAGMA query_only");
+      for (const sql of statements) {
+        expect(sql).not.toMatch(/\b(?:INSERT|UPDATE|DELETE|DROP|ALTER)\b/iu);
+        expect(sql).not.toContain("data.content");
+        expect(sql).not.toContain("json_extract");
+        if (sql.includes("session_message") || sql.includes("FROM message")) {
+          expect(sql).toContain("session_id = ?");
+          expect(sql).toContain("LIMIT");
+        }
+      }
+    } finally {
+      rmSync(current.directory, { recursive: true, force: true });
+    }
+
+    const legacy = buildOpencodeStore({ generation: "legacy" });
+    try {
+      const statements: string[] = [];
+      const observer = factory({
+        environment: { OPENCODE_SESSION_ID: ROOT_SESSION },
+        harnessKind: "opencode",
+        storePath: legacy.path,
+        opener: createBunSqliteStoreOpener(),
+        onStatement: (sql: string) => statements.push(sql),
+      });
+      const result = await observeUsageResult(observer);
+      expect(result).toEqual({ observed: true, currentTokens: 10 });
+      expect(
+        statements.some(
+          (sql) =>
+            sql.includes("FROM message") &&
+            sql.includes("ORDER BY time_created DESC, id DESC") &&
+            sql.includes("LIMIT 1"),
+        ),
+      ).toBe(true);
+    } finally {
+      rmSync(legacy.directory, { recursive: true, force: true });
+    }
+  });
+
+  test("maps absent, blank, missing and malformed cases to unavailable without fabricating", async () => {
+    const factory = await loadCreateCompactionUsageObserver();
+    const store = buildOpencodeStore();
+    try {
+      const build = (
+        environment: Readonly<Record<string, string | undefined>>,
+        storePath = store.path,
+      ): unknown =>
+        factory({
+          environment,
+          harnessKind: "opencode",
+          storePath,
+          opener: createBunSqliteStoreOpener(),
+        });
+      const unavailable = { observed: false, reason: "unavailable" };
+      expect(await observeUsageResult(build({}))).toEqual(unavailable);
+      expect(await observeUsageResult(build({ OPENCODE_SESSION_ID: "   " }))).toEqual(unavailable);
+      expect(
+        await observeUsageResult(
+          build({ OPENCODE_SESSION_ID: ROOT_SESSION }, `${store.directory}/missing-opencode.db`),
+        ),
+      ).toEqual(unavailable);
+      expect(await observeUsageResult(build({ OPENCODE_SESSION_ID: "ses_missing" }))).toEqual(
+        unavailable,
+      );
+
+      const userOnly = buildOpencodeStore({ variant: "user-only" });
+      try {
+        expect(
+          await observeUsageResult(
+            factory({
+              environment: { OPENCODE_SESSION_ID: ROOT_SESSION },
+              harnessKind: "opencode",
+              storePath: userOnly.path,
+              opener: createBunSqliteStoreOpener(),
+            }),
+          ),
+        ).toEqual(unavailable);
+      } finally {
+        rmSync(userOnly.directory, { recursive: true, force: true });
+      }
+
+      const unrecognised = buildOpencodeStore();
+      try {
+        const database = new Database(unrecognised.path);
+        try {
+          database.exec("DROP TABLE session_v2; DROP TABLE session_message;");
+        } finally {
+          database.close();
+        }
+        expect(
+          await observeUsageResult(
+            factory({
+              environment: { OPENCODE_SESSION_ID: ROOT_SESSION },
+              harnessKind: "opencode",
+              storePath: unrecognised.path,
+              opener: createBunSqliteStoreOpener(),
+            }),
+          ),
+        ).toEqual(unavailable);
+      } finally {
+        rmSync(unrecognised.directory, { recursive: true, force: true });
+      }
+
+      const baseData = {
+        agent: "a",
+        model: { providerID: "p", id: "m" },
+        cost: 0,
+        tokens: { input: 1, output: 2, reasoning: 3, cache: { read: 4, write: 5 } },
+        time: { created: 1, completed: 2 },
+        content: [{ type: "text", text: PRIVACY_CANARY }],
+      };
+      const malformedTokens: readonly unknown[] = [
+        { input: 1, output: 2, reasoning: 3, cache: { read: 4 } },
+        { input: 1, output: 2, cache: { read: 4, write: 5 } },
+        { input: -1, output: 2, reasoning: 3, cache: { read: 4, write: 5 } },
+        { input: 1.5, output: 2, reasoning: 3, cache: { read: 4, write: 5 } },
+        { input: "1", output: 2, reasoning: 3, cache: { read: 4, write: 5 } },
+        null,
+      ];
+      for (const tokens of malformedTokens) {
+        updateCurrentRootMessageData(store.path, { ...baseData, tokens });
+        expect(await observeUsageResult(build({ OPENCODE_SESSION_ID: ROOT_SESSION }))).toEqual(
+          unavailable,
+        );
+      }
+      updateCurrentRootMessageData(store.path, "{not-json");
+      expect(await observeUsageResult(build({ OPENCODE_SESSION_ID: ROOT_SESSION }))).toEqual(
+        unavailable,
+      );
+    } finally {
+      rmSync(store.directory, { recursive: true, force: true });
+    }
+  });
+
+  test("maps a non-opencode harness to unsupported and thrown opener or query errors to failed", async () => {
+    const factory = await loadCreateCompactionUsageObserver();
+    const store = buildOpencodeStore();
+    try {
+      const unsupported = factory({
+        environment: { OPENCODE_SESSION_ID: ROOT_SESSION },
+        harnessKind: "claude-code",
+        storePath: store.path,
+        opener: createBunSqliteStoreOpener(),
+      });
+      expect(await observeUsageResult(unsupported)).toEqual({
+        observed: false,
+        reason: "unsupported",
+      });
+
+      const openerThrows = factory({
+        environment: { OPENCODE_SESSION_ID: ROOT_SESSION },
+        harnessKind: "opencode",
+        storePath: store.path,
+        opener: () => {
+          throw new Error("opener failed");
+        },
+      });
+      expect(await observeUsageResult(openerThrows)).toEqual({
+        observed: false,
+        reason: "failed",
+      });
+
+      let closed = false;
+      const queryThrows = factory({
+        environment: { OPENCODE_SESSION_ID: ROOT_SESSION },
+        harnessKind: "opencode",
+        storePath: store.path,
+        opener: () => ({
+          ok: true as const,
+          handle: {
+            query: () => {
+              throw new Error("query failed");
+            },
+            execute: () => undefined,
+            close: () => {
+              closed = true;
+            },
+          },
+        }),
+      });
+      expect(await observeUsageResult(queryThrows)).toEqual({
+        observed: false,
+        reason: "failed",
+      });
+      expect(closed).toBe(true);
+    } finally {
+      rmSync(store.directory, { recursive: true, force: true });
+    }
   });
 });
