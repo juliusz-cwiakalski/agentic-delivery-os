@@ -11,7 +11,7 @@ owners: ["engineering"]
 summary: "End-to-end change delivery workflow (planning to PR) with PM-led gates, artifacts, proof obligations and verification evidence."
 links:
   related_changes: ["GH-177", "GH-185", "GH-226", "GH-242", "GH-268", "GH-313", "GH-300", "GH-366", "GH-404", "GH-412", "GH-413", "GH-416", "GH-418", "GH-435", "GH-436", "GH-437", "GH-438", "GH-489", "GH-458", "GH-526", "GH-528", "GH-543", "GH-544", "GH-584", "GH-581", "GH-597", "GH-614", "GH-616", "GH-582", "GH-627", "GH-596", "GH-639", "GH-661", "GH-665", "GH-566"]
-  related_decisions: ["TDR-0100"]
+  related_decisions: ["TDR-0101"]
 ---
 
 # Change Lifecycle
@@ -33,7 +33,7 @@ This guide defines the canonical change workflow for this repository. The PM age
 
 ## Lifecycle Compaction Policy
 
-The repository declares its lifecycle soft context-compaction policy in committed `.jaiship/config.yaml` (GH-566, [TDR-0100](../decisions/TDR-0100-lifecycle-compaction-policy-declaration.md)): `enabled: true`, the `phase`, `workflow` and `review` boundaries all `true`, base `soft-limit-tokens: 200000`, roles `coder`, `contract-author`, `doc-syncer`, `acceptance-author`, `pre-code-reader` and `reviewer` at `220000`, and `roles.pm` at `200000` as explicit parity. Shipped product defaults in `packages/core/src/config/defaults.ts` stay unchanged at `120000` with empty override maps.
+The repository declares its lifecycle soft context-compaction policy in committed `.jaiship/config.yaml` (GH-566, [TDR-0101](../decisions/TDR-0101-lifecycle-compaction-policy-declaration.md)): `enabled: true`, the `phase`, `workflow` and `review` boundaries all `true`, base `soft-limit-tokens: 200000`, roles `coder`, `contract-author`, `doc-syncer`, `acceptance-author`, `pre-code-reader` and `reviewer` at `220000`, and `roles.pm` at `200000` as explicit parity. Shipped product defaults in `packages/core/src/config/defaults.ts` stay unchanged at `120000` with empty override maps.
 
 Scope mapping: the role-less `workflow-boundary` (`workflow next`) resolves the base `200000` and `compaction.roles.pm` can never match it; `review-boundary` (`review verdict`) passes the reader role `pre-code-reader` or `reviewer`, so `readiness-reviewer` maps to `pre-code-reader` and resolves `220000` with no `readiness-reviewer` key declared; the reachable final-step `step done` roles `coder`, `doc-syncer` and `acceptance-author` resolve `220000` while `roles.contract-author` is declared config parity only. The production compaction seam (`createProductionCompactionSeam`) attaches a read-only opencode usage observer that scans at most 32 newest candidate message rows of the invoking session and selects the newest completed assistant usage row with a complete five-class token set without fabricating a count, and attaches no compaction port, so an above-limit boundary returns `data.compaction` and emits trigger-only host-local telemetry. Doctor names a missing compaction policy as the additive non-failing reason `compaction-policy-absent` derived from non-defaults configuration origins, and the `compaction-telemetry` host-local file is the ninth retro evidence source with trigger-only per-boundary counts and classified absence.
 

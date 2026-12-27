@@ -135,4 +135,4 @@ the annotation.
 
 The declared repository policy numbers, read-only production observer and retro
 source are recorded in
-[TDR-0100](../../../../../decisions/TDR-0100-lifecycle-compaction-policy-declaration.md).
+[TDR-0101](../../../../../decisions/TDR-0101-lifecycle-compaction-policy-declaration.md).

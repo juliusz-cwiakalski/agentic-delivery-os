@@ -21274,7 +21274,7 @@ describe("GH-587 TC-05/TC-06 the reconciled specs pin sanitized gate.run persist
 });
 
 /* ------------------------------------------------------------------------- */
-/* GH-566 TC-08/TC-09 — declared lifecycle compaction policy (TDR-0100)       */
+/* GH-566 TC-08/TC-09 — declared lifecycle compaction policy (TDR-0101)       */
 /* ------------------------------------------------------------------------- */
 
 type Gh566Row = {
@@ -21306,7 +21306,7 @@ const GH566_FRONT_MATTER_PAGES = [
   "doc/guides/change-lifecycle.md",
 ] as const;
 
-const GH566_TDR = "doc/decisions/TDR-0100-lifecycle-compaction-policy-declaration.md";
+const GH566_TDR = "doc/decisions/TDR-0101-lifecycle-compaction-policy-declaration.md";
 const GH566_INDEX = "doc/decisions/00-index.md";
 const GH566_REGISTER = "doc/decisions/00-register.md";
 const GH566_CHANGESET = ".changeset/gh-566-declare-lifecycle-compaction-policy-minor.md";
@@ -21322,7 +21322,7 @@ const GH566_ROWS: readonly Gh566Row[] = [
   {
     page: "doc/spec/features/feature-config-layer.md",
     required: [
-      "Declared repository policy (GH-566, TDR-0100).",
+      "Declared repository policy (GH-566, TDR-0101).",
       "base `compaction.soft-limit-tokens: 200000`",
       "`coder`, `contract-author`, `doc-syncer`, `acceptance-author`, `pre-code-reader` and `reviewer` at `220000`",
       "`roles.pm` at `200000` as explicit parity",
@@ -21494,7 +21494,7 @@ const GH566_FRONT_MATTER_PRIORS: Readonly<Record<string, readonly string[]>> = {
   "doc/spec/features/feature-telemetry-v2.md": ["GH-556", "TDR-0043"],
   "doc/spec/features/feature-retro-pipeline.md": ["GH-556", "TDR-0009"],
   "doc/spec/features/feature-doctor.md": ["GH-571", "TDR-0095"],
-  "doc/guides/change-lifecycle.md": ["GH-639", "TDR-0100"],
+  "doc/guides/change-lifecycle.md": ["GH-639", "TDR-0101"],
 };
 
 const gh566FrontMatter = (text: string): string | undefined => {
@@ -21560,8 +21560,8 @@ export const gh566FrontMatterViolations = (
     if (!relatedChanges.includes('"GH-566"')) {
       failures.push(`${page}: related_changes does not include GH-566`);
     }
-    if (!relatedDecisions.includes('"TDR-0100"')) {
-      failures.push(`${page}: related_decisions does not include TDR-0100`);
+    if (!relatedDecisions.includes('"TDR-0101"')) {
+      failures.push(`${page}: related_decisions does not include TDR-0101`);
     }
     for (const prior of GH566_FRONT_MATTER_PRIORS[page] ?? []) {
       if (!relatedChanges.includes(`"${prior}"`) && !relatedDecisions.includes(`"${prior}"`)) {
@@ -21581,7 +21581,7 @@ export const gh566TdrViolations = (
   if (tdrText === undefined) return [`missing decision record: ${GH566_TDR}`];
   const normalized = flatDocText(tdrText);
   for (const phrase of [
-    "id: TDR-0100",
+    "id: TDR-0101",
     "decision_type: tdr",
     "status: Proposed",
     'owners: ["Juliusz Ćwiąkalski"]',
@@ -21628,7 +21628,7 @@ export const gh566TdrViolations = (
     "GH-566 pull-request review",
   ]) {
     if (!normalized.includes(flatDocText(phrase))) {
-      failures.push(`TDR-0100: missing required phrase: ${phrase}`);
+      failures.push(`TDR-0101: missing required phrase: ${phrase}`);
     }
   }
   if (indexText === undefined) {
@@ -21636,12 +21636,12 @@ export const gh566TdrViolations = (
   } else {
     const index = flatDocText(indexText);
     if (
-      !index.includes("| [TDR-0100](TDR-0100-lifecycle-compaction-policy-declaration.md) | TDR |")
+      !index.includes("| [TDR-0101](TDR-0101-lifecycle-compaction-policy-declaration.md) | TDR |")
     ) {
-      failures.push("decision index: missing TDR-0100 row");
+      failures.push("decision index: missing TDR-0101 row");
     }
     if (!index.includes("| Proposed | 2026-12-26 | Juliusz Ćwiąkalski |")) {
-      failures.push("decision index: TDR-0100 row lacks Proposed status or owner");
+      failures.push("decision index: TDR-0101 row lacks Proposed status or owner");
     }
     if (!index.includes("TDR-0099-jira-mcp-transport-and-workflow-mapping.md")) {
       failures.push("decision index: prior TDR-0099 row is not preserved");
@@ -21653,10 +21653,10 @@ export const gh566TdrViolations = (
     const register = flatDocText(registerText);
     if (
       !register.includes(
-        "| Lifecycle compaction policy declaration | [TDR-0100](TDR-0100-lifecycle-compaction-policy-declaration.md) |",
+        "| Lifecycle compaction policy declaration | [TDR-0101](TDR-0101-lifecycle-compaction-policy-declaration.md) |",
       )
     ) {
-      failures.push("decision register: missing TDR-0100 binding row");
+      failures.push("decision register: missing TDR-0101 binding row");
     }
     if (!register.includes("| Proposed |")) {
       failures.push("decision register: missing Proposed status");
@@ -21712,8 +21712,8 @@ export const gh566ChangesetViolations = (changesetText: string | undefined): str
   return failures;
 };
 
-describe("GH-566 TC-08 TDR-0100 and decision registers state the declared compaction policy", () => {
-  test("TDR-0100 is Proposed with index and register rows and records the numbers, mappings and defaults", () => {
+describe("GH-566 TC-08 TDR-0101 and decision registers state the declared compaction policy", () => {
+  test("TDR-0101 is Proposed with index and register rows and records the numbers, mappings and defaults", () => {
     const tdr = existsSync(join(ROOT, GH566_TDR)) ? read(GH566_TDR) : undefined;
     const index = read(GH566_INDEX);
     const register = read(GH566_REGISTER);
@@ -21735,20 +21735,20 @@ describe("GH-566 TC-08 TDR-0100 and decision registers state the declared compac
     );
     expect(
       gh566TdrViolations(withoutPhrase(tdr, "status: Proposed"), index, register).join("\n"),
-    ).toContain("TDR-0100: missing required phrase: status: Proposed");
+    ).toContain("TDR-0101: missing required phrase: status: Proposed");
     const withoutIndexRow = index
       .split(/\r?\n/u)
-      .filter((line) => !line.startsWith("| [TDR-0100]"))
+      .filter((line) => !line.startsWith("| [TDR-0101]"))
       .join("\n");
     expect(gh566TdrViolations(tdr, withoutIndexRow, register).join("\n")).toContain(
-      "decision index: missing TDR-0100 row",
+      "decision index: missing TDR-0101 row",
     );
     const withoutRegisterRow = register
       .split(/\r?\n/u)
       .filter((line) => !line.startsWith("| Lifecycle compaction policy declaration |"))
       .join("\n");
     expect(gh566TdrViolations(tdr, index, withoutRegisterRow).join("\n")).toContain(
-      "decision register: missing TDR-0100 binding row",
+      "decision register: missing TDR-0101 binding row",
     );
     const withoutPriorIndexRow = index
       .split(/\r?\n/u)
@@ -21808,7 +21808,7 @@ describe("GH-566 TC-09 the reconciled docs, pins and changeset state the declare
     expect(failures).toEqual([]);
   });
 
-  test("front matter mutations fail by name for date, GH-566, TDR-0100 and prior entries", () => {
+  test("front matter mutations fail by name for date, GH-566, TDR-0101 and prior entries", () => {
     const target = "doc/spec/features/feature-config-layer.md";
     const original = read(target);
     const stale = (page: string): string | undefined =>
@@ -21824,9 +21824,9 @@ describe("GH-566 TC-09 the reconciled docs, pins and changeset state the declare
       `${target}: related_changes does not include GH-566`,
     );
     const withoutTdr = (page: string): string | undefined =>
-      page === target ? original.replace('"TDR-0100"', '"TDR-0999"') : pageText(page);
+      page === target ? original.replace('"TDR-0101"', '"TDR-0999"') : pageText(page);
     expect(gh566FrontMatterViolations(GH566_FRONT_MATTER_PAGES, withoutTdr).join("\n")).toContain(
-      `${target}: related_decisions does not include TDR-0100`,
+      `${target}: related_decisions does not include TDR-0101`,
     );
     const withoutPrior = (page: string): string | undefined =>
       page === target ? original.replace('"GH-532"', '"GH-998"') : pageText(page);

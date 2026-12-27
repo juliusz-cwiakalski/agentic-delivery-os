@@ -1,5 +1,5 @@
 ---
-id: TDR-0100
+id: TDR-0101
 decision_type: tdr
 status: Proposed
 created: 2026-12-26
@@ -37,7 +37,7 @@ governance:
     - "Human owner (GH-566 pull-request review)"
   performers:
     - "@coder (GH-566 PH-01 declared policy and read-only observer; PH-02 doctor annotation and retro source)"
-    - "@doc-syncer (GH-566 PH-03 TDR-0100, reconciled specs, doctor command reference page, change-lifecycle guide, doc-conformance pins and changeset)"
+    - "@doc-syncer (GH-566 PH-03 TDR-0101, reconciled specs, doctor command reference page, change-lifecycle guide, doc-conformance pins and changeset)"
     - "@pm (orchestration, lifecycle state and owner acceptance at the pull request)"
   informed:
     - "Delivery seats (coder, contract-author, doc-syncer, acceptance-author, pre-code-reader, reviewer, pm) reading the repository compaction policy"
@@ -101,7 +101,7 @@ links:
   roadmap_items: ["M6"]
 ---
 
-# TDR-0100: Declare the Lifecycle Compaction Policy for the Delivery Seats — Repository Configuration, a Read-Only Usage Observer With No Port, a Doctor Missing-Policy Annotation, and a Ninth Retro Evidence Source
+# TDR-0101: Declare the Lifecycle Compaction Policy for the Delivery Seats — Repository Configuration, a Read-Only Usage Observer With No Port, a Doctor Missing-Policy Annotation, and a Ninth Retro Evidence Source
 
 > **Traceability.** Change GH-566 (milestone M6: Efficient change delivery), a `feat`. The ticket names the policy numbers as the change's decision record and the contract routes the declaration, scope mapping, observer, doctor annotation and retro source here (DEC-06, AC-07). This is the record's first reading, written on 2026-12-26 from contract revision 7. It is `Proposed`; `decision_date` stays null and the status flip is reserved to owner acceptance at the GH-566 pull-request review, not to delivery commits. No existing record is superseded or edited. The record decides; the delivery carries the policy, observer, annotation and retro source as its declared work.
 
@@ -173,7 +173,7 @@ The ticket asks for boundary compaction to take effect for this repository's del
 
 ### C-7: Documents, pins, inventories and release artifacts stay reconciled and additive
 
-- **Statement:** The seven current-truth specs, the doctor command reference page and the change-lifecycle guide state the declared policy, observer, doctor annotation and retro source with `last_updated: 2026-12-26` and GH-566/TDR-0100 front matter preserving prior entries; doc-conformance pins are updated from superseded no-observer/eight-source wording and add GH-566 pins; `tests/checks/owner-hold-doc.test.ts` pins the compaction annotation, precedence and clamp while preserving its owner-hold and doctor-page pins; new exports join the v1 contract, source and content inventories; and `.changeset/gh-566-declare-lifecycle-compaction-policy-minor.md` declares `core`, `adapters`, `cli`, `mcp` and `opencode` at minor with `testkit` absent and a rollback body.
+- **Statement:** The seven current-truth specs, the doctor command reference page and the change-lifecycle guide state the declared policy, observer, doctor annotation and retro source with `last_updated: 2026-12-26` and GH-566/TDR-0101 front matter preserving prior entries; doc-conformance pins are updated from superseded no-observer/eight-source wording and add GH-566 pins; `tests/checks/owner-hold-doc.test.ts` pins the compaction annotation, precedence and clamp while preserving its owner-hold and doctor-page pins; new exports join the v1 contract, source and content inventories; and `.changeset/gh-566-declare-lifecycle-compaction-policy-minor.md` declares `core`, `adapters`, `cli`, `mcp` and `opencode` at minor with `testkit` absent and a rollback body.
 - **Source:** GH-566 DEC-06, DEC-07, AC-07, AC-08; VFACT-10, VFACT-11, VFACT-12.
 - **Verification:** Tests — `tests/checks/doc-conformance.test.ts` TC-08/TC-09, `tests/checks/owner-hold-doc.test.ts` TC-15, `tests/structure/content-inventory.test.ts` TC-13, `tests/structure/port-contract-inventory.test.ts` TC-12, `tests/structure/changeset-additivity.test.ts` TC-14 and the `ts-aggregate` gate.
 - **Negotiable:** no.
@@ -327,13 +327,13 @@ The source joins the effective default source list only when `readCompactionTele
 
 ### D-6: Documentation, pins, inventories and release (contract DEC-06, DEC-07)
 
-TDR-0100 is `Proposed` with owner Juliusz Ćwiąkalski, has one row in `doc/decisions/00-index.md` and one binding row in `doc/decisions/00-register.md`, and is referenced by the reconciled specs. The seven specs (`feature-config-layer.md`, `feature-harness-adapters.md`, `feature-workflow-family.md`, `feature-finding-lifecycle.md`, `feature-telemetry-v2.md`, `feature-retro-pipeline.md`, `feature-doctor.md`), the doctor command reference page and `doc/guides/change-lifecycle.md` state the declared policy, observer, doctor annotation and retro source with `last_updated: 2026-12-26` and GH-566/TDR-0100 front matter preserving prior entries. Doc-conformance pins are updated from the superseded no-observer/eight-source wording and pin GH-566; `tests/checks/owner-hold-doc.test.ts` pins the compaction annotation, precedence and clamp while preserving its owner-hold and doctor-page pins; new contract, adapter and production exports are registered in the v1 contract, source and content inventories; and `.changeset/gh-566-declare-lifecycle-compaction-policy-minor.md` declares `@delivery-os/core`, `@delivery-os/adapters`, `@delivery-os/cli`, `@delivery-os/mcp` and `@delivery-os/opencode` at minor with `@delivery-os/testkit` absent and a rollback body naming the declared policy, observer, doctor annotation, retro source and normal revert rollback.
+TDR-0101 is `Proposed` with owner Juliusz Ćwiąkalski, has one row in `doc/decisions/00-index.md` and one binding row in `doc/decisions/00-register.md`, and is referenced by the reconciled specs. The seven specs (`feature-config-layer.md`, `feature-harness-adapters.md`, `feature-workflow-family.md`, `feature-finding-lifecycle.md`, `feature-telemetry-v2.md`, `feature-retro-pipeline.md`, `feature-doctor.md`), the doctor command reference page and `doc/guides/change-lifecycle.md` state the declared policy, observer, doctor annotation and retro source with `last_updated: 2026-12-26` and GH-566/TDR-0101 front matter preserving prior entries. Doc-conformance pins are updated from the superseded no-observer/eight-source wording and pin GH-566; `tests/checks/owner-hold-doc.test.ts` pins the compaction annotation, precedence and clamp while preserving its owner-hold and doctor-page pins; new contract, adapter and production exports are registered in the v1 contract, source and content inventories; and `.changeset/gh-566-declare-lifecycle-compaction-policy-minor.md` declares `@delivery-os/core`, `@delivery-os/adapters`, `@delivery-os/cli`, `@delivery-os/mcp` and `@delivery-os/opencode` at minor with `@delivery-os/testkit` absent and a rollback body naming the declared policy, observer, doctor annotation, retro source and normal revert rollback.
 
 ### Explicit Non-Decisions (Binding on the Delivery)
 
 - No harness compaction operation, no `CompactionPort` in production, and no change to the harness hard limit or session resume after compaction (GH-558).
 - No change to shipped defaults in `packages/core/src/config/defaults.ts`, no new configuration key or catalog entry, no schema migration, no error-table row and no state or capsule record kind for compaction telemetry.
-- No security or data acceptance phase for this change: extend only existing base-green suites and add only the observer module, TDR-0100 and the changeset as new files.
+- No security or data acceptance phase for this change: extend only existing base-green suites and add only the observer module, TDR-0101 and the changeset as new files.
 - No `readiness-reviewer` role key, and no role key for any scope the boundary commands cannot supply.
 
 ### Constraint Compliance Attestation
@@ -374,12 +374,12 @@ TDR-0100 is `Proposed` with owner Juliusz Ćwiąkalski, has one row in `doc/deci
 
 - **PH-01 (declared policy and observer):** add the `compaction` branch to committed `.jaiship/config.yaml`; add `packages/adapters/src/harness/compaction-usage-observer.ts`, export it through the harness index, register it in the source and content inventories; export `createProductionCompactionSeam` in `packages/cli/src/production.ts` and wire the observer with no port; extend `config-resolver`, `harness-telemetry-opencode` and `compaction-boundary.acceptance` suites.
 - **PH-02 (doctor annotation and retro source):** modify doctor contracts/domain/commands/edge/production for `compaction-policy-absent`, the fact, precedence/cap and detail clamp; modify retro contracts/domain/edge/production for the ninth source, schemas, absence and reader; register exports and extend `doctor-provider`, `doctor-state`, `doctor-contract`, `retro-telemetry-evidence` and `retro-contract` suites.
-- **PH-03 (documentation and release):** author TDR-0100 with index and register rows; reconcile the seven specs, doctor command reference page and change-lifecycle guide; update doc-conformance pins and `owner-hold-doc` pins; add the five-package minor changeset; run the full verification battery including `ts-aggregate`.
+- **PH-03 (documentation and release):** author TDR-0101 with index and register rows; reconcile the seven specs, doctor command reference page and change-lifecycle guide; update doc-conformance pins and `owner-hold-doc` pins; add the five-package minor changeset; run the full verification battery including `ts-aggregate`.
 
 ## Communication Plan
 
-- TDR-0100's index and register rows link this record as `Proposed`; the status flips only at owner acceptance on the GH-566 pull request.
-- The reconciled specs, doctor page and change-lifecycle guide carry GH-566 and TDR-0100 in front matter so future readers can trace the declared policy, observer, annotation and retro source.
+- TDR-0101's index and register rows link this record as `Proposed`; the status flips only at owner acceptance on the GH-566 pull request.
+- The reconciled specs, doctor page and change-lifecycle guide carry GH-566 and TDR-0101 in front matter so future readers can trace the declared policy, observer, annotation and retro source.
 - Closeout and the ticket's post-merge observation record the five-lane trend metrics separately from this record's deterministic deliverables.
 
 ## Verification Criteria
@@ -389,7 +389,7 @@ TDR-0100 is `Proposed` with owner Juliusz Ćwiąkalski, has one row in `doc/deci
 - **Metric: production boundary directive and telemetry.** Measurement point: `runFinalStep`, `runWorkflow` and `runReview` over the production seam, a real opencode store and a real telemetry store. Method: `compaction-boundary.acceptance` TC-03. Target: directive and one telemetry record above limit for coder phase, role-less workflow and `pre-code-reader` review with no port; silent below limit/unobserved or write failure. Window: PH-01.
 - **Metric: doctor missing-policy annotation.** Measurement point: doctor provider check output over fixtures and temp checkouts. Method: `doctor-provider` TC-04, `doctor-state` TC-05, `doctor-contract` TC-10. Target: `compaction-policy-absent` after `owner-hold` on a healthy check with `declared: false`, precedence/cap and clamp order, byte-identical declared/absent output, 24 reasons and unchanged bounds. Window: PH-02.
 - **Metric: retro ninth source.** Measurement point: retro evidence collection with the production telemetry reader. Method: `retro-telemetry-evidence` TC-06/TC-07 and `retro-contract` TC-11. Target: `compaction-telemetry` ninth after `context-trace`, present counts in boundary order, classified absence, report keys unchanged and trace ids cited. Window: PH-02.
-- **Metric: TDR-0100 and reconciled docs.** Measurement point: TDR-0100, index/register rows, seven specs, doctor page, guide, pins, inventories and changeset. Method: `doc-conformance` TC-08/TC-09, `owner-hold-doc` TC-15, inventories TC-12/TC-13, `changeset-additivity` TC-14. Target: all green with `last_updated: 2026-12-26` and GH-566/TDR-0100 front matter preserving prior entries. Window: PH-03.
+- **Metric: TDR-0101 and reconciled docs.** Measurement point: TDR-0101, index/register rows, seven specs, doctor page, guide, pins, inventories and changeset. Method: `doc-conformance` TC-08/TC-09, `owner-hold-doc` TC-15, inventories TC-12/TC-13, `changeset-additivity` TC-14. Target: all green with `last_updated: 2026-12-26` and GH-566/TDR-0101 front matter preserving prior entries. Window: PH-03.
 - **Metric: aggregate gate.** Measurement point: `ts-aggregate`. Method: `pnpm check`. Target: exit 0 with shipped defaults unchanged, no `CompactionPort`, no harness compaction operation and no security/data path touched. Window: PH-03.
 
 ## Confidence Rating
