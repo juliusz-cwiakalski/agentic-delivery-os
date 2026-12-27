@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-566"
-revision: 10
-generatedBy: "contract path-sync@0.1.0"
+revision: 11
+generatedBy: "contract set@0.1.0"
 title: "Declare the lifecycle compaction policy for the delivery seats so that boundary compaction takes effect"
 kind: "feature"
 changeType: "feat"
@@ -414,6 +414,9 @@ work:
     - {path: "tests/structure/retro-imports.test.ts", reason: "Existing file pins a pre-existing identifier in a declared GH-566 source path kept backward-compatible while adding the declared repository compaction policy, read-only usage observer, doctor missing-policy annotation and retro compaction-telemetry source; this change does not modify this file."}
     - {path: "tests/structure/state-scope.test.ts", reason: "Existing file pins a pre-existing identifier in a declared GH-566 source path kept backward-compatible while adding the declared repository compaction policy, read-only usage observer, doctor missing-policy annotation and retro compaction-telemetry source; this change does not modify this file."}
     - {path: "tests/behaviour/retro-denied.test.ts", reason: "Existing file pins a pre-existing identifier in a declared GH-566 source path kept backward-compatible while adding the declared repository compaction policy, read-only usage observer, doctor missing-policy annotation and retro compaction-telemetry source; this change does not modify this file."}
+    - {path: "doc/spec/features/feature-branding-seam.md", reason: "Existing file pins pre-existing identifiers in the declared GH-566 source path packages/core/src/contracts/index.ts kept backward-compatible while adding the declared repository compaction policy, read-only usage observer, doctor missing-policy annotation and retro compaction-telemetry source; this change does not modify this file."}
+    - {path: "tests/fixtures/result/code-corpora/false-positives.json", reason: "Existing file pins a pre-existing identifier in the declared GH-566 source path packages/core/src/contracts/index.ts kept backward-compatible while adding the declared repository compaction policy, read-only usage observer, doctor missing-policy annotation and retro compaction-telemetry source; this change does not modify this file."}
+    - {path: "tests/structure/branding-contract.test.ts", reason: "Existing file pins a pre-existing identifier in the declared GH-566 source path packages/core/src/contracts/index.ts kept backward-compatible while adding the declared repository compaction policy, read-only usage observer, doctor missing-policy annotation and retro compaction-telemetry source; this change does not modify this file."}
 flags:
   active: ["contract", "thin-coverage", "first-of-a-kind", "protected-path", "irreversible"]
   removed: []
