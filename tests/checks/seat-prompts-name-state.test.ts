@@ -203,3 +203,54 @@ describe("TC-03 root AGENTS.md carries the state stanza", () => {
     }
   });
 });
+
+/** GH-567 proactive allowed-location and shared host shell-output guidance on root AGENTS.md (TC-07). */
+const GH567_AGENTS_TOKENS = [
+  "~/.local/share/opencode/shell/<shell-dir>/sh_*.out",
+  "<changeFolder>/.local",
+  "workstation",
+  "repositoryShared",
+  "changeLocal",
+  "three local-state scopes",
+  "bundle scopes",
+  "proactive allowed-location naming",
+  "external and refused",
+  "/tmp",
+  "/tmp/opencode",
+  "roles use `<changeFolder>/.local` and the three local-state scopes instead",
+  "Permission denied: external_directory",
+  "no literal directory string",
+  "not session-partitioned",
+  "non-`sh_*.out` files can exist",
+  "read-denied for non-edit seats",
+  "grep reaches the shared tree through the base grep allow",
+  "TDR-0089 GH-567 amendment",
+] as const;
+
+describe("GH-567 TC-07 root AGENTS.md names proactive allowed locations and shared host shell-output guidance", () => {
+  const normalized = normalize(readFileSync(AGENTS_MD, "utf8"));
+
+  test("AGENTS.md names the shared host shell-output pattern, per-change scratch, three scopes and /tmp refusal", () => {
+    for (const token of GH567_AGENTS_TOKENS) {
+      expect({ token, present: normalized.includes(token) }).toEqual({ token, present: true });
+    }
+  });
+
+  test("AGENTS.md preserves the three-scope state stanza, no-outside-search sentence and checkout-local scratch rule", () => {
+    for (const marker of SCOPE_MARKERS) {
+      expect({ marker, present: normalized.includes(marker) }).toEqual({
+        marker,
+        present: true,
+      });
+    }
+    expect(normalized.includes(READABLE_WRITABLE_SCOPES)).toBe(true);
+    expect(normalized.includes(CHECKOUT_LOCAL_SCRATCH)).toBe(true);
+    expect(normalized.includes(NO_OUTSIDE_SEARCH)).toBe(true);
+    for (const forbidden of FORBIDDEN_OUTSIDE_SEARCH) {
+      expect({ forbidden, present: normalized.includes(forbidden) }).toEqual({
+        forbidden,
+        present: false,
+      });
+    }
+  });
+});
