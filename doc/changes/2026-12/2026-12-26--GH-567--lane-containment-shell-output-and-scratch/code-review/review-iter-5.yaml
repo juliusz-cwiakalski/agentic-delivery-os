@@ -1,0 +1,240 @@
+version: 1
+iteration: 5
+mode: local
+work_item_ref: GH-567
+branch: fix/GH-567/lane-containment-shell-output-and-scratch
+status: PASS
+round: 2
+round_note: >-
+  Reviewer-seat round 2 (targeted delta re-review) at contract revision 24 on candidate
+  9bb79d14238b7f8bfb1015f0b9d8e519937c1fce (merge base fe0e6308a6c68d3ae4ea6de469098bb1ca2cf1e2).
+  `jaiship review rounds allowed GH-567 --reader reviewer --round 2` answered allowed=yes
+  (material_findings=3 large=yes ceiling=3 escalation=yes; round 2 is earned by a material finding).
+  Iterations 1-3 are the pre-code-reader rounds and 4 is reviewer round 1; this file is numbered 5 so
+  those records stay intact. Findings are recorded through the review family in commits aab8607b1
+  (RFIND-20), 6bc6a7bb5 (RFIND-21, RFIND-22) and dd303a217 (RFIND-23); the round verdict is commit ffaef1c29
+  (pass, round_earned=yes, seat zai-coding-plan/glm-5.4 role reviewer, closed RFIND-15 and RFIND-16).
+summary: >-
+  RFIND-15 and RFIND-16 are resolved truthfully. The contract (VFACT-03, VFACT-09, API-01, API-04, API-05,
+  AC-02, AC-06, DEC-01, OQ-01, RSK-01, notes, delivery request), the config comment, AGENTS.md, the two
+  guides, the m6 reference, the three feature pages, TDR-0089 (summary and D8) and the 00-index row now
+  state one seat matrix, and it matches the 24 agent definitions: six seats append `read *` allow, four
+  append `edit *` allow, two append `edit *` deny, and the five declaring seats without `read *` allow plus
+  the thirteen list-less seats are denied non-`sh_*.out` reads. The 25 permission rules are identical to
+  round 1 (only the comment moved). All thirteen obligations PASS on the new candidate and the PROOF-11
+  removal mutation is killed again. Four non-material findings: no pm-notes evidence for the re-executed
+  steps (RFIND-20), an unqualified "reads are limited to `sh_*.out`" clause in eight documents (RFIND-21),
+  TC-01 "every seat" titles looping the declaring seats only (RFIND-22), and round-start receipts keyed by
+  round only, which overwrote the DoR seat receipts (RFIND-23, out of scope). No material finding stands;
+  the round passes.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 3
+  info: 6
+spec_compliance: PASS
+spec_compliance_note: >-
+  AC-01..AC-09 each have a fresh candidate PASS at 9bb79d142. AC-02 and AC-06 state the true seat matrix
+  and the pins require it while forbidding the two retired phrases. The contract at revision 24 has 0 leaves
+  with "non-edit seats", "read-denied for non-edit" or "edits are denied for standard"; the delivery request
+  and goal statement name the six, four and two seats. Ticket done-when 4 stays de-scoped under DEC-03/OQ-02
+  pending human owner review at the PR; done-when 5 is the post-merge OQ-03 observation. Ticket body
+  unchanged.
+plan_compliance: PASS
+plan_compliance_note: >-
+  OPEN_PHASES none: PH-01-S02, PH-03-S01 and PH-04-S01 were reopened (events seq 159-161), re-executed and
+  landed again (seq 165-167); delivery complete seq 170. SCOPE_DEVIATION none: 22 non-artifact files against
+  the merge base, all on declared phase paths; phase paths, step paths, verify commands and executors are
+  identical between contract revisions 22 and 24. EVIDENCE_MISSING: no pm-notes entry for the re-executed
+  steps (RFIND-20, useful). `jaiship plan validate` valid (tier full); `jaiship plan diff` still refuses
+  (input.value.rejected), so scope was audited against a read-only git diff.
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+delta_reviewed:
+  commits: >-
+    dfb0f5ed6 (contract set, rev 23), ff18cfc31 (contract revise, rev 24), f1232e74f (delivery reopen),
+    d98e3c117 / 374d74778 / eccecf1ff (RFIND-17/18/19 accepted), 8954889af (delivery complete),
+    42bdc1293 (remediation: 14 non-artifact files plus events.jsonl), 7dc7b50b1 (delivery reopen),
+    9d3086639 / af9dc3ad8 / 48aeac546 (step landings PH-01-S02 / PH-03-S01 / PH-04-S01, events.jsonl only),
+    101e8cecc (review-iter-4 committed), b1fad74c8 (RFIND-16 resolved), 15ac22b20 (RFIND-15 resolved),
+    f92dbebdb (delivery complete), 9bb79d142 (round start 2).
+  contract_delta: >-
+    51 leaves changed, 14 added, 1 removed between revision 22 and 24: criteria AC-01/02/06/09, VFACT-03
+    (scalar target replaced by a thirteen-entry list: the harness test, the roster fixture and the eleven
+    agent definitions) and VFACT-09 (AGENTS.md added as a fourth target), DEC-01, DEC-03, OQ-01, RSK-01,
+    RSK-04, NG-02, API-01, API-04, API-05, goal statement, scope, notes, delivery request, the
+    PROOF-01/02/06/07/08/12 predicates, TC-01/02/06/07/08/10 and the PH-01/03/04 goal and step texts.
+  truthfulness: >-
+    Seat matrix parsed from the 24 `.opencode/agents/*.md` front matters: 11 declare permissions and 13 are
+    list-less; `read *` allow on external-researcher, image-generator, readiness-reviewer,
+    review-feedback-applier, reviewer, toolsmith; `edit *` allow on the four edit-* seats; `edit *` deny
+    on external-researcher and image-generator; no `read *` on ceo-assistant, coder, contract-author, pm,
+    pr-manager; no seat declares `external_directory`. tests/fixtures/agent-permissions/roster.json
+    expectedRules agrees. AGENTS.md: the merge base carries no no-outside-search sentence
+    (`git show fe0e6308a:AGENTS.md`), now recorded as an addition in VFACT-09, API-04, API-05, AC-06 and
+    the TC-07 test name and comment.
+  current_truth_docs: >-
+    AGENTS.md, the two guides, the m6 reference and the three feature pages: the shared segment is
+    identical after backtick and whitespace normalization (AGENTS.md differs only in its lead-in), zero
+    provenance or pending-review clauses, exactly one TDR-0089 GH-567 amendment pointer each, zero stale
+    phrases (the pins list "read-denied for non-edit seats" and "edits are denied for standard seats" as
+    stale claims), "counts vary" present; last_updated 2026-12-27 and GH-567 in related_changes on the five
+    dated docs; TDR-0089 status Proposed. vocabulary-prose: 79 governed files, 0 unlisted retired-noun
+    occurrences. Doc-distribution guard: no drift across 96 in-scope docs. Biome on the four changed test
+    files: exit 0, four warnings at lines outside every GH-567 hunk.
+  tests: >-
+    harness-lane-containment.test.ts 48 tests (46 at round 1): list-less seats denied non-sh reads, the two
+    read-only seats' `read *` allow and `edit *` deny, READ_ALLOW_SEATS.size 6, EDIT_ALLOW_SEATS.size 4,
+    edit denied for every other declaring and list-less seat. doc-conformance, engine-first and
+    seat-prompts pins require the matrix phrases and the added AGENTS.md sentence.
+obligations:
+  candidate: >-
+    PROOF-01..13 PASS at 9bb79d14238b7f8bfb1015f0b9d8e519937c1fce (gate.run events seq 172-184, evidence
+    references in the vault): harness 48, context-get-section 8, bundle-determinism 5, doc-conformance 308,
+    seat-prompts 11, engine-first 26, changeset-additivity 12, consumer check 129, characterization 61.
+  mutation: >-
+    `obligation mutate GH-567 --id PROOF-11 --removal --role reviewer` killed (gate.run seq 185; evidence
+    8a02fe2908357d611347edf597409b751370a556516f8877e60e94b30e010d66). Not repeated on PROOF-10: it is a
+    green-on-base preservation proof (RFIND-14 withdrawn, RFIND-18 accepted).
+  base_leg: >-
+    Not re-run: the base-leg tool defect (RFIND-17, accepted) is unchanged and the merge-base tree and the
+    change's source files did not move since round 1's scratch reproduction (13 of 59 red by assertion,
+    TC-03 green). The remediation changed the config comment, docs and tests only.
+live_probes: >-
+  `read` on `/tmp/opencode/gh567-rv2-probe.txt`, a file this seat had just created through a shell
+  redirect, is refused `Permission denied: external_directory` for the reviewer seat, while the shell
+  redirect that created it succeeded: the `/tmp` and `/tmp/opencode` refusal in the delivered documents is
+  a read, grep and edit tool behaviour, and shell containment stays the declared #468 residual. The probe
+  file was removed. Scratch for this round is `<changeFolder>/.local/rv2`.
+findings:
+  - id: F-1
+    rfind: RFIND-20
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-12/2026-12-26--GH-567--lane-containment-shell-output-and-scratch/chg-GH-567-pm-notes.yaml
+    materiality: useful
+    route: pm
+    message: >-
+      EVIDENCE_MISSING: no pm-notes notes: entry records the remediation of the reopened steps PH-01-S02,
+      PH-03-S01 and PH-04-S01 (implementation commit 42bdc1293, step landings
+      9d3086639/af9dc3ad8/48aeac546, contract revisions 23 and 24, post-remediation verify results); the
+      PH-01, PH-03 and PH-04 notes cite the first execution only.
+    suggestion: >-
+      Add one notes: entry per re-executed phase naming the phase id, commit 42bdc1293 and the test result
+      before dod_check.
+  - id: F-2
+    rfind: RFIND-21
+    severity: low
+    confidence: high
+    category: code
+    location: AGENTS.md:60
+    materiality: useful
+    route: coder
+    message: >-
+      The seven current-truth pages and TDR-0089 D8 keep the unqualified clause "reads are limited to
+      `sh_*.out`" directly after "readable for the six seats appending `read *` allow ... as a declared
+      limitation", and two pin suites require that literal token. Read as a statement about every seat it
+      contradicts the six-seat readability it follows; the config comment says "The read allow is limited
+      to `sh_*.out`".
+    suggestion: >-
+      Say "the committed read allow is limited to `sh_*.out`" in the eight documents and the two pin
+      tokens, or accept as is: the exception is stated in the preceding clause.
+  - id: F-3
+    rfind: RFIND-22
+    severity: info
+    confidence: high
+    category: coverage
+    location: tests/checks/harness-lane-containment.test.ts:836
+    materiality: cosmetic
+    route: coder
+    message: >-
+      The TC-01 titles claim "every seat" but loop over the eleven declaring SEATS only (lines 836 and
+      852); the thirteen list-less seats are never asserted for a `sh_*.out` read.
+    suggestion: Iterate [...SEATS, ...LIST_LESS_SEATS] in both tests.
+  - id: F-4
+    rfind: RFIND-23
+    severity: low
+    confidence: high
+    category: process
+    location: packages/cli/src/commands/review.ts:1106
+    materiality: useful
+    route: pm
+    message: >-
+      Out of scope, recorded once: round-start receipts are keyed by round number only, so the reviewer's
+      receipts for rounds 1 and 2 (60047e217, 9bb79d142) replaced the pre-code reader's receipts
+      (a2940c148, 5edde34f2); the DoR seat evidence for those rounds now survives in git history alone.
+    suggestion: File a ticket (none tracks it) to key the receipt on role and round.
+  - id: F-5
+    rfind: RFIND-15
+    severity: info
+    confidence: high
+    category: security
+    location: .opencode/opencode.jsonc:20
+    materiality: material
+    message: >-
+      Prior finding, resolution confirmed this round: the six-read, four-edit, two-read-only and
+      five-plus-list-less matrix is stated truthfully in the contract, config comment, AGENTS.md, the
+      six other pages, TDR-0089 and the pins, and matches the agent definitions. Closed by this verdict.
+  - id: F-6
+    rfind: RFIND-16
+    severity: info
+    confidence: high
+    category: spec-compliance
+    location: AGENTS.md:61
+    materiality: useful
+    message: >-
+      Prior finding, resolution confirmed this round: the AGENTS.md no-outside-search sentence is
+      recorded as an addition absent on the merge base, and the TC-07 test name and comment say so.
+      Closed by this verdict.
+  - id: F-7
+    rfind: RFIND-17
+    severity: info
+    confidence: high
+    category: correctness
+    location: packages/adapters/src/host/obligation-runner.ts:179
+    materiality: useful
+    suppressed: true
+    message: Prior finding accepted by the PM; not re-raised.
+  - id: F-8
+    rfind: RFIND-18
+    severity: info
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/obligation-mutate.ts:516
+    materiality: useful
+    suppressed: true
+    message: Prior finding accepted by the PM; not re-raised.
+  - id: F-9
+    rfind: RFIND-19
+    severity: info
+    confidence: high
+    category: plan-compliance
+    location: .opencode/opencode.jsonc:50
+    materiality: cosmetic
+    suppressed: true
+    message: >-
+      Prior finding accepted by the PM; the remediation landed the same way (14 files inside commit
+      42bdc1293 typed fix(workflow): record PH-01 reopen); not re-raised.
+observations: >-
+  No finding, for the PR description if the owner wants it: "read-only seats" for external-researcher and
+  image-generator is true of the edit tool; image-generator keeps `shell *` allow, a #468 residual the
+  block does not claim to contain. TDR-0089's dated GH-427 FACT and summary sentence ("four of eight
+  lists") predate the eleven declaring seats on the merge base and are untouched by this change. The
+  installed jaiship binary (build c979778) predates this change, so its own bundle render prints no scopes
+  block. `jaiship verify change` still reports verify.ledger.incomplete because the pm-notes phases map
+  stays null under the engine path. The review.verdict events carry only iteration and verdict (seq 148);
+  the seat evidence is the round-start receipt.
+reviewed_at: 2026-12-27T02:48:54Z
+next_step: PROCEED
+next_step_detail: >-
+  RFIND-15 and RFIND-16 are closed by this verdict. RFIND-20..23 are non-material and earn no further
+  round: the PM resolves RFIND-20 with the per-phase notes (or accepts it with a reason), routes or accepts
+  RFIND-21 and RFIND-22, and files a tracking ticket for RFIND-23. Next: quality gates (phase 9), then
+  dod_check.
