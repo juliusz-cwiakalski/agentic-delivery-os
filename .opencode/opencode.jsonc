@@ -10,9 +10,24 @@
   // the active worktree (the lane's location) and the repository-shared local
   // scope are carved out; the base `.env` ask rules are restated after the
   // state-root read allow so a managed worktree does not gain an unconditional
-  // env read. Shell, glob and list are not contained and the withdrawn
-  // tool-call bound's live source is absent on harness 2.3.2; each is a #468
-  // residual, not a claim of this block.
+  // env read.
+  //
+  // The committed static block also admits the shared host shell-output tree
+  // at `~/.local/share/opencode/shell/` across every host session, project and
+  // sibling lane: the tree is observed not session-partitioned, so every
+  // `<shell-dir>/sh_*.out` file is readable for every seat including coder, pm,
+  // contract-author and the four edit-* seats; counts vary and non-`sh_*.out`
+  // files can exist (for example agent-written logs) and stay read-denied for
+  // standard seats. The read allow is limited to `sh_*.out` after the
+  // shell-tree read deny; grep reaches the shared tree through the base grep
+  // allow after the external gate; the shell-tree edit deny keeps the tree
+  // read-only for standard seats, while the four edit-* seats' appended
+  // `read *`/`edit *` allow overrides the shell-tree read and edit denies.
+  // Paths under `~/.local/share/opencode/` outside the shell tree stay
+  // external_directory-denied. See the TDR-0089 GH-567 amendment. Glob, list,
+  // the withdrawn tool-call bound (absent on harness 2.3.2) and shell tool
+  // containment beyond this read-side shell-output carve-out are #468
+  // residuals, not claims of this block.
   "permissions": [
     { "action": "external_directory", "resource": "*", "effect": "deny" },
     { "action": "external_directory", "resource": "~/.jaiship-state/*", "effect": "allow" },
@@ -31,7 +46,14 @@
     { "action": "edit", "resource": "~/.jaiship-state/worktrees/*", "effect": "allow" },
     { "action": "edit", "resource": "~/.jaiship-state/worktrees/**", "effect": "allow" },
     { "action": "edit", "resource": "~/.jaiship-state/projects/*/local/*", "effect": "allow" },
-    { "action": "edit", "resource": "~/.jaiship-state/projects/*/local/**", "effect": "allow" }
+    { "action": "edit", "resource": "~/.jaiship-state/projects/*/local/**", "effect": "allow" },
+    { "action": "external_directory", "resource": "~/.local/share/opencode/shell/*", "effect": "allow" },
+    { "action": "external_directory", "resource": "~/.local/share/opencode/shell/**", "effect": "allow" },
+    { "action": "read", "resource": "~/.local/share/opencode/shell/*", "effect": "deny" },
+    { "action": "read", "resource": "~/.local/share/opencode/shell/**", "effect": "deny" },
+    { "action": "read", "resource": "~/.local/share/opencode/shell/*/sh_*.out", "effect": "allow" },
+    { "action": "edit", "resource": "~/.local/share/opencode/shell/*", "effect": "deny" },
+    { "action": "edit", "resource": "~/.local/share/opencode/shell/**", "effect": "deny" }
   ],
   "mcp": {
     "github-mcp": {
