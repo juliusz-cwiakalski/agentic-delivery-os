@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-567"
-revision: 20
+revision: 21
 generatedBy: "contract revise@0.1.0"
 title: "fix(harness): admit shell-output reads and per-change scratch in lane containment"
 kind: "fix"
@@ -195,7 +195,7 @@ work:
         - {path: ".changeset/gh-567-lane-containment-shell-output-and-scratch-minor.md", edit: "add"}
       steps:
         - id: "PH-03-S01"
-          action: "Update AGENTS.md and m6 ref with current shared host shell-output admission (not session-partitioned; non-`sh_*.out` may exist, read-denied non-edit seats; no unstable counts/only-`sh_*.out` claim), proactive allowed-location naming (bundle/three scopes, scratch), `/tmp`/`/tmp/opencode` refusal, refusal-message limit, TDR-0089 GH-567 pointer, no provenance/pending wording; AGENTS.md uses host sessions/sibling lanes, not retired whole-word `project`. Pin GH-567 in doc-conformance.test.ts, seat-prompts-name-state.test.ts and engine-first-doc-reconciliation.test.ts (GH-528 TDR date 2026-12-27/status Proposed/amendment per DEC-01/DEC-03, amended docs 2026-12-27, related_changes and current+pointer/no-provenance/no-retired-`project` pins, prior tokens preserved) for TC-06/07/08/10. Update `v1-contract-inventory.json` for `ContextBundleScopes` (executable inventory unchanged). Add changeset `gh-567-lane-containment-shell-output-and-scratch-minor.md` (five packages minor, `@delivery-os/testkit` absent, release/rollback, TC-09); report ready."
+          action: "Update AGENTS.md and m6 ref with current shared host shell-output admission (not session-partitioned; non-`sh_*.out` may exist, read-denied non-edit seats; no unstable counts/only-`sh_*.out` claim), proactive allowed-location naming (bundle/three scopes, scratch), `/tmp`/`/tmp/opencode` refusal, refusal-message limit, TDR-0089 GH-567 pointer, no provenance/pending wording; AGENTS.md uses host sessions/sibling lanes, not retired whole-word `project`. Pin GH-567 in doc-conformance.test.ts, seat-prompts-name-state.test.ts and engine-first-doc-reconciliation.test.ts (reconciled prior TDR date 2026-12-27/status Proposed/amendment per DEC-01/DEC-03, amended docs 2026-12-27, related_changes and current+pointer/no-provenance/no-retired-`project` pins, prior tokens preserved) for TC-06/07/08/10. Update `v1-contract-inventory.json` for `ContextBundleScopes` (executable inventory unchanged). Add changeset `gh-567-lane-containment-shell-output-and-scratch-minor.md` (five packages minor, `@delivery-os/testkit` absent, release/rollback, TC-09); report ready."
           verify: [{cite: "cmd-release-check"}]
       verify: [{cite: "cmd-release-check"}, {cite: "cmd-consumer-check"}]
       dependsOn: ["PH-01", "PH-02"]
