@@ -141,4 +141,57 @@ describe("TC-06 dispatch wave respects the cap and reports the held refs", () =>
     }
     expect(started).toEqual([]);
   });
+
+  test("two fresh refs at the cap both complete when admitted with no held remainder", async () => {
+    const started: string[] = [];
+    const result = await invoke(
+      ["dispatch", "wave", "GH-611", "GH-612", "--json"],
+      runtime(2, (ref) => {
+        started.push(ref);
+        return completed(ref);
+      }),
+    );
+    expect(result.exit).toBe(0);
+    expect(started).toEqual(["GH-611", "GH-612"]);
+    const data = (result.envelope as { data: Record<string, unknown> }).data;
+    expect(data.cap).toBe(2);
+    expect(data.requested).toBe(2);
+    expect(data.mode).toBe("prep");
+    expect(data.started).toEqual([
+      { ref: "GH-611", outcome: "completed" },
+      { ref: "GH-612", outcome: "completed" },
+    ]);
+    expect(data.held).toEqual([]);
+    expect(data.holdReason).toBeUndefined();
+  });
+
+  test("one ref receives a typed per-ref conflict refusal while the other eligible ref completes and the remainder stays held lane-cap", async () => {
+    const started: string[] = [];
+    const conflict = (ref: string): DispatchRunResult => ({
+      ok: false,
+      error: {
+        kind: "queue",
+        code: "queue.lease-conflict",
+        summary: `${ref} overlap:GH-601; shared:packages/core/src/x.ts`,
+      },
+    });
+    const result = await invoke(
+      ["dispatch", "wave", "GH-621", "GH-622", "GH-623", "--json"],
+      runtime(2, (ref) => {
+        started.push(ref);
+        return ref === "GH-621" ? conflict(ref) : completed(ref);
+      }),
+    );
+    expect(result.exit).toBe(0);
+    expect(started).toEqual(["GH-621", "GH-622"]);
+    const data = (result.envelope as { data: Record<string, unknown> }).data;
+    expect(data.cap).toBe(2);
+    expect(data.requested).toBe(3);
+    expect(data.started).toEqual([
+      { ref: "GH-621", outcome: "failed", kind: "queue", code: "queue.lease-conflict" },
+      { ref: "GH-622", outcome: "completed" },
+    ]);
+    expect(data.held).toEqual(["GH-623"]);
+    expect(data.holdReason).toBe("lane-cap");
+  });
 });
