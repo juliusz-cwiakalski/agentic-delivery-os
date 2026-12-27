@@ -327,15 +327,21 @@ the harness subpath. It takes injected `environment`, `harnessKind`, `storePath`
 `opener` and optional `onStatement`, uses the trimmed non-empty
 `OPENCODE_SESSION_ID` as the session identity, opens the opencode SQLite store
 read-only through `openHarnessStoreReadOnly` (`PRAGMA query_only`) and closes the
-handle, and reads only the latest assistant message for that session: current
-`session_v2`/`session_message` ordered `seq DESC` with `LIMIT 1`, else legacy
-`session`/`message` ordered `time_created DESC, id DESC` with `LIMIT 1`. It
-parses only the message `data` `tokens` object and sums the five reported token
-classes `input + output + reasoning + cache.read + cache.write` only when all
-five are finite non-negative integers. Missing or blank identity, a missing
-store/session/assistant message, an unrecognised generation or a missing/invalid
-token class yields `{ observed: false, reason: "unavailable" }`; a non-opencode
-harness kind yields `unsupported`; a thrown open or query error yields `failed`.
+handle, and scans at most 32 newest candidate message rows of that session
+newest-first: current `session_v2`/`session_message` ordered `seq DESC`
+(filtering `type = 'assistant'`, `LIMIT 32`), else legacy `session`/`message`
+ordered `time_created DESC, id DESC` (`LIMIT 32`). It parses only the message
+`data` `tokens` object, skips non-assistant rows (legacy parsed `data.role`
+present and not `'assistant'`), in-progress rows (for example `time.streamed`
+without `time.completed` or tokens, including a trailing token-less row) and
+incomplete or invalid five-class token rows, and sums the five reported token
+classes `input + output + reasoning + cache.read + cache.write` for the newest
+completed assistant usage row, only when all five are finite non-negative
+integers. Missing or blank identity, a missing
+store/session/generation, an unrecognised generation or no qualifying completed
+assistant usage row within the bounded window yields `{ observed: false, reason:
+"unavailable" }`; a non-opencode harness kind yields `unsupported`; a thrown
+open or query error yields `failed`.
 It never fabricates a token count, projects no content and exposes no compaction
 operation. Production exports `createProductionCompactionSeam(options)` in
 `packages/cli/src/production.ts`, wiring `resolvePolicy` over the resolved
@@ -355,10 +361,11 @@ closeout contracts are untouched. Closeout's declared
 [Closeout Transaction](feature-closeout.md): no adapter surface exists for
 context-compaction invocation and closeout invents no API. The shipped production
 composition attaches the read-only opencode usage observer through
-`createProductionCompactionSeam` and no compaction port, so production observes
-the invoking opencode session's latest assistant message, fabricates no token
-count, and returns directives and trigger-only telemetry only above the resolved
-soft limit.
+`createProductionCompactionSeam` and no compaction port, so production computes
+usage from the newest completed assistant usage row with a complete five-class
+token set in a bounded 32-row candidate window of the invoking opencode session,
+fabricates no token count, and returns directives and trigger-only telemetry
+only above the resolved soft limit.
 
 The one shared classifier is `packages/core/src/domain/harness-classify.ts`; it
 imports the delivery-result taxonomy and contains no harness-kind comparison or

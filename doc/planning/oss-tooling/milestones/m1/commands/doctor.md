@@ -115,10 +115,14 @@ non-failing annotation reason `compaction-policy-absent` immediately after
 `owner-hold` in the closed 24-reason set, and appends the whole detail segment
 `; compaction policy not declared (compaction)` to the existing bounded detail.
 
-Otherwise-`ok` provider four-reason precedence is `observed`, `park-active`,
-`compaction-policy-absent`, `owner-hold`, `announcement-recorded`; the
-four-reason cap keeps the first four, so `announcement-recorded` yields only
-when all five co-occur and both annotations stay visible. Detail composition
+Otherwise-`ok` provider four-reason precedence when `compaction-policy-absent`
+is emitted is `observed`, `park-active`, `compaction-policy-absent`,
+`owner-hold`, `announcement-recorded`; the four-reason cap keeps the first four,
+so `announcement-recorded` yields only when all five co-occur and both
+annotations stay visible. When `compactionPolicy` is `declared: true` or absent,
+the base otherwise-`ok` reason order `observed`, `park-active`,
+`announcement-recorded`, `owner-hold` and every machine and human byte stay
+identical to base. Detail composition
 appends the owner-hold segment then the compaction segment; the detail clamp
 order under `DOCTOR_MAX_DETAIL_CHARS` 200 is: base detail yields first (to zero
 when needed), the compaction segment stays whole, the owner-hold prefix stays

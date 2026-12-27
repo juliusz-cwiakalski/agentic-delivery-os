@@ -159,10 +159,13 @@ The delivered provider-configuration read exposes exactly two tolerant failure r
 would otherwise be `ok`, the check stays `ok` and adds exactly one non-failing
 annotation reason, `owner-hold`, immediately after `park-credential-cause` in the
 closed reason set. It carries **no evidence source**, may co-occur with `ok`, and
-is the fourth reason in the declared otherwise-ok precedence (`observed`,
-`park-active`, `compaction-policy-absent`, `owner-hold`,
-`announcement-recorded`) at the four-reason record cap; `announcement-recorded`
-yields there. The check appends `<existing detail>; owner hold active
+is the fourth reason in the declared otherwise-ok precedence when
+`compaction-policy-absent` is emitted (`observed`, `park-active`,
+`compaction-policy-absent`, `owner-hold`, `announcement-recorded`) at the
+four-reason record cap; `announcement-recorded` yields there. When
+`compactionPolicy` is `declared: true` or absent, the base otherwise-ok
+precedence `observed`, `park-active`, `announcement-recorded`, `owner-hold`
+applies with machine and human bytes identical to base. The check appends `<existing detail>; owner hold active
 (<source>)[: <reason>]` and adds **no** fix hint, verdict, summary count,
 condition-catalog entry, evidence source, area, or exit change. When the combined
 value would exceed `DOCTOR_MAX_DETAIL_CHARS`, the existing detail is truncated to
@@ -198,11 +201,15 @@ yields `declared: true`. Only an otherwise-`ok` provider check with
 `declared: false` annotates: the check stays verdict `ok` and adds the closed
 reason `compaction-policy-absent` and the whole detail segment
 `; compaction policy not declared (compaction)`. Otherwise-`ok` provider
-four-reason precedence is `observed`, `park-active`, `compaction-policy-absent`,
-`owner-hold`, `announcement-recorded`; the four-reason cap
+four-reason precedence when `compaction-policy-absent` is emitted is `observed`,
+`park-active`, `compaction-policy-absent`, `owner-hold`,
+`announcement-recorded`; the four-reason cap
 (`DOCTOR_MAX_EVIDENCE_REASONS = 4`) keeps the first four, so
 `announcement-recorded` yields only when all five co-occur and both annotations
-stay visible. Detail composition appends the owner-hold segment then the
+stay visible. When `compactionPolicy` is `declared: true` or absent, the base
+otherwise-`ok` reason order `observed`, `park-active`, `announcement-recorded`,
+`owner-hold` and every machine and human byte stay identical to base. Detail
+composition appends the owner-hold segment then the
 compaction segment; the detail clamp order under `DOCTOR_MAX_DETAIL_CHARS = 200`
 is: base detail yields first (to zero when needed), the compaction segment stays
 whole, the owner-hold prefix stays whole, and only the owner-hold reason (at

@@ -255,10 +255,11 @@ The role-less workflow boundary resolves the base `200000` and
 `roles.contract-author` is declared config parity only. The shipped production
 composition supplies the policy resolver, a read-only opencode usage observer
 through `createProductionCompactionSeam` and the host-local telemetry sink, and
-attaches no compaction port; production observes the invoking session's latest
-assistant message and fabricates no token count, so an above-limit boundary
-returns `data.compaction` and writes one telemetry record while unobserved or
-below-limit boundaries stay silent.
+attaches no compaction port; production derives usage from the newest completed
+assistant usage row with a complete five-class token set in a bounded 32-row
+candidate window of the invoking session and fabricates no token count, so an
+above-limit boundary returns `data.compaction` and writes one telemetry record
+while unobserved or below-limit boundaries stay silent.
 
 ## 4. Technical Architecture & Codebase Map
 
