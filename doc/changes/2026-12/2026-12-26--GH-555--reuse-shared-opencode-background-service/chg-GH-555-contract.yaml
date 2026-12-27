@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-555"
-revision: 9
+revision: 10
 generatedBy: "contract revise@0.1.0"
 title: "Reuse the shared OpenCode background service for lane sessions"
 kind: "feature"
@@ -305,7 +305,7 @@ work:
         - {path: "doc/changes/2026-12/2026-12-26--GH-555--reuse-shared-opencode-background-service/chg-GH-555-measurement.md", edit: "add"}
       steps:
         - id: "PH-03-S01"
-          action: "Execute DEC-09 PH-03 docs reconciliation per API-05 and PROOF-20/TC-20: reconcile feature-config-layer.md, feature-harness-adapters.md (mode and stop-targeting paragraphs), feature-dispatch-engine.md, feature-peak-pausing.md, feature-adapter-conformance.md and doc/overview/glossary.md to managed default, supported per-invocation, running-server-client declared-refused naming requested/supported modes, exact-pid managed/running stop, per-invocation group-content rule, read-only telemetry and obsolete shim; update doc-conformance.test.ts date/metadata and GH-555 pins while preserving prior pins/phrases, GH-528 references and ados_distribution."
+          action: "Execute DEC-09 PH-03 docs reconciliation per API-05 and PROOF-20/TC-20: reconcile feature-config-layer.md, feature-harness-adapters.md (mode and stop-targeting paragraphs), feature-dispatch-engine.md, feature-peak-pausing.md, feature-adapter-conformance.md and doc/overview/glossary.md to managed default, supported per-invocation, running-server-client declared-refused naming requested/supported modes, exact-pid managed/running stop, per-invocation group-content rule, read-only telemetry and obsolete shim; update doc-conformance.test.ts date/metadata and GH-555 pins while preserving prior pins/phrases, existing reference pins and ados_distribution."
           paths:
             - "doc/spec/features/feature-config-layer.md"
             - "doc/spec/features/feature-harness-adapters.md"
