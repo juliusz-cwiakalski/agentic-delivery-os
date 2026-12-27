@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-566"
-revision: 7
-generatedBy: "contract set@0.1.0"
+revision: 8
+generatedBy: "contract path-sync@0.1.0"
 title: "Declare the lifecycle compaction policy for the delivery seats so that boundary compaction takes effect"
 kind: "feature"
 changeType: "feat"
@@ -271,6 +271,10 @@ work:
         - "tests/checks/doc-conformance.test.ts"
         - "tests/checks/owner-hold-doc.test.ts"
         - {path: ".changeset/gh-566-declare-lifecycle-compaction-policy-minor.md", edit: "add"}
+        - "tests/structure/provider-policy-adoption-reference.test.ts"
+        - "tests/structure/cross-repository-contract.test.ts"
+        - "tests/structure/store-test-classification.test.ts"
+        - "tests/fixtures/state/store-test-classification.json"
       steps:
         - id: "PH-03-S01"
           action: "Author doc/decisions/TDR-0100-lifecycle-compaction-policy-declaration.md per DEC-06/AC-07 with Proposed status, owner, R2 sections and all numbers, mappings, observer, doctor non-defaults declaration predicate, reason precedence/cap, detail clamp order and segment, retro and OQ-01..03 defaults; add one row in doc/decisions/00-index.md and one binding row in doc/decisions/00-register.md preserving existing rows and status list."
