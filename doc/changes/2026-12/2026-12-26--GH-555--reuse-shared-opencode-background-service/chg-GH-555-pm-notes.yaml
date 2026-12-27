@@ -40,3 +40,9 @@ notes:
   - text: "Retro: PH-02 step.done refused commit.commitlint-failed on the step-action rendered commit body cap (>1200 chars) after all implementation was complete, and the blockers publish commit swept 34 tracked PH-02 files into an unrelated commit. Prevent recurrence: author contract step actions short enough for the rendered step.done body (<=~950 chars) and split detailed instructions into decisions/interfaces; land steps promptly so tracked work is not swept into blocker/artifact commits."
     type: retro
     date: "2026-12-27"
+  - text: "PH-02 resume after rev 8: PH-02-S01 landed (commit 2cac00ac8, rendered body 781); PH-02-S02 still refused commit.commitlint-failed with rendered body 1268/1269 > 1200 cap (action 902 + 8 verify evidence lines + trailers). PH-02-S03 (body ~906) and S04 (~709) fit but not attempted pending S02. Blocker ref 1 still open; blocker ref 2 added at d5f261878 with exact diagnosis (shorten only PH-02-S02 action to <=820 chars). Tree clean; d5f261878 includes open-items rev 2 and the uncommitted lint gate event; lint change ran at 2cac00ac8 (path-only red). Remediation: @contract-author shortens PH-02-S02 action; then @coder lands S02..S04, clears blockers 1 and 2, commits --from-phase PH-02."
+    type: info
+    date: "2026-12-27"
+  - text: "Retro: PH-02-S02 step.done still exceeded the 1200-char commit body cap after rev 8 because the fixed overhead (8 verify evidence lines + trailers ~366 chars) was not budgeted with the action length. Prevent recurrence: bound step action to <=700 chars when a step has many cited verify commands, or compute rendered body + overhead before setting action length; do not treat 950 as a universal safe bound."
+    type: retro
+    date: "2026-12-27"
