@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-566"
-revision: 9
+revision: 10
 generatedBy: "contract path-sync@0.1.0"
 title: "Declare the lifecycle compaction policy for the delivery seats so that boundary compaction takes effect"
 kind: "feature"
@@ -211,6 +211,7 @@ work:
         - "tests/structure/retro-contract.test.ts"
         - "tests/fixtures/ports/v1-contract-inventory.json"
         - "tests/structure/content-inventory.test.ts"
+        - "packages/core/src/contracts/index.ts"
       steps:
         - id: "PH-02-S01"
           action: "Modify doctor contracts/domain/command/edge/production per API-4/DEC-04: append compaction-policy-absent after owner-hold in DOCTOR_EVIDENCE_REASONS (24); add DoctorCompactionPolicyFact and optional provider.compactionPolicy; assemble otherwise-ok provider reasons in precedence observed, park-active, compaction-policy-absent, owner-hold, announcement-recorded under DOCTOR_MAX_EVIDENCE_REASONS=4 keeping first four; append the bounded compaction segment with clamp order keeping it whole, the owner-hold prefix whole, only the owner-hold reason clamped and base detail yielding; add readCompactionPolicy to DoctorCommandRuntime/DoctorComposition and production supplies declared from resolved config origins (any compaction/compaction.* origin layer !== defaults) with no evidence source, catalog entry or fix hint."
