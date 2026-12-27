@@ -1,0 +1,47 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-566
+branch: feat/GH-566/declare-lifecycle-compaction-policy
+status: PASS
+summary: "Targeted re-review of the round-1 remediation delta (e763bbe48..1e23befd6, contract revision 13). RFIND-06 and RFIND-07 are verified fixed and no material finding stands in the tree. RFIND-06: over this lane's live opencode store, while the newest assistant row is a trailing token-less in-progress row, the round-1 observer answers unavailable and the HEAD observer answers observed with the five-class sum of the newest completed assistant row (three probes during tool execution plus a same-instant before/after pair); the captured statements are query_only, session-scoped and bounded by LIMIT 32. RFIND-07: the merge-base, round-1 and HEAD core domain aggregate identical facts; for declared:true and an absent fact HEAD is byte-identical to the merge base in machine and human output across eleven worlds including the round-1 park+announcement+hold case, and emits the revision-13 precedence (announcement-recorded yielding under the four-reason cap) only when compaction-policy-absent is emitted. 556 tests pass across the eighteen affected suites at the verified head; plan validate is valid and every delta path sits in a declared reopened step. Two non-material findings were recorded and are accepted by the PM: RFIND-13 (cosmetic) and RFIND-14 (useful). RFIND-06 and RFIND-07 are resolved by the fixer under PH-01-S02 and PH-02-S01 and this verdict closes them; the candidate carried only change-artifact commits after the verification. Recorded obligations: PROOF-02/03/04/08/09/16 were refreshed at 1e23befd6 and read STALE only because change-artifact commits followed; PROOF-05 has no recorded run after the RFIND-07 change to the doctor domain, so the candidate leg needs one refresh at the final head (every cited suite passes locally); base legs stay unattempted in this lane (RFIND-11) and PROOF-15 remains for gates."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 2
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    rfind: RFIND-13
+    severity: low
+    confidence: high
+    category: correctness
+    location: "packages/core/src/domain/doctor.ts:135"
+    message: "appendProviderAnnotationsDetail keeps the leading \"; \" of the annotation suffix when the base detail yields to zero (declared:false, a reasoned active owner hold and a long park or announcement detail), so the otherwise-ok provider detail renders as \"; owner hold active (<source>): <reason>; compaction policy not declared (compaction)\" where the base appendOwnerHoldDetail returns the bare segment. Reproduced by aggregating identical facts through the merge-base and HEAD core domain (worlds W2, W5 and W6: 200 code points beginning with \"; \"); every other byte, reason and clamp step matches revision 13."
+    suggestion: "Return the suffix without its leading separator when no base character is retained, so the zero-base detail starts with \"owner hold active\" like the base helper."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-14
+    severity: low
+    confidence: high
+    category: coverage
+    location: "tests/checks/doc-conformance.test.ts:21160"
+    message: "The GH-566 doc-conformance pins and tests/checks/owner-hold-doc.test.ts were not tightened for contract revision 13: no required phrase pins the bounded 32-row scan, the newest completed assistant usage row, the in-progress and non-assistant skip, or the declared:true/absent base-order sentence, and the superseded LIMIT 1 and latest-assistant-message wording sits in no stale list, so a documentation regression of either remediated fact would still pass PROOF-09 and PROOF-16. The pages state the current truth today."
+    suggestion: "Add the revision-13 phrases as required pins for feature-harness-adapters.md, feature-workflow-family.md, feature-doctor.md and the doctor command page, and the superseded observer wording as stale entries."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-27T03:03:26Z"
+next_step: PROCEED
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
