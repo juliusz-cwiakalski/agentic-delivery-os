@@ -7,6 +7,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -85,10 +86,49 @@ const socketClient = (connection: StateServiceConnectionPort): SocketClient => {
   };
 };
 
-const wait = (ms: number): Promise<void> =>
+const FRAME_WAIT_DEADLINE_MS = 10_000;
+const FRAME_WAIT_POLL_MS = 10;
+const DELAYED_REPLY_MS = 200;
+const CLEANUP_CLOSE_BOUND_MS = 2_000;
+
+const pollDelay = (): Promise<void> =>
   new Promise((resolve) => {
-    setTimeout(resolve, ms);
+    setTimeout(resolve, FRAME_WAIT_POLL_MS);
   });
+
+const waitForFrame = async (
+  client: SocketClient,
+  description: string,
+  matches: (frame: StateServiceFrame) => boolean,
+): Promise<StateServiceFrame> => {
+  const deadline = Date.now() + FRAME_WAIT_DEADLINE_MS;
+  for (;;) {
+    const found = client.frames.find(matches);
+    if (found !== undefined) return found;
+    if (Date.now() >= deadline) {
+      const message = `bounded wait (${FRAME_WAIT_DEADLINE_MS} ms) timed out: missing ${description}`;
+      expect(found, message).toBeDefined();
+      throw new Error(message);
+    }
+    await pollDelay();
+  }
+};
+
+const responseFor = (requestId: number): ((frame: StateServiceFrame) => boolean) => {
+  return (frame) =>
+    "requestId" in frame && frame.requestId === requestId && frame.frame === "response";
+};
+
+const refusalFor = (requestId: number): ((frame: StateServiceFrame) => boolean) => {
+  return (frame) => frame.frame === "refusal" && frame.requestId === requestId;
+};
+
+const replyFor = (requestId: number): ((frame: StateServiceFrame) => boolean) => {
+  return (frame) =>
+    "requestId" in frame &&
+    frame.requestId === requestId &&
+    (frame.frame === "response" || frame.frame === "refusal");
+};
 
 describe("TC-13 local-only socket", () => {
   test("0600 in a 0700 root, refuses outside, audit record and unidentified refusal", async () => {
@@ -98,6 +138,7 @@ describe("TC-13 local-only socket", () => {
     const edge = createNodeServiceEdge();
     const backend = buildServiceBackend({ edge, root });
     const transport = createNodeServiceTransport({ root, socketPath, lockOwned: () => true });
+    const tracked: SocketClient[] = [];
 
     try {
       await transport.listen((connection) => {
@@ -116,6 +157,7 @@ describe("TC-13 local-only socket", () => {
       // An identified gating write leaves one identity record; every
       // durable-mutating admin operation leaves one too (RFIND-30).
       const identified = socketClient(await transport.connect());
+      tracked.push(identified);
       identified.hello(1);
       identified.request(2, {
         operation: "append",
@@ -127,12 +169,21 @@ describe("TC-13 local-only socket", () => {
         operation: "ensureStoreArtifact",
         artifact: { root, name: "queue.json" },
       });
-      await wait(50);
-      const response = identified.frames.find(
-        (frame) => "requestId" in frame && frame.requestId === 2,
+      const response = await waitForFrame(
+        identified,
+        "response frame for requestId 2",
+        responseFor(2),
       );
-      expect(response?.frame).toBe("response");
-      identified.close();
+      expect(response.frame).toBe("response");
+      // The audit assertion below reads the entries for requests 2-5, so wait
+      // for every expected reply rather than only requestId 2 (RFIND-02).
+      for (const requestId of [3, 4, 5]) {
+        await waitForFrame(
+          identified,
+          `reply frame for requestId ${String(requestId)}`,
+          replyFor(requestId),
+        );
+      }
 
       const auditText = edge.readText(backend.auditPath) ?? "";
       const auditLines = auditText.split("\n").filter((line) => line.length > 0);
@@ -148,24 +199,152 @@ describe("TC-13 local-only socket", () => {
 
       // A gating write with no established identity is refused.
       const anonymous = socketClient(await transport.connect());
+      tracked.push(anonymous);
       anonymous.request(1, {
         operation: "append",
         append: { kind: "socket", recordKey: "socket:2", payload: { ordinal: 2 } },
       });
-      await wait(50);
-      const refusal = anonymous.frames.find(
-        (frame) => frame.frame === "refusal" && frame.requestId === 1,
+      const refusal = await waitForFrame(
+        anonymous,
+        "refusal frame for anonymous requestId 1",
+        refusalFor(1),
       );
-      expect(refusal?.frame).toBe("refusal");
-      if (refusal?.frame === "refusal") {
+      expect(refusal.frame).toBe("refusal");
+      if (refusal.frame === "refusal") {
         expect(refusal.refusal.reason).toBe("frame-malformed");
         expect(refusal.refusal.detail).toContain("hello");
       }
-      anonymous.close();
     } finally {
+      for (const client of tracked) client.close();
       await transport.close();
       rmSync(root, { recursive: true, force: true });
     }
+  }, 30_000);
+
+  test("GH-696 delayed-reply guard: 200 ms delayed replies still resolve through the bounded wait", async () => {
+    const root = mkdtempSync(join(tmpdir(), "gh696-delayed-"));
+    chmodSync(root, 0o700);
+    const socketPath = join(root, "state-service.sock");
+    const edge = createNodeServiceEdge();
+    const backend = buildServiceBackend({ edge, root });
+    const transport = createNodeServiceTransport({ root, socketPath, lockOwned: () => true });
+    const tracked: SocketClient[] = [];
+    const pendingWrites = new Set<ReturnType<typeof setTimeout>>();
+
+    try {
+      await transport.listen((connection) => {
+        const session = backend.server.openConnection(connection);
+        connection.onBytes((bytes) => {
+          for (const encoded of session.receive(bytes)) {
+            const timer = setTimeout(() => {
+              pendingWrites.delete(timer);
+              connection.write(encoded);
+            }, DELAYED_REPLY_MS);
+            pendingWrites.add(timer);
+          }
+        });
+        connection.onClose(() => session.close());
+      });
+
+      const identified = socketClient(await transport.connect());
+      tracked.push(identified);
+      identified.hello(1);
+      identified.request(2, {
+        operation: "append",
+        append: { kind: "socket", recordKey: "socket:delayed", payload: { ordinal: 1 } },
+      });
+      const startedAt = Date.now();
+      const response = await waitForFrame(
+        identified,
+        "delayed response frame for requestId 2",
+        responseFor(2),
+      );
+      expect(response.frame).toBe("response");
+      expect(Date.now() - startedAt).toBeGreaterThan(50);
+
+      const anonymous = socketClient(await transport.connect());
+      tracked.push(anonymous);
+      anonymous.request(1, {
+        operation: "append",
+        append: { kind: "socket", recordKey: "socket:delayed-anon", payload: { ordinal: 2 } },
+      });
+      const refusal = await waitForFrame(
+        anonymous,
+        "delayed refusal frame for anonymous requestId 1",
+        refusalFor(1),
+      );
+      expect(refusal.frame).toBe("refusal");
+      if (refusal.frame === "refusal") {
+        expect(refusal.refusal.reason).toBe("frame-malformed");
+        expect(refusal.refusal.detail).toContain("hello");
+      }
+    } finally {
+      for (const timer of pendingWrites) clearTimeout(timer);
+      for (const client of tracked) client.close();
+      await transport.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  test("GH-696 cleanup guard: failing assertion with an open client closes tracked clients before transport.close() within 2_000 ms", async () => {
+    const root = mkdtempSync(join(tmpdir(), "gh696-cleanup-"));
+    chmodSync(root, 0o700);
+    const socketPath = join(root, "state-service.sock");
+    const edge = createNodeServiceEdge();
+    const backend = buildServiceBackend({ edge, root });
+    const transport = createNodeServiceTransport({ root, socketPath, lockOwned: () => true });
+    const tracked: Array<{ readonly close: () => void; readonly isClosed: () => boolean }> = [];
+    let surfacedFailure: unknown;
+    let closeElapsedMs = -1;
+    let allClosedBeforeClose = false;
+
+    try {
+      await transport.listen((connection) => {
+        const session = backend.server.openConnection(connection);
+        connection.onBytes((bytes) => {
+          for (const encoded of session.receive(bytes)) connection.write(encoded);
+        });
+        connection.onClose(() => session.close());
+      });
+      try {
+        const connection = await transport.connect();
+        let closed = false;
+        const client = socketClient(connection);
+        tracked.push({
+          close: () => {
+            if (closed) return;
+            closed = true;
+            client.close();
+          },
+          isClosed: () => closed,
+        });
+        client.request(1, {
+          operation: "append",
+          append: { kind: "socket", recordKey: "socket:cleanup", payload: { ordinal: 1 } },
+        });
+        // Deliberately failing condition while the client connection is open,
+        // reproducing the pre-fix TC-13 assertion-throw cleanup path.
+        expect(client.frames.length).toBeGreaterThan(0);
+      } finally {
+        for (const entry of tracked) entry.close();
+        allClosedBeforeClose = tracked.every((entry) => entry.isClosed());
+        const startedAt = Date.now();
+        await transport.close();
+        closeElapsedMs = Date.now() - startedAt;
+        rmSync(root, { recursive: true, force: true });
+      }
+    } catch (error) {
+      surfacedFailure = error;
+    }
+
+    expect(surfacedFailure).toBeDefined();
+    if (surfacedFailure instanceof Error) {
+      expect(surfacedFailure.message).not.toContain("timed out");
+    }
+    expect(allClosedBeforeClose).toBe(true);
+    expect(closeElapsedMs).toBeGreaterThanOrEqual(0);
+    expect(closeElapsedMs).toBeLessThan(CLEANUP_CLOSE_BOUND_MS);
+    expect(existsSync(root)).toBe(false);
   }, 30_000);
 
   test("a socket path outside the host root is refused", () => {
