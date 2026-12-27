@@ -21172,7 +21172,10 @@ const GH566_ROWS: readonly Gh566Row[] = [
       "attaches no `CompactionPort`",
       "read-only opencode usage observer through `createProductionCompactionSeam` and no compaction port",
     ],
-    stale: ["no live usage observer and no compaction port", "attaches no live usage observer and no port"],
+    stale: [
+      "no live usage observer and no compaction port",
+      "attaches no live usage observer and no port",
+    ],
   },
   {
     page: "doc/spec/features/feature-workflow-family.md",
@@ -21455,9 +21458,7 @@ export const gh566TdrViolations = (
   } else {
     const index = flatDocText(indexText);
     if (
-      !index.includes(
-        "| [TDR-0100](TDR-0100-lifecycle-compaction-policy-declaration.md) | TDR |",
-      )
+      !index.includes("| [TDR-0100](TDR-0100-lifecycle-compaction-policy-declaration.md) | TDR |")
     ) {
       failures.push("decision index: missing TDR-0100 row");
     }
@@ -21554,9 +21555,9 @@ describe("GH-566 TC-08 TDR-0100 and decision registers state the declared compac
     expect(gh566TdrViolations(tdr, index, undefined).join("\n")).toContain(
       "missing decision register",
     );
-    expect(gh566TdrViolations(withoutPhrase(tdr, "status: Proposed"), index, register).join("\n")).toContain(
-      "TDR-0100: missing required phrase: status: Proposed",
-    );
+    expect(
+      gh566TdrViolations(withoutPhrase(tdr, "status: Proposed"), index, register).join("\n"),
+    ).toContain("TDR-0100: missing required phrase: status: Proposed");
     const withoutIndexRow = index
       .split(/\r?\n/u)
       .filter((line) => !line.startsWith("| [TDR-0100]"))
@@ -21566,7 +21567,7 @@ describe("GH-566 TC-08 TDR-0100 and decision registers state the declared compac
     );
     const withoutRegisterRow = register
       .split(/\r?\n/u)
-      .filter((line) => !(line.startsWith("| Lifecycle compaction policy declaration |")))
+      .filter((line) => !line.startsWith("| Lifecycle compaction policy declaration |"))
       .join("\n");
     expect(gh566TdrViolations(tdr, index, withoutRegisterRow).join("\n")).toContain(
       "decision register: missing TDR-0100 binding row",

@@ -172,8 +172,8 @@ and does not gain `owner-hold`; in that case `status` still carries the hold in
 its digest, and the queue read surfaces report it. With no active hold, every
 machine and human byte is unchanged. The production composer supplies the complete `DoctorComposition`, including
 the owner-hold reader, the optional `readCompactionPolicy` reader and the shared
-state-service verdict reader, so the production binary registers `doctor` and
-annotates the provider check with the active hold and any missing compaction
+state-service verdict reader, so the production binary registers `doctor` and annotates the provider check
+with the active hold and any missing compaction
 policy. In production `status` carries the hold in its digest, and
 `queue list`, `queue plan`, `lanes`, and `queue watch` report it on their own
 surfaces.
