@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-555"
-revision: 8
+revision: 9
 generatedBy: "contract revise@0.1.0"
 title: "Reuse the shared OpenCode background service for lane sessions"
 kind: "feature"
@@ -250,7 +250,7 @@ work:
             - "tests/structure/content-inventory.test.ts"
           verify: [{cite: "cmd-harness-contract"}, {cite: "cmd-content-inventory"}, {cite: "cmd-port-contract-inventory"}]
         - id: "PH-02-S02"
-          action: "Implement DEC-03/DEC-04 and API-02/API-03 adapter/production changes: in packages/adapters/src/harness/opencode.ts have preSessionRefusal accept SUPPORTED_HARNESS_MODES and refuse only unsupported modes naming requested and supported modes before any starter/runner invocation or args consumption (spawn/deliver/resume/listSessions), signal managed/running exact client pid and per-invocation group-content rule, keep server-shaped argv excluded and agent/model/title rendering unchanged; in packages/cli/src/production.ts add typed PRODUCTION_OPENCODE_ARGS_BY_MODE (supported keys only), alias managed default, resolve mode across all harnessFor callers with defined running-server-client refusal and exact-pid terminate, fix dispatchVersionGate fallback, keep four-member detail and read-only telemetry. Update fixture and test suites per declared paths, PROOF-02..06/13/14/24 and TC-02..06/13/14/22."
+          action: "Implement DEC-03/DEC-04 and API-02/API-03 in packages/adapters/src/harness/opencode.ts and packages/cli/src/production.ts: unsupported running-server-client refusal before invocation or args across spawn/deliver/resume/listSessions, per-mode args and terminate targeting, server-shaped argv exclusion, mode resolution across all harnessFor callers with exact-pid running-server-client terminate and dispatchVersionGate fallback, four-member detail and read-only telemetry; update fixture/test suites in declared paths per PROOF-02..06/13/14/24 and TC-02..06/13/14/22."
           paths:
             - "packages/adapters/src/harness/opencode.ts"
             - "packages/cli/src/production.ts"
