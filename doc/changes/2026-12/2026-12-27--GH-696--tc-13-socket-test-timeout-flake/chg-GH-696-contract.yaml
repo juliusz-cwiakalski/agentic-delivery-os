@@ -124,7 +124,7 @@ work:
     - {name: "cmd-socket-test", spec: {argv: ["bun", "test", "tests/behaviour/state-service-socket.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-privacy-release", spec: {argv: ["bun", "test", "tests/checks/privacy-release.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["contract"]
+  active: ["contract", "irreversible"]
   removed: []
   risks: []
 notes:
