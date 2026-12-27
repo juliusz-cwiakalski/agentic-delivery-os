@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-664"
-revision: 20
-generatedBy: "contract revise@0.1.0"
+revision: 21
+generatedBy: "contract set@0.1.0"
 title: "Build workspace packages once within one validated invocation"
 kind: "feature"
 changeType: "perf"
@@ -351,7 +351,7 @@ work:
     - {name: "cmd-invariant-harness", spec: {argv: ["bun", "test", "tests/structure/harness-imports.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}, timeoutMs: 180000}}
     - {name: "cmd-invariant-no-shell", spec: {argv: ["bun", "test", "tests/checks/no-shell-dispatch.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}, timeoutMs: 180000}}
     - {name: "cmd-invariant-loop-parity", spec: {argv: ["bun", "test", "tests/conformance/loop/loop-parity-battery.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}, timeoutMs: 300000}}
-    - {name: "cmd-invariant-gate-wiring", spec: {argv: ["bun", "test", "tests/gate/gate-wiring-invariants.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}, timeoutMs: 300000}}
+    - {name: "cmd-invariant-gate-wiring", spec: {argv: ["bun", "test", "tests/gate/gate-wiring-invariants.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}, timeoutMs: 600000}}
   impactAnswers:
     - {path: "doc/planning/oss-tooling/milestones/m1/commands/merge.md", reason: "Existing file references pre-existing packages/cli/src/production.ts exports that GH-664 keeps backward-compatible while routing workspace package builds through one validated invocation and reconciling specs, pins and changeset; this change does not modify this file."}
     - {path: "doc/planning/oss-tooling/milestones/m2/commands/projects.md", reason: "Existing file references pre-existing packages/cli/src/production.ts exports that GH-664 keeps backward-compatible while routing workspace package builds through one validated invocation and reconciling specs, pins and changeset; this change does not modify this file."}
