@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-566"
-revision: 6
+revision: 7
 generatedBy: "blockers sync@0.1.0"
 receipt:
-  key: "idem-4ef8186add19e59bc85844bf92987ce2"
+  key: "idem-ffe074c43e6d4c336e414aab99c7738b"
   outcome: "applied"
 blockers: []
 questions:
@@ -25,8 +25,4 @@ questions:
     askedAt: "2026-12-26T21:57:45.253Z"
     expires: "2026-12-29T00:00:00Z"
     default: "Declare the policy in this repository's committed .jaiship/config.yaml (enabled true, per-role soft limits, all three boundaries on); keep shipped product defaults unchanged."
-  - ref: 5
-    text: "owner gate: irreversible requires sign-off"
-    owner: "owner"
-    askedAt: "2026-12-27T00:39:01.186Z"
 decisions: []
