@@ -46,3 +46,6 @@ notes:
   - text: "Retro: PH-02-S02 step.done still exceeded the 1200-char commit body cap after rev 8 because the fixed overhead (8 verify evidence lines + trailers ~366 chars) was not budgeted with the action length. Prevent recurrence: bound step action to <=700 chars when a step has many cited verify commands, or compute rendered body + overhead before setting action length; do not treat 950 as a universal safe bound."
     type: retro
     date: "2026-12-27"
+  - text: "Plan phase PH-02 complete (Implement shared background service mode, executor coder): steps landed PH-02-S01 2cac00ac8, PH-02-S02 9b0f0af95, PH-02-S03 0a5d2f0fa, PH-02-S04 43692e846; handover required=false. All S01-S04 implementation, tests, fixtures, error-table baselines and feature-result-contract sync are committed at 40a97bcdc. Contract revisions 8 (71d98ac87) and 9 (cba3b7e0a) shortened PH-02 step actions; blockers ref 1 and ref 2 cleared at open-items revisions 3 and 4 (commits 9f6f7f4b7, 2b52b91ec). Verify: 20 declared test files 445 pass / 0 fail; pnpm typecheck exit 0; pnpm check:boundaries exit 0. Lint change is path-only red on untouched PH-03 paths (expected mid-delivery); preflight pass recorded. Phase commit follows; fold next PH-03-S01 (executor doc-syncer)."
+    type: info
+    date: "2026-12-27"
