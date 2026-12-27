@@ -1,15 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-555"
-revision: 7
+revision: 8
 generatedBy: "blockers sync@0.1.0"
 receipt:
-  key: "idem-968c0291b54a064bb2bf05f4879173d1"
+  key: "idem-460849373a00a35a357eb5e510b586be"
   outcome: "applied"
-blockers:
-  - ref: 1
-    text: "PH-03 phase close blocked: workflow next refused verify.gates.failed with format:check exit 1 on 8 PH-02 files (packages/core/src/domain/harness-mode.ts; tests/behaviour/dispatch-production-worktree.test.ts, harness-mode-config.test.ts, harness-mode-refusal.test.ts, harness-mode-selection.test.ts; tests/checks/decision-record.test.ts; tests/conformance/harness-extension-scenarios.test.ts; tests/structure/coordinator-production-session.test.ts). PH-03 steps S01-S03 and docs/changeset/measurement are landed; phase completion and commit pending. Remediation: authorized fixer/coder runs biome format --write on those 8 files, then workflow next GH-555, then jaiship commit GH-555 --from-phase PH-03."
-    owner: "pm"
-    due: "PH-03"
-    raisedAt: "2026-12-27T00:39:05.586Z"
+blockers: []
 questions: []
 decisions: []
