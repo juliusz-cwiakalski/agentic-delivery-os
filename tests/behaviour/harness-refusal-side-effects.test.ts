@@ -14,6 +14,7 @@ import { readDispatchAttempts } from "../../packages/core/src/app/dispatch-ledge
 import {
   DEFAULT_HARNESS_MODE,
   HARNESS_SUPPORTED_VERSION_WINDOW,
+  type HarnessMode,
 } from "../../packages/core/src/contracts/index";
 import { readsFrom } from "../fixtures/dispatch/golden/harness";
 import { createDispatchState } from "../fixtures/dispatch/harness";
@@ -23,7 +24,7 @@ const admissionFor = (input: {
   readonly stdout?: string;
   readonly timedOut?: boolean;
   readonly reject?: boolean;
-  readonly mode?: "per-invocation-private-server" | "managed-background-service";
+  readonly mode?: HarnessMode;
 }) => {
   const calls: number[] = [];
   const probe = async () => {
@@ -70,7 +71,7 @@ describe("TC-HARNESS-036 refusal side effects and precedence", () => {
   test("precedence P-01: out-of-window wins over an unavailable mode", async () => {
     const admission = admissionFor({
       stdout: "opencode v2.1.7",
-      mode: "managed-background-service",
+      mode: "running-server-client",
     });
     const result = await admission.run();
     expect(result.ok).toBe(false);
@@ -84,7 +85,7 @@ describe("TC-HARNESS-036 refusal side effects and precedence", () => {
   test("precedence P-04: an indeterminate version omits the mode member", async () => {
     const admission = admissionFor({
       timedOut: true,
-      mode: "managed-background-service",
+      mode: "running-server-client",
     });
     const result = await admission.run();
     expect(result.ok).toBe(false);
@@ -97,13 +98,28 @@ describe("TC-HARNESS-036 refusal side effects and precedence", () => {
     });
   }, 30_000);
 
-  test("precedence P-02: an available-window unavailable mode refuses with the requested mode", async () => {
-    const admission = admissionFor({ mode: "managed-background-service" });
+  test("precedence P-02: an available-window running-server-client refuses naming supported modes and the requested mode", async () => {
+    const admission = admissionFor({ mode: "running-server-client" });
     const result = await admission.run();
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error.code).toBe("harness.mode.unavailable");
-    expect(result.error.harness?.mode).toBe("managed-background-service");
+    expect(result.error.summary ?? "").toContain("running-server-client");
+    expect(result.error.summary ?? "").toContain("managed-background-service");
+    expect(result.error.summary ?? "").toContain("per-invocation-private-server");
+    expect(result.error.harness).toEqual({
+      kind: "opencode",
+      observedVersion: "2.3.2",
+      versionVerdict: "inside",
+      mode: "running-server-client",
+    });
+  }, 30_000);
+
+  test("a supported managed admission returns ok with one probe invocation", async () => {
+    const admission = admissionFor({ mode: "managed-background-service" });
+    const result = await admission.run();
+    expect(result.ok).toBe(true);
+    expect(admission.calls).toHaveLength(1);
   }, 30_000);
 
   test("the whole refusal path claims no lease, starts no session, records nothing", async () => {

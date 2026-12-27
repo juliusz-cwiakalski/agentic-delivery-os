@@ -584,6 +584,7 @@ import {
   type CredentialReference,
   type DaemonReachability,
   type DaemonSettings,
+  DEFAULT_HARNESS_MODE,
   DELIVERY_RESULT_TOKENS,
   type DeliveryRequest,
   type DeliveryResultToken,
@@ -607,6 +608,7 @@ import {
   type GateBatteryProcessTreeIdentity,
   HARNESS_KINDS,
   HARNESS_SUPPORTED_VERSION_WINDOW,
+  SUPPORTED_HARNESS_MODES,
   type HandoverState,
   type HarnessCapabilityDeclaration,
   type HarnessEnvironmentBuilder,
@@ -2841,7 +2843,7 @@ export const harnessFactsRefusal = (
     return {
       kind: "harness",
       code: "harness.mode.unavailable",
-      summary: `requested mode ${availability.requested} is unavailable; the available mode is ${availability.availableMode}`,
+      summary: `requested mode ${availability.requested} is unavailable; supported modes are ${availability.availableModes.join(", ")}`,
       harness: {
         kind: facts.kind,
         observedVersion: facts.observedVersion,
@@ -3354,16 +3356,39 @@ export const reconcileOpencodeStorePath = (input: {
 };
 
 /**
- * The opencode invocation args per mode surface (GH-335 F-2, TDR-0042).
+ * The opencode invocation args per supported mode surface (GH-555 DEC-03,
+ * TDR-0100).
  *
- * The default mode's observed surface is `--standalone`; the composition owns
- * the surface selection, so the adapter never invents a mode flag.
+ * The managed default surface omits `--standalone`; per-invocation keeps the
+ * delivered `--standalone` forms; the declared unsupported
+ * `running-server-client` has no entry. The composition owns the surface
+ * selection, so the adapter never invents a mode flag.
  */
-export const PRODUCTION_OPENCODE_ARGS = {
-  spawn: ["--standalone", "run", "--format", "json"],
-  resume: ["--standalone", "run", "--format", "json", "--session"],
-  list: ["--standalone", "session", "list", "--format", "json"],
-} as const;
+export const PRODUCTION_OPENCODE_ARGS_BY_MODE = {
+  "managed-background-service": {
+    spawn: ["run", "--format", "json"],
+    resume: ["run", "--format", "json", "--session"],
+    list: ["session", "list", "--format", "json"],
+  },
+  "per-invocation-private-server": {
+    spawn: ["--standalone", "run", "--format", "json"],
+    resume: ["--standalone", "run", "--format", "json", "--session"],
+    list: ["--standalone", "session", "list", "--format", "json"],
+  },
+} as const satisfies Readonly<
+  Record<
+    (typeof SUPPORTED_HARNESS_MODES)[number],
+    {
+      readonly spawn: readonly string[];
+      readonly resume: readonly string[];
+      readonly list: readonly string[];
+    }
+  >
+>;
+
+/** The managed/default opencode args alias (GH-555 DEC-03). */
+export const PRODUCTION_OPENCODE_ARGS =
+  PRODUCTION_OPENCODE_ARGS_BY_MODE["managed-background-service"];
 /**
  * The composition-edge transport facts (DM-10, Table C).
  *
@@ -11288,13 +11313,19 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      */
     let dispatchSeatBindingValues: SeatBindingRecordValues | undefined;
 
+    /** The resolved/default mode used when no dispatch facts are present. */
+    const resolvedDefaultHarnessMode = (): HarnessMode => {
+      const resolution = resolveProductionHarnessSettings();
+      return resolution.ok ? resolution.settings.mode : DEFAULT_HARNESS_MODE;
+    };
+
     /** The gate the dispatch port reads; absent for the non-dispatch lanes. */
     const dispatchVersionGate = () =>
       dispatchHarnessFacts === undefined
         ? {
             verdict: "indeterminate" as const,
             observedVersion: null,
-            mode: "per-invocation-private-server" as const,
+            mode: resolvedDefaultHarnessMode(),
           }
         : {
             verdict: dispatchHarnessFacts.versionVerdict,
@@ -11327,6 +11358,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }).port;
     };
 
+    const isSupportedHarnessMode = (
+      mode: HarnessMode,
+    ): mode is (typeof SUPPORTED_HARNESS_MODES)[number] =>
+      SUPPORTED_HARNESS_MODES.some((supported) => supported === mode);
+
     /** Build the delivered session port for one configured kind. */
     const harnessFor = (
       kind: HarnessKind,
@@ -11336,6 +11372,21 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         readonly mode: HarnessMode;
       },
     ): HarnessSessionPort => {
+      const effectiveMode =
+        gate?.().mode ??
+        dispatchHarnessFacts?.mode ??
+        (() => {
+          const resolution = resolveProductionHarnessSettings();
+          return resolution.ok ? resolution.settings.mode : DEFAULT_HARNESS_MODE;
+        })();
+      const modeOptions = isSupportedHarnessMode(effectiveMode)
+        ? {
+            mode: effectiveMode,
+            spawnArgs: PRODUCTION_OPENCODE_ARGS_BY_MODE[effectiveMode].spawn,
+            resumeArgs: PRODUCTION_OPENCODE_ARGS_BY_MODE[effectiveMode].resume,
+            listArgs: PRODUCTION_OPENCODE_ARGS_BY_MODE[effectiveMode].list,
+          }
+        : { mode: effectiveMode };
       const common = {
         runner: harnessSpawnRunner,
         buildEnvironment: buildHarnessEnvironment,
@@ -11360,9 +11411,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 invocationArgs: bindingInvocationArgs,
                 environmentRecords: bindingEnvironmentRecords,
               },
-              spawnArgs: PRODUCTION_OPENCODE_ARGS.spawn,
-              resumeArgs: PRODUCTION_OPENCODE_ARGS.resume,
-              listArgs: PRODUCTION_OPENCODE_ARGS.list,
+              ...modeOptions,
               // GH-347 DEC-4: the declared grace is waited through the one
               // injected delay fact with reason `terminate-grace`.
               terminateWait: (ms) => dispatchDelay(ms, "terminate-grace"),

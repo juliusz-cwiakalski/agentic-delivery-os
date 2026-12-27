@@ -104,7 +104,7 @@ describe("TC-HARNESS-005 the shipped default is pinned data", () => {
       expect(evaluateHarnessVersion("opencode v2.3.2").verdict).toBe("inside");
       expect(evaluateHarnessVersion("opencode v2.1.7").verdict).toBe("outside");
       if (resolved.ok) {
-        expect(resolved.value.mode).toBe("per-invocation-private-server");
+        expect(resolved.value.mode).toBe("managed-background-service");
       }
     }
   });

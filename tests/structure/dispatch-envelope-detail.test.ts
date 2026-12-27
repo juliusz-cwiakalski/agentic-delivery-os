@@ -226,13 +226,14 @@ describe("TC-HARNESS-035 detail.harness projection", () => {
         error: {
           kind: "harness",
           code: "harness.mode.unavailable",
-          summary: "requested managed-background-service",
+          summary:
+            "requested mode running-server-client is unavailable; supported modes are managed-background-service, per-invocation-private-server",
           detail: {
             harness: {
               kind: "opencode",
               observedVersion: "2.3.2",
               versionVerdict: "inside",
-              mode: "managed-background-service",
+              mode: "running-server-client",
             },
           },
         },
@@ -246,7 +247,7 @@ describe("TC-HARNESS-035 detail.harness projection", () => {
       kind: "opencode",
       observedVersion: "2.3.2",
       versionVerdict: "inside",
-      mode: "managed-background-service",
+      mode: "running-server-client",
     });
   });
 

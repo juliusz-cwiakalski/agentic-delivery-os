@@ -9,6 +9,7 @@ export type ModeFixture = {
   readonly declared: unknown;
   readonly configured: boolean;
   readonly expected: "defaults" | "configured" | "config.value.invalid";
+  readonly expectedMode?: "managed-background-service" | "per-invocation-private-server";
   readonly note: string;
 };
 
@@ -18,14 +19,24 @@ export const MODE_FIXTURES: readonly ModeFixture[] = [
     declared: undefined,
     configured: false,
     expected: "defaults",
-    note: "the branch states no mode",
+    expectedMode: "managed-background-service",
+    note: "the branch states no mode; the shipped default is the managed mode",
   },
   {
-    id: "MODE-explicit-default",
+    id: "MODE-explicit-per-invocation",
     declared: "per-invocation-private-server",
     configured: true,
     expected: "configured",
-    note: "the default spelled out explicitly",
+    expectedMode: "per-invocation-private-server",
+    note: "the supported per-invocation mode spelled out explicitly",
+  },
+  {
+    id: "MODE-explicit-managed",
+    declared: "managed-background-service",
+    configured: true,
+    expected: "configured",
+    expectedMode: "managed-background-service",
+    note: "the supported managed mode spelled out explicitly",
   },
   {
     id: "MODE-unknown",

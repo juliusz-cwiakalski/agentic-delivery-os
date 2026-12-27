@@ -141,14 +141,17 @@ describe("TC-HARNESS-010 GH-335 decision records", () => {
 });
 
 describe("TC-HARNESS-010 the record and the code cannot drift", () => {
-  test("the integration-mode record's chosen mode equals the delivered constant", () => {
-    const mode = read(MODE_RECORD);
+  test("the TDR-0100 chosen mode equals the delivered constant and TDR-0042 stays pinned", () => {
+    const current = read(TDR_0100);
     expect(HARNESS_MODES as readonly string[]).toContain(DEFAULT_HARNESS_MODE);
-    expect(DEFAULT_HARNESS_MODE).toBe("per-invocation-private-server");
-    expect(mode).toContain(`**Chosen mode value:** \`${DEFAULT_HARNESS_MODE}\``);
+    expect(DEFAULT_HARNESS_MODE).toBe("managed-background-service");
+    expect(current).toContain(`**Chosen mode value:** \`${DEFAULT_HARNESS_MODE}\``);
     for (const member of HARNESS_MODES) {
-      expect(mode, member).toContain(member);
+      expect(current, member).toContain(member);
     }
+    const prior = read(MODE_RECORD);
+    expect(prior).toContain("**Chosen mode value:** `per-invocation-private-server`");
+    expect(prior).toContain("rigor: R2");
   });
 });
 
@@ -278,5 +281,69 @@ describe("TC-GH480-001 TDR-0091 records the operator-admitted harness window", (
     expect(row, `${file} needs an index row`).toBeDefined();
     expect(row ?? "").toContain("TDR-0091");
     expect(row ?? "").toContain("Proposed");
+  });
+});
+
+const TDR_0100 = "doc/decisions/TDR-0100-opencode-shared-background-service-mode.md";
+
+describe("TC-GH555-001 TDR-0100 records the shared background service selection", () => {
+  test("the record exists as a Proposed R2 TDR with the plural owners key", () => {
+    expect(existsSync(join(ROOT, TDR_0100)), `${TDR_0100} must exist`).toBe(true);
+    const body = read(TDR_0100);
+    expect(body).toContain("id: TDR-0100");
+    expect(body).toContain("decision_type: tdr");
+    expect(body).toContain("status: Proposed");
+    expect(body).toContain("decision_date: null");
+    expect(body).toContain("rigor: R2");
+    expect(body).toMatch(/^owners: \["Juliusz Ćwiąkalski"\]$/m);
+  });
+
+  test("the record carries a non-empty R2 body", () => {
+    const body = read(TDR_0100);
+    for (const heading of R2_SECTIONS) {
+      const section = sectionBody(body, heading);
+      expect(section.length, `${TDR_0100} ${heading} must be non-empty`).toBeGreaterThan(120);
+    }
+  });
+
+  test("the record names managed-background-service, the three mode surfaces and the read-only rationale", () => {
+    const body = read(TDR_0100);
+    for (const member of HARNESS_MODES) {
+      expect(body, member).toContain(member);
+    }
+    expect(body).toContain("--standalone");
+    expect(body).toContain("service start");
+    expect(body).toContain("--server");
+    expect(body).toContain("**Chosen mode value:** `managed-background-service`");
+    expect(body.toLowerCase()).toContain("read-only direct-store rationale");
+    expect(body).toContain("PRAGMA query_only");
+  });
+
+  test("the record references TDR-0042 with a scoped amendment", () => {
+    const body = read(TDR_0100);
+    expect(body).toContain("TDR-0042");
+    expect(body.toLowerCase()).toContain("scoped amendment");
+    expect(body).toContain("TDR-0042 is not edited");
+  });
+
+  test("the decision index carries the TDR-0100 link row", () => {
+    const index = read(INDEX);
+    const file = TDR_0100.slice("doc/decisions/".length);
+    const row = index.split("\n").find((line) => line.includes(`](${file})`));
+    expect(row, `${file} needs an index row`).toBeDefined();
+    expect(row ?? "").toContain("TDR-0100");
+    expect(row ?? "").toContain("Proposed");
+    expect(row ?? "").toContain("2026-12-26");
+    expect(row ?? "").toContain("Juliusz Ćwiąkalski");
+  });
+
+  test("the decision register carries a harness adapter entry naming TDR-0100", () => {
+    const register = read(REGISTER);
+    const row = register.split("\n").find((line) => line.includes("| Harness adapter contract |"));
+    expect(row, "the harness adapter register row must exist").toBeDefined();
+    expect(row ?? "").toContain("(TDR-0100-opencode-shared-background-service-mode.md)");
+    expect(row ?? "").toContain("TDR-0100");
+    expect(row ?? "").toContain("managed-background-service");
+    expect(row ?? "").toContain("(TDR-0042-opencode-integration-mode.md)");
   });
 });
