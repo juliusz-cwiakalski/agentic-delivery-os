@@ -1,16 +1,11 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-555"
-revision: 2
+revision: 3
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-68bd9ae7fbcd280b07ab46a69965c006"
+  key: "idem-460849373a00a35a357eb5e510b586be"
   outcome: "applied"
 blockers:
-  - ref: 1
-    text: "PH-02 cannot land PH-02-S01..S03: declared step actions exceed the 1200-char step.done commit body cap (PH-02-S01 action 1125 -> rendered body 1329; PH-02-S02 action 2736; PH-02-S03 action 1664; PH-02-S04 783 fits). Shorten PH-02 step actions to <=950 chars via contract revise preserving semantics, paths, verify and IDs; all PH-02 S01-S04 code, tests and docs are implemented and all 20 declared verify test files plus pnpm typecheck and pnpm check:boundaries pass. Then @coder reruns PH-02-S01..S04."
-    owner: "pm"
-    due: "PH-02"
-    raisedAt: "2026-12-26T23:48:11.780Z"
   - ref: 2
     text: "Contract rev 8 shortened PH-02 actions but PH-02-S02 still cannot land: action 902 + 8 verify evidence lines + 107 trailer chars renders a 1269-char step.done body over the 1200 cap (commit.commitlint-failed). PH-02-S01 landed 2cac00ac8 (body 781); PH-02-S03 (906) and PH-02-S04 (709) fit. Shorten only PH-02-S02 action to <=820 chars via contract revise preserving semantics, verify, paths and IDs, then @coder reruns PH-02-S02..S04 and clears blockers 1 and 2."
     owner: "pm"
