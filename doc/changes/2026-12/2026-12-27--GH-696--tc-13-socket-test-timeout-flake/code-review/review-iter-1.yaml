@@ -135,6 +135,7 @@ reproduction:
   - "bun test tests/checks/privacy-release.test.ts via obligation run: 7 pass 0 fail"
   - "bunx biome check tests/behaviour/state-service-socket.test.ts exit 0 (8 pre-existing infos); pnpm typecheck exit 0"
   - "scripts/lint-commit-range.sh --base main-tools VERDICT PASS (29 commits, 0 offending)"
+  - "consumer checks: bun test tests/gate/gate-wiring-invariants.test.ts 59 pass 0 fail (timeout-policy scan, 628.88 s, exit 0); bun test tests/structure/store-test-classification.test.ts 6 pass 0 fail (census unchanged, exit 0)"
   - "jaiship plan validate GH-696 valid; jaiship lint change GH-696 pass; jaiship verify change GH-696 verify.ledger.incomplete (RFIND-11)"
   - "scratch mutants outside the repo (/tmp/opencode/gh696-review): M1 killed 52.73 ms, M2 killed 30000.37 ms, M3 17.85 ms, M4 30000.46 ms; source tree unchanged"
   - "not reproduced: the CI runs themselves (runs 52014168970, 52014164264) and the ts-test/ts-aggregate gates"
