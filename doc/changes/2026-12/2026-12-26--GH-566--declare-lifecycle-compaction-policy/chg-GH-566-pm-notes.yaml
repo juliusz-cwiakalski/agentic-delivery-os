@@ -73,3 +73,9 @@ notes:
   - text: "Retro: GH-566 authored its decision record as TDR-0100 while main-tools concurrently merged GH-555's TDR-0100, causing a decision-id/filename collision and a five-path merge conflict at PR sync. Prevent recurrence: allocate decision-record ids against the latest fetched base or coordinate concurrent decision ids before authoring, and re-check decision-id uniqueness at sync."
     type: retro
     date: "2026-12-27"
+  - text: "PR created: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/701 (PR #701, OPEN, ready for review, not draft; base main-tools, head feat/GH-566/declare-lifecycle-compaction-policy @ 36d2c3a438f21ced034836a600087c12929eca6c; title verbatim `feat(GH-566): declare lifecycle compaction policy for delivery seats`, body verbatim from `jaiship message pr GH-566 --json`; @pr-manager pushed branch with tracking before create). PR-phase sync after the manual base merge: `jaiship sync GH-566 --json` outcome=up-to-date behind=false baseHead=b9f5cb6cf974c776f27292d2609fea00b72d9b63 headBefore=a4525b574afac3ef25311fce458884eeed721e24 consumed=false recorded=true (no-work arm: no pre-PR gate re-run, push or CI read)."
+    type: info
+    date: "2026-12-27"
+  - text: "Gates range-lint verdict (post-sync): outcome=PASS, commits in range=101 (base main-tools, merge-base b9f5cb6cf974c776f27292d2609fea00b72d9b63, head 36d2c3a438f21ced034836a600087c12929eca6c), offending-commit count=0, mode=none, resolved commitlint binary=node_modules/.bin/commitlint (origin=repository-local, ref=refs/remotes/origin/main-tools). Log tmp/tmpdir/gh566-range-lint-post-sync.log."
+    type: info
+    date: "2026-12-27"
