@@ -484,11 +484,44 @@ const gh664ChangesetViolations = (
     violations.push(`${GH664_CHANGESET}: changeset body is empty`);
   }
   const lower = body.toLowerCase();
+  const plain = lower.replace(/`/gu, "");
   if (outcome === "keep") {
     if (!lower.includes("validated invocation") || !lower.includes("helper")) {
       violations.push(
         `${GH664_CHANGESET}: body does not describe the delivered keep outcome (validated invocation helper)`,
       );
+    }
+    const keepPhrases = [
+      {
+        name: "lazy root marker open from the first package build hook under pnpm check",
+        present: () =>
+          plain.includes("lazy root marker open") &&
+          plain.includes("first package build hook") &&
+          plain.includes("pnpm check"),
+      },
+      {
+        name: "postcheck close and absent precheck",
+        present: () => plain.includes("postcheck close") && plain.includes("absent precheck"),
+      },
+      {
+        name: "no node:child_process in production.ts",
+        present: () => plain.includes("production.ts") && plain.includes("no node:child_process"),
+      },
+      {
+        name: "Linux /proc marker-discovery precondition with one bounded fallback log line",
+        present: () =>
+          plain.includes("/proc") &&
+          plain.includes("marker-discovery precondition") &&
+          plain.includes("bounded") &&
+          plain.includes("log"),
+      },
+    ] as const;
+    for (const phrase of keepPhrases) {
+      if (!phrase.present()) {
+        violations.push(
+          `${GH664_CHANGESET}: body does not describe the delivered keep outcome (${phrase.name})`,
+        );
+      }
     }
   } else if (
     !lower.includes("direct-build retention") ||
@@ -522,7 +555,7 @@ describe("GH-664 TC-09 outcome-aware five-package minor changeset", () => {
 ${fiveMinorLines()}
 ---
 
-Add the validated invocation helper \`scripts/gate/build-once.ts\` so each package builds at most once in one validated invocation.
+Add the validated invocation helper \`scripts/gate/build-once.ts\` so each package builds at most once in one validated invocation: lazy root marker open from the first package build hook under pnpm check, postcheck close, and absent precheck; the lifecycle recorder in production.ts resolves the checkout scratch base with no node:child_process; Linux /proc marker-discovery precondition logs one bounded fallback log line when unavailable.
 
 Rollback reverts the change commits and restores the prior direct build scripts.
 `;
@@ -554,6 +587,26 @@ Rollback reverts the change commits and restores the prior direct build scripts.
     expect(gh664ChangesetViolations(validKeep, "revert").join("\n")).toContain(
       "does not describe the delivered revert outcome",
     );
+    expect(
+      gh664ChangesetViolations(
+        validKeep.replace("lazy root marker open", "automatic marker"),
+        "keep",
+      ).join("\n"),
+    ).toContain("lazy root marker open from the first package build hook under pnpm check");
+    expect(
+      gh664ChangesetViolations(validKeep.replace("absent precheck", "precheck hook"), "keep").join(
+        "\n",
+      ),
+    ).toContain("postcheck close and absent precheck");
+    expect(
+      gh664ChangesetViolations(
+        validKeep.replace("no node:child_process", "no spawns"),
+        "keep",
+      ).join("\n"),
+    ).toContain("no node:child_process in production.ts");
+    expect(
+      gh664ChangesetViolations(validKeep.replace("Linux /proc", "Linux"), "keep").join("\n"),
+    ).toContain("Linux /proc marker-discovery precondition");
     expect(
       gh664ChangesetViolations(
         `---

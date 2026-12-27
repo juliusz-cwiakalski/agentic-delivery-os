@@ -1,10 +1,15 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-664"
-revision: 16
-generatedBy: "blockers sync@0.1.0"
+revision: 17
+generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-bbc4208e8225dcad862b5c50006bcd6c"
+  key: "idem-95ce6834e6a531ba0d70fd136c2a1951"
   outcome: "applied"
-blockers: []
+blockers:
+  - ref: 1
+    text: "Contract revision 20 work.commands.cmd-invariant-gate-wiring (bun test tests/gate/gate-wiring-invariants.test.ts) sets timeoutMs 300000, but the suite needs ~520-600s on this host: GH-593 TC-17 runs the real 10-step fast tier four times, ~138s each (test-structure ~86-93s). Standalone full suite passed 59/59 in 520s; standalone under 340s reaches pair 1 (~304s) with passing assertions then times out; preflight GH-664 failed only this command at 300s in two runs (22:50 and 00:48) and step done admission requires green preflight. Please revise the cited command timeoutMs to 600000 (declared max) via contract-author; no code or test regression is implicated (PH-05 code/test/measurement edits are otherwise verified and ready)."
+    owner: "pm"
+    due: "PH-05"
+    raisedAt: "2026-12-27T01:44:48.433Z"
 questions: []
 decisions: []
