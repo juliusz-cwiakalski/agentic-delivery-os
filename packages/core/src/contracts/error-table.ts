@@ -1297,9 +1297,9 @@ export const ERROR_TABLE = [
     retryable: false,
     consequence: "not_landed",
     remediationHint:
-      "Set the harness mode to the delivered default or unset it, then retry the dispatch; no runtime fallback is applied.",
+      "Set the harness mode to a supported mode (managed-background-service or per-invocation-private-server) or unset it, then retry the dispatch; no runtime fallback is applied.",
     projectionClass: "user-validation",
-    summary: "The requested harness integration mode is not the available mode.",
+    summary: "The requested harness integration mode is not a supported mode.",
   },
   {
     code: "harness.profile.model-unrepresentable",

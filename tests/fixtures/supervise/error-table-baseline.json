@@ -927,9 +927,9 @@
       "user",
       false,
       "not_landed",
-      "Set the harness mode to the delivered default or unset it, then retry the dispatch; no runtime fallback is applied.",
+      "Set the harness mode to a supported mode (managed-background-service or per-invocation-private-server) or unset it, then retry the dispatch; no runtime fallback is applied.",
       "user-validation",
-      "The requested harness integration mode is not the available mode."
+      "The requested harness integration mode is not a supported mode."
     ],
     [
       "harness.profile.model-unrepresentable",

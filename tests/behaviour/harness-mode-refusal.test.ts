@@ -1,37 +1,39 @@
 /**
- * TC-HARNESS-008 — an unavailable requested mode refuses naming the requested
- * and the available mode, before any session (M-03, AC-F2-3).
+ * TC-HARNESS-008 — the declared unsupported mode refuses naming the requested
+ * and supported modes before any session; supported modes are admitted
+ * (GH-555 AC-05).
  */
 import { describe, expect, test } from "bun:test";
 import { harnessRefusalDetail, runDispatch } from "../../packages/core/src/app/dispatch";
 import { readDispatchAttempts } from "../../packages/core/src/app/dispatch-ledger";
-import { DEFAULT_HARNESS_MODE, HARNESS_MODES } from "../../packages/core/src/contracts/index";
+import { HARNESS_MODES, SUPPORTED_HARNESS_MODES } from "../../packages/core/src/contracts/index";
 import { readsFrom } from "../fixtures/dispatch/golden/harness";
 import { createDispatchState } from "../fixtures/dispatch/harness";
 import { createPropagationHarness } from "../fixtures/harness/propagation-harness";
 
-const NON_DEFAULT_MODES = HARNESS_MODES.filter((mode) => mode !== DEFAULT_HARNESS_MODE);
+const UNSUPPORTED_MODE = "running-server-client";
+const SUPPORTED_CONTROLS = SUPPORTED_HARNESS_MODES;
 
 describe("TC-HARNESS-008 an unavailable mode", () => {
-  test("each non-default mode refuses with the closed identity and names both modes", async () => {
-    for (const mode of NON_DEFAULT_MODES) {
-      const harness = createPropagationHarness({ versionVerdict: "inside", mode });
-      const result = await harness.port.spawn({
-        workItemRef: "GH-335",
-        prompt: "synthetic",
-        descriptor: { kind: "host", workDirectory: "/synthetic", environment: [] },
-      });
-      expect(result.ok, mode).toBe(false);
-      if (result.ok) continue;
-      expect(result.error.code, mode).toBe("harness.mode.unavailable");
-      expect(result.error.summary ?? "", mode).toContain(mode);
-      expect(result.error.summary ?? "", mode).toContain(DEFAULT_HARNESS_MODE);
-      expect(harness.invocations).toHaveLength(0);
-    }
+  test("running-server-client refuses with the closed identity naming requested and supported modes", async () => {
+    expect(HARNESS_MODES as readonly string[]).toContain(UNSUPPORTED_MODE);
+    const harness = createPropagationHarness({ versionVerdict: "inside", mode: UNSUPPORTED_MODE });
+    const result = await harness.port.spawn({
+      workItemRef: "GH-335",
+      prompt: "synthetic",
+      descriptor: { kind: "host", workDirectory: "/synthetic", environment: [] },
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.code).toBe("harness.mode.unavailable");
+    expect(result.error.summary ?? "").toContain("running-server-client");
+    expect(result.error.summary ?? "").toContain("managed-background-service");
+    expect(result.error.summary ?? "").toContain("per-invocation-private-server");
+    expect(harness.invocations).toHaveLength(0);
   }, 30_000);
 
-  test("the disclosed member names the requested mode with an inside verdict", () => {
-    const requested = NON_DEFAULT_MODES[0] ?? "managed-background-service";
+  test("the disclosed four-member detail names the requested running-server-client mode", () => {
+    const requested = UNSUPPORTED_MODE;
     const detail = harnessRefusalDetail("harness.mode.unavailable", {
       kind: "opencode",
       observedVersion: "2.3.2",
@@ -44,23 +46,31 @@ describe("TC-HARNESS-008 an unavailable mode", () => {
       versionVerdict: "inside",
       mode: requested,
     });
+    expect(Object.keys(detail ?? {}).sort()).toEqual([
+      "kind",
+      "mode",
+      "observedVersion",
+      "versionVerdict",
+    ]);
   }, 30_000);
 
-  test("the paired default-mode control spawns", async () => {
-    const harness = createPropagationHarness({ versionVerdict: "inside" });
-    const result = await harness.port.spawn({
-      workItemRef: "GH-335",
-      prompt: "synthetic",
-      descriptor: { kind: "host", workDirectory: "/synthetic", environment: [] },
-    });
-    expect(result.ok).toBe(true);
-    expect(harness.invocations).toHaveLength(1);
+  test("supported managed and per-invocation modes spawn with one invocation", async () => {
+    for (const mode of SUPPORTED_CONTROLS) {
+      const harness = createPropagationHarness({ versionVerdict: "inside", mode });
+      const result = await harness.port.spawn({
+        workItemRef: "GH-335",
+        prompt: "synthetic",
+        descriptor: { kind: "host", workDirectory: "/synthetic", environment: [] },
+      });
+      expect(result.ok, mode).toBe(true);
+      expect(harness.invocations, mode).toHaveLength(1);
+    }
   }, 30_000);
 
   test("an admission refusal claims no lease, starts no child, and appends no record", async () => {
     const state = createDispatchState("mode-refusal");
     let claims = 0;
-    const requested = NON_DEFAULT_MODES[0] ?? "managed-background-service";
+    const requested = UNSUPPORTED_MODE;
     const result = await runDispatch({
       store: state.store,
       fenceToken: state.fenceToken,
@@ -93,7 +103,7 @@ describe("TC-HARNESS-008 an unavailable mode", () => {
         error: {
           kind: "harness",
           code: "harness.mode.unavailable",
-          summary: `requested mode ${requested} is unavailable; the available mode is ${DEFAULT_HARNESS_MODE}`,
+          summary: `requested mode ${requested} is unavailable; supported modes are ${SUPPORTED_HARNESS_MODES.join(", ")}`,
           harness: harnessRefusalDetail("harness.mode.unavailable", {
             kind: "opencode",
             observedVersion: "2.3.2",

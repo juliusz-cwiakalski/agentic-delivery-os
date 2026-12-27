@@ -96,7 +96,7 @@ export const PRODUCTION_DEFAULTS = {
   },
   harness: {
     kind: "opencode",
-    mode: "per-invocation-private-server",
+    mode: "managed-background-service",
     execution: {
       kind: "host",
     },

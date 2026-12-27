@@ -4,13 +4,15 @@
  * Pure: the mode is a declared value or the delivered default. It is never
  * inferred from ambient state, never read from an environment variable, and
  * never silently defaulted when an unknown value is present. Availability is a
- * closed comparison against the delivered default; no dispatch falls back.
+ * closed comparison against `SUPPORTED_HARNESS_MODES`; no dispatch falls back.
  */
 import {
   DEFAULT_HARNESS_MODE,
   HARNESS_MODES,
+  SUPPORTED_HARNESS_MODES,
   type HarnessMode,
   type HarnessModeOrigin,
+  type SupportedHarnessMode,
 } from "#contracts";
 
 /** One mode resolution: the mode with its origin, or a classified configuration refusal. */
@@ -23,13 +25,13 @@ export type HarnessModeResolution =
       readonly summary: string;
     };
 
-/** Whether a requested mode may run: only the delivered default may. */
+/** Whether a requested mode may run: only a supported mode may. */
 export type HarnessModeAvailability =
-  | { readonly available: true; readonly mode: HarnessMode }
+  | { readonly available: true; readonly mode: SupportedHarnessMode }
   | {
       readonly available: false;
       readonly requested: HarnessMode;
-      readonly availableMode: HarnessMode;
+      readonly availableModes: readonly SupportedHarnessMode[];
     };
 
 /**
@@ -64,8 +66,12 @@ export const resolveHarnessMode = (input: {
   };
 };
 
-/** Whether a resolved mode is the one the delivery may run. */
-export const evaluateHarnessModeAvailability = (requested: HarnessMode): HarnessModeAvailability =>
-  requested === DEFAULT_HARNESS_MODE
-    ? { available: true, mode: requested }
-    : { available: false, requested, availableMode: DEFAULT_HARNESS_MODE };
+/** Whether a resolved mode is a supported mode the delivery may run. */
+export const evaluateHarnessModeAvailability = (
+  requested: HarnessMode,
+): HarnessModeAvailability => {
+  if ((SUPPORTED_HARNESS_MODES as readonly string[]).includes(requested)) {
+    return { available: true, mode: requested as SupportedHarnessMode };
+  }
+  return { available: false, requested, availableModes: SUPPORTED_HARNESS_MODES };
+};

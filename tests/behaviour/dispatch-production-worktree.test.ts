@@ -1322,7 +1322,9 @@ const makeLifecycleWorld = (
   mkdirSync(join(repo, BRAND.configDirectoryName), { recursive: true });
   writeFileSync(
     join(repo, BRAND.configDirectoryName, PROVIDER_PROFILES_CONFIG_FILE),
-    DEFAULT_MODE_CONFIG,
+    options?.harnessConfig === undefined
+      ? DEFAULT_MODE_CONFIG
+      : `${DEFAULT_MODE_CONFIG}${options.harnessConfig}`,
   );
   git(repo, ["add", BRAND.configDirectoryName]);
   git(repo, ["commit", "-q", "-m", "chore: provider profiles"]);
@@ -2361,6 +2363,7 @@ type StopWorld = {
   readonly repo: string;
   readonly store: StateStorePort;
   readonly signals: { readonly pid: number; readonly signal: "SIGTERM" | "SIGKILL" }[];
+  readonly groupSignals: { readonly pid: number; readonly signal: "SIGTERM" | "SIGKILL" }[];
   readonly run: (argv: readonly string[]) => Promise<{
     readonly exitCode: number;
     readonly envelope: Record<string, unknown> | undefined;
@@ -2373,7 +2376,7 @@ type StopWorld = {
   readonly dispose: () => void;
 };
 
-const makeStopWorld = (label: string): StopWorld => {
+const makeStopWorld = (label: string, options?: { readonly harnessConfig?: string }): StopWorld => {
   const root = mkdtempSync(join(tmpdir(), `gh475-stop-${label}-`));
   const repo = join(root, "repo");
   mkdirSync(repo, { recursive: true });
@@ -2406,17 +2409,28 @@ const makeStopWorld = (label: string): StopWorld => {
   // The API-04 injection seam: the tree lists the lane's session pid and stops
   // listing it once signalled, so the composed stop confirms without escalating.
   const signals: { readonly pid: number; readonly signal: "SIGTERM" | "SIGKILL" }[] = [];
+  const groupSignals: { readonly pid: number; readonly signal: "SIGTERM" | "SIGKILL" }[] = [];
   let sessionLive = true;
+  const stopSignal = (
+    record: { readonly pid: number; readonly signal: "SIGTERM" | "SIGKILL" }[],
+    pid: number,
+    signal: "SIGTERM" | "SIGKILL",
+  ): boolean => {
+    record.push({ pid, signal });
+    if (pid === STOP_SESSION_PID) sessionLive = false;
+    return true;
+  };
   const terminateTree = {
     list: () =>
       sessionLive
         ? [{ pid: STOP_SESSION_PID, argv: ["opencode", "run", "--session", STOP_SESSION] }]
         : [],
-    signalTree: (pid: number, signal: "SIGTERM" | "SIGKILL"): boolean => {
-      signals.push({ pid, signal });
-      if (pid === STOP_SESSION_PID) sessionLive = false;
-      return true;
-    },
+    signalTree: (pid: number, signal: "SIGTERM" | "SIGKILL"): boolean =>
+      stopSignal(signals, pid, signal),
+    signalPid: (pid: number, signal: "SIGTERM" | "SIGKILL"): boolean =>
+      stopSignal(signals, pid, signal),
+    signalGroup: (pid: number, signal: "SIGTERM" | "SIGKILL"): boolean =>
+      stopSignal(groupSignals, pid, signal),
   };
   const spawnRunner: HarnessSpawnRunner = async () => ({
     stdout: JSON.stringify({
@@ -2562,6 +2576,7 @@ const makeStopWorld = (label: string): StopWorld => {
     repo,
     store,
     signals,
+    groupSignals,
     run,
     seedLane,
     seedOperatorPark,
@@ -2609,6 +2624,25 @@ describe("GH-475 the mounted operator stop through the production composition", 
       expect(parks[0]?.repository).toBe(statusData?.repository);
       expect(parks[0]?.until).toBe(STOP_UNTIL_MS);
       expect(world.signals).toEqual([{ pid: STOP_SESSION_PID, signal: "SIGTERM" }]);
+    } finally {
+      world.dispose();
+    }
+  }, 30_000);
+
+  test("a configured running-server-client operator stop signals exact client pid via signalPid with zero signalGroup calls and records the park", async () => {
+    const world = makeStopWorld("running-client", {
+      harnessConfig: "harness:\n  mode: running-server-client\n",
+    });
+    try {
+      world.seedLane("GH-427");
+      const stopped = await world.run(stopArgs("GH-427", STOP_UNTIL));
+      expect(stopped.exitCode).toBe(0);
+      expect(stopped.envelope?.error).toBeUndefined();
+      const parks = world.parks();
+      expect(parks).toHaveLength(1);
+      expect(parks[0]?.cause).toBe("peak-window");
+      expect(world.signals).toEqual([{ pid: STOP_SESSION_PID, signal: "SIGTERM" }]);
+      expect(world.groupSignals).toEqual([]);
     } finally {
       world.dispose();
     }
