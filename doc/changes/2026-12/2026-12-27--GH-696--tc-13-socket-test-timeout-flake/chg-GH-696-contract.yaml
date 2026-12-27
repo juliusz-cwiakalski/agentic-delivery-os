@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-696"
 revision: 1
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Stabilize TC-13 local-only socket test readiness and cleanup"
 kind: "fix"
 changeType: "fix"
@@ -124,7 +124,7 @@ work:
     - {name: "cmd-socket-test", spec: {argv: ["bun", "test", "tests/behaviour/state-service-socket.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-privacy-release", spec: {argv: ["bun", "test", "tests/checks/privacy-release.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: []
+  active: ["contract"]
   removed: []
   risks: []
 notes:
