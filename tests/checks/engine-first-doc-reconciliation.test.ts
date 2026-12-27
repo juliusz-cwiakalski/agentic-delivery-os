@@ -756,10 +756,26 @@ const GH567_DOC_TOKENS = [
   "shared host shell-output",
   "~/.local/share/opencode/shell/<shell-dir>/sh_*.out",
   "not session-partitioned",
+  "counts vary",
   "non-sh_*.out files can exist",
-  "read-denied for non-edit seats",
+  "read-denied for the five declaring standard seats without an appended read * allow",
+  "ceo-assistant",
+  "coder",
+  "contract-author",
+  "pm",
+  "pr-manager",
+  "list-less seats",
+  "readable for the six seats appending read * allow",
+  "readiness-reviewer",
+  "review-feedback-applier",
+  "reviewer",
+  "toolsmith",
+  "external-researcher",
+  "image-generator",
   "reads are limited to sh_*.out",
-  "edits are denied for standard seats",
+  "shell-tree edits are allowed only for the four edit-* seats appending edit * allow",
+  "denied for every other seat",
+  "two read-only seats external-researcher and image-generator, which append edit * deny",
   "grep reaches the shared tree through the base grep allow",
   "four edit-* seats",
   "declared limitation",
@@ -811,9 +827,16 @@ const GH567_TDR_TOKENS = [
   "shared host shell-output",
   "~/.local/share/opencode/shell/",
   "not session-partitioned",
+  "counts vary",
   "non-sh_*.out",
   "sh_*.out",
+  "read-denied for the five declaring standard seats without an appended read * allow",
+  "list-less seats",
+  "six seats appending read * allow",
   "four edit-* seats",
+  "four edit-* seats appending edit * allow",
+  "denied for every other seat",
+  "two read-only seats external-researcher and image-generator, which append edit * deny",
   "delegated autonomous delivery authority",
   "human owner review at the GH-567 pull request",
   "not accepted now",
@@ -823,6 +846,9 @@ const GH567_INDEX_TOKENS = [
   "Amended by GH-528",
   "GH-528",
   "GH-567",
+  "six seats appending",
+  "four edit-* seats appending",
+  "non-sh_*.out files read-denied for the five declaring standard seats and list-less seats",
   "human owner review at the GH-567 pull request",
   "not accepted now",
 ] as const;
@@ -855,6 +881,12 @@ describe("GH-567 TC-08 the engineering docs, TDR amendment, index row and change
         });
       }
     }
+    const agents = gh567Text("AGENTS.md");
+    expect(
+      agents.includes(
+        "State is never searched for outside the change folder's declared discovery path and product roots.",
+      ),
+    ).toBe(true);
     for (const page of [
       "doc/spec/features/feature-context-bundle.md",
       "doc/planning/oss-tooling/milestones/m6/commands/context.md",

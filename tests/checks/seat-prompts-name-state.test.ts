@@ -178,6 +178,8 @@ describe("TC-03 the built lifecycle prompt carries the state stanza", () => {
         present: false,
       });
     }
+    expect(normalized.includes("read-denied for non-edit seats")).toBe(false);
+    expect(normalized.includes("edits are denied for standard seats")).toBe(false);
   });
 });
 
@@ -221,8 +223,17 @@ const GH567_AGENTS_TOKENS = [
   "Permission denied: external_directory",
   "no literal directory string",
   "not session-partitioned",
+  "counts vary",
   "non-`sh_*.out` files can exist",
-  "read-denied for non-edit seats",
+  "read-denied for the five declaring standard seats without an appended `read *` allow",
+  "ceo-assistant",
+  "list-less seats",
+  "readable for the six seats appending `read *` allow",
+  "external-researcher",
+  "image-generator",
+  "shell-tree edits are allowed only for the four edit-* seats appending `edit *` allow",
+  "denied for every other seat",
+  "two read-only seats `external-researcher` and `image-generator`, which append `edit *` deny",
   "grep reaches the shared tree through the base grep allow",
   "TDR-0089 GH-567 amendment",
 ] as const;
@@ -236,7 +247,9 @@ describe("GH-567 TC-07 root AGENTS.md names proactive allowed locations and shar
     }
   });
 
-  test("AGENTS.md preserves the three-scope state stanza, no-outside-search sentence and checkout-local scratch rule", () => {
+  // GH-567 adds the current-state no-outside-search sentence; the merge base
+  // fe0e6308a carries no such sentence, so this pins an addition, not a preserved clause.
+  test("AGENTS.md keeps the three-scope state stanza and checkout-local scratch rule and adds the current-state no-outside-search sentence", () => {
     for (const marker of SCOPE_MARKERS) {
       expect({ marker, present: normalized.includes(marker) }).toEqual({
         marker,

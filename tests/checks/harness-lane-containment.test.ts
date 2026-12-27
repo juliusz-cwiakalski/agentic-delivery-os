@@ -30,7 +30,7 @@
  *
  * It does not spawn the harness binary and it never reads the live state
  * directory: the lane, home and state-root paths below are fixture strings.
- * The eight agent definitions are read as data (their YAML frontmatter), never
+ * The agent definitions are read as data (their YAML frontmatter), never
  * executed.
  */
 import { describe, expect, test } from "bun:test";
@@ -758,6 +758,26 @@ const STANDARD_READ_SEATS = [
   "pr-manager",
 ] as const;
 
+/** The two seats appending `read *` allow and `edit *` deny (read-only overrides). */
+const READ_ONLY_READ_ALLOW_SEATS = ["external-researcher", "image-generator"] as const;
+
+/** The thirteen list-less seats that inherit global rules only. */
+const LIST_LESS_SEATS = [
+  "acceptance-author",
+  "bootstrapper",
+  "ceo",
+  "committer",
+  "decision-advisor",
+  "decision-critic",
+  "designer",
+  "doc-syncer",
+  "editor",
+  "fixer",
+  "image-reviewer",
+  "meeting-organizer",
+  "runner",
+] as const;
+
 const ruleIndex = (
   rules: readonly Rule[],
   action: string,
@@ -839,7 +859,7 @@ describe("GH-567 AC-01/PROOF-01/TC-01 the shared host shell-output read carve-ou
 });
 
 describe("GH-567 AC-02/PROOF-02/TC-02 shell-tree restrictions and seat overrides", () => {
-  test("a non-sh_*.out read under the shared shell tree is denied for the standard read seats", () => {
+  test("a non-sh_*.out read under the shared shell tree is denied for the five declaring standard seats", () => {
     for (const seat of STANDARD_READ_SEATS) {
       for (const path of [SHARED_SHELL_NON_SH_FILE, SHARED_SHELL_NESTED_NON_SH_FILE]) {
         const verdict = evaluatePath({ action: "read", path }, seat);
@@ -850,15 +870,53 @@ describe("GH-567 AC-02/PROOF-02/TC-02 shell-tree restrictions and seat overrides
     }
   });
 
-  test("the appended read * allow resolves a non-sh_*.out read to allow for its seats (declared limit)", () => {
+  test("a non-sh_*.out read under the shared shell tree is denied for every list-less seat", () => {
+    for (const seat of LIST_LESS_SEATS) {
+      for (const path of [SHARED_SHELL_NON_SH_FILE, SHARED_SHELL_NESTED_NON_SH_FILE]) {
+        const verdict = evaluatePath({ action: "read", path }, seat);
+        expect(verdict.effect, `${seat} ${path}`).toBe("deny");
+        expect(verdict.action, `${seat} ${path}`).toBe("read");
+        expect(verdict.resource, `${seat} ${path}`).toContain(".local/share/opencode/shell");
+      }
+    }
+  });
+
+  test("the six seats appending read * allow resolve a non-sh_*.out read to allow (declared limit)", () => {
+    expect(READ_ALLOW_SEATS.size).toBe(6);
     for (const seat of READ_ALLOW_SEATS) {
       const verdict = evaluatePath({ action: "read", path: SHARED_SHELL_NON_SH_FILE }, seat);
       expect(verdict.effect, `${seat} read`).toBe("allow");
     }
   });
 
-  test("editing any file under the shared shell tree is denied for every seat without an edit * allow", () => {
-    for (const seat of SEATS) {
+  test("the two read-only seats external-researcher and image-generator append read * allow and edit * deny", () => {
+    for (const seat of READ_ONLY_READ_ALLOW_SEATS) {
+      const rules = expandRules(readAgentPermissions(seat));
+      expect(
+        rules.some(
+          (rule) => rule.action === "read" && rule.resource === "*" && rule.effect === "allow",
+        ),
+        `${seat} appended read * allow`,
+      ).toBe(true);
+      expect(
+        rules.some(
+          (rule) => rule.action === "edit" && rule.resource === "*" && rule.effect === "deny",
+        ),
+        `${seat} appended edit * deny`,
+      ).toBe(true);
+      for (const path of [SHARED_SHELL_FILE, SHARED_SHELL_NON_SH_FILE]) {
+        expect(evaluatePath({ action: "read", path }, seat).effect, `${seat} read ${path}`).toBe(
+          "allow",
+        );
+        expect(evaluatePath({ action: "edit", path }, seat).effect, `${seat} edit ${path}`).toBe(
+          "deny",
+        );
+      }
+    }
+  });
+
+  test("editing any file under the shared shell tree is denied for every other seat (declaring and list-less)", () => {
+    for (const seat of [...SEATS, ...LIST_LESS_SEATS]) {
       if (EDIT_ALLOW_SEATS.has(seat)) continue;
       for (const path of [SHARED_SHELL_FILE, SHARED_SHELL_NON_SH_FILE]) {
         const verdict = evaluatePath({ action: "edit", path }, seat);
@@ -870,6 +928,7 @@ describe("GH-567 AC-02/PROOF-02/TC-02 shell-tree restrictions and seat overrides
   });
 
   test("the four edit-* seats' appended read * and edit * allow overrides both shell-tree denies (declared limit)", () => {
+    expect(EDIT_ALLOW_SEATS.size).toBe(4);
     for (const seat of EDIT_ALLOW_SEATS) {
       for (const path of [SHARED_SHELL_FILE, SHARED_SHELL_NON_SH_FILE]) {
         const read = evaluatePath({ action: "read", path }, seat);

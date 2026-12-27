@@ -75,11 +75,17 @@ local-state scopes instead.
 
 The committed lane containment also admits reads of the shared host shell-output
 pattern `~/.local/share/opencode/shell/<shell-dir>/sh_*.out`. The shared tree is
-not session-partitioned across host sessions and sibling lanes: non-`sh_*.out`
-files can exist and are read-denied for non-edit seats, reads are limited to
-`sh_*.out`, edits are denied for standard seats, grep reaches the shared tree
-through the base grep allow, and the four edit-* seats' appended `read *`/`edit *`
-allow overrides the shell-tree read and edit denies (a declared limitation). Paths
+not session-partitioned across host sessions and sibling lanes and counts vary: non-`sh_*.out` files can exist and are read-denied for the five declaring
+standard seats without an appended `read *` allow (`ceo-assistant`, `coder`,
+`contract-author`, `pm`, `pr-manager`) and for list-less seats, and are readable
+for the six seats appending `read *` allow (`readiness-reviewer`,
+`review-feedback-applier`, `reviewer`, `toolsmith`, `external-researcher`,
+`image-generator`) as a declared limitation; reads are limited to `sh_*.out`,
+shell-tree edits are allowed only for the four edit-* seats appending `edit *`
+allow (`readiness-reviewer`, `review-feedback-applier`, `reviewer`, `toolsmith`)
+and denied for every other seat (including the two read-only seats
+`external-researcher` and `image-generator`, which append `edit *` deny), and
+grep reaches the shared tree through the base grep allow. Paths
 under `~/.local/share/opencode/` outside the shell tree stay external-denied. A
 harness refusal reads `Permission denied: external_directory`, its failure header
 names the target path, and the message prints no literal directory string. See the

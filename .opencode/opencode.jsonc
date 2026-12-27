@@ -17,13 +17,19 @@
   // sibling lane: the tree is observed not session-partitioned, so every
   // `<shell-dir>/sh_*.out` file is readable for every seat including coder, pm,
   // contract-author and the four edit-* seats; counts vary and non-`sh_*.out`
-  // files can exist (for example agent-written logs) and stay read-denied for
-  // standard seats. The read allow is limited to `sh_*.out` after the
-  // shell-tree read deny; grep reaches the shared tree through the base grep
-  // allow after the external gate; the shell-tree edit deny keeps the tree
-  // read-only for standard seats, while the four edit-* seats' appended
-  // `read *`/`edit *` allow overrides the shell-tree read and edit denies.
-  // Paths under `~/.local/share/opencode/` outside the shell tree stay
+  // files can exist (for example agent-written logs) and are read-denied for
+  // the five declaring standard seats without an appended `read *` allow
+  // (`ceo-assistant`, `coder`, `contract-author`, `pm`, `pr-manager`) and for
+  // list-less seats, while the six seats appending `read *` allow
+  // (`readiness-reviewer`, `review-feedback-applier`, `reviewer`, `toolsmith`,
+  // `external-researcher`, `image-generator`) resolve them to allow. The read
+  // allow is limited to `sh_*.out` after the shell-tree read deny; grep reaches
+  // the shared tree through the base grep allow after the external gate; the
+  // shell-tree edit deny keeps the tree read-only for every seat except the
+  // four edit-* seats appending `edit *` allow (`readiness-reviewer`,
+  // `review-feedback-applier`, `reviewer`, `toolsmith`), while the two
+  // read-only seats `external-researcher` and `image-generator` append `edit *`
+  // deny. Paths under `~/.local/share/opencode/` outside the shell tree stay
   // external_directory-denied. See the TDR-0089 GH-567 amendment. Glob, list,
   // the withdrawn tool-call bound (absent on harness 2.3.2) and shell tool
   // containment beyond this read-side shell-output carve-out are #468
