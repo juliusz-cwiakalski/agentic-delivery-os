@@ -1,5 +1,117 @@
+version: 1
 iteration: 1
+mode: local
+work_item_ref: GH-555
+branch: feat/GH-555/reuse-shared-opencode-background-service
 status: PASS
+summary: "Round 1 reviews the whole change on candidate 604be7f54 (contract revision 10; shape phased; flags contract, thin-coverage, first-of-a-kind, irreversible). The implementation matches the contract: SUPPORTED_HARNESS_MODES and the managed default are exported and pinned, evaluateHarnessModeAvailability and both refusal sites name the requested and the supported modes, PRODUCTION_OPENCODE_ARGS_BY_MODE carries exactly the two supported keys with the managed alias, harnessFor resolves gate, dispatch facts, settings then DEFAULT and passes a defined argument-less port for a configured running-server-client to every caller (all eight harnessFor call sites; no other production createOpencodeSession), the adapter refuses before any starter, runner or injected args on spawn, deliver, resume and listSessions, terminate is mode-first with server-shaped argv still excluded, the error-table row, both baselines and the result-contract page agree, TDR-0100 is indexed and registered with TDR-0042 byte-identical, the seven pages and glossary are reconciled with prior pins kept, the five-package minor changeset and the measurement artifact are committed, and the diff stays inside the declared phase paths. All 22 test obligations PASS on the merge candidate with available tool-observed evidence, PROOF-03 fails by assertion on the merge base, the adjacent harness, dispatch, coordinator and conformance battery is 3272 pass and 0 fail across 340 files, lint, format:check, typecheck, changeset-precheck, boundaries, the ts-invariants tail, doc-distribution and the commit-range gate are green, and a host probe shows lane clients as single-process groups beside one shared serve --service with zero serve --stdio. No material finding stands; six non-material findings are recorded: two stale adapter comments still say the stop signal is decided by the group contents and not the mode (RFIND-07, useful), the running-server-client operator-stop case asserts an outcome identical to the managed default so no production-composition stop pins a configured per-invocation mode (RFIND-08, useful), the measurement was taken on OpenCode v2.6.7 outside the shipped 2.3/2.2 window without stating the effective window (RFIND-09, useful), the sanctioned removal check is unavailable because obligation mutate refuses method:test proofs and the base leg cannot load workspace packages (RFIND-10, useful, tooling), the testkit mode-unavailable reason still reads non-default and is pinned by this change's PROOF-11 (RFIND-11, useful, out of scope), and a duplicated mode-resolution helper with three spellings of the supported-mode predicate (RFIND-12, cosmetic)."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 3
+  low: 3
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+plan_status: ALL_STEPS_DONE
+plan_gaps: []
+candidate:
+  reviewed_commit: "604be7f5414a340e17b9a6c60a70906052f9226f"
+  merge_base: "fe0e6308a6c68d3ae4ea6de469098bb1ca2cf1e2"
+  base_branch_tip: c97977883
+  base_branch_note: "main-tools is one commit ahead of the merge base (c97977883 GH-686); the proofs ran on the unsynced candidate"
+  contract_revision: 10
+  bundle: "sha256:5ac5bc3dda8c68920704e60c63a907e249b3c8ddf932e29b64005b78f75533ac"
+  shape: phased
+  flags: "contract, thin-coverage, first-of-a-kind, irreversible"
+  diff_reviewed: "git diff main-tools...HEAD: 51 files, 1889 insertions, 191 deletions; 7 source files under packages/, 30 test and fixture files, 10 decision, spec and glossary pages, 1 changeset, the change folder"
+findings:
+  - id: F-1
+    rfind: RFIND-07
+    materiality: useful
+    severity: medium
+    confidence: high
+    category: code
+    location: "packages/adapters/src/harness/opencode.ts:886"
+    message: "The adapter's stop-rule comments still say the signal is decided by the group's contents and not the mode (opencode.ts:885-891 and 257-259) while signalOne (opencode.ts:899-909) now decides by mode first; the spec pages and the TC-20 stale-phrase pins replaced exactly this wording with mode-based stop targeting, so the code comment contradicts both the code and the current-truth spec."
+    suggestion: "Reword both comments to the mode-first rule: per-invocation-private-server keeps the group-content rule, managed-background-service and running-server-client signal only the exact client pid."
+    suppressed: false
+  - id: F-2
+    rfind: RFIND-08
+    materiality: useful
+    severity: medium
+    confidence: high
+    category: coverage
+    location: "tests/behaviour/dispatch-production-worktree.test.ts:2581"
+    message: "The PROOF-24 operator-stop case configures harness.mode running-server-client but asserts one signalPid SIGTERM, zero signalGroup and one park, which the managed default also produces; it proves the port resolves without an undefined PRODUCTION_OPENCODE_ARGS_BY_MODE lookup, and no production-composition stop case configures per-invocation-private-server, so a stop composition that ignored the configured mode (production.ts:13539, 13660, 13933) would still pass."
+    suggestion: "Add a configured per-invocation operator-stop control beside it asserting the group-signal path (signalGroup called, zero signalPid) so the configured mode is proven to reach the terminate rule through the production composition."
+    suppressed: false
+  - id: F-3
+    rfind: RFIND-09
+    materiality: useful
+    severity: medium
+    confidence: high
+    category: fact
+    location: "doc/changes/2026-12/2026-12-26--GH-555--reuse-shared-opencode-background-service/chg-GH-555-measurement.md:16"
+    message: "The measurement records its host as OpenCode v2.6.7 while the shipped supported-version window pins minors 2.3 and 2.2 (packages/core/src/contracts/harness.ts:696-699); the artifact does not state the host's effective harness.versionWindow, so the managed-versus-per-invocation figures were taken on a harness line the shipped window would refuse harness.version.unsupported."
+    suggestion: "Record the effective version window (or that the measured line is outside the shipped window) beside the version in the artifact so the figures are attributable to an admitted harness line."
+    suppressed: false
+  - id: F-4
+    rfind: RFIND-10
+    materiality: useful
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/core/src/domain/obligation-mutate.ts:222"
+    message: "Outside this change's diff; a tooling ticket must be filed. The sanctioned removal check is unavailable for method:test proofs: jaiship obligation mutate GH-555 --id PROOF-06 --removal --role reviewer (also PROOF-24, PROOF-05, PROOF-02) refuses change.ref.unresolved because resolveMutationObligation (obligation-mutate.ts:222-227) reads only obligation.command, and the base leg for PROOF-02, PROOF-04, PROOF-05, PROOF-06 and PROOF-24 records ERROR redKind unresolved-import (Cannot find module @delivery-os/...) because the materialized merge-base tree carries no built workspace packages; only PROOF-03 reached FAIL by assertion."
+    suggestion: "Let obligation mutate resolve a method:test obligation through its cited test path, and materialize workspace package links in the base-leg copy so a red expectedOnBase proof is recorded as an assertion failure."
+    suppressed: false
+  - id: F-5
+    rfind: RFIND-11
+    materiality: useful
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/testkit/src/conformance/harness.ts:201"
+    message: "Outside this change's diff; a ticket must be filed. The mode-unavailable extension scenario's mismatch reason still reads the requested non-default mode was reported available, but availability is now SUPPORTED_HARNESS_MODES membership, so the reason fires for the supported non-default per-invocation-private-server and for the delivered default itself, and this change's PROOF-11 pin (tests/conformance/harness-extension-scenarios.test.ts:61-73) asserts the inaccurate phrase for both supported modes."
+    suggestion: "In testkit reword the reason to name a supported mode reported available and repoint the PROOF-11 pin in the change that touches testkit."
+    suppressed: false
+  - id: F-6
+    rfind: RFIND-12
+    materiality: cosmetic
+    severity: low
+    confidence: high
+    category: code
+    location: "packages/cli/src/production.ts:11375"
+    message: "harnessFor inlines the resolveProductionHarnessSettings-or-DEFAULT_HARNESS_MODE expression that the adjacent helper resolvedDefaultHarnessMode (production.ts:11317-11320) already encapsulates, and the supported-mode predicate is spelled three ways (a cast includes in packages/core/src/domain/harness-mode.ts:73 and packages/adapters/src/harness/opencode.ts:554, a some type guard in production.ts:11361-11364)."
+    suggestion: "Call the helper from harnessFor and export one isSupportedHarnessMode from the core domain for the three sites."
+    suppressed: false
+evidence:
+  candidate_leg: "jaiship obligation run GH-555 --leg candidate: 22 of 22 PASS on 604be7f54 (PROOF-01 27/27, PROOF-02 24/24, PROOF-03 4/4, PROOF-04 7/7, PROOF-05 11/11, PROOF-06 7/7, PROOF-07 4/4, PROOF-08 8/8, PROOF-09 12/12, PROOF-10 7/7, PROOF-11 7/7, PROOF-12 39/39, PROOF-13 10/10, PROOF-14 6/6, PROOF-15 150/150, PROOF-16 13/13, PROOF-17 18/18, PROOF-18 14/14, PROOF-19 18/18, PROOF-20 304/304, PROOF-21 12/12, PROOF-24 59/59); every evidence body available, trust tool-observed; PROOF-22 is manual and PROOF-23 is the gate battery, neither selected by the runner"
+  manual_proof: "PROOF-22 reviewed by reading chg-GH-555-measurement.md: method, 2-3 and 5 lane load, RSS and CPU comparison of managed versus per-invocation, shim-obsolete note, host-measurement-not-threshold statement; grep for /home/, /Users/, /root/, gh tokens and secret words finds nothing"
+  base_leg: "jaiship obligation run GH-555 --leg base --id PROOF-03: FAIL redKind assertion-failure, 2 pass 2 fail (evidence 6e6f9f81); --leg base --id PROOF-02, PROOF-04, PROOF-05, PROOF-06, PROOF-24: ERROR redKind unresolved-import, Cannot find module @delivery-os/... (evidence 259a6908, 387868f9, 10ff635c, 52f8a761, 1c5af10f); --leg base --scope acceptance refuses change.ref.unresolved, no obligation matches leg base scope acceptance (no security or data flag)"
+  removal_check: "jaiship obligation mutate GH-555 --id PROOF-06, PROOF-24, PROOF-05, PROOF-02 --removal --role reviewer: each refuses change.ref.unresolved, the obligation cites no command; a mutation needs one to run; the default fault set (.jaiship/mutation/default.yaml) targets packages/adapters/src/git/merge.ts and is unrelated to this change"
+  static_gates: "pnpm lint exit 0; pnpm format:check exit 0 (4066 files); pnpm typecheck exit 0 (6 packages, tests types and verification evidence); bun run scripts/checks/changeset-precheck.ts satisfied, 1 changeset added against origin/main-tools over 51 changed paths; pnpm check:boundaries exit 0 (709 modules, ambient-globals, workspace-entrypoints, secret-read-boundary)"
+  invariants: "allowlist-tripwire, check:memory, check:forbidden-literals, new-code-naming, check:vocabulary-prose, check:namespace-tree, id-prefix-register, harness-seat-binding, prompt-conformance, v1-frontmatter, help-guide-coverage, contract-schema-examples, surface-map (irreversible flag confirmed), retired-phase-callers, exports-parity (5 publishables) all exit 0; bash scripts/.tests/test-doc-distribution.sh no drift, 96 in-scope docs"
+  adjacent_battery: "bun test over tests/behaviour/harness-, dispatch-, coordinator-, tests/structure/coordinator-, harness-, dispatch-, error-table, result-contract, tests/conformance, tests/checks/harness-, decision-record, doc-conformance, gh-582: 3272 pass, 0 fail, 31784 expect() calls, 340 files, exit 0"
+  unchanged_consumers: "git grep for the old row text, availableMode and --standalone expectations outside the diff finds only the TDR-0100 historical facts and the TC-20 stale list; the 8 unchanged harness-adjacent suites that reference the mode identifiers pass 96/96"
+  host_probe: "ps -eo pid,ppid,pgid,sid,args on the review host: five lane clients opencode run --format json --title ticket-<REF> or --session <id> at 89-114 MB RSS, each alone in its own process group and session, one shared serve --service in its own session, zero serve --stdio; opencode run --help documents --standalone as run with a private server instead of the background service, so the managed argument family reaches the shared service as TDR-0100 assumes"
+  scope_audit: "git diff --name-only main-tools...HEAD outside the change folder: 43 files (the changeset included), all within PH-01, PH-02 and PH-03 declared paths; TDR-0042, .jaiship/config.yaml and .opencode unchanged; PRODUCTION_OPENCODE_ARGS referenced in production source only by its own definition; createOpencodeSession constructed in production only at production.ts:11399"
+  plan_steps: "10 of 10 declared steps carry step.done (PH-01-S01..S03, PH-02-S01..S04, PH-03-S01..S03); phase commits b337c6349 and e0aad6758 on the branch, PH-03 closed skipped-no-pending-work as its pm-notes entry states; jaiship plan validate GH-555 valid, tier full, readyForDevelopment true; jaiship lint change GH-555 pass"
+  watchlist: "28 touches, all import and test categories; no CI workflow or test configuration touched; ownerGateRequired false; open items revision 8 empty (blockers, questions, decisions); irreversible confirmed at sequence 69 and the owner gate answered at sequence 70 under owner-delegated authority with merge authority retained by the human owner"
+  commit_range_gate: "./scripts/lint-commit-range.sh --base main-tools: PASS, 67 commits, 0 offending"
+  verify_change: "jaiship verify change GH-555 answers verify.ledger.incomplete, result=partial, naming all eleven phases; the folded registry carries no phase.transition records from a plain checkout, while events.jsonl carries 9 phase.transition and 10 step.done events; the merged GH-686 change answers the same way, so this is the tool's read, not a gap in this change"
+  logs: "/tmp/opencode/gh555/ (obligation-candidate.json, base-PROOF-*.json, mutate-removal-*.json, static-gates.log, invariants.log, adjacent-battery.log, merge-preview.txt); findings file .local/review-round-1-findings.yaml in the change folder"
+  recording: "findings RFIND-07 to RFIND-12 in one add-batch commit 950e5828f; round verdict pass at 1cca8a70a with the seat block read from code-review/round-start-1.yaml (reviewer, zai-coding-plan, glm-5.4, profile delivery, substituted no)"
+observed_not_recorded:
+  - "The proofs ran on the unsynced candidate 604be7f54; main-tools is at c97977883 (GH-686) and git merge-tree --write-tree HEAD main-tools reports content conflicts in doc/spec/features/feature-dispatch-engine.md and doc/spec/features/feature-result-contract.md (both changes extend the same frontmatter lines), while packages/cli/src/production.ts, tests/behaviour/dispatch-production-worktree.test.ts and tests/checks/doc-conformance.test.ts auto-merge; jaiship sync GH-555 cannot complete unattended and a fresh PASS of PROOF-15, PROOF-20 and PROOF-24 on the synced merge candidate is owed before the pull request"
+  - "RFIND-03 (accepted, deferred to 2027-03-31) still stands as accepted: doc/quality/test-specs/test-spec-dispatch-engine.md lines 33 and 150 keep the only per-invocation is composed and clean-group statements this change reverses; not re-raised"
+  - "Under the managed default a stop signals only the exact client pid, so a lane child carrying neither the session id nor the ticket-<REF> title would not be reaped (TDR-0100 Negative Outcomes records it with revisit trigger 5); the host probe shows lane clients as single-process groups with the MCP children hosted by the shared service, so the residual is not observed here and no finding is raised"
+  - "jaiship context bundle GH-555 --for reviewer reports handover missing for every phase and a words-per-criterion warning on criteria; pm-notes records handover required=false for PH-01 to PH-03"
+  - "The PH-02 implementation landed in the blockers publish commit 40a97bcdc before its step.done events, as the pm-notes retro records; content and scope are intact"
+  - "After the verdict, jaiship review rounds allowed GH-555 --reader reviewer --round 2 answers allowed=yes material_findings=2, reason round 2 is earned by a material finding: the count is the pre-code reader's closed RFIND-01 and RFIND-02, not this seat's round; round 1 raised no material finding, so no further round is earned by it"
+reviewed_at: "2026-12-27T01:08:04Z"
+next_step: PROCEED
 review_seat:
   seat: reviewer
   role: reviewer
