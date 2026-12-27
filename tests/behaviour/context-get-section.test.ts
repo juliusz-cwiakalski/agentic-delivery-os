@@ -4,14 +4,18 @@
  */
 import { describe, expect, test } from "bun:test";
 import {
-  type ContractDocument,
-  type ReadTelemetryRecord,
-} from "../../packages/core/src/contracts/index";
-import {
   type ContextCommandRuntime,
   createContextCommandDefinition,
 } from "../../packages/cli/src/commands/context";
-import { renderContextScopesText } from "../../packages/cli/src/output/context-text";
+import {
+  renderContextBundleText,
+  renderContextScopesText,
+} from "../../packages/cli/src/output/context-text";
+import {
+  CONTEXT_BUNDLE_ROLES,
+  type ContractDocument,
+  type ReadTelemetryRecord,
+} from "../../packages/core/src/contracts/index";
 
 const document: ContractDocument = {
   schemaVersion: "change.contract.v1",
@@ -165,5 +169,57 @@ describe("GH-528 TC-03 context scopes serves the three resolved local-state scop
       } as never),
     )) as Record<string, unknown>;
     expect(result.error).toBeDefined();
+  });
+});
+
+describe("GH-567 TC-04 context bundle carries the resolved local-state scopes for every role", () => {
+  test("each bundle role receives the runtime scopes with changeLocal under the change folder", async () => {
+    records.length = 0;
+    for (const role of CONTEXT_BUNDLE_ROLES) {
+      const result = await invoke({ "--for": role }, ["bundle", "GH-436"]);
+      const data = result.data as Record<string, unknown>;
+      const bundle = data.bundle as Record<string, unknown>;
+      expect(bundle.scopes, role).toEqual({
+        workstation: "/host/.jaiship-state",
+        repositoryShared: "/host/.jaiship-state/projects/clone-key/local",
+        changeLocal: "folder/.local",
+      });
+    }
+    expect(records).toHaveLength(CONTEXT_BUNDLE_ROLES.length);
+  });
+
+  test("the human bundle render prints the three scopes with changeLocal under the change folder", async () => {
+    records.length = 0;
+    const result = await invoke({ "--for": "coder" }, ["bundle", "GH-436"]);
+    const text = renderContextBundleText(result.data);
+    expect(text).toBeDefined();
+    const lines = (text ?? "").split("\n");
+    expect(lines).toContain("scopes:");
+    expect(lines).toContain("  workstation: /host/.jaiship-state");
+    expect(lines).toContain("  repositoryShared: /host/.jaiship-state/projects/clone-key/local");
+    expect(lines).toContain("  changeLocal: folder/.local");
+  });
+
+  test("a runtime without scopes omits the field from the bundle and its human render", async () => {
+    const noScopesRuntime: ContextCommandRuntime = {
+      read: (ref) => ({ ok: true, ref, folder: "folder", file: "file", text: "", document }),
+      nowIso: () => "2026-12-07T00:00:00.000Z",
+    };
+    const definition = createContextCommandDefinition(noScopesRuntime);
+    const result = (await Promise.resolve(
+      definition.handler({
+        command: "context",
+        flags: { "--for": "coder" },
+        argv: [],
+        positionals: ["bundle", "GH-436"],
+      } as never),
+    )) as Record<string, unknown>;
+    const data = result.data as Record<string, unknown>;
+    const bundle = data.bundle as Record<string, unknown>;
+    expect("scopes" in bundle).toBe(false);
+    const text = renderContextBundleText(result.data);
+    expect(text).toBeDefined();
+    const lines = (text ?? "").split("\n");
+    expect(lines).not.toContain("scopes:");
   });
 });
