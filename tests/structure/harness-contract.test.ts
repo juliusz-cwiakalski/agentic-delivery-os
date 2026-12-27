@@ -34,6 +34,7 @@ import {
   HARNESS_VERSION_VERDICTS,
   HARNESS_VERSION_WINDOW_RULE,
   HARNESS_WARNING_REASONS,
+  SUPPORTED_HARNESS_MODES,
   type HarnessCapabilityDeclaration,
   type HarnessInstance,
 } from "../../packages/core/src/contracts/index";
@@ -347,6 +348,14 @@ describe("TC-HARNESS-010/035 GH-335 contract surface", () => {
     }
     expect(Object.keys(HARNESS_MODE_SURFACES).sort()).toEqual([...HARNESS_MODES].sort());
     expect((HARNESS_MODES as readonly string[]).includes(DEFAULT_HARNESS_MODE)).toBe(true);
+    expect(DEFAULT_HARNESS_MODE).toBe("managed-background-service");
+    expect([...SUPPORTED_HARNESS_MODES]).toEqual([
+      "managed-background-service",
+      "per-invocation-private-server",
+    ]);
+    for (const mode of SUPPORTED_HARNESS_MODES) {
+      expect((HARNESS_MODES as readonly string[]).includes(mode), mode).toBe(true);
+    }
     expect([...HARNESS_MODE_ORIGINS]).toEqual(["defaults", "configured"]);
   });
 

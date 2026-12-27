@@ -260,7 +260,7 @@ describe("TC-PEAK-022b the park-edge stop stays inside lane A", () => {
     const rows = seededRows({ serverInAGroup: true });
     const signals: SignalRecord[] = [];
     const tree = createTree(rows, signals);
-    const port = terminator(tree);
+    const port = terminator(tree, "per-invocation-private-server");
     const stopCalls: StopCall[] = [];
     const laneA = createLaneScenario({
       label: "gh495-isolation-server-group",
@@ -314,7 +314,7 @@ describe("TC-PEAK-022b the park-edge stop stays inside lane A", () => {
     const rows = seededRows({ serverInAGroup: false });
     const signals: SignalRecord[] = [];
     const tree = createTree(rows, signals);
-    const port = terminator(tree);
+    const port = terminator(tree, "per-invocation-private-server");
     const stopCalls: StopCall[] = [];
     const laneA = createLaneScenario({
       label: "gh495-isolation-clean-group",
@@ -367,6 +367,30 @@ describe("TC-PEAK-022b the park-edge stop stays inside lane A", () => {
     }
     expect(signals).toEqual([]);
     expect(rows[0]?.live).toBe(true);
+  }, 30_000);
+
+  test("the default managed mode signals only the exact client pid and leaves group peers and server alive", async () => {
+    const rows = seededRows({ serverInAGroup: true });
+    const signals: SignalRecord[] = [];
+    const tree = createTree(rows, signals);
+    const port = terminator(tree);
+    const terminated = await port.terminate?.({
+      handle: {
+        harnessKind: "opencode",
+        sessionId: "session-1",
+        treeRoot: "/work/repo",
+        workItemRef: "GH-239",
+      },
+      graceMs: 20_000,
+    });
+    expect(terminated?.ok).toBe(true);
+    if (terminated?.ok === true) {
+      expect(terminated.value.terminated).toBe(true);
+    }
+    expect(signals.every((record) => record.kind === "pid")).toBe(true);
+    expect(signals.map((record) => record.pid)).toEqual([900]);
+    expect(rows.find((row) => row.pid === 901)?.live).toBe(true);
+    expect(rows.find((row) => row.pid === 950)?.live).toBe(true);
   }, 30_000);
 
   test("a declared shared-server mode signals only the exact client pid", async () => {

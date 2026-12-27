@@ -16,6 +16,7 @@ import {
   HARNESS_LIVENESS_KINDS,
   HARNESS_MAX_SESSIONS,
   HARNESS_OPERATIONS,
+  SUPPORTED_HARNESS_MODES,
   type HarnessCapabilityDeclaration,
   type HarnessClassifier,
   type HarnessEnvironmentBuilder,
@@ -550,9 +551,9 @@ export const createOpencodeSession = (options: OpencodeHarnessOptions): HarnessS
       });
     }
     const resolvedMode = options.versionGate?.().mode ?? mode;
-    if (resolvedMode !== DEFAULT_HARNESS_MODE) {
+    if (!(SUPPORTED_HARNESS_MODES as readonly string[]).includes(resolvedMode)) {
       return failure("harness.mode.unavailable", {
-        summary: `requested mode ${resolvedMode} is unavailable; the available mode is ${DEFAULT_HARNESS_MODE}`,
+        summary: `requested mode ${resolvedMode} is unavailable; supported modes are ${SUPPORTED_HARNESS_MODES.join(", ")}`,
       });
     }
     return undefined;
@@ -681,11 +682,12 @@ export const createOpencodeSession = (options: OpencodeHarnessOptions): HarnessS
 
   const run = async (
     input: HarnessSpawnInput,
-    args: readonly string[],
+    argsFor: () => readonly string[],
     stdin: string,
   ): Promise<HarnessResult<HarnessSessionHandle>> => {
     const refusal = preSessionRefusal();
     if (refusal !== undefined) return refusal;
+    const args = argsFor();
     const resolved = bindingOf(input);
     if (!resolved.ok) return resolved;
     const binding = resolved.value;
@@ -849,7 +851,7 @@ export const createOpencodeSession = (options: OpencodeHarnessOptions): HarnessS
     spawn: (input) =>
       run(
         input,
-        [
+        () => [
           ...(options.spawnArgs ?? []),
           // GH-347 API-6: exactly one deterministic `--title` on a fresh spawn;
           // a resume never carries one.
@@ -895,7 +897,9 @@ export const createOpencodeSession = (options: OpencodeHarnessOptions): HarnessS
             : tree.signalGroup(pid, signal);
         const terminateMode = options.versionGate?.().mode ?? mode;
         const signalOne = (target: TerminateTarget, signal: "SIGTERM" | "SIGKILL"): boolean => {
-          if (terminateMode !== DEFAULT_HARNESS_MODE) return signalExact(target.pid, signal);
+          if (terminateMode !== "per-invocation-private-server") {
+            return signalExact(target.pid, signal);
+          }
           if (!target.groupHoldsServer) return signalGroup(target.pid, signal);
           let delivered = signalExact(target.pid, signal);
           for (const peer of target.groupPeers) {
@@ -977,6 +981,8 @@ export const createOpencodeSession = (options: OpencodeHarnessOptions): HarnessS
       if (!capabilities.supportedOperations.includes("session-list")) {
         return gap("session-list");
       }
+      const refusal = preSessionRefusal();
+      if (refusal !== undefined) return refusal;
       const descriptor = input.descriptor;
       if (descriptor === undefined) {
         return failure("harness.listing.invalid-output", {
