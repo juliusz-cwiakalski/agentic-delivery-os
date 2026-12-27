@@ -3108,10 +3108,13 @@ export type QueueReleaseResult =
 /**
  * One live lane's declared scope as the composition resolved it BEFORE the
  * fence (GH-472 AC-03, DEC-05): `unreadable` marks a live lane whose contract or
- * plan exists but could not be read or did not validate.
+ * plan exists but could not be read or did not validate; `provisioning` marks a
+ * freshly claimed live lane whose durable lane fact is not yet readable (GH-686),
+ * retried pending rather than refused immediately.
  */
 export type QueueLiveDeclaredScope =
   | { readonly ref: string; readonly status: "resolved"; readonly scope: PlanScope }
+  | { readonly ref: string; readonly status: "provisioning" }
   | { readonly ref: string; readonly status: "unreadable" };
 
 /**
@@ -3140,6 +3143,12 @@ type InternalClaimOptions = {
   readonly requestingScopeUnreadable?: boolean;
   readonly deferStaleConfirmation?: boolean;
   readonly staleConfirmation?: StaleSessionConfirmation;
+  /**
+   * GH-686: the claim's retry budget is spent and this attempt re-decided from
+   * the observed live leases; a still-pending declared-scope mismatch refuses
+   * with the pinned unresolved detail instead of requesting another round.
+   */
+  readonly scopeRetryExhausted?: "snapshot-fixed" | "retry-exhausted";
 };
 
 type ClaimPending =
@@ -3365,8 +3374,9 @@ const conflictDetail = (lease: QueueActiveLease, options: ConflictDetailOptions 
  * The declared-scope admission verdict (GH-472 AC-03, PROOF-03; GH-611 A-1).
  *
  * A live `repo-exclusive` lease fills every slot. A live lane whose scope entry
- * is absent is a `mismatch` resolved outside the fence by the claim invocation;
- * one whose entry is `unreadable` fails CLOSED. A live lane whose declared paths
+ * is absent, or a fresh claim's `provisioning` entry, is a `mismatch` resolved
+ * outside the fence by the claim invocation; one whose entry is `unreadable`
+ * fails CLOSED. A live lane whose declared paths
  * share a path with the request refuses `queue.lease-conflict` naming every
  * overlapping ref and shared path; an empty scope on either side contributes
  * nothing. The numeric cap is never consulted here: disjoint lanes are admitted
@@ -3414,6 +3424,7 @@ const declaredScopeVerdict = (
   const requested = scope.requestedScope;
   const requestedEmpty = scopeIsEmpty(requested);
   const overlapping: { readonly lease: QueueActiveLease; readonly paths: readonly string[] }[] = [];
+  const provisioning: QueueActiveLease[] = [];
   for (const lease of live) {
     const entry = scope.live.find((candidate) => candidate.ref === lease.ref);
     if (entry === undefined) {
@@ -3455,6 +3466,15 @@ const declaredScopeVerdict = (
         },
       };
     }
+    if (entry.status === "provisioning") {
+      // GH-686: a freshly claimed live lane whose durable scope fact is not yet
+      // readable is retryable pending — re-resolved outside the fence each
+      // claim-fence round — never an immediate fail-closed refusal. A resuming
+      // lane keeps its GH-585 tolerance and contributes no scope.
+      if (resuming) continue;
+      provisioning.push(lease);
+      continue;
+    }
     if (requestedEmpty || scopeIsEmpty(entry.scope)) continue;
     const overlap = computePlanOverlap({
       refA: ref,
@@ -3464,6 +3484,14 @@ const declaredScopeVerdict = (
     });
     if (overlap.verdict !== "run-in-sequence") continue;
     overlapping.push({ lease, paths: overlap.overlappingPaths });
+  }
+  if (provisioning.length > 0) {
+    const first = provisioning[0] as QueueActiveLease;
+    return {
+      kind: "mismatch",
+      missingRefs: [...new Set(provisioning.map((lease) => lease.ref))].sort(compareText),
+      lease: first,
+    };
   }
   if (overlapping.length === 0) return { kind: "ok" };
   const first = overlapping[0] as (typeof overlapping)[number];
@@ -3827,6 +3855,9 @@ const claimQueueLeaseAttempt = (
         // resuming claim composes the same mismatch (GH-585).
         const verdict = declaredScopeVerdict(live, declaredScope, ref, resuming);
         if (verdict.kind === "mismatch") {
+          if (request.scopeRetryExhausted !== undefined) {
+            return scopeUnresolvedFailure(verdict.lease, request.scopeRetryExhausted);
+          }
           return {
             kind: "scope-mismatch",
             missingRefs: verdict.missingRefs,
@@ -4575,6 +4606,7 @@ export const claimDispatchLease = async (
   let staleArmActive = false;
   let staleRepository: string | undefined;
   let staleConfirmation: StaleSessionConfirmation | undefined;
+  let scopeRetryExhausted: "snapshot-fixed" | "retry-exhausted" | undefined;
   const deferStaleConfirmation =
     request.lane !== undefined && request.sessionActivityRead !== undefined;
   for (;;) {
@@ -4600,6 +4632,7 @@ export const claimDispatchLease = async (
       noRenewal: true,
       deferStaleConfirmation,
       ...(staleConfirmation === undefined ? {} : { staleConfirmation }),
+      ...(scopeRetryExhausted === undefined ? {} : { scopeRetryExhausted }),
     });
     if (attempt.kind === "stale-confirmation-needed") {
       staleArmActive = true;
@@ -4627,31 +4660,46 @@ export const claimDispatchLease = async (
       }
       const remaining = budgetMs - waitedMs;
       if (remaining <= 0) {
-        return claimRefusalOf(
-          scopeUnresolvedFailure(
-            attempt.lease,
-            request.resolveDeclaredScopes === undefined ? "snapshot-fixed" : "retry-exhausted",
-          ),
-        );
+        if (scopeRetryExhausted === undefined) {
+          // GH-686: the wait bound is spent. Re-read the observed live leases
+          // once more — a pending lease that went stale no longer blocks — and
+          // refuse only a still-live still-pending lane with the pinned detail.
+          scopeRetryExhausted =
+            request.resolveDeclaredScopes === undefined ? "snapshot-fixed" : "retry-exhausted";
+          continue;
+        }
+        return claimRefusalOf(scopeUnresolvedFailure(attempt.lease, scopeRetryExhausted));
       }
       const step = Math.min(DISPATCH_FENCE_WAIT_STEP_MS, remaining);
       await (request.delay === undefined ? Promise.resolve() : request.delay(step, "claim-fence"));
       waitedMs += step;
       if (request.resolveDeclaredScopes !== undefined && declaredScope !== undefined) {
-        const known = new Set(declaredScope.live.map((entry) => entry.ref));
-        const missing = attempt.missingRefs.filter((ref) => !known.has(ref));
-        if (missing.length > 0) {
-          const missingSet = new Set(missing);
+        const pending = attempt.missingRefs;
+        if (pending.length > 0) {
+          const pendingSet = new Set(pending);
           let resolved: readonly QueueLiveDeclaredScope[];
           try {
-            resolved = await request.resolveDeclaredScopes(missing);
+            resolved = await request.resolveDeclaredScopes(pending);
           } catch {
-            resolved = missing.map((ref) => ({ ref, status: "unreadable" as const }));
+            resolved = pending.map((ref) => ({ ref, status: "unreadable" as const }));
           }
-          const merged = [...declaredScope.live];
+          const resolvedByRef = new Map<string, QueueLiveDeclaredScope>();
           for (const entry of resolved) {
-            if (!missingSet.has(entry.ref)) continue;
-            if (merged.some((existing) => existing.ref === entry.ref)) continue;
+            if (!pendingSet.has(entry.ref)) continue;
+            if (!resolvedByRef.has(entry.ref)) resolvedByRef.set(entry.ref, entry);
+          }
+          const merged: QueueLiveDeclaredScope[] = [];
+          const seen = new Set<string>();
+          for (const existing of declaredScope.live) {
+            seen.add(existing.ref);
+            // GH-686: a provisioning (or missing) entry is replaced once the
+            // re-resolution answers for it; earlier resolved entries stand.
+            const replacement = resolvedByRef.get(existing.ref);
+            merged.push(replacement ?? existing);
+          }
+          for (const entry of resolved) {
+            if (!pendingSet.has(entry.ref) || seen.has(entry.ref)) continue;
+            seen.add(entry.ref);
             merged.push(entry);
           }
           declaredScope = { ...declaredScope, live: merged };

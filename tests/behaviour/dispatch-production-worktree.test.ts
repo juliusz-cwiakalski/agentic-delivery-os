@@ -110,6 +110,7 @@ import {
 import {
   claimQueueLease,
   queueParkRecordKey,
+  readQueueLeases,
   readQueueParks,
 } from "../../packages/core/src/app/queue";
 import {
@@ -117,15 +118,18 @@ import {
   scopeProjectKey,
 } from "../../packages/core/src/app/state-scope";
 import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
-import { DISPATCH_LANE_PAYLOAD_SCHEMA } from "../../packages/core/src/contracts/dispatch";
+import {
+  DISPATCH_LANE_PAYLOAD_SCHEMA,
+  DISPATCH_LANE_WORKTREE_RECORD_KIND,
+} from "../../packages/core/src/contracts/dispatch";
 import {
   type BrandIdentity,
   type CloseoutData,
   type CredentialPort,
   type CredentialReference,
+  DISPATCH_ATTEMPT_RECORD_KIND,
   type DispatchLaneRecord,
   type HarnessSpawnRunner,
-  DISPATCH_ATTEMPT_RECORD_KIND,
   QUEUE_PARK_RECORD_KIND,
   type QueueParkRecord,
   type StateJsonValue,
@@ -209,6 +213,7 @@ type Harness = {
   readonly setSpawnRefuses: (value: boolean) => void;
   readonly setFailAttemptAppend: (value: boolean) => void;
   readonly setDirtyProvision: (value: boolean) => void;
+  readonly commitFiles: (files: Readonly<Record<string, string>>) => void;
   readonly dispose: () => void;
 };
 
@@ -253,6 +258,24 @@ const makeHarness = (
     readonly dirtyProvision?: boolean;
     /** GH-666: record `git worktree remove` calls through the injected runner. */
     readonly recordGitCalls?: boolean;
+    /** GH-686: gate or observe each provisioning child before it answers. */
+    readonly beforeProvisionChild?: (input: {
+      readonly args: readonly string[];
+      readonly cwd: string | undefined;
+    }) => Promise<void> | void;
+    /** GH-686: the injected claim-fence/provisioning delay. */
+    readonly dispatchDelay?: (ms: number, reason: string) => Promise<void>;
+    /** GH-686: observe successful state store appends. */
+    readonly onAppend?: (input: { readonly kind: string; readonly recordKey: string }) => void;
+    /** GH-686: gate or observe each git child before it runs. */
+    readonly beforeGitChild?: (input: {
+      readonly args: readonly string[];
+      readonly cwd: string | undefined;
+    }) => Promise<void> | void;
+    /** GH-686: the configured lane cap (at least 2 needs worktrees enabled). */
+    readonly maxConcurrentLanes?: number;
+    /** GH-686: the injected production clock facts. */
+    readonly clock?: { readonly nowMs: () => number; readonly nowIso: () => string };
   } = {},
 ): Harness => {
   const workingName = options.workingName ?? WORKING_NAME;
@@ -285,6 +308,9 @@ const makeHarness = (
   );
   git(repo, ["add", "README.md", ".gitignore"]);
   const laneSections: string[] = [];
+  if (options.maxConcurrentLanes !== undefined) {
+    laneSections.push(`  max-concurrent-lanes: ${String(options.maxConcurrentLanes)}\n`);
+  }
   if (options.worktreeRoot !== undefined) {
     laneSections.push(`  worktree-root: "${options.worktreeRoot}"\n`);
   }
@@ -364,6 +390,9 @@ const makeHarness = (
         cwd: spawnOptions.cwd,
         env: spawnOptions.env,
       });
+      if (options.beforeProvisionChild !== undefined) {
+        await options.beforeProvisionChild({ args, cwd: spawnOptions.cwd });
+      }
       onProvisioningChild?.({ args, cwd: spawnOptions.cwd ?? "" });
       const status = provisionExit(args) ?? 0;
       if (status !== 0 && options.provisionLeftovers === true && spawnOptions.cwd !== undefined) {
@@ -425,7 +454,7 @@ const makeHarness = (
     },
   };
   const attemptWrap =
-    options.failAttemptAppend === undefined
+    options.failAttemptAppend === undefined && options.onAppend === undefined
       ? undefined
       : (inner: StateStorePort): StateStorePort =>
           ({
@@ -437,18 +466,25 @@ const makeHarness = (
                   error: { code: "state.write.failed", location: { path: "state/ledger.log" } },
                 };
               }
-              return inner.append(handle, request);
+              const outcome = inner.append(handle, request);
+              if (outcome.ok && options.onAppend !== undefined) {
+                options.onAppend({ kind: request.kind, recordKey: request.recordKey });
+              }
+              return outcome;
             },
           }) as StateStorePort;
   const recordingGitRunner: GitChildRunner | undefined =
-    options.recordGitCalls === true
-      ? (file, args, spawnOptions) =>
-          new Promise((resolve) => {
-            const index = args.indexOf("worktree");
-            if (index >= 0 && args[index + 1] === "remove") {
-              const removedPath = args[index + 2];
-              if (removedPath !== undefined) worktreeRemoveCalls.push(removedPath);
-            }
+    options.recordGitCalls === true || options.beforeGitChild !== undefined
+      ? async (file, args, spawnOptions) => {
+          if (options.beforeGitChild !== undefined) {
+            await options.beforeGitChild({ args, cwd: spawnOptions.cwd });
+          }
+          const index = args.indexOf("worktree");
+          if (options.recordGitCalls === true && index >= 0 && args[index + 1] === "remove") {
+            const removedPath = args[index + 2];
+            if (removedPath !== undefined) worktreeRemoveCalls.push(removedPath);
+          }
+          return await new Promise((resolve) => {
             execFile(
               file,
               [...args],
@@ -473,9 +509,10 @@ const makeHarness = (
                 });
               },
             );
-          })
+          });
+        }
       : undefined;
-  const program = createProductionComposer({
+  const compositionFacts = {
     ...(attemptWrap === undefined ? {} : { stateStoreWrap: attemptWrap }),
     ...(recordingGitRunner === undefined ? {} : { gitChildRunner: recordingGitRunner }),
     ...(options.useProductionVersionProbe === true
@@ -497,8 +534,9 @@ const makeHarness = (
     homeDirectory: home,
     workingName,
     processId: process.pid,
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
     repositoryFacts: { originUrl: "https://github.com/owner/repo.git" },
-    dispatchDelay: async () => {},
+    dispatchDelay: options.dispatchDelay ?? (async () => {}),
     harnessSpawnRunner: spawnRunner,
     harnessSpawnStarter: streamStarterFromRunner(spawnRunner),
     credentials,
@@ -516,12 +554,14 @@ const makeHarness = (
         return { status: 200, body: {} };
       },
     },
-  })(
-    brand,
-    options.priorWorkingName === undefined
-      ? undefined
-      : { command: "dispatch", groupScoped: false, priorWorkingName: options.priorWorkingName },
-  );
+  };
+  const composeProgram = () =>
+    createProductionComposer(compositionFacts)(
+      brand,
+      options.priorWorkingName === undefined
+        ? undefined
+        : { command: "dispatch", groupScoped: false, priorWorkingName: options.priorWorkingName },
+    );
   const store: StateStorePort = createSingleStateStore(
     {
       level: "local",
@@ -549,7 +589,7 @@ const makeHarness = (
         clock: { now: () => Date.parse("2026-11-25T12:00:00.000Z") },
         newRunId: () => `run-gh404-${String(ordinal)}`,
         secrets: [],
-        program,
+        program: composeProgram(),
       });
       const stdout = out.join("");
       const trimmed = stdout.trim();
@@ -605,6 +645,17 @@ const makeHarness = (
     },
     setDirtyProvision: (value) => {
       dirtyProvisionFlag = value;
+    },
+    commitFiles: (files) => {
+      const paths: string[] = [];
+      for (const [relativePath, content] of Object.entries(files)) {
+        const absolutePath = join(repo, relativePath);
+        mkdirSync(dirname(absolutePath), { recursive: true });
+        writeFileSync(absolutePath, content, "utf8");
+        paths.push(relativePath);
+      }
+      git(repo, ["add", ...paths]);
+      git(repo, ["commit", "-q", "-m", "fixture docs"]);
     },
     git,
     dispose: () => {
@@ -3769,6 +3820,374 @@ describe("GH-666 TC-03 production git fixtures for ownership-guarded failed-disp
       expect(summary).toContain(path);
       expect(summary).toMatch(/retained/u);
       expect(summary).toMatch(/reason: acquired|reason: active-record/u);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-686 — production-composition concurrent fresh dispatch and wave        */
+/* admission across the provisioning window.                                  */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-686 production-composition concurrent fresh admission", () => {
+  const GH686_NOW_ISO = "2026-11-25T12:00:00.000Z";
+  const GH686_NOW_MS = Date.parse(GH686_NOW_ISO);
+  const GH686_CLOCK = {
+    nowMs: () => GH686_NOW_MS,
+    nowIso: () => GH686_NOW_ISO,
+  };
+
+  const leaseRecordsFor = (harness: Harness, ref: string) => {
+    const read = readQueueLeases(harness.store);
+    if (!read.ok) throw new Error("lease read failed");
+    return read.records.filter((lease) => lease.ref === ref);
+  };
+
+  const admittedLease = (harness: Harness, ref: string): boolean =>
+    leaseRecordsFor(harness, ref).some(
+      (lease) => lease.operation === "acquired" || lease.operation === "taken-over",
+    );
+
+  const errorCodeOf = (envelope: Record<string, unknown> | undefined): string | undefined => {
+    const error = envelope?.error as { readonly code?: unknown } | undefined;
+    return typeof error?.code === "string" ? error.code : undefined;
+  };
+
+  const seedLiveLease = (harness: Harness, ref: string): void => {
+    const claimed = claimQueueLease(harness.store, {
+      ref,
+      holder: "dispatch",
+      runner: "dispatch",
+      weightClass: "standard",
+      nowIso: GH686_NOW_ISO,
+      nowMs: GH686_NOW_MS,
+      fenceToken: `gh686-seed-live-lease-${ref}`,
+      noRenewal: true,
+      lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+    });
+    expect(claimed.ok).toBe(true);
+  };
+
+  const seedLaneRecord = (
+    harness: Harness,
+    input: {
+      readonly ref: string;
+      readonly worktreePath?: string;
+      readonly recordedAt: string;
+      readonly state?: "active" | "terminal";
+    },
+  ): void => {
+    const state = input.state ?? "terminal";
+    const record: DispatchLaneRecord = {
+      schema: DISPATCH_LANE_PAYLOAD_SCHEMA,
+      ref: input.ref,
+      repository: "github.com/owner/repo",
+      attemptId: `attempt-gh686-${input.ref}`,
+      sessionId: `session-gh686-${input.ref}`,
+      harnessKind: "opencode",
+      owner: { processId: 4242, startedAt: "2026-11-25T11:00:00.000Z" },
+      iterationOrdinal: 1,
+      restartsConsumed: 0,
+      state,
+      ...(state === "terminal" ? { lastToken: "completed", lastOutcome: "completed" } : {}),
+      ...(input.worktreePath === undefined ? {} : { worktreePath: input.worktreePath }),
+      recordedAt: input.recordedAt,
+    };
+    expect(appendDispatchLane(harness.store, `fence-gh686-lane-${input.ref}`, record).ok).toBe(
+      true,
+    );
+  };
+
+  test("two concurrent fresh dispatches with the first lane gated in provisioning both claim leases, provision worktrees and start sessions with zero scope:unreadable", async () => {
+    let releaseProvisioning!: () => void;
+    const provisioningGate = new Promise<void>((resolve) => {
+      releaseProvisioning = resolve;
+    });
+    let signalProvisioningEntered!: () => void;
+    const provisioningEntered = new Promise<void>((resolve) => {
+      signalProvisioningEntered = resolve;
+    });
+    let signalWaiterEntered!: () => void;
+    const waiterEntered = new Promise<void>((resolve) => {
+      signalWaiterEntered = resolve;
+    });
+    let signalWorktreeRecorded!: () => void;
+    const worktreeRecordedPromise = new Promise<void>((resolve) => {
+      signalWorktreeRecorded = resolve;
+    });
+    let gateHeld = false;
+    let worktreeRecorded = false;
+    const claimFenceWaits: { readonly ms: number; readonly reason: string }[] = [];
+    const harness = makeHarness("gh686-concurrent-fresh", {
+      clock: GH686_CLOCK,
+      beforeProvisionChild: async ({ cwd }) => {
+        if (!gateHeld && cwd?.endsWith("/GH-541") === true) {
+          gateHeld = true;
+          signalProvisioningEntered();
+          await provisioningGate;
+        }
+      },
+      onAppend: ({ kind }) => {
+        if (kind === DISPATCH_LANE_WORKTREE_RECORD_KIND && !worktreeRecorded) {
+          worktreeRecorded = true;
+          signalWorktreeRecorded();
+        }
+      },
+      dispatchDelay: async (ms, reason) => {
+        claimFenceWaits.push({ ms, reason });
+        if (reason === "claim-fence" && !worktreeRecorded) {
+          signalWaiterEntered();
+          await worktreeRecordedPromise;
+        }
+      },
+    });
+    try {
+      harness.commitFiles({ "doc/changes/.keep": "fixture\n" });
+      await dispatchRef(harness, "GH-541");
+      await dispatchRef(harness, "GH-542");
+      const firstRun = harness.run(["dispatch", "GH-541", "--json"]);
+      await provisioningEntered;
+      const secondRun = harness.run(["dispatch", "GH-542", "--json"]);
+      await waiterEntered;
+      releaseProvisioning();
+      const [first, second] = await Promise.all([firstRun, secondRun]);
+      for (const result of [first, second]) {
+        expect(errorCodeOf(result.envelope)).not.toBe("queue.lease-conflict");
+        expect(JSON.stringify(result.envelope ?? {})).not.toContain("scope:unreadable");
+      }
+      expect(admittedLease(harness, "GH-541")).toBe(true);
+      expect(admittedLease(harness, "GH-542")).toBe(true);
+      const firstWorktree = harness.laneWorktreePath("GH-541");
+      const secondWorktree = harness.laneWorktreePath("GH-542");
+      expect(firstWorktree).toBeDefined();
+      expect(secondWorktree).toBeDefined();
+      expect(existsSync(firstWorktree ?? "")).toBe(true);
+      expect(existsSync(secondWorktree ?? "")).toBe(true);
+      expect(harness.sessionSpawns.length).toBeGreaterThanOrEqual(2);
+      expect(claimFenceWaits.some((wait) => wait.reason === "claim-fence")).toBe(true);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("a sibling fresh dispatch is admitted while a previously recorded ref whose worktree is absent is re-provisioned", async () => {
+    let releaseProvisioning!: () => void;
+    const provisioningGate = new Promise<void>((resolve) => {
+      releaseProvisioning = resolve;
+    });
+    let signalProvisioningEntered!: () => void;
+    const provisioningEntered = new Promise<void>((resolve) => {
+      signalProvisioningEntered = resolve;
+    });
+    let signalWaiterEntered!: () => void;
+    const waiterEntered = new Promise<void>((resolve) => {
+      signalWaiterEntered = resolve;
+    });
+    let signalWorktreeRecorded!: () => void;
+    const worktreeRecordedPromise = new Promise<void>((resolve) => {
+      signalWorktreeRecorded = resolve;
+    });
+    let gateHeld = false;
+    let worktreeRecorded = false;
+    const claimFenceWaits: { readonly ms: number; readonly reason: string }[] = [];
+    const harness = makeHarness("gh686-reprovision-sibling", {
+      clock: GH686_CLOCK,
+      beforeGitChild: async ({ args }) => {
+        if (!gateHeld && args.includes("worktree") && args.includes("add")) {
+          gateHeld = true;
+          signalProvisioningEntered();
+          await provisioningGate;
+        }
+      },
+      onAppend: ({ kind }) => {
+        if (kind === DISPATCH_LANE_WORKTREE_RECORD_KIND && !worktreeRecorded) {
+          worktreeRecorded = true;
+          signalWorktreeRecorded();
+        }
+      },
+      dispatchDelay: async (ms, reason) => {
+        claimFenceWaits.push({ ms, reason });
+        if (reason === "claim-fence" && !worktreeRecorded) {
+          signalWaiterEntered();
+          await worktreeRecordedPromise;
+        }
+      },
+    });
+    try {
+      harness.commitFiles({ "doc/changes/.keep": "fixture\n" });
+      await dispatchRef(harness, "GH-545");
+      await dispatchRef(harness, "GH-546");
+      const recordedPath = resolveLaneWorktreePlacement({
+        hostRoot: harness.hostRoot,
+        cloneKey: harness.cloneKey,
+        ref: "GH-545",
+      }).worktreePath;
+      seedLaneRecord(harness, {
+        ref: "GH-545",
+        worktreePath: recordedPath,
+        recordedAt: "2026-11-25T11:30:00.000Z",
+      });
+      expect(existsSync(recordedPath)).toBe(false);
+      const firstRun = harness.run(["dispatch", "GH-545", "--json"]);
+      await provisioningEntered;
+      const secondRun = harness.run(["dispatch", "GH-546", "--json"]);
+      await waiterEntered;
+      releaseProvisioning();
+      const [first, second] = await Promise.all([firstRun, secondRun]);
+      for (const result of [first, second]) {
+        expect(errorCodeOf(result.envelope)).not.toBe("queue.lease-conflict");
+        expect(JSON.stringify(result.envelope ?? {})).not.toContain("scope:unreadable");
+      }
+      expect(admittedLease(harness, "GH-545")).toBe(true);
+      expect(admittedLease(harness, "GH-546")).toBe(true);
+      expect(harness.laneWorktreePath("GH-545")).toBe(recordedPath);
+      expect(existsSync(recordedPath)).toBe(true);
+      expect(existsSync(harness.laneWorktreePath("GH-546") ?? "")).toBe(true);
+      expect(harness.sessionSpawns.length).toBeGreaterThanOrEqual(2);
+      expect(claimFenceWaits.some((wait) => wait.reason === "claim-fence")).toBe(true);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("dispatch wave with fresh refs at cap two admits every eligible ref without provisioning-race refusal and keeps the cap-held remainder lane-cap", async () => {
+    let releaseProvisioning!: () => void;
+    const provisioningGate = new Promise<void>((resolve) => {
+      releaseProvisioning = resolve;
+    });
+    let signalSecondRefEntered!: () => void;
+    const secondRefEntered = new Promise<void>((resolve) => {
+      signalSecondRefEntered = resolve;
+    });
+    let signalWaiterEntered!: () => void;
+    const waiterEntered = new Promise<void>((resolve) => {
+      signalWaiterEntered = resolve;
+    });
+    let signalWorktreeRecorded!: () => void;
+    const worktreeRecordedPromise = new Promise<void>((resolve) => {
+      signalWorktreeRecorded = resolve;
+    });
+    const provisionCwds = new Set<string>();
+    let gateHeld = false;
+    let worktreeRecorded = false;
+    const claimFenceWaits: { readonly ms: number; readonly reason: string }[] = [];
+    const harness = makeHarness("gh686-wave-parallel", {
+      clock: GH686_CLOCK,
+      maxConcurrentLanes: 2,
+      beforeProvisionChild: async ({ cwd }) => {
+        if (cwd !== undefined) provisionCwds.add(cwd);
+        if (provisionCwds.size >= 2) signalSecondRefEntered();
+        if (!gateHeld) {
+          gateHeld = true;
+          await provisioningGate;
+        }
+      },
+      onAppend: ({ kind }) => {
+        if (kind === DISPATCH_LANE_WORKTREE_RECORD_KIND && !worktreeRecorded) {
+          worktreeRecorded = true;
+          signalWorktreeRecorded();
+        }
+      },
+      dispatchDelay: async (ms, reason) => {
+        claimFenceWaits.push({ ms, reason });
+        if (reason === "claim-fence" && !worktreeRecorded) {
+          signalWaiterEntered();
+          await worktreeRecordedPromise;
+        }
+      },
+    });
+    try {
+      harness.commitFiles({ "doc/changes/.keep": "fixture\n" });
+      await dispatchRef(harness, "GH-551");
+      await dispatchRef(harness, "GH-552");
+      await dispatchRef(harness, "GH-553");
+      const waveRun = harness.run(["dispatch", "wave", "GH-551", "GH-552", "GH-553", "--json"]);
+      await Promise.race([secondRefEntered, waiterEntered]);
+      releaseProvisioning();
+      const wave = await waveRun;
+      expect(wave.exitCode).toBe(0);
+      const data = (wave.envelope as { data?: Record<string, unknown> } | undefined)?.data;
+      expect(data?.cap).toBe(2);
+      expect(data?.requested).toBe(3);
+      expect(data?.mode).toBe("prep");
+      expect(data?.held).toEqual(["GH-553"]);
+      expect(data?.holdReason).toBe("lane-cap");
+      const started = (data?.started ?? []) as readonly { readonly ref?: string }[];
+      expect(started.map((entry) => entry.ref)).toEqual(["GH-551", "GH-552"]);
+      const text = JSON.stringify(wave.envelope ?? {});
+      expect(text).not.toContain("queue.lease-conflict");
+      expect(text).not.toContain("scope:unreadable");
+      expect(admittedLease(harness, "GH-551")).toBe(true);
+      expect(admittedLease(harness, "GH-552")).toBe(true);
+      expect(admittedLease(harness, "GH-553")).toBe(false);
+      expect(existsSync(harness.laneWorktreePath("GH-551") ?? "")).toBe(true);
+      expect(existsSync(harness.laneWorktreePath("GH-552") ?? "")).toBe(true);
+      expect(harness.laneWorktreePath("GH-553")).toBeUndefined();
+      expect(harness.sessionSpawns.length).toBeGreaterThanOrEqual(2);
+      expect(provisionCwds.size).toBe(2);
+      expect(claimFenceWaits.length).toBeGreaterThan(0);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("a genuinely unreadable live lane with an absent recorded worktree refuses a fresh dispatch naming the ref and appends no lease", async () => {
+    const harness = makeHarness("gh686-unreadable-absent", { clock: GH686_CLOCK });
+    try {
+      harness.commitFiles({ "doc/changes/.keep": "fixture\n" });
+      await dispatchRef(harness, "GH-561");
+      await dispatchRef(harness, "GH-562");
+      seedLiveLease(harness, "GH-561");
+      seedLaneRecord(harness, {
+        ref: "GH-561",
+        worktreePath: join(harness.root, "gone-worktree-GH-561"),
+        recordedAt: GH686_NOW_ISO,
+      });
+      const dispatch = await harness.run(["dispatch", "GH-562", "--json"]);
+      expect(dispatch.exitCode).toBe(1);
+      const error = dispatch.envelope?.error as
+        | { readonly code?: string; readonly summary?: string }
+        | undefined;
+      expect(error?.code).toBe("queue.lease-conflict");
+      const text = `${String(error?.summary ?? "")} ${JSON.stringify(dispatch.envelope ?? {})}`;
+      expect(text).toContain("scope:unreadable; ref:GH-561");
+      expect(leaseRecordsFor(harness, "GH-562")).toHaveLength(0);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("a genuinely unreadable live lane whose durable contract is unreadable refuses a fresh dispatch naming the ref and appends no lease", async () => {
+    const harness = makeHarness("gh686-unreadable-contract", { clock: GH686_CLOCK });
+    try {
+      harness.commitFiles({ "doc/changes/.keep": "fixture\n" });
+      await dispatchRef(harness, "GH-563");
+      await dispatchRef(harness, "GH-564");
+      const worktree = join(harness.root, "unreadable-worktree-GH-563");
+      const folder = join(worktree, "doc", "changes", "2026-12", "2026-12-26--GH-563--fixture");
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(
+        join(folder, "chg-GH-563-contract.yaml"),
+        "schemaVersion: [unterminated\n",
+        "utf8",
+      );
+      seedLiveLease(harness, "GH-563");
+      seedLaneRecord(harness, {
+        ref: "GH-563",
+        worktreePath: worktree,
+        recordedAt: "2026-11-25T11:00:00.000Z",
+      });
+      const dispatch = await harness.run(["dispatch", "GH-564", "--json"]);
+      expect(dispatch.exitCode).toBe(1);
+      const error = dispatch.envelope?.error as
+        | { readonly code?: string; readonly summary?: string }
+        | undefined;
+      expect(error?.code).toBe("queue.lease-conflict");
+      const text = `${String(error?.summary ?? "")} ${JSON.stringify(dispatch.envelope ?? {})}`;
+      expect(text).toContain("scope:unreadable; ref:GH-563");
+      expect(leaseRecordsFor(harness, "GH-564")).toHaveLength(0);
     } finally {
       harness.dispose();
     }
