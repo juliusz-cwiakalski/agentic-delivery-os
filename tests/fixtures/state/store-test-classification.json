@@ -1061,6 +1061,10 @@
       "class": "contract"
     },
     {
+      "path": "tests/behaviour/retro-telemetry-evidence.test.ts",
+      "class": "contract"
+    },
+    {
       "path": "tests/behaviour/retro-truth-checks.test.ts",
       "class": "contract"
     },

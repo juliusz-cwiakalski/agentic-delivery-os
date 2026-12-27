@@ -1821,7 +1821,7 @@ const buildProductionSeam = async (options: {
     readConfiguration: committedCompactionConfiguration,
     resolveHarnessSettings: committedHarnessSettingsRead,
     environment,
-    homeDirectory: "/home/tester",
+    homeDirectory: join(process.cwd(), "tmp", "tmpdir", "gh566-home"),
     stateDirectory: options.stateDirectory,
   });
   return asRecord(seam);

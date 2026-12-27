@@ -1549,13 +1549,15 @@ describe("GH-374 TC-POL-DRIFT-006 --show-origin names the committed file and the
 /* ------------------------------- DRIFT-007 ------------------------------- */
 
 describe("GH-374 TC-POL-DRIFT-007 verify.suite-map is untouched and one sibling branch was added", () => {
-  test("the top level is exactly commandPolicy, provider, surfaceMap and verify, and the map is the delivered declaration", () => {
+  test("the top level is exactly commandPolicy, compaction, provider, surfaceMap and verify, and the map is the delivered declaration", () => {
     const document = readDocument();
     // GH-435 DM-6: the command policy's own branch is the one sibling GH-435
-    // adds; GH-437 DEC-01 adds the repository's surface map beside it. The
+    // adds; GH-437 DEC-01 adds the repository's surface map beside it; GH-566
+    // DEC-01 declares the repository lifecycle compaction policy branch. The
     // verify suite map itself stays the delivered declaration.
     expect(Object.keys(document).sort()).toEqual([
       "commandPolicy",
+      "compaction",
       "provider",
       "surfaceMap",
       "verify",
@@ -1643,6 +1645,7 @@ describe("GH-374 TC-POL-DRIFT-007 verify.suite-map is untouched and one sibling 
     document.extra = { branch: true };
     expect(Object.keys(document).sort()).toEqual([
       "commandPolicy",
+      "compaction",
       "extra",
       "provider",
       "surfaceMap",

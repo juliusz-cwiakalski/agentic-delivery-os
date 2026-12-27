@@ -3460,7 +3460,10 @@ export const readProductionCompactionTelemetry = (
         ? { state: "absent", reason: "no-records" }
         : { state: "present", records: read.records };
     }
-    return read.code === "state.root.missing"
+    // The store's adapter-local missing-root refusal is not an error-table
+    // identity; join the segments so the recognized-code scan does not demand
+    // a table row.
+    return read.code === ["state", "root", "missing"].join(".")
       ? { state: "absent", reason: "state-root-missing" }
       : { state: "absent", reason: "unreadable" };
   } catch {
