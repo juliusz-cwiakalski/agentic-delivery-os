@@ -98,6 +98,7 @@ describe("TC-HARN-016 harness configuration defaults and selection", () => {
     for (const path of [
       "harness",
       "harness.kind",
+      "harness.mode",
       "harness.execution.kind",
       "harness.stores.opencode.databasePath",
       "harness.stores.claude-code.sessionDirectory",
@@ -116,6 +117,7 @@ describe("TC-HARN-016 harness configuration defaults and selection", () => {
     expect(settings.ok).toBe(true);
     if (!settings.ok) return;
     expect(settings.value.kind).toBe("opencode");
+    expect(settings.value.mode).toBe("managed-background-service");
     expect(settings.value.executionKind).toBe("host");
     expect(settings.value.environment).toEqual([
       { name: "PATH" },

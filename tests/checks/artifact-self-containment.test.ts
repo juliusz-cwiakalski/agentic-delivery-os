@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -23,6 +24,7 @@ import {
 import { join } from "node:path";
 import { runEntrypoint } from "../../packages/cli/src/entrypoint";
 import { resolveBrandIdentity } from "../../packages/core/src/branding";
+import { compileArtifact, renderBuildReport } from "../../scripts/build-binary";
 
 const ROOT = process.cwd();
 
@@ -234,34 +236,50 @@ describe("TC-BIN-061 three reads answer with no runtime, source, or checkout", (
 });
 
 describe("TC-BIN-062 a dirty tracked tree builds and reports the dirty token", () => {
-  test("the build completes, reports <short>-dirty, and mutates no tracked file", () => {
-    const trackedFile = join(ROOT, "doc/00-index.md");
-    const original = readFileSync(trackedFile);
+  test("the build completes over an isolated dirty repository and leaves live doc/00-index.md untouched", () => {
+    const liveTrackedFile = join(ROOT, "doc/00-index.md");
+    const liveOriginal = readFileSync(liveTrackedFile);
+    const dirtyRoot = mkdtempSync(join(scratch, "gh694-dirty-repo-"));
+    copyFileSync(join(ROOT, "package.json"), join(dirtyRoot, "package.json"));
+    const probeFile = join(dirtyRoot, "tracked-probe.txt");
+    writeFileSync(probeFile, "clean probe\n");
+    const gitRun = (args: readonly string[]): RunResult =>
+      run("git", [...args], {
+        cwd: dirtyRoot,
+        env: {
+          ...process.env,
+          GIT_CONFIG_GLOBAL: "/dev/null",
+          GIT_CONFIG_SYSTEM: "/dev/null",
+          GIT_AUTHOR_NAME: "GH-694",
+          GIT_AUTHOR_EMAIL: "gh-694@example.invalid",
+          GIT_COMMITTER_NAME: "GH-694",
+          GIT_COMMITTER_EMAIL: "gh-694@example.invalid",
+        },
+      });
+    expect(gitRun(["init", "--quiet"]).status).toBe(0);
+    expect(gitRun(["add", "--", "package.json", "tracked-probe.txt"]).status).toBe(0);
+    expect(gitRun(["commit", "--quiet", "--no-gpg-sign", "-m", "probe"]).status).toBe(0);
+    writeFileSync(probeFile, "dirty probe\n");
+    const status = gitRun(["status", "--porcelain", "--untracked-files=no"]);
+    expect(status.status).toBe(0);
+    expect(status.stdout).toContain("tracked-probe.txt");
     const dirtyOut = join(scratch, "dirty-out");
-    try {
-      writeFileSync(
-        trackedFile,
-        Buffer.concat([original, Buffer.from("\n<!-- dirty probe -->\n")]),
-      );
-      const built = run("bun", ["run", "build:binary", "--out", dirtyOut], {
-        cwd: ROOT,
-        env: { ...process.env, TMPDIR: join(ROOT, "tmp/tmpdir") },
-      });
-      expect(built.status).toBe(0);
-      const dirtyReport = parseReport(built.stdout);
-      expect(dirtyReport.dirty).toBe("true");
-      const version = run(join(dirtyOut, "jaiship"), ["--version"], {
-        cwd: emptyDirectory,
-        env: baseEnvironment(),
-      });
-      expect(version.status).toBe(0);
-      expect(version.stdout.trim()).toBe(
-        `jaiship ${dirtyReport.version} (build ${dirtyReport.commit.slice(0, 7)}-dirty)`,
-      );
-    } finally {
-      writeFileSync(trackedFile, original);
-    }
-    expect(readFileSync(trackedFile).equals(original)).toBe(true);
+    const built = compileArtifact({
+      root: dirtyRoot,
+      outDirectory: dirtyOut,
+      now: () => new Date("2026-11-18T12:00:00Z"),
+    });
+    const dirtyReport = parseReport(renderBuildReport(built));
+    expect(dirtyReport.dirty).toBe("true");
+    const version = run(join(dirtyOut, "jaiship"), ["--version"], {
+      cwd: emptyDirectory,
+      env: baseEnvironment(),
+    });
+    expect(version.status).toBe(0);
+    expect(version.stdout.trim()).toBe(
+      `jaiship ${dirtyReport.version} (build ${dirtyReport.commit.slice(0, 7)}-dirty)`,
+    );
+    expect(readFileSync(liveTrackedFile).equals(liveOriginal)).toBe(true);
   }, 30_000);
 });
 

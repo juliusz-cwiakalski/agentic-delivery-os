@@ -16,8 +16,8 @@
  * package build chain. It mutates no tracked file and needs no clean tree.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 /** The declared primary identity: the one build-side working-name literal site. */
 const PRIMARY_WORKING_NAME = "jaiship";
@@ -119,24 +119,35 @@ export const captureBuildIdentity = (options: BuildBinaryOptions = {}): Captured
 export const compileArtifact = (options: BuildBinaryOptions = {}): ArtifactBuild => {
   const root = options.root ?? REPOSITORY_ROOT;
   const outDirectory = options.outDirectory ?? DEFAULT_OUT_DIRECTORY;
-  const entryPath = options.entryPath ?? PRIMARY_ENTRY;
+  const entryPath = resolve(root, options.entryPath ?? PRIMARY_ENTRY);
   const identity = captureBuildIdentity(options);
   mkdirSync(outDirectory, { recursive: true });
   const outputPath = resolve(outDirectory, PRIMARY_WORKING_NAME);
   rmSync(outputPath, { force: true });
-  execFileSync(
-    "bun",
-    [
-      "build",
-      "--compile",
-      "--outfile",
-      outputPath,
-      "--define",
-      `${DEFINE_IDENTIFIER}=${JSON.stringify(identity)}`,
-      entryPath,
-    ],
-    { cwd: root, stdio: "inherit" },
-  );
+  // The compiler writes a transient `.bun-build` file into its child working
+  // directory. Run it from a private per-build scratch directory under the
+  // target root's git-ignored tmp/tmpdir so nothing ever lands in the shared
+  // repository root while parallel live-tree snapshot suites run.
+  const scratchRoot = resolve(root, "tmp", "tmpdir");
+  mkdirSync(scratchRoot, { recursive: true });
+  const scratchDirectory = mkdtempSync(join(scratchRoot, "build-binary-"));
+  try {
+    execFileSync(
+      "bun",
+      [
+        "build",
+        "--compile",
+        "--outfile",
+        outputPath,
+        "--define",
+        `${DEFINE_IDENTIFIER}=${JSON.stringify(identity)}`,
+        entryPath,
+      ],
+      { cwd: scratchDirectory, stdio: "inherit" },
+    );
+  } finally {
+    rmSync(scratchDirectory, { recursive: true, force: true });
+  }
   if (!existsSync(outputPath)) {
     throw new Error(`the compiler produced no artifact at ${outputPath}`);
   }

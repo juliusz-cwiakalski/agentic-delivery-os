@@ -1884,6 +1884,7 @@ export {
   HARNESS_OUTCOMES,
   HARNESS_RUN_OUTCOMES,
   HARNESS_STORED_VERSION_PATTERN,
+  SUPPORTED_HARNESS_MODES,
   HARNESS_SUPPORTED_VERSION_WINDOW,
   HARNESS_VERSION_MAX_CHARS,
   HARNESS_VERSION_PROBE_PATTERN,
@@ -1957,6 +1958,7 @@ export {
   type HarnessVersionWarning,
   type HarnessVersionWindow,
   type HarnessVersionWindowOrigin,
+  type SupportedHarnessMode,
   isHarnessVersionWindow,
   normalizeStoredHarnessVersion,
 } from "./harness.js";

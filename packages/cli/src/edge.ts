@@ -1212,12 +1212,16 @@ export const readDeclaredScopePaths = (
 
 /**
  * Resolve one live lane's declared scope before the fence (GH-472 AC-03;
- * RFIND-22). A live lane with no `dispatch.lane` record yet (a lease held only
- * through provisioning) or whose recorded worktree is absent on disk is
- * `unreadable`: the reader fails closed rather than reading the requesting
- * checkout as if it were the live lane. An in-checkout lane (a record with no
- * worktree) reads the invoking checkout; a readable source with no contract and
- * no plan is a still-pre-contract prep lane and resolves empty.
+ * RFIND-22; GH-686). A live lane with no durable `dispatch.lane` record and no
+ * durable `dispatch.lane-worktree` record yet, or a newly claimed live lease
+ * (its `acquiredAt` later than the newest durable record's `recordedAt`) whose
+ * recorded worktree is absent on disk, is `provisioning` pending: the claim
+ * re-resolves it boundedly instead of refusing immediately. A durable record
+ * whose recorded worktree is absent where the live lease does not postdate the
+ * newest durable record, or whose contract or plan is unreadable, unparseable
+ * or invalid, is `unreadable` and fails closed. An in-checkout lane (a record
+ * with no worktree) reads the invoking checkout; a readable source with no
+ * contract and no plan is a still-pre-contract prep lane and resolves empty.
  */
 export const readLiveDeclaredScope = (input: {
   readonly ref: string;
@@ -1225,11 +1229,29 @@ export const readLiveDeclaredScope = (input: {
   /** The invoking checkout: the source root for an in-checkout lane. */
   readonly checkoutRoot: string;
   readonly fs: PmNotesFileSystemFacts;
+  /** GH-686: the live lease acquisition instant, when supplied. */
+  readonly acquiredAt?: string;
+  /** GH-686: the newest durable lane-record instant for the ref, when supplied. */
+  readonly recordedAt?: string;
 }): QueueLiveDeclaredScope => {
   const { ref, lane, checkoutRoot, fs } = input;
-  if (lane === undefined) return { ref, status: "unreadable" };
-  const sourceRoot = lane.worktreePath ?? checkoutRoot;
+  if (lane === undefined) return { ref, status: "provisioning" };
+  const recordedPath = lane.worktreePath;
+  const sourceRoot = recordedPath ?? checkoutRoot;
   if (sourceRoot.length === 0 || !fs.exists(sourceRoot)) {
+    if (recordedPath !== undefined && recordedPath.length > 0) {
+      const acquiredMs = input.acquiredAt === undefined ? undefined : Date.parse(input.acquiredAt);
+      const recordedMs = input.recordedAt === undefined ? undefined : Date.parse(input.recordedAt);
+      if (
+        acquiredMs !== undefined &&
+        recordedMs !== undefined &&
+        Number.isFinite(acquiredMs) &&
+        Number.isFinite(recordedMs) &&
+        acquiredMs > recordedMs
+      ) {
+        return { ref, status: "provisioning" };
+      }
+    }
     return { ref, status: "unreadable" };
   }
   const read = readDeclaredScopePaths({ changesDirectory: `${sourceRoot}/doc/changes`, fs }, ref);

@@ -1,6 +1,6 @@
 {
   "kind": "opencode",
-  "mode": "per-invocation-private-server",
+  "mode": "managed-background-service",
   "execution": { "kind": "host" },
   "stores": {
     "opencode": { "databasePath": "~/.local/share/opencode/opencode.db" },
