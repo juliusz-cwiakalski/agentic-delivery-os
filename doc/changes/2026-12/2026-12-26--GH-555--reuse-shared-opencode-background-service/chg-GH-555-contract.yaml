@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-555"
 revision: 10
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Reuse the shared OpenCode background service for lane sessions"
 kind: "feature"
 changeType: "feat"
@@ -405,7 +405,7 @@ work:
     - {path: "tests/types/harness-environment-marker.type-test.ts", reason: "Existing file references pre-existing identifier HarnessEnvironmentCredential of packages/core/src/contracts/harness.ts that GH-555 keeps backward-compatible; this change does not modify this file."}
     - {path: "tests/types/harness.type-test.ts", reason: "Existing file references pre-existing identifier HarnessExecutionKind of packages/core/src/contracts/harness.ts that GH-555 keeps backward-compatible; this change does not modify this file."}
 flags:
-  active: ["contract", "thin-coverage", "first-of-a-kind"]
+  active: ["contract", "thin-coverage", "first-of-a-kind", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "Switching the delivered default to managed-background-service changes terminate from the delivered default group-content rule to exact client pid only, so an incorrect predicate or leftover per-invocation assumption could either leave lane child processes alive or signal the shared server.", mitigation: "DEC-04 makes signalExact apply to managed-background-service and running-server-client while only per-invocation-private-server keeps group-content narrowing, and server-shaped service/api argv is never a target; tests/behaviour/dispatch-peak-isolation.test.ts pins all three mode behaviours, clean-group versus server-in-group, and server-only match refusal; feature-harness-adapters.md and feature-peak-pausing.md reconcile the rule with doc-conformance pins."}
