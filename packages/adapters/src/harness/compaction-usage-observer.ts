@@ -1,9 +1,10 @@
 /**
  * The read-only opencode compaction usage observer (GH-566 API-2, DEC-03).
  *
- * Observation-only: reads the latest assistant message of the invoking session
- * from the observed opencode SQLite store through the query-only read seam and
- * sums the five reported token classes. It never writes, never projects
+ * Observation-only: scans at most 32 newest candidate message rows of the
+ * invoking session from the observed opencode SQLite store through the
+ * query-only read seam and selects the newest completed assistant usage row
+ * carrying a complete five-class token set. It never writes, never projects
  * content, never fabricates a count and attaches no compaction operation.
  */
 import type {
@@ -31,6 +32,8 @@ export type CompactionUsageObserverOptions = {
 
 type StoreGeneration = "current" | "legacy";
 
+const CANDIDATE_MESSAGE_LIMIT = 32;
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -54,7 +57,7 @@ const generationOf = (handle: HarnessSqliteHandle): StoreGeneration | undefined 
   return undefined;
 };
 
-const tokenSumOf = (data: HarnessSqliteRow["data"]): number | undefined => {
+const parseDataRecord = (data: HarnessSqliteRow["data"]): Record<string, unknown> | undefined => {
   if (typeof data !== "string") return undefined;
   let parsed: unknown;
   try {
@@ -62,7 +65,20 @@ const tokenSumOf = (data: HarnessSqliteRow["data"]): number | undefined => {
   } catch {
     return undefined;
   }
-  if (!isRecord(parsed)) return undefined;
+  return isRecord(parsed) ? parsed : undefined;
+};
+
+/**
+ * An in-progress assistant row carries `time.streamed` without the completion
+ * marker or the token set (VFACT-06); it never supplies a usage count.
+ */
+const isInProgress = (parsed: Record<string, unknown>): boolean => {
+  const time = parsed.time;
+  if (!isRecord(time) || !("streamed" in time)) return false;
+  return time.completed === undefined || parsed.tokens === undefined;
+};
+
+const tokenSumOf = (parsed: Record<string, unknown>): number | undefined => {
   const tokens = parsed.tokens;
   if (!isRecord(tokens)) return undefined;
   const cache = tokens.cache;
@@ -83,26 +99,48 @@ const tokenSumOf = (data: HarnessSqliteRow["data"]): number | undefined => {
   return input + output + reasoning + cacheRead + cacheWrite;
 };
 
-const latestMessageRow = (
+const candidateMessageRows = (
   handle: HarnessSqliteHandle,
   generation: StoreGeneration,
   sessionId: string,
-): HarnessSqliteRow | undefined => {
+): readonly HarnessSqliteRow[] => {
   const sessionTable = generation === "current" ? "session_v2" : "session";
   const sessionRow = handle.query(`SELECT id FROM ${sessionTable} WHERE id = ? LIMIT 1`, [
     sessionId,
   ])[0];
-  if (sessionRow === undefined) return undefined;
+  if (sessionRow === undefined) return [];
   if (generation === "current") {
     return handle.query(
-      "SELECT data FROM session_message WHERE session_id = ? AND type = 'assistant' ORDER BY seq DESC LIMIT 1",
+      `SELECT data FROM session_message WHERE session_id = ? AND type = 'assistant' ORDER BY seq DESC LIMIT ${String(CANDIDATE_MESSAGE_LIMIT)}`,
       [sessionId],
-    )[0];
+    );
   }
   return handle.query(
-    "SELECT data FROM message WHERE session_id = ? ORDER BY time_created DESC, id DESC LIMIT 1",
+    `SELECT data FROM message WHERE session_id = ? ORDER BY time_created DESC, id DESC LIMIT ${String(CANDIDATE_MESSAGE_LIMIT)}`,
     [sessionId],
-  )[0];
+  );
+};
+
+/**
+ * Select the newest candidate completed assistant usage row carrying all five
+ * finite non-negative integer token classes; a trailing in-progress,
+ * non-assistant or incomplete row never hides an older completed usage row.
+ */
+const latestCompletedTokenSum = (
+  rows: readonly HarnessSqliteRow[],
+  generation: StoreGeneration,
+): number | undefined => {
+  for (const row of rows) {
+    const parsed = parseDataRecord(row.data);
+    if (parsed === undefined) continue;
+    if (generation === "legacy" && parsed.role !== undefined && parsed.role !== "assistant") {
+      continue;
+    }
+    if (isInProgress(parsed)) continue;
+    const sum = tokenSumOf(parsed);
+    if (sum !== undefined) return sum;
+  }
+  return undefined;
 };
 
 /** Build the observation-only opencode compaction usage observer. */
@@ -128,9 +166,8 @@ export const createCompactionUsageObserver = (
     try {
       const generation = generationOf(opened.handle);
       if (generation === undefined) return unavailable();
-      const row = latestMessageRow(opened.handle, generation, sessionId);
-      if (row === undefined) return unavailable();
-      const currentTokens = tokenSumOf(row.data);
+      const rows = candidateMessageRows(opened.handle, generation, sessionId);
+      const currentTokens = latestCompletedTokenSum(rows, generation);
       if (currentTokens === undefined) return unavailable();
       return { observed: true, currentTokens };
     } catch {

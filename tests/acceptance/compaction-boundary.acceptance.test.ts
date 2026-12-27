@@ -79,7 +79,7 @@ import {
   resolveHarnessSettings,
 } from "../../packages/core/src/index";
 import { fileFacts } from "../fixtures/config/facts";
-import { buildOpencodeStore } from "../fixtures/harness/opencode-store/build";
+import { buildOpencodeStore, ROOT_SESSION } from "../fixtures/harness/opencode-store/build";
 
 const REF = "GH-999";
 const NOW = "2026-12-07T10:00:00.000Z";
@@ -1806,6 +1806,27 @@ const setRootLatestMessageTokens = (storePath: string, tokens: unknown): void =>
   }
 };
 
+const insertRootInProgressMessage = (storePath: string, id: string, seq: number): void => {
+  const database = new Database(storePath);
+  try {
+    database
+      .prepare(
+        "INSERT INTO session_message (id, session_id, type, seq, time_created, time_updated, data) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      )
+      .run(
+        id,
+        ROOT_SESSION,
+        "assistant",
+        seq,
+        1_700_000_003_000 + seq,
+        1_700_000_003_000 + seq,
+        JSON.stringify({ time: { streamed: 1_700_000_002_950 + seq } }),
+      );
+  } finally {
+    database.close();
+  }
+};
+
 const buildProductionSeam = async (options: {
   readonly storePath: string;
   readonly stateDirectory: string;
@@ -1836,6 +1857,9 @@ describe("GH-566 TC-03 production compaction seam", () => {
     const store = buildOpencodeStore();
     try {
       setRootLatestMessageTokens(store.path, GH566_HIGH_TOKENS);
+      // The real store carries a newer trailing token-less in-progress row
+      // after the latest completed assistant usage row.
+      insertRootInProgressMessage(store.path, "msg_root_in_progress", 3);
       const cases: readonly {
         readonly name: string;
         readonly reason: string;
@@ -1964,6 +1988,32 @@ describe("GH-566 TC-03 production compaction seam", () => {
         softLimit: 220000,
       });
       expect(existsSync(missingStateRoot)).toBe(false);
+
+      const tokenlessStore = buildOpencodeStore();
+      try {
+        const database = new Database(tokenlessStore.path);
+        try {
+          database
+            .prepare("UPDATE session_message SET data = ? WHERE session_id = ?")
+            .run(JSON.stringify({ time: { streamed: 1_700_000_002_950 } }), ROOT_SESSION);
+        } finally {
+          database.close();
+        }
+        const tokenlessState = join(root, "tokenless");
+        mkdirSync(tokenlessState, { recursive: true });
+        const tokenless = await runFinalStep({
+          seam: await buildProductionSeam({
+            storePath: tokenlessStore.path,
+            stateDirectory: tokenlessState,
+          }),
+        });
+        expect(tokenless.result.error).toBeUndefined();
+        expect(directiveOf(tokenless.result)).toBeUndefined();
+        expect(JSON.stringify(dataOf(tokenless.result))).not.toContain("currentTokens");
+        expect(existsSync(compactionTelemetryPath(tokenlessState))).toBe(false);
+      } finally {
+        rmSync(tokenlessStore.directory, { recursive: true, force: true });
+      }
     } finally {
       rmSync(root, { recursive: true, force: true });
       rmSync(store.directory, { recursive: true, force: true });

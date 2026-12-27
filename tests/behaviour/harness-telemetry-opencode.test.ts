@@ -721,19 +721,78 @@ const observeUsageResult = async (
   return await Promise.resolve(value);
 };
 
-const updateCurrentRootMessageData = (storePath: string, data: unknown): void => {
+const updateCurrentRootMessageData = (
+  storePath: string,
+  data: unknown,
+  id = "msg_root_2",
+): void => {
   const database = new Database(storePath);
   try {
     database
       .prepare("UPDATE session_message SET data = ? WHERE id = ?")
-      .run(typeof data === "string" ? data : JSON.stringify(data), "msg_root_2");
+      .run(typeof data === "string" ? data : JSON.stringify(data), id);
+  } finally {
+    database.close();
+  }
+};
+
+const insertCurrentMessageRow = (
+  storePath: string,
+  row: {
+    readonly id: string;
+    readonly type: string;
+    readonly seq: number;
+    readonly data: unknown;
+  },
+): void => {
+  const database = new Database(storePath);
+  try {
+    database
+      .prepare(
+        "INSERT INTO session_message (id, session_id, type, seq, time_created, time_updated, data) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      )
+      .run(
+        row.id,
+        ROOT_SESSION,
+        row.type,
+        row.seq,
+        1_700_000_003_000 + row.seq,
+        1_700_000_003_000 + row.seq,
+        typeof row.data === "string" ? row.data : JSON.stringify(row.data),
+      );
+  } finally {
+    database.close();
+  }
+};
+
+const insertLegacyMessageRow = (
+  storePath: string,
+  row: {
+    readonly id: string;
+    readonly timeCreated: number;
+    readonly data: unknown;
+  },
+): void => {
+  const database = new Database(storePath);
+  try {
+    database
+      .prepare(
+        "INSERT INTO message (id, session_id, time_created, time_updated, data) VALUES (?, ?, ?, ?, ?)",
+      )
+      .run(
+        row.id,
+        ROOT_SESSION,
+        row.timeCreated,
+        row.timeCreated,
+        typeof row.data === "string" ? row.data : JSON.stringify(row.data),
+      );
   } finally {
     database.close();
   }
 };
 
 describe("GH-566 TC-02 read-only opencode compaction usage observer", () => {
-  test("reads the latest assistant message of trimmed OPENCODE_SESSION_ID from current and legacy stores and closes the handle", async () => {
+  test("reads the newest completed assistant usage row of trimmed OPENCODE_SESSION_ID from current and legacy stores and closes the handle", async () => {
     const factory = await loadCreateCompactionUsageObserver();
     const current = buildOpencodeStore();
     try {
@@ -748,6 +807,26 @@ describe("GH-566 TC-02 read-only opencode compaction usage observer", () => {
       } finally {
         database.close();
       }
+      // A trailing token-less in-progress assistant row and a trailing user
+      // row both carry newer sequence numbers than the completed usage row.
+      insertCurrentMessageRow(current.path, {
+        id: "msg_root_in_progress",
+        type: "assistant",
+        seq: 3,
+        data: {
+          time: { streamed: 1_700_000_002_900 },
+          content: [{ type: "text", text: PRIVACY_CANARY }],
+        },
+      });
+      insertCurrentMessageRow(current.path, {
+        id: "msg_root_user",
+        type: "user",
+        seq: 4,
+        data: {
+          tokens: { input: 999999, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+          time: { created: 1, completed: 2 },
+        },
+      });
       const statements: string[] = [];
       let closed = false;
       const baseOpener = createBunSqliteStoreOpener();
@@ -787,12 +866,36 @@ describe("GH-566 TC-02 read-only opencode compaction usage observer", () => {
           expect(sql).toContain("LIMIT");
         }
       }
+      expect(
+        statements.some(
+          (sql) =>
+            sql.includes("FROM session_message") &&
+            sql.includes("ORDER BY seq DESC") &&
+            sql.includes("LIMIT 32"),
+        ),
+      ).toBe(true);
     } finally {
       rmSync(current.directory, { recursive: true, force: true });
     }
 
     const legacy = buildOpencodeStore({ generation: "legacy" });
     try {
+      // A trailing token-less in-progress row and a trailing non-assistant row
+      // carrying a complete token set must both be skipped in the legacy store.
+      insertLegacyMessageRow(legacy.path, {
+        id: "msg_root_legacy_in_progress",
+        timeCreated: 1_700_000_003_000,
+        data: { time: { streamed: 1_700_000_002_950 } },
+      });
+      insertLegacyMessageRow(legacy.path, {
+        id: "msg_root_legacy_user",
+        timeCreated: 1_700_000_004_000,
+        data: {
+          role: "user",
+          tokens: { input: 999999, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+          time: { created: 1, completed: 2 },
+        },
+      });
       const statements: string[] = [];
       const observer = factory({
         environment: { OPENCODE_SESSION_ID: ROOT_SESSION },
@@ -808,7 +911,7 @@ describe("GH-566 TC-02 read-only opencode compaction usage observer", () => {
           (sql) =>
             sql.includes("FROM message") &&
             sql.includes("ORDER BY time_created DESC, id DESC") &&
-            sql.includes("LIMIT 1"),
+            sql.includes("LIMIT 32"),
         ),
       ).toBe(true);
     } finally {
@@ -897,12 +1000,22 @@ describe("GH-566 TC-02 read-only opencode compaction usage observer", () => {
         null,
       ];
       for (const tokens of malformedTokens) {
+        // The newest root row is malformed, so the older completed row is
+        // selected rather than reporting unavailable.
         updateCurrentRootMessageData(store.path, { ...baseData, tokens });
-        expect(await observeUsageResult(build({ OPENCODE_SESSION_ID: ROOT_SESSION }))).toEqual(
-          unavailable,
-        );
+        expect(await observeUsageResult(build({ OPENCODE_SESSION_ID: ROOT_SESSION }))).toEqual({
+          observed: true,
+          currentTokens: 19,
+        });
       }
+      // Only malformed rows remain: no candidate qualifies.
+      updateCurrentRootMessageData(store.path, { ...baseData, tokens: null });
+      updateCurrentRootMessageData(store.path, { ...baseData, tokens: null }, "msg_root_1");
+      expect(await observeUsageResult(build({ OPENCODE_SESSION_ID: ROOT_SESSION }))).toEqual(
+        unavailable,
+      );
       updateCurrentRootMessageData(store.path, "{not-json");
+      updateCurrentRootMessageData(store.path, "{not-json", "msg_root_1");
       expect(await observeUsageResult(build({ OPENCODE_SESSION_ID: ROOT_SESSION }))).toEqual(
         unavailable,
       );

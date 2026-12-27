@@ -25,7 +25,6 @@ import {
   DOCTOR_SUMMARY_PREFIX,
   DOCTOR_SUMMARY_SEPARATOR,
   DOCTOR_WIRING_NEUTRAL_CONDITIONS,
-  OWNER_HOLD_MAX_REASON_CHARS,
   type DoctorArea,
   type DoctorAreaFacts,
   type DoctorCheck,
@@ -48,10 +47,11 @@ import {
   type DoctorTrackerFacts,
   type DoctorVerdict,
   type DoctorWiringRead,
+  OWNER_HOLD_MAX_REASON_CHARS,
+  type OwnerHoldFact,
   type ProviderAnnouncementRecord,
   type ProviderConfiguration,
   type ProviderParkRecord,
-  type OwnerHoldFact,
 } from "#contracts";
 
 /* ------------------------------- primitives ------------------------------- */
@@ -716,6 +716,9 @@ const providerCheck = (provider: DoctorProviderFacts, nowMs: number): DoctorChec
     .slice()
     .sort(compareParkOrder);
   const announcements = provider.fold.ok ? provider.fold.announcements : [];
+  const hold = provider.ownerHold;
+  const activeHold = hold?.active === true ? hold : undefined;
+  const compactionPolicyAbsent = provider.compactionPolicy?.declared === false;
   const details: string[] = [];
   const reasons: DoctorEvidenceReason[] = ["observed"];
   if (neutralParks.length > 0) {
@@ -726,19 +729,21 @@ const providerCheck = (provider: DoctorProviderFacts, nowMs: number): DoctorChec
     );
     details.push(`${String(neutralParks.length)} active park(s): ${rendered.join("; ")}`);
   }
-  const compactionPolicyAbsent = provider.compactionPolicy?.declared === false;
+  // When the compaction annotation is present the declared GH-566 precedence
+  // applies (observed, park-active, compaction-policy-absent, owner-hold,
+  // announcement-recorded); when it is absent or declared the base reason order
+  // (announcement-recorded then owner-hold) stays byte-identical (AC-04).
   if (compactionPolicyAbsent) {
     reasons.push("compaction-policy-absent");
-  }
-  const hold = provider.ownerHold;
-  const activeHold = hold?.active === true ? hold : undefined;
-  if (activeHold !== undefined) {
-    reasons.push("owner-hold");
+    if (activeHold !== undefined) reasons.push("owner-hold");
   }
   if (announcements.length > 0) {
     reasons.push("announcement-recorded");
     const rendered = announcements.slice(0, 3).map(announcementCode);
     details.push(`announcements recorded: ${rendered.join(", ")}`);
+  }
+  if (!compactionPolicyAbsent && activeHold !== undefined) {
+    reasons.push("owner-hold");
   }
   const sources: SourceDraft[] = [
     ...configSources,

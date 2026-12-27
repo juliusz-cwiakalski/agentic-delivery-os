@@ -347,6 +347,42 @@ describe("GH-566 TC-04 compaction policy annotation on the otherwise-ok provider
     expect(declaredHuman.stdout).toBe(absentHuman.stdout);
   });
 
+  test("an active hold and recorded announcement keep the base reason order when policy is absent or declared", async () => {
+    const hold: OwnerHoldFact = { active: true, source: "marker", reason: "base order hold" };
+    const baseProvider = {
+      fold: {
+        ok: true as const,
+        parks: [
+          parkRecord({
+            subjectName: "provider-base-order",
+            cause: "quota-exhausted" as const,
+          }),
+        ],
+        announcements: [announcementRecord()],
+      },
+      ownerHold: hold,
+    };
+    const absent = await runDoctorCli(["doctor", "--json"], { provider: baseProvider });
+    const declared = await runDoctorCli(["doctor", "--json"], {
+      provider: { ...baseProvider, compactionPolicy: { declared: true } },
+    });
+    expect(absent.exitCode).toBe(0);
+    expect(declared.exitCode).toBe(0);
+    expect(reasons(providerOf(absent.report))).toEqual([
+      "observed",
+      "park-active",
+      "announcement-recorded",
+      "owner-hold",
+    ]);
+    expect(reasons(providerOf(declared.report))).toEqual([
+      "observed",
+      "park-active",
+      "announcement-recorded",
+      "owner-hold",
+    ]);
+    expect(declared.stdout).toBe(absent.stdout);
+  });
+
   test("the whole compaction segment survives the detail clamp while base detail yields first", async () => {
     const longSubject = `provider-${"x".repeat(140)}`;
     const run = await runDoctorCli(["doctor", "--json"], {
