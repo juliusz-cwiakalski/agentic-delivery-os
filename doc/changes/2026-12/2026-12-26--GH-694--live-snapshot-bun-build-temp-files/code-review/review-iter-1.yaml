@@ -1,0 +1,100 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-694
+branch: fix/GH-694/live-snapshot-bun-build-temp-files
+status: PASS
+summary: "Round 1 on candidate fe7bd7fe7 (contract revision 5, merge base f02d01576), reviewer seat zai-coding-plan/glm-5.4. The ticket mechanism is reproduced and closed: with Bun 1.4.4, `bun build --compile` creates `.<hash>-00000000.bun-build` relative to its own working directory (strace: openat(AT_FDCWD, ..., O_CREAT|O_EXCL), then renameat to the outfile). On the merge-base mechanism 142 of 352 `git status --porcelain` samples taken during a build showed the file, and the real TC-WRITE-006 isolation case failed 20 of 25 runs under a concurrent build (`?? .02bc80a0b7cee189-00000000.bun-build`); with the delivered cwd (<root>/tmp/tmpdir/build-binary-*, git-ignored) 0 of 442 samples showed it and the same case passed 25 of 25. Candidate obligations PROOF-01..05 and PROOF-07 are fresh PASS with evidence; PROOF-06 and PROOF-08 are gate slots the obligation runner refuses by design, confirmed here by a full `pnpm check` (exit 0; 18095 pass / 0 fail across 1998 files, isolated suites 42 and 11 pass). The diff equals the five declared paths, all five steps carry step.done, both phases carry pm-notes evidence, tests/behaviour/board-corpus.test.ts is unchanged, and no doc/spec statement is altered. No material finding stands. Four non-material findings are recorded (RFIND-05..08): AC-01, API-01 and the changeset claim unchanged artifact bytes and size while the cwd move changes them by 8192 bytes with identical behavior; PROOF-02's predicate is wider than its executed command; and two tooling gaps outside the change leave the removal check and the base legs without a faithful typed record."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 1
+  low: 3
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    severity: medium
+    confidence: high
+    category: contract
+    location: "scripts/build-binary.ts:146"
+    message: "RFIND-05 (useful). AC-01 (\"output path/size ... stay unchanged\"), API-01 and the changeset body (\"output bytes ... unchanged\") overstate the artifact invariant. On Bun 1.4.4 with an identical --define, moving the compiler cwd changes the artifact deterministically: 115222704 bytes with cwd=<root> (merge base) versus 115230896 bytes with cwd=<root>/tmp/tmpdir/build-binary-* (+8192 bytes), because the embedded module identifiers become cwd-relative (`// packages/cli/src/ build-identity.ts` becomes `// ../../../packages/cli/src/build-identity.ts`). Behavior is equivalent: per-directory tsconfig lookup, import.meta.*, stack frames and 22 differential CLI outputs are identical between the two forms, and the artifact suites are green. No obligation measures byte or size equality."
+    suggestion: "Revise AC-01 and API-01 to the invariants actually guaranteed (identity fields, output path, executable mode, default dist output, --out handling, CLI behavior) and record the measured byte delta as a fact; align the changeset sentence. Materiality would follow only if byte identity is declared a requirement."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: low
+    confidence: high
+    category: contract
+    location: "doc/changes/2026-12/2026-12-26--GH-694--live-snapshot-bun-build-temp-files/chg-GH-694-contract.yaml:1"
+    message: "RFIND-06 (cosmetic). PROOF-02's observable and predicate name the identity, two-build and alias cases in tests/checks/artifact-identity.test.ts, but its recorded command runs only tests/checks/artifact-self-containment.test.ts (candidate run: selected 5, executed 5). The identity cases ran green under PROOF-01 (selected 4, passed 4) and run under the ts-test gate, so no requirement is unproven."
+    suggestion: "Align the PROOF-02 predicate with the executed vector, or cite TC-01 beside TC-02."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/core/src/domain/obligation-mutate.ts:223"
+    message: "RFIND-07 (useful). The typed removal check cannot run for any proof of this change: `obligation mutate GH-694 --id PROOF-01 --removal --role reviewer` refuses `change.ref.unresolved: the obligation PROOF-01 cites no command; a mutation needs one to run`, because resolveMutationObligation requires a command slot while `obligation run` executes the same proof's test reference (all eight proofs cite tests or gates). Base red was confirmed only by an untyped scratch reproduction (merge-base tree plus the change's tests, dependencies linked): artifact-identity 3 pass / 1 fail red at tests/checks/artifact-identity.test.ts:242."
+    suggestion: "File a ticket so test-method obligations can be mutated, or require a cited policy command for every fix-proving proof. No tracker issue was found."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/adapters/src/host/obligation-runner.ts:179"
+    message: "RFIND-08 (useful). Typed base legs do not reflect the declared expectedOnBase because materializeBase adds a detached merge-base worktree with neither node_modules nor a built dist: `obligation run GH-694 --leg base --id PROOF-nn` records ERROR/unresolved-import for PROOF-01..05 (`Cannot find module '@delivery-os/...'`) and FAIL/assertion-failure for PROOF-07 on TC-RELEASE-002, because scripts/checks/exports-parity.ts reports `dist/ missing` in the unbuilt worktree. The declared base outcomes were confirmed only by the untyped scratch reproduction: artifact-identity 3 pass / 1 fail red, artifact-self-containment 5 pass, contract-scope-bridge 20 pass, board-corpus 4 pass. `brief change GH-694` reads criteriaProved=true on the candidate PASSes."
+    suggestion: "File a ticket for the base worktree to receive dependencies and a build. Read the recorded PROOF-07 base FAIL as the unbuilt-worktree environment, not as a change-related red."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-26T21:57:36Z"
+next_step: PROCEED
+evidence:
+  candidate: fe7bd7fe70b87b52a2e8ddea82f714f5c466b330
+  merge_base: f02d015762d08d498b0c39a97e71b45a3f3fd350
+  contract_revision: 5
+  plan_validate: "valid, tier=full, readyForDevelopment=true"
+  plan_diff: "refused (input.value.rejected: repository diff for GH-694 could not be read); scope audited with a read-only git diff of the declared paths"
+  scope: "changed non-change-folder paths equal the five declared phase paths; no out-of-scope path"
+  steps: "step.done recorded for PH-01-S01..S03 and PH-02-S01..S02; pm-notes carry phase evidence for PH-01 and PH-02"
+  obligations_candidate:
+    PROOF-01: "PASS 4/4, evidence b226b9c771bd9e9777b77d00076ae7c522fa354d3e5493650b8a4d1154b9099c"
+    PROOF-02: "PASS 5/5, evidence 29067353268150e130588771dd5051c3d200bd6d80b702f5d8c58fc6d6ce26dd"
+    PROOF-03: "PASS 5/5, evidence b83da89e9437fa8b16ee1a9659662823c34e4b8ed78cf0a651189527c7cde79b"
+    PROOF-04: "PASS 20/20, evidence 7e62269fcef7e5e59ea84b2d5d8420b9396b83c6eb6497e92a25d60f87f10713"
+    PROOF-05: "PASS 4/4, evidence a820e74c4aef3f861e7a4f5292fe81e26ae9ec0c18ea3b4267b8ca9f6eb1b437"
+    PROOF-06: "gate slot ts-test; runner refuses (change.ref.unresolved: not a policy vector); requiredForMerge=false; confirmed by pnpm check"
+    PROOF-07: "PASS 7/7, evidence 0cdf04733e66dce4be855412c3a43dbec7ba7c76d039c5f00bef2927b388fcfa"
+    PROOF-08: "gate slot ts-aggregate; runner refuses (change.ref.unresolved: not a policy vector); requiredForMerge=false; confirmed by pnpm check"
+  obligations_base:
+    PROOF-01: "ERROR unresolved-import (base worktree has no node_modules), evidence 685f9f4b53aa5fded17eda96fb57ca10d4a15290b6dc1f7bbf8a2dab4b9c8c08"
+    PROOF-02: "ERROR unresolved-import, evidence 79f7ec49419de72c61a4458bf629e5ed1244de166b5104cdbb9d6d928bdd01db"
+    PROOF-03: "ERROR unresolved-import, evidence 4ea9c8e769e1fb9a9e39d072ac40a146cabd1404d2509f07b0710c9e692ff968"
+    PROOF-04: "ERROR unresolved-import, evidence a83140b6b64e58cfa5fbb3efa5bd54edf28aadf1905f5be618ce90ed09e9cbda"
+    PROOF-05: "ERROR unresolved-import, evidence ecdd0b01461a4f484eec7268e19c458fc96fee4d3d8d9f2ad1c0b98b18216a81"
+    PROOF-07: "FAIL assertion-failure 6 pass / 1 fail (TC-RELEASE-002, exports-parity reports dist/ missing in the unbuilt worktree), evidence d699e8238b0a6e89d6af0412e5f7f46ed3fa75fcafcb0af3227da751d74566df"
+  mutation:
+    typed_removal: "refused: change.ref.unresolved, the obligation PROOF-01 cites no command; a mutation needs one to run (RFIND-07)"
+    scratch_base_leg: "merge-base tree plus the change's three test files, dependencies linked: artifact-identity 3 pass / 1 fail (expect(compilerCwd).not.toBe(ROOT) at tests/checks/artifact-identity.test.ts:242); artifact-self-containment 5 pass; contract-scope-bridge 20 pass; board-corpus 4 pass; mutation control 20 of 20 deterministic with no leftover repository"
+  aggregate_gate: "pnpm check with TMPDIR=<root>/tmp/tmpdir: exit 0; 18095 pass / 0 fail across 1998 files in 1438.92s; isolated suites 42 pass / 0 fail (3 files) and 11 pass / 0 fail (1 file); zero fail or error markers; no build-binary-* scratch left under <root>/tmp/tmpdir"
+  delivered_path: "bun run build:binary --out and the default dist build in the live tree: exit 0, report format intact, artifact executable, no .bun-build at <root>, scratch removed; usage refusal exit 1"
+  observations_not_raised:
+    - "Step commits 9f9bb92d3 and f94b6f30a carry only the capsule event and 28606990b carries no changeset; the three PH-01 files landed together in 00cfa45a2 and the changeset in e47bf5ca8, so step subjects describe files those commits do not contain."
+    - "readiness-review/readiness-iter-1.md and readiness-iter-2.md are untracked in the change folder while pm-notes cite them as the round records; other change folders commit them."
+    - "compileArtifact requires <root>/tmp/tmpdir to be writable, so a read-only checkout with a writable --out can build on the merge base and cannot build with this change (mkdirSync of the scratch root); reasoned from the code, not executed."
+    - "A .bun-build filter added to liveSnapshot would survive the mutation control, which probes a generic tracked file; the ticket itself allows a consistent ignore, so this is not raised."
+  flags: "contract met; environment-bound unmet (a check of the integration branch after merge); irreversible unmet (owner sign-off); no security or data flag, so no second seat"
