@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-CONTEXT-BUNDLE
 status: Current
 created: 2026-12-07
-last_updated: 2026-12-15
+last_updated: 2026-12-27
 owners: ["engineering"]
 service: delivery-os
 summary: "The just-in-time role bundle and on-demand section read: ten bundle roles with tool-held mandatory section sets, the declared section order, a deterministic sha256 bundle hash, a missing list with one reason per absent section, the phase contextFor add-on that may widen and never narrow a role's set, three measures with a single warning that never truncates, the host-local read-telemetry JSONL store and its bundle/fetch records, the fetch-rate and served-read amplification report the change brief carries, and the `context scopes <ref>` verb exposing the three resolved local-state scopes (workstation, repository-shared and per-change) in machine and human output."
 links:
-  related_changes: ["GH-436", "GH-437", "GH-528"]
+  related_changes: ["GH-436", "GH-437", "GH-528", "GH-567"]
   related_decisions: ["ODR-0008"]
   contracts:
     - "packages/core/src/contracts/context-bundle.ts"
@@ -69,6 +69,23 @@ jaiship context scopes <ref> [--ref <ref>]
 
 The human render prints the same three resolved paths with `workstation:`, `repositoryShared:` and `changeLocal:` labels. An invalid or unresolved ref is refused with the existing context/change identities, and the verb adds no capsule event, commit, artifact byte or state record.
 
+Under lane containment, proactive allowed-location naming keeps roles inside the
+allowed locations: every role's context bundle scopes name the three local-state
+scopes (`workstation`, `repositoryShared`, `changeLocal` `<changeFolder>/.local`),
+per-change scratch is `<changeFolder>/.local`, and `/tmp` and `/tmp/opencode` are
+external and refused, so roles use `<changeFolder>/.local` and the three
+local-state scopes instead. The committed lane containment also admits reads of
+the shared host shell-output pattern `~/.local/share/opencode/shell/<shell-dir>/sh_*.out`.
+The shared tree is not session-partitioned across host sessions and sibling lanes:
+non-`sh_*.out` files can exist and are read-denied for non-edit seats, reads are
+limited to `sh_*.out`, edits are denied for standard seats, grep reaches the
+shared tree through the base grep allow, and the four edit-* seats' appended
+`read *`/`edit *` allow overrides the shell-tree read and edit denies (a declared
+limitation). Paths under `~/.local/share/opencode/` outside the shell tree stay
+external-denied. A harness refusal reads `Permission denied: external_directory`,
+its failure header names the target path, and the message prints no literal
+directory string. See the TDR-0089 GH-567 amendment.
+
 ### 3.2 The ten roles and their mandatory sets
 
 | Role | Mandatory sections |
@@ -98,7 +115,7 @@ A light change's coder is its first reader: its bundle carries the ticket and th
 
 ### 3.4 The identity and the warning line
 
-The bundle schema is `delivery.context-bundle.v1`. The header carries `shape`, `flags`, `role`, `phase`, `state`, `revision` and `bundle`. `bundle` is `sha256:` followed by the digest of the header without the hash, the ordered section identifiers, the missing list and the measures. It covers no clock value, so two builds from the same inputs are byte-identical and carry the same hash, and a reader comparing two hashes learns whether the projection changed.
+The bundle schema is `delivery.context-bundle.v1`. The header carries `shape`, `flags`, `role`, `phase`, `state`, `revision` and `bundle`. `bundle` is `sha256:` followed by the digest of the header without the hash, the ordered section identifiers, the missing list and the measures. It covers no clock value, so two builds from the same inputs are byte-identical and carry the same hash, and a reader comparing two hashes learns whether the projection changed. When the runtime supplies the resolved local-state scopes, the document carries them as `scopes` and the hash covers `scopes`, so the hash is location-dependent once scopes with absolute host and worktree paths are supplied; no in-repo consumer compares hashes across checkouts. A bundle build without scopes omits the field and keeps its delivered hash.
 
 Three measures are computed from the rendered sections:
 

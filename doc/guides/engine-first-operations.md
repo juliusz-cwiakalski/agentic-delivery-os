@@ -3,11 +3,11 @@ ados_distribution: redistributable
 id: GUIDE-ENGINE-FIRST-OPERATIONS
 status: Current
 created: 2026-11-18
-last_updated: 2026-12-26
+last_updated: 2026-12-27
 owners: ["engineering"]
 summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the managed worktree hierarchy, the three local-state scopes and `jaiship context scopes <ref>`, the lane containment carve-outs and default-root limits, and the declared residuals."
 links:
-  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-585", "GH-611", "GH-565", "GH-573", "GH-586", "GH-666", "GH-659"]
+  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-585", "GH-611", "GH-565", "GH-573", "GH-586", "GH-666", "GH-659", "GH-567"]
   related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089", "ADR-0015"]
 ---
 
@@ -868,6 +868,24 @@ exist:
   another state-root subtree outside `worktrees` stays readable but edit-denied
   for coder/pm/contract-author; an explicit root outside the state root keeps the
   `external_directory` `*` sibling denial.
+- **Allowed locations and shared host shell-output.** The committed lane
+  containment also admits reads of the shared host shell-output pattern
+  `~/.local/share/opencode/shell/<shell-dir>/sh_*.out`. The shared tree is not
+  session-partitioned across host sessions and sibling lanes: non-`sh_*.out`
+  files can exist and are read-denied for non-edit seats, reads are limited to
+  `sh_*.out`, edits are denied for standard seats, grep reaches the shared tree
+  through the base grep allow, and the four edit-* seats' appended `read *`/`edit *`
+  allow overrides the shell-tree read and edit denies (a declared limitation).
+  Paths under `~/.local/share/opencode/` outside the shell tree stay
+  external-denied. Under lane containment, proactive allowed-location naming
+  keeps roles inside the allowed locations: every role's context bundle scopes
+  name the three local-state scopes (`workstation`, `repositoryShared`,
+  `changeLocal` `<changeFolder>/.local`), per-change scratch is
+  `<changeFolder>/.local`, and `/tmp` and `/tmp/opencode` are external and
+  refused, so roles use `<changeFolder>/.local` and the three local-state scopes
+  instead. A harness refusal reads `Permission denied: external_directory`, its
+  failure header names the target path, and the message prints no literal
+  directory string. See the TDR-0089 GH-567 amendment.
 - **Shell, glob, list and the bound's live source are not contained (#468).** The
   reference-host check on harness `2.3.2` refuted each: `bash: find / -maxdepth 2
   -name passwd` succeeded and returned `/etc/passwd`; an external `glob /etc/*.conf`

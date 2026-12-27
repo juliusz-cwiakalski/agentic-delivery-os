@@ -20056,6 +20056,7 @@ type Gh659Row = {
   readonly page: string;
   readonly distribution: string;
   readonly keepsRelatedChanges: readonly string[];
+  readonly lastUpdated?: string;
 };
 
 const GH659_ROWS: readonly Gh659Row[] = [
@@ -20108,6 +20109,7 @@ const GH659_ROWS: readonly Gh659Row[] = [
     page: "doc/guides/engine-first-operations.md",
     distribution: "redistributable",
     keepsRelatedChanges: ["GH-293", "GH-586", "GH-565"],
+    lastUpdated: "2026-12-27",
   },
 ];
 
@@ -20242,8 +20244,9 @@ export const gh659FrontMatterViolations = (
     if (String(parsed.ados_distribution) !== row.distribution) {
       failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
     }
-    if (String(parsed.last_updated) !== "2026-12-26") {
-      failures.push(`${row.page}: last_updated is not 2026-12-26`);
+    const expectedLastUpdated = row.lastUpdated ?? "2026-12-26";
+    if (String(parsed.last_updated) !== expectedLastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${expectedLastUpdated}`);
     }
     const links = (parsed.links ?? {}) as Record<string, unknown>;
     const related = Array.isArray(links.related_changes) ? links.related_changes.map(String) : [];
@@ -20336,7 +20339,7 @@ describe("GH-659 TC-15 the ten reconciled pages and guide state the bounded PR-t
     expect(failures).toEqual([]);
   }, 30000);
 
-  test("front matter pins 2026-12-26, GH-659, preserved prior entries and ados_distribution", () => {
+  test("front matter pins the reconciled dates, GH-659, preserved prior entries and ados_distribution", () => {
     expect(gh659FrontMatterViolations(GH659_ROWS, pageText)).toEqual([]);
   });
 
@@ -20345,14 +20348,15 @@ describe("GH-659 TC-15 the ten reconciled pages and guide state the bounded PR-t
     for (const row of GH659_ROWS) {
       const page = row.page;
       const original = pageText(page) ?? "";
+      const expectedLastUpdated = row.lastUpdated ?? "2026-12-26";
       const staleDate = (target: string): string | undefined =>
         target === page
-          ? original.replace("last_updated: 2026-12-26", "last_updated: 2026-12-18")
+          ? original.replace(`last_updated: ${expectedLastUpdated}`, "last_updated: 2026-12-18")
           : pageText(target);
       if (
         !gh659FrontMatterViolations(GH659_ROWS, staleDate)
           .join("\n")
-          .includes(`${page}: last_updated is not 2026-12-26`)
+          .includes(`${page}: last_updated is not ${expectedLastUpdated}`)
       ) {
         failures.push(`${page}: a stale last_updated was not detected`);
       }
