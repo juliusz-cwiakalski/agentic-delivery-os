@@ -2325,10 +2325,7 @@ type StopWorld = {
   readonly dispose: () => void;
 };
 
-const makeStopWorld = (
-  label: string,
-  options?: { readonly harnessConfig?: string },
-): StopWorld => {
+const makeStopWorld = (label: string, options?: { readonly harnessConfig?: string }): StopWorld => {
   const root = mkdtempSync(join(tmpdir(), `gh475-stop-${label}-`));
   const repo = join(root, "repo");
   mkdirSync(repo, { recursive: true });

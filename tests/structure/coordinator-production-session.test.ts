@@ -233,12 +233,7 @@ describe("coordinator production session effects", () => {
       });
       expect(code, stderr).toBe(0);
       expect(invocations).toHaveLength(1);
-      expect(invocations[0]?.args).toEqual([
-        "--standalone",
-        "run",
-        "--format",
-        "json",
-      ]);
+      expect(invocations[0]?.args).toEqual(["--standalone", "run", "--format", "json"]);
     } finally {
       removeRoot(root);
     }

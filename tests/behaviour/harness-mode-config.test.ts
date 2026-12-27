@@ -49,9 +49,7 @@ describe("TC-HARNESS-009 mode origin and refusal", () => {
       if (resolved.ok) {
         const expectedMode =
           fixture.expectedMode ??
-          (fixture.id === "MODE-absent"
-            ? "managed-background-service"
-            : DEFAULT_HARNESS_MODE);
+          (fixture.id === "MODE-absent" ? "managed-background-service" : DEFAULT_HARNESS_MODE);
         expect(resolved.value.mode, fixture.id).toBe(expectedMode);
         expect(resolved.value.modeOrigin, fixture.id).toBe(fixture.expected);
       }

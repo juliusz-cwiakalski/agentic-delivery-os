@@ -54,10 +54,7 @@ describe("TC-HARNESS-033 the extension scenarios", () => {
   });
 
   test("mode-unavailable asserts the identity and the requested mode", () => {
-    const refused = run(
-      "mode-unavailable",
-      baseFacts({ requestedMode: "running-server-client" }),
-    );
+    const refused = run("mode-unavailable", baseFacts({ requestedMode: "running-server-client" }));
     expect(refused.verdict).toBe("satisfied");
     for (const supported of [
       "managed-background-service",

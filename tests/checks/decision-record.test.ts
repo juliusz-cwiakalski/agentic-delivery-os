@@ -341,9 +341,7 @@ describe("TC-GH555-001 TDR-0100 records the shared background service selection"
     const register = read(REGISTER);
     const row = register.split("\n").find((line) => line.includes("| Harness adapter contract |"));
     expect(row, "the harness adapter register row must exist").toBeDefined();
-    expect(row ?? "").toContain(
-      "(TDR-0100-opencode-shared-background-service-mode.md)",
-    );
+    expect(row ?? "").toContain("(TDR-0100-opencode-shared-background-service-mode.md)");
     expect(row ?? "").toContain("TDR-0100");
     expect(row ?? "").toContain("managed-background-service");
     expect(row ?? "").toContain("(TDR-0042-opencode-integration-mode.md)");

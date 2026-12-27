@@ -67,7 +67,9 @@ export const resolveHarnessMode = (input: {
 };
 
 /** Whether a resolved mode is a supported mode the delivery may run. */
-export const evaluateHarnessModeAvailability = (requested: HarnessMode): HarnessModeAvailability => {
+export const evaluateHarnessModeAvailability = (
+  requested: HarnessMode,
+): HarnessModeAvailability => {
   if ((SUPPORTED_HARNESS_MODES as readonly string[]).includes(requested)) {
     return { available: true, mode: requested as SupportedHarnessMode };
   }

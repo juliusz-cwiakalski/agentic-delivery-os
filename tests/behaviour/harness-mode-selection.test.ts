@@ -58,15 +58,13 @@ describe("TC-HARNESS-007 the supported mode selection", () => {
       "managed-background-service",
       "per-invocation-private-server",
     ]);
-    for (const mode of [
-      "managed-background-service",
-      "per-invocation-private-server",
-    ] as const) {
+    for (const mode of ["managed-background-service", "per-invocation-private-server"] as const) {
       const entry = PRODUCTION_OPENCODE_ARGS_BY_MODE[mode];
       for (const args of [entry.spawn, entry.resume, entry.list]) {
-        expect(args.filter((value) => value === "--standalone"), mode).toHaveLength(
-          mode === "managed-background-service" ? 0 : 1,
-        );
+        expect(
+          args.filter((value) => value === "--standalone"),
+          mode,
+        ).toHaveLength(mode === "managed-background-service" ? 0 : 1);
         for (const other of ["service", "api", "serve", "--server"]) {
           expect(args, `${mode}:${other}`).not.toContain(other);
         }

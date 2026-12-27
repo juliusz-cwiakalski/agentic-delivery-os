@@ -6,10 +6,7 @@
 import { describe, expect, test } from "bun:test";
 import { harnessRefusalDetail, runDispatch } from "../../packages/core/src/app/dispatch";
 import { readDispatchAttempts } from "../../packages/core/src/app/dispatch-ledger";
-import {
-  HARNESS_MODES,
-  SUPPORTED_HARNESS_MODES,
-} from "../../packages/core/src/contracts/index";
+import { HARNESS_MODES, SUPPORTED_HARNESS_MODES } from "../../packages/core/src/contracts/index";
 import { readsFrom } from "../fixtures/dispatch/golden/harness";
 import { createDispatchState } from "../fixtures/dispatch/harness";
 import { createPropagationHarness } from "../fixtures/harness/propagation-harness";
