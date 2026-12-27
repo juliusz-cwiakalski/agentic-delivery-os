@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-567"
-revision: 21
+revision: 22
 generatedBy: "contract revise@0.1.0"
 title: "fix(harness): admit shell-output reads and per-change scratch in lane containment"
 kind: "fix"
@@ -216,7 +216,7 @@ work:
         - "doc/decisions/00-index.md"
       steps:
         - id: "PH-04-S01"
-          action: "Reconcile feature-harness-adapters.md, feature-config-layer.md, feature-context-bundle.md (hash note), engine-first-operations.md, change-lifecycle.md and m6 context reference with current-state shared host shell-output exposure (not session-partitioned; non-`sh_*.out` files may exist, read-denied for non-edit seats; no unstable counts/only-`sh_*.out` claim; feature pages may mention projects, guides and m6 use host sessions and sibling lanes, avoiding retired whole-word `project`), proactive allowed-location naming (bundle scopes, AGENTS.md, three scopes), `/tmp` and `/tmp/opencode` refusal, refusal-message limit and hash note, with TDR-0089 GH-567 pointer and no provenance/pending clause. TDR-0089: date 2026-12-27, related_changes including GH-567, status Proposed, amendment per DEC-01/DEC-03; 00-index preserves Amended by GH-528 with GH-567 pending-review entry per DEC-03. Preserve prior GH-528 tokens/ados_distribution/related_changes; update amended docs date 2026-12-27 and pins; report completion."
+          action: "Reconcile feature-harness-adapters.md, feature-config-layer.md, feature-context-bundle.md (hash note), engine-first-operations.md, change-lifecycle.md and m6 context reference with current-state shared host shell-output exposure (not session-partitioned; non-`sh_*.out` files may exist, read-denied for non-edit seats; no unstable counts/only-`sh_*.out` claim; feature pages may mention projects, guides and m6 use host sessions and sibling lanes, avoiding retired whole-word `project`), proactive allowed-location naming (bundle scopes, AGENTS.md, three scopes), `/tmp` and `/tmp/opencode` refusal, refusal-message limit and hash note, with TDR-0089 GH-567 pointer and no provenance/pending clause. TDR-0089: date 2026-12-27, related_changes including GH-567, status Proposed, amendment per DEC-01/DEC-03; 00-index preserves the amended index row with a GH-567 pending-review entry per DEC-03. Preserve prior amended tokens/ados_distribution/related_changes; update amended docs date 2026-12-27 and pins; report completion."
           verify: [{cite: "cmd-docs"}]
       verify: [{cite: "cmd-docs"}, {cite: "cmd-consumer-check"}]
       dependsOn: ["PH-01", "PH-02", "PH-03"]
