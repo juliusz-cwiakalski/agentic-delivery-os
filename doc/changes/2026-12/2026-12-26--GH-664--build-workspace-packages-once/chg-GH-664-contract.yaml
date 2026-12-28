@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-664"
-revision: 21
-generatedBy: "contract set@0.1.0"
+revision: 22
+generatedBy: "contract revise@0.1.0"
 title: "Build workspace packages once within one validated invocation"
 kind: "feature"
 changeType: "perf"
@@ -276,7 +276,7 @@ work:
           action: "In scripts/gate/build-once.ts implement lazy root marker opening: keep open-root, close and run on the CLI surface, have run with no active marker or provided token lazily invoke the open-root logic under the nearest ancestor pnpm check process before validating reuse, and have postcheck call close; remove root precheck from package.json and keep the exact 21-step check chain byte-unchanged. Compute input/current output digests only inside invocation !== undefined; import type Dirent and annotate every readdirSync withFileTypes result; require the -- separator in run and refuse the no-`--` form with a usage line and exit 2; when /proc is unavailable log one bounded line stating marker discovery is unavailable and build directly."
           verify: [{cite: "cmd-typecheck"}]
         - id: "PH-05-S03"
-          action: "Update the tests: give the five timeout-less spawn-reaching tests explicit per-test timeouts at or above the GH-615 floor (four in tests/gate/battery-durations-run.test.ts and exports-parity.test.ts:94); add a regression over the committed root package.json scripts.check body containing changeset-precheck.ts asserting the real pnpm check fixture lazily opens one root marker under the invoking pnpm owner, reuses each package once and releases it through postcheck; add no-`--` usage and no-digest standalone cases; add the frozen GH664_RECORDED_OUTCOME constant in tests/structure/build-artifact-entry-support.ts and make all six permanent suites import it instead of reading measurement.md at run time; update TC-11 parser fixtures."
+          action: "Update the tests: give the five timeout-less spawn-reaching tests explicit per-test timeouts at or above the repository per-test process timeout floor (four in tests/gate/battery-durations-run.test.ts and exports-parity.test.ts:94); add a regression over the committed root package.json scripts.check body containing changeset-precheck.ts asserting the real pnpm check fixture lazily opens one root marker under the invoking pnpm owner, reuses each package once and releases it through postcheck; add no-`--` usage and no-digest standalone cases; add the frozen GH664_RECORDED_OUTCOME constant in tests/structure/build-artifact-entry-support.ts and make all six permanent suites import it instead of reading measurement.md at run time; update TC-11 parser fixtures."
           verify: [{cite: "cmd-build-once-behaviour"}, {cite: "cmd-build-once-wiring"}, {cite: "cmd-build-artifact-entry"}, {cite: "cmd-exports-parity"}, {cite: "cmd-changeset"}, {cite: "cmd-config-defaults"}]
         - id: "PH-05-S04"
           action: "Run the real paired cold/warm measurement on the delivered candidate at a fixed candidate head: the root entry point runs the real committed non-stubbed 21-step pnpm check (lazy root open, postcheck close; no stubbed script bodies) and the recorder entry point runs production runAggregate split-step composition with production-minted markers, both against the diff-pinned direct-build candidate with identical inputs and checks; write measurement.md with candidate head, direct pin, disclosed measurement driver, per-package cold/warm counts, end-to-end wall times, validation cost and explicit keep/revert outcome per DEC-06/OQ-01; update TC-11 validator expectations for real entry points and driver disclosure."
