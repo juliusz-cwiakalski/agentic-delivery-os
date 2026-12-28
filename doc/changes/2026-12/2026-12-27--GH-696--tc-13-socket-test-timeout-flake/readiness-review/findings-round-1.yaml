@@ -1,0 +1,35 @@
+# GH-696 readiness round 1 findings (pre-code-reader); input to `jaiship review finding add-batch`
+findings:
+  - category: "contract"
+    materiality: "useful"
+    path: "doc/changes/2026-12/2026-12-27--GH-696--tc-13-socket-test-timeout-flake/chg-GH-696-contract.yaml"
+    line: 66
+    cites: ["DEC-04", "VFACT-09", "flags"]
+    nonMaterialReason: "The stored flags section is authoritative and records active contract+irreversible confirmed by change.classified events sequences 12 and 13, and lint/preflight admit the change; it becomes material if a reader or gate takes DEC-04 or notes.classification-and-owner-gate as the current flag state, or if the unconfirmed history proposals (data, security, protected-path) are later confirmed without the acceptance-author phase."
+    summary: "DEC-04 (line 66), its consequence `flags.active remains empty until PM/owner classification` (line 67), and notes.classification-and-owner-gate (line 133) still describe the pre-classification state: they say the contract leaves flags.active empty and that owner must answer irreversible for the changeset plus history data/security/irreversible/protected-path before preflight admission, while the stored flags section has active [contract, irreversible] confirmed by change.classified events sequences 12 (PM, contract) and 13 (owner, irreversible), and preflight admitted with data/security/protected-path proposals neither confirmed nor removed. Remediation: contract. Revise DEC-04 and the classification note to name the confirmed flags and roles and record the disposition of the remaining history proposals."
+  - category: "design"
+    materiality: "useful"
+    path: "doc/changes/2026-12/2026-12-27--GH-696--tc-13-socket-test-timeout-flake/chg-GH-696-contract.yaml"
+    line: 32
+    cites: ["AC-01", "PH-01-S02", "TC-01"]
+    nonMaterialReason: "All five client frames are written in one synchronous tick and the local unix socket delivers them in one data event in the observed runs, and the 10 ms poll yields event-loop turns; it becomes material if frames split across server reads and the bounded wait returns after requestId 2 while requests 3-5 are unaudited, leaving TC-13 failing its audit assertion after the fix."
+    summary: "AC-01 (line 32), scope.in (line 22) and PH-01-S02 (line 94) specify the bounded condition wait only for the response frame requestId 2 and the anonymous refusal requestId 1, while TC-13 lines 137-147 assert that all four audit operations [append, repairTornTail, salvage, ensureStoreArtifact] were written for requests 2-5; server.ts:461 writes each audit entry per processed frame and receive() returns per chunk, so waiting only for response 2 does not guarantee requests 3-5 were processed before the audit assertion reads the in-memory audit file. Remediation: contract. Extend the wait condition to the expected responses for requestIds 2-5 (or until all four audit lines exist) so the unchanged audit assertion cannot race split-frame delivery."
+  - category: "contract"
+    materiality: "useful"
+    path: "doc/changes/2026-12/2026-12-27--GH-696--tc-13-socket-test-timeout-flake/chg-GH-696-contract.yaml"
+    line: 94
+    cites: ["flags", "PH-01", "PH-02", "PROOF-06"]
+    nonMaterialReason: "The change alters no production interface or export and PROOF-06 runs ts-aggregate, which includes the store-test-classification and timeout-policy checks; it becomes material if a repository consumer pins this file's census or timeout policy and the coder phase does not run that check."
+    summary: "The active contract flag's add-on `a consumer check` is unmet in `jaiship brief change GH-696` and no phase or step names a consumer check: PH-01 verify cites only cmd-socket-test, PH-02 cites cmd-socket-test, cmd-privacy-release and the ts-test/ts-aggregate gates, and PH-02-S02 only mentions the timeout-policy invariant prose. Remediation: contract. Name the consumer check command in PH-01 or PH-02 verify (for example `bun test tests/structure/store-test-classification.test.ts` and/or the timeout-policy scan in tests/gate/gate-wiring-invariants.test.ts) or record why the flag add-on is discharged by the aggregate gate."
+  - category: "process"
+    materiality: "useful"
+    path: "doc/changes/2026-12/2026-12-27--GH-696--tc-13-socket-test-timeout-flake/chg-GH-696-contract.yaml"
+    line: 66
+    cites: ["DEC-03", "flags", "irreversible"]
+    summary: "The irreversible owner gate is not materialized in typed blockers: `jaiship blockers list GH-696` answers revision 0, the change folder has no open-items store, and `jaiship brief change GH-696` shows `irreversible  unmet: a rollback plan, sign-off` with `open items: none` even though DEC-03 records the rollback plan (revert the test helper/cleanup commit and remove the changeset commit). Remediation: PM. Run `jaiship blockers sync GH-696` before delivery so the rollback plan and owner sign-off are typed owner gates, and record the owner sign-off due at the PR gate."
+  - category: "process"
+    materiality: "useful"
+    path: "doc/changes/2026-12/2026-12-27--GH-696--tc-13-socket-test-timeout-flake/chg-GH-696-contract.yaml"
+    line: 28
+    cites: ["NG-01", "VFACT-03"]
+    summary: "NG-01 (line 28) says the change `records production close hardening as a residual` because packages/adapters/src/service/transport.ts close() still waits on server.close while a client connection is open (reproduced: close pending after 200 ms with one open client and resolving only after client.close), but no residual location or follow-up ticket is named anywhere in the change folder and the tracker ticket GH-696 names none. Remediation: PM. Name the tracking ticket or file a follow-up ticket for production createNodeServiceTransport close hardening against open connections."
