@@ -1,0 +1,161 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-664
+branch: feat/GH-664/build-workspace-packages-once
+status: FAIL
+summary: "Round 2 re-review of the remediation (contract revision 22, head f53c7ebb9): every round-one finding is verified resolved by command. The real 21-step `pnpm check` in this worktree (18m41s) now opens the root marker lazily under the invoking pnpm process (6 `rebuild ... (first build in invocation)`, then 6 `reuse`, 0 `no validated invocation`), production.ts imports no node:child_process, the GH-615 scan and the three invariant suites are green, the helper is strict-tsc clean and refuses the no-`--` forms, the frozen outcome constant lives outside doc/changes, and the eleven test-method proofs pass fresh candidate-leg runs at this head. The round still fails on one new material finding: the TC-03 \"host without /proc\" case added by PH-05-S03 spawns `bwrap` and a Node >= 24.2 `node`, so the permanent suite is red on any host without them (reproduced on a bwrap-less PATH: `Expected: 0 Received: null` at tests/gate/battery-durations-run.test.ts:3054); the GitHub ubuntu-latest image publishes no bubblewrap package and ts-aggregate installs none, so CI `pnpm check` goes red and AC-06 / PROOF-10 (\"ts-aggregate exits 0\") do not hold on CI. Five useful findings cover the vacuous removal kills (an unresolved import decides them), postcheck being skipped by a failing `pnpm check`, the recorder/helper scratch-base divergence, the pm-notes ledger `verify change` reads, and this host's inode-exhausted /tmp."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 2
+  low: 3
+  info: 0
+spec_compliance: FAIL
+spec_compliance_note: "AC-01..AC-05 hold as verified below; AC-06's \"ts-aggregate gate exit 0\" is false on CI without bubblewrap (RFIND-26). On this host the aggregate's single red is the accepted out-of-scope RFIND-23."
+plan_compliance: PASS
+plan_gaps: []
+plan_status: ALL_STEPS_DONE
+round_one_findings_verified:
+  - rfind: RFIND-13
+    verified_by: "bun test tests/structure/harness-imports.test.ts (6 pass), tests/checks/no-shell-dispatch.test.ts (14 pass), tests/conformance/loop/loop-parity-battery.test.ts (11 pass); grep shows no node:child_process import in packages/cli/src/production.ts"
+  - rfind: RFIND-14
+    verified_by: "bun test tests/gate/gate-wiring-invariants.test.ts -t \"the live tree scan reaches the test tree\" (1 pass, no missing-timeout); real battery 17972 pass / 1 fail (RFIND-23)"
+  - rfind: RFIND-15
+    verified_by: "real `pnpm check` at f53c7ebb9 (/tmp/opencode/gh-664-review/pnpm-check-r2.log, copy in .local/r2-pnpm-check.log): lines 473-486 six `build-once: rebuild <pkg> (first build in invocation)`, lines 519-534 six `build-once: reuse <pkg>`, zero `no validated invocation`; root package.json has no precheck and postcheck=close; wiring suite asserts one root owner under the committed check body"
+  - rfind: RFIND-16
+    verified_by: "measurement.md records the real non-stubbed 21-step pnpm check and the production runAggregate recorder entry with a disclosed driver, candidate head 3e9f95ced (measured paths byte-identical to HEAD) and direct pin a1a0252c7 on feat/GH-664/measure-check; warm counts of 0 builds per package match the reviewer's real run"
+  - rfind: RFIND-17
+    verified_by: "scripts/gate/build-once.ts computes inputDigestOf/outputDigestMap only inside `invocation !== undefined`; TC-03 no-digest standalone case passes"
+  - rfind: RFIND-18
+    verified_by: "pnpm exec tsc --ignoreConfig --noEmit --strict ... scripts/gate/build-once.ts exits 0 with 0 errors"
+  - rfind: RFIND-19
+    verified_by: "on a scratch fixture `run --package . bun run build.ts` and `run --package=. bun run build.ts` both print the usage line and exit 2"
+  - rfind: RFIND-20
+    verified_by: "all four spec pages and the changeset state the Linux /proc precondition and the bounded fallback line; the helper logs `build-once: marker discovery unavailable (/proc); building directly`"
+  - rfind: RFIND-21
+    verified_by: "PROOF-02/03/07 cite cmd-build-once-behaviour and PROOF-04 cites cmd-build-once-wiring; four removal mutant legs recorded killed (see RFIND-27 for why the kill is vacuous)"
+  - rfind: RFIND-22
+    verified_by: "PH-05 verify lists cmd-invariant-harness, cmd-invariant-no-shell, cmd-invariant-loop-parity and cmd-invariant-gate-wiring"
+  - rfind: RFIND-25
+    verified_by: "GH664_RECORDED_OUTCOME at tests/structure/build-artifact-entry-support.ts:16; six suites import it; no suite reads doc/changes at run time"
+obligation_runs:
+  candidate: f53c7ebb95c2604f88b4ed53e0ab79f0ae4a0c1a
+  tree: "521762956e0dc16cdb8a510218272f4b4f26f558"
+  pass:
+    - PROOF-01
+    - PROOF-02
+    - PROOF-03
+    - PROOF-04
+    - PROOF-05
+    - PROOF-06
+    - PROOF-07
+    - PROOF-08
+    - PROOF-09
+    - PROOF-11
+    - PROOF-12
+  not_run: "PROOF-10 (gate slot) and PROOF-13 (manual); base acceptance leg not applicable (no security/data flag)"
+  mutant_removal: "PROOF-02, PROOF-03, PROOF-04, PROOF-07 recorded killed (evidence 7975dd21..., dfcca360..., 701492d5..., d0aac793...), each by an unresolved import rather than an assertion (RFIND-27)"
+aggregate:
+  host: "reviewer worktree, pnpm 10.18.3, bun 1.4.4, node 24.11.1, bubblewrap 0.11.1"
+  result: "pnpm check exit 1 after 18m41s: steps 1-4 pass, step 5 (pnpm test) 17972 pass / 1 fail (RFIND-23 cross-device clone), steps 6-21 run separately and all exit 0"
+test_coverage_gaps:
+  - "The no-/proc fallback case is proven only on hosts with bubblewrap and Node >= 24.2; everywhere else the permanent suite is red instead of skipping or simulating (RFIND-26)."
+  - "No mutant leg reaches the GH-664 assertions: the removal reverts tests/structure/build-artifact-entry-support.ts and every kept suite fails at import (RFIND-27)."
+owner_gate:
+  required: true
+  paths: "7 package.json test-config paths"
+  signed: false
+  note: "The owner gate opened by the seven package.json test-config touches is not signed; the reviewer does not clear it."
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    rfind: RFIND-26
+    severity: high
+    confidence: high
+    category: correctness
+    materiality: material
+    location: "tests/gate/battery-durations-run.test.ts:3054"
+    message: "The TC-03 \"host without /proc\" case spawns `bwrap` and inside it `node --experimental-strip-types`; on a PATH without bubblewrap the case fails (`Expected: 0 Received: null`, spawnSync ENOENT), and the helper needs Node >= 24.2 for import.meta.main. The ubuntu-latest image publishes no bubblewrap package and ts-aggregate installs none, so CI `pnpm check` fails at `pnpm test` on the delivered branch."
+    suggestion: "Make the case hermetic or explicitly host-gated (test.skipIf precedent at tests/behaviour/owner-hold-reader.test.ts:161), or install bubblewrap and pin Node >= 24.2 in the ts-aggregate job (owner gate); narrowing PROOF-03's no-/proc clause is a contract revision through the PM."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-27
+    severity: medium
+    confidence: high
+    category: coverage
+    materiality: useful
+    location: "tests/structure/build-artifact-entry-support.ts:16"
+    message: "The four removal checks (PROOF-02/03/04/07) are killed only because the removal reverts the shared test-support file that exports GH664_RECORDED_OUTCOME and the kept suites fail at import; no mutant leg exercises the reuse, invalidation, isolation or recorder-token assertions."
+    suggestion: "Declare a GH-664 fault set under .jaiship/mutation that breaks the helper's reuse decision or the recorder token, and file the removal's support-file classification as a tool follow-up."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-28
+    severity: medium
+    confidence: high
+    category: correctness
+    materiality: useful
+    location: doc/changes/2026-12/2026-12-26--GH-664--build-workspace-packages-once/chg-GH-664-contract.yaml
+    message: "DEC-01 says no marker persists across invocations and the specs say postcheck closes the marker, but pnpm 10.18.3 skips postcheck when `check` fails, so a failing `pnpm check` leaves the root marker and state files on disk until the next helper open or close prunes them (reproduced; inert)."
+    suggestion: "State the precision in DEC-01 and the spec prose, or prune at the start of every root build hook."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-29
+    severity: low
+    confidence: high
+    category: correctness
+    materiality: useful
+    location: "packages/cli/src/production.ts:2159"
+    message: "The recorder answers \"tmp/ ignored\" only from six literal .gitignore lines while the helper falls back to `git check-ignore`, so in a repository ignoring tmp/ by another rule the recorder marker and the hooks' lookup base differ and recorder reuse is silently lost (fail-closed; not reachable in this repository)."
+    suggestion: "Give both the same resolver and pin the equivalence with one test."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-30
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/core/src/domain/verify-change.ts
+    message: "Out of scope: `jaiship verify change GH-664` reports verify.ledger.incomplete (all eleven phases missing) because the typed workflow family never writes the pm-notes `phases:` ledger it reads; every merged change folder sampled on main-tools is identical."
+    suggestion: "File a ticket: mirror completions into the pm-notes ledger, or have verify change read the capsule fold."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-31
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: tests/fixtures/harness/opencode-store/build.ts
+    message: "Out of scope: this host's /tmp tmpfs is at 1,025,272 of 1,048,576 inodes from leaked os.tmpdir() test scratch (about 13,000 gh*-opencode-store-* and 1,700 legacy-home-* directories), so `obligation mutate` refused with state.write.failed ENOSPC and the mutant legs were recorded only after relocating the copy root with TMPDIR."
+    suggestion: "File a ticket: clean os.tmpdir() scratch in a finally and let the mutation copy root follow a configured scratch base."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-28T19:56:00Z"
+next_step: RETURN_TO_DELIVERY
+landing:
+  commits:
+    - dcdd685a0a93d28917d770a78b6db017b6ba1b5a
+    - a1b731c959fac56983b42236ebc1b1f34907bd37
+  logs:
+    - "/tmp/opencode/gh-664-review/pnpm-check-r2.log"
+    - "/tmp/opencode/gh-664-review/chain-rest-r2.log"
+    - "/tmp/opencode/gh-664-review/nobwrap-tc03.log"
+    - doc/changes/2026-12/2026-12-26--GH-664--build-workspace-packages-once/.local/r2-pnpm-check.log
+    - doc/changes/2026-12/2026-12-26--GH-664--build-workspace-packages-once/.local/r2-mutation-summary.txt
