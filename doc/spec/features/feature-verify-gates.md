@@ -180,6 +180,16 @@ root. Standalone `pnpm build`, `pnpm typecheck`, `pnpm test` and
 `pnpm test:affected:run` invocations with no validated parent marker always
 build without digest work, a stale or foreign marker or token never authorizes
 reuse, and no persistent cross-invocation cache, daemon or network exists.
+Marker and owner discovery reads Linux `/proc` (per-pid stat, cmdline and
+`/proc/stat` boot time); where `/proc` is unavailable no marker opens, one
+bounded fallback log line states marker discovery is unavailable, and every
+package build runs directly with no silent behavior. The keep outcome is backed
+by paired measurement on the real committed non-stubbed twenty-one-step
+`pnpm check` entry point (lazy root marker open from the first package build
+hook and postcheck close) and the production `runAggregate` split-step recorder
+entry point with production-minted markers against the diff-pinned direct-build
+candidate, disclosed with its driver and recorded outcome `keep` in the change's
+committed measurement.md.
 
 The unchanged `scripts.check` chain contains `pnpm test` at its declared
 position, which runs the battery wrapper

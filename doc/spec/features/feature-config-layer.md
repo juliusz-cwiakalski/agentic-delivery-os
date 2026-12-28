@@ -796,7 +796,15 @@ resolves from the target workspace repository root
 (`<targetRepoRoot>/tmp/tmpdir/build-once-invocations/` when git-ignored and
 `<resolved git-dir>/jaiship-build-once-invocations/` in an adopter repository
 whose `tmp/` is not git-ignored), never a subdirectory cwd or the host state
-root, and no persistent cross-invocation cache, daemon or network exists.
+root, and no persistent cross-invocation cache, daemon or network exists. Marker
+and owner discovery reads Linux `/proc`; where `/proc` is unavailable no marker
+opens, one bounded fallback log line states marker discovery is unavailable,
+and every package build runs directly with no silent behavior. The keep outcome
+is backed by paired measurement on the real committed non-stubbed twenty-one-step
+`pnpm check` entry point (lazy root marker open and postcheck close) and the
+production `runAggregate` split-step recorder entry point with production-minted
+markers against the diff-pinned direct-build candidate, with the disclosed
+driver and recorded outcome `keep` in the change's committed measurement.md.
 
 ## The resources configuration branch
 
