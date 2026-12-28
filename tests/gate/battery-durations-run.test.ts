@@ -3030,16 +3030,7 @@ if (GH664_OUTCOME === "keep")
         env.PATH = emptyPath;
         const result = spawnSync(
           process.execPath,
-          [
-            GH664_BUILD_ONCE,
-            "run",
-            "--package",
-            ".",
-            "--",
-            process.execPath,
-            "run",
-            "build.ts",
-          ],
+          [GH664_BUILD_ONCE, "run", "--package", ".", "--", process.execPath, "run", "build.ts"],
           {
             cwd: fixture.packageDir("core"),
             encoding: "utf8",
