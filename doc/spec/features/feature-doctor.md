@@ -3,13 +3,13 @@ ados_distribution: internal
 id: SPEC-DOCTOR
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-16
+last_updated: 2026-12-26
 owners: ["engineering"]
 service: delivery-os
-summary: "The read-only doctor command and its bounded delivery.doctor.v1 report: five checks in fixed order (repo, tracker, provider, state, ci), the closed ok/fail/unreachable verdicts, eleven evidence sources, four evidence outcomes, twenty-three reasons, one closed hint template per condition, the structured httpStatus credential-rejection classification, credential presence facts carrying the classified source/reason/remedy projection with the source identity displayed for all four declared source styles, read limits of 50 tracker items and 20 check runs, machine/human bounds, the doctor.check.failed error identity with its deterministic failure summary, per-check containment, quota-free provider diagnosis, the delivery, retro-registry, and action-registry store verdicts plus the additive resident-state-service and shard facts in the state check, production mounting as the forty-third prompt-required family with archive following as the forty-fourth, one shared read-only state verdict read, and zero-write execution."
+summary: "The read-only doctor command and its bounded delivery.doctor.v1 report: five checks in fixed order (repo, tracker, provider, state, ci), the closed ok/fail/unreachable verdicts, eleven evidence sources, four evidence outcomes, twenty-four reasons, one closed hint template per condition, the additive `compaction-policy-absent` provider annotation derived from non-default compaction origins with explicit precedence and detail clamp order, the structured httpStatus credential-rejection classification, credential presence facts carrying the classified source/reason/remedy projection with the source identity displayed for all four declared source styles, read limits of 50 tracker items and 20 check runs, machine/human bounds, the doctor.check.failed error identity with its deterministic failure summary, per-check containment, quota-free provider diagnosis, the delivery, retro-registry, and action-registry store verdicts plus the additive resident-state-service and shard facts in the state check, production mounting as the forty-third prompt-required family with archive following as the forty-fourth, one shared read-only state verdict read, and zero-write execution."
 links:
-  related_changes: ["GH-224", "GH-229", "GH-232", "GH-236", "GH-277", "GH-279", "GH-280", "GH-286", "GH-288", "GH-287", "GH-394", "GH-542", "GH-571"]
-  related_decisions: ["ADR-0003", "TDR-0005", "TDR-0019", "TDR-0095"]
+  related_changes: ["GH-224", "GH-229", "GH-232", "GH-236", "GH-277", "GH-279", "GH-280", "GH-286", "GH-288", "GH-287", "GH-394", "GH-542", "GH-571", "GH-566"]
+  related_decisions: ["ADR-0003", "TDR-0005", "TDR-0019", "TDR-0095", "TDR-0101"]
   contracts:
     - "packages/core/src/contracts/doctor.ts"
 ---
@@ -103,7 +103,7 @@ Evidence sources (11):
 
 Evidence outcomes (4): `read` (a performed successful read), `observed-empty` (a successful verified-empty or zero-run result), `failed` (a performed read that failed), and `not-configured` (a source absent by configuration or skipped because a dependency was unavailable).
 
-Reasons (23, declared order): `observed`, `observed-empty`, `checkout-dirty`, `checkout-unreadable`, `remote-unresolvable`, `credential-unavailable`, `credential-rejected`, `read-failed`, `not-attempted`, `config-invalid`, `provider-chain-not-declared`, `provider-chain-unresolved`, `park-active`, `park-credential-cause`, `owner-hold`, `announcement-recorded`, `store-torn`, `store-schema-mismatch`, `store-unreadable`, `store-unknown`, `commit-unresolved`, `state-unreadable`, `check-unreachable`. Reasons never invent values; they are unique per check and ordered by first occurrence.
+Reasons (24, declared order): `observed`, `observed-empty`, `checkout-dirty`, `checkout-unreadable`, `remote-unresolvable`, `credential-unavailable`, `credential-rejected`, `read-failed`, `not-attempted`, `config-invalid`, `provider-chain-not-declared`, `provider-chain-unresolved`, `park-active`, `park-credential-cause`, `owner-hold`, `compaction-policy-absent`, `announcement-recorded`, `store-torn`, `store-schema-mismatch`, `store-unreadable`, `store-unknown`, `commit-unresolved`, `state-unreadable`, `check-unreachable`. Reasons never invent values; they are unique per check and ordered by first occurrence.
 
 ### Condition catalog and fix hints
 
@@ -159,8 +159,13 @@ The delivered provider-configuration read exposes exactly two tolerant failure r
 would otherwise be `ok`, the check stays `ok` and adds exactly one non-failing
 annotation reason, `owner-hold`, immediately after `park-credential-cause` in the
 closed reason set. It carries **no evidence source**, may co-occur with `ok`, and
-is the fourth reason on an otherwise-`ok` provider record at the four-reason
-record cap. The check appends `<existing detail>; owner hold active
+is the fourth reason in the declared otherwise-ok precedence when
+`compaction-policy-absent` is emitted (`observed`, `park-active`,
+`compaction-policy-absent`, `owner-hold`, `announcement-recorded`) at the
+four-reason record cap; `announcement-recorded` yields there. When
+`compactionPolicy` is `declared: true` or absent, the base otherwise-ok
+precedence `observed`, `park-active`, `announcement-recorded`, `owner-hold`
+applies with machine and human bytes identical to base. The check appends `<existing detail>; owner hold active
 (<source>)[: <reason>]` and adds **no** fix hint, verdict, summary count,
 condition-catalog entry, evidence source, area, or exit change. When the combined
 value would exceed `DOCTOR_MAX_DETAIL_CHARS`, the existing detail is truncated to
@@ -169,9 +174,10 @@ A real provider defect keeps its own `fail` or `unreachable` verdict and reason,
 and does not gain `owner-hold`; in that case `status` still carries the hold in
 its digest, and the queue read surfaces report it. With no active hold, every
 machine and human byte is unchanged. The production composer supplies the complete `DoctorComposition`, including
-the owner-hold reader and the shared state-service verdict reader, so the
-production binary registers `doctor` and annotates the provider check with the
-active hold. In production `status` carries the hold in its digest, and
+the owner-hold reader, the optional `readCompactionPolicy` reader and the shared
+state-service verdict reader, so the production binary registers `doctor` and annotates the provider check
+with the active hold and any missing compaction
+policy. In production `status` carries the hold in its digest, and
 `queue list`, `queue plan`, `lanes`, and `queue watch` report it on their own
 surfaces.
 The hold is resolved from `<PREFIX>_OWNER_HOLD` and the host-wide marker
@@ -179,6 +185,41 @@ The hold is resolved from `<PREFIX>_OWNER_HOLD` and the host-wide marker
 when set and otherwise `<home>/<stateDirectoryName>`; there is no marker-path
 override, existing state is never migrated, and the hold is never narrowed to
 one product.
+
+**Compaction-policy amendment.** Doctor appends the additive non-failing reason
+`compaction-policy-absent` immediately after `owner-hold` in the closed
+`DOCTOR_EVIDENCE_REASONS` set (24 reasons; `owner-hold` stays immediately after
+`park-credential-cause`). `DoctorCompactionPolicyFact` carries
+`{ declared: boolean }` as optional `provider.compactionPolicy`, and optional
+`readCompactionPolicy` joins `DoctorComposition` and `DoctorCommandRuntime`. The
+production declaration predicate reads the resolved configuration origins from
+the existing acquisition and resolve: `declared` is true when any origin key
+equal to `compaction` or prefixed `compaction.` has a layer other than
+`defaults`, so a defaults-only `PRODUCTION_DEFAULTS.compaction` yields
+`declared: false` and a compaction branch declared in `.jaiship/config.yaml`
+yields `declared: true`. Only an otherwise-`ok` provider check with
+`declared: false` annotates: the check stays verdict `ok` and adds the closed
+reason `compaction-policy-absent` and the whole detail segment
+`; compaction policy not declared (compaction)`. Otherwise-`ok` provider
+four-reason precedence when `compaction-policy-absent` is emitted is `observed`,
+`park-active`, `compaction-policy-absent`, `owner-hold`,
+`announcement-recorded`; the four-reason cap
+(`DOCTOR_MAX_EVIDENCE_REASONS = 4`) keeps the first four, so
+`announcement-recorded` yields only when all five co-occur and both annotations
+stay visible. When `compactionPolicy` is `declared: true` or absent, the base
+otherwise-`ok` reason order `observed`, `park-active`, `announcement-recorded`,
+`owner-hold` and every machine and human byte stay identical to base. Detail
+composition appends the owner-hold segment then the
+compaction segment; the detail clamp order under `DOCTOR_MAX_DETAIL_CHARS = 200`
+is: base detail yields first (to zero when needed), the compaction segment stays
+whole, the owner-hold prefix stays whole, and only the owner-hold reason (at
+most `OWNER_HOLD_MAX_REASON_CHARS = 160` code points) is clamped by code points
+to keep both segments within 200. The annotation carries no evidence source
+(sources stay 11), no fix hint, no condition-catalog entry, no verdict, summary
+count or exit change. With `declared: true` or an absent compaction fact, every
+machine and human byte is unchanged; a real provider defect keeps its own
+verdict and omits the annotation. The declared policy numbers and observer are
+recorded in [TDR-0101](../../decisions/TDR-0101-lifecycle-compaction-policy-declaration.md).
 
 ### Evidence model
 
@@ -374,7 +415,7 @@ The negative-control matrix covers a failed tracker read, an unattempted tracker
 
 ### Configuration
 
-Doctor adds no configuration key and no doctor configuration branch. The `lane.provisioning-bound` lane key adds no doctor configuration key, check, or hint; doctor's tolerant configuration read and its five checks stay unchanged. Read limits and output bounds are contract constants. The edge injects the clock, the credential port, the repository facts, the GitHub client, the provider configuration read, the provider ledger read, the local work-tree fact, the owner-hold reader and the shared state-service verdict reader; the handler reads no ambient environment.
+Doctor adds no configuration key and no doctor configuration branch. The `lane.provisioning-bound` lane key adds no doctor configuration key, check, or hint; doctor's tolerant configuration read and its five checks stay unchanged. Read limits and output bounds are contract constants. The edge injects the clock, the credential port, the repository facts, the GitHub client, the provider configuration read, the provider ledger read, the local work-tree fact, the owner-hold reader, the optional `readCompactionPolicy` reader and the shared state-service verdict reader; the handler reads no ambient environment.
 
 ### Observability
 

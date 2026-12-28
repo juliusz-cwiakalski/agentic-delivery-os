@@ -222,6 +222,36 @@ commandPolicy:
     - [pnpm, check:boundaries]
     - [git, diff]
 
+# GH-566 DEC-01/DEC-02: the repository lifecycle compaction policy. Shipped
+# product defaults in packages/core/src/config/defaults.ts stay unchanged;
+# this file declares the delivery seats' soft limits. Workflow boundaries are
+# role-less and resolve the base 200000; roles.pm stays explicit parity only.
+# Review boundaries pass the reader role (pre-code-reader or reviewer), and
+# readiness-reviewer maps to pre-code-reader, so no readiness-reviewer key is
+# declared.
+compaction:
+  enabled: true
+  soft-limit-tokens: 200000
+  boundaries:
+    phase: true
+    workflow: true
+    review: true
+  roles:
+    coder:
+      soft-limit-tokens: 220000
+    contract-author:
+      soft-limit-tokens: 220000
+    doc-syncer:
+      soft-limit-tokens: 220000
+    acceptance-author:
+      soft-limit-tokens: 220000
+    pre-code-reader:
+      soft-limit-tokens: 220000
+    reviewer:
+      soft-limit-tokens: 220000
+    pm:
+      soft-limit-tokens: 200000
+
 # GH-437 PH-01, DEC-01, AC-05: the repository surface map. Patterns are
 # repository-relative and read from the MERGE BASE, so a change cannot widen the
 # map that classifies it. A map-touching change takes protected-path and needs

@@ -8,6 +8,7 @@
  * clock, randomness, environment, or filesystem access lives here.
  */
 import type { AuditReadOutcome, AuditReadQuery, AuditReadResult } from "./audit.js";
+import type { CompactionTelemetryRecord } from "./compaction.js";
 import type { ContextBundleRole } from "./context-bundle.js";
 import type { HarnessKind, HarnessSeatBinding } from "./harness.js";
 import type { Result } from "./index.js";
@@ -190,6 +191,8 @@ export const RETRO_EVIDENCE_SOURCES = [
   "spend-telemetry",
   // GH-556: read-only context trace joins as the eighth evidence source.
   "context-trace",
+  // GH-566: host-local compaction telemetry joins as the ninth evidence source.
+  "compaction-telemetry",
 ] as const;
 
 export type RetroEvidenceSource = (typeof RETRO_EVIDENCE_SOURCES)[number];
@@ -286,6 +289,9 @@ export const RETRO_PAYLOAD_SCHEMAS = {
   // GH-556: additive context-trace summary and classified absence schemas.
   contextTrace: "delivery.retro.context-trace.v1",
   contextTraceAbsent: "delivery.retro.context-trace-absent.v1",
+  // GH-566: additive compaction-telemetry summary and classified absence schemas.
+  compactionTelemetry: "delivery.retro.compaction-telemetry.v1",
+  compactionTelemetryAbsent: "delivery.retro.compaction-telemetry-absent.v1",
 } as const;
 
 /** The declared payload schema ids an evidence record may carry (E-02). */
@@ -314,6 +320,28 @@ export const retroChainKeyPath = (stateDirectory: string, workspaceId: string): 
 /** The collector fence path inside a state directory. */
 export const retroEvidenceLockPath = (stateDirectory: string, workspaceId: string): string =>
   `${stateDirectory}/${RETRO_EVIDENCE_LOCK_NAME.replace(".lock", `.${encodeURIComponent(workspaceId)}.lock`)}`;
+
+/* ---------------------- compaction telemetry (GH-566) --------------------- */
+
+/** The compaction-telemetry summary schema identity carried in payload refs. */
+export const RETRO_COMPACTION_TELEMETRY_SUMMARY_SCHEMA = "compaction-telemetry.v1" as const;
+
+/** The closed absence reasons in declared order. */
+export const RETRO_COMPACTION_ABSENT_REASONS = [
+  "state-root-missing",
+  "no-records",
+  "unreadable",
+] as const;
+
+export type RetroCompactionAbsentReason = (typeof RETRO_COMPACTION_ABSENT_REASONS)[number];
+
+/** The classified absence code every compaction-telemetry-absent record carries. */
+export const RETRO_COMPACTION_ABSENT_CODE = "compaction.telemetry-absent" as const;
+
+/** One compaction-telemetry read: present records or one classified absence. */
+export type RetroCompactionTelemetryRead =
+  | { readonly state: "present"; readonly records: readonly CompactionTelemetryRecord[] }
+  | { readonly state: "absent"; readonly reason: RetroCompactionAbsentReason };
 
 /* ------------------------- context trace (GH-556) ------------------------- */
 
@@ -1004,6 +1032,12 @@ export type RetroCollectorRead = {
    * context-trace source is absent and no context record is appended.
    */
   readContext?(changeRef: string): RetroContextReadResult;
+  /**
+   * The additive compaction-telemetry read (GH-566). Optional: when undefined
+   * the compaction-telemetry source is absent and no compaction record is
+   * appended.
+   */
+  readCompactionTelemetry?(changeRef: string): RetroCompactionTelemetryRead;
 };
 
 /** A completed-change fact used for automatic target selection (DEC-5). */

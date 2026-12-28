@@ -12,12 +12,17 @@ import {
   AUDIT_INVOCATION_PAYLOAD_SCHEMA,
   type AuditReadFailure,
   type AuditReadOutcome,
+  COMPACTION_BOUNDARY_REASONS,
+  type CompactionTelemetryRecord,
   HARNESS_KINDS,
   type HarnessKind,
   type HarnessSeatBinding,
   type MergeHeldLandingRecord,
   RETRO_AUDIT_READ_LIMIT,
   RETRO_CHAIN_ANCHOR,
+  RETRO_COMPACTION_ABSENT_CODE,
+  RETRO_COMPACTION_ABSENT_REASONS,
+  RETRO_COMPACTION_TELEMETRY_SUMMARY_SCHEMA,
   RETRO_CONTEXT_ABSENT_CODE,
   RETRO_CONTEXT_ABSENT_REASONS,
   RETRO_CONTEXT_PATH_CLASSES,
@@ -46,6 +51,8 @@ import {
   type RetroCollectorRead,
   type RetroCollectSummary,
   type RetroCommandOutcome,
+  type RetroCompactionAbsentReason,
+  type RetroCompactionTelemetryRead,
   type RetroConsumedVerdict,
   type RetroContextAbsence,
   type RetroContextAbsentReason,
@@ -1071,6 +1078,102 @@ const contextRecords = (
   };
 };
 
+const compactionSummaryRefs = (
+  records: readonly CompactionTelemetryRecord[],
+): readonly string[] => {
+  const totals = new Map<string, { evaluated: number; directives: number; invocations: number }>();
+  for (const reason of COMPACTION_BOUNDARY_REASONS) {
+    totals.set(reason, { evaluated: 0, directives: 0, invocations: 0 });
+  }
+  let directives = 0;
+  let invocations = 0;
+  for (const record of records) {
+    const boundary = totals.get(record.reason);
+    if (boundary === undefined) continue;
+    boundary.evaluated += 1;
+    if (record.outcome === "directive") {
+      boundary.directives += 1;
+      directives += 1;
+    } else if (record.outcome === "port-invoked") {
+      boundary.invocations += 1;
+      invocations += 1;
+    }
+  }
+  return [
+    `compaction:schema:${RETRO_COMPACTION_TELEMETRY_SUMMARY_SCHEMA}`,
+    `compaction:records:${String(records.length)}`,
+    `compaction:total:evaluated:${String(records.length)}:directives:${String(directives)}:invocations:${String(invocations)}`,
+    ...COMPACTION_BOUNDARY_REASONS.map((reason) => {
+      const boundary = totals.get(reason) ?? { evaluated: 0, directives: 0, invocations: 0 };
+      return `compaction:boundary:${reason}:evaluated:${String(boundary.evaluated)}:directives:${String(boundary.directives)}:invocations:${String(boundary.invocations)}`;
+    }),
+  ];
+};
+
+const compactionAbsentRefs = (reason: RetroCompactionAbsentReason): readonly string[] => [
+  "compaction:state:absent",
+  `compaction:code:${RETRO_COMPACTION_ABSENT_CODE}`,
+  `compaction:reason:${reason}`,
+];
+
+const compactionRecords = (
+  read: RetroCompactionTelemetryRead,
+  runId: string,
+  level: RetroLevelName,
+  window: { readonly start: number; readonly end: number },
+  collectedAt: number,
+  identity: RetroClaimedIdentity | undefined,
+): {
+  readonly drafts: readonly RetroEvidenceDraft[];
+  readonly consumed: RetroConsumedVerdict;
+} => {
+  if (read.state === "present") {
+    return {
+      drafts: [
+        draftFor(
+          runId,
+          level,
+          "compaction-telemetry",
+          RETRO_PAYLOAD_SCHEMAS.compactionTelemetry,
+          compactionSummaryRefs(read.records),
+          window,
+          collectedAt,
+          identity,
+        ),
+      ],
+      consumed: {
+        source: "compaction-telemetry",
+        verified: true,
+        records: 1,
+        truncated: false,
+      },
+    };
+  }
+  const reason = (RETRO_COMPACTION_ABSENT_REASONS as readonly string[]).includes(read.reason)
+    ? read.reason
+    : "unreadable";
+  return {
+    drafts: [
+      draftFor(
+        runId,
+        level,
+        "compaction-telemetry",
+        RETRO_PAYLOAD_SCHEMAS.compactionTelemetryAbsent,
+        compactionAbsentRefs(reason),
+        window,
+        collectedAt,
+        identity,
+      ),
+    ],
+    consumed: {
+      source: "compaction-telemetry",
+      verified: true,
+      records: 1,
+      truncated: false,
+    },
+  };
+};
+
 const CONTEXT_OUTSIDE_PATH_CLASS: RetroContextPathClass = "outside-declared-directories";
 
 const isContextPathClass = (value: string): value is RetroContextPathClass =>
@@ -2073,6 +2176,9 @@ export const collectRetro = (deps: RetroCollectDeps): RetroCommandOutcome => {
     "pm-notes",
     "spend-telemetry",
     ...(deps.collectors.readContext === undefined ? [] : (["context-trace"] as const)),
+    ...(deps.collectors.readCompactionTelemetry === undefined
+      ? []
+      : (["compaction-telemetry"] as const)),
   ];
   const runId = deps.newRunId();
   const collectedAt = nowMs;
@@ -2114,6 +2220,11 @@ export const collectRetro = (deps: RetroCollectDeps): RetroCommandOutcome => {
     return { ok: false, error: contextRead.error };
   }
   const context = contextRead?.ok === true ? contextRead.value : undefined;
+  const compactionRead =
+    deps.collectors.readCompactionTelemetry === undefined ||
+    !sources.includes("compaction-telemetry")
+      ? undefined
+      : deps.collectors.readCompactionTelemetry(target.changeRef);
 
   const collectedBase = collectorRecords(
     audit ??
@@ -2153,12 +2264,24 @@ export const collectRetro = (deps: RetroCollectDeps): RetroCommandOutcome => {
           deps.identity,
           deps.workspaceRoot,
         );
+  const compactionDrafts =
+    compactionRead === undefined
+      ? undefined
+      : compactionRecords(compactionRead, runId, deps.level, window, collectedAt, deps.identity);
   const baseDrafts =
-    contextDrafts === undefined
+    contextDrafts === undefined && compactionDrafts === undefined
       ? collectedBase
       : {
-          drafts: [...collectedBase.drafts, ...contextDrafts.drafts],
-          consumed: [...collectedBase.consumed, contextDrafts.consumed],
+          drafts: [
+            ...collectedBase.drafts,
+            ...(contextDrafts?.drafts ?? []),
+            ...(compactionDrafts?.drafts ?? []),
+          ],
+          consumed: [
+            ...collectedBase.consumed,
+            ...(contextDrafts === undefined ? [] : [contextDrafts.consumed]),
+            ...(compactionDrafts === undefined ? [] : [compactionDrafts.consumed]),
+          ],
         };
   const metadataSchemas: ReadonlySet<string> = new Set([
     RETRO_PAYLOAD_SCHEMAS.auditChain,
