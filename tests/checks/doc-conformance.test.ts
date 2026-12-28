@@ -13,6 +13,7 @@ import {
   ARCHIVE_TAG_PREFIX,
   isArchiveTag,
 } from "../../packages/core/src/domain/archive";
+import { GH664_RECORDED_OUTCOME } from "../structure/build-artifact-entry-support";
 
 setDefaultTimeout(120_000);
 
@@ -16578,7 +16579,7 @@ const GH662_FRONT_MATTER: readonly {
   readonly lastUpdated: string;
 }[] = [
   { page: GH662_PLUGIN_SPEC, distribution: "internal", lastUpdated: "2026-12-23" },
-  { page: GH662_MONOREPO_SPEC, distribution: "internal", lastUpdated: "2026-12-24" },
+  { page: GH662_MONOREPO_SPEC, distribution: "internal", lastUpdated: "2026-12-26" },
 ];
 
 const gh662DocText = (text: string): string => flatDocText(text);
@@ -16823,7 +16824,7 @@ const GH661_FRONT_MATTER: readonly {
   { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26" },
   {
     page: "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
-    lastUpdated: "2026-12-24",
+    lastUpdated: "2026-12-26",
   },
   { page: "doc/guides/change-lifecycle.md" },
 ];
@@ -17832,7 +17833,7 @@ const GH665_FRONT_MATTER: readonly {
 }[] = [
   {
     page: "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
-    lastUpdated: "2026-12-24",
+    lastUpdated: "2026-12-26",
   },
   { page: "doc/spec/features/feature-verify-gates.md", lastUpdated: "2026-12-26" },
   { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26" },
@@ -20623,6 +20624,150 @@ describe("GH-659 TC-15 the ten reconciled pages and guide state the bounded PR-t
 });
 
 /**
+ * GH-664 TC-08 — the four reconciled specs state the delivered outcome from the
+ * frozen GH664_RECORDED_OUTCOME constant, carry GH-664 in related_changes and
+ * 2026-12-26 last_updated, name the lazy root marker open under the nearest
+ * ancestor pnpm check, postcheck close, absent precheck, Linux /proc
+ * precondition and bounded fallback log line, and preserve the prior date pins
+ * and phrases without reading measurement.md or doc/changes at run time.
+ */
+const GH664_SPEC_PAGES = [
+  "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/spec/features/feature-verify-gates.md",
+] as const;
+
+type Gh664Outcome = "keep" | "revert";
+
+const GH664_COMMON_KEEP_PHRASES: readonly string[] = [
+  "lazy root marker open",
+  "first package build hook",
+  "helper's open-root logic",
+  "nearest ancestor pnpm",
+  "postcheck close",
+  "reads Linux `/proc`",
+  "where `/proc` is unavailable no marker opens",
+  "one bounded fallback log line",
+  "marker discovery is unavailable",
+  "outcome `keep`",
+];
+
+const GH664_KEEP_PHRASES: Readonly<Record<string, readonly string[]>> = {
+  "doc/spec/features/feature-monorepo-scaffold-toolchain.md": [
+    "invocation-scoped validated build helper",
+    "scripts/gate/build-once.ts",
+    "open-root",
+    "close",
+    "twenty-one-step",
+    "precheck",
+    "pretypecheck",
+    "pretest",
+    "pnpm build",
+    "nearest ancestor pnpm process running `check`",
+    "root `precheck` is absent",
+    "<targetRepoRoot>/tmp/tmpdir/build-once-invocations/",
+    "<resolved git-dir>/jaiship-build-once-invocations/",
+    "missing or corrupt",
+  ],
+  "doc/spec/features/feature-config-layer.md": [
+    "invocation-scoped validated package build helper",
+    "scripts/gate/build-once.ts",
+    "pretypecheck",
+    "config.schema.json",
+    "defaults-positions.json",
+    "schema-sources.json",
+    "nearest ancestor pnpm `check` process",
+    "no root `precheck`",
+    "<targetRepoRoot>/tmp/tmpdir/build-once-invocations/",
+    "<resolved git-dir>/jaiship-build-once-invocations/",
+    "missing or corrupt",
+  ],
+  "doc/spec/features/feature-quality-gates-and-pr.md": [
+    "scripts/gate/build-once.ts open-root",
+    "twenty-one steps",
+    "JAISHIP_BUILD_INVOCATION_TOKEN",
+    "recorder-owned invocation marker",
+    "pnpm build",
+    "nearest ancestor pnpm `check` process",
+    "root `precheck` is absent",
+    "<targetRepoRoot>/tmp/tmpdir/build-once-invocations/",
+    "missing or corrupt",
+  ],
+  "doc/spec/features/feature-verify-gates.md": [
+    "JAISHIP_BUILD_INVOCATION_TOKEN",
+    "scripts/gate/build-once.ts run",
+    "recorder process",
+    "in a `finally`",
+    "single-spawn fallback",
+    "nearest ancestor pnpm `check` process",
+    "root `precheck` is absent",
+    "<targetRepoRoot>/tmp/tmpdir/build-once-invocations/",
+    "<resolved git-dir>/jaiship-build-once-invocations/",
+    "missing or corrupt",
+  ],
+};
+
+const GH664_REVERT_PHRASES: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
+  GH664_SPEC_PAGES.map((page) => [
+    page,
+    [
+      "direct package builds",
+      "twenty-one",
+      "pnpm build",
+      "no helper",
+      "no postcheck",
+      "no recorder token",
+      "reads Linux `/proc`",
+      "where `/proc` is unavailable no marker opens",
+      "outcome `revert`",
+    ],
+  ]),
+);
+
+const gh664DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+
+export const gh664DocViolations = (
+  pageText: (page: string) => string | undefined,
+  outcome: Gh664Outcome,
+): string[] => {
+  const failures: string[] = [];
+  for (const page of GH664_SPEC_PAGES) {
+    const text = pageText(page);
+    if (text === undefined) {
+      failures.push(`${page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.last_updated) !== "2026-12-26") {
+      failures.push(`${page}: last_updated is not 2026-12-26`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-664")) {
+      failures.push(`${page}: related_changes does not include GH-664`);
+    }
+    const normalized = gh664DocText(text);
+    const required =
+      outcome === "keep"
+        ? [...(GH664_KEEP_PHRASES[page] ?? []), ...GH664_COMMON_KEEP_PHRASES]
+        : GH664_REVERT_PHRASES[page];
+    for (const phrase of required ?? []) {
+      if (!normalized.includes(gh664DocText(phrase))) {
+        failures.push(`${page}: missing required ${outcome} phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+/**
  * GH-553 — the owner-only flag confirm rule: the contract and
  * finding-lifecycle specs, the lifecycle guide and the review-aid example
  * state that owner-only flags (`security`, `data`, `irreversible`,
@@ -22222,4 +22367,82 @@ describe("GH-555 the reconciled specs and glossary state the shared background s
     }
     expect(failures).toEqual([]);
   }, 60000);
+});
+
+describe("GH-664 TC-08 the four specs carry the delivered outcome, related_changes and 2026-12-26 dates", () => {
+  const pageText = (page: string): string | undefined =>
+    existsSync(join(ROOT, page)) ? read(page) : undefined;
+
+  test("frozen recorded outcome and all four specs pass the outcome-aware pin", () => {
+    const outcome: Gh664Outcome = GH664_RECORDED_OUTCOME;
+    expect(outcome === "keep" || outcome === "revert").toBe(true);
+    expect(gh664DocViolations(pageText, outcome)).toEqual([]);
+  });
+
+  test("planted stale date, missing related_changes and missing phrase fail by name", () => {
+    const outcome: Gh664Outcome = GH664_RECORDED_OUTCOME;
+    const keepPages = new Map(GH664_SPEC_PAGES.map((page) => [page, read(page)] as const));
+    const injected =
+      (target: string, mutate: (text: string) => string) =>
+      (page: string): string | undefined =>
+        page === target ? mutate(keepPages.get(target) ?? "") : keepPages.get(page);
+
+    expect(
+      gh664DocViolations(
+        injected("doc/spec/features/feature-monorepo-scaffold-toolchain.md", (text) =>
+          text.replace("last_updated: 2026-12-26", "last_updated: 2026-12-24"),
+        ),
+        outcome,
+      ).join("\n"),
+    ).toContain(
+      "doc/spec/features/feature-monorepo-scaffold-toolchain.md: last_updated is not 2026-12-26",
+    );
+    expect(
+      gh664DocViolations(
+        injected("doc/spec/features/feature-config-layer.md", (text) =>
+          text.split("GH-664").join("GH-000"),
+        ),
+        outcome,
+      ).join("\n"),
+    ).toContain(
+      "doc/spec/features/feature-config-layer.md: related_changes does not include GH-664",
+    );
+    const removedPhrase =
+      outcome === "keep" ? "JAISHIP_BUILD_INVOCATION_TOKEN" : "no recorder token";
+    expect(
+      gh664DocViolations(
+        injected("doc/spec/features/feature-verify-gates.md", (text) =>
+          text.split(removedPhrase).join("REMOVED"),
+        ),
+        outcome,
+      ).join("\n"),
+    ).toContain(
+      `doc/spec/features/feature-verify-gates.md: missing required ${outcome} phrase: ${removedPhrase}`,
+    );
+    if (outcome === "keep") {
+      const removedLazyOpen = "lazy root marker open";
+      expect(
+        gh664DocViolations(
+          injected("doc/spec/features/feature-quality-gates-and-pr.md", (text) =>
+            text.split(removedLazyOpen).join("REMOVED"),
+          ),
+          outcome,
+        ).join("\n"),
+      ).toContain(
+        `doc/spec/features/feature-quality-gates-and-pr.md: missing required keep phrase: ${removedLazyOpen}`,
+      );
+      const removedFallbackLog = "one bounded fallback log line";
+      expect(
+        gh664DocViolations(
+          injected("doc/spec/features/feature-config-layer.md", (text) =>
+            text.split(removedFallbackLog).join("REMOVED"),
+          ),
+          outcome,
+        ).join("\n"),
+      ).toContain(
+        `doc/spec/features/feature-config-layer.md: missing required keep phrase: ${removedFallbackLog}`,
+      );
+      expect(gh664DocViolations(pageText, "revert").length).toBeGreaterThan(0);
+    }
+  });
 });

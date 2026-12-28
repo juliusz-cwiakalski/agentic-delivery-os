@@ -1,0 +1,91 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-664
+branch: feat/GH-664/build-workspace-packages-once
+status: PASS
+summary: "Round 3 targeted re-review of the RFIND-26 remediation (contract revision 23, head 6ba7bc345): the fix holds and no material finding stands. The bwrap- and Node-dependent TC-03 case is replaced by a Bun-only regression that strips PATH itself and drives one test-injectable proc-root seam (JAISHIP_BUILD_ONCE_PROC_ROOT, default /proc when unset or empty) at an empty fixture directory; it passes alone and with bwrap removed from PATH, fails against the pre-remediation helper (no fallback line), and asserts exactly one bounded fallback line with no absolute path, direct build output and no invocation marker. Production discovery is unchanged: every proc read resolves through the same /proc paths, the wiring suite's real pnpm fixture still opens, reuses and releases the marker, a planted live-pid marker under the seam is not reused, and the real 21-step pnpm check at this head (18m08s) again logs 6 rebuilds then 6 reuses with no fallback line and no unvalidated build; its single red is the accepted out-of-scope RFIND-23, and steps 6-21 all exit 0 when run on. The contract is coherent (DEC-07, PH-08, AC-03, AC-06, PROOF-03, PROOF-10, TC-03), all eleven test-method proofs pass fresh candidate-leg runs at this head, lint change passes, and all 21 changed files are declared. One cosmetic finding records that the seam is documented only in the contract."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 1
+spec_compliance: PASS
+spec_compliance_note: "AC-01..AC-06 hold as verified in rounds 2 and 3; AC-06's ts-aggregate claim is now portable because the no-/proc case needs only the CI-provisioned Bun runtime (not observed on a GitHub runner; established by construction and by a bwrap-less PATH run here). On this host the aggregate's single red is the accepted RFIND-23."
+plan_compliance: PASS
+plan_gaps: []
+plan_status: ALL_STEPS_DONE
+round_earned: "jaiship review rounds allowed GH-664 --reader reviewer --round 3 --goal-changed -> allowed=yes (RFIND-26 material in round 2; DEC-07 added between revisions 22 and 23). Without --goal-changed the same request answers no."
+rfind_26_verification:
+  - "tests/gate/battery-durations-run.test.ts and tests/gate/changeset-precheck-wiring.test.ts no longer reference bwrap or node --experimental-strip-types."
+  - "The TC-03 case passes alone on the host PATH (1 pass, 11 expect calls) and on a PATH without bwrap (1 pass); it spawns process.execPath with PATH set to an empty fixture directory."
+  - "The pre-remediation helper (f53c7ebb9) run with the seam set logs no fallback line, so the case cannot pass against it; the HEAD helper logs exactly one."
+  - "Seam unset or empty: default /proc, no fallback line (.local/r3-seam-repro.log). Seam at an empty directory or whitespace-only: one bounded fallback line, direct build, exit 0, no invocation directory."
+  - "A planted marker naming a live non-ancestor pid is not reused with the seam set, and is pruned by the next lazy open with the seam unset (.local/r3-seam-no-reuse.log)."
+  - "scripts/gate/build-once.ts uses procRoot() in all four proc reads (lines 88, 101, 130, 179); the only remaining /proc literal is the fallback message text."
+aggregate:
+  host: "reviewer worktree, pnpm 10.18.3, bun 1.4.4"
+  result: "pnpm check exit 1 after 18m08s at 6ba7bc345: steps 1-4 pass, step 5 (pnpm test) 17972 pass / 1 fail (RFIND-23 cross-device clone), steps 6-21 run separately and all exit 0"
+  build_once_lines: "6 rebuild (first build in invocation), 6 reuse, 0 fallback, 0 no-validated-invocation"
+obligation_runs:
+  candidate: "6ba7bc34580b36dc4d1937f91eef8b339ac61642"
+  pass:
+    - PROOF-01
+    - PROOF-02
+    - PROOF-03
+    - PROOF-04
+    - PROOF-05
+    - PROOF-06
+    - PROOF-07
+    - PROOF-08
+    - PROOF-09
+    - PROOF-11
+    - PROOF-12
+  not_run: "PROOF-10 (gate slot) and PROOF-13 (manual); base acceptance leg not applicable (no security/data flag)"
+  mutant_removal: "PROOF-03 recorded killed (evidence b7b8d94f...), again by the unresolved support-file import covered by accepted RFIND-27; recorded with the copy root relocated off the inode-exhausted /tmp"
+targeted_checks:
+  - "bun test tests/gate/battery-durations-run.test.ts: 65 pass / 0 fail"
+  - "bun test tests/gate/changeset-precheck-wiring.test.ts: 17 pass / 0 fail"
+  - "GH-615 per-test timeout tree scan: 0 fail"
+  - "pnpm check:boundaries: exit 0"
+  - "jaiship lint change GH-664: verdict pass at revision 23"
+owner_gate:
+  required: true
+  signed: true
+  paths: "7 package.json test-config paths"
+  note: "Seven change.classified owner-gate signature events (owner-delegated autonomous delivery signature, 2026-12-26T14:40-14:42Z) cover the seven package.json test-config paths. This corrects review-iter-2.yaml, which stated the gate was unsigned."
+test_coverage_gaps:
+  - "CI parity of the no-/proc case rests on construction (Bun runtime only, PATH stripped by the case) and on the bwrap-less PATH run here; no run on a GitHub-hosted runner has been observed yet."
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    rfind: RFIND-32
+    severity: info
+    confidence: high
+    category: correctness
+    materiality: cosmetic
+    location: "scripts/gate/build-once.ts:45"
+    message: "JAISHIP_BUILD_ONCE_PROC_ROOT is documented only in the contract (DEC-07): the helper has no comment at the seam, its header does not mention it, and no spec page or the changeset names it, so nothing durable explains the variable once the change folder is pruned."
+    suggestion: "Add a short comment at the seam (test-only, default /proc, cannot enable reuse) and one clause in the spec paragraph stating the Linux /proc precondition."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-28T20:32:00Z"
+next_step: PROCEED
+landing:
+  commits:
+    - "0bd440ff110e55d07fb05e9d6c1bcb1d1cacb58a"
+  logs:
+    - doc/changes/2026-12/2026-12-26--GH-664--build-workspace-packages-once/.local/r3-pnpm-check.log
+    - doc/changes/2026-12/2026-12-26--GH-664--build-workspace-packages-once/.local/r3-chain-rest.log
+    - doc/changes/2026-12/2026-12-26--GH-664--build-workspace-packages-once/.local/r3-seam-repro.log
+    - doc/changes/2026-12/2026-12-26--GH-664--build-workspace-packages-once/.local/r3-seam-no-reuse.log
+    - doc/changes/2026-12/2026-12-26--GH-664--build-workspace-packages-once/.local/r3-discrimination.log
+    - doc/changes/2026-12/2026-12-26--GH-664--build-workspace-packages-once/.local/r3-obligation-summary.txt

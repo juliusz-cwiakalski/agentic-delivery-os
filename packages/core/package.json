@@ -51,6 +51,6 @@
     "test": "bun test",
     "check:boundaries": "depcruise --config ../../.dependency-cruiser.cjs src",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm check:boundaries",
-    "build": "tsc -p tsconfig.json && bun run ../../scripts/checks/exports-parity.ts --generate-config-artifacts"
+    "build": "bun run ../../scripts/gate/build-once.ts run --package . -- sh -c 'tsc -p tsconfig.json && bun run ../../scripts/checks/exports-parity.ts --generate-config-artifacts'"
   }
 }

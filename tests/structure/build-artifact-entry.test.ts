@@ -9,7 +9,7 @@
  * name rather than being asserted in prose.
  */
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   artifactSetViolations,
@@ -19,6 +19,7 @@ import {
   buildSideViolations,
   declaredPrimaryName,
   derivedArtifactName,
+  GH664_RECORDED_OUTCOME as GH664_OUTCOME,
   listTypeScriptFiles,
   readManifest,
 } from "./build-artifact-entry-support";
@@ -169,6 +170,71 @@ describe("TC-BIN-071 only the primary identity ships an artifact", () => {
         }),
       );
       expect(artifactSetViolations(root).join("\n")).toContain("ship:alias");
+    });
+  }, 30_000);
+});
+
+const GH664_DIRECT_PACKAGE_BUILD: Readonly<Record<string, string>> = {
+  core: "tsc -p tsconfig.json && bun run ../../scripts/checks/exports-parity.ts --generate-config-artifacts",
+  cli: "tsc -p tsconfig.json",
+  adapters: "tsc -p tsconfig.json",
+  mcp: "tsc -p tsconfig.json",
+  opencode: "tsc -p tsconfig.json",
+  testkit: "tsc -p tsconfig.json",
+};
+
+const GH664_HELPER_PACKAGE_BUILD: Readonly<Record<string, string>> = {
+  core: "bun run ../../scripts/gate/build-once.ts run --package . -- sh -c 'tsc -p tsconfig.json && bun run ../../scripts/checks/exports-parity.ts --generate-config-artifacts'",
+  cli: "bun run ../../scripts/gate/build-once.ts run --package . -- tsc -p tsconfig.json",
+  adapters: "bun run ../../scripts/gate/build-once.ts run --package . -- tsc -p tsconfig.json",
+  mcp: "bun run ../../scripts/gate/build-once.ts run --package . -- tsc -p tsconfig.json",
+  opencode: "bun run ../../scripts/gate/build-once.ts run --package . -- tsc -p tsconfig.json",
+  testkit: "bun run ../../scripts/gate/build-once.ts run --package . -- tsc -p tsconfig.json",
+};
+
+describe("GH-664 TC-05 package build hooks route through the validated helper", () => {
+  test("the six package build scripts match the delivered outcome preserving original commands and artifact entries", () => {
+    expect(buildEntryViolations(ROOT)).toEqual([]);
+    expect(artifactSetViolations(ROOT)).toEqual([]);
+    if (GH664_OUTCOME === "revert") {
+      expect(existsSync(join(ROOT, "scripts/gate/build-once.ts"))).toBe(false);
+      for (const [packageName, expected] of Object.entries(GH664_DIRECT_PACKAGE_BUILD)) {
+        const manifest = JSON.parse(
+          readFileSync(join(ROOT, "packages", packageName, "package.json"), "utf8"),
+        ) as { readonly scripts?: Readonly<Record<string, string>> };
+        expect(manifest.scripts?.build, packageName).toBe(expected);
+      }
+    } else {
+      expect(existsSync(join(ROOT, "scripts/gate/build-once.ts"))).toBe(true);
+      for (const [packageName, expected] of Object.entries(GH664_HELPER_PACKAGE_BUILD)) {
+        const manifest = JSON.parse(
+          readFileSync(join(ROOT, "packages", packageName, "package.json"), "utf8"),
+        ) as { readonly scripts?: Readonly<Record<string, string>> };
+        expect(manifest.scripts?.build, packageName).toBe(expected);
+        const payload = manifest.scripts?.build?.split(" -- ").slice(1).join(" -- ") ?? "";
+        const original = payload.replace(/^sh -c '([\s\S]*)'$/u, "$1");
+        expect(original, packageName).toBe(GH664_DIRECT_PACKAGE_BUILD[packageName]);
+      }
+    }
+    const manifest = readManifest(ROOT);
+    expect(manifest.scripts?.build).toBe("pnpm -r build");
+    expect(manifest.scripts?.["build:binary"]).toBe("bun run scripts/build-binary.ts");
+    expect(manifest.scripts?.pretest).toBe("pnpm build");
+    expect(manifest.scripts?.pretypecheck).toBe("pnpm build");
+    if (GH664_OUTCOME === "revert") {
+      expect(manifest.scripts?.precheck).toBeUndefined();
+      expect(manifest.scripts?.postcheck).toBeUndefined();
+    } else {
+      expect(manifest.scripts?.precheck).toBeUndefined();
+      expect(manifest.scripts?.postcheck).toBe("bun run scripts/gate/build-once.ts close");
+    }
+    expect(derivedArtifactName(ROOT)).toBe("jaiship");
+    const cli = JSON.parse(readFileSync(join(ROOT, "packages/cli/package.json"), "utf8")) as {
+      readonly bin?: Readonly<Record<string, string>>;
+    };
+    expect(cli.bin).toEqual({
+      "delivery-os": "./bin/delivery-os.ts",
+      jaiship: "./bin/jaiship.ts",
     });
   }, 30_000);
 });

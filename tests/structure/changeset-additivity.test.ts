@@ -24,8 +24,9 @@
  */
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { GH664_RECORDED_OUTCOME } from "./build-artifact-entry-support";
 
 const ROOT = process.cwd();
 const PIN_PATH = "tests/fixtures/pins/changeset-baseline.json";
@@ -439,5 +440,185 @@ describe("TC-SYNC-011 mutation controls fail by name", () => {
     expect(detail).toContain("@delivery-os/cli");
     expect(detail).toContain("expected 0.0.0");
     expect(detail).toContain("received 0.0.1");
+  });
+});
+
+/**
+ * GH-664 TC-09 — the delivered changeset is a five-package minor addition on
+ * the irreversible `.changeset/**` surface whose body matches the outcome
+ * recorded in measurement.md and carries a normal-revert rollback plan.
+ */
+const GH664_CHANGESET = ".changeset/gh-664-build-workspace-packages-once-minor.md";
+
+type Gh664ChangesetOutcome = "keep" | "revert";
+
+const gh664ChangesetViolations = (
+  text: string | undefined,
+  outcome: Gh664ChangesetOutcome,
+): string[] => {
+  if (text === undefined) return [`missing changeset: ${GH664_CHANGESET}`];
+  const parsed = parseChangeset(text);
+  if (parsed === null) {
+    return [`${GH664_CHANGESET}: changeset front matter is malformed`];
+  }
+  const violations: string[] = [];
+  const expected = expectedFrontMatter();
+  const declared = Object.keys(parsed.packages).sort();
+  const expectedNames = Object.keys(expected).sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expectedNames)) {
+    violations.push(
+      `${GH664_CHANGESET}: does not declare exactly the five fixed-group packages at minor (got ${declared.join(", ") || "none"})`,
+    );
+  }
+  if (Object.hasOwn(parsed.packages, "@delivery-os/testkit")) {
+    violations.push(`${GH664_CHANGESET}: @delivery-os/testkit must not be declared`);
+  }
+  for (const pkg of FIXED_PACKAGES) {
+    const bump = parsed.packages[pkg];
+    if (bump !== undefined && bump !== "minor") {
+      violations.push(`${GH664_CHANGESET}: ${pkg} is declared ${bump}, expected minor`);
+    }
+  }
+  const body = parsed.body.trim();
+  if (body.length === 0) {
+    violations.push(`${GH664_CHANGESET}: changeset body is empty`);
+  }
+  const lower = body.toLowerCase();
+  const plain = lower.replace(/`/gu, "");
+  if (outcome === "keep") {
+    if (!lower.includes("validated invocation") || !lower.includes("helper")) {
+      violations.push(
+        `${GH664_CHANGESET}: body does not describe the delivered keep outcome (validated invocation helper)`,
+      );
+    }
+    const keepPhrases = [
+      {
+        name: "lazy root marker open from the first package build hook under pnpm check",
+        present: () =>
+          plain.includes("lazy root marker open") &&
+          plain.includes("first package build hook") &&
+          plain.includes("pnpm check"),
+      },
+      {
+        name: "postcheck close and absent precheck",
+        present: () => plain.includes("postcheck close") && plain.includes("absent precheck"),
+      },
+      {
+        name: "no node:child_process in production.ts",
+        present: () => plain.includes("production.ts") && plain.includes("no node:child_process"),
+      },
+      {
+        name: "Linux /proc marker-discovery precondition with one bounded fallback log line",
+        present: () =>
+          plain.includes("/proc") &&
+          plain.includes("marker-discovery precondition") &&
+          plain.includes("bounded") &&
+          plain.includes("log"),
+      },
+    ] as const;
+    for (const phrase of keepPhrases) {
+      if (!phrase.present()) {
+        violations.push(
+          `${GH664_CHANGESET}: body does not describe the delivered keep outcome (${phrase.name})`,
+        );
+      }
+    }
+  } else if (
+    !lower.includes("direct-build retention") ||
+    !lower.includes("no helper") ||
+    !lower.includes("recorder token")
+  ) {
+    violations.push(
+      `${GH664_CHANGESET}: body does not describe the delivered revert outcome (measured direct-build retention with no helper or recorder token)`,
+    );
+  }
+  const rollbackIndex = lower.indexOf("rollback");
+  if (rollbackIndex < 0) {
+    violations.push(`${GH664_CHANGESET}: changeset body has no rollback plan`);
+  } else if (body.slice(rollbackIndex + "rollback".length).trim().length < 20) {
+    violations.push(`${GH664_CHANGESET}: changeset rollback plan body is empty`);
+  }
+  return violations;
+};
+
+describe("GH-664 TC-09 outcome-aware five-package minor changeset", () => {
+  test("the committed changeset matches the frozen outcome with five packages at minor, testkit absent and a rollback plan", () => {
+    const outcome: Gh664ChangesetOutcome = GH664_RECORDED_OUTCOME;
+    const changeset = existsSync(join(ROOT, GH664_CHANGESET))
+      ? readFileSync(join(ROOT, GH664_CHANGESET), "utf8")
+      : undefined;
+    expect(gh664ChangesetViolations(changeset, outcome)).toEqual([]);
+  });
+
+  test("mutation controls fail by name for missing file, bad package shape, empty body, missing rollback and wrong outcome", () => {
+    const validKeep = `---
+${fiveMinorLines()}
+---
+
+Add the validated invocation helper \`scripts/gate/build-once.ts\` so each package builds at most once in one validated invocation: lazy root marker open from the first package build hook under pnpm check, postcheck close, and absent precheck; the lifecycle recorder in production.ts resolves the checkout scratch base with no node:child_process; Linux /proc marker-discovery precondition logs one bounded fallback log line when unavailable.
+
+Rollback reverts the change commits and restores the prior direct build scripts.
+`;
+    expect(gh664ChangesetViolations(undefined, "keep").join("\n")).toContain(
+      `missing changeset: ${GH664_CHANGESET}`,
+    );
+    expect(gh664ChangesetViolations(validKeep, "keep")).toEqual([]);
+    expect(
+      gh664ChangesetViolations(
+        validKeep.replace('"@delivery-os/cli": minor', '"@delivery-os/cli": patch'),
+        "keep",
+      ).join("\n"),
+    ).toContain("@delivery-os/cli is declared patch, expected minor");
+    expect(
+      gh664ChangesetViolations(
+        validKeep.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+        "keep",
+      ).join("\n"),
+    ).toContain("@delivery-os/testkit must not be declared");
+    expect(
+      gh664ChangesetViolations(validKeep.replace(/\n---\n[\s\S]*$/u, "\n---\n"), "keep").join("\n"),
+    ).toContain("changeset body is empty");
+    expect(
+      gh664ChangesetViolations(validKeep.replace(/rollback/giu, "recovery"), "keep").join("\n"),
+    ).toContain("has no rollback plan");
+    expect(gh664ChangesetViolations(validKeep, "revert").join("\n")).toContain(
+      "does not describe the delivered revert outcome",
+    );
+    expect(
+      gh664ChangesetViolations(
+        validKeep.replace("lazy root marker open", "automatic marker"),
+        "keep",
+      ).join("\n"),
+    ).toContain("lazy root marker open from the first package build hook under pnpm check");
+    expect(
+      gh664ChangesetViolations(validKeep.replace("absent precheck", "precheck hook"), "keep").join(
+        "\n",
+      ),
+    ).toContain("postcheck close and absent precheck");
+    expect(
+      gh664ChangesetViolations(
+        validKeep.replace("no node:child_process", "no spawns"),
+        "keep",
+      ).join("\n"),
+    ).toContain("no node:child_process in production.ts");
+    expect(
+      gh664ChangesetViolations(validKeep.replace("Linux /proc", "Linux"), "keep").join("\n"),
+    ).toContain("Linux /proc marker-discovery precondition");
+    expect(
+      gh664ChangesetViolations(
+        `---
+${fiveMinorLines()}
+---
+
+Measured direct-build retention with no helper or recorder token.
+
+Rollback reverts the change commits and restores the prior direct build scripts.
+`,
+        "revert",
+      ),
+    ).toEqual([]);
   });
 });
