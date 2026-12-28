@@ -364,6 +364,9 @@ describe("TC-XCTR-003 exercised refusals resolve to delivered identities only", 
     expect(current["capsule.ts:CAPSULE_SCHEMA_ID"]).toBe("delivery.capsule.event.v5");
     expect(current["capsule.ts:CAPSULE_V4_SCHEMA_ID"]).toBe("delivery.capsule.event.v4");
     expect(current["evidence.ts:EVIDENCE_RECORD_SCHEMA_ID"]).toBe("delivery.evidence.record.v1");
+    expect(current["retro.ts:RETRO_COMPACTION_TELEMETRY_SUMMARY_SCHEMA"]).toBe(
+      "compaction-telemetry.v1",
+    );
   });
 });
 

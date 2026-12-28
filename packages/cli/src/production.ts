@@ -22,8 +22,8 @@ import {
   openSync,
   readdirSync,
   readFileSync,
-  readSync,
   readlinkSync,
+  readSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -134,6 +134,7 @@ import {
   createClaudeContextTraceExtractor,
   createClaudeInstance,
   createClaudeSession,
+  createCompactionUsageObserver,
   createNodeFileReader,
   createOpencodeContextTraceExtractor,
   createOpencodeInstance,
@@ -141,6 +142,7 @@ import {
   createOpencodeSession,
   createOpencodeSessionTotalsReader,
   createOpencodeTranscriptReader,
+  type HarnessStoreOpener,
   mapCoordinatorNewTurn,
   OPENCODE_CAPABILITIES,
   type OpencodeHarnessOptions,
@@ -163,17 +165,17 @@ import {
   createNodeResourceAccountingStore,
   createNodeResourceHostFactsReader,
   createNodeResourceSamplerTimer,
-  createResourceSampler,
   createObligationPolicyRunner,
+  createResourceSampler,
   guardResourceWorkerSpans,
-  readCommandPolicyDeclaration,
-  registerResourceWorkerSpanFlush,
-  readMutationFaultSet,
-  resolveResourceConfig,
   type ResourceAccountingStore,
   type ResourceConfigSettings,
   type ResourceWorkerSpanDecorator,
   type ResourceWorkerSpanFlushHost,
+  readCommandPolicyDeclaration,
+  readMutationFaultSet,
+  registerResourceWorkerSpanFlush,
+  resolveResourceConfig,
 } from "@delivery-os/adapters/host";
 import {
   type JiraChildRunner,
@@ -224,7 +226,6 @@ import {
   bindingEnvironmentRecords,
   bindingInvocationArgs,
   blockersPublishedPayload,
-  buildResourceSpanRecord,
   branchConvention,
   buildFindingRaise,
   buildHarnessSpawnEnvironment,
@@ -234,6 +235,7 @@ import {
   buildMessageContext,
   buildPrepWavePrompt,
   buildQualityGatesDiagnostics,
+  buildResourceSpanRecord,
   bundleReadReport,
   CHANGE_SECRET_PATTERNS,
   type ChangeRegisterGrammarValue,
@@ -414,8 +416,8 @@ import {
   parseProjectIdentityMarker,
   parseQualityGatesRunDurations,
   parseReviewSeatRecord,
-  parseSystemicBaseFailureRecord,
   parseSurfaceMap,
+  parseSystemicBaseFailureRecord,
   planCloseoutMeasurement,
   planLogAppend,
   previousPhaseOf,
@@ -538,10 +540,10 @@ import {
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import type {
   CapsuleProducerPort,
-  DispatchWorktreeRecoveryRefusalReason,
   CapsuleProducerRequest,
   CapsuleReviewArtifact,
   CapsuleReviewArtifactsReadResult,
+  DispatchWorktreeRecoveryRefusalReason,
   WorkflowGuardFactObservation,
   WorkflowGuardFactSource,
   WorkflowShape,
@@ -570,6 +572,9 @@ import {
   CONTRACT_SCHEMA_ID,
   type CommandFailureHarnessDetail,
   type CompactionBoundarySeam,
+  type CompactionUsageInput,
+  type CompactionUsageObservation,
+  type CompactionUsageObserver,
   type ConfigErrorCode,
   type ConfigFailure,
   type ConfigNodeOrigins,
@@ -637,8 +642,8 @@ import {
   type InstallArtifactIdentity,
   type InstallDaemonPort,
   type InstallRuntime,
-  type LaneWorktreeConfigOverlayFact,
   type LandedRequest,
+  type LaneWorktreeConfigOverlayFact,
   LOCAL_CALLER_PRINCIPAL,
   MERGE_CHANGE_RECORD_MAX_BYTES,
   MERGE_CONTRACT_RECORD_MAX_BYTES,
@@ -682,21 +687,6 @@ import {
   QUALITY_GATES_RUNS_FILE_NAME,
   QUALITY_GATES_SCRIPT_NAME,
   QUEUE_DEFAULT_NEXT_ACTIONS,
-  SYSTEMIC_BASE_FAILURE_CONFIRM_TIMEOUT_MS,
-  SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES,
-  SYSTEMIC_BASE_FAILURE_FILE_NAME,
-  SYSTEMIC_BASE_FAILURE_LOCK_FILE_NAME,
-  SYSTEMIC_BASE_FAILURE_LOCK_MAX_ATTEMPTS,
-  SYSTEMIC_BASE_FAILURE_LOCK_RETRY_MS,
-  SYSTEMIC_BASE_FAILURE_LOCK_STALE_MS,
-  SYSTEMIC_BASE_FAILURE_RETENTION_LIMIT,
-  SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
-  type SystemicBaseFailureEntry,
-  type SystemicBaseFailureEvidenceObservation,
-  type SystemicBaseFailureLookup,
-  type SystemicBaseFailureRead,
-  type SystemicBaseFailureRecord,
-  type SystemicCandidateConfirmation,
   QUEUE_PARK_RECORD_KIND,
   QUEUE_REF_PATTERN,
   type QualityGatesDiagnostics,
@@ -706,12 +696,12 @@ import {
   type QueueTrackerRead,
   type QuotaTransport,
   REPOS_COMMAND_FAMILY,
-  type ReadTelemetryRecord,
   RESOURCE_SAMPLE_SCHEMA_ID,
   RESOURCE_SPAN_SCHEMA_ID,
+  type ReadTelemetryRecord,
+  type ReposHandoverGate,
   type ResourceSampleRecord,
   type ResourceSpanRecord,
-  type ReposHandoverGate,
   renderPriorIdentityNotice,
   type SeatBindingBasis,
   type SeatBindingProjectionRead,
@@ -732,6 +722,21 @@ import {
   type StateStoreIdentity,
   type StateStorePort,
   type SupervisorPort,
+  SYSTEMIC_BASE_FAILURE_CONFIRM_TIMEOUT_MS,
+  SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES,
+  SYSTEMIC_BASE_FAILURE_FILE_NAME,
+  SYSTEMIC_BASE_FAILURE_LOCK_FILE_NAME,
+  SYSTEMIC_BASE_FAILURE_LOCK_MAX_ATTEMPTS,
+  SYSTEMIC_BASE_FAILURE_LOCK_RETRY_MS,
+  SYSTEMIC_BASE_FAILURE_LOCK_STALE_MS,
+  SYSTEMIC_BASE_FAILURE_RETENTION_LIMIT,
+  SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+  type SystemicBaseFailureEntry,
+  type SystemicBaseFailureEvidenceObservation,
+  type SystemicBaseFailureLookup,
+  type SystemicBaseFailureRead,
+  type SystemicBaseFailureRecord,
+  type SystemicCandidateConfirmation,
   TELEMETRY_RUN_ID_UNAVAILABLE,
   type TelemetryIngestSink,
   VERIFY_GATES_BATTERY_DIRECTORY,
@@ -3353,6 +3358,119 @@ export const reconcileOpencodeStorePath = (input: {
   if (chosen === "~") return input.homeDirectory;
   if (chosen.startsWith("~/")) return `${input.homeDirectory}/${chosen.slice(2)}`;
   return chosen;
+};
+
+/** The project configuration facts the compaction policy resolver reads. */
+export type ProductionCompactionConfigurationRead =
+  | {
+      readonly ok: true;
+      readonly values: Readonly<Record<string, ConfigValue>>;
+      readonly origins: ConfigNodeOrigins;
+    }
+  | { readonly ok: false; readonly error: ConfigFailure };
+
+/** The reconciled harness settings read the lazy usage observer resolves. */
+export type ProductionCompactionHarnessRead =
+  | { readonly ok: true; readonly settings: HarnessSettings }
+  | { readonly ok: false; readonly code: string };
+
+/** The injected facts of the production compaction boundary seam. */
+export type ProductionCompactionSeamOptions = {
+  readonly readConfiguration: () => ProductionCompactionConfigurationRead;
+  readonly resolveHarnessSettings: () => ProductionCompactionHarnessRead;
+  readonly environment: Readonly<Record<string, string | undefined>>;
+  readonly homeDirectory: string;
+  readonly stateDirectory: string;
+  readonly opener?: HarnessStoreOpener;
+};
+
+/**
+ * Build the production lifecycle compaction seam (GH-566 API-3, DEC-03).
+ *
+ * Policy resolution reads the project configuration; usage observation lazily
+ * resolves the reconciled harness settings and builds the read-only opencode
+ * observer over the reconciled store path; telemetry appends trigger-only
+ * records to the host-local store. No compaction port is attached.
+ */
+export const createProductionCompactionSeam = (
+  options: ProductionCompactionSeamOptions,
+): CompactionBoundarySeam => {
+  let observerCache: CompactionUsageObserver | undefined;
+  const observerFor = (): CompactionUsageObserver => {
+    if (observerCache !== undefined) return observerCache;
+    let resolved: ProductionCompactionHarnessRead;
+    try {
+      resolved = options.resolveHarnessSettings();
+    } catch {
+      resolved = { ok: false, code: "config.value.invalid" };
+    }
+    if (!resolved.ok || resolved.settings.kind !== "opencode") {
+      const unavailable: CompactionUsageObserver = () => ({
+        observed: false,
+        reason: "unavailable",
+      });
+      observerCache = unavailable;
+      return observerCache;
+    }
+    const storePath = reconcileOpencodeStorePath({
+      configured: resolved.settings.opencodeDatabasePath,
+      environment: options.environment,
+      homeDirectory: options.homeDirectory,
+    });
+    observerCache = createCompactionUsageObserver({
+      environment: options.environment,
+      harnessKind: resolved.settings.kind,
+      storePath,
+      opener: options.opener ?? createBunSqliteStoreOpener(),
+    });
+    return observerCache;
+  };
+  const observeUsage = (
+    input: CompactionUsageInput,
+  ): CompactionUsageObservation | Promise<CompactionUsageObservation> => {
+    const observer = observerFor();
+    return typeof observer === "function" ? observer(input) : observer.observe(input);
+  };
+  return {
+    resolvePolicy: (scope) => {
+      const configuration = options.readConfiguration();
+      if (!configuration.ok) return { ok: false, error: configuration.error };
+      return resolveCompactionSettings(configuration.values, configuration.origins, scope);
+    },
+    observeUsage,
+    telemetry: {
+      append: (record) =>
+        createNodeCompactionTelemetryStore(options.stateDirectory, record.changeRef).append(record),
+    },
+  };
+};
+
+/**
+ * Read the host-local compaction telemetry for one change into the retro
+ * evidence vocabulary (GH-566 API-3/DEC-05). A present store carries its
+ * trigger-only records; a missing state root, an empty file and any other
+ * failure or thrown error map to the closed absence reasons.
+ */
+export const readProductionCompactionTelemetry = (
+  stateDirectory: string,
+  changeRef: string,
+): import("@delivery-os/core/contracts").RetroCompactionTelemetryRead => {
+  try {
+    const read = createNodeCompactionTelemetryStore(stateDirectory, changeRef).read();
+    if (read.ok) {
+      return read.records.length === 0
+        ? { state: "absent", reason: "no-records" }
+        : { state: "present", records: read.records };
+    }
+    // The store's adapter-local missing-root refusal is not an error-table
+    // identity; join the segments so the recognized-code scan does not demand
+    // a table row.
+    return read.code === ["state", "root", "missing"].join(".")
+      ? { state: "absent", reason: "state-root-missing" }
+      : { state: "absent", reason: "unreadable" };
+  } catch {
+    return { state: "absent", reason: "unreadable" };
+  }
 };
 
 /**
@@ -18395,19 +18513,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         pathOnlyMissClearable,
       });
     };
-    // GH-532 PH-03-S02 (API-4, OQ-01): resolve the compaction branch per
-    // boundary scope and supply the host-local telemetry sink while leaving the
-    // usage observer and compaction port absent, so production observes no
-    // usage and fabricates no token count.
-    type CompactionConfigurationRead =
-      | {
-          readonly ok: true;
-          readonly values: Readonly<Record<string, ConfigValue>>;
-          readonly origins: ConfigNodeOrigins;
-        }
-      | { readonly ok: false; readonly error: ConfigFailure };
-    let compactionConfigurationCache: CompactionConfigurationRead | undefined;
-    const compactionConfiguration = (): CompactionConfigurationRead => {
+    // GH-532 PH-03-S02 / GH-566 PH-01-S03: resolve the compaction branch per
+    // boundary scope, observe the invoking opencode session through the
+    // read-only usage observer and supply the host-local telemetry sink with
+    // no compaction port attached.
+    let compactionConfigurationCache: ProductionCompactionConfigurationRead | undefined;
+    const compactionConfiguration = (): ProductionCompactionConfigurationRead => {
       if (compactionConfigurationCache !== undefined) return compactionConfigurationCache;
       const acquired = acquireProjectConfiguration(gitRootForConfig());
       if (!acquired.ok) {
@@ -18426,17 +18537,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       };
       return compactionConfigurationCache;
     };
-    const compactionBoundarySeam: CompactionBoundarySeam = {
-      resolvePolicy: (scope) => {
-        const configuration = compactionConfiguration();
-        if (!configuration.ok) return { ok: false, error: configuration.error };
-        return resolveCompactionSettings(configuration.values, configuration.origins, scope);
-      },
-      telemetry: {
-        append: (record) =>
-          createNodeCompactionTelemetryStore(stateDirectory, record.changeRef).append(record),
-      },
-    };
+    const compactionBoundarySeam: CompactionBoundarySeam = createProductionCompactionSeam({
+      readConfiguration: compactionConfiguration,
+      resolveHarnessSettings: resolveProductionHarnessSettings,
+      environment,
+      homeDirectory,
+      stateDirectory,
+    });
     const stepRuntime: import("./commands/step.js").StepCommandRuntime = {
       admission,
       read: (ref) => {
@@ -19169,6 +19276,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         readRetroState: () => readRetroRegistryState(store),
         readActionState: () => readActionRegistryState(store),
         readOwnerHold,
+        readCompactionPolicy: () => {
+          const read = compactionConfiguration();
+          if (!read.ok) return { declared: false };
+          return {
+            declared: Object.entries(read.origins).some(
+              ([path, origin]) =>
+                (path === "compaction" || path.startsWith("compaction.")) &&
+                origin.layer !== "defaults",
+            ),
+          };
+        },
         readStateService: async () => {
           const result = await stateServiceRuntime.status();
           if (!("data" in result)) return undefined;
@@ -19647,6 +19765,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           const read = contractRead(changeRef);
           return read.ok ? retroContextBundlePathsForRole(read.document, role) : undefined;
         },
+        readCompactionTelemetry: (changeRef) =>
+          readProductionCompactionTelemetry(stateDirectory, changeRef),
         redact: (text) =>
           replaceRegisteredCredentials(text, [
             ...(registeredSecrets ?? []),

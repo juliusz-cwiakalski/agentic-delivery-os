@@ -64,6 +64,7 @@ const REASONS = [
   "park-active",
   "park-credential-cause",
   "owner-hold",
+  "compaction-policy-absent",
   "announcement-recorded",
   "store-torn",
   "store-schema-mismatch",
@@ -111,16 +112,28 @@ describe("TC-DOCTOR-021 / TC-HOLDDOCTOR-006 / TC-HOLDNEG-002 contract vocabulary
     }
   });
 
-  test("the reason set is exactly the twenty-three DM-6 values in declared order", () => {
+  test("the reason set is exactly the twenty-four DM-6 values in declared order", () => {
     expect([...DOCTOR_EVIDENCE_REASONS]).toEqual([...REASONS]);
-    expect(DOCTOR_EVIDENCE_REASONS).toHaveLength(23);
-    expect(new Set(DOCTOR_EVIDENCE_REASONS).size).toBe(23);
-    // The single annotation reason sits immediately after park-credential-cause.
+    expect(DOCTOR_EVIDENCE_REASONS).toHaveLength(24);
+    expect(new Set(DOCTOR_EVIDENCE_REASONS).size).toBe(24);
+    // owner-hold sits immediately after park-credential-cause and
+    // compaction-policy-absent immediately after owner-hold (GH-566).
     const position = DOCTOR_EVIDENCE_REASONS.indexOf("owner-hold");
     expect(DOCTOR_EVIDENCE_REASONS[position - 1]).toBe("park-credential-cause");
+    expect(DOCTOR_EVIDENCE_REASONS[position + 1]).toBe("compaction-policy-absent");
+    expect(DOCTOR_EVIDENCE_REASONS.indexOf("compaction-policy-absent")).toBe(position + 1);
     const text = DOCTOR_EVIDENCE_REASONS.join(",");
     expect(text).not.toContain('"chain-not-declared"');
     expect(text).not.toContain('"chain-unresolved"');
+  });
+
+  test("GH-566 keeps the eleven sources, the bounds and the condition catalog unchanged", () => {
+    expect(DOCTOR_EVIDENCE_SOURCES).toHaveLength(11);
+    expect(DOCTOR_MAX_EVIDENCE_SOURCES).toBe(4);
+    expect(DOCTOR_MAX_EVIDENCE_REASONS).toBe(4);
+    expect(DOCTOR_MAX_DETAIL_CHARS).toBe(200);
+    const conditions = DOCTOR_CONDITION_CATALOG.map((entry) => entry.condition);
+    expect(conditions.some((condition) => condition.includes("compaction"))).toBe(false);
   });
 
   test("the DM-8 bounds and the two declared read limits are exact", () => {

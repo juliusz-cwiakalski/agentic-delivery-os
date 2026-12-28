@@ -19,7 +19,7 @@ import { acquireStateServiceLock } from "../../packages/core/src/state/service/i
 import { productionStateRoot } from "../fixtures/daemon/mount-harness";
 import { runDoctorCli } from "../fixtures/doctor/harness";
 import { snapshotTree } from "../fixtures/install/home";
-import { createRepository } from "../fixtures/projects/temp-repos";
+import { createRepository, git } from "../fixtures/projects/temp-repos";
 
 setDefaultTimeout(30_000);
 
@@ -505,5 +505,119 @@ describe("TC-GH542-DOC-002 production composition mounts doctor with real state 
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
+  }, 30_000);
+});
+
+const providerOf = (report: Record<string, unknown> | undefined): Record<string, unknown> => {
+  const data = report as { readonly checks: readonly Record<string, unknown>[] };
+  const found = data.checks.find((entry) => entry.area === "provider");
+  if (found === undefined) throw new Error("provider check missing");
+  return found;
+};
+
+const HEALTHY_PROVIDER_CONFIG = [
+  "provider:",
+  "  defaultChain: primary",
+  "  entries:",
+  "    primary-provider:",
+  "      class: subscription",
+  "      enabled: true",
+  "  chains:",
+  "    primary:",
+  "      entries: [primary-provider]",
+  "      allowPaidFallback: false",
+  "",
+].join("\n");
+
+const DECLARED_COMPACTION_CONFIG = `${HEALTHY_PROVIDER_CONFIG}compaction:\n  soft-limit-tokens: 200000\n`;
+
+const productionDoctorProvider = async (
+  configText: string,
+  label: string,
+): Promise<Record<string, unknown>> => {
+  const resolved = resolveBrandIdentity({ workingName: "jaiship" });
+  if (!resolved.ok) throw new Error("jaiship brand did not resolve");
+  const brand = resolved.value;
+  const base = mkdtempSync(join(ROOT, "tmp/tmpdir/gh566-doctor-prod-"));
+  try {
+    const repo = createRepository(base, "repo");
+    mkdirSync(join(repo, ".jaiship"), { recursive: true });
+    writeFileSync(join(repo, ".jaiship", "config.yaml"), configText, "utf8");
+    git(repo, ["add", "-A"]);
+    git(repo, ["commit", "-m", "chore: seed the fixture configuration"]);
+    const home = join(base, "home");
+    mkdirSync(home, { recursive: true, mode: 0o700 });
+    chmodSync(home, 0o700);
+    const environment = { HOME: home, PATH: "/usr/bin:/bin", ZAI_API_KEY: "fixture-token" };
+    const stateRoot = productionStateRoot({
+      environment,
+      cwd: repo,
+      homeDirectory: home,
+      brand,
+    });
+    mkdirSync(stateRoot, { recursive: true, mode: 0o700 });
+    chmodSync(stateRoot, 0o700);
+    writeFileSync(
+      join(stateRoot, "header.default.json"),
+      `${JSON.stringify({ schemaVersion: STATE_SCHEMA_VERSION })}\n`,
+      { mode: 0o600 },
+    );
+    writeFileSync(
+      join(stateRoot, "ledger.default.jsonl"),
+      `${JSON.stringify(buildRecord("park", "key-1", 1, { sequence: 1 }))}\n`,
+      { mode: 0o600 },
+    );
+    const program = createProductionComposer({
+      harnessVersionProbe: async () => ({
+        status: "answered" as const,
+        stdout: "opencode v2.3.2",
+      }),
+      environment,
+      cwd: repo,
+      homeDirectory: home,
+      workingName: brand.productName,
+    })(brand);
+    const definition = program.commands.doctor;
+    expect(definition, label).toBeDefined();
+    if (definition === undefined) throw new Error("doctor is not mounted");
+    const outcome = (await definition.handler({
+      command: "doctor",
+      flags: {},
+      argv: ["doctor"],
+      positionals: [],
+      brand,
+    } as never)) as {
+      readonly data?: Record<string, unknown>;
+      readonly error?: { readonly report?: Record<string, unknown> };
+    };
+    const report = outcome.data ?? outcome.error?.report;
+    if (report === undefined) throw new Error("doctor outcome carried no report");
+    return providerOf(report);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+};
+
+describe("GH-566 TC-05 production doctor composition reports the missing compaction policy", () => {
+  test("a committed config with no compaction branch yields declared false and the annotation", async () => {
+    const baselineRun = await runDoctorCli(["doctor", "--json"]);
+    const baselineProvider = providerOf(baselineRun.report);
+    const check = await productionDoctorProvider(HEALTHY_PROVIDER_CONFIG, "absent");
+    expect(check.verdict).toBe("ok");
+    expect(reasons(check)).toContain("compaction-policy-absent");
+    expect(String(check.detail)).toBe(
+      `${String(baselineProvider.detail)}; compaction policy not declared (compaction)`,
+    );
+    expect(check.fixHint).toBeUndefined();
+  }, 30_000);
+
+  test("a committed config with a compaction branch yields declared true and reads byte-identical to the base check", async () => {
+    const baselineRun = await runDoctorCli(["doctor", "--json"]);
+    const baselineProvider = providerOf(baselineRun.report);
+    const check = await productionDoctorProvider(DECLARED_COMPACTION_CONFIG, "declared");
+    expect(check.verdict).toBe("ok");
+    expect(reasons(check)).not.toContain("compaction-policy-absent");
+    expect(String(check.detail)).not.toContain("compaction policy not declared");
+    expect(JSON.stringify(check)).toBe(JSON.stringify(baselineProvider));
   }, 30_000);
 });

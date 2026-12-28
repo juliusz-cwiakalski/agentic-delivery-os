@@ -3,13 +3,13 @@ ados_distribution: internal
 id: SPEC-RETRO-PIPELINE
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-21
+last_updated: 2026-12-26
 owners: ["engineering"]
 service: delivery-os
-summary: "The retro evidence pipeline: the `retro collect` and `retro report` command family over an independent append-only evidence sidecar outside the delivery state store, a distinct HMAC-SHA-256 keyed chain with its own store-managed key artifact, collector-assigned trace ids and claimed collector identity, one collector fence, verified reads that flag tamper, the two-level shape-crash guard, five pipeline-truth checks, the explicit no-target collect success, the validated retro registry with three record kinds and levels R1-R6, the periodic memory-audit trigger home, the eight delivered collector sources including the spend-telemetry citation and the additive read-only context-trace source, the bounded library-only export bundle, doctor state-store visibility, deterministic zero-model-call render paths, the read-only closeout coverage consumer, and the four evidence-plane `retro` error identities (the action-registry rows are owned by Retro Action Registry)."
+summary: "The retro evidence pipeline: the `retro collect` and `retro report` command family over an independent append-only evidence sidecar outside the delivery state store, a distinct HMAC-SHA-256 keyed chain with its own store-managed key artifact, collector-assigned trace ids and claimed collector identity, one collector fence, verified reads that flag tamper, the two-level shape-crash guard, five pipeline-truth checks, the explicit no-target collect success, the validated retro registry with three record kinds and levels R1-R6, the periodic memory-audit trigger home, the nine delivered collector sources including the spend-telemetry citation, the additive read-only context-trace source and the ninth compaction-telemetry source, the bounded library-only export bundle, doctor state-store visibility, deterministic zero-model-call render paths, the read-only closeout coverage consumer, and the four evidence-plane `retro` error identities (the action-registry rows are owned by Retro Action Registry)."
 links:
-  related_changes: ["GH-232", "GH-240", "GH-291", "GH-296", "GH-287", "GH-568", "GH-565", "GH-556"]
-  related_decisions: ["TDR-0009", "ADR-0003", "TDR-0004", "TDR-0005"]
+  related_changes: ["GH-232", "GH-240", "GH-291", "GH-296", "GH-287", "GH-568", "GH-565", "GH-556", "GH-566"]
+  related_decisions: ["TDR-0009", "ADR-0003", "TDR-0004", "TDR-0005", "TDR-0101"]
   contracts:
     - "packages/core/src/contracts/retro.ts"
     - "packages/core/src/contracts/state.ts"
@@ -73,7 +73,7 @@ There is no export verb, no `--ref`, and no windowing flag. `--change` is declar
 
 ### Collection
 
-One collection invocation covers one level and one target scope. The collectors are GET-only; collection reads its declared sources without mutating them. The eight delivered sources are:
+One collection invocation covers one level and one target scope. The collectors are GET-only; collection reads its declared sources without mutating them. The nine delivered sources are:
 
 | Source | Collection input | Sidecar evidence |
 |---|---|---|
@@ -85,6 +85,7 @@ One collection invocation covers one level and one target scope. The collectors 
 | `spend-telemetry` | The target change's verified spend read-side fold, injected through the read-only spend seam | One record per present citation carrying the five token classes, one per role row, one per model row, one per phase timing summary, and one carrying the reconciliation verdict, tolerance, and basis; an absent store appends one record carrying the classified `spend.telemetry-absent` state and code |
 | `memory-audit` | Recorded through the separate memory-audit seam, not the default collect fold | One record per recorded outcome reference |
 | `context-trace` | The read-only context-trace seam over held root session trees including harness-spawned delegate child sessions, appended eighth in `RETRO_EVIDENCE_SOURCES` after `spend-telemetry` | One `delivery.retro.context-trace.v1` summary record per discovered root or delegate session and one `delivery.retro.context-trace-absent.v1` record per harness and reason; the source joins the effective default source list only when the context read seam is defined |
+| `compaction-telemetry` | The host-local trigger-only compaction telemetry store read through the production reader `readProductionCompactionTelemetry`, appended ninth in `RETRO_EVIDENCE_SOURCES` after `context-trace` | One `delivery.retro.compaction-telemetry.v1` summary record carrying schema `compaction-telemetry.v1`, record total and per-boundary triggered-evaluated/directive/port-invoked counts in `COMPACTION_BOUNDARY_REASONS` order, or one `delivery.retro.compaction-telemetry-absent.v1` classified absence record; the source joins the effective default source list only when `readCompactionTelemetry` is defined |
 
 For every source, an empty fold appends an explicit `delivery.retro.verified-empty.v1` record naming the check that produced the verdict, so verified-empty is evidence rather than silence. The audit-ledger fold additionally carries skipped-ordinal findings and the chain verdict verbatim; neither is dropped. A consumed audit-read failure classifies through the delivered failure taxonomy: an input failure becomes `input.value.rejected`, a state failure keeps its delivered state code, and a state code outside the delivered state failure vocabulary classifies as `state.store.unknown` with `not_landed` rather than passing through unvalidated.
 
@@ -108,6 +109,12 @@ Summary payload refs carry the encoded `context:` vocabulary: `context:schema:co
 
 When a harness yields no summaries, one absence record per harness and reason is appended in declared priority order: `no-session-identity` (zero held root session ids), `no-readable-store`, `unreadable-store`, and `no-tool-source` (a readable store with no structured tool source, as with usage-only fixtures); `sessions` is the count of discovered sessions considered. A harness that yields summaries emits no absent record for that harness, and absence is never fabricated into zero summaries or guessed calls.
 
+### Compaction-telemetry source
+
+`compaction-telemetry` is the ninth evidence source, appended after `context-trace` (which remains eighth). The payload schemas are `delivery.retro.compaction-telemetry.v1` for present telemetry and `delivery.retro.compaction-telemetry-absent.v1` for classified absence, with summary schema `compaction-telemetry.v1`, absence code `compaction.telemetry-absent` and the closed absence reasons `state-root-missing`, `no-records` and `unreadable`. Optional `RetroCollectorRead.readCompactionTelemetry(changeRef)` accepts a `RetroCompactionTelemetryRead` (present records or absent reason), and the production composition passes `readProductionCompactionTelemetry`, which maps the store read: `ok` with records to present, `ok` empty to absent `no-records`, `state.root.missing` to absent `state-root-missing`, and any other failure or thrown error to absent `unreadable`. The source joins the effective default source list only when `readCompactionTelemetry` is defined; an uncomposed seam appends no compaction record and leaves existing fixtures unchanged.
+
+A present read appends one evidence record whose payload refs carry `compaction:schema:compaction-telemetry.v1`, `compaction:records:<n>`, `compaction:total:evaluated:<n>:directives:<n>:invocations:<n>` and one `compaction:boundary:<reason>:evaluated:<n>:directives:<n>:invocations:<n>` per `COMPACTION_BOUNDARY_REASONS` order (`phase-boundary`, `workflow-boundary`, `review-boundary`). Counts derive only from the trigger-only telemetry records (`directive` and `port-invoked` outcomes) and never infer below-threshold evaluations. An absent read appends one classified absence record with refs `compaction:state:absent`, `compaction:code:compaction.telemetry-absent` and `compaction:reason:<reason>`; absence is never reported as zero counts. The retro report keeps its delivered keys unchanged and cites the record's trace id in `evidenceRefs`. The repository's declared policy and read-only production observer are recorded in [TDR-0101](../../decisions/TDR-0101-lifecycle-compaction-policy-declaration.md).
+
 ### Evidence sidecar
 
 The sidecar is the artifact family `retro-evidence.<workspace>.jsonl` in the state directory. Its record shape is:
@@ -117,7 +124,7 @@ The sidecar is the artifact family `retro-evidence.<workspace>.jsonl` in the sta
 | `schemaId` | string | Constant `delivery.retro.evidence.v1`. |
 | `traceId` | string | Collector-assigned, `ev-` prefixed, unique per sidecar. |
 | `level` | string | One of the six declared level names. |
-| `source` | string | One of the eight declared evidence sources (the seven delivered sources plus `context-trace` appended eighth). |
+| `source` | string | One of the nine declared evidence sources (`context-trace` appended eighth and `compaction-telemetry` appended ninth after it). |
 | `windowStart`, `windowEnd` | number | Explicit collection-window bounds; `windowStart <= windowEnd`. |
 | `collectedAt` | number | Injected-clock epoch-millisecond collection timestamp. |
 | `collectorIdentity` | object | Optional `{ kind: "claimed", value: string }`. |
@@ -125,7 +132,7 @@ The sidecar is the artifact family `retro-evidence.<workspace>.jsonl` in the sta
 | `payloadSchemaId` | string | A declared evidence payload schema id. |
 | `chainValue` | string | The keyed chain link, exactly 64 lowercase hex characters. |
 
-The declared payload schemas are `delivery.retro.evidence.v1`, `delivery.audit.invocation.v1`, and the retro source schemas `delivery.retro.phase-transition.v1`, `delivery.retro.closeout-outcome.v1`, `delivery.retro.commit-telemetry.v1`, `delivery.retro.retro-note.v1`, `delivery.retro.spend-telemetry.v1`, `delivery.retro.finding.v1`, `delivery.retro.verified-empty.v1`, `delivery.retro.audit-orphan.v1`, `delivery.retro.audit-chain.v1`, `delivery.retro.follow-through.v1`, `delivery.retro.memory-audit.v1`, `delivery.retro.context-trace.v1`, and `delivery.retro.context-trace-absent.v1`.
+The declared payload schemas are `delivery.retro.evidence.v1`, `delivery.audit.invocation.v1`, and the retro source schemas `delivery.retro.phase-transition.v1`, `delivery.retro.closeout-outcome.v1`, `delivery.retro.commit-telemetry.v1`, `delivery.retro.retro-note.v1`, `delivery.retro.spend-telemetry.v1`, `delivery.retro.finding.v1`, `delivery.retro.verified-empty.v1`, `delivery.retro.audit-orphan.v1`, `delivery.retro.audit-chain.v1`, `delivery.retro.follow-through.v1`, `delivery.retro.memory-audit.v1`, `delivery.retro.context-trace.v1`, `delivery.retro.context-trace-absent.v1`, `delivery.retro.compaction-telemetry.v1`, and `delivery.retro.compaction-telemetry-absent.v1`.
 
 Appends are serialized by one collector fence file, `retro-evidence.<workspace>.lock`. A single-record append acquires the fence, performs a verified read of the current sidecar, refuses a malformed entry or a broken chain, refuses a duplicate trace id, ensures the chaining key exists, computes the link, appends one LF-terminated JSON line, applies `0600`, and releases the fence. `appendBatch` applies the same admission once for a run's drafts: one fence acquisition, one verified read, duplicate checks across both stored and batch trace ids, all link computations in memory, and one append that writes every record line. Collection uses the batch path; single-record append remains for other callers. A busy fence is `state.lock.busy`; a write failure is `state.write.failed`; a permission violation is `state.permission.denied`. Retention is forever.
 
@@ -497,7 +504,7 @@ The pipeline adds no network, provider, or telemetry cost. The recurring cost is
 - **Depends on** the result contract and error table ([feature-result-contract.md](feature-result-contract.md)) for the envelope, exit projection, redaction chokepoint, and the four evidence-plane `retro` rows.
 - **Depends on** the state layer ([feature-state-layer.md](feature-state-layer.md)) for the public port, validated boundaries, verified reads, fences, store-managed artifacts, least-privilege permissions, and forever retention.
 - **Depends on** the command audit ledger ([feature-audit-ledger.md](feature-audit-ledger.md)) for the bounded read surface, chain verdict, skipped-ordinal findings, and claimed-identity convention.
-- **Depends on** closeout outcome records and commit telemetry records as collector sources, on pm-notes typed `retro` notes through the existing read surface, and on the read-only harness session stores and context-trace extractors for the optional eighth `context-trace` source.
+- **Depends on** closeout outcome records and commit telemetry records as collector sources, on pm-notes typed `retro` notes through the existing read surface, on the read-only harness session stores and context-trace extractors for the optional eighth `context-trace` source, and on the host-local trigger-only compaction telemetry store for the ninth `compaction-telemetry` source.
 - **Consumed by** closeout's read-only coverage move, the ceremony runner's `retro-evidence-pass` declaration, and the action registry (M2-S10). Coverage is recorded as a capsule fact; the pipeline's own collection and truth rules are unchanged.
 - **Risk — context privacy:** context evidence could leak content or outside paths if paths were stored raw. Mitigation: structural-only extraction, five path classes with outside paths reduced to the class alone, fixed `context:` refs with URI-encoded dynamic segments, and the redaction chokepoint over every context draft payload ref.
 - **Risk — key loss:** losing the key artifact prevents verification and continuation. Mitigation: store-managed `0600` artifact under the state directory; rotation and backup/restore are deferred.
@@ -524,6 +531,7 @@ The pipeline adds no network, provider, or telemetry cost. The recurring cost is
 | Vacuous run | A collection run that executed and produced zero collector records; classifies `retro.truth.vacuous-run` (exit 1). |
 | No-target outcome | The explicit exit-0 collect success when every completed change is already collected at the level; no run executes. |
 | Context trace | The eighth evidence source: read-only structural summaries of held root session trees and harness-spawned delegate child sessions, bounded to paths, counts, line sizes, tool names, and tracker refs. |
+| Compaction telemetry | The ninth evidence source: host-local trigger-only boundary counts (`phase-boundary`, `workflow-boundary`, `review-boundary`) in declared order, with classified absence (`state-root-missing`, `no-records`, `unreadable`) and no inferred below-threshold evaluations. |
 | Context path class | One of five closed classes (`repository-file`, `change-folder`, `documentation`, `configuration`, `outside-declared-directories`); outside paths carry the class alone with the path omitted. |
 | Store-agent-to-role mapping | The closed `RETRO_CONTEXT_ROLE_BY_AGENT` map of the 24 roster agent names to same-named roles, used when no recorded binding seat attributes a session. |
 | Agent-to-bundle-role mapping | The closed `RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT` map of the ten `CONTEXT_BUNDLE_ROLES` names to themselves plus `readiness-reviewer` to `pre-code-reader`, used for mandatory-bundle comparison. |

@@ -916,7 +916,7 @@ describe("GH-567 TC-08 the engineering docs, TDR amendment, index row and change
     }
     const lifecycle = gh567FrontMatter(read("doc/guides/change-lifecycle.md"));
     expect(lifecycle.includes('"GH-567"')).toBe(true);
-    expect(lifecycle.includes("last_updated:")).toBe(false);
+    expect(lifecycle).toContain("last_updated: 2026-12-26");
     expect(read("doc/spec/features/feature-harness-adapters.md")).toContain(
       "last_updated: 2026-12-27",
     );
