@@ -3016,33 +3016,29 @@ if (GH664_OUTCOME === "keep")
       }
     }, 60_000);
 
-    test("TC-03 a host without /proc logs one bounded line stating marker discovery is unavailable and builds directly", () => {
+    test("TC-03 a missing proc root logs one bounded line stating marker discovery is unavailable and builds directly", () => {
       const fixture = createGh664Fixture("noproc");
+      const emptyProcRoot = join(fixture.root, "empty-proc");
+      const emptyPath = join(fixture.root, "empty-path");
       try {
-        writeFileSync(
-          join(fixture.packageDir("core"), "build.js"),
-          'import { mkdirSync, writeFileSync } from "node:fs"; mkdirSync("dist", { recursive: true }); writeFileSync("dist/index.js", "export const value = \\"v1\\";\\n");\n',
-          "utf8",
-        );
+        mkdirSync(emptyProcRoot);
+        mkdirSync(emptyPath);
         const env: NodeJS.ProcessEnv = { ...process.env };
         delete env.JAISHIP_BUILD_INVOCATION_TOKEN;
+        delete env.GH664_COUNTS_DIR;
+        env.JAISHIP_BUILD_ONCE_PROC_ROOT = emptyProcRoot;
+        env.PATH = emptyPath;
         const result = spawnSync(
-          "bwrap",
+          process.execPath,
           [
-            "--bind",
-            "/",
-            "/",
-            "--tmpfs",
-            "/proc",
-            "node",
-            "--experimental-strip-types",
             GH664_BUILD_ONCE,
             "run",
             "--package",
             ".",
             "--",
-            "node",
-            "build.js",
+            process.execPath,
+            "run",
+            "build.ts",
           ],
           {
             cwd: fixture.packageDir("core"),
@@ -3052,13 +3048,16 @@ if (GH664_OUTCOME === "keep")
           },
         );
         expect(result.status, `${result.stderr}\n${result.stdout}`).toBe(0);
+        expect(readdirSync(emptyProcRoot)).toEqual([]);
         expect(existsSync(join(fixture.packageDir("core"), "dist/index.js"))).toBe(true);
+        expect(gh664Counts(fixture, "core")).toBe(1);
         const fallbackLines = gh664LogLines(result.stdout).filter((line) =>
           line.includes("marker discovery unavailable (/proc); building directly"),
         );
         expect(fallbackLines.length).toBe(1);
         expect(fallbackLines[0]?.length ?? 241).toBeLessThanOrEqual(240);
         expect(fallbackLines[0]).not.toContain(ROOT);
+        expect(fallbackLines[0]).not.toContain(emptyProcRoot);
         expect(fallbackLines[0]?.startsWith("/")).toBe(false);
         expect(result.stdout).toContain("build packages/core (no validated invocation)");
         expect(existsSync(join(fixture.scratchBase, "invocations"))).toBe(false);

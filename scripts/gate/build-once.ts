@@ -36,8 +36,15 @@ import { basename, dirname, join, relative as relativePath, resolve, sep } from 
 const MARKER_VERSION = 1;
 const STATE_VERSION = 1;
 const TOKEN_ENV = "JAISHIP_BUILD_INVOCATION_TOKEN";
+const PROC_ROOT_ENV = "JAISHIP_BUILD_ONCE_PROC_ROOT";
+const DEFAULT_PROC_ROOT = "/proc";
 const MAX_LOG_CHARS = 240;
 const SCRATCH_MARKER = "tmp/tmpdir/build-once-invocations";
+
+const procRoot = (): string => {
+  const configured = process.env[PROC_ROOT_ENV];
+  return configured !== undefined && configured.length > 0 ? configured : DEFAULT_PROC_ROOT;
+};
 
 type ProcessStat = {
   readonly ppid: number;
@@ -78,7 +85,7 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 
 const readBootSeconds = (): number | undefined => {
   try {
-    const text = readFileSync("/proc/stat", "utf8");
+    const text = readFileSync(join(procRoot(), "stat"), "utf8");
     const line = text.split("\n").find((entry) => entry.startsWith("btime "));
     const seconds = Number(line?.slice("btime ".length));
     return Number.isFinite(seconds) ? seconds : undefined;
@@ -91,7 +98,7 @@ const readProcStat = (processId: number): ProcessStat | "missing" | "unreadable"
   if (!Number.isFinite(processId) || processId <= 0) return "missing";
   let text: string;
   try {
-    text = readFileSync(`/proc/${processId}/stat`, "utf8");
+    text = readFileSync(join(procRoot(), String(processId), "stat"), "utf8");
   } catch (error) {
     const code = (error as { readonly code?: unknown }).code;
     return code === "ENOENT" ? "missing" : "unreadable";
@@ -120,7 +127,7 @@ const readProcStat = (processId: number): ProcessStat | "missing" | "unreadable"
 
 const readCmdline = (processId: number): readonly string[] | undefined => {
   try {
-    const raw = readFileSync(`/proc/${processId}/cmdline`, "utf8");
+    const raw = readFileSync(join(procRoot(), String(processId), "cmdline"), "utf8");
     const parts = raw.split("\u0000").filter((value) => value.length > 0);
     return parts.length > 0 ? parts : undefined;
   } catch {
@@ -169,7 +176,7 @@ const isPnpmCheckProcess = (processId: number): boolean => {
 
 const pidWorkingDirectory = (processId: number): string | undefined => {
   try {
-    return resolve(readlinkSync(`/proc/${processId}/cwd`));
+    return resolve(readlinkSync(join(procRoot(), String(processId), "cwd")));
   } catch {
     return undefined;
   }
