@@ -1,0 +1,28 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-566"
+revision: 7
+generatedBy: "blockers sync@0.1.0"
+receipt:
+  key: "idem-ffe074c43e6d4c336e414aab99c7738b"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "Scope question: the delivered compaction seam's production composition attaches no live usage observer and no compaction port (feature-harness-adapters.md; feature-workflow-family.md 3.11), so declaring policy in .jaiship/config.yaml alone can never make a boundary write return a data.compaction directive or write a telemetry record. Should GH-566 include wiring a live read-only production usage observer (observing the invoking session's current context usage from the harness session store, unobserved when unavailable, never fabricating a count; no compaction port) so final-step step done, workflow next and review verdict return directives above the soft limit?"
+    owner: "owner"
+    askedAt: "2026-12-26T21:56:46.603Z"
+    expires: "2026-12-29T00:00:00Z"
+    default: "Include a read-only production usage observer through the delivered compaction seam (no compaction port; harness compaction remains out of scope); boundary writes return data.compaction directives above the soft limit and emit host-local telemetry."
+  - ref: 2
+    text: "Done-when question: GH-566's five-lane trend metrics (share of coder turns above 250k below 10%, no delivery-seat session reaching 300k more than once, edit misses/re-reads/review rounds not rising) can only be observed on lanes after the change merges, not verified inside this change. Should the change's acceptance criteria prove the deterministic deliverables (declared per-role policy, boundary directive and telemetry emission, doctor missing-policy report, retro compaction-telemetry evidence source, decision record recording the numbers) and treat the five-lane trend as a post-merge observation recorded on the ticket?"
+    owner: "owner"
+    askedAt: "2026-12-26T21:57:21.862Z"
+    expires: "2026-12-29T00:00:00Z"
+    default: "Yes - in-change criteria prove the deterministic deliverables; the five-lane trend is a post-merge observation on the ticket, not an in-change proof."
+  - ref: 3
+    text: "Configuration-scope question: should the soft-limit policy (220k coder/contract-author/doc-syncer/acceptance-author at phase completion, 200k pm at workflow transitions, 220k reviewer/readiness-reviewer at review boundaries) be declared in this repository's committed .jaiship/config.yaml (the project configuration the seam reads) or change the shipped product defaults in packages/core/src/config/defaults.ts for every adopter?"
+    owner: "owner"
+    askedAt: "2026-12-26T21:57:45.253Z"
+    expires: "2026-12-29T00:00:00Z"
+    default: "Declare the policy in this repository's committed .jaiship/config.yaml (enabled true, per-role soft limits, all three boundaries on); keep shipped product defaults unchanged."
+decisions: []

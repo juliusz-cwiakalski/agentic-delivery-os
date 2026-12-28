@@ -16,6 +16,9 @@ import {
   RETRO_CHAIN_KEY_BYTES,
   RETRO_CHAIN_KEY_PAYLOAD_SCHEMA,
   RETRO_CHAIN_VALUE_HEX_LENGTH,
+  RETRO_COMPACTION_ABSENT_CODE,
+  RETRO_COMPACTION_ABSENT_REASONS,
+  RETRO_COMPACTION_TELEMETRY_SUMMARY_SCHEMA,
   RETRO_CONTEXT_ABSENT_CODE,
   RETRO_CONTEXT_ABSENT_REASONS,
   RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT,
@@ -298,7 +301,7 @@ describe("TC-ACTION-034 the action boundary is an additive sibling", () => {
 });
 
 describe("TC-RETRO-001 GH-556 context trace contract vocabulary", () => {
-  test("RETRO_EVIDENCE_SOURCES keeps the seven delivered sources and appends context-trace eighth", () => {
+  test("RETRO_EVIDENCE_SOURCES keeps the seven delivered sources and appends context-trace eighth and compaction-telemetry ninth", () => {
     expect([...RETRO_EVIDENCE_SOURCES]).toEqual([
       "audit-ledger",
       "phase-transitions",
@@ -308,6 +311,7 @@ describe("TC-RETRO-001 GH-556 context trace contract vocabulary", () => {
       "memory-audit",
       "spend-telemetry",
       "context-trace",
+      "compaction-telemetry",
     ]);
     expect(distinct(RETRO_EVIDENCE_SOURCES)).toBe(true);
   });
@@ -472,6 +476,55 @@ describe("TC-RETRO-001 GH-556 context trace contract vocabulary", () => {
       "type RetroContextTraceAbsent",
       "type RetroContextRoleReport",
       "type RetroContextReport",
+    ]) {
+      expect(index).toContain(name);
+    }
+  });
+});
+
+describe("GH-566 TC-11 compaction telemetry contract vocabulary", () => {
+  test("RETRO_EVIDENCE_SOURCES appends compaction-telemetry ninth after context-trace", () => {
+    expect(RETRO_EVIDENCE_SOURCES).toHaveLength(9);
+    expect([...RETRO_EVIDENCE_SOURCES].slice(-2)).toEqual([
+      "context-trace",
+      "compaction-telemetry",
+    ]);
+    expect(RETRO_EVIDENCE_SOURCES[7]).toBe("context-trace");
+    expect(RETRO_EVIDENCE_SOURCES[8]).toBe("compaction-telemetry");
+    expect(distinct(RETRO_EVIDENCE_SOURCES)).toBe(true);
+  });
+
+  test("compaction schemas, summary schema, absence code and reasons are exact", () => {
+    expect(RETRO_PAYLOAD_SCHEMAS.phaseTransition).toBe("delivery.retro.phase-transition.v1");
+    expect(RETRO_PAYLOAD_SCHEMAS.closeoutOutcome).toBe("delivery.retro.closeout-outcome.v1");
+    expect(RETRO_PAYLOAD_SCHEMAS.commitTelemetry).toBe("delivery.retro.commit-telemetry.v1");
+    expect(RETRO_PAYLOAD_SCHEMAS.retroNote).toBe("delivery.retro.retro-note.v1");
+    expect(RETRO_PAYLOAD_SCHEMAS.contextTrace).toBe("delivery.retro.context-trace.v1");
+    expect(RETRO_PAYLOAD_SCHEMAS.contextTraceAbsent).toBe("delivery.retro.context-trace-absent.v1");
+    expect(RETRO_PAYLOAD_SCHEMAS.compactionTelemetry).toBe(
+      "delivery.retro.compaction-telemetry.v1",
+    );
+    expect(RETRO_PAYLOAD_SCHEMAS.compactionTelemetryAbsent).toBe(
+      "delivery.retro.compaction-telemetry-absent.v1",
+    );
+    expect(RETRO_COMPACTION_TELEMETRY_SUMMARY_SCHEMA).toBe("compaction-telemetry.v1");
+    expect(RETRO_COMPACTION_ABSENT_CODE).toBe("compaction.telemetry-absent");
+    expect([...RETRO_COMPACTION_ABSENT_REASONS]).toEqual([
+      "state-root-missing",
+      "no-records",
+      "unreadable",
+    ]);
+    expect(distinct(RETRO_COMPACTION_ABSENT_REASONS)).toBe(true);
+  });
+
+  test("compaction contract exports are re-exported from the contracts index", () => {
+    const index = readFileSync(join(ROOT, "packages/core/src/contracts/index.ts"), "utf8");
+    for (const name of [
+      "RETRO_COMPACTION_TELEMETRY_SUMMARY_SCHEMA",
+      "RETRO_COMPACTION_ABSENT_CODE",
+      "RETRO_COMPACTION_ABSENT_REASONS",
+      "type RetroCompactionAbsentReason",
+      "type RetroCompactionTelemetryRead",
     ]) {
       expect(index).toContain(name);
     }

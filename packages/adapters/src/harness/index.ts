@@ -14,6 +14,10 @@ export {
   createClaudeSession,
 } from "./claude.js";
 export {
+  type CompactionUsageObserverOptions,
+  createCompactionUsageObserver,
+} from "./compaction-usage-observer.js";
+export {
   type CoordinatorTurnFacts,
   mapCoordinatorNewTurn,
 } from "./liveness.js";

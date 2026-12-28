@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseConfigYaml } from "../../packages/adapters/src/file/index";
 import { resolveHostStateRoot } from "../../packages/core/src/app/state-scope";
 import {
   resolveCompactionSettings,
@@ -469,6 +472,92 @@ describe("GH-532 compaction scope resolver", () => {
       expect(unknown.error.code).toBe("config.key.unknown");
       expect(unknown.error.key).toBe("compaction.models.deepseek/deepseek-flash.bogus");
     }
+  });
+});
+
+describe("GH-566 TC-01 committed repository compaction policy", () => {
+  test("committed .jaiship/config.yaml resolves the declared delivery policy while shipped defaults stay 120000", () => {
+    const parsed = parseConfigYaml(
+      readFileSync(join(process.cwd(), ".jaiship/config.yaml"), "utf8"),
+      "repository-committed",
+      ".jaiship/config.yaml",
+    );
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const resolved = resolveConfig({ sources: [parsed.facts] });
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    const compaction = resolved.value.values.compaction;
+    expect(compaction).toEqual({
+      enabled: true,
+      "soft-limit-tokens": 200000,
+      boundaries: { phase: true, workflow: true, review: true },
+      roles: {
+        coder: { "soft-limit-tokens": 220000 },
+        "contract-author": { "soft-limit-tokens": 220000 },
+        "doc-syncer": { "soft-limit-tokens": 220000 },
+        "acceptance-author": { "soft-limit-tokens": 220000 },
+        "pre-code-reader": { "soft-limit-tokens": 220000 },
+        reviewer: { "soft-limit-tokens": 220000 },
+        pm: { "soft-limit-tokens": 200000 },
+      },
+      profiles: {},
+      models: {},
+    });
+    if (typeof compaction === "object" && compaction !== null && !Array.isArray(compaction)) {
+      const roles = compaction.roles;
+      if (typeof roles === "object" && roles !== null && !Array.isArray(roles)) {
+        expect(roles).not.toHaveProperty("readiness-reviewer");
+      }
+    }
+    expect(resolved.value.origins["compaction.soft-limit-tokens"]).toMatchObject({
+      layer: "repository-committed",
+      file: ".jaiship/config.yaml",
+    });
+
+    const scopes: readonly [Readonly<Record<string, string>> | undefined, number][] = [
+      [undefined, 200000],
+      [{}, 200000],
+      [{ role: "coder" }, 220000],
+      [{ role: "contract-author" }, 220000],
+      [{ role: "doc-syncer" }, 220000],
+      [{ role: "acceptance-author" }, 220000],
+      [{ role: "pre-code-reader" }, 220000],
+      [{ role: "reviewer" }, 220000],
+      [{ role: "pm" }, 200000],
+    ];
+    for (const [scope, expected] of scopes) {
+      const settings = resolveCompactionSettings(
+        resolved.value.values,
+        resolved.value.origins,
+        scope ?? {},
+      );
+      expect(settings.ok).toBe(true);
+      if (settings.ok) {
+        expect(settings.value.enabled).toBe(true);
+        expect(settings.value.boundaries).toEqual({ phase: true, workflow: true, review: true });
+        expect(settings.value.softLimitTokens).toBe(expected);
+      }
+    }
+
+    const defaults = resolveConfig();
+    expect(defaults.ok).toBe(true);
+    if (defaults.ok) {
+      expect(defaults.value.values.compaction).toEqual({
+        enabled: true,
+        "soft-limit-tokens": 120000,
+        boundaries: { phase: true, workflow: true, review: true },
+        roles: {},
+        profiles: {},
+        models: {},
+      });
+      expect(defaults.value.origins["compaction.soft-limit-tokens"]).toMatchObject({
+        layer: "defaults",
+      });
+    }
+    const defaultScoped = resolveCompactionSettings({}, {}, { role: "coder" });
+    expect(defaultScoped.ok).toBe(true);
+    if (defaultScoped.ok) expect(defaultScoped.value.softLimitTokens).toBe(120000);
   });
 });
 

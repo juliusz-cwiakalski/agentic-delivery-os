@@ -8,8 +8,8 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The implemented seven-layer configuration system: ordered defaults, platform and repository sources, environment and CLI facts, a trusted draft-07 partial/final schema, the typed provider catalog branch with dynamic-name record maps (including the central `provider.peakDefaults` catalog and the spend-ceiling budgets branch), profile `peakPolicy` effective resolution and shipped overridable defaults, declarable credential source keys over the closed four-style vocabulary (literal, environment-prefixed, command, harness-store) with load-time slot-grammar validation and the declarable tracker credential reference (github.credential, shipped default literal GITHUB_TOKEN), the 162-key ordinary catalog with the typed jira branch after `github` (`jira.credential.sourceKey` shipped default literal `JIRA_TOKEN` and the startup-validated per-issue-key-prefix `jira.workflows` workflow-mapping record), per-repository provider policy over the five layers that can declare a provider value, the typed commit branch with the phase-commit disable key, the typed merge branch (freshness bound, held-landing budget, declared gate set, deploy expectations), the typed verify branch (the declared suite-to-job map, the two declared gate tiers, the evidence-path list, the preflight concurrency cap and the quality-gates millisecond bound), the typed metrics branch (the burn-rate threshold declaration), the typed surface-map branch (the per-flag pattern lists, the protected list, and the coverage threshold), the typed message branch (the message-template override document and the tracker prefix set the single-change-ref rule reads), the typed harness branch (selected kind, declared integration mode with its origin, the optional declared supported-version window with its shipped default and origin, execution kind, store locations reconciled with the harness data directory and its store override, deny-by-default environment allowlist with the variable-only optional and record-only markers and their mutual-exclusion refusal), the typed lane branch (liveness interval, restart budget, the lane worktree root, the disable-worktrees and disable-peak-pausing exceptions, the per-repository lane cap that decides admission only for a claim composed without a live-scope reader, the declared budget floor and paid balance, the sync CI bound, the resume-start bound, and the fresh-lane provisioning bound), the typed queue branch (lease TTL and per-condition-type park recheck), the typed daemon branch (eleven cadence, transport, and socket keys), the typed coordinator branch (six supervision policy keys), and the typed poll branch (per-platform base, maximum, and minimum spacing), the typed archive branch (archive.enabled and archive.sign booleans with defaults true and false), the typed compaction branch (enabled, number soft-limit-tokens, boundary flags, and role/profile/model override maps with a scope-selecting fail-closed resolver), the typed resources branch (opt-in resource accounting `enabled`, `sampleIntervalMs`, `retentionDays`, `maxBytes`), source restrictions, reset and warning semantics, real origin evidence, the config inspection command in human and machine modes, the per-layer prior-identity read fallback for the two repository-owned layers, and nine classified config errors."
 links:
-  related_changes: ["GH-173", "GH-181", "GH-182", "GH-175", "GH-176", "GH-227", "GH-224", "GH-225", "GH-251", "GH-233", "GH-234", "GH-235", "GH-237", "GH-238", "GH-241", "GH-277", "GH-280", "GH-286", "GH-288", "GH-300", "GH-320", "GH-299", "GH-335", "GH-347", "GH-348", "GH-350", "GH-365", "GH-394", "GH-404", "GH-412", "GH-413", "GH-419", "GH-422", "GH-426", "GH-464", "GH-436", "GH-427", "GH-437", "GH-472", "GH-480", "GH-482", "GH-520", "GH-521", "GH-528", "GH-529", "GH-532", "GH-541", "GH-568", "GH-571", "GH-614", "GH-582", "GH-596", "GH-565", "GH-336", "GH-593", "GH-669", "GH-660", "GH-555"]
-  related_decisions: ["ADR-0003", "ADR-0008", "TDR-0003", "TDR-0021", "TDR-0042", "TDR-0050", "TDR-0051", "PDR-0006", "TDR-0056", "TDR-0057", "TDR-0059", "TDR-0082", "TDR-0089", "TDR-0091", "TDR-0094", "TDR-0097", "TDR-0099", "TDR-0098", "TDR-0100"]
+  related_changes: ["GH-173", "GH-181", "GH-182", "GH-175", "GH-176", "GH-227", "GH-224", "GH-225", "GH-251", "GH-233", "GH-234", "GH-235", "GH-237", "GH-238", "GH-241", "GH-277", "GH-280", "GH-286", "GH-288", "GH-300", "GH-320", "GH-299", "GH-335", "GH-347", "GH-348", "GH-350", "GH-365", "GH-394", "GH-404", "GH-412", "GH-413", "GH-419", "GH-422", "GH-426", "GH-464", "GH-436", "GH-427", "GH-437", "GH-472", "GH-480", "GH-482", "GH-520", "GH-521", "GH-528", "GH-529", "GH-532", "GH-541", "GH-568", "GH-571", "GH-614", "GH-582", "GH-596", "GH-565", "GH-336", "GH-593", "GH-669", "GH-660", "GH-555", "GH-566"]
+  related_decisions: ["ADR-0003", "ADR-0008", "TDR-0003", "TDR-0021", "TDR-0042", "TDR-0050", "TDR-0051", "PDR-0006", "TDR-0056", "TDR-0057", "TDR-0059", "TDR-0082", "TDR-0089", "TDR-0091", "TDR-0094", "TDR-0097", "TDR-0099", "TDR-0098", "TDR-0100", "TDR-0101"]
 ---
 
 # Feature: Configuration Layer and Inspection
@@ -776,6 +776,23 @@ each matching entry overrides only the fields it declares (`enabled` and/or
 skipped, and a resolved `enabled: false` opts that scope out. The resolver
 returns the resolved `{ enabled, softLimitTokens, boundaries, roles, profiles,
 models }` shape; it performs no I/O and reads no ambient state.
+
+**Declared repository policy (GH-566, TDR-0101).** This repository's committed
+`.jaiship/config.yaml` declares the delivery seats' lifecycle compaction policy:
+`enabled: true`, all three boundaries `true`, base
+`compaction.soft-limit-tokens: 200000`, roles `coder`, `contract-author`,
+`doc-syncer`, `acceptance-author`, `pre-code-reader` and `reviewer` at
+`220000`, and `roles.pm` at `200000` as explicit parity. The shipped defaults
+in `packages/core/src/config/defaults.ts` stay unchanged at `120000` with
+empty override maps. `resolveCompactionSettings` applies base then
+role/profile/model: the role-less workflow boundary resolves the base `200000`
+(`compaction.roles.pm` can never match a workflow boundary), the review
+boundary passes the reader role `pre-code-reader` or `reviewer` so
+`readiness-reviewer` maps to `pre-code-reader` and resolves `220000` with no
+`readiness-reviewer` key declared, and `step done` reaches `coder`,
+`doc-syncer` and `acceptance-author` at `220000` while `roles.contract-author`
+is declared config parity only (`step done --role contract-author` is refused
+and no phase executor can be `contract-author`).
 
 **Artifacts and regeneration.** The `compaction` branch joins the catalog's
 generated artifacts: a source change requires regenerating

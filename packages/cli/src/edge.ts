@@ -392,6 +392,7 @@ import {
   type DispatchResumeMode,
   type DoctorCheckoutFacts,
   type DoctorCommitResolution,
+  type DoctorCompactionPolicyFact,
   type DoctorCredentialPresence,
   type DoctorParkFoldRead,
   type DoctorProviderCredentialPresence,
@@ -4513,6 +4514,8 @@ export type DoctorComposition = {
   readonly readActionState?: () => DoctorStateStoresRead;
   /** The per-run owner-hold reader supplied by the production composition. */
   readonly readOwnerHold?: () => OwnerHoldFact;
+  /** The compaction-policy fact reader supplied by the production composition (GH-566 API-4). */
+  readonly readCompactionPolicy?: () => DoctorCompactionPolicyFact;
   /** The shared read-only state-service verdict reader (GH-542 API-4). */
   readonly readStateService?: () =>
     | Promise<
@@ -4820,6 +4823,9 @@ export const createDoctorCommandRuntime = (
       };
     },
     ...(options.readOwnerHold === undefined ? {} : { readOwnerHold: options.readOwnerHold }),
+    ...(options.readCompactionPolicy === undefined
+      ? {}
+      : { readCompactionPolicy: options.readCompactionPolicy }),
     nowIso: options.clock.nowIso,
     nowMs: options.clock.nowMs,
   };
@@ -7473,6 +7479,10 @@ export type RetroCompositionOptions = {
   readonly readContext?: (
     changeRef: string,
   ) => import("@delivery-os/core/contracts").RetroContextReadResult;
+  /** The additive compaction-telemetry read seam (GH-566). */
+  readonly readCompactionTelemetry?: (
+    changeRef: string,
+  ) => import("@delivery-os/core/contracts").RetroCompactionTelemetryRead;
   /** The additive served-path seam for context bundle comparison (GH-556). */
   readonly readContextBundlePaths?: import("@delivery-os/core/contracts").RetroContextBundlePathsRead;
   readonly readChanges?: () => readonly import("@delivery-os/core/contracts").RetroChangeFacts[];
@@ -7642,10 +7652,14 @@ export const createRetroCommandRuntime = (
       readNotes: (changeRef) => retroNotesFrom(options, changeRef),
       readSpend: (changeRef) => retroSpendFrom(options.store, changeRef),
     };
-  const collectors: import("@delivery-os/core/contracts").RetroCollectorRead =
+  const withContext: import("@delivery-os/core/contracts").RetroCollectorRead =
     options.readContext === undefined
       ? baseCollectors
       : { ...baseCollectors, readContext: options.readContext };
+  const collectors: import("@delivery-os/core/contracts").RetroCollectorRead =
+    options.readCompactionTelemetry === undefined
+      ? withContext
+      : { ...withContext, readCompactionTelemetry: options.readCompactionTelemetry };
   let actionSeq = 0;
   let closureSeq = 0;
   const actionPort = createRetroActionRegistryPort(options.store);

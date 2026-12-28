@@ -1,0 +1,25 @@
+=== withdraw RFIND-01 ===
+review finding withdraw GH-566
+  RFIND-01  withdrawn  fact  material  route=contract-author  settled
+next review finding list GH-566no resident state service is live: using the offline O(1) file path
+=== withdraw RFIND-02 ===
+review finding withdraw GH-566
+  RFIND-02  withdrawn  contract  material  route=contract-author  settled
+next review finding list GH-566no resident state service is live: using the offline O(1) file path
+=== withdraw RFIND-03 ===
+review finding withdraw GH-566
+  RFIND-03  withdrawn  contract  useful  route=contract-author  settled
+next review finding list GH-566no resident state service is live: using the offline O(1) file path
+=== withdraw RFIND-04 ===
+review finding withdraw GH-566
+  RFIND-04  withdrawn  process  useful  route=pm  settled
+next review finding list GH-566no resident state service is live: using the offline O(1) file path
+=== withdraw RFIND-05 ===
+review finding withdraw GH-566
+  RFIND-05  withdrawn  contract  useful  route=contract-author  settled
+next review finding list GH-566no resident state service is live: using the offline O(1) file path
+=== verdict pass round 2 ===
+jaiship review verdict GH-566 round=2
+verdict pass  round_earned=yes
+closed 
+next review finding list GH-566no resident state service is live: using the offline O(1) file path
