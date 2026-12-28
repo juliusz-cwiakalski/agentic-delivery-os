@@ -1,10 +1,15 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-664"
-revision: 18
+revision: 19
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-579cf6bfc3b85bf74a1a342af733e411"
+  key: "idem-9c1896a42bfc587cbe98a7249e48617a"
   outcome: "applied"
-blockers: []
+blockers:
+  - ref: 1
+    text: "PH-05-S03 cannot land: contract rev21 step action contains the foreign tracker reference GH-615 ('at or above the GH-615 floor'), so step.done's derived commit message is refused by message.refs.foreign (exit 2, fallback.internal, nothing appended). Revise PH-05-S03 action wording via contract-author to remove the tracker-shaped token (e.g., 'process timeout floor') without changing the step id, verify list or semantics; then rerun step done PH-05-S03..S06. PH-05-S01/S02 landed and RFIND-13/15/17/18/19/20 resolved."
+    owner: "pm"
+    due: "PH-05"
+    raisedAt: "2026-12-28T19:05:56.925Z"
 questions: []
 decisions: []
