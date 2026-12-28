@@ -19625,8 +19625,11 @@ describe("GH-659 TC-15 the ten reconciled pages and guide state the bounded PR-t
 
 /**
  * GH-664 TC-08 — the four reconciled specs state the delivered outcome from the
- * committed measurement record, carry GH-664 in related_changes and 2026-12-26
- * last_updated, while preserving the prior date pins and phrases.
+ * frozen GH664_RECORDED_OUTCOME constant, carry GH-664 in related_changes and
+ * 2026-12-26 last_updated, name the lazy root marker open under the nearest
+ * ancestor pnpm check, postcheck close, absent precheck, Linux /proc
+ * precondition and bounded fallback log line, and preserve the prior date pins
+ * and phrases without reading measurement.md or doc/changes at run time.
  */
 const GH664_SPEC_PAGES = [
   "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
@@ -19637,6 +19640,19 @@ const GH664_SPEC_PAGES = [
 
 type Gh664Outcome = "keep" | "revert";
 
+const GH664_COMMON_KEEP_PHRASES: readonly string[] = [
+  "lazy root marker open",
+  "first package build hook",
+  "helper's open-root logic",
+  "nearest ancestor pnpm",
+  "postcheck close",
+  "reads Linux `/proc`",
+  "where `/proc` is unavailable no marker opens",
+  "one bounded fallback log line",
+  "marker discovery is unavailable",
+  "outcome `keep`",
+];
+
 const GH664_KEEP_PHRASES: Readonly<Record<string, readonly string[]>> = {
   "doc/spec/features/feature-monorepo-scaffold-toolchain.md": [
     "invocation-scoped validated build helper",
@@ -19644,9 +19660,12 @@ const GH664_KEEP_PHRASES: Readonly<Record<string, readonly string[]>> = {
     "open-root",
     "close",
     "twenty-one-step",
+    "precheck",
     "pretypecheck",
     "pretest",
     "pnpm build",
+    "nearest ancestor pnpm process running `check`",
+    "root `precheck` is absent",
     "<targetRepoRoot>/tmp/tmpdir/build-once-invocations/",
     "<resolved git-dir>/jaiship-build-once-invocations/",
     "missing or corrupt",
@@ -19658,6 +19677,8 @@ const GH664_KEEP_PHRASES: Readonly<Record<string, readonly string[]>> = {
     "config.schema.json",
     "defaults-positions.json",
     "schema-sources.json",
+    "nearest ancestor pnpm `check` process",
+    "no root `precheck`",
     "<targetRepoRoot>/tmp/tmpdir/build-once-invocations/",
     "<resolved git-dir>/jaiship-build-once-invocations/",
     "missing or corrupt",
@@ -19668,6 +19689,8 @@ const GH664_KEEP_PHRASES: Readonly<Record<string, readonly string[]>> = {
     "JAISHIP_BUILD_INVOCATION_TOKEN",
     "recorder-owned invocation marker",
     "pnpm build",
+    "nearest ancestor pnpm `check` process",
+    "root `precheck` is absent",
     "<targetRepoRoot>/tmp/tmpdir/build-once-invocations/",
     "missing or corrupt",
   ],
@@ -19677,6 +19700,8 @@ const GH664_KEEP_PHRASES: Readonly<Record<string, readonly string[]>> = {
     "recorder process",
     "in a `finally`",
     "single-spawn fallback",
+    "nearest ancestor pnpm `check` process",
+    "root `precheck` is absent",
     "<targetRepoRoot>/tmp/tmpdir/build-once-invocations/",
     "<resolved git-dir>/jaiship-build-once-invocations/",
     "missing or corrupt",
@@ -19686,7 +19711,17 @@ const GH664_KEEP_PHRASES: Readonly<Record<string, readonly string[]>> = {
 const GH664_REVERT_PHRASES: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
   GH664_SPEC_PAGES.map((page) => [
     page,
-    ["direct package builds", "twenty-one", "pnpm build", "no helper", "no recorder token"],
+    [
+      "direct package builds",
+      "twenty-one",
+      "pnpm build",
+      "no helper",
+      "no postcheck",
+      "no recorder token",
+      "reads Linux `/proc`",
+      "where `/proc` is unavailable no marker opens",
+      "outcome `revert`",
+    ],
   ]),
 );
 
@@ -19719,7 +19754,10 @@ export const gh664DocViolations = (
       failures.push(`${page}: related_changes does not include GH-664`);
     }
     const normalized = gh664DocText(text);
-    const required = outcome === "keep" ? GH664_KEEP_PHRASES[page] : GH664_REVERT_PHRASES[page];
+    const required =
+      outcome === "keep"
+        ? [...(GH664_KEEP_PHRASES[page] ?? []), ...GH664_COMMON_KEEP_PHRASES]
+        : GH664_REVERT_PHRASES[page];
     for (const phrase of required ?? []) {
       if (!normalized.includes(gh664DocText(phrase))) {
         failures.push(`${page}: missing required ${outcome} phrase: ${phrase}`);
@@ -19780,6 +19818,28 @@ describe("GH-664 TC-08 the four specs carry the delivered outcome, related_chang
       `doc/spec/features/feature-verify-gates.md: missing required ${outcome} phrase: ${removedPhrase}`,
     );
     if (outcome === "keep") {
+      const removedLazyOpen = "lazy root marker open";
+      expect(
+        gh664DocViolations(
+          injected("doc/spec/features/feature-quality-gates-and-pr.md", (text) =>
+            text.split(removedLazyOpen).join("REMOVED"),
+          ),
+          outcome,
+        ).join("\n"),
+      ).toContain(
+        `doc/spec/features/feature-quality-gates-and-pr.md: missing required keep phrase: ${removedLazyOpen}`,
+      );
+      const removedFallbackLog = "one bounded fallback log line";
+      expect(
+        gh664DocViolations(
+          injected("doc/spec/features/feature-config-layer.md", (text) =>
+            text.split(removedFallbackLog).join("REMOVED"),
+          ),
+          outcome,
+        ).join("\n"),
+      ).toContain(
+        `doc/spec/features/feature-config-layer.md: missing required keep phrase: ${removedFallbackLog}`,
+      );
       expect(gh664DocViolations(pageText, "revert").length).toBeGreaterThan(0);
     }
   });
