@@ -153,23 +153,33 @@ builtin first token). The run captures at most `QUALITY_GATES_PAYLOAD_CAP_BYTES`
 `config.value.invalid` with no gate recorded.
 
 When the declared chain is spawned as separate steps, the recorder (`runAggregate`
-in `packages/cli/src/production.ts`) mints one invocation marker owned by the
-recorder process under the target-repo scratch base before the first spawn and
-passes its token in `JAISHIP_BUILD_INVOCATION_TOKEN` in every parsed step child
-environment, releasing the marker in a `finally` on success, failure, timeout
-or thrown error; step order, argv, timeout budget, first-failure stop and the
-single-spawn fallback are unchanged. Under that one validated invocation the
+in `packages/cli/src/production.ts`) mints one recorder-owned invocation marker
+owned by the recorder process under the target-repo scratch base before the
+first spawn and passes its token in `JAISHIP_BUILD_INVOCATION_TOKEN` in every
+parsed step child environment, releasing the marker in a `finally` on success,
+failure, timeout or thrown error; step order, argv, timeout budget,
+first-failure stop and the single-spawn fallback are unchanged. The recorder
+resolves the scratch base without `node:child_process` through the non-spawning
+`@delivery-os/adapters/repo` checkout identity and bounded root `.gitignore`
+evaluation. For the root `pnpm check` path, root `postcheck` calls helper
+`close` and root `precheck` is absent because pnpm suppresses a precheck whose
+name appears in the committed `check` body containing `changeset-precheck.ts`;
+instead the first package build hook under the nearest ancestor pnpm `check`
+process lazily opens one root marker through the helper's open-root logic
+(`bun run scripts/gate/build-once.ts open-root`), owned by that invoking pnpm
+process (pid plus start identity). Under one such validated invocation the
 workspace package build hooks route through `scripts/gate/build-once.ts run`
-and build each package at most once when inputs and outputs validate unchanged,
-while any input change, missing or corrupt output or failed build invalidates
-reuse; the marker scratch base is
+and build each package at most once when inputs and outputs validate unchanged
+(digests are computed only inside a validated invocation), while any input
+change, missing or corrupt output or failed build invalidates reuse; the
+marker scratch base is
 `<targetRepoRoot>/tmp/tmpdir/build-once-invocations/` when git-ignored and
 `<resolved git-dir>/jaiship-build-once-invocations/` in an adopter repository
 whose `tmp/` is not git-ignored, never a subdirectory cwd or the host state
 root. Standalone `pnpm build`, `pnpm typecheck`, `pnpm test` and
 `pnpm test:affected:run` invocations with no validated parent marker always
-build, a stale or foreign marker or token never authorizes reuse, and no
-persistent cross-invocation cache, daemon or network exists.
+build without digest work, a stale or foreign marker or token never authorizes
+reuse, and no persistent cross-invocation cache, daemon or network exists.
 
 The unchanged `scripts.check` chain contains `pnpm test` at its declared
 position, which runs the battery wrapper

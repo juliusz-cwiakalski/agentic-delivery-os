@@ -774,19 +774,25 @@ generated artifacts: a source change requires regenerating
 `packages/core/dist/config/schema-sources.json` through the core build
 (`pnpm build`, also run by `pnpm typecheck`'s `pretypecheck`) before the
 `exports-parity` and `config-default-positions` checks run; no artifact is
-hand-edited. Under a validated invocation — the root `pnpm check` pre-hook
-chain or a recorder split-step run carrying the invocation marker and token —
-the core build runs through the invocation-scoped validated package build
-helper `scripts/gate/build-once.ts`: it skips only when core's recorded input
-digest (core sources, `pnpm-lock.yaml`, manifests, tsconfigs and generated
-config inputs) and `dist/` output digest match exactly with all outputs
-present, and it regenerates `config.schema.json`, `defaults-positions.json` and
-`schema-sources.json` with the same original command whenever any input
-changes, an output is missing or corrupt, or a build fails; fingerprints are
-recorded only after a successful build. Standalone `pnpm build` and
-`pnpm typecheck` invocations with no validated parent marker always run the
-core build, and unrelated, stale or foreign markers never authorize reuse. The
-marker scratch base resolves from the target workspace repository root
+hand-edited. Under a validated invocation — a root `pnpm check` run whose root
+marker is lazily opened by the first package build hook through the helper's
+open-root logic under the nearest ancestor pnpm `check` process (there is no
+root `precheck`, because pnpm suppresses it under the committed `check` body
+containing `changeset-precheck.ts`, and `postcheck` closes the marker), or a
+recorder split-step run carrying its recorder-owned invocation marker and
+`JAISHIP_BUILD_INVOCATION_TOKEN` — the core build runs through the
+invocation-scoped validated package build helper `scripts/gate/build-once.ts`:
+digests are computed only inside a validated invocation; it skips only when
+core's recorded input digest (core sources, `pnpm-lock.yaml`, manifests,
+tsconfigs and generated config inputs) and `dist/` output digest match exactly
+with all outputs present, and it regenerates `config.schema.json`,
+`defaults-positions.json` and `schema-sources.json` with the same original
+command whenever any input changes, an output is missing or corrupt, or a
+build fails; fingerprints are recorded only after a successful build.
+Standalone `pnpm build` and `pnpm typecheck` invocations with no validated
+parent marker always run the core build without digest work, and unrelated,
+stale or foreign markers never authorize reuse. The marker scratch base
+resolves from the target workspace repository root
 (`<targetRepoRoot>/tmp/tmpdir/build-once-invocations/` when git-ignored and
 `<resolved git-dir>/jaiship-build-once-invocations/` in an adopter repository
 whose `tmp/` is not git-ignored), never a subdirectory cwd or the host state
