@@ -8,7 +8,7 @@
  * command is claimed that is not composed.
  */
 
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
   appendFileSync,
   chmodSync,
@@ -32,7 +32,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createRequire } from "node:module";
-import { basename, dirname, isAbsolute, join, relative as relativePath } from "node:path";
+import { basename, dirname, isAbsolute, join, relative as relativePath, resolve } from "node:path";
 import {
   type ChildRunner,
   createCredentialResolver,
@@ -2132,6 +2132,134 @@ const readProcStat = (processId: number): ProcStat | "missing" | "unreadable" =>
     return { state, startedMs: bootSeconds * 1000 + startTicks * 10 };
   } catch {
     return "unreadable";
+  }
+};
+
+/**
+ * GH-664 recorder-scoped build-invocation marker. One marker owned by the
+ * recorder process spans the parsed aggregate steps so the second pre-hook can
+ * reuse validated package builds from the first; the marker is released in a
+ * finally and keeps no persistent cross-invocation state. Path resolution and
+ * marker shape match `scripts/gate/build-once.ts` (DEC-01, DEC-05).
+ */
+const BUILD_INVOCATION_TOKEN_ENV = "JAISHIP_BUILD_INVOCATION_TOKEN";
+const BUILD_INVOCATION_MARKER_VERSION = 1;
+const BUILD_INVOCATION_SCRATCH = "tmp/tmpdir/build-once-invocations";
+
+type RecorderBuildInvocation = {
+  readonly directory: string;
+  readonly token: string;
+};
+
+const recorderWorkspaceRoot = (startDirectory: string): string => {
+  const directories: string[] = [];
+  let current = isAbsolute(startDirectory) ? startDirectory : resolve(startDirectory);
+  for (let depth = 0; depth < 128; depth += 1) {
+    directories.push(current);
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  for (const directory of directories) {
+    if (existsSync(join(directory, "pnpm-workspace.yaml"))) return directory;
+  }
+  for (const directory of directories) {
+    try {
+      const parsed: unknown = JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
+      if (
+        typeof parsed === "object" &&
+        parsed !== null &&
+        !Array.isArray(parsed) &&
+        Object.hasOwn(parsed, "workspaces")
+      ) {
+        return directory;
+      }
+    } catch {
+      // No readable manifest at this level; continue walking.
+    }
+  }
+  for (const directory of directories) {
+    if (existsSync(join(directory, ".git"))) return directory;
+  }
+  return resolve(startDirectory);
+};
+
+const recorderScratchIgnored = (root: string): boolean => {
+  try {
+    const ignore = readFileSync(join(root, ".gitignore"), "utf8");
+    for (const rawLine of ignore.split("\n")) {
+      const line = rawLine.trim();
+      if (
+        line === "tmp" ||
+        line === "tmp/" ||
+        line === "/tmp" ||
+        line === "/tmp/" ||
+        line === "tmp/**" ||
+        line === "/tmp/**"
+      ) {
+        return true;
+      }
+    }
+  } catch {
+    return false;
+  }
+  return false;
+};
+
+const recorderGitDirectory = (root: string): string | undefined => {
+  const identity = readCheckoutIdentity({ cwd: root, io: nodeRepositoryIo() });
+  return identity.kind === "resolved" ? identity.gitDir : undefined;
+};
+
+const recorderScratchBase = (root: string): string | undefined => {
+  if (recorderScratchIgnored(root)) return join(root, BUILD_INVOCATION_SCRATCH);
+  const gitDirectory = recorderGitDirectory(root);
+  if (gitDirectory === undefined) return undefined;
+  return join(gitDirectory, "jaiship-build-once-invocations");
+};
+
+const createRecorderBuildInvocation = (
+  startDirectory: string,
+): RecorderBuildInvocation | undefined => {
+  const root = recorderWorkspaceRoot(startDirectory);
+  const scratchBase = recorderScratchBase(root);
+  if (scratchBase === undefined) return undefined;
+  const stat = readProcStat(process.pid);
+  if (stat === "missing" || stat === "unreadable" || stat.state === "Z") return undefined;
+  const ownerStartedMs = Math.trunc(stat.startedMs);
+  const token = randomBytes(24).toString("hex");
+  const directory = join(
+    scratchBase,
+    "invocations",
+    `${String(process.pid)}-${String(ownerStartedMs)}`,
+  );
+  try {
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    chmodSync(directory, 0o700);
+    const markerPath = join(directory, "marker.json");
+    writeFileSync(
+      markerPath,
+      `${JSON.stringify({
+        version: BUILD_INVOCATION_MARKER_VERSION,
+        token,
+        ownerPid: process.pid,
+        ownerStartedMs,
+        kind: "recorder",
+      })}\n`,
+      { encoding: "utf8", mode: 0o600 },
+    );
+    chmodSync(markerPath, 0o600);
+    return { directory, token };
+  } catch {
+    return undefined;
+  }
+};
+
+const releaseRecorderBuildInvocation = (invocation: RecorderBuildInvocation): void => {
+  try {
+    rmSync(invocation.directory, { recursive: true, force: true });
+  } catch {
+    // A marker cleanup failure never changes the aggregate run outcome.
   }
 };
 
@@ -9333,6 +9461,22 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             if (tokens === undefined || file === undefined) return runSingle();
             parsedSteps.push({ step, file, args: tokens.slice(1) });
           }
+          const buildInvocation = createRecorderBuildInvocation(command.cwd);
+          const splitEnvironment =
+            buildInvocation === undefined
+              ? environment
+              : { ...environment, [BUILD_INVOCATION_TOKEN_ENV]: buildInvocation.token };
+          const spawnSplitTracked =
+            buildInvocation === undefined
+              ? spawnTracked
+              : createQualityGatesTrackedSpawn({
+                  ownershipPort: qualityGatesOwnershipPort,
+                  spawnRunner: harnessSpawnRunner,
+                  environment: splitEnvironment,
+                  ...(options.onOwnedTree === undefined
+                    ? {}
+                    : { onOwnedTree: options.onOwnedTree }),
+                });
           const changeRefForDiagnostics = options.changeRef ?? "";
           const runIdForDiagnostics = options.runId;
           const writeStepCheckpoint = (
@@ -9367,50 +9511,54 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           }[] = [];
           let status = 0;
           let timedOut = false;
-          for (const step of parsedSteps) {
-            const elapsedMs = Math.max(0, Math.trunc(nowMs() - startedAt));
-            const remainingMs = options.timeoutMs - elapsedMs;
-            if (remainingMs <= 0) {
-              timedOut = true;
-              status = 1;
+          try {
+            for (const step of parsedSteps) {
+              const elapsedMs = Math.max(0, Math.trunc(nowMs() - startedAt));
+              const remainingMs = options.timeoutMs - elapsedMs;
+              if (remainingMs <= 0) {
+                timedOut = true;
+                status = 1;
+                writeStepCheckpoint(finishedSteps, stdoutParts.join(""), stderrParts.join(""));
+                break;
+              }
+              let result: Awaited<ReturnType<HarnessSpawnRunner>>;
+              try {
+                result = await spawnSplitTracked(step.file, step.args, command.cwd, remainingMs);
+              } catch (error) {
+                writeStepCheckpoint(finishedSteps, stdoutParts.join(""), stderrParts.join(""));
+                throw error;
+              }
+              stdoutParts.push(result.stdout);
+              stderrParts.push(result.stderr);
+              if (result.timedOut) {
+                timedOut = true;
+                status = result.status;
+                writeStepCheckpoint(
+                  [...finishedSteps, { step: step.step, verdict: "timed-out" }],
+                  stdoutParts.join(""),
+                  stderrParts.join(""),
+                );
+                break;
+              }
+              if (result.status !== 0) {
+                status = result.status;
+                finishedSteps.push({ step: step.step, verdict: "fail" });
+                writeStepCheckpoint(finishedSteps, stdoutParts.join(""), stderrParts.join(""));
+                break;
+              }
+              finishedSteps.push({ step: step.step, verdict: "pass" });
               writeStepCheckpoint(finishedSteps, stdoutParts.join(""), stderrParts.join(""));
-              break;
             }
-            let result: Awaited<ReturnType<HarnessSpawnRunner>>;
-            try {
-              result = await spawnTracked(step.file, step.args, command.cwd, remainingMs);
-            } catch (error) {
-              writeStepCheckpoint(finishedSteps, stdoutParts.join(""), stderrParts.join(""));
-              throw error;
-            }
-            stdoutParts.push(result.stdout);
-            stderrParts.push(result.stderr);
-            if (result.timedOut) {
-              timedOut = true;
-              status = result.status;
-              writeStepCheckpoint(
-                [...finishedSteps, { step: step.step, verdict: "timed-out" }],
-                stdoutParts.join(""),
-                stderrParts.join(""),
-              );
-              break;
-            }
-            if (result.status !== 0) {
-              status = result.status;
-              finishedSteps.push({ step: step.step, verdict: "fail" });
-              writeStepCheckpoint(finishedSteps, stdoutParts.join(""), stderrParts.join(""));
-              break;
-            }
-            finishedSteps.push({ step: step.step, verdict: "pass" });
-            writeStepCheckpoint(finishedSteps, stdoutParts.join(""), stderrParts.join(""));
+            return {
+              stdout: stdoutParts.join(""),
+              stderr: stderrParts.join(""),
+              status,
+              timedOut,
+              finishedSteps,
+            };
+          } finally {
+            if (buildInvocation !== undefined) releaseRecorderBuildInvocation(buildInvocation);
           }
-          return {
-            stdout: stdoutParts.join(""),
-            stderr: stderrParts.join(""),
-            status,
-            timedOut,
-            finishedSteps,
-          };
         },
         readLocalSuites: () => {
           const map = readSuiteMap();

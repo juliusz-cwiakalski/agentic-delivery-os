@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The implemented seven-layer configuration system: ordered defaults, platform and repository sources, environment and CLI facts, a trusted draft-07 partial/final schema, the typed provider catalog branch with dynamic-name record maps (including the central `provider.peakDefaults` catalog and the spend-ceiling budgets branch), profile `peakPolicy` effective resolution and shipped overridable defaults, declarable credential source keys over the closed four-style vocabulary (literal, environment-prefixed, command, harness-store) with load-time slot-grammar validation and the declarable tracker credential reference (github.credential, shipped default literal GITHUB_TOKEN), the 162-key ordinary catalog with the typed jira branch after `github` (`jira.credential.sourceKey` shipped default literal `JIRA_TOKEN` and the startup-validated per-issue-key-prefix `jira.workflows` workflow-mapping record), per-repository provider policy over the five layers that can declare a provider value, the typed commit branch with the phase-commit disable key, the typed merge branch (freshness bound, held-landing budget, declared gate set, deploy expectations), the typed verify branch (the declared suite-to-job map, the two declared gate tiers, the evidence-path list, the preflight concurrency cap and the quality-gates millisecond bound), the typed metrics branch (the burn-rate threshold declaration), the typed surface-map branch (the per-flag pattern lists, the protected list, and the coverage threshold), the typed message branch (the message-template override document and the tracker prefix set the single-change-ref rule reads), the typed harness branch (selected kind, declared integration mode with its origin, the optional declared supported-version window with its shipped default and origin, execution kind, store locations reconciled with the harness data directory and its store override, deny-by-default environment allowlist with the variable-only optional and record-only markers and their mutual-exclusion refusal), the typed lane branch (liveness interval, restart budget, the lane worktree root, the disable-worktrees and disable-peak-pausing exceptions, the per-repository lane cap that decides admission only for a claim composed without a live-scope reader, the declared budget floor and paid balance, the sync CI bound, the resume-start bound, and the fresh-lane provisioning bound), the typed queue branch (lease TTL and per-condition-type park recheck), the typed daemon branch (eleven cadence, transport, and socket keys), the typed coordinator branch (six supervision policy keys), and the typed poll branch (per-platform base, maximum, and minimum spacing), the typed archive branch (archive.enabled and archive.sign booleans with defaults true and false), the typed compaction branch (enabled, number soft-limit-tokens, boundary flags, and role/profile/model override maps with a scope-selecting fail-closed resolver), the typed resources branch (opt-in resource accounting `enabled`, `sampleIntervalMs`, `retentionDays`, `maxBytes`), source restrictions, reset and warning semantics, real origin evidence, the config inspection command in human and machine modes, the per-layer prior-identity read fallback for the two repository-owned layers, and nine classified config errors."
 links:
-  related_changes: ["GH-173", "GH-181", "GH-182", "GH-175", "GH-176", "GH-227", "GH-224", "GH-225", "GH-251", "GH-233", "GH-234", "GH-235", "GH-237", "GH-238", "GH-241", "GH-277", "GH-280", "GH-286", "GH-288", "GH-300", "GH-320", "GH-299", "GH-335", "GH-347", "GH-348", "GH-350", "GH-365", "GH-394", "GH-404", "GH-412", "GH-413", "GH-419", "GH-422", "GH-426", "GH-464", "GH-436", "GH-427", "GH-437", "GH-472", "GH-480", "GH-482", "GH-520", "GH-521", "GH-528", "GH-529", "GH-532", "GH-541", "GH-568", "GH-571", "GH-614", "GH-582", "GH-596", "GH-565", "GH-336", "GH-593", "GH-669", "GH-660", "GH-567", "GH-555", "GH-566"]
+  related_changes: ["GH-173", "GH-181", "GH-182", "GH-175", "GH-176", "GH-227", "GH-224", "GH-225", "GH-251", "GH-233", "GH-234", "GH-235", "GH-237", "GH-238", "GH-241", "GH-277", "GH-280", "GH-286", "GH-288", "GH-300", "GH-320", "GH-299", "GH-335", "GH-347", "GH-348", "GH-350", "GH-365", "GH-394", "GH-404", "GH-412", "GH-413", "GH-419", "GH-422", "GH-426", "GH-464", "GH-436", "GH-427", "GH-437", "GH-472", "GH-480", "GH-482", "GH-520", "GH-521", "GH-528", "GH-529", "GH-532", "GH-541", "GH-568", "GH-571", "GH-614", "GH-582", "GH-596", "GH-565", "GH-336", "GH-593", "GH-669", "GH-660", "GH-567", "GH-555", "GH-566", "GH-664"]
   related_decisions: ["ADR-0003", "ADR-0008", "TDR-0003", "TDR-0021", "TDR-0042", "TDR-0050", "TDR-0051", "PDR-0006", "TDR-0056", "TDR-0057", "TDR-0059", "TDR-0082", "TDR-0089", "TDR-0091", "TDR-0094", "TDR-0097", "TDR-0099", "TDR-0098", "TDR-0100", "TDR-0101"]
 ---
 
@@ -826,7 +826,37 @@ generated artifacts: a source change requires regenerating
 `packages/core/dist/config/schema-sources.json` through the core build
 (`pnpm build`, also run by `pnpm typecheck`'s `pretypecheck`) before the
 `exports-parity` and `config-default-positions` checks run; no artifact is
-hand-edited.
+hand-edited. Under a validated invocation — a root `pnpm check` run whose root
+marker is lazily opened by the first package build hook through the helper's
+open-root logic under the nearest ancestor pnpm `check` process (there is no
+root `precheck`, because pnpm suppresses it under the committed `check` body
+containing `changeset-precheck.ts`, and `postcheck` closes the marker), or a
+recorder split-step run carrying its recorder-owned invocation marker and
+`JAISHIP_BUILD_INVOCATION_TOKEN` — the core build runs through the
+invocation-scoped validated package build helper `scripts/gate/build-once.ts`:
+digests are computed only inside a validated invocation; it skips only when
+core's recorded input digest (core sources, `pnpm-lock.yaml`, manifests,
+tsconfigs and generated config inputs) and `dist/` output digest match exactly
+with all outputs present, and it regenerates `config.schema.json`,
+`defaults-positions.json` and `schema-sources.json` with the same original
+command whenever any input changes, an output is missing or corrupt, or a
+build fails; fingerprints are recorded only after a successful build.
+Standalone `pnpm build` and `pnpm typecheck` invocations with no validated
+parent marker always run the core build without digest work, and unrelated,
+stale or foreign markers never authorize reuse. The marker scratch base
+resolves from the target workspace repository root
+(`<targetRepoRoot>/tmp/tmpdir/build-once-invocations/` when git-ignored and
+`<resolved git-dir>/jaiship-build-once-invocations/` in an adopter repository
+whose `tmp/` is not git-ignored), never a subdirectory cwd or the host state
+root, and no persistent cross-invocation cache, daemon or network exists. Marker
+and owner discovery reads Linux `/proc`; where `/proc` is unavailable no marker
+opens, one bounded fallback log line states marker discovery is unavailable,
+and every package build runs directly with no silent behavior. The keep outcome
+is backed by paired measurement on the real committed non-stubbed twenty-one-step
+`pnpm check` entry point (lazy root marker open and postcheck close) and the
+production `runAggregate` split-step recorder entry point with production-minted
+markers against the diff-pinned direct-build candidate, with the disclosed
+driver and recorded outcome `keep` in the change's committed measurement.md.
 
 ## The resources configuration branch
 

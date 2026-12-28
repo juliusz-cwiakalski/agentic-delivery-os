@@ -49,7 +49,7 @@
     "test": "bun test",
     "check:boundaries": "depcruise --config ../../.dependency-cruiser.cjs src",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm check:boundaries",
-    "build": "tsc -p tsconfig.json"
+    "build": "bun run ../../scripts/gate/build-once.ts run --package . -- tsc -p tsconfig.json"
   },
   "devDependencies": {
     "@delivery-os/core": "workspace:*",
