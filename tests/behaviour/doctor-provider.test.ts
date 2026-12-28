@@ -4,7 +4,11 @@
  * the tolerant configuration failures, every wiring defect, and quota safety.
  */
 import { describe, expect, test } from "bun:test";
-import { DOCTOR_WIRING_NEUTRAL_CONDITIONS } from "../../packages/core/src/contracts/index";
+import {
+  DOCTOR_MAX_DETAIL_CHARS,
+  DOCTOR_WIRING_NEUTRAL_CONDITIONS,
+  type OwnerHoldFact,
+} from "../../packages/core/src/contracts/index";
 import {
   announcementRecord,
   fakeDoctorRuntime,
@@ -304,5 +308,209 @@ describe("TC-DOCTOR-010 provider quota safety", () => {
     stub.resolve();
     stub.write();
     expect(counters).toEqual({ quota: 1, resolve: 1, write: 1 });
+  });
+});
+
+const COMPACTION_SEGMENT = "; compaction policy not declared (compaction)";
+
+const sourceOf = (check: Record<string, unknown>): readonly unknown[] =>
+  (check.evidence as { readonly sources: readonly unknown[] }).sources;
+
+describe("GH-566 TC-04 compaction policy annotation on the otherwise-ok provider check", () => {
+  test("declared false stays ok and appends only the closed reason and whole segment", async () => {
+    const control = await runDoctorCli(["doctor", "--json"]);
+    const annotated = await runDoctorCli(["doctor", "--json"], {
+      provider: { compactionPolicy: { declared: false } },
+    });
+    expect(control.exitCode).toBe(0);
+    expect(annotated.exitCode).toBe(0);
+    const controlCheck = providerOf(control.report);
+    const check = providerOf(annotated.report);
+    expect(check.verdict).toBe("ok");
+    expect(reasons(check)).toEqual([...reasons(controlCheck), "compaction-policy-absent"]);
+    expect(String(check.detail)).toBe(`${String(controlCheck.detail)}${COMPACTION_SEGMENT}`);
+    expect(check.fixHint).toBeUndefined();
+    expect(sourceOf(check)).toEqual(sourceOf(controlCheck));
+    expect(annotated.report?.summary).toEqual(control.report?.summary);
+  });
+
+  test("declared true and an absent fact leave machine and human output byte-identical", async () => {
+    const absentJson = await runDoctorCli(["doctor", "--json"]);
+    const declaredJson = await runDoctorCli(["doctor", "--json"], {
+      provider: { compactionPolicy: { declared: true } },
+    });
+    expect(declaredJson.stdout).toBe(absentJson.stdout);
+    const absentHuman = await runDoctorCli(["doctor"]);
+    const declaredHuman = await runDoctorCli(["doctor"], {
+      provider: { compactionPolicy: { declared: true } },
+    });
+    expect(declaredHuman.stdout).toBe(absentHuman.stdout);
+  });
+
+  test("an active hold and recorded announcement keep the base reason order when policy is absent or declared", async () => {
+    const hold: OwnerHoldFact = { active: true, source: "marker", reason: "base order hold" };
+    const baseProvider = {
+      fold: {
+        ok: true as const,
+        parks: [
+          parkRecord({
+            subjectName: "provider-base-order",
+            cause: "quota-exhausted" as const,
+          }),
+        ],
+        announcements: [announcementRecord()],
+      },
+      ownerHold: hold,
+    };
+    const absent = await runDoctorCli(["doctor", "--json"], { provider: baseProvider });
+    const declared = await runDoctorCli(["doctor", "--json"], {
+      provider: { ...baseProvider, compactionPolicy: { declared: true } },
+    });
+    expect(absent.exitCode).toBe(0);
+    expect(declared.exitCode).toBe(0);
+    expect(reasons(providerOf(absent.report))).toEqual([
+      "observed",
+      "park-active",
+      "announcement-recorded",
+      "owner-hold",
+    ]);
+    expect(reasons(providerOf(declared.report))).toEqual([
+      "observed",
+      "park-active",
+      "announcement-recorded",
+      "owner-hold",
+    ]);
+    expect(declared.stdout).toBe(absent.stdout);
+  });
+
+  test("the whole compaction segment survives the detail clamp while base detail yields first", async () => {
+    const longSubject = `provider-${"x".repeat(140)}`;
+    const run = await runDoctorCli(["doctor", "--json"], {
+      provider: {
+        fold: {
+          ok: true,
+          parks: [parkRecord({ subjectName: longSubject, cause: "quota-exhausted" })],
+          announcements: [],
+        },
+        compactionPolicy: { declared: false },
+      },
+    });
+    const check = providerOf(run.report);
+    const detail = String(check.detail);
+    expect(check.verdict).toBe("ok");
+    expect(Array.from(detail).length).toBe(DOCTOR_MAX_DETAIL_CHARS);
+    expect(detail.endsWith(COMPACTION_SEGMENT)).toBe(true);
+    expect(detail.startsWith("1 active park(s): provider-")).toBe(true);
+  });
+
+  test("all five reasons co-occur: announcement-recorded yields and both annotation segments stay whole", async () => {
+    const holdReason = "r".repeat(160);
+    const hold: OwnerHoldFact = { active: true, source: "marker", reason: holdReason };
+    const world = {
+      provider: {
+        fold: {
+          ok: true as const,
+          parks: [
+            parkRecord({
+              subjectName: `provider-${"x".repeat(140)}`,
+              cause: "quota-exhausted" as const,
+            }),
+          ],
+          announcements: [announcementRecord()],
+        },
+        ownerHold: hold,
+        compactionPolicy: { declared: false },
+      },
+    };
+    const run = await runDoctorCli(["doctor", "--json"], world);
+    const check = providerOf(run.report);
+    expect(check.verdict).toBe("ok");
+    expect(reasons(check)).toEqual([
+      "observed",
+      "park-active",
+      "compaction-policy-absent",
+      "owner-hold",
+    ]);
+    const detail = String(check.detail);
+    expect(Array.from(detail).length).toBeLessThanOrEqual(DOCTOR_MAX_DETAIL_CHARS);
+    const prefix = "; owner hold active (marker): ";
+    const reasonBudget =
+      DOCTOR_MAX_DETAIL_CHARS - Array.from(prefix).length - Array.from(COMPACTION_SEGMENT).length;
+    expect(detail).toBe(`${prefix}${"r".repeat(reasonBudget)}${COMPACTION_SEGMENT}`);
+  });
+
+  test("with four reasons the announcement stays visible, and a short reason keeps base detail first", async () => {
+    const shortHold: OwnerHoldFact = {
+      active: true,
+      source: "marker",
+      reason: "short reason",
+    };
+    const run = await runDoctorCli(["doctor", "--json"], {
+      provider: {
+        fold: {
+          ok: true,
+          parks: [
+            parkRecord({
+              subjectName: `provider-${"x".repeat(140)}`,
+              cause: "quota-exhausted",
+            }),
+          ],
+          announcements: [announcementRecord()],
+        },
+        compactionPolicy: { declared: false },
+      },
+    });
+    const check = providerOf(run.report);
+    expect(reasons(check)).toEqual([
+      "observed",
+      "park-active",
+      "compaction-policy-absent",
+      "announcement-recorded",
+    ]);
+    const held = await runDoctorCli(["doctor", "--json"], {
+      provider: {
+        fold: {
+          ok: true,
+          parks: [
+            parkRecord({
+              subjectName: `provider-${"x".repeat(140)}`,
+              cause: "quota-exhausted",
+            }),
+          ],
+          announcements: [],
+        },
+        ownerHold: shortHold,
+        compactionPolicy: { declared: false },
+      },
+    });
+    const detail = String(providerOf(held.report).detail);
+    expect(Array.from(detail).length).toBe(DOCTOR_MAX_DETAIL_CHARS);
+    expect(detail.startsWith("1 active park(s): provider-")).toBe(true);
+    expect(detail).toContain("; owner hold active (marker): short reason");
+    expect(detail.endsWith(COMPACTION_SEGMENT)).toBe(true);
+  });
+
+  test("a provider defect keeps its own verdict and omits the missing-policy reason and segment", async () => {
+    const cases = [
+      {
+        config: { ok: false as const, reason: "config-invalid" as const },
+      },
+      {
+        fold: {
+          ok: true as const,
+          parks: [parkRecord({ subjectName: "provider-c", cause: "credential-rejected" as const })],
+          announcements: [],
+        },
+      },
+    ];
+    for (const provider of cases) {
+      const run = await runDoctorCli(["doctor", "--json"], {
+        provider: { ...provider, compactionPolicy: { declared: false } },
+      });
+      const check = providerOf(run.report);
+      expect(check.verdict).not.toBe("ok");
+      expect(reasons(check)).not.toContain("compaction-policy-absent");
+      expect(String(check.detail)).not.toContain("compaction policy not declared");
+    }
   });
 });

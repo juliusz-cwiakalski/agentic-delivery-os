@@ -1,0 +1,178 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-660
+branch: feat/GH-660/provision-gate-battery-cap-into-lane-worktrees
+status: FAIL
+summary: "Round 1 first seat (reviewer, zai-coding-plan/glm-5.4) over contract revision 13 (shape phased; flags contract, first-of-a-kind, thin-coverage, security, irreversible) with the security second seat (deepseek/deepseek-flash, RFIND-10, RFIND-11, RFIND-12). The overlay contracts, adapter read and atomic projection, admission wiring on all four worktree arms, warning channel, inventories, specs, changeset and tests are delivered and green: 23 of 23 test obligations PASS on the candidate leg, the acceptance base leg is red 17 of 21, the local aggregate exits 0, all 10 plan steps landed and the diff stays inside the declared paths. Two material findings stand and are confirmed by reproduction: RFIND-10, a global fail-open change to production configuration acquisition that no criterion, decision or fact authorizes, and RFIND-11, two new synchronous git child processes at every admitted worktree with an override, against the ticket NFR and API-3 and AC-07. Nine further non-material findings are recorded (RFIND-12 to RFIND-20)."
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 7
+  low: 2
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    rfind: RFIND-10
+    raised_by: second-seat
+    severity: high
+    confidence: high
+    category: spec-compliance
+    location: "packages/cli/src/production.ts:4549"
+    message: "acquireProjectConfiguration now prunes every non-catalog key from the repository-local layer for all 14 production settings acquisitions, so a repository-local document the strict config surface refuses with config.key.unknown is silently accepted by production. No criterion, decision or fact authorizes it; it contradicts AC-06, DEC-02, DEC-05 and feature-config-layer.md lines 83 and 87, and the new spec sentence at line 578 plus the changeset sentence \"in-checkout semantics unchanged\" document it inaccurately. Confirmed by reproduction: with a misspelled repository-local key, `config get` exits 1 config.key.unknown while `dispatch` exits 0 and creates the lane worktree."
+    suggestion: "Remove the global pruning and the spec sentence and keep the admission overlay reading its allowlisted scalar through the adapter, or obtain an explicit owner decision and contract revision if tolerant repository-local acquisition is intended. TC-10 and the AC-03 acceptance cases must then exercise their canaries without changing global config semantics."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-11
+    raised_by: second-seat
+    severity: high
+    confidence: high
+    category: security
+    location: "packages/cli/src/production.ts:4701"
+    message: "projectLaneConfigOverlay spawns two new synchronous git child processes through processGitRunner (ls-files --error-unmatch and check-ignore -q) on every fresh, recovery, adoption or reuse admission with an eligible override. This violates the ticket NFR \"one bounded local file operation at admission, no network or subprocess\" and API-3 and AC-07 (\"no overlay child process\"), runs git from the ambient process PATH outside the injected gitChildRunner seam that provisionLaneWorktree declares as its only runner, and blocks up to 10 s per call. Confirmed by a PATH shim trace: exactly \"ls-files --error-unmatch -- <configDir>/config.local.yaml\" and \"check-ignore -q -- <configDir>/config.local.yaml\" during one admission."
+    suggestion: "Supply the tracked and ignored facts through the composer's injected git seam or existing local reads with no new subprocess, or revise the ticket NFR and contract explicitly as an owner decision."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-12
+    raised_by: second-seat
+    severity: medium
+    confidence: high
+    category: coverage
+    location: "tests/acceptance/gh-660-lane-worktree-gate-battery-cap.acceptance.test.ts:1060"
+    message: "The acceptance unowned-target case and the production TC-14 unowned branch early-return passing when a foreign-owned file cannot be created, so on this non-root runner (uid 1000, probe confirms) production's expectedUid/ownerUidOf wiring is never exercised end to end; the adapter vector is proved only with injected ownership facts in TC-05."
+    suggestion: "Inject ownership facts into the production composition for a test, or add a non-privileged production refusal case, so the unowned claim of TC-01 is not vacuous on ordinary CI runners."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-13
+    raised_by: first-seat
+    severity: medium
+    confidence: high
+    category: plan-compliance
+    location: "tests/acceptance/gh-660-lane-worktree-gate-battery-cap.acceptance.test.ts:482"
+    message: "The security acceptance carrier was edited after PH-01 by PH-04 lint remediation commit 495910bcc (hand-derived cloneKey; enableProjectLocalConfig as a computed string key to pass the new-code-naming fence), contrary to AC-07, API-4 and DEC-06. No assertion is weakened, so non-material."
+    suggestion: "The PM records the sanctioned deviation or routes the file back to acceptance-author so the read-only clause and the delivery history agree."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-14
+    raised_by: first-seat
+    severity: medium
+    confidence: high
+    category: correctness
+    location: "packages/adapters/src/file/config-source.ts:602"
+    message: "The overlay write never flushes: the injected filesystem has no flush member and writeExclusive is a plain writeFileSync before renameSync, although DEC-04 lists \"fsync/close as supported\". A host crash can leave a zero-length overlay that the next admission refuses as malformed-existing."
+    suggestion: "Flush the temporary file and the directory before the rename, or drop the fsync clause from DEC-04."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-15
+    raised_by: first-seat
+    severity: medium
+    confidence: high
+    category: performance
+    location: "packages/cli/src/production.ts:11170"
+    message: "Source-side refusals (invalid-cap, source-config-invalid) depend only on the invoking checkout but are evaluated after addWorktree, the dependency install and the gate build. Reproduced with cap 0: \"install --frozen-lockfile\" and \"run build\" ran before the refusal and the created worktree was then rolled back."
+    suggestion: "Read and validate the source override before the worktree is created and keep only the target-dependent projection after it exists."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    rfind: RFIND-16
+    raised_by: first-seat
+    severity: medium
+    confidence: high
+    category: design
+    location: "packages/core/src/app/dispatch.ts:1820"
+    message: "The \"absent\" overlay state is the normal case for every lane without an override, yet AC-05, DEC-05 and API-3 route it through the warnings channel, so every admitted dispatch prints \"lane worktree config overlay absent at <path>\" (reproduced on a lane with no override): log noise and level misuse."
+    suggestion: "Warn for present and unchanged only, or report absent at an informational level."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    rfind: RFIND-17
+    raised_by: first-seat
+    severity: medium
+    confidence: high
+    category: coverage
+    location: "packages/core/src/domain/obligation-mutate.ts:222"
+    message: "No GH-660 obligation can be mutated: `obligation mutate --removal` refuses PROOF-08 and PROOF-11 with change.ref.unresolved \"cites no command; a mutation needs one to run\", because every PROOF-01..23 carries a test reference only and PROOF-24 cites a gate. With thin-coverage active neither the removal check nor a fault set can run for this change."
+    suggestion: "Cite the matching command vector on the proofs that need mutation, or have the mutate verb derive the test command the way the run verb does."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-9
+    rfind: RFIND-18
+    raised_by: first-seat
+    severity: medium
+    confidence: high
+    category: process
+    location: "packages/cli/src/edge.ts:4808"
+    message: "Reviewer-protocol tooling drift outside this change's scope: `plan diff` always refuses because production composes no diff reader; `verify change` answers a partial ledger because pm-notes phase timestamps stay null under the typed engine; the handover section fetch answers change.schema.invalid."
+    suggestion: "File a ticket if none tracks these; none blocks this review (scope was audited against a read-only git diff)."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-10
+    rfind: RFIND-19
+    raised_by: first-seat
+    severity: low
+    confidence: high
+    category: spec-compliance
+    location: "tests/structure/changeset-additivity.test.ts:1"
+    message: "API-4, DEC-07 and the PH-04 goal say the changeset-additivity suite is extended and PH-04 declares the file with edit modify, but the diff never touches it; TC-23 passes on the suite's existing cases."
+    suggestion: "Correct the wording to \"reused\" or drop the declared path in the next contract revision."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-11
+    rfind: RFIND-20
+    raised_by: first-seat
+    severity: low
+    confidence: high
+    category: correctness
+    location: "packages/cli/src/production.ts:4685"
+    message: "Refusal diagnostics mislead: an escaping or unsafe configuration directory name is reported as symlink-target, and a source-config-invalid refusal names the lane target although the adapter carries the unreadable source path."
+    suggestion: "Give the escape case its own typed reason and carry the source path for source-side refusals."
+    suppressed: false
+    published_url: null
+    published_at: null
+evidence:
+  candidate: ac8d56b73fb2b3f273c86bf43b424edc1bbd42db
+  merge_base: "699f0e1e5ca911d60bc6217044ec6b8861d402ed"
+  contract_revision: 13
+  bundle: "sha256:7c8c7b7940071113a73b44e076a6a48424b56c779b8e5247e544516180a1ccb0"
+  candidate_leg: "jaiship obligation run GH-660 --leg candidate: PROOF-01..23 all PASS on the candidate (gate.run sequence 91 to 113, evidence recorded); PROOF-24 ts-aggregate is CI's job and not required for merge."
+  base_leg: "PROOF-17 acceptance base leg recorded FAIL 17 of 21, redKind assertion-failure (expected red); evidence body 8294013d available."
+  aggregate: "pnpm check exit 0 locally: 17868 main, 42 serial and 11 wall-clock tests, 0 fail, every static check OK, 15m39s with TMPDIR on the repository filesystem (host /tmp is tmpfs and trips ci-baseline-parity EXDEV)."
+  plan: "plan validate valid tier full; 10 of 10 declared steps carry step.done; pm-notes carry a delivery note per PH-01..PH-04 with phase commit and test results; plan diff refused (RFIND-18), so the 22 changed non-artifact paths were compared against the declared phase paths by read-only git diff: none outside, one declared path unchanged (RFIND-19)."
+  watchlist: "import and test touches only; ownerGateRequired false."
+  mutation: "jaiship obligation mutate GH-660 --id PROOF-08 --removal --role reviewer and the same for PROOF-11 refused \"change.ref.unresolved: the obligation cites no command; a mutation needs one to run\" (RFIND-17)."
+  reproduction:
+    - "P1: repository-local \"lane: { disable-worktre: true }\" - config get exits 1 config.key.unknown; dispatch GH-800 exits 0 with a lane worktree created (RFIND-10)."
+    - "P2: repository-local \"provider: { budgetss: null, cap: 1 }\" - dispatch GH-801 exits 0 (RFIND-10)."
+    - "P3: PATH git shim during one admission with cap 1 - 14 git calls, among them \"ls-files --error-unmatch -- .delivery-os/config.local.yaml\" and \"check-ignore -q -- .delivery-os/config.local.yaml\" (RFIND-11)."
+    - "P4: repository-local cap 0 - provisioning children \"install --frozen-lockfile\" and \"run build\" ran before the invalid-cap refusal; the created worktree was removed (RFIND-15)."
+    - "P5: uid 1000, canCreateForeignOwnedFile false (RFIND-12)."
+    - "P6: a lane with no override prints \"lane worktree config overlay absent at <path>\" on stderr (RFIND-16)."
+  second_seat: "Security second seat deepseek/deepseek-flash recorded RFIND-10, RFIND-11 and RFIND-12 in round 1; the first seat confirmed all three by code reading and reproduction."
+plan_gaps: "OPEN_PHASES none; EVIDENCE_MISSING none; SCOPE_DEVIATION none; one declared path left unchanged (RFIND-19); carrier edited after PH-01 (RFIND-13)."
+test_coverage_gaps: "unowned-target end to end is vacuous on non-root runners (RFIND-12); no mutation or removal evidence is possible for this change (RFIND-17); the pruneConfigRecordToCatalog record and array branches have no direct test (moot once RFIND-10 is remediated)."
+reviewed_at: "2026-12-26T05:04:51Z"
+next_step: "RETURN_TO_DELIVERY for RFIND-11 (security, coder, through the PM) and REVISION_REQUESTED for RFIND-10 (contract, PM to contract-author); a further round is earned by the two material findings and must be requested with jaiship review rounds allowed GH-660 --reader reviewer --round 2 before it starts."
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false

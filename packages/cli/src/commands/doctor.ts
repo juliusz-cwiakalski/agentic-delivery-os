@@ -22,6 +22,7 @@ import {
   type DoctorCheckResult,
   type DoctorCiFacts,
   type DoctorCommitResolution,
+  type DoctorCompactionPolicyFact,
   type DoctorCredentialPresence,
   type DoctorParkFoldRead,
   type DoctorProviderConfigRead,
@@ -55,6 +56,8 @@ export type DoctorCommandRuntime = {
   readonly readStateStores: () => DoctorStateStoresRead | Promise<DoctorStateStoresRead>;
   /** The injected owner hold; absent leaves the delivered report byte-identical. */
   readonly readOwnerHold?: () => OwnerHoldFact;
+  /** The injected compaction-policy fact; absent leaves the report byte-identical. */
+  readonly readCompactionPolicy?: () => DoctorCompactionPolicyFact;
   readonly nowIso: () => string;
   readonly nowMs: () => number;
 };
@@ -179,6 +182,9 @@ export const createDoctorCommandDefinition = (
           fold: await readFold(nowMs),
           ...("readOwnerHold" in runtime && runtime.readOwnerHold !== undefined
             ? { ownerHold: runtime.readOwnerHold() }
+            : {}),
+          ...("readCompactionPolicy" in runtime && runtime.readCompactionPolicy !== undefined
+            ? { compactionPolicy: runtime.readCompactionPolicy() }
             : {}),
         },
       },

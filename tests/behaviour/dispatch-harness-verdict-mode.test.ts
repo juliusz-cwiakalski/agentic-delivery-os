@@ -53,6 +53,7 @@ const runOnce = async (input: {
 }) => {
   const state = createDispatchState("gh335-verdict-mode");
   const harness = createPropagationHarness({ versionVerdict: "inside" });
+  let claims = 0;
   const result = await runDispatch({
     store: state.store,
     fenceToken: state.fenceToken,
@@ -68,7 +69,10 @@ const runOnce = async (input: {
     newAttemptId: () => "attempt-1",
     newDivergenceId: () => "DIV-1",
     readTruth: async () => readsFrom(),
-    claimLease: () => ({ ok: true, leaseId: "lease-1" }),
+    claimLease: () => {
+      claims += 1;
+      return { ok: true, leaseId: "lease-1" };
+    },
     releaseLease: () => true,
     phaseLedger: { completed: 9, total: 9, variant: "full" },
     harnessAgent: "agent-a",
@@ -80,7 +84,7 @@ const runOnce = async (input: {
     ...(input.facts === undefined ? {} : { harnessFacts: input.facts }),
     ...(input.admission === undefined ? {} : { harnessAdmission: input.admission }),
   });
-  return { state, result };
+  return { state, result, claims };
 };
 
 describe("TC-HARNESS-040 the recorded outcome", () => {
@@ -90,7 +94,7 @@ describe("TC-HARNESS-040 the recorded outcome", () => {
     const record = readDispatchAttempts(state.store).records[0];
     expect(record?.harnessVersion).toBe("2.3.2");
     expect(record?.versionVerdict).toBe("inside");
-    expect(record?.mode).toBe(DEFAULT_HARNESS_MODE);
+    expect(record?.mode).toBe("managed-background-service");
     expect(record?.modeOrigin).toBe("defaults");
     // The Phase-5 attribution facts ride the same record.
     expect(record?.sessionIds?.length).toBe(1);
@@ -113,7 +117,7 @@ describe("TC-HARNESS-040 the recorded outcome", () => {
           kind: "opencode",
           observedVersion: "2.3.2",
           versionVerdict: "inside",
-          mode: "managed-background-service",
+          mode: "running-server-client",
         },
       ],
       [
@@ -147,7 +151,7 @@ describe("TC-HARNESS-040 the recorded outcome", () => {
   }, 30_000);
 
   test("a refusal records no attempt and claims no lease", async () => {
-    const { state, result } = await runOnce({
+    const { state, result, claims } = await runOnce({
       admission: async () => ({
         ok: false,
         error: {
@@ -159,6 +163,7 @@ describe("TC-HARNESS-040 the recorded outcome", () => {
       }),
     });
     expect(result.ok).toBe(false);
+    expect(claims).toBe(0);
     expect(readDispatchAttempts(state.store).records).toHaveLength(0);
   }, 30_000);
 });
@@ -247,7 +252,7 @@ describe("TC-HARNESS-037 the delivered stream is undisturbed", () => {
       expect(
         args.filter((value) => value === "--standalone"),
         name,
-      ).toHaveLength(1);
+      ).toHaveLength(0);
     }
   }, 30_000);
 });

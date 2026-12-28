@@ -7,8 +7,16 @@
  * normalisation use the same entry and the delivered entrypoint seam.
  */
 import { afterAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
 import { runEntrypoint } from "../../packages/cli/src/entrypoint";
 import { captureBuildIdentity, compileArtifact } from "../../scripts/build-binary";
 
@@ -186,5 +194,57 @@ describe("TC-BIN-065 the version line shape and the alias line modulo the name",
       "dirty",
       "version",
     ]);
+  }, 30_000);
+});
+
+describe("GH-694 the compiler runs in a private scratch working directory", () => {
+  test("the compiler child cwd is under tmp/tmpdir, not the repository root, and is removed after the build", () => {
+    const stubDirectory = mkdtempSync(join(scratch, "gh694-bun-stub-"));
+    const logPath = join(stubDirectory, "compiler-cwd.log");
+    const stubPath = join(stubDirectory, "bun");
+    const stubScript = [
+      "#!/bin/sh",
+      `printf '%s' "$PWD" > ${JSON.stringify(logPath)}`,
+      ': > "$PWD/.bun-build"',
+      'outfile=""',
+      'previous=""',
+      'for argument in "$@"; do',
+      '  if [ "$previous" = "--outfile" ]; then outfile="$argument"; fi',
+      '  previous="$argument"',
+      "done",
+      'if [ -n "$outfile" ]; then',
+      "  printf '#!/bin/sh\\nexit 0\\n' > \"$outfile\"",
+      '  chmod +x "$outfile"',
+      "fi",
+      "exit 0",
+      "",
+    ].join("\n");
+    writeFileSync(stubPath, stubScript, "utf8");
+    chmodSync(stubPath, 0o755);
+    const originalPath = process.env.PATH;
+    const scratchRoot = resolve(ROOT, "tmp", "tmpdir");
+    let buildDirty: boolean | undefined;
+    try {
+      process.env.PATH = `${stubDirectory}:${originalPath ?? ""}`;
+      const build = compileArtifact({
+        root: ROOT,
+        outDirectory: join(scratch, "gh694-stub-out"),
+        git: (arguments_) => (arguments_.includes("status") ? "" : COMMIT),
+        now: () => new Date("2026-11-18T12:00:00Z"),
+      });
+      buildDirty = build.identity.dirty;
+    } finally {
+      if (originalPath === undefined) delete process.env.PATH;
+      else process.env.PATH = originalPath;
+    }
+    expect(buildDirty).toBe(false);
+    const compilerCwd = readFileSync(logPath, "utf8");
+    expect(compilerCwd).not.toBe(ROOT);
+    expect(compilerCwd.startsWith(`${scratchRoot}/`)).toBe(true);
+    // The simulated .bun-build marker was written in the scratch cwd and is
+    // gone together with the owned scratch directory after compileArtifact.
+    expect(existsSync(join(compilerCwd, ".bun-build"))).toBe(false);
+    expect(existsSync(compilerCwd)).toBe(false);
+    expect(readdirSync(ROOT).filter((name) => name.endsWith(".bun-build"))).toEqual([]);
   }, 30_000);
 });

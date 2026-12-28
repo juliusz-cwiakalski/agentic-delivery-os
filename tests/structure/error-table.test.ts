@@ -3701,8 +3701,8 @@ describe("TC-HARNESS-035 GH-335 harness refusal identities", () => {
     ],
     [
       "harness.mode.unavailable",
-      "Set the harness mode to the delivered default or unset it, then retry the dispatch; no runtime fallback is applied.",
-      "The requested harness integration mode is not the available mode.",
+      "Set the harness mode to a supported mode (managed-background-service or per-invocation-private-server) or unset it, then retry the dispatch; no runtime fallback is applied.",
+      "The requested harness integration mode is not a supported mode.",
     ],
     [
       "harness.profile.model-unrepresentable",

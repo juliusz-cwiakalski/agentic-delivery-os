@@ -1376,6 +1376,91 @@ export type DispatchLaneWorktreeRecord = {
   readonly recordedAt: string;
 };
 
+/* ------------------------------------------------------------------------- */
+/* GH-666 — ownership-guarded cleanup and recorded-head recovery result       */
+/* types. Additive only: no record kind, error identity or migration.         */
+/* ------------------------------------------------------------------------- */
+
+/** The two cleanup outcomes: remove only a fresh unowned pre-session tree, else retain. */
+export const DISPATCH_CLEANUP_DECISION_OUTCOMES = ["remove", "retain"] as const;
+
+export type DispatchCleanupDecisionOutcome = (typeof DISPATCH_CLEANUP_DECISION_OUTCOMES)[number];
+
+/** The closed cleanup decision reasons (removal and retention). */
+export const DISPATCH_CLEANUP_DECISION_REASONS = [
+  "fresh-unowned-pre-session",
+  "acquired",
+  "active-record",
+  "active-record-failed",
+  "other-lane-record",
+  "other-attempt-record",
+  "uncertain",
+  "reused",
+  "dirty-refused",
+  "removal-refused",
+] as const;
+
+export type DispatchCleanupDecisionReason = (typeof DISPATCH_CLEANUP_DECISION_REASONS)[number];
+
+/** One failed-dispatch cleanup decision: path, outcome and closed reason only. */
+export type DispatchCleanupDecision = {
+  readonly outcome: DispatchCleanupDecisionOutcome;
+  readonly path: string;
+  readonly reason: DispatchCleanupDecisionReason;
+};
+
+/** The closed non-destructive recovery refusal reasons. */
+export const DISPATCH_WORKTREE_RECOVERY_REFUSAL_REASONS = [
+  "run-live",
+  "run-unobservable",
+  "recorded-commit-unavailable",
+  "recorded-commit-ambiguous",
+  "path-other-lane",
+] as const;
+
+export type DispatchWorktreeRecoveryRefusalReason =
+  (typeof DISPATCH_WORKTREE_RECOVERY_REFUSAL_REASONS)[number];
+
+/** One worktree recovery outcome: restored path and mode, or typed refusal. */
+export type DispatchWorktreeRecoveryOutcome =
+  | { readonly ok: true; readonly mode: "worktree"; readonly path: string }
+  | {
+      readonly ok: false;
+      readonly path: string;
+      readonly code: string;
+      readonly reason: DispatchWorktreeRecoveryRefusalReason;
+    };
+
+/** The closed active-lane-record persistence outcomes on a failed run. */
+export const DISPATCH_FAILURE_ACTIVE_RECORD_STATES = [
+  "persisted",
+  "failed",
+  "not-attempted",
+] as const;
+
+export type DispatchFailureActiveRecordState =
+  (typeof DISPATCH_FAILURE_ACTIVE_RECORD_STATES)[number];
+
+/** The additive failure ownership facts carried beside path and created. */
+export type DispatchFailureOwnershipFact = {
+  readonly acquired: boolean;
+  readonly activeRecord: DispatchFailureActiveRecordState;
+  readonly attemptId: string;
+};
+
+/** The failed run's provisioning fact: path and created plus ownership facts. */
+export type DispatchFailureProvisioningFact = {
+  readonly path: string;
+  readonly created: boolean;
+} & DispatchFailureOwnershipFact;
+
+/** The typed provisioning refusal carried on the failure error. */
+export type DispatchProvisioningRefusal = {
+  readonly path: string;
+  readonly code: string;
+  readonly reason: DispatchWorktreeRecoveryRefusalReason;
+};
+
 const SAFE_REF_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 const SAFE_REF_FORBIDDEN = /(\.\.|~|\^|:|\?|\*|\[|\\|\s)/;
 

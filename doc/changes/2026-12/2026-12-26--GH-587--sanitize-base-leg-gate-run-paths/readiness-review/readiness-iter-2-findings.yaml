@@ -1,0 +1,15 @@
+round: 2
+reader: pre-code-reader
+findings:
+  - id: RFIND-08
+    category: process
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-26--GH-587--sanitize-base-leg-gate-run-paths/chg-GH-587-contract.yaml
+    line: 194
+    summary: >-
+      flag-disposition note says the PM confirmed thin-coverage, contract and
+      irreversible while DEC-05 (line 75) says the PM confirmed thin-coverage and
+      contract and the owner confirmed irreversible and capsule event 16 records
+      the irreversible confirmation as owner-delegated; active flags,
+      classification events and add-on discharge are otherwise consistent so no
+      facet fails.

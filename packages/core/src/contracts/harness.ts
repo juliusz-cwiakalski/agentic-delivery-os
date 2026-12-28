@@ -828,6 +828,20 @@ export const HARNESS_MODES = [
 
 export type HarnessMode = (typeof HARNESS_MODES)[number];
 
+/**
+ * The supported integration modes (GH-555 DEC-01, TDR-0100).
+ *
+ * Declared vocabulary stays the three-member `HARNESS_MODES` set; only these
+ * modes are supported at admission and may run. `running-server-client` stays
+ * declared but refused naming requested and supported modes.
+ */
+export const SUPPORTED_HARNESS_MODES = [
+  "managed-background-service",
+  "per-invocation-private-server",
+] as const;
+
+export type SupportedHarnessMode = (typeof SUPPORTED_HARNESS_MODES)[number];
+
 /** The observed surface each declared mode maps onto. */
 export const HARNESS_MODE_SURFACES = {
   "per-invocation-private-server": "--standalone",
@@ -835,8 +849,8 @@ export const HARNESS_MODE_SURFACES = {
   "running-server-client": "--server / api",
 } as const satisfies Readonly<Record<HarnessMode, string>>;
 
-/** The one delivered default mode (TDR-0042's chosen mode). */
-export const DEFAULT_HARNESS_MODE = "per-invocation-private-server" as const;
+/** The one delivered default mode (TDR-0100's chosen mode). */
+export const DEFAULT_HARNESS_MODE = "managed-background-service" as const;
 
 /** The closed mode-origin vocabulary: omitted → defaults, present → configured. */
 export const HARNESS_MODE_ORIGINS = ["defaults", "configured"] as const;

@@ -15,15 +15,18 @@ import {
   capsuleGateEventKey,
   classifyVerifyDocument,
   EvaluateVerifyChange,
+  deriveSystemicBaseFailureEntry,
   evaluateCrossRepositoryGates,
   evaluateDeclaredBattery,
   evaluateHeadCi,
   evaluateQualityGateEvidence,
   evaluateQualityGatesAdmission,
+  evaluateSystemicBaseFailureAdmission,
   formatGateBatteryWaitLine,
   gateBatteryWaitSeconds,
   isFullHexSha,
   LANE_DEFAULTS,
+  normalizeSystemicFailureChecks,
   ownerAttentionLabels,
   parseObligationCounts,
   qualityGatesDiagnosticTail,
@@ -33,6 +36,7 @@ import {
   resolveOpenPr,
   resolveVerifySuiteBreadth,
   suiteBreadthCitationOf,
+  systemicBaseFailureRefusalDetail,
   type VerifyGatesCheckRunPage,
   type VerifyGatesDetail,
   type VerifyGatesFacts,
@@ -76,6 +80,12 @@ import {
   type ResourceSpanRecord,
   type ReviewObservation,
   type StateFailure,
+  type SystemicBaseClassificationPort,
+  type SystemicBaseFailureDecision,
+  type SystemicBaseFailureEntry,
+  type SystemicBaseFailureEvidenceObservation,
+  type SystemicBaseFailureLookup,
+  type SystemicCandidateConfirmation,
   VERIFY_GATES_CI_RUN_LIMIT,
   VERIFY_GATES_MAX_MEMBERS,
   VERIFY_GATES_MAX_NAME_CHARS,
@@ -144,6 +154,76 @@ export type VerifyGatesFinishedStep = {
   readonly verdict: "pass" | "fail";
 };
 
+/**
+ * GH-667: deterministic vocabulary between declared local suite identifiers
+ * and failing aggregate steps. Suite identifiers are lower-case hyphenated
+ * tokens; a step matches a suite when the suite id (or a singular variant for
+ * tests/boundaries) appears as a bounded token.
+ */
+const systemicSuiteIdVariants = (suiteId: string): readonly string[] => {
+  const lower = suiteId.toLowerCase();
+  const variants = new Set<string>([lower]);
+  if (lower.endsWith("ies") && lower.length > 3) {
+    variants.add(`${lower.slice(0, -3)}y`);
+  }
+  if (lower.endsWith("s") && !lower.endsWith("ss") && lower.length > 1) {
+    variants.add(lower.slice(0, -1));
+  }
+  return [...variants];
+};
+
+const systemicPatternChar = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+
+const systemicTextHasBoundedToken = (textLower: string, token: string): boolean =>
+  new RegExp(`(?:^|[^a-z0-9])${systemicPatternChar(token)}(?:$|[^a-z0-9])`, "u").test(textLower);
+
+/** Map one declared local aggregate step string to the local suites it names. */
+const localSuitesForSystemicStep = (text: string, localSuites: readonly string[]): string[] => {
+  const lower = text.toLowerCase();
+  if (lower.trim().length === 0) return [];
+  const matched: string[] = [];
+  for (const suite of localSuites) {
+    if (
+      systemicSuiteIdVariants(suite).some((variant) => systemicTextHasBoundedToken(lower, variant))
+    ) {
+      matched.push(suite);
+    }
+  }
+  return [...new Set(matched)].sort();
+};
+
+/**
+ * Derive the bounded local failure-identity checks from actual failing finished
+ * steps when present, otherwise from the literal declared aggregate command,
+ * otherwise from the declared local suite set.
+ */
+const deriveLocalSystemicFailureChecks = (input: {
+  readonly failingSteps: readonly string[];
+  readonly declaredCommand?: string;
+  readonly localSuites: readonly string[];
+}): string[] | undefined => {
+  const { failingSteps, declaredCommand, localSuites } = input;
+  if (failingSteps.length > 0) {
+    const collected = new Set<string>();
+    for (const step of failingSteps) {
+      const mapped = localSuitesForSystemicStep(step, localSuites);
+      if (mapped.length > 0) {
+        for (const suite of mapped) collected.add(suite);
+      } else {
+        const raw = step.trim();
+        if (raw.length > 0) collected.add(raw);
+      }
+    }
+    if (collected.size > 0) return normalizeSystemicFailureChecks([...collected]);
+  }
+  if (declaredCommand !== undefined && declaredCommand.trim().length > 0) {
+    const mapped = localSuitesForSystemicStep(declaredCommand, localSuites);
+    if (mapped.length > 0) return normalizeSystemicFailureChecks(mapped);
+  }
+  return normalizeSystemicFailureChecks(localSuites);
+};
+
 /** The resolved aggregate quality command the lifecycle recorder runs once. */
 export type VerifyGatesAggregateCommand =
   | {
@@ -153,6 +233,8 @@ export type VerifyGatesAggregateCommand =
       readonly cwd: string;
       /** The declared ordered `scripts.check` steps when derivable (GH-614). */
       readonly steps?: readonly string[];
+      /** The literal declared `scripts.check` command for failure-identity mapping. */
+      readonly declaredCommand?: string;
     }
   | { readonly ok: false; readonly code: string; readonly detail?: string };
 
@@ -260,6 +342,13 @@ export type VerifyGatesQualityRuntime = {
   readonly readAdmission?: (
     changeRef: string,
   ) => Promise<VerifyGatesAdmissionFacts> | VerifyGatesAdmissionFacts;
+  /**
+   * The systemic base-failure pre-slot classification seam (GH-667 DEC-04).
+   * Absent keeps the delivered handler behavior; present evaluates one lookup
+   * and optional confirmation after the delivered admission precheck and
+   * before the marker and slot acquisition.
+   */
+  readonly systemicBaseClassification?: SystemicBaseClassificationPort;
   /** The resolved lifecycle recorder limit; absent keeps the default limit. */
   readonly maxConcurrentGateBatteries?: number;
   /** The numbered slot port; absent keeps the uncoordinated recorder path. */
@@ -889,6 +978,58 @@ const admissionReadFailureRefusal = (
     },
     redact,
   );
+};
+
+/**
+ * Build the bounded, scrubbed systemic base-failure refusal (GH-667 DEC-06).
+ * Reuses `verify.gates.failed` exactly; no new error row or reason token.
+ */
+const systemicAdmissionRefusal = (
+  changeRef: string,
+  decision: Extract<SystemicBaseFailureDecision, { readonly verdict: "refuse" }>,
+  redact?: (text: string) => string,
+): VerifyGatesFailure => {
+  const detail = systemicBaseFailureRefusalDetail(decision, redact);
+  let omittedSummaryChecks = Math.max(0, decision.checks.length - detail.checks.length);
+  const summaryChecks: string[] = [];
+  let usedChars = 0;
+  for (const check of detail.checks) {
+    if (summaryChecks.length === 0 || usedChars + check.length + 2 <= 160) {
+      summaryChecks.push(check);
+      usedChars += check.length + 2;
+    } else {
+      omittedSummaryChecks += 1;
+    }
+  }
+  const checksText =
+    summaryChecks.length === 0
+      ? "-"
+      : `${summaryChecks.join(", ")}${omittedSummaryChecks > 0 ? ` (+${String(omittedSummaryChecks)} omitted)` : ""}`;
+  const composed = [
+    "systemic integration-base failure confirmed",
+    `evidence=${detail.evidence.kind}`,
+    `integrationSha=${detail.integrationSha}`,
+    `checks=${checksText}`,
+    ...(detail.fixRef === undefined ? [] : [`fixRef=${detail.fixRef}`]),
+    `confirmationSource=${detail.confirmationSource}`,
+    `reason=${detail.reason}`,
+    `fix the integration base then re-run jaiship verify gates ${changeRef} --quality-gates`,
+  ].join("; ");
+  const summary = markerLine(redact === undefined ? composed : redact(composed), 512);
+  return {
+    ok: false,
+    error: {
+      kind: "verify",
+      code: "verify.gates.failed",
+      summary,
+      detail: {
+        report: {
+          changeRef,
+          systemicBaseFailure: detail,
+        },
+      },
+    },
+  };
 };
 
 /** Build the fail-closed `verify.gates.unavailable` refusal for a marker (GH-597). */
@@ -1570,6 +1711,83 @@ export const createVerifyGatesQualityHandler = (
       if (!initial.ok) return initial.failure;
       baselineFacts = initial.facts;
     }
+    const nowMs = quality.nowMs ?? runtime.nowMs;
+    const systemic = quality.systemicBaseClassification;
+    let systemicIdentity:
+      | { readonly repository: string; readonly integrationSha: string }
+      | undefined;
+    if (systemic !== undefined) {
+      let lookup: SystemicBaseFailureLookup | undefined;
+      try {
+        lookup = await systemic.lookup(ref);
+      } catch {
+        lookup = undefined;
+      }
+      if (
+        lookup !== undefined &&
+        lookup.status === "read" &&
+        Array.isArray(lookup.record?.entries)
+      ) {
+        systemicIdentity = {
+          repository: lookup.repository,
+          integrationSha: lookup.integrationSha,
+        };
+        const now = nowMs();
+        const ordered = lookup.record.entries
+          .filter(
+            (entry) =>
+              entry.repository === lookup.repository &&
+              entry.integrationSha === lookup.integrationSha,
+          )
+          .sort((left, right) => {
+            const leftMs = Date.parse(left.classifiedAt);
+            const rightMs = Date.parse(right.classifiedAt);
+            return (
+              (Number.isFinite(rightMs) ? rightMs : Number.NEGATIVE_INFINITY) -
+              (Number.isFinite(leftMs) ? leftMs : Number.NEGATIVE_INFINITY)
+            );
+          });
+        let match: SystemicBaseFailureEntry | undefined;
+        for (const entry of ordered) {
+          if (!Array.isArray(entry.checks)) continue;
+          const probeDecision = evaluateSystemicBaseFailureAdmission({
+            repository: lookup.repository,
+            integrationSha: lookup.integrationSha,
+            checks: entry.checks,
+            nowMs: now,
+            lookup,
+          });
+          if (
+            probeDecision.verdict === "proceed" &&
+            probeDecision.reason === "confirmation-unavailable"
+          ) {
+            match = entry;
+            break;
+          }
+        }
+        if (match !== undefined) {
+          let confirmation: SystemicCandidateConfirmation;
+          try {
+            confirmation = await systemic.confirm(match);
+          } catch {
+            confirmation = { status: "unavailable" };
+          }
+          if (confirmation.status === "confirmed") {
+            const decision = evaluateSystemicBaseFailureAdmission({
+              repository: lookup.repository,
+              integrationSha: lookup.integrationSha,
+              checks: confirmation.checks,
+              nowMs: now,
+              lookup,
+              confirmation,
+            });
+            if (decision.verdict === "refuse") {
+              return systemicAdmissionRefusal(ref, decision, quality.redactDiagnostics);
+            }
+          }
+        }
+      }
+    }
     // GH-597: acquire the per-lane marker after aggregate-command/local-suite
     // validation and before the aggregate battery spawns.
     const admission = admitBattery(runtime, ref, "quality-gates");
@@ -1986,6 +2204,42 @@ export const createVerifyGatesQualityHandler = (
             );
           }
           return unavailable("run ledger", new Error("the terminal run row could not be verified"));
+        }
+      }
+      if (verdict === "fail" && systemic !== undefined) {
+        const checks = deriveLocalSystemicFailureChecks({
+          failingSteps: (run.finishedSteps ?? [])
+            .filter((entry) => entry.verdict === "fail")
+            .map((entry) => entry.step),
+          ...(command.declaredCommand === undefined
+            ? {}
+            : { declaredCommand: command.declaredCommand }),
+          localSuites: suites,
+        });
+        if (checks !== undefined) {
+          let observation: SystemicBaseFailureEvidenceObservation | undefined;
+          try {
+            observation = await systemic.readBaseEvidence(ref, {
+              repository: systemicIdentity?.repository ?? "",
+              integrationSha: systemicIdentity?.integrationSha ?? "",
+              checks,
+            });
+          } catch {
+            observation = undefined;
+          }
+          if (observation !== undefined) {
+            const entry = deriveSystemicBaseFailureEntry({
+              ...observation,
+              classifiedAt: new Date(nowMs()).toISOString(),
+            });
+            if (entry !== undefined) {
+              try {
+                await systemic.record(entry);
+              } catch {
+                // A classification write refusal is non-gating (GH-667 DEC-04).
+              }
+            }
+          }
         }
       }
       if (quality.recordRun !== undefined) {

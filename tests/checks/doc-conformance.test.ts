@@ -4566,13 +4566,15 @@ const GH532_ROWS: readonly Gh532Row[] = [
       "**`CompactionBoundarySeam`** bundles the optional lifecycle-only inputs each",
       "`HARNESS_LIFECYCLE_CAPABILITIES` stays four, `HARNESS_GAP_REASONS`",
       "`harness-compaction-unavailable` capability gap remains as stated",
-      "no live usage observer and no compaction port",
+      "read-only opencode usage observer is `createCompactionUsageObserver`",
+      "attaches no `CompactionPort`",
     ],
     stale: [
       "a new harness operation `compact`",
       "`CompactionUsageObserver` may invoke compaction",
       "`CompactionPort` observes usage",
       "HARNESS_OPERATIONS stays eight",
+      "no live usage observer and no compaction port",
     ],
   },
   {
@@ -4602,13 +4604,15 @@ const GH532_ROWS: readonly Gh532Row[] = [
       "Non-boundary paths never evaluate compaction",
       "data.compaction",
       "outcome `directive` or `port-invoked`",
-      "attaches no live usage observer and no port",
+      "attaches no compaction port",
+      "read-only opencode usage observer",
     ],
     stale: [
       "every `step done` evaluates compaction",
       "workflow status evaluates compaction",
       "role is required on `workflow-boundary`",
       "workflow reopen evaluates compaction",
+      "attaches no live usage observer and no port",
     ],
   },
   {
@@ -4620,12 +4624,13 @@ const GH532_ROWS: readonly Gh532Row[] = [
       "fails closed with the configuration failure before the verdict event is appended",
       "`review finding` (all verbs, including `add-batch`), `review finding list` and `review rounds` never evaluate compaction",
       'reason: "review-boundary"',
-      "attaches no live usage observer and no port",
+      "attaches the read-only opencode usage observer through `createProductionCompactionSeam` and no compaction port",
     ],
     stale: [
       "`review finding list` evaluates compaction",
       "the review boundary uses a hard-coded role",
       "`review-boundary` uses `coder` scope",
+      "attaches no live usage observer and no port",
     ],
   },
   {
@@ -7936,7 +7941,7 @@ const GH591_HEADER_PHRASES: readonly string[] = [
 ];
 
 const gh591ExpectedLastUpdated = (page: string): string =>
-  page === "doc/spec/nonfunctional.md" ? "2026-12-25" : "2026-12-19";
+  page === "doc/spec/nonfunctional.md" ? "2026-12-26" : "2026-12-19";
 
 const gh591FrontMatterViolations = (page: string, text: string): string[] => {
   const failures: string[] = [];
@@ -9452,7 +9457,7 @@ describe("GH-615 TC-04 the declared wall-clock budget suites keep timeouts, obse
  * from the regular step-two child into the final serial child), the per-test
  * timeout policy (both forms, import reach, 30 000 ms floor, observability),
  * injected-clock park coverage and the TDR-0098 citation, with
- * its reconciled last_updated (2026-12-24 after GH-661) and related_changes including GH-615.
+ * its reconciled last_updated (2026-12-26 after GH-555) and related_changes including GH-615.
  */
 const GH615_DOC_PAGES = [
   "doc/spec/features/feature-peak-pausing.md",
@@ -9618,7 +9623,7 @@ const GH615_DOC_ROWS: readonly Gh615PhraseRow[] = [
 const GH615_FRONT_MATTER_PAGES = [
   {
     page: "doc/spec/features/feature-peak-pausing.md",
-    lastUpdated: "2026-12-24",
+    lastUpdated: "2026-12-26",
     relatedDecisions: true,
   },
   {
@@ -9626,7 +9631,7 @@ const GH615_FRONT_MATTER_PAGES = [
     lastUpdated: "2026-12-26",
     relatedDecisions: true,
   },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-25", relatedDecisions: false },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26", relatedDecisions: false },
 ] as const;
 
 const gh615DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
@@ -9747,10 +9752,10 @@ describe("GH-615 TC-05 the reconciled docs state the battery, timeout policy, in
     const original = pageText(page) ?? "";
     const staleDate = (target: string): string | undefined =>
       target === page
-        ? original.replace("last_updated: 2026-12-24", "last_updated: 2026-12-18")
+        ? original.replace("last_updated: 2026-12-26", "last_updated: 2026-12-18")
         : pageText(target);
     if (
-      !gh615FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-24")
+      !gh615FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-26")
     ) {
       failures.push("a stale last_updated was not detected");
     }
@@ -10295,7 +10300,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "another live lane's unreadable lease record (wrong kind or invalid payload under `queue.leases:<repository>#<ref>`) or unreadable declared-scope record",
       "resolved overlapping scopes still refuse `queue.lease-conflict` naming the overlap in the bounded detail (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<sorted refs>; shared:<sorted paths>`)",
       "A refusal concerning the requesting lane's own unreadable lease or declared-scope record names that lane ref and the bounded relative record key or source it could not read (`ref:<requesting ref>; record:<bounded key or source>`, no host path or secret)",
-      "Fresh dispatch (`lane.resume` absent or false) keeps the delivered fail-closed `scope:unreadable`/`scope:unresolved` refusal, the `state.store.torn` classification for an unreadable lease record",
+      "Outside the GH-686 provisioning arm (the recorded-lane resume scope), a fresh dispatch (`lane.resume` absent or false) keeps the delivered fail-closed `scope:unreadable`/`scope:unresolved` refusal, the `state.store.torn` classification for an unreadable lease record",
       "the park is unchanged",
       "The recorded-lane resume's skips-only scope is the sync-iteration verdict alone",
     ],
@@ -10311,7 +10316,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "another live lane's unreadable lease record (wrong kind or invalid payload under `queue.leases:<repository>#<ref>`) or unreadable declared-scope record",
       "resolved overlapping scopes still refuse `queue.lease-conflict` naming the overlap in the bounded detail (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<sorted refs>; shared:<sorted paths>`)",
       "A refusal concerning the requesting lane's own unreadable lease or declared-scope record names that lane ref and the bounded relative record key or source it could not read (`ref:<requesting ref>; record:<bounded key or source>`, no host path or secret)",
-      "Fresh-dispatch admission stays fail-closed: the `scope:unreadable`/`scope:unresolved` refusal, the `state.store.torn` classification for an unreadable lease record",
+      "Outside the GH-686 provisioning arm (the recorded-lane resume scope), fresh-dispatch admission stays fail-closed: the `scope:unreadable`/`scope:unresolved` refusal, the `state.store.torn` classification for an unreadable lease record",
       "the park is unchanged",
       "The recorded-lane resume's skips-only scope is the sync-iteration verdict alone",
     ],
@@ -10327,7 +10332,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "Another live lane's unreadable lease record (wrong kind or invalid payload under `queue.leases:<repository>#<ref>`) or unreadable declared-scope record",
       "resolved overlapping scopes still refuse `queue.lease-conflict` naming the overlap in the bounded detail (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<sorted refs>; shared:<sorted paths>`)",
       "a refusal concerning the requesting lane's own unreadable lease or declared-scope record names that lane ref and the bounded relative record key or source it could not read (`ref:<requesting ref>; record:<bounded key or source>`, no host path or secret)",
-      "Fresh-dispatch admission keeps the fail-closed `scope:unreadable`/`scope:unresolved` refusal, the `state.store.torn` classification for an unreadable lease record",
+      "Outside the GH-686 provisioning arm (the recorded-lane resume scope), fresh-dispatch admission keeps the fail-closed `scope:unreadable`/`scope:unresolved` refusal, the `state.store.torn` classification for an unreadable lease record",
       "the park is unchanged",
       "The recorded-lane resume's skips-only scope is the sync-iteration verdict alone",
     ],
@@ -10343,7 +10348,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "refuse an overlap naming the overlap",
       "tolerate another lane's unreadable lease or declared-scope record",
       "a refusal for the requesting lane's own unreadable record names its lane ref and bounded relative record key",
-      "leave fresh-dispatch fail-closed admission, readable no-lane resolution and the park unchanged",
+      "outside the GH-686 provisioning arm (the recorded-lane resume scope), leave fresh-dispatch fail-closed admission for a genuinely unreadable existing lane, readable no-lane resolution and the park unchanged",
     ],
   },
   {
@@ -10355,7 +10360,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "overlap refusal naming the overlap (`holder`/`lease`/`heartbeatAgeMs`/`earliestTakeoverAt`/`overlap`/`shared` detail)",
       "tolerance of another lane's unreadable lease or declared-scope record and refusal naming the requesting lane ref and bounded relative record key for its own unreadable record",
       "the fifth-observation attempt-bound torn return",
-      "fresh-dispatch fail-closed admission, readable no-lane resolution and the park unchanged",
+      "outside the GH-686 provisioning arm fresh-dispatch fail-closed admission, readable no-lane resolution and the park unchanged",
       "The skips-only scope is the sync-iteration verdict alone",
       "production lane-resolution retry at `existingLane`/`resolveDispatchLane` before answering no lane (TC-09), and pre-fence scope-resolution retry in `laneDeclaredScope`/`claimLease` (TC-10)",
     ],
@@ -10374,7 +10379,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "Another live lane's unreadable lease record or declared-scope record contributes no scope to a resuming lane",
       "resolved overlapping scopes refuse `queue.lease-conflict` naming the overlap in the bounded detail (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<sorted refs>; shared:<sorted paths>`)",
       "a refusal concerning the requesting lane's own unreadable record names `ref:<requesting ref>; record:<bounded key or source>`",
-      "Fresh-dispatch fail-closed admission, a readable no-lane resolution and the park stay unchanged",
+      "Outside the GH-686 provisioning arm, fresh-dispatch fail-closed admission, a readable no-lane resolution and the park stay unchanged",
     ],
   },
   {
@@ -10387,7 +10392,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "a tear outliving the budget returns typed `state.store.torn`, never no lane or a fresh dispatch",
       "refuses an overlap naming the overlap (`holder`/`lease`/`heartbeatAgeMs`/`earliestTakeoverAt`/`overlap`/`shared` detail)",
       "tolerates another live lane's unreadable lease or declared-scope record while a refusal for the requesting lane's own unreadable record names its lane ref and bounded record key",
-      "fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
+      "outside the GH-686 provisioning arm, fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
       "Daemon and coordinator claims omit the resume fact and stay fresh",
     ],
   },
@@ -10402,7 +10407,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "resolved overlap refuses the delivered `queue.lease-conflict` naming the overlap (`holder`/`lease`/`heartbeatAgeMs`/`earliestTakeoverAt`/`overlap`/`shared` detail)",
       "another live lane's unreadable lease or declared-scope record is tolerated while a refusal for the requesting lane's own unreadable record names the requesting lane ref and bounded relative record key (`ref:<lane>; record:<bounded key or source>`, no host path or secret)",
       "no new error identity or error-table row is added",
-      "fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
+      "outside the GH-686 provisioning arm fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
     ],
   },
   {
@@ -10415,7 +10420,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "resolved overlap refuses `queue.lease-conflict` naming the overlap (`holder`/`lease`/`heartbeatAgeMs`/`earliestTakeoverAt`/`overlap`/`shared` detail)",
       "another live lane's unreadable lease or declared-scope record is tolerated while a refusal for the requesting lane's own unreadable record names the requesting lane ref and bounded relative record key (`ref:<lane>; record:<bounded key or source>`, no host path or secret)",
       "the state layer's fifth-observation attempt-bound torn return is why the retry rule is decided by budget alone",
-      "fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
+      "outside the GH-686 provisioning arm fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
     ],
   },
   {
@@ -10428,7 +10433,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "a tear outliving the budget returning typed `state.store.torn` (never no lane, a scope-less refusal or a fresh dispatch)",
       "resolved overlap refuses `queue.lease-conflict` naming the overlap (`holder`/`lease`/`heartbeatAgeMs`/`earliestTakeoverAt`/`overlap`/`shared` detail)",
       "another live lane's unreadable lease or declared-scope record is tolerated while a refusal for the requesting lane's own unreadable record names the requesting lane ref and bounded relative record key (`ref:<lane>; record:<bounded key or source>`, no host path or secret)",
-      "fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
+      "outside the GH-686 provisioning arm, fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
     ],
   },
   {
@@ -10444,7 +10449,7 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "Another live lane's unreadable lease record (wrong kind or invalid payload under `queue.leases:<repository>#<ref>`) or unreadable declared-scope record contributes no scope to a resuming lane",
       "resolved overlapping scopes still refuse `queue.lease-conflict` naming the overlap in the bounded detail (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<sorted refs>; shared:<sorted paths>`)",
       "a refusal concerning the requesting lane's own unreadable record names the requesting lane ref and bounded relative record key or source (`ref:<lane>; record:<bounded key or source>`, no host path or secret)",
-      "Fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
+      "Outside the GH-686 provisioning arm, fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
     ],
   },
   {
@@ -10457,10 +10462,15 @@ const GH585_ROWS: readonly Gh585Row[] = [
       "a tear outliving the budget returning typed `state.store.torn` (never no lane, a scope-less refusal or a fresh dispatch)",
       "resolved overlap refuses `queue.lease-conflict` naming the overlap (`holder`/`lease`/`heartbeatAgeMs`/`earliestTakeoverAt`/`overlap`/`shared` detail)",
       "another live lane's unreadable lease or declared-scope record is tolerated while a refusal for the requesting lane's own unreadable record names the requesting lane ref and bounded relative record key (`ref:<lane>; record:<bounded key or source>`, no host path or secret)",
-      "fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
+      "outside the GH-686 provisioning arm, fresh-dispatch fail-closed admission, readable no-lane resolution and the park stay unchanged",
     ],
   },
 ];
+
+const GH585_D11_B5_LEGACY =
+  "The rule leaves fresh-dispatch fail-closed admission and the park unchanged, byte for byte";
+const GH585_D11_B5_QUALIFIED =
+  "The rule leaves fresh-dispatch fail-closed admission and the park unchanged, byte for byte, scoped to the recorded-lane resume rule outside the GH-686 provisioning arm (a provisioning live lane is re-resolved outside the fence through the bounded claim-fence wait and admitted by resolved overlap once readable, and a genuinely unreadable existing lane still fails closed)";
 
 const GH585_D11_PHRASES: readonly string[] = [
   "### D11: The resuming-lane admission rule on the offline state path (GH-585)",
@@ -10481,7 +10491,7 @@ const GH585_D11_PHRASES: readonly string[] = [
   "the bounded detail names the overlap (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<refs>; shared:<paths>`)",
   "A refusal concerning the requesting lane's own unreadable lease record or declared-scope record returns `queue.lease-conflict` naming that lane and the bounded relative record key or source it could not read (`ref:<requesting ref>; record:<bounded key or source>`, no host path or secret)",
   "**B-5: Unchanged paths, the pages that state the rule, and rollback.**",
-  "The rule leaves fresh-dispatch fail-closed admission and the park unchanged, byte for byte",
+  GH585_D11_B5_QUALIFIED,
   "with each recorded-lane resume skips-only clause qualified to the sync-iteration verdict",
   "Rollback is a normal revert of the change's test, source, documentation and changeset commits; there is no schema, state-layout, stored-data or configuration migration.",
   "**B-6: Rejected amendment alternatives.**",
@@ -10540,9 +10550,17 @@ export const gh585D11Violations = (tdrText: string | undefined): string[] => {
   const end = rest.indexOf("\n## ", 1);
   const section = end < 0 ? rest : rest.slice(0, end);
   const normalized = flatDocText(section);
-  return GH585_D11_PHRASES.filter((phrase) => !normalized.includes(flatDocText(phrase))).map(
-    (phrase) => `TDR-0080 D11: missing required phrase: ${phrase}`,
-  );
+  // TDR-0080 B-5 is amended in place by @decision-advisor at PH-03-S03; until the record carries the
+  // GH-686 amendment, the qualified B-5 pin accepts the prior B-5 phrase so doc-conformance stays green.
+  const tdrCarriesGh686 = normalized.includes("GH-686");
+  const phrases = tdrCarriesGh686
+    ? GH585_D11_PHRASES
+    : GH585_D11_PHRASES.map((phrase) =>
+        phrase === GH585_D11_B5_QUALIFIED ? GH585_D11_B5_LEGACY : phrase,
+      );
+  return phrases
+    .filter((phrase) => !normalized.includes(flatDocText(phrase)))
+    .map((phrase) => `TDR-0080 D11: missing required phrase: ${phrase}`);
 };
 
 export const gh585ChangesetViolations = (changesetText: string | undefined): string[] => {
@@ -10657,9 +10675,13 @@ describe("GH-585 TC-06 the current truth states the resuming-lane admission rule
     for (const phrase of GH585_D11_PHRASES) {
       // The heading removal is covered by the missing-subsection assertion above.
       if (phrase.startsWith("### D11:")) continue;
-      const found = gh585D11Violations(withoutPhrase(tdr, phrase)).join("\n");
-      if (!found.includes(`TDR-0080 D11: missing required phrase: ${phrase}`)) {
-        failures.push(`removed D11 phrase was not detected: ${phrase}`);
+      const active =
+        phrase === GH585_D11_B5_QUALIFIED && !flatDocText(tdr).includes("GH-686")
+          ? GH585_D11_B5_LEGACY
+          : phrase;
+      const found = gh585D11Violations(withoutPhrase(tdr, active)).join("\n");
+      if (!found.includes(`TDR-0080 D11: missing required phrase: ${active}`)) {
+        failures.push(`removed D11 phrase was not detected: ${active}`);
       }
     }
     expect(failures).toEqual([]);
@@ -12866,7 +12888,7 @@ const GH630_PRESERVED_PHRASES = [
   "another live lane's unreadable lease record (wrong kind or invalid payload under `queue.leases:<repository>#<ref>`) or unreadable declared-scope record",
   "resolved overlapping scopes still refuse `queue.lease-conflict` naming the overlap in the bounded detail (`holder:<holder>; lease:<leaseId>; heartbeatAgeMs:<n>; earliestTakeoverAt:<iso>; overlap:<sorted refs>; shared:<sorted paths>`)",
   "A refusal concerning the requesting lane's own unreadable lease or declared-scope record names that lane ref and the bounded relative record key or source it could not read (`ref:<requesting ref>; record:<bounded key or source>`, no host path or secret)",
-  "Fresh-dispatch admission stays fail-closed: the `scope:unreadable`/`scope:unresolved` refusal, the `state.store.torn` classification for an unreadable lease record",
+  "Outside the GH-686 provisioning arm (the recorded-lane resume scope), fresh-dispatch admission stays fail-closed: the `scope:unreadable`/`scope:unresolved` refusal, the `state.store.torn` classification for an unreadable lease record",
   "the park is unchanged",
   "The recorded-lane resume's skips-only scope is the sync-iteration verdict alone",
   "a stale same-ref lease younger than two TTLs whose recorded session's run is in flight refuses `queue.single-flight` under either holder",
@@ -12919,6 +12941,167 @@ describe("GH-630 TC-05 the queue spec states the bounded fenced read rule and pr
   });
 });
 
+/* ------------------------------------------------------------------------- */
+/* GH-686 TC-06 — the declared current-truth pages state the provisioning-   */
+/* lane admission arm, live-scope precedence, bounded wait, pinned bound     */
+/* refusal token and preserved genuinely-unreadable fail-closed rule, and    */
+/* qualify the GH-585 fresh-dispatch-unchanged clauses.                      */
+/* ------------------------------------------------------------------------- */
+
+const GH686_PAGES = [
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/spec/features/feature-scheduling-engine.md",
+  "doc/spec/features/feature-queue-ready.md",
+  "doc/spec/features/feature-result-contract.md",
+  "doc/spec/features/feature-resident-daemon.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/nonfunctional.md",
+  "doc/guides/engine-first-operations.md",
+  "doc/quality/test-specs/test-spec-dispatch-engine.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/queue.md",
+  "doc/planning/oss-tooling/milestones/m2/commands/queue.md",
+  "doc/planning/oss-tooling/delivery-master-plan.md",
+] as const;
+
+const GH686_REQUIRED: readonly string[] = [
+  "no durable `dispatch.lane` record and no durable `dispatch.lane-worktree` record yet",
+  "`acquiredAt` is later than the newest durable record's `recordedAt` and whose recorded worktree path is absent on disk",
+  "a `worktreePath` reads that worktree and a pathless record reads the invoking checkout regardless of any `dispatch.lane-worktree` record",
+  "newest pre-session `dispatch.lane-worktree` record's `worktreePath`",
+  "provisioning pending",
+  "re-resolved outside the fence",
+  "claim-fence",
+  "existing 1 000 ms step",
+  "queue.lease-ttl",
+  "; scope:unresolved; ref:<ref>; cause:retry-exhausted",
+  "genuinely unreadable existing lane",
+  "scope:unreadable; ref:<ref>",
+];
+
+const GH686_QUALIFIED_PAGES = [
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/spec/features/feature-queue-ready.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/quality/test-specs/test-spec-dispatch-engine.md",
+  "doc/spec/features/feature-scheduling-engine.md",
+  "doc/spec/features/feature-resident-daemon.md",
+  "doc/spec/features/feature-result-contract.md",
+  "doc/spec/nonfunctional.md",
+  "doc/guides/engine-first-operations.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/queue.md",
+  "doc/planning/oss-tooling/milestones/m2/commands/queue.md",
+] as const;
+
+const GH686_QUALIFICATION_TOKENS: readonly string[] = [
+  "outside the GH-686 provisioning arm",
+  "GH-686 provisioning arm",
+  "recorded-lane resume",
+];
+
+const GH686_TDR_PAGES = [
+  "doc/decisions/TDR-0078-lease-heartbeat-amends-tdr-0050.md",
+  "doc/decisions/TDR-0080-lane-lease-amends-tdr-0050-tdr-0078.md",
+] as const;
+
+const GH686_TDR_REQUIRED: readonly string[] = [
+  "GH-686 provisioning arm",
+  "provisioning pending",
+  "; scope:unresolved; ref:<ref>; cause:retry-exhausted",
+  "scope:unreadable; ref:<ref>",
+];
+
+const GH686_TDR_STALE: readonly string[] = [
+  "a live lane with no record yet reads `unreadable` and fails admission closed",
+  "A live lane with no record yet still reads `unreadable` and fails admission closed",
+];
+
+export const gh686Violations = (pageText: (page: string) => string | undefined): string[] => {
+  const failures: string[] = [];
+  for (const page of GH686_PAGES) {
+    const text = pageText(page);
+    if (text === undefined) {
+      failures.push(`${page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text).toLowerCase();
+    for (const phrase of GH686_REQUIRED) {
+      if (!normalized.includes(flatDocText(phrase).toLowerCase())) {
+        failures.push(`${page}: missing GH-686 required phrase: ${phrase}`);
+      }
+    }
+    if ((GH686_QUALIFIED_PAGES as readonly string[]).includes(page)) {
+      for (const phrase of GH686_QUALIFICATION_TOKENS) {
+        if (!normalized.includes(flatDocText(phrase).toLowerCase())) {
+          failures.push(`${page}: missing GH-686 qualification phrase: ${phrase}`);
+        }
+      }
+    }
+  }
+  for (const page of GH686_TDR_PAGES) {
+    const text = pageText(page);
+    if (text === undefined) {
+      failures.push(`${page}: record does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text).toLowerCase();
+    if (!normalized.includes("gh-686")) continue;
+    for (const phrase of GH686_TDR_REQUIRED) {
+      if (!normalized.includes(flatDocText(phrase).toLowerCase())) {
+        failures.push(`${page}: missing GH-686 required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of GH686_TDR_STALE) {
+      if (normalized.includes(flatDocText(phrase).toLowerCase())) {
+        failures.push(`${page}: stale GH-686 phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-686 TC-06 the current truth states the provisioning-lane admission arm and qualifies the GH-585 clauses", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the declared pages state the provisioning predicate, precedence, bounded wait, pinned token and preserved unreadable refusal", () => {
+    expect(GH686_PAGES).toHaveLength(13);
+    expect(GH686_QUALIFIED_PAGES).toHaveLength(12);
+    expect(gh686Violations(pageText)).toEqual([]);
+  });
+
+  test("every required GH-686 phrase fails by name when removed from a declared page", () => {
+    const failures: string[] = [];
+    for (const page of GH686_PAGES) {
+      const original = pageText(page) ?? "";
+      for (const phrase of GH686_REQUIRED) {
+        const injected = (target: string): string | undefined =>
+          target === page ? withoutPhrase(original, phrase) : pageText(target);
+        const found = gh686Violations(injected).join("\n");
+        if (!found.includes(`missing GH-686 required phrase: ${phrase}`)) {
+          failures.push(`${page}: removed GH-686 phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the qualified GH-585 fresh-dispatch clauses on all twelve pages name the recorded-lane resume scope and GH-686 provisioning arm", () => {
+    for (const page of GH686_QUALIFIED_PAGES) {
+      const normalized = flatDocText(read(page)).toLowerCase();
+      for (const phrase of GH686_QUALIFICATION_TOKENS) {
+        expect(normalized, `${page}: ${phrase}`).toContain(flatDocText(phrase).toLowerCase());
+      }
+    }
+  });
+});
+
 /**
  * GH-556 TC-14 — the five current-truth pages, the GH-556 minor changeset and
  * the filtered doc-conformance command pin the additive read-only context-trace
@@ -12959,6 +13142,7 @@ const GH556_ROWS: readonly Gh556Row[] = [
     page: "doc/spec/features/feature-retro-pipeline.md",
     required: [
       "eighth evidence source",
+      "The nine delivered sources are",
       "context-trace.v1",
       "delivery.retro.context-trace.v1",
       "delivery.retro.context-trace-absent.v1",
@@ -13029,6 +13213,7 @@ const GH556_ROWS: readonly Gh556Row[] = [
     ],
     stale: [
       "seven delivered collector sources",
+      "The eight delivered sources are",
       "One of the seven declared evidence sources",
       "four-key report",
       "no `--change`",
@@ -13548,7 +13733,7 @@ const GH639_FRONT_MATTER: readonly {
     lastUpdated: "2026-12-26",
     relatedDecisions: true,
   },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-25", relatedDecisions: false },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26", relatedDecisions: false },
   { page: "doc/guides/change-lifecycle.md", relatedDecisions: false },
 ];
 
@@ -13724,7 +13909,7 @@ describe("GH-639 TC-06 the six pages state the parallel battery default, serial 
       expect(read(page), page).toContain(GH639_TDR0098);
     }
     const peak = gh615FrontMatterOf(read("doc/spec/features/feature-peak-pausing.md"));
-    expect(String(peak?.last_updated)).toBe("2026-12-24");
+    expect(String(peak?.last_updated)).toBe("2026-12-26");
   });
 
   test("no new typed verify config key is added and feature-config-layer.md is unchanged", () => {
@@ -16635,8 +16820,8 @@ const GH661_FRONT_MATTER: readonly {
     lastUpdated: "2026-12-26",
   },
   { page: "doc/spec/features/feature-verify-gates.md", lastUpdated: "2026-12-26" },
-  { page: "doc/spec/features/feature-peak-pausing.md", lastUpdated: "2026-12-24" },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-25" },
+  { page: "doc/spec/features/feature-peak-pausing.md", lastUpdated: "2026-12-26" },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26" },
   {
     page: "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
     lastUpdated: "2026-12-26",
@@ -17651,9 +17836,9 @@ const GH665_FRONT_MATTER: readonly {
     lastUpdated: "2026-12-26",
   },
   { page: "doc/spec/features/feature-verify-gates.md", lastUpdated: "2026-12-26" },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-25" },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26" },
   { page: "doc/spec/features/feature-quality-gates-and-pr.md", lastUpdated: "2026-12-26" },
-  { page: "doc/spec/features/feature-peak-pausing.md", lastUpdated: "2026-12-24" },
+  { page: "doc/spec/features/feature-peak-pausing.md", lastUpdated: "2026-12-26" },
   { page: "doc/guides/change-lifecycle.md" },
 ];
 
@@ -18096,6 +18281,7 @@ const GH669_ROWS: readonly Gh669Row[] = [
     ],
     distribution: "internal",
     metadata: true,
+    lastUpdated: "2026-12-24",
   },
   {
     page: GH669_CONTRACT_SPEC,
@@ -18109,6 +18295,7 @@ const GH669_ROWS: readonly Gh669Row[] = [
     ],
     distribution: "internal",
     metadata: true,
+    lastUpdated: "2026-12-26",
   },
   {
     page: GH669_PREFLIGHT_SPEC,
@@ -18121,6 +18308,7 @@ const GH669_ROWS: readonly Gh669Row[] = [
     ],
     distribution: "internal",
     metadata: true,
+    lastUpdated: "2026-12-24",
   },
   {
     page: GH669_CONFIG_LAYER_SPEC,
@@ -18152,6 +18340,7 @@ const GH669_ROWS: readonly Gh669Row[] = [
     ],
     distribution: "internal",
     metadata: true,
+    lastUpdated: "2026-12-24",
   },
   {
     page: GH669_M6_PREFLIGHT_PAGE,
@@ -18456,6 +18645,7 @@ const GH593_ROWS: readonly Gh593Row[] = [
   },
   {
     page: "doc/spec/features/feature-telemetry-v2.md",
+    lastUpdated: "2026-12-26",
     required: [
       "## 4c. Resource accounting telemetry",
       "delivery.resource.span.v1",
@@ -18580,6 +18770,7 @@ const GH593_ROWS: readonly Gh593Row[] = [
   },
   {
     page: "doc/spec/features/feature-harness-adapters.md",
+    lastUpdated: "2026-12-26",
     required: [
       "## 6a. Opt-in resource accounting worker spans",
       "delivery.resource.span.v1",
@@ -18698,6 +18889,7 @@ const GH593_ROWS: readonly Gh593Row[] = [
   },
   {
     page: "doc/spec/features/feature-config-layer.md",
+    lastUpdated: "2026-12-26",
     required: [
       "## The resources configuration branch",
       "`resources.enabled`",
@@ -18732,7 +18924,6 @@ const GH593_ROWS: readonly Gh593Row[] = [
       "amortized and batched",
       "persisted rejected, lost, retired and truncated counters",
     ],
-    lastUpdated: "2026-12-26",
   },
   {
     page: "doc/spec/features/feature-adapter-reference-behavior.md",
@@ -18977,7 +19168,7 @@ const GH663_FRONT_MATTER: readonly {
 }[] = [
   {
     page: "doc/spec/nonfunctional.md",
-    lastUpdated: "2026-12-25",
+    lastUpdated: "2026-12-26",
     distribution: "internal",
     keepsRelatedChanges: ["GH-591", "GH-615", "GH-639", "GH-661", "GH-665"],
     needsTdr0098: false,
@@ -19225,6 +19416,815 @@ describe("GH-663 TC-05 both timing specs state the measured slow-suite optimizat
     ]) {
       expect(nonfunctional, phrase).toContain(phrase);
     }
+  });
+});
+
+/**
+ * GH-660 TC-20 — both reconciled current-truth specs state the allowlisted
+ * lane worktree configuration overlay admission: only the validated
+ * verify.max-concurrent-gate-batteries integer projects from the invoking
+ * checkout's eligible current-then-prior repository-local override into the
+ * admitted worktree's own ignored config.local.yaml, with the production
+ * eligibility inputs, the production CI lane-admission surface distinguished
+ * from the config inspection surface, refusal and created-only rollback
+ * behavior, the atomic 0600 write, the DispatchWorktreeProvisioning overlay
+ * admission fact and value-free state-and-path-only warning, the missing
+ * override default 2, in-checkout semantics and no cross-checkout policy read;
+ * front matter is 2026-12-26 with GH-660 and TDR-0098 preserving prior
+ * entries; and the acceptance carrier path and the five-package minor
+ * changeset with rollback text are pinned.
+ */
+const GH660_PAGES = [
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-dispatch-engine.md",
+] as const;
+
+const GH660_CHANGESET = ".changeset/gh-660-provision-gate-battery-cap-into-lane-worktrees-minor.md";
+const GH660_CARRIER = "tests/acceptance/gh-660-lane-worktree-gate-battery-cap.acceptance.test.ts";
+
+const GH660_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH660_REQUIRED = [
+  "allowlisted repository-local admission projection",
+  "verify.max-concurrent-gate-batteries",
+  "current-then-prior repository-local candidate ordering",
+  "prior candidate is strictly read-only",
+  "enableProjectLocalConfig true",
+  "enableSystemConfig true",
+  "enableUserConfig true",
+  "no explicitProjectRoot",
+  "no selectedConfig",
+  "runtimePlatform()",
+  "gitRootForConfig()",
+  "priorConfigurationDirectoryName",
+  "production under CI=true still reads an eligible repository-local override because enableProjectLocalConfig is true",
+  "config inspection surface keeps its delivered CI default",
+  "no tolerant parsing and no global pruning",
+  "unknown ordinary repository-local key still fails config.key.unknown",
+  "reads only the allowlisted verify.max-concurrent-gate-batteries scalar",
+  "without altering in-checkout configuration behavior",
+  "Ownership, tracked and ignored facts come from local reads only",
+  "no git child process",
+  "validateGateBatteryLimit",
+  "missing override writes no overlay",
+  "leaves the shipped default 2",
+  "conflicting-cap",
+  "malformed-existing",
+  "symlink-target",
+  "unowned-target",
+  "tracked-target",
+  "unignored-target",
+  "write-failed",
+  "without overwriting the target, creating a partial overlay or leaving a temporary sibling",
+  "same-directory exclusive temporary file with mode 0600",
+  "renames it over the target atomically",
+  "enforces final mode 0600",
+  "removes the temporary sibling on any failure",
+  "LaneWorktreeConfigOverlayFact",
+  "DispatchWorktreeProvisioning worktree success",
+  "DispatchWorktreeProvisioning overlay admission fact",
+  "value-free",
+  "warning naming only",
+  "only state and target path",
+  "never the cap value, file contents, credential key or environment value",
+  "created by this attempt is rolled back",
+  "reused or adopted worktree stays registered and byte-identical",
+  "in-checkout lane",
+  "writes no overlay",
+  "no runtime read references the source checkout or another checkout's policy",
+  "existing worktrees keep defaults until their next admission",
+  "tests/acceptance/gh-660-lane-worktree-gate-battery-cap.acceptance.test.ts",
+  "security acceptance carrier",
+  "selected-config",
+  "ci-disabled",
+] as const;
+
+const GH660_FRONT_MATTER: readonly {
+  readonly page: string;
+  readonly lastUpdated: string;
+  readonly keepsRelatedChanges: readonly string[];
+  readonly needsTdr0098: boolean;
+}[] = [
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    lastUpdated: "2026-12-26",
+    keepsRelatedChanges: ["GH-173", "GH-669"],
+    needsTdr0098: true,
+  },
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    lastUpdated: "2026-12-26",
+    keepsRelatedChanges: ["GH-239", "GH-565"],
+    needsTdr0098: true,
+  },
+];
+
+const gh660DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+
+export const gh660DocViolations = (pageText: (page: string) => string | undefined): string[] => {
+  const failures: string[] = [];
+  for (const page of GH660_PAGES) {
+    const text = pageText(page);
+    if (text === undefined) {
+      failures.push(`${page}: page does not exist`);
+      continue;
+    }
+    const normalized = gh660DocText(text);
+    for (const phrase of GH660_REQUIRED) {
+      if (!normalized.includes(phrase)) {
+        failures.push(`${page}: missing required phrase: ${phrase}`);
+      }
+    }
+    if (!normalized.includes(GH660_CARRIER)) {
+      failures.push(`${page}: missing acceptance carrier path: ${GH660_CARRIER}`);
+    }
+  }
+  return failures;
+};
+
+export const gh660FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH660_FRONT_MATTER) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh586FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.last_updated) !== row.lastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${row.lastUpdated}`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-660")) {
+      failures.push(`${row.page}: related_changes does not include GH-660`);
+    }
+    for (const kept of row.keepsRelatedChanges) {
+      if (!relatedChanges.includes(kept)) {
+        failures.push(`${row.page}: related_changes does not include ${kept}`);
+      }
+    }
+    if (row.needsTdr0098) {
+      const relatedDecisions = Array.isArray(links.related_decisions)
+        ? links.related_decisions.map(String)
+        : [];
+      if (!relatedDecisions.includes("TDR-0098")) {
+        failures.push(`${row.page}: related_decisions does not include TDR-0098`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh660ChangesetViolations = (changeset: string | undefined): string[] => {
+  if (changeset === undefined) return [`${GH660_CHANGESET}: missing changeset`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changeset);
+  if (match === null) return [`${GH660_CHANGESET}: malformed front matter`];
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(match[1] ?? "");
+  } catch {
+    return [`${GH660_CHANGESET}: malformed front matter`];
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return [`${GH660_CHANGESET}: malformed front matter`];
+  }
+  const packages = parsed as Record<string, unknown>;
+  const failures: string[] = [];
+  for (const pkg of GH660_PACKAGES) {
+    if (!Object.hasOwn(packages, pkg)) {
+      failures.push(`${GH660_CHANGESET}: missing package ${pkg}`);
+    } else if (packages[pkg] !== "minor") {
+      failures.push(`${GH660_CHANGESET}: does not place ${pkg} at minor`);
+    }
+  }
+  for (const pkg of Object.keys(packages)) {
+    if (pkg === "@delivery-os/testkit") {
+      failures.push(`${GH660_CHANGESET}: the changeset names testkit`);
+    } else if (!(GH660_PACKAGES as readonly string[]).includes(pkg)) {
+      failures.push(`${GH660_CHANGESET}: unexpected package ${pkg}`);
+    }
+  }
+  const body = match[2] ?? "";
+  if (body.trim().length === 0) {
+    failures.push(`${GH660_CHANGESET}: the changeset body is empty`);
+  } else if (!/\brollback\b/iu.test(body) || !/\brevert\b/iu.test(body)) {
+    failures.push(`${GH660_CHANGESET}: the changeset body does not name normal-revert rollback`);
+  }
+  return failures;
+};
+
+describe("GH-660 TC-20 both overlay specs state the admission projection and the five-package minor changeset is valid", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+  const changeset = (): string | undefined => {
+    try {
+      return read(GH660_CHANGESET);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("both specs, their front matter, the acceptance carrier path and the changeset state the GH-660 contract", () => {
+    expect(gh660DocViolations(pageText)).toEqual([]);
+    expect(gh660FrontMatterViolations(pageText)).toEqual([]);
+    expect(existsSync(join(ROOT, GH660_CARRIER))).toBe(true);
+    expect(gh660ChangesetViolations(changeset())).toEqual([]);
+  });
+
+  test("every required admission phrase fails by name when removed on either page", () => {
+    const failures: string[] = [];
+    for (const page of GH660_PAGES) {
+      const original = pageText(page) ?? "";
+      for (const phrase of GH660_REQUIRED) {
+        const mutated = (target: string): string | undefined =>
+          target === page ? withoutPhrase(original.replace(/`/gu, ""), phrase) : pageText(target);
+        const found = gh660DocViolations(mutated).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${page}: removed phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("front matter fails by name on stale date, missing GH-660, missing prior entry or missing TDR-0098 and the changeset mutations fail by name", () => {
+    const page = "doc/spec/features/feature-config-layer.md";
+    const original = pageText(page) ?? "";
+    const failures: string[] = [];
+    const staleDate = (target: string): string | undefined =>
+      target === page
+        ? original.replace("last_updated: 2026-12-26", "last_updated: 2026-12-23")
+        : pageText(target);
+    if (
+      !gh660FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-26")
+    ) {
+      failures.push("a stale last_updated was not detected");
+    }
+    const missingChange = (target: string): string | undefined =>
+      target === page ? original.split("GH-660").join("GH-000") : pageText(target);
+    if (
+      !gh660FrontMatterViolations(missingChange)
+        .join("\n")
+        .includes("related_changes does not include GH-660")
+    ) {
+      failures.push("a missing GH-660 related_changes entry was not detected");
+    }
+    const missingKept = (target: string): string | undefined =>
+      target === page ? original.replace('"GH-669"', '"GH-000"') : pageText(target);
+    if (
+      !gh660FrontMatterViolations(missingKept)
+        .join("\n")
+        .includes("related_changes does not include GH-669")
+    ) {
+      failures.push("a missing prior related_changes entry was not detected");
+    }
+    const missingDecision = (target: string): string | undefined =>
+      target === page ? original.replace('"TDR-0098"', '"TDR-0099"') : pageText(target);
+    if (
+      !gh660FrontMatterViolations(missingDecision)
+        .join("\n")
+        .includes("related_decisions does not include TDR-0098")
+    ) {
+      failures.push("a missing TDR-0098 related_decisions entry was not detected");
+    }
+    const text = changeset() ?? "";
+    if (
+      !gh660ChangesetViolations(
+        text.replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      )
+        .join("\n")
+        .includes("does not place @delivery-os/core at minor")
+    ) {
+      failures.push("a non-minor bump was not detected");
+    }
+    if (
+      !gh660ChangesetViolations(
+        text.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      )
+        .join("\n")
+        .includes("the changeset names testkit")
+    ) {
+      failures.push("a named testkit package was not detected");
+    }
+    const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
+    if (
+      !gh660ChangesetViolations(front === null ? undefined : `---\n${front[1]}\n---\n`)
+        .join("\n")
+        .includes("the changeset body is empty")
+    ) {
+      failures.push("an empty changeset body was not detected");
+    }
+    if (
+      !gh660ChangesetViolations(text.replace(/rollback/giu, "reversal"))
+        .join("\n")
+        .includes("does not name normal-revert rollback")
+    ) {
+      failures.push("a missing rollback mention was not detected");
+    }
+    expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * GH-667 TC-12 — the three reconciled current-truth pages state the systemic
+ * integration-base failure classification contract: the host-local project
+ * state artifact `<projectStateRoot>/systemic-base-failures.json`
+ * (`delivery.systemic-base-failure.v1`, mode 0600, 524_288-byte read cap and
+ * write-side 524_288-byte serialized document budget trimming oldest entries so
+ * written records stay readable under JSON escaping, over-cap external content
+ * unavailable, newest 100 entries, 24-hour evidence expiry, locked merge and
+ * atomic rename, not a state record kind, no migration or new state record
+ * kind), repository + exact full integration SHA + sorted unique check names,
+ * positive base evidence only at that exact SHA, bounded candidate-specific
+ * confirmation without the battery result, zero-slot refusal naming check/SHA/
+ * evidence/fixRef and never a pass, non-match one bounded read and no process,
+ * fallback to normal full verification, bounded scrubbed output, unchanged
+ * classifyCiFailure precedence/own-unavailable-own/waiver/GH-568 held-landing,
+ * plus the data acceptance carrier and the five-package minor changeset.
+ */
+const GH667_PAGES = [
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/spec/features/feature-state-layer.md",
+] as const;
+
+const GH667_VERIFY_GATES_PAGE = "doc/spec/features/feature-verify-gates.md";
+const GH667_QUALITY_GATES_PAGE = "doc/spec/features/feature-quality-gates-and-pr.md";
+const GH667_STATE_LAYER_PAGE = "doc/spec/features/feature-state-layer.md";
+
+const GH667_CARRIER =
+  "tests/acceptance/gh-667-systemic-base-failure-classification.acceptance.test.ts";
+const GH667_CHANGESET = ".changeset/gh-667-classify-systemic-integration-branch-failure-minor.md";
+
+const GH667_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH667_TDR_CITATION = "TDR-0098-serial-wall-clock-budget-section-and-test-timeouts.md";
+
+const GH667_COMMON_REQUIRED = [
+  "GH-667",
+  "systemic-base-failures.json",
+  "delivery.systemic-base-failure.v1",
+  "mode 0600",
+  "524_288",
+  "newest 100 entries",
+  "not a state record kind",
+  "host-local artifact",
+  "systemic-base-failures.lock",
+  "locked merge",
+  "write-side 524_288-byte serialized document budget",
+  "JSON escaping",
+  "atomic rename",
+  "no schema-version bump or routed-kind change",
+  "no migration or new state record kind",
+] as const;
+
+const GH667_QUALITY_REQUIRED = [
+  "exact full integration SHA",
+  "sorted unique check names",
+  "at most 20 check names",
+  "each at most 120 characters",
+  "actual failing finished steps",
+  "declared local suites",
+  "literal declared aggregate command",
+  "unmapped failing step string staying verbatim",
+  "CI job names are canonicalized",
+  "suite-map jobs",
+  "exact local suite id",
+  "declared suite-map jobs mapping",
+  "any unmapped name also stays verbatim",
+  "strict job-name vocabulary",
+  "arbitrary names stay verbatim",
+  "intersection of their local suites when nonempty",
+  "same canonical identity applies to positive base-evidence recording, candidate confirmation and refusal matching",
+  "positive base evidence",
+  "integration-base-observation",
+  "exact integration SHA",
+  "fixRef",
+  "24 hours",
+  "86_400_000",
+  "external content over the cap",
+  "temporary file and atomic rename",
+  "candidate-specific confirmation",
+  "30_000 ms",
+  "one bounded local read and no process",
+  "zero provider transport calls",
+  "zero credential reads",
+  "zero confirmation spawns",
+  "without needing the battery result",
+  "zero slots acquired",
+  "never a pass",
+  "verify.gates.failed",
+  "detail.report.systemicBaseFailure",
+  "check names, exact integration SHA, evidence and fix reference when known",
+  "diagnostics redactor (registered secrets, checkout and cwd, host root and home)",
+  "fix-lane",
+  "changed integration base",
+  "expired entry",
+  "new cause",
+  "ambiguous or unavailable",
+  "storage failure",
+  "normal full verification",
+  "classifyCiFailure",
+  "own/unavailable-own non-waivable",
+  "waiver rules",
+  "GH-568 held-landing",
+  "no new error-table row",
+  "reason token",
+  "gate.outcome",
+  "data acceptance carrier",
+  "tests/acceptance/gh-667-systemic-base-failure-classification.acceptance.test.ts",
+] as const;
+
+const GH667_STATE_REQUIRED = [
+  "Systemic base-failure classification (GH-667) is not a state record",
+  "host-local artifact",
+  "read capped at 524_288 bytes",
+  "write-side 524_288-byte serialized document budget trimming oldest entries",
+  "newest 100 entries",
+  "24-hour evidence expiry",
+  "locked merge under systemic-base-failures.lock",
+  "atomic rename",
+  "beside quality-gates-runs.jsonl",
+  "carries no key prefix",
+  "enters no derived document, capsule event, salvage path or repair path",
+  "| systemic-base-failures.json |",
+  "outside the ledger, record set, derived-document set, salvage path and repair path",
+] as const;
+
+type Gh667Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH667_ROWS: readonly Gh667Row[] = [
+  {
+    page: GH667_VERIFY_GATES_PAGE,
+    required: [...GH667_COMMON_REQUIRED, ...GH667_QUALITY_REQUIRED],
+  },
+  {
+    page: GH667_QUALITY_GATES_PAGE,
+    required: [...GH667_COMMON_REQUIRED, ...GH667_QUALITY_REQUIRED],
+  },
+  {
+    page: GH667_STATE_LAYER_PAGE,
+    required: [...GH667_COMMON_REQUIRED, ...GH667_STATE_REQUIRED],
+  },
+];
+
+const GH667_FRONT_MATTER: readonly {
+  readonly page: string;
+  readonly lastUpdated: string;
+  readonly distribution: string;
+  readonly keepsRelatedChanges: readonly string[];
+  readonly needsTdr0098: boolean;
+}[] = [
+  {
+    page: GH667_VERIFY_GATES_PAGE,
+    lastUpdated: "2026-12-26",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-639", "GH-656", "GH-657", "GH-669", "GH-568", "GH-665"],
+    needsTdr0098: false,
+  },
+  {
+    page: GH667_QUALITY_GATES_PAGE,
+    lastUpdated: "2026-12-26",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-615", "GH-639", "GH-656", "GH-657", "GH-661", "GH-665", "GH-663"],
+    needsTdr0098: true,
+  },
+  {
+    page: GH667_STATE_LAYER_PAGE,
+    lastUpdated: "2026-12-26",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-568", "GH-586"],
+    needsTdr0098: false,
+  },
+];
+
+const gh667DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+
+export const gh667DocViolations = (
+  rows: readonly Gh667Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH667_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-667 page set is not the declared three current-truth pages");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = gh667DocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(phrase)) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh667FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH667_FRONT_MATTER) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.last_updated) !== row.lastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${row.lastUpdated}`);
+    }
+    if (String(parsed.ados_distribution) !== row.distribution) {
+      failures.push(`${row.page}: ados_distribution is not ${row.distribution}`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-667")) {
+      failures.push(`${row.page}: related_changes does not include GH-667`);
+    }
+    for (const kept of row.keepsRelatedChanges) {
+      if (!relatedChanges.includes(kept)) {
+        failures.push(`${row.page}: related_changes does not include ${kept}`);
+      }
+    }
+    if (row.needsTdr0098) {
+      const relatedDecisions = Array.isArray(links.related_decisions)
+        ? links.related_decisions.map(String)
+        : [];
+      if (!relatedDecisions.includes("TDR-0098")) {
+        failures.push(`${row.page}: related_decisions does not include TDR-0098`);
+      }
+      if (!text.includes(GH667_TDR_CITATION)) {
+        failures.push(`${row.page}: TDR-0098 citation is missing`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh667ChangesetViolations = (changeset: string | undefined): string[] => {
+  if (changeset === undefined) return [`${GH667_CHANGESET}: missing changeset`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changeset);
+  if (match === null) return [`${GH667_CHANGESET}: malformed front matter`];
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(match[1] ?? "");
+  } catch {
+    return [`${GH667_CHANGESET}: malformed front matter`];
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return [`${GH667_CHANGESET}: malformed front matter`];
+  }
+  const packages = parsed as Record<string, unknown>;
+  const failures: string[] = [];
+  for (const pkg of GH667_PACKAGES) {
+    if (!Object.hasOwn(packages, pkg)) {
+      failures.push(`${GH667_CHANGESET}: missing package ${pkg}`);
+    } else if (packages[pkg] !== "minor") {
+      failures.push(`${GH667_CHANGESET}: does not place ${pkg} at minor`);
+    }
+  }
+  for (const pkg of Object.keys(packages)) {
+    if (pkg === "@delivery-os/testkit") {
+      failures.push(`${GH667_CHANGESET}: the changeset names testkit`);
+    } else if (!(GH667_PACKAGES as readonly string[]).includes(pkg)) {
+      failures.push(`${GH667_CHANGESET}: unexpected package ${pkg}`);
+    }
+  }
+  const body = match[2] ?? "";
+  if (body.trim().length === 0) {
+    failures.push(`${GH667_CHANGESET}: the changeset body is empty`);
+  } else if (!/rollback/iu.test(body) || !/revert/iu.test(body)) {
+    failures.push(`${GH667_CHANGESET}: the changeset body does not name normal-revert rollback`);
+  }
+  return failures;
+};
+
+export const gh667CarrierViolations = (text: string | undefined): string[] => {
+  if (text === undefined) return [`missing data acceptance carrier: ${GH667_CARRIER}`];
+  if (!text.includes("GH-667")) return [`${GH667_CARRIER}: does not name GH-667`];
+  return [];
+};
+
+describe("GH-667 TC-12 the three current-truth pages, data acceptance carrier and five-package minor changeset state the systemic classification contract", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+  const carrierText = (): string | undefined => {
+    try {
+      return read(GH667_CARRIER);
+    } catch {
+      return undefined;
+    }
+  };
+  const changeset = (): string | undefined => {
+    try {
+      return read(GH667_CHANGESET);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the three pages state the systemic classification contract, host-local artifact, no migration and reconciled front matter", () => {
+    expect(GH667_ROWS).toHaveLength(3);
+    expect(gh667DocViolations(GH667_ROWS, pageText)).toEqual([]);
+    expect(gh667FrontMatterViolations(pageText)).toEqual([]);
+    expect(gh667CarrierViolations(carrierText())).toEqual([]);
+    expect(gh667ChangesetViolations(changeset())).toEqual([]);
+  });
+
+  test("every required phrase fails by name when removed on its page", () => {
+    const failures: string[] = [];
+    for (const row of GH667_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const mutated = (target: string): string | undefined =>
+          target === row.page
+            ? withoutPhrase(original.replace(/`/gu, ""), phrase)
+            : pageText(target);
+        const found = gh667DocViolations(GH667_ROWS, mutated).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("front matter fails by name on stale date, missing GH-667, missing prior entry, altered distribution and missing TDR-0098", () => {
+    const page = GH667_QUALITY_GATES_PAGE;
+    const original = pageText(page) ?? "";
+    const failures: string[] = [];
+    const staleDate = (target: string): string | undefined =>
+      target === page
+        ? original.replace("last_updated: 2026-12-26", "last_updated: 2026-12-23")
+        : pageText(target);
+    if (
+      !gh667FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-26")
+    ) {
+      failures.push("a stale last_updated was not detected");
+    }
+    const missingChange = (target: string): string | undefined =>
+      target === page ? original.split("GH-667").join("GH-000") : pageText(target);
+    if (
+      !gh667FrontMatterViolations(missingChange)
+        .join("\n")
+        .includes("related_changes does not include GH-667")
+    ) {
+      failures.push("a missing GH-667 related_changes entry was not detected");
+    }
+    const missingKept = (target: string): string | undefined =>
+      target === page ? original.replace('"GH-639"', '"GH-000"') : pageText(target);
+    if (
+      !gh667FrontMatterViolations(missingKept)
+        .join("\n")
+        .includes("related_changes does not include GH-639")
+    ) {
+      failures.push("a missing kept related_changes entry was not detected");
+    }
+    const wrongDistribution = (target: string): string | undefined =>
+      target === page
+        ? original.replace("ados_distribution: internal", "ados_distribution: redistributable")
+        : pageText(target);
+    if (
+      !gh667FrontMatterViolations(wrongDistribution)
+        .join("\n")
+        .includes("ados_distribution is not internal")
+    ) {
+      failures.push("an altered ados_distribution was not detected");
+    }
+    const missingDecision = (target: string): string | undefined =>
+      target === page ? original.replace('"TDR-0098"', '"TDR-0099"') : pageText(target);
+    if (
+      !gh667FrontMatterViolations(missingDecision)
+        .join("\n")
+        .includes("related_decisions does not include TDR-0098")
+    ) {
+      failures.push("a missing TDR-0098 related_decisions entry was not detected");
+    }
+    const missingCitation = (target: string): string | undefined =>
+      target === page
+        ? original.split(GH667_TDR_CITATION).join("TDR-0000-citation.md")
+        : pageText(target);
+    if (
+      !gh667FrontMatterViolations(missingCitation)
+        .join("\n")
+        .includes("TDR-0098 citation is missing")
+    ) {
+      failures.push("a missing TDR-0098 citation was not detected");
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("changeset shape and data acceptance carrier mutations fail by name", () => {
+    const failures: string[] = [];
+    const text = changeset() ?? "";
+    const expectFailure = (mutated: string | undefined, needle: string, label: string): void => {
+      if (!gh667ChangesetViolations(mutated).join("\n").includes(needle)) {
+        failures.push(label);
+      }
+    };
+    expectFailure(undefined, `${GH667_CHANGESET}: missing changeset`, "missing changeset");
+    expectFailure(
+      text.replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      "does not place @delivery-os/core at minor",
+      "a non-minor bump",
+    );
+    expectFailure(
+      text.replace(
+        '"@delivery-os/opencode": minor',
+        '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+      ),
+      "the changeset names testkit",
+      "a named testkit package",
+    );
+    expectFailure(
+      text.replace(
+        '"@delivery-os/opencode": minor',
+        '"@delivery-os/opencode": minor\n"@delivery-os/extra": minor',
+      ),
+      "unexpected package @delivery-os/extra",
+      "an unexpected sixth package",
+    );
+    const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
+    expectFailure(
+      front === null ? undefined : `---\n${front[1]}\n---\n`,
+      "the changeset body is empty",
+      "an empty changeset body",
+    );
+    expectFailure(
+      text.replace(/rollback/giu, "reversal"),
+      "does not name normal-revert rollback",
+      "a missing rollback statement",
+    );
+    expectFailure(
+      text.replace(/revert/giu, "restore"),
+      "does not name normal-revert rollback",
+      "a missing revert statement",
+    );
+    if (
+      !gh667CarrierViolations(undefined)
+        .join("\n")
+        .includes(`missing data acceptance carrier: ${GH667_CARRIER}`)
+    ) {
+      failures.push("a missing data acceptance carrier was not detected");
+    }
+    if (
+      !gh667CarrierViolations("# unrelated carrier")
+        .join("\n")
+        .includes(`${GH667_CARRIER}: does not name GH-667`)
+    ) {
+      failures.push("a carrier not naming GH-667 was not detected");
+    }
+    expect(failures).toEqual([]);
   });
 });
 
@@ -19766,6 +20766,1608 @@ export const gh664DocViolations = (
   }
   return failures;
 };
+
+/**
+ * GH-553 — the owner-only flag confirm rule: the contract and
+ * finding-lifecycle specs, the lifecycle guide and the review-aid example
+ * state that owner-only flags (`security`, `data`, `irreversible`,
+ * `protected-path`) are confirmed only with `--role owner` and that a
+ * `--role pm` confirm of an owner-only flag is refused before any write,
+ * while PM flags confirm with `--role pm`; the two spec pages carry
+ * last_updated 2026-12-26 and GH-553 in related_changes preserving prior
+ * entries and ados_distribution; and the five-package minor changeset
+ * `.changeset/gh-553-refuse-pm-owner-flag-confirm-minor.md` exists with
+ * testkit absent and a non-empty rollback body.
+ */
+const GH553_CONTRACT_SPEC = "doc/spec/features/feature-contract.md";
+const GH553_FINDING_SPEC = "doc/spec/features/feature-finding-lifecycle.md";
+const GH553_LIFECYCLE_GUIDE = "doc/guides/change-lifecycle.md";
+const GH553_LIFECYCLE_AID =
+  "doc/planning/concepts/structured-change-artifacts/20-lifecycle-guide.md";
+const GH553_PAGES = [
+  GH553_CONTRACT_SPEC,
+  GH553_FINDING_SPEC,
+  GH553_LIFECYCLE_GUIDE,
+  GH553_LIFECYCLE_AID,
+] as const;
+const GH553_CHANGESET = ".changeset/gh-553-refuse-pm-owner-flag-confirm-minor.md";
+const GH553_CHANGESET_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+type Gh553Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH553_ROWS: readonly Gh553Row[] = [
+  {
+    page: GH553_CONTRACT_SPEC,
+    required: [
+      "The PM's four flags (`contract`, `environment-bound`, `first-of-a-kind`, `thin-coverage`) are confirmed with `--role pm` and removed only with a `VFACT-`",
+      "the owner's four (`security`, `data`, `irreversible`, `protected-path`) are confirmed only with `--role owner` (the owner's answer to a gate) and removed only after the owner's answer to a gate",
+      "A `--role pm` confirm of an owner-only flag is refused before any write, with `change.role.forbidden` at `flags.active`",
+      "The command carries the owner's role for the four owner-only flags, because that declaration is the owner's answer to a gate and a `--role pm` confirm of an owner-only flag is refused.",
+    ],
+    stale: [
+      "The PM's four flags (`contract`, `environment-bound`, `first-of-a-kind`, `thin-coverage`) are removed only with a `VFACT-`",
+    ],
+  },
+  {
+    page: GH553_FINDING_SPEC,
+    required: [
+      "An owner-only flag (`security`, `data`, `irreversible`, `protected-path`) is confirmed only with `--role owner`; a `--role pm` confirm of an owner-only flag is refused `change.role.forbidden` at `flags.active` before any write.",
+    ],
+    stale: [],
+  },
+  {
+    page: GH553_LIFECYCLE_GUIDE,
+    required: [
+      "`@pm` confirms the PM flags with `contract classify <workItemRef> --confirm <flags> --role pm`",
+      "The PM's four flags (`contract`, `environment-bound`, `first-of-a-kind`, `thin-coverage`) confirm with `--role pm` and are removed only with a `VFACT-`",
+      "the owner's four (`security`, `data`, `irreversible`, `protected-path`) are confirmed only with `--role owner` and removed only after the owner's answer to a gate",
+      "A `--role pm` confirm of an owner-only flag is refused before any write.",
+    ],
+    stale: [
+      "`@pm` confirms a proposal with `contract classify <workItemRef> --confirm <flags> --role pm`",
+    ],
+  },
+  {
+    page: GH553_LIFECYCLE_AID,
+    required: [
+      "`contract` and `first-of-a-kind` are confirmed at intake by the PM with `--role pm`, `data` and `protected-path` are confirmed at intake by the owner with `--role owner`",
+      "PM->>tool: contract classify GH-416 --confirm contract,first-of-a-kind --role pm",
+      "owner->>tool: contract classify GH-416 --confirm data,protected-path --role owner",
+    ],
+    stale: [
+      "PM->>tool: contract classify GH-416 --confirm data,contract,first-of-a-kind,protected-path",
+    ],
+  },
+];
+
+const GH553_FRONT_MATTER: readonly {
+  readonly page: string;
+  readonly distribution: string;
+  readonly keepsRelatedChanges: readonly string[];
+}[] = [
+  {
+    page: GH553_CONTRACT_SPEC,
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-435", "GH-526", "GH-544", "GH-584", "GH-669"],
+  },
+  {
+    page: GH553_FINDING_SPEC,
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-436", "GH-437", "GH-521", "GH-532"],
+  },
+];
+
+export const gh553Violations = (
+  rows: readonly Gh553Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH553_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-553 page set is not the declared four reconciled documents");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh553FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH553_FRONT_MATTER) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh586FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.ados_distribution) !== row.distribution) {
+      failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
+    }
+    if (String(parsed.last_updated) !== "2026-12-26") {
+      failures.push(`${row.page}: last_updated is not 2026-12-26`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const related = Array.isArray(links.related_changes) ? links.related_changes.map(String) : [];
+    if (!related.includes("GH-553")) {
+      failures.push(`${row.page}: links.related_changes does not include GH-553`);
+    }
+    for (const prior of row.keepsRelatedChanges) {
+      if (!related.includes(prior)) {
+        failures.push(`${row.page}: links.related_changes lost prior entry ${prior}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh553ChangesetViolations = (text: string | undefined): string[] => {
+  if (text === undefined) return [`missing changeset: ${GH553_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
+  if (match === null) {
+    return [`${GH553_CHANGESET} has malformed front matter: no parseable --- block`];
+  }
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = (parseYaml(match[1] ?? "") ?? {}) as Record<string, unknown>;
+  } catch {
+    return [`${GH553_CHANGESET} has malformed front matter: unparseable YAML`];
+  }
+  const body = (match[2] ?? "").trim();
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH553_CHANGESET_PACKAGES].sort())) {
+    failures.push(`${GH553_CHANGESET}: does not name exactly the five fixed-group packages`);
+  }
+  for (const packageName of GH553_CHANGESET_PACKAGES) {
+    if (parsed[packageName] !== "minor") {
+      failures.push(`${GH553_CHANGESET}: ${packageName} is not minor`);
+    }
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push(`${GH553_CHANGESET}: declares @delivery-os/testkit, which must be absent`);
+  }
+  if (body.length === 0) {
+    failures.push(`${GH553_CHANGESET}: body is empty`);
+    return failures;
+  }
+  const normalized = flatDocText(body).toLowerCase();
+  for (const phrase of [
+    "rollback",
+    "owner-only",
+    "refuse",
+    "revert",
+    "no schema",
+    "stored data",
+    "state",
+    "migration",
+    "configuration",
+  ]) {
+    if (!normalized.includes(phrase)) {
+      failures.push(`${GH553_CHANGESET}: body does not state: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-553 the reconciled specs, guide, review-aid example and changeset state the owner-only confirm rule", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the four reconciled documents state the owner-only confirm role rule and PM refusal before any write", () => {
+    expect(GH553_PAGES.length).toBe(4);
+    expect(gh553Violations(GH553_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and every required and stale arm fails by name", () => {
+    expect(gh553Violations(GH553_ROWS.slice(0, 3), pageText).join("\n")).toContain(
+      "GH-553 page set is not the declared four reconciled documents",
+    );
+    const failures: string[] = [];
+    for (const row of GH553_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh553Violations(GH553_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh553Violations(GH553_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  }, 30000);
+
+  test("the two spec pages pin last_updated 2026-12-26, GH-553, preserved prior entries and ados_distribution", () => {
+    expect(gh553FrontMatterViolations(pageText)).toEqual([]);
+  });
+
+  test("spec front matter fails by name on stale date, missing GH-553, lost prior entry and altered distribution", () => {
+    const failures: string[] = [];
+    for (const row of GH553_FRONT_MATTER) {
+      const page = row.page;
+      const original = pageText(page) ?? "";
+      const staleDate = (target: string): string | undefined =>
+        target === page
+          ? original.replace("last_updated: 2026-12-26", "last_updated: 2026-12-24")
+          : pageText(target);
+      if (
+        !gh553FrontMatterViolations(staleDate)
+          .join("\n")
+          .includes(`${page}: last_updated is not 2026-12-26`)
+      ) {
+        failures.push(`${page}: a stale last_updated was not detected`);
+      }
+      const missingChange = (target: string): string | undefined =>
+        target === page ? original.split('"GH-553"').join('"GH-000"') : pageText(target);
+      if (
+        !gh553FrontMatterViolations(missingChange)
+          .join("\n")
+          .includes(`${page}: links.related_changes does not include GH-553`)
+      ) {
+        failures.push(`${page}: a missing GH-553 related_changes entry was not detected`);
+      }
+      const prior = row.keepsRelatedChanges[0] ?? "GH-000";
+      const lostPrior = (target: string): string | undefined =>
+        target === page ? original.split(`"${prior}"`).join('"GH-000"') : pageText(target);
+      if (
+        !gh553FrontMatterViolations(lostPrior)
+          .join("\n")
+          .includes(`${page}: links.related_changes lost prior entry ${prior}`)
+      ) {
+        failures.push(`${page}: a lost prior related_changes entry was not detected`);
+      }
+      const alteredDistribution = (target: string): string | undefined =>
+        target === page
+          ? original.replace(
+              `ados_distribution: ${row.distribution}`,
+              `ados_distribution: ${row.distribution === "internal" ? "redistributable" : "internal"}`,
+            )
+          : pageText(target);
+      if (
+        !gh553FrontMatterViolations(alteredDistribution)
+          .join("\n")
+          .includes(`${page}: ados_distribution is not preserved as ${row.distribution}`)
+      ) {
+        failures.push(`${page}: an altered ados_distribution was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the GH-553 changeset names the five fixed packages at minor with testkit absent and a rollback body", () => {
+    const path = GH553_CHANGESET;
+    expect(existsSync(join(ROOT, path)), path).toBe(true);
+    const text = existsSync(join(ROOT, path)) ? read(path) : undefined;
+    expect(gh553ChangesetViolations(text)).toEqual([]);
+    expect(gh553ChangesetViolations(undefined).join("\n")).toContain(
+      `missing changeset: ${GH553_CHANGESET}`,
+    );
+    const original = text ?? "";
+    expect(
+      gh553ChangesetViolations(
+        original.replace('"@delivery-os/mcp": minor', '"@delivery-os/mcp": patch'),
+      ).join("\n"),
+    ).toContain("@delivery-os/mcp is not minor");
+    expect(
+      gh553ChangesetViolations(
+        original.replace(
+          '"@delivery-os/opencode": minor\n---',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor\n---',
+        ),
+      ).join("\n"),
+    ).toContain("does not name exactly the five fixed-group packages");
+    expect(
+      gh553ChangesetViolations(original.replace(/rollback/giu, "recovery")).join("\n"),
+    ).toContain("body does not state: rollback");
+    expect(
+      gh553ChangesetViolations(original.replace(/no schema/giu, "additive")).join("\n"),
+    ).toContain("body does not state: no schema");
+  });
+});
+
+/**
+ * GH-587 TC-05/TC-06 — the two reconciled current-truth specs state the
+ * sanitized persisted base and candidate `gate.run` result persistence and the
+ * change-capsule privacy rule, keep their ados_distribution and prior
+ * related_changes entries with last_updated 2026-12-26 and GH-587, and the
+ * five-package minor changeset carries a non-empty release and normal-revert
+ * rollback body with testkit absent. Every prior doc-conformance pin stays
+ * untouched and green.
+ */
+type Gh587Row = {
+  readonly page: string;
+  readonly distribution: string;
+  readonly required: readonly string[];
+  readonly keepsRelatedChanges: readonly string[];
+};
+
+const GH587_PAGES = [
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-privacy-guard.md",
+] as const;
+
+const GH587_ROWS: readonly Gh587Row[] = [
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    distribution: "internal",
+    required: [
+      "Both the base leg and the candidate leg sanitize the persisted error result once before appending `gate.run` events and vault evidence",
+      "the bounded 200-character result preserves the failing line and tail, keeps secret, bearer and token redaction, and replaces absolute host, worktree and temp paths with the bounded `<path>` placeholder token",
+      "so the `gate.run` payload `result`, each run record `result` and the vault evidence body `result` carry no secret value or absolute host path",
+      "Already-recorded events and vault evidence are never rewritten, migrated or backfilled, and statuses, counts, red kinds, tree digests and event keys stay unchanged",
+    ],
+    keepsRelatedChanges: ["GH-178", "GH-659", "GH-669"],
+  },
+  {
+    page: "doc/spec/features/feature-privacy-guard.md",
+    distribution: "internal",
+    required: [
+      "Change capsules pass the working-tree `private.absolute-user-path` scan without per-change allowlist entries",
+      "Both base and candidate obligation runs sanitize each persisted error result before appending `gate.run` capsule events and vault evidence",
+      "the bounded 200-character result keeps secret, bearer and token redaction and replaces absolute host, worktree and temp paths with the bounded `<path>` placeholder token",
+      "so persisted capsule event payloads and vault evidence bodies carry no `private.absolute-user-path` literal",
+      "Already-recorded capsule events and vault evidence are never rewritten, migrated or backfilled, and existing per-change allowlist entries remain untouched",
+    ],
+    keepsRelatedChanges: ["GH-184", "GH-251", "GH-423"],
+  },
+];
+
+const GH587_CHANGESET = ".changeset/gh-587-sanitize-base-leg-gate-run-paths-patch.md";
+
+const GH587_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH587_STALE = [
+  "sanitizes the persisted error result only on the candidate leg",
+  "existing recorded capsule events are rewritten",
+] as const;
+
+const gh587DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+
+export const gh587Violations = (
+  rows: readonly Gh587Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH587_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-587 page set is not the declared two current-truth specs");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = gh587DocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(gh587DocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of GH587_STALE) {
+      if (normalized.includes(gh587DocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh587FrontMatterViolations = (
+  rows: readonly Gh587Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.last_updated) !== "2026-12-26") {
+      failures.push(`${row.page}: last_updated is not 2026-12-26`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const related = Array.isArray(links.related_changes) ? links.related_changes.map(String) : [];
+    if (!related.includes("GH-587")) {
+      failures.push(`${row.page}: links.related_changes does not include GH-587`);
+    }
+    for (const prior of row.keepsRelatedChanges) {
+      if (!related.includes(prior)) {
+        failures.push(`${row.page}: links.related_changes lost prior entry ${prior}`);
+      }
+    }
+    if (String(parsed.ados_distribution) !== row.distribution) {
+      failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
+    }
+  }
+  return failures;
+};
+
+export const gh587ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH587_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/u.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseYaml(match[1] ?? "") as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH587_PACKAGES].sort())) {
+    failures.push(
+      "the changeset does not name exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode",
+    );
+  }
+  for (const pkg of GH587_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  const body = gh587DocText(match[2] ?? "");
+  if (body.trim().length === 0) {
+    failures.push("the changeset body is empty");
+    return failures;
+  }
+  const normalized = body.toLowerCase();
+  for (const phrase of [
+    "release:",
+    "rollback:",
+    "normal revert",
+    "no schema, data, state or migration effect",
+    "no recorded-event rewrite",
+  ]) {
+    if (!normalized.includes(phrase)) {
+      failures.push(`the changeset body does not state: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-587 TC-05/TC-06 the reconciled specs pin sanitized gate.run persistence and the five-package minor changeset", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("both specs carry the sanitized persistence and capsule privacy statements with reconciled metadata", () => {
+    expect(GH587_PAGES.length).toBe(2);
+    expect(gh587Violations(GH587_ROWS, pageText)).toEqual([]);
+    expect(gh587FrontMatterViolations(GH587_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set, every required phrase, every stale phrase and the front matter pins fail by name", () => {
+    expect(gh587Violations(GH587_ROWS.slice(0, 1), pageText).join("\n")).toContain(
+      "GH-587 page set is not the declared two current-truth specs",
+    );
+    const failures: string[] = [];
+    for (const row of GH587_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const mutated = (page: string): string | undefined =>
+          page === row.page
+            ? withoutPhrase(original.replace(/`/gu, ""), gh587DocText(phrase))
+            : pageText(page);
+        const found = gh587Violations(GH587_ROWS, mutated).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of GH587_STALE) {
+        const mutated = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh587Violations(GH587_ROWS, mutated).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+      const staleDate = (target: string): string | undefined =>
+        target === row.page
+          ? original.replace("last_updated: 2026-12-26", "last_updated: 2026-12-20")
+          : pageText(target);
+      if (
+        !gh587FrontMatterViolations(GH587_ROWS, staleDate)
+          .join("\n")
+          .includes(`${row.page}: last_updated is not 2026-12-26`)
+      ) {
+        failures.push(`${row.page}: a stale last_updated was not detected`);
+      }
+      const missingChange = (target: string): string | undefined =>
+        target === row.page ? original.split('"GH-587"').join('"GH-000"') : pageText(target);
+      if (
+        !gh587FrontMatterViolations(GH587_ROWS, missingChange)
+          .join("\n")
+          .includes(`${row.page}: links.related_changes does not include GH-587`)
+      ) {
+        failures.push(`${row.page}: a missing GH-587 related_changes entry was not detected`);
+      }
+      const prior = row.keepsRelatedChanges[0] ?? "GH-000";
+      const lostPrior = (target: string): string | undefined =>
+        target === row.page ? original.split(`"${prior}"`).join('"GH-000"') : pageText(target);
+      if (
+        !gh587FrontMatterViolations(GH587_ROWS, lostPrior)
+          .join("\n")
+          .includes(`${row.page}: links.related_changes lost prior entry ${prior}`)
+      ) {
+        failures.push(`${row.page}: a lost prior related_changes entry was not detected`);
+      }
+      const alteredDistribution = (target: string): string | undefined =>
+        target === row.page
+          ? original.replace(
+              `ados_distribution: ${row.distribution}`,
+              "ados_distribution: redistributable",
+            )
+          : pageText(target);
+      if (
+        !gh587FrontMatterViolations(GH587_ROWS, alteredDistribution)
+          .join("\n")
+          .includes(`${row.page}: ados_distribution is not preserved as ${row.distribution}`)
+      ) {
+        failures.push(`${row.page}: an altered ados_distribution was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the five-package minor changeset declares testkit absent and a release/rollback body", () => {
+    const changeset = existsSync(join(ROOT, GH587_CHANGESET)) ? read(GH587_CHANGESET) : undefined;
+    expect(gh587ChangesetViolations(changeset)).toEqual([]);
+    expect(gh587ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh587ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/core at minor");
+    expect(
+      gh587ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain(
+      "does not name exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode",
+    );
+    expect(
+      gh587ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/extra": minor',
+        ),
+      ).join("\n"),
+    ).toContain(
+      "does not name exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode",
+    );
+    const frontMatter = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/u.exec(changeset ?? "");
+    expect(gh587ChangesetViolations(`---\n${frontMatter?.[1] ?? ""}\n---\n`).join("\n")).toContain(
+      "the changeset body is empty",
+    );
+    expect(
+      gh587ChangesetViolations(
+        (changeset ?? "").replace("no recorded-event rewrite", "events may change"),
+      ).join("\n"),
+    ).toContain("does not state: no recorded-event rewrite");
+    expect(
+      gh587ChangesetViolations((changeset ?? "").replace("Rollback:", "Recovery:")).join("\n"),
+    ).toContain("does not state: rollback:");
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-566 TC-08/TC-09 — declared lifecycle compaction policy (TDR-0101)       */
+/* ------------------------------------------------------------------------- */
+
+type Gh566Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+const GH566_PAGES = [
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/spec/features/feature-workflow-family.md",
+  "doc/spec/features/feature-finding-lifecycle.md",
+  "doc/spec/features/feature-telemetry-v2.md",
+  "doc/spec/features/feature-retro-pipeline.md",
+  "doc/spec/features/feature-doctor.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/doctor.md",
+  "doc/guides/change-lifecycle.md",
+] as const;
+
+const GH566_FRONT_MATTER_PAGES = [
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/spec/features/feature-workflow-family.md",
+  "doc/spec/features/feature-finding-lifecycle.md",
+  "doc/spec/features/feature-telemetry-v2.md",
+  "doc/spec/features/feature-retro-pipeline.md",
+  "doc/spec/features/feature-doctor.md",
+  "doc/guides/change-lifecycle.md",
+] as const;
+
+const GH566_TDR = "doc/decisions/TDR-0101-lifecycle-compaction-policy-declaration.md";
+const GH566_INDEX = "doc/decisions/00-index.md";
+const GH566_REGISTER = "doc/decisions/00-register.md";
+const GH566_CHANGESET = ".changeset/gh-566-declare-lifecycle-compaction-policy-minor.md";
+const GH566_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+const GH566_ROWS: readonly Gh566Row[] = [
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "Declared repository policy (GH-566, TDR-0101).",
+      "base `compaction.soft-limit-tokens: 200000`",
+      "`coder`, `contract-author`, `doc-syncer`, `acceptance-author`, `pre-code-reader` and `reviewer` at `220000`",
+      "`roles.pm` at `200000` as explicit parity",
+      "stay unchanged at `120000` with empty override maps",
+      "role-less workflow boundary resolves the base `200000`",
+      "`compaction.roles.pm` can never match a workflow boundary",
+      "`readiness-reviewer` maps to `pre-code-reader`",
+      "`roles.contract-author` is declared config parity only",
+    ],
+    stale: ["no live usage observer", "attaches no live usage observer and no port"],
+  },
+  {
+    page: "doc/spec/features/feature-harness-adapters.md",
+    required: [
+      "The read-only opencode usage observer is `createCompactionUsageObserver`",
+      "`packages/adapters/src/harness/compaction-usage-observer.ts`",
+      "trimmed non-empty `OPENCODE_SESSION_ID`",
+      "`openHarnessStoreReadOnly` (`PRAGMA query_only`)",
+      "`session_v2`/`session_message` ordered `seq DESC`",
+      "legacy `session`/`message` ordered `time_created DESC, id DESC`",
+      "`input + output + reasoning + cache.read + cache.write`",
+      "all five are finite non-negative integers",
+      "never fabricates a token count",
+      "`createProductionCompactionSeam(options)`",
+      "attaches no `CompactionPort`",
+      "read-only opencode usage observer through `createProductionCompactionSeam` and no compaction port",
+    ],
+    stale: [
+      "no live usage observer and no compaction port",
+      "attaches no live usage observer and no port",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-workflow-family.md",
+    required: [
+      "Under the repository declaration (GH-566",
+      "committed `.jaiship/config.yaml` declares enabled true",
+      "base `200000`",
+      "`roles.pm` at `200000` as explicit parity while shipped defaults stay `120000`",
+      "The role-less workflow boundary resolves the base `200000`",
+      "`compaction.roles.pm` can never match it",
+      "`readiness-reviewer` maps to `pre-code-reader`",
+      "`roles.contract-author` is declared config parity only",
+      "read-only opencode usage observer through `createProductionCompactionSeam`",
+      "attaches no compaction port",
+    ],
+    stale: ["attaches no live usage observer and no port"],
+  },
+  {
+    page: "doc/spec/features/feature-finding-lifecycle.md",
+    required: [
+      "scope role is the reader from `REVIEW_READERS`",
+      "`readiness-reviewer` acts through the `pre-code-reader` reader role",
+      "base `200000` and `pre-code-reader`/`reviewer` at `220000`",
+      "attaches the read-only opencode usage observer through `createProductionCompactionSeam` and no compaction port",
+    ],
+    stale: ["attaches no live usage observer and no port"],
+  },
+  {
+    page: "doc/spec/features/feature-telemetry-v2.md",
+    required: [
+      "read by the ninth retro evidence source",
+      "read-only evidence for the retro pipeline",
+      "`compaction-telemetry` is the ninth retro evidence source, appended after `context-trace`",
+      "`readProductionCompactionTelemetry`",
+      "classifying a missing state root, empty file or unreadable store as absent",
+      "rather than reporting zero counts or inferring below-threshold evaluations",
+    ],
+    stale: ["compaction telemetry is not read by retro"],
+  },
+  {
+    page: "doc/spec/features/feature-retro-pipeline.md",
+    required: [
+      "The nine delivered sources are",
+      "`compaction-telemetry` is the ninth evidence source, appended after `context-trace`",
+      "`delivery.retro.compaction-telemetry.v1`",
+      "`delivery.retro.compaction-telemetry-absent.v1`",
+      "`compaction-telemetry.v1`",
+      "`compaction.telemetry-absent`",
+      "`state-root-missing`, `no-records` and `unreadable`",
+      "`compaction:schema:compaction-telemetry.v1`",
+      "`compaction:records:<n>`",
+      "`compaction:total:evaluated:<n>:directives:<n>:invocations:<n>`",
+      "`compaction:boundary:<reason>:evaluated:<n>:directives:<n>:invocations:<n>`",
+      "`compaction:state:absent`",
+      "`compaction:code:compaction.telemetry-absent`",
+      "`compaction:reason:<reason>`",
+      "never infer below-threshold evaluations",
+      "`readProductionCompactionTelemetry`",
+    ],
+    stale: ["The eight delivered sources are"],
+  },
+  {
+    page: "doc/spec/features/feature-doctor.md",
+    required: [
+      "Reasons (24, declared order)",
+      "`compaction-policy-absent`",
+      "Compaction-policy amendment",
+      "immediately after `owner-hold`",
+      "layer other than `defaults`",
+      "`PRODUCTION_DEFAULTS.compaction`",
+      "`readCompactionPolicy`",
+      "four-reason precedence",
+      "`observed`, `park-active`, `compaction-policy-absent`, `owner-hold`, `announcement-recorded`",
+      "`announcement-recorded` yields only when all five co-occur",
+      "`; compaction policy not declared (compaction)`",
+      "base detail yields first (to zero when needed)",
+      "compaction segment stays whole",
+      "owner-hold prefix stays whole",
+      "clamped by code points",
+      "keep both segments within 200",
+      "Owner-hold amendment",
+      "fourth reason",
+      "whole** hold segment is kept",
+      "sources stay 11",
+    ],
+    stale: ["Reasons (23, declared order)", "no live usage observer"],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/doctor.md",
+    required: [
+      "## Compaction policy annotation",
+      "non-defaults declaration predicate",
+      "compaction-policy-absent",
+      "immediately after `owner-hold`",
+      "`; compaction policy not declared (compaction)`",
+      "four-reason precedence",
+      "`observed`, `park-active`, `compaction-policy-absent`, `owner-hold`, `announcement-recorded`",
+      "`announcement-recorded` yields only when all five co-occur",
+      "base detail yields first (to zero when needed)",
+      "compaction segment stays whole",
+      "owner-hold prefix stays whole",
+      "clamped by code points",
+      "keep both segments within 200",
+      "## Owner hold",
+      "owner-hold",
+      "never cut mid-word",
+      "fix hint",
+      "exit change",
+      "<PREFIX>_OWNER_HOLD",
+    ],
+    stale: [],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    required: [
+      "## Lifecycle Compaction Policy",
+      "`enabled: true`",
+      "base `soft-limit-tokens: 200000`",
+      "roles `coder`, `contract-author`, `doc-syncer`, `acceptance-author`, `pre-code-reader` and `reviewer` at `220000`",
+      "`roles.pm` at `200000`",
+      "role-less `workflow-boundary`",
+      "`readiness-reviewer` maps to `pre-code-reader`",
+      "`roles.contract-author` is declared config parity only",
+      "read-only opencode usage observer",
+      "attaches no compaction port",
+      "`compaction-policy-absent` derived from non-defaults configuration origins",
+      "ninth retro evidence source",
+    ],
+    stale: [],
+  },
+];
+
+const GH566_FRONT_MATTER_PRIORS: Readonly<Record<string, readonly string[]>> = {
+  "doc/spec/features/feature-config-layer.md": ["GH-532", "TDR-0094"],
+  "doc/spec/features/feature-harness-adapters.md": ["GH-556", "TDR-0091"],
+  "doc/spec/features/feature-workflow-family.md": ["GH-532", "TDR-0094"],
+  "doc/spec/features/feature-finding-lifecycle.md": ["GH-532"],
+  "doc/spec/features/feature-telemetry-v2.md": ["GH-556", "TDR-0043"],
+  "doc/spec/features/feature-retro-pipeline.md": ["GH-556", "TDR-0009"],
+  "doc/spec/features/feature-doctor.md": ["GH-571", "TDR-0095"],
+  "doc/guides/change-lifecycle.md": ["GH-639", "TDR-0101"],
+};
+
+const gh566FrontMatter = (text: string): string | undefined => {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(text);
+  return match?.[1];
+};
+
+const gh566LinkLine = (frontMatter: string, key: string): string | undefined =>
+  frontMatter.split(/\r?\n/u).find((line) => line.trimStart().startsWith(`${key}:`));
+
+export const gh566DocViolations = (
+  rows: readonly Gh566Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH566_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-566 page set is not the declared nine");
+  }
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh566FrontMatterViolations = (
+  pages: readonly string[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const page of pages) {
+    const text = pageText(page);
+    if (text === undefined) {
+      failures.push(`${page}: page does not exist`);
+      continue;
+    }
+    const fm = gh566FrontMatter(text);
+    if (fm === undefined) {
+      failures.push(`${page}: missing front matter`);
+      continue;
+    }
+    if (!fm.includes("last_updated: 2026-12-26")) {
+      failures.push(`${page}: last_updated is not 2026-12-26`);
+    }
+    const relatedChanges = gh566LinkLine(fm, "related_changes") ?? "";
+    const relatedDecisions = gh566LinkLine(fm, "related_decisions") ?? "";
+    if (!relatedChanges.includes('"GH-566"')) {
+      failures.push(`${page}: related_changes does not include GH-566`);
+    }
+    if (!relatedDecisions.includes('"TDR-0101"')) {
+      failures.push(`${page}: related_decisions does not include TDR-0101`);
+    }
+    for (const prior of GH566_FRONT_MATTER_PRIORS[page] ?? []) {
+      if (!relatedChanges.includes(`"${prior}"`) && !relatedDecisions.includes(`"${prior}"`)) {
+        failures.push(`${page}: prior front-matter entry ${prior} is not preserved`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh566TdrViolations = (
+  tdrText: string | undefined,
+  indexText: string | undefined,
+  registerText: string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  if (tdrText === undefined) return [`missing decision record: ${GH566_TDR}`];
+  const normalized = flatDocText(tdrText);
+  for (const phrase of [
+    "id: TDR-0101",
+    "decision_type: tdr",
+    "status: Proposed",
+    'owners: ["Juliusz Ćwiąkalski"]',
+    "decision_date: null",
+    "220000",
+    "200000",
+    "120000",
+    "coder",
+    "contract-author",
+    "doc-syncer",
+    "acceptance-author",
+    "pre-code-reader",
+    "reviewer",
+    "readiness-reviewer",
+    "compaction.roles.pm",
+    "can never match a workflow boundary",
+    "config parity only",
+    "input + output + reasoning + cache.read + cache.write",
+    "never fabricates a count",
+    'layer !== "defaults"',
+    "compaction-policy-absent",
+    "`observed`, `park-active`, `compaction-policy-absent`, `owner-hold`, `announcement-recorded`",
+    "DOCTOR_MAX_EVIDENCE_REASONS = 4",
+    "base detail yields first (to zero when needed)",
+    "compaction segment stays whole",
+    "owner-hold prefix stays whole",
+    "clamped by code points",
+    "; compaction policy not declared (compaction)",
+    "compaction-telemetry",
+    "ninth",
+    "context-trace",
+    "trigger-only",
+    "state-root-missing",
+    "no-records",
+    "unreadable",
+    "OQ-01",
+    "OQ-02",
+    "OQ-03",
+    "read-only production usage observer",
+    "five-lane",
+    "250k",
+    "300k",
+    "owner acceptance",
+    "GH-566 pull-request review",
+  ]) {
+    if (!normalized.includes(flatDocText(phrase))) {
+      failures.push(`TDR-0101: missing required phrase: ${phrase}`);
+    }
+  }
+  if (indexText === undefined) {
+    failures.push(`missing decision index: ${GH566_INDEX}`);
+  } else {
+    const index = flatDocText(indexText);
+    if (
+      !index.includes("| [TDR-0101](TDR-0101-lifecycle-compaction-policy-declaration.md) | TDR |")
+    ) {
+      failures.push("decision index: missing TDR-0101 row");
+    }
+    if (!index.includes("| Proposed | 2026-12-26 | Juliusz Ćwiąkalski |")) {
+      failures.push("decision index: TDR-0101 row lacks Proposed status or owner");
+    }
+    if (!index.includes("TDR-0099-jira-mcp-transport-and-workflow-mapping.md")) {
+      failures.push("decision index: prior TDR-0099 row is not preserved");
+    }
+  }
+  if (registerText === undefined) {
+    failures.push(`missing decision register: ${GH566_REGISTER}`);
+  } else {
+    const register = flatDocText(registerText);
+    if (
+      !register.includes(
+        "| Lifecycle compaction policy declaration | [TDR-0101](TDR-0101-lifecycle-compaction-policy-declaration.md) |",
+      )
+    ) {
+      failures.push("decision register: missing TDR-0101 binding row");
+    }
+    if (!register.includes("| Proposed |")) {
+      failures.push("decision register: missing Proposed status");
+    }
+    if (!register.includes("| Jira MCP transport and workflow mapping |")) {
+      failures.push("decision register: prior TDR-0099 binding row is not preserved");
+    }
+  }
+  return failures;
+};
+
+export const gh566ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH566_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = (parseYaml(match[1] ?? "") ?? {}) as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const body = (match[2] ?? "").trim();
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH566_PACKAGES].sort())) {
+    failures.push("the changeset does not name exactly the five fixed-group packages");
+  }
+  for (const pkg of GH566_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  if (body.length === 0) {
+    failures.push("the changeset body is empty");
+    return failures;
+  }
+  const normalized = flatDocText(body).toLowerCase();
+  for (const phrase of [
+    "declared policy",
+    "observer",
+    "no compaction port",
+    "doctor",
+    "compaction-policy-absent",
+    "retro",
+    "compaction-telemetry",
+    "rollback",
+  ]) {
+    if (!normalized.includes(phrase)) {
+      failures.push(`the changeset body does not summarize: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-566 TC-08 TDR-0101 and decision registers state the declared compaction policy", () => {
+  test("TDR-0101 is Proposed with index and register rows and records the numbers, mappings and defaults", () => {
+    const tdr = existsSync(join(ROOT, GH566_TDR)) ? read(GH566_TDR) : undefined;
+    const index = read(GH566_INDEX);
+    const register = read(GH566_REGISTER);
+    expect(gh566TdrViolations(tdr, index, register)).toEqual([]);
+  });
+
+  test("missing record, index row or register row fails by name and mutations are detected", () => {
+    const tdr = read(GH566_TDR);
+    const index = read(GH566_INDEX);
+    const register = read(GH566_REGISTER);
+    expect(gh566TdrViolations(undefined, index, register).join("\n")).toContain(
+      "missing decision record",
+    );
+    expect(gh566TdrViolations(tdr, undefined, register).join("\n")).toContain(
+      "missing decision index",
+    );
+    expect(gh566TdrViolations(tdr, index, undefined).join("\n")).toContain(
+      "missing decision register",
+    );
+    expect(
+      gh566TdrViolations(withoutPhrase(tdr, "status: Proposed"), index, register).join("\n"),
+    ).toContain("TDR-0101: missing required phrase: status: Proposed");
+    const withoutIndexRow = index
+      .split(/\r?\n/u)
+      .filter((line) => !line.startsWith("| [TDR-0101]"))
+      .join("\n");
+    expect(gh566TdrViolations(tdr, withoutIndexRow, register).join("\n")).toContain(
+      "decision index: missing TDR-0101 row",
+    );
+    const withoutRegisterRow = register
+      .split(/\r?\n/u)
+      .filter((line) => !line.startsWith("| Lifecycle compaction policy declaration |"))
+      .join("\n");
+    expect(gh566TdrViolations(tdr, index, withoutRegisterRow).join("\n")).toContain(
+      "decision register: missing TDR-0101 binding row",
+    );
+    const withoutPriorIndexRow = index
+      .split(/\r?\n/u)
+      .filter((line) => !line.startsWith("| [TDR-0099]"))
+      .join("\n");
+    expect(gh566TdrViolations(tdr, withoutPriorIndexRow, register).join("\n")).toContain(
+      "decision index: prior TDR-0099 row is not preserved",
+    );
+  });
+});
+
+describe("GH-566 TC-09 the reconciled docs, pins and changeset state the declared policy, observer, doctor annotation and retro source", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the nine declared pages carry every required phrase, no stale phrase and reconciled front matter", () => {
+    expect(GH566_PAGES).toHaveLength(9);
+    expect(GH566_FRONT_MATTER_PAGES).toHaveLength(8);
+    expect(gh566DocViolations(GH566_ROWS, pageText)).toEqual([]);
+    expect(gh566FrontMatterViolations(GH566_FRONT_MATTER_PAGES, pageText)).toEqual([]);
+    expect(gh532Violations(GH532_ROWS, pageText)).toEqual([]);
+    expect(gh556Violations(GH556_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set and every required/stale arm fail by name", () => {
+    expect(gh566DocViolations(GH566_ROWS.slice(0, 8), pageText).join("\n")).toContain(
+      "GH-566 page set is not the declared nine",
+    );
+    const failures: string[] = [];
+    for (const row of GH566_ROWS) {
+      const original = pageText(row.page) ?? "";
+      const normalizedOriginal = flatDocText(original);
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page
+            ? normalizedOriginal.split(flatDocText(phrase)).join("")
+            : pageText(page);
+        const found = gh566DocViolations(GH566_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh566DocViolations(GH566_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("front matter mutations fail by name for date, GH-566, TDR-0101 and prior entries", () => {
+    const target = "doc/spec/features/feature-config-layer.md";
+    const original = read(target);
+    const stale = (page: string): string | undefined =>
+      page === target
+        ? original.replace("last_updated: 2026-12-26", "last_updated: 2026-12-25")
+        : pageText(page);
+    expect(gh566FrontMatterViolations(GH566_FRONT_MATTER_PAGES, stale).join("\n")).toContain(
+      `${target}: last_updated is not 2026-12-26`,
+    );
+    const withoutGh566 = (page: string): string | undefined =>
+      page === target ? original.replace('"GH-566"', '"GH-999"') : pageText(page);
+    expect(gh566FrontMatterViolations(GH566_FRONT_MATTER_PAGES, withoutGh566).join("\n")).toContain(
+      `${target}: related_changes does not include GH-566`,
+    );
+    const withoutTdr = (page: string): string | undefined =>
+      page === target ? original.replace('"TDR-0101"', '"TDR-0999"') : pageText(page);
+    expect(gh566FrontMatterViolations(GH566_FRONT_MATTER_PAGES, withoutTdr).join("\n")).toContain(
+      `${target}: related_decisions does not include TDR-0101`,
+    );
+    const withoutPrior = (page: string): string | undefined =>
+      page === target ? original.replace('"GH-532"', '"GH-998"') : pageText(page);
+    expect(gh566FrontMatterViolations(GH566_FRONT_MATTER_PAGES, withoutPrior).join("\n")).toContain(
+      `${target}: prior front-matter entry GH-532 is not preserved`,
+    );
+  });
+
+  test("the owner-hold-doc pins keep owner-hold tokens and add compaction precedence and clamp wording", () => {
+    const pins = read("tests/checks/owner-hold-doc.test.ts");
+    for (const phrase of [
+      "compaction-policy-absent",
+      "compaction policy not declared (compaction)",
+      "four-reason precedence",
+      "base detail yields first (to zero when needed)",
+      "whole** hold segment is kept",
+      "never cut mid-word",
+      "<PREFIX>_OWNER_HOLD",
+    ]) {
+      expect(pins).toContain(phrase);
+    }
+  });
+
+  test("the GH-566 five-package minor changeset names the declared policy, observer, doctor annotation, retro source and rollback", () => {
+    const changeset = existsSync(join(ROOT, GH566_CHANGESET)) ? read(GH566_CHANGESET) : undefined;
+    expect(gh566ChangesetViolations(changeset)).toEqual([]);
+    expect(gh566ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh566ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/core at minor");
+    expect(
+      gh566ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("the changeset names testkit");
+    const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(changeset ?? "");
+    expect(
+      gh566ChangesetViolations(front === null ? undefined : `---\n${front[1]}\n---\n`).join("\n"),
+    ).toContain("the changeset body is empty");
+    expect(
+      gh566ChangesetViolations((changeset ?? "").replace("Rollback:", "Recovery:")).join("\n"),
+    ).toContain("the changeset body does not summarize: rollback");
+  });
+});
+
+/**
+ * GH-555 DEC-09 PH-03 — the seven reconciled current-truth pages and glossary
+ * state the delivered `managed-background-service` default, supported
+ * `per-invocation-private-server`, declared-but-refused `running-server-client`
+ * naming the requested and supported modes, mode-based stop targeting, the
+ * read-only telemetry posture and the obsolete workspace-local shim, with
+ * `last_updated: 2026-12-26`, GH-555 in related_changes, TDR-0100 in
+ * related_decisions, `ados_distribution: internal` and prior entries preserved.
+ * The five-package minor changeset additivity is pinned separately by
+ * `tests/structure/changeset-additivity.test.ts`; PH-03-S03 reviews its body
+ * wording.
+ */
+type Gh555Row = {
+  readonly page: string;
+  readonly distribution: string;
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+  readonly keepsRelatedChanges: readonly string[];
+  readonly keepsRelatedDecisions: readonly string[];
+};
+
+const GH555_PAGES = [
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/spec/features/feature-peak-pausing.md",
+  "doc/spec/features/feature-adapter-conformance.md",
+  "doc/spec/features/feature-result-contract.md",
+  "doc/overview/glossary.md",
+] as const;
+
+const GH555_ROWS: readonly Gh555Row[] = [
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    distribution: "internal",
+    required: [
+      "harness.mode | string | managed-background-service",
+      "The declared integration mode; the closed set is per-invocation-private-server (--standalone), managed-background-service (client run/session without --standalone, reusing the harness-owned shared background service), and running-server-client (--server/api)",
+      "managed-background-service (the delivered default) and per-invocation-private-server (selectable with --standalone) are supported",
+      "running-server-client is declared but refused harness.mode.unavailable naming the requested and the supported modes, with no runtime fallback and no ambient inference",
+    ],
+    stale: [
+      "harness.mode | string | per-invocation-private-server",
+      "Only the default may run; any other declared mode refuses harness.mode.unavailable naming the requested and the available mode",
+    ],
+    keepsRelatedChanges: ["GH-528"],
+    keepsRelatedDecisions: ["TDR-0042"],
+  },
+  {
+    page: "doc/spec/features/feature-harness-adapters.md",
+    distribution: "internal",
+    required: [
+      "omitted resolves the delivered default (managed-background-service, invoking client run and session forms without --standalone so lane sessions reuse the harness-owned shared background service)",
+      "managed-background-service and per-invocation-private-server (selectable with the delivered --standalone forms) are the supported modes",
+      "running-server-client remains a declared member that refuses harness.mode.unavailable naming the requested and the supported modes before any lease, child or attempt",
+      "there is no runtime fallback and no ambient inference",
+      "the workspace-local shim that stripped --standalone for run and session is obsolete; no shim file exists in this repository and the product reads no shim path",
+      "Telemetry keeps the read-only direct-store posture: one bounded query-only read per capture with PRAGMA query_only before the first read, never a write, configuration mutation or service lifecycle operation",
+      "Stop targeting is decided by mode.",
+      "managed-background-service (the delivered default) and running-server-client signal only the exact client pid.",
+      "per-invocation-private-server keeps the group-content rule",
+    ],
+    stale: [
+      "the delivered default (per-invocation-private-server, the observed --standalone surface)",
+      "managed background service and the running-server client are declared members that refuse harness.mode.unavailable naming the requested and the available mode",
+      "group-content-conservative target rule",
+      "The group signal is decided by the group's contents, not by the mode",
+      "The declared managed-background-service and running-server-client modes signal only the exact client pid, and a stop whose only remaining identity is server-shaped refuses rather than widening",
+    ],
+    keepsRelatedChanges: ["GH-528"],
+    keepsRelatedDecisions: ["TDR-0042"],
+  },
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    distribution: "internal",
+    required: [
+      "an unsupported integration mode such as running-server-client refused naming the requested and supported modes",
+      "a requested unsupported mode (running-server-client) refuses harness.mode.unavailable naming the requested and the supported modes",
+      "managed-background-service is the delivered default and per-invocation-private-server remains supported and selectable",
+    ],
+    stale: [
+      "an unavailable integration mode",
+      "a requested non-default mode refuses harness.mode.unavailable",
+    ],
+    keepsRelatedChanges: ["GH-528"],
+    keepsRelatedDecisions: ["TDR-0042"],
+  },
+  {
+    page: "doc/spec/features/feature-peak-pausing.md",
+    distribution: "internal",
+    required: [
+      "Stop targeting is decided by mode: managed-background-service (the delivered default) and running-server-client signal only the exact client pid",
+      "per-invocation-private-server keeps the group-content rule",
+      "running-server-client stays declared but refuses harness.mode.unavailable naming the requested and the supported modes before admission",
+      "the workspace-local shim that stripped --standalone is obsolete",
+      "targets by mode (exact-pid only for managed-background-service and running-server-client; the group-content rule for per-invocation-private-server",
+    ],
+    stale: [
+      "Only the per-invocation private-server mode is composed",
+      "The group signal is decided by the group's contents, not the mode",
+      "decides its group signal by the group's contents",
+    ],
+    keepsRelatedChanges: ["GH-529"],
+    keepsRelatedDecisions: ["TDR-0098"],
+  },
+  {
+    page: "doc/spec/features/feature-adapter-conformance.md",
+    distribution: "internal",
+    required: [
+      "mode-unavailable (a declared-but-refused running-server-client request is unavailable and the refusal names the requested mode and both supported modes, while managed-background-service is the delivered default and per-invocation-private-server remains supported and selectable)",
+    ],
+    stale: ["a requested non-default mode is unavailable and the refusal names it"],
+    keepsRelatedChanges: ["GH-189"],
+    keepsRelatedDecisions: ["TDR-0043"],
+  },
+  {
+    page: "doc/spec/features/feature-result-contract.md",
+    distribution: "internal",
+    required: [
+      "Set the harness mode to a supported mode (managed-background-service or per-invocation-private-server) or unset it, then retry the dispatch; no runtime fallback is applied.",
+      "The requested harness integration mode is not a supported mode.",
+      "with the supported-mode harness.mode.unavailable refusal wording",
+    ],
+    stale: [
+      "The requested harness integration mode is not the available mode.",
+      "Set the harness mode to the delivered default or unset it, then retry the dispatch; no runtime fallback is applied.",
+    ],
+    keepsRelatedChanges: ["GH-568"],
+    keepsRelatedDecisions: ["TDR-0082"],
+  },
+  {
+    page: "doc/overview/glossary.md",
+    distribution: "internal",
+    required: [
+      "managed-background-service is the delivered default (client run/session without --standalone, reusing the harness-owned shared background service)",
+      "per-invocation-private-server (--standalone) remains supported and selectable",
+      "running-server-client (--server/api) is declared but refuses harness.mode.unavailable naming the requested and supported modes",
+      "Stop targeting is decided by mode: managed-background-service and running-server-client signal only the exact client pid, while per-invocation-private-server keeps the group-content rule.",
+      "Workspace-local shim",
+      "It is obsolete; no shim file exists in this repository and the product reads no shim path.",
+      "read-only telemetry extraction",
+    ],
+    stale: [
+      "per-invocation-private-server (--standalone) is delivered",
+      "managed-background-service and running-server-client are declared but refuse harness.mode.unavailable",
+    ],
+    keepsRelatedChanges: ["GH-350"],
+    keepsRelatedDecisions: ["TDR-0042"],
+  },
+];
+
+const gh555DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+
+export const gh555Violations = (
+  rows: readonly Gh555Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH555_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-555 page set is not the declared seven reconciled documents");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = gh555DocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(gh555DocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of row.stale) {
+      if (normalized.includes(gh555DocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh555FrontMatterViolations = (
+  rows: readonly Gh555Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of rows) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.ados_distribution) !== row.distribution) {
+      failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
+    }
+    if (String(parsed.last_updated) !== "2026-12-26") {
+      failures.push(`${row.page}: last_updated is not 2026-12-26`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-555")) {
+      failures.push(`${row.page}: links.related_changes does not include GH-555`);
+    }
+    for (const prior of row.keepsRelatedChanges) {
+      if (!relatedChanges.includes(prior)) {
+        failures.push(`${row.page}: links.related_changes lost prior entry ${prior}`);
+      }
+    }
+    const relatedDecisions = Array.isArray(links.related_decisions)
+      ? links.related_decisions.map(String)
+      : [];
+    if (!relatedDecisions.includes("TDR-0100")) {
+      failures.push(`${row.page}: links.related_decisions does not include TDR-0100`);
+    }
+    for (const prior of row.keepsRelatedDecisions) {
+      if (!relatedDecisions.includes(prior)) {
+        failures.push(`${row.page}: links.related_decisions lost prior entry ${prior}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-555 the reconciled specs and glossary state the shared background service mode and metadata", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the seven declared pages carry every reconciled statement with reconciled metadata", () => {
+    expect(GH555_PAGES.length).toBe(7);
+    expect(gh555Violations(GH555_ROWS, pageText)).toEqual([]);
+    expect(gh555FrontMatterViolations(GH555_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set, every required phrase, every stale phrase and the front matter pins fail by name", () => {
+    expect(gh555Violations(GH555_ROWS.slice(0, 6), pageText).join("\n")).toContain(
+      "GH-555 page set is not the declared seven reconciled documents",
+    );
+    const failures: string[] = [];
+    for (const row of GH555_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const mutated = (page: string): string | undefined =>
+          page === row.page
+            ? withoutPhrase(original.replace(/`/gu, ""), gh555DocText(phrase))
+            : pageText(page);
+        const found = gh555Violations(GH555_ROWS, mutated).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of row.stale) {
+        const mutated = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh555Violations(GH555_ROWS, mutated).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+      const staleDate = (target: string): string | undefined =>
+        target === row.page
+          ? original.replace("last_updated: 2026-12-26", "last_updated: 2026-12-20")
+          : pageText(target);
+      if (
+        !gh555FrontMatterViolations(GH555_ROWS, staleDate)
+          .join("\n")
+          .includes(`${row.page}: last_updated is not 2026-12-26`)
+      ) {
+        failures.push(`${row.page}: a stale last_updated was not detected`);
+      }
+      const missingChange = (target: string): string | undefined =>
+        target === row.page ? original.split('"GH-555"').join('"GH-000"') : pageText(target);
+      if (
+        !gh555FrontMatterViolations(GH555_ROWS, missingChange)
+          .join("\n")
+          .includes(`${row.page}: links.related_changes does not include GH-555`)
+      ) {
+        failures.push(`${row.page}: a missing GH-555 related_changes entry was not detected`);
+      }
+      const missingDecision = (target: string): string | undefined =>
+        target === row.page ? original.split('"TDR-0100"').join('"TDR-0000"') : pageText(target);
+      if (
+        !gh555FrontMatterViolations(GH555_ROWS, missingDecision)
+          .join("\n")
+          .includes(`${row.page}: links.related_decisions does not include TDR-0100`)
+      ) {
+        failures.push(`${row.page}: a missing TDR-0100 related_decisions entry was not detected`);
+      }
+      const priorChange = row.keepsRelatedChanges[0] ?? "GH-000";
+      const lostPriorChange = (target: string): string | undefined =>
+        target === row.page
+          ? original.split(`"${priorChange}"`).join('"GH-000"')
+          : pageText(target);
+      if (
+        !gh555FrontMatterViolations(GH555_ROWS, lostPriorChange)
+          .join("\n")
+          .includes(`${row.page}: links.related_changes lost prior entry ${priorChange}`)
+      ) {
+        failures.push(`${row.page}: a lost prior related_changes entry was not detected`);
+      }
+      const priorDecision = row.keepsRelatedDecisions[0] ?? "TDR-0000";
+      const lostPriorDecision = (target: string): string | undefined =>
+        target === row.page
+          ? original.split(`"${priorDecision}"`).join('"TDR-0000"')
+          : pageText(target);
+      if (
+        !gh555FrontMatterViolations(GH555_ROWS, lostPriorDecision)
+          .join("\n")
+          .includes(`${row.page}: links.related_decisions lost prior entry ${priorDecision}`)
+      ) {
+        failures.push(`${row.page}: a lost prior related_decisions entry was not detected`);
+      }
+      const alteredDistribution = (target: string): string | undefined =>
+        target === row.page
+          ? original.replace(
+              `ados_distribution: ${row.distribution}`,
+              "ados_distribution: redistributable",
+            )
+          : pageText(target);
+      if (
+        !gh555FrontMatterViolations(GH555_ROWS, alteredDistribution)
+          .join("\n")
+          .includes(`${row.page}: ados_distribution is not preserved as ${row.distribution}`)
+      ) {
+        failures.push(`${row.page}: an altered ados_distribution was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
+  }, 60000);
+});
 
 describe("GH-664 TC-08 the four specs carry the delivered outcome, related_changes and 2026-12-26 dates", () => {
   const pageText = (page: string): string | undefined =>

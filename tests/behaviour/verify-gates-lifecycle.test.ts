@@ -45,6 +45,12 @@ import {
   QUALITY_GATES_GATE_SET,
   QUALITY_GATES_TIMEOUT_MS,
   type QualityGatesDiagnostics,
+  SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+  type SystemicBaseClassificationPort,
+  type SystemicBaseFailureEntry,
+  type SystemicBaseFailureEvidenceObservation,
+  type SystemicBaseFailureLookup,
+  type SystemicCandidateConfirmation,
   RESOURCE_SAMPLE_SCHEMA_ID,
   RESOURCE_SPAN_SCHEMA_ID,
   type ResourceSampleRecord,
@@ -3405,6 +3411,615 @@ describe("GH-657 recorder admission precondition and revalidation guards", () =>
       }
     }
   }, 30_000);
+});
+
+describe("GH-667 systemic base-failure pre-slot admission", () => {
+  const NOW_MS = Date.parse("2026-12-26T10:00:00.000Z");
+  const NOW_ISO = "2026-12-26T10:00:00.000Z";
+  const SHA = "a".repeat(40);
+  const OTHER_SHA = "b".repeat(40);
+  const REPO = "repo-clone-key";
+  const CANDIDATE_ISO = "2026-12-26T09:59:00.000Z";
+
+  const entryFixture = (
+    checks: readonly string[] = ["tests"],
+    overrides: Partial<SystemicBaseFailureEntry> = {},
+  ): SystemicBaseFailureEntry => {
+    const integrationSha = overrides.integrationSha ?? SHA;
+    const classifiedAt = overrides.classifiedAt ?? "2026-12-26T08:00:00.000Z";
+    return {
+      repository: overrides.repository ?? REPO,
+      integrationSha,
+      checks: overrides.checks ?? [...checks],
+      evidence: overrides.evidence ?? {
+        kind: "integration-base-observation",
+        baseSha: integrationSha,
+        observedAt: classifiedAt,
+      },
+      ...(overrides.fixRef === undefined ? {} : { fixRef: overrides.fixRef }),
+      classifiedAt,
+      expiresAt:
+        overrides.expiresAt ?? new Date(Date.parse(classifiedAt) + 86_400_000).toISOString(),
+    };
+  };
+
+  const lookupFixture = (
+    entries: readonly SystemicBaseFailureEntry[],
+    overrides: {
+      readonly repository?: string;
+      readonly integrationSha?: string;
+      readonly schemaId?: string;
+    } = {},
+  ): SystemicBaseFailureLookup => ({
+    status: "read",
+    repository: overrides.repository ?? REPO,
+    integrationSha: overrides.integrationSha ?? SHA,
+    record: {
+      schemaId: (overrides.schemaId ??
+        SYSTEMIC_BASE_FAILURE_SCHEMA_ID) as typeof SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+      entries: [...entries],
+    },
+  });
+
+  const confirmed = (
+    overrides: Partial<
+      Extract<SystemicCandidateConfirmation, { readonly status: "confirmed" }>
+    > = {},
+  ): SystemicCandidateConfirmation => ({
+    status: "confirmed",
+    checks: ["tests"],
+    source: "same-candidate-evidence",
+    observedAt: CANDIDATE_ISO,
+    ...overrides,
+  });
+
+  const observationFixture = (
+    checks: readonly string[] = ["tests"],
+  ): SystemicBaseFailureEvidenceObservation => ({
+    repository: REPO,
+    integrationSha: SHA,
+    checks: [...checks],
+    evidence: {
+      kind: "integration-base-observation",
+      baseSha: SHA,
+      observedAt: "2026-12-26T08:00:00.000Z",
+      repository: REPO,
+      checks: [...checks],
+      complete: true,
+      available: true,
+      evidenceStatus: "observed",
+    },
+  });
+
+  const admissionFacts = (): VerifyGatesAdmissionFacts => ({
+    head: { status: "resolved", headSha: SHA, treeDigest: "1".repeat(40) },
+    paths: { status: "read", blocking: [], warnings: [] },
+    evidence: {
+      status: "read",
+      obligations: [
+        {
+          proofId: "PROOF-01",
+          criterion: "AC-01",
+          requiredForMerge: true,
+          status: "PASS",
+          fresh: true,
+          staleReasons: [],
+          evidence: "ev-0123456789abcdef",
+          evidenceAvailable: true,
+        },
+      ],
+    },
+  });
+
+  type SysCounters = {
+    readAdmission: number;
+    lookup: number;
+    confirm: number;
+    readBaseEvidence: number;
+    record: number;
+    markerAcquire: number;
+    slotAcquire: number;
+    slotRelease: number;
+    sleep: number;
+    waitLines: number;
+    runAggregate: number;
+    capsule: number;
+    recordRun: number;
+    recordDiagnostics: number;
+  };
+
+  const makeSysRuntime = (input: {
+    readonly label: string;
+    readonly port?: false;
+    readonly lookup?: (
+      changeRef: string,
+    ) => Promise<SystemicBaseFailureLookup> | SystemicBaseFailureLookup;
+    readonly confirm?: (
+      match: SystemicBaseFailureEntry,
+    ) => Promise<SystemicCandidateConfirmation> | SystemicCandidateConfirmation;
+    readonly readBaseEvidence?: (
+      changeRef: string,
+      query: {
+        readonly repository: string;
+        readonly integrationSha: string;
+        readonly checks: readonly string[];
+      },
+    ) =>
+      | Promise<SystemicBaseFailureEvidenceObservation | undefined>
+      | SystemicBaseFailureEvidenceObservation
+      | undefined;
+    readonly record?: (entry: SystemicBaseFailureEntry) => void | Promise<void>;
+    readonly run?: () => Promise<VerifyGatesAggregateRun>;
+    readonly redactDiagnostics?: (text: string) => string;
+  }): {
+    readonly runtime: VerifyCommandRuntime;
+    readonly counters: SysCounters;
+    readonly requests: CapsuleProducerRequest[];
+    readonly sequence: string[];
+    readonly recorded: SystemicBaseFailureEntry[];
+    readonly hostRoot: string;
+    readonly projectRoot: string;
+    readonly dispose: () => void;
+  } => {
+    const root = mkdtempSync(join(process.cwd(), "tmp", "tmpdir", `gh-667-sys-${input.label}-`));
+    const hostRoot = join(root, "host");
+    const projectRoot = join(root, "project");
+    const counters: SysCounters = {
+      readAdmission: 0,
+      lookup: 0,
+      confirm: 0,
+      readBaseEvidence: 0,
+      record: 0,
+      markerAcquire: 0,
+      slotAcquire: 0,
+      slotRelease: 0,
+      sleep: 0,
+      waitLines: 0,
+      runAggregate: 0,
+      capsule: 0,
+      recordRun: 0,
+      recordDiagnostics: 0,
+    };
+    const requests: CapsuleProducerRequest[] = [];
+    const sequence: string[] = [];
+    const recorded: SystemicBaseFailureEntry[] = [];
+    const store = createGateBatterySlotStore({
+      hostRoot,
+      pid: 6679,
+      isAlive: () => true,
+    });
+    const guard = createVerifyGatesBatteryGuard({
+      projectRoot,
+      nowMs: () => NOW_MS,
+    });
+    const batteryGuard: VerifyGatesBatteryGuard = {
+      acquire: (request) => {
+        counters.markerAcquire += 1;
+        sequence.push("marker");
+        return guard.acquire(request);
+      },
+    };
+    const systemicBaseClassification: SystemicBaseClassificationPort | undefined =
+      input.port === false
+        ? undefined
+        : {
+            lookup: async (changeRef) => {
+              counters.lookup += 1;
+              sequence.push("lookup");
+              if (input.lookup !== undefined) return await input.lookup(changeRef);
+              return lookupFixture([entryFixture(["tests"], { fixRef: "GH-651" })]);
+            },
+            confirm: async (match) => {
+              counters.confirm += 1;
+              sequence.push("confirm");
+              if (input.confirm !== undefined) return await input.confirm(match);
+              return confirmed();
+            },
+            readBaseEvidence: async (changeRef, query) => {
+              counters.readBaseEvidence += 1;
+              if (input.readBaseEvidence !== undefined) {
+                return await input.readBaseEvidence(changeRef, query);
+              }
+              return undefined;
+            },
+            record: async (entry) => {
+              counters.record += 1;
+              recorded.push(entry);
+              if (input.record !== undefined) await input.record(entry);
+            },
+          };
+    const base = combinedRuntime();
+    const gates = base.gates;
+    if (gates === undefined) throw new Error("combined runtime is missing the gates member");
+    const runtime: VerifyCommandRuntime = {
+      ...base,
+      gates: {
+        ...gates,
+        batteryGuard,
+        qualityGates: {
+          readAggregateCommand: () => ({
+            ok: true as const,
+            file: "bun",
+            args: ["run", "check"],
+            cwd: ".",
+          }),
+          runAggregate: async () => {
+            counters.runAggregate += 1;
+            sequence.push("aggregate");
+            return input.run === undefined ? gh582PassingRun() : await input.run();
+          },
+          readLocalSuites: () => ["tests"],
+          readHeadSha: async () => SHA,
+          readAdmission: async () => {
+            counters.readAdmission += 1;
+            sequence.push("admission");
+            return admissionFacts();
+          },
+          ...(input.redactDiagnostics === undefined
+            ? {}
+            : { redactDiagnostics: input.redactDiagnostics }),
+          capsule: {
+            append: (request) => {
+              counters.capsule += 1;
+              requests.push(request);
+              return {
+                ok: true,
+                appended: true,
+                sequence: counters.capsule,
+                eventKey: request.eventKey,
+              };
+            },
+          },
+          recordRun: () => {
+            counters.recordRun += 1;
+          },
+          recordDiagnostics: () => {
+            counters.recordDiagnostics += 1;
+          },
+          maxConcurrentGateBatteries: 2,
+          gateBatterySlots: {
+            acquire: (request) => {
+              counters.slotAcquire += 1;
+              sequence.push("slot");
+              return store.acquire(request);
+            },
+            release: (lease) => {
+              counters.slotRelease += 1;
+              store.release(lease);
+            },
+          },
+          writeWaitLine: () => {
+            counters.waitLines += 1;
+          },
+          nowMs: () => NOW_MS,
+          sleep: async () => {
+            counters.sleep += 1;
+          },
+          ...(systemicBaseClassification === undefined ? {} : { systemicBaseClassification }),
+        },
+      },
+    };
+    return {
+      runtime,
+      counters,
+      requests,
+      sequence,
+      recorded,
+      hostRoot,
+      projectRoot,
+      dispose: () => rmSync(root, { recursive: true, force: true }),
+    };
+  };
+
+  const systemicDetailOf = (result: Run): Record<string, unknown> | undefined => {
+    const detail = result.envelope?.detail as
+      | { readonly report?: { readonly systemicBaseFailure?: Record<string, unknown> } }
+      | undefined;
+    return detail?.report?.systemicBaseFailure;
+  };
+
+  const slotFilesOf = (hostRoot: string): readonly string[] => {
+    try {
+      return readdirSync(join(hostRoot, "gate-battery-slots"));
+    } catch {
+      return [];
+    }
+  };
+
+  test("PROOF-04 a confirmed fresh match refuses pre-slot with zero counters and bounded detail naming checks, SHA, evidence and fixRef", async () => {
+    const env = makeSysRuntime({
+      label: "confirmed-refusal",
+      lookup: async () => lookupFixture([entryFixture(["tests"], { fixRef: "GH-651" })]),
+      confirm: async () => confirmed(),
+    });
+    try {
+      const result = await runVerify(env.runtime, ["gates", "GH-667", "--quality-gates"]);
+      expect(result.exitCode).toBe(1);
+      expect(errorOf(result).code).toBe("verify.gates.failed");
+      expect(result.envelope?.data).toBeUndefined();
+      const error = errorOf(result);
+      const summary = String(error.summary);
+      expect(summary).toContain("tests");
+      expect(summary).toContain(SHA);
+      expect(summary).toMatch(/integration-base-observation|evidence/iu);
+      expect(summary).toContain("GH-651");
+      expect(summary).toContain("verify gates GH-667 --quality-gates");
+      const detail = systemicDetailOf(result);
+      expect(detail).toBeDefined();
+      expect(detail?.integrationSha).toBe(SHA);
+      expect(detail?.checks).toEqual(["tests"]);
+      expect(detail?.evidence).toMatchObject({
+        kind: "integration-base-observation",
+        baseSha: SHA,
+      });
+      expect(detail?.fixRef).toBe("GH-651");
+      expect(detail?.confirmationSource).toBe("same-candidate-evidence");
+      expect(typeof detail?.reason).toBe("string");
+      expect(String(detail?.reason)).not.toBe("");
+      expect(env.counters.readAdmission).toBe(1);
+      expect(env.counters.lookup).toBe(1);
+      expect(env.counters.confirm).toBe(1);
+      expect(env.counters.readBaseEvidence).toBe(0);
+      expect(env.counters.record).toBe(0);
+      expect(env.counters.markerAcquire).toBe(0);
+      expect(env.counters.slotAcquire).toBe(0);
+      expect(env.counters.slotRelease).toBe(0);
+      expect(env.counters.sleep).toBe(0);
+      expect(env.counters.waitLines).toBe(0);
+      expect(env.counters.runAggregate).toBe(0);
+      expect(env.counters.capsule).toBe(0);
+      expect(env.counters.recordRun).toBe(0);
+      expect(env.counters.recordDiagnostics).toBe(0);
+      expect(env.requests).toEqual([]);
+      expect(slotFilesOf(env.hostRoot)).toEqual([]);
+      expect(existsSync(join(env.projectRoot, "gate-batteries", "GH-667.json"))).toBe(false);
+      expect(env.sequence.indexOf("admission")).toBeLessThan(env.sequence.indexOf("lookup"));
+      expect(env.sequence.indexOf("lookup")).toBeLessThan(env.sequence.indexOf("confirm"));
+      expect(env.sequence).not.toContain("marker");
+      expect(env.sequence).not.toContain("slot");
+      expect(env.sequence).not.toContain("aggregate");
+    } finally {
+      env.dispose();
+    }
+  });
+
+  test("PROOF-04 a non-matching lookup performs one lookup, zero confirm calls and zero processes, then runs normal admission", async () => {
+    const cases: readonly {
+      readonly label: string;
+      readonly lookup: () => SystemicBaseFailureLookup;
+    }[] = [
+      { label: "absent", lookup: () => ({ status: "absent" }) },
+      {
+        label: "other-sha",
+        lookup: () => lookupFixture([entryFixture(["tests"], { integrationSha: OTHER_SHA })]),
+      },
+      {
+        label: "other-repository",
+        lookup: () => lookupFixture([entryFixture(["tests"], { repository: "other-repo" })]),
+      },
+    ];
+    for (const item of cases) {
+      const env = makeSysRuntime({
+        label: `nonmatch-${item.label}`,
+        lookup: async () => item.lookup(),
+      });
+      try {
+        const result = await runVerify(env.runtime, ["gates", "GH-667", "--quality-gates"]);
+        expect(result.exitCode, item.label).toBe(0);
+        expect(systemicDetailOf(result), item.label).toBeUndefined();
+        expect(env.counters.lookup, item.label).toBe(1);
+        expect(env.counters.confirm, item.label).toBe(0);
+        expect(env.counters.markerAcquire, item.label).toBe(1);
+        expect(env.counters.slotAcquire, item.label).toBe(1);
+        expect(env.counters.runAggregate, item.label).toBe(1);
+        expect(env.counters.recordRun, item.label).toBe(1);
+        expect(env.counters.capsule, item.label).toBe(1);
+        expect(env.requests, item.label).toHaveLength(1);
+      } finally {
+        env.dispose();
+      }
+    }
+  });
+
+  test("PROOF-04 an absent port preserves delivered handler behavior", async () => {
+    const env = makeSysRuntime({ label: "absent-port", port: false });
+    try {
+      const result = await runVerify(env.runtime, ["gates", "GH-667", "--quality-gates"]);
+      expect(result.exitCode).toBe(0);
+      expect(systemicDetailOf(result)).toBeUndefined();
+      const data = result.envelope?.data as Record<string, unknown> | undefined;
+      expect(data?.mode).toBe("quality-gates");
+      expect(env.counters.readAdmission).toBe(3);
+      expect(env.counters.lookup).toBe(0);
+      expect(env.counters.confirm).toBe(0);
+      expect(env.counters.markerAcquire).toBe(1);
+      expect(env.counters.slotAcquire).toBe(1);
+      expect(env.counters.runAggregate).toBe(1);
+      expect(env.counters.capsule).toBe(1);
+      expect(env.requests).toHaveLength(1);
+    } finally {
+      env.dispose();
+    }
+  });
+
+  test("PROOF-08 fix-lane, changed-base, expired, new-cause, cleared/ambiguous/unavailable and storage failures run normal full verification", async () => {
+    const failRun = async (): Promise<VerifyGatesAggregateRun> => ({
+      stdout: "1 fail\n0 pass\n",
+      stderr: "",
+      status: 1,
+      timedOut: false,
+    });
+    const cases: readonly {
+      readonly label: string;
+      readonly input: Parameters<typeof makeSysRuntime>[0];
+      readonly expectedExit: number;
+      readonly expectConfirm: number;
+      readonly expectRecord: number;
+    }[] = [
+      {
+        label: "fix-lane-cleared",
+        input: {
+          label: "fix-lane-cleared",
+          lookup: async () => lookupFixture([entryFixture(["tests"], { fixRef: "GH-667" })]),
+          confirm: async () => ({ status: "cleared" }),
+          readBaseEvidence: async () => observationFixture(["tests"]),
+        },
+        expectedExit: 0,
+        expectConfirm: 1,
+        expectRecord: 0,
+      },
+      {
+        label: "changed-base",
+        input: {
+          label: "changed-base",
+          lookup: async () =>
+            lookupFixture([entryFixture(["tests"], { integrationSha: OTHER_SHA })]),
+        },
+        expectedExit: 0,
+        expectConfirm: 0,
+        expectRecord: 0,
+      },
+      {
+        label: "expired",
+        input: {
+          label: "expired",
+          lookup: async () =>
+            lookupFixture([
+              entryFixture(["tests"], {
+                classifiedAt: "2026-12-25T08:00:00.000Z",
+                expiresAt: "2026-12-26T09:00:00.000Z",
+              }),
+            ]),
+        },
+        expectedExit: 0,
+        expectConfirm: 0,
+        expectRecord: 0,
+      },
+      {
+        label: "new-cause",
+        input: {
+          label: "new-cause",
+          lookup: async () => lookupFixture([entryFixture(["lint"])]),
+          confirm: async () => ({ status: "cleared" }),
+        },
+        expectedExit: 0,
+        expectConfirm: 1,
+        expectRecord: 0,
+      },
+      {
+        label: "ambiguous",
+        input: {
+          label: "ambiguous",
+          confirm: async () => ({ status: "ambiguous", detail: "pending" }),
+        },
+        expectedExit: 0,
+        expectConfirm: 1,
+        expectRecord: 0,
+      },
+      {
+        label: "unavailable-confirmation",
+        input: {
+          label: "unavailable-confirmation",
+          confirm: async () => ({ status: "unavailable", detail: "probe timed out" }),
+        },
+        expectedExit: 0,
+        expectConfirm: 1,
+        expectRecord: 0,
+      },
+      {
+        label: "lookup-throws",
+        input: {
+          label: "lookup-throws",
+          lookup: async () => {
+            throw new Error("storage read failed");
+          },
+        },
+        expectedExit: 0,
+        expectConfirm: 0,
+        expectRecord: 0,
+      },
+      {
+        label: "lookup-unavailable",
+        input: {
+          label: "lookup-unavailable",
+          lookup: async () => ({ status: "unavailable", detail: "record corrupt" }),
+        },
+        expectedExit: 0,
+        expectConfirm: 0,
+        expectRecord: 0,
+      },
+      {
+        label: "malformed-storage",
+        input: {
+          label: "malformed-storage",
+          lookup: async () =>
+            lookupFixture([entryFixture(["tests"])], { schemaId: "delivery.other.v1" }),
+        },
+        expectedExit: 0,
+        expectConfirm: 0,
+        expectRecord: 0,
+      },
+      {
+        label: "oversized-storage",
+        input: {
+          label: "oversized-storage",
+          lookup: async () => ({ status: "unavailable", detail: "record content exceeds cap" }),
+        },
+        expectedExit: 0,
+        expectConfirm: 0,
+        expectRecord: 0,
+      },
+      {
+        label: "failed-run-record-refusal",
+        input: {
+          label: "failed-run-record-refusal",
+          lookup: async () => ({ status: "absent" }),
+          run: failRun,
+          readBaseEvidence: async () => observationFixture(["tests"]),
+          record: () => {
+            throw new Error("classification record lock is busy");
+          },
+        },
+        expectedExit: 1,
+        expectConfirm: 0,
+        expectRecord: 1,
+      },
+    ];
+    for (const item of cases) {
+      const env = makeSysRuntime(item.input);
+      try {
+        const result = await runVerify(env.runtime, ["gates", "GH-667", "--quality-gates"]);
+        expect(result.exitCode, item.label).toBe(item.expectedExit);
+        expect(systemicDetailOf(result), item.label).toBeUndefined();
+        expect(env.counters.readAdmission, item.label).toBe(3);
+        expect(env.counters.markerAcquire, item.label).toBe(1);
+        expect(env.counters.slotAcquire, item.label).toBe(1);
+        expect(env.counters.runAggregate, item.label).toBe(1);
+        expect(env.counters.capsule, item.label).toBe(1);
+        expect(env.requests, item.label).toHaveLength(1);
+        expect(env.counters.confirm, item.label).toBe(item.expectConfirm);
+        expect(env.counters.record, item.label).toBe(item.expectRecord);
+        if (item.label === "failed-run-record-refusal") {
+          expect(errorOf(result).code).toBe("verify.gates.failed");
+          expect(String(errorOf(result).summary)).toContain("exited 1");
+          expect(env.recorded).toHaveLength(1);
+          expect(env.recorded[0]).toMatchObject({
+            repository: REPO,
+            integrationSha: SHA,
+            checks: ["tests"],
+            evidence: {
+              kind: "integration-base-observation",
+              baseSha: SHA,
+            },
+          });
+        } else {
+          expect(env.counters.recordRun, item.label).toBe(1);
+        }
+      } finally {
+        env.dispose();
+      }
+    }
+  });
 });
 
 /* ------------------------------------------------------------------------- */

@@ -30,6 +30,7 @@ import {
   RETRO_CHAIN_KEY_PAYLOAD_SCHEMA,
   RETRO_EVIDENCE_PAYLOAD_SCHEMA,
   type RetroChangeFacts,
+  type RetroCompactionTelemetryRead,
   type RetroContextBundlePathsRead,
   type RetroContextReadResult,
   type RetroEvidenceDraft,
@@ -78,10 +79,15 @@ export type RetroFixture = {
   scriptContext(changeRef: string, read: RetroContextReadResult): void;
   readonly contextScripted: boolean;
   readonly contextReads: readonly string[];
+  /** Script one change's additive compaction-telemetry read; no script keeps the seam absent. */
+  scriptCompaction(changeRef: string, read: RetroCompactionTelemetryRead): void;
+  readonly compactionScripted: boolean;
+  readonly compactionReads: readonly string[];
   /** Script the additive context bundle served-path seam; absent keeps it absent. */
   scriptContextBundlePaths(read: RetroContextBundlePathsRead): void;
   readonly contextBundlePathsReader: RetroContextBundlePathsRead | undefined;
   readonly readContextFor: (changeRef: string) => RetroContextReadResult;
+  readonly readCompactionTelemetryFor: (changeRef: string) => RetroCompactionTelemetryRead;
   readonly readAuditLedgerQuery: (query: AuditReadQuery) => AuditReadOutcome;
   readonly readStateFamilies: (changeRef: string) => RetroStateFamilies;
   readonly readNotes: (changeRef: string) => RetroNotesRead;
@@ -201,6 +207,9 @@ export const makeRetroDir = (label = "retro"): RetroFixture => {
   const contextResults = new Map<string, RetroContextReadResult>();
   const contextReads: string[] = [];
   let contextScripted = false;
+  const compactionResults = new Map<string, RetroCompactionTelemetryRead>();
+  const compactionReads: string[] = [];
+  let compactionScripted = false;
   let contextBundlePathsReader: RetroContextBundlePathsRead | undefined;
 
   return {
@@ -242,6 +251,16 @@ export const makeRetroDir = (label = "retro"): RetroFixture => {
     get contextReads() {
       return contextReads;
     },
+    scriptCompaction: (changeRef, read) => {
+      compactionScripted = true;
+      compactionResults.set(changeRef, read);
+    },
+    get compactionScripted() {
+      return compactionScripted;
+    },
+    get compactionReads() {
+      return compactionReads;
+    },
     scriptContextBundlePaths: (read) => {
       contextBundlePathsReader = read;
     },
@@ -256,6 +275,10 @@ export const makeRetroDir = (label = "retro"): RetroFixture => {
           value: { sessions: [], absences: [] },
         }
       );
+    },
+    readCompactionTelemetryFor: (changeRef) => {
+      compactionReads.push(changeRef);
+      return compactionResults.get(changeRef) ?? { state: "absent", reason: "no-records" };
     },
     readAuditLedgerQuery: (query) => {
       auditQueries.push(query);
@@ -472,6 +495,9 @@ export const collectDeps = (
     }),
     readNotes: (changeRef) => ({ ok: true, value: fixture.readNotes(changeRef) }),
     ...(fixture.contextScripted ? { readContext: fixture.readContextFor } : {}),
+    ...(fixture.compactionScripted
+      ? { readCompactionTelemetry: fixture.readCompactionTelemetryFor }
+      : {}),
   },
   readChanges: fixture.readDeliveryChanges,
   clock: { nowMs: () => NOW_MS },

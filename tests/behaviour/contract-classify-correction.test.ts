@@ -85,6 +85,107 @@ describe("TC-03 a PM correction is recorded with its VFACT-", () => {
     expect(deriveWorkflowShape(storedContract(target))).toBe("flagged");
   });
 
+  test("GH-553 regression matrix covers all four owner-only flags and preserved PM flows", async () => {
+    const ownerFlags = ["security", "data", "irreversible", "protected-path"] as const;
+    for (const flag of ownerFlags) {
+      let answered = false;
+      const target = createHarness({
+        contract: CONTRACT_V1,
+        hasOwnerAnswer: (_ref, candidate) => answered && candidate === flag,
+      });
+      harness = target;
+      const before = target.readContractFile();
+
+      const refused = await invoke(target, ["classify", CHANGE_REF, "--confirm", flag], {
+        "--confirm": flag,
+        "--role": "pm",
+      });
+      const error = refused.error as
+        | { readonly code?: unknown; readonly summary?: unknown }
+        | undefined;
+      expect(error?.code).toBe("change.role.forbidden");
+      expect(String(error?.summary)).toContain(
+        `${flag} is confirmed only by the owner's answer to a gate`,
+      );
+      expect(String(error?.summary)).toContain("flags.active");
+      expect(target.readContractFile()).toBe(before);
+      expect(target.events()).toHaveLength(0);
+      expect(target.commits).toHaveLength(0);
+      expect(storedContract(target).revision).toBe(1);
+      expect(storedContract(target).flags.active).not.toContain(flag);
+
+      const confirmed = await invoke(target, ["classify", CHANGE_REF, "--confirm", flag], {
+        "--confirm": flag,
+        "--role": "owner",
+      });
+      expect(confirmed.arm).toBe("contract");
+      expect(storedContract(target).flags.active).toContain(flag);
+      expect(target.events().filter((event) => event.kind === "change.classified")).toHaveLength(1);
+      expect(target.commits).toHaveLength(1);
+
+      const afterConfirm = target.readContractFile();
+      const unsignedRemoval = await invoke(target, ["classify", CHANGE_REF, "--remove", flag], {
+        "--remove": flag,
+        "--role": "owner",
+      });
+      const removalError = unsignedRemoval.error as { readonly code?: unknown } | undefined;
+      expect(removalError?.code).toBe("change.role.forbidden");
+      expect(target.readContractFile()).toBe(afterConfirm);
+      expect(storedContract(target).flags.active).toContain(flag);
+      expect(target.events().filter((event) => event.kind === "change.classified")).toHaveLength(1);
+      expect(target.commits).toHaveLength(1);
+
+      answered = true;
+      const removed = await invoke(target, ["classify", CHANGE_REF, "--remove", flag], {
+        "--remove": flag,
+        "--role": "owner",
+      });
+      expect(removed.arm).toBe("contract");
+      expect(storedContract(target).flags.active).not.toContain(flag);
+      expect(storedContract(target).flags.removed).toEqual([{ flag, reason: "classify write" }]);
+      target.dispose();
+      harness = undefined;
+    }
+
+    const pmFlags = ["contract", "environment-bound", "first-of-a-kind", "thin-coverage"] as const;
+    for (const flag of pmFlags) {
+      const target = createHarness({ contract: CONTRACT_V1 });
+      harness = target;
+      const confirmed = await invoke(target, ["classify", CHANGE_REF, "--confirm", flag], {
+        "--confirm": flag,
+        "--role": "pm",
+      });
+      expect(confirmed.arm).toBe("contract");
+      expect(storedContract(target).flags.active).toContain(flag);
+
+      const before = target.readContractFile();
+      const refused = await invoke(target, ["classify", CHANGE_REF, "--remove", flag], {
+        "--remove": flag,
+        "--role": "pm",
+      });
+      const error = refused.error as
+        | { readonly code?: unknown; readonly summary?: unknown }
+        | undefined;
+      expect(error?.code).toBe("change.role.forbidden");
+      expect(String(error?.summary)).toContain("VFACT-");
+      expect(target.readContractFile()).toBe(before);
+      expect(storedContract(target).flags.active).toContain(flag);
+
+      const reason = "VFACT-01: removal is verified";
+      const removed = await invoke(
+        target,
+        ["classify", CHANGE_REF, "--remove", flag, "--reason", reason],
+        { "--remove": flag, "--reason": reason, "--role": "pm" },
+      );
+      expect(removed.arm).toBe("contract");
+      expect(storedContract(target).flags.active).not.toContain(flag);
+      expect(storedContract(target).flags.removed).toEqual([{ flag, reason }]);
+      expect(target.commits).toHaveLength(2);
+      target.dispose();
+      harness = undefined;
+    }
+  });
+
   test("an owner-only flag is refused until the owner's answer is recorded", async () => {
     const unsigned = createHarness({ contract: CONTRACT_WITH_FLAG });
     harness = unsigned;

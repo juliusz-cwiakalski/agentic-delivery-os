@@ -1,0 +1,227 @@
+iteration: 1
+status: FAIL
+version: 1
+mode: local
+work_item_ref: GH-553
+branch: fix/GH-553/refuse-pm-owner-flag-confirm
+base: main-tools (merge base 9b61e47a75c95264684c5da48486c4ade65761f6)
+candidate: 29b193de923c2f35383730664ceb89c6b0d7cf21
+candidate_tree: 63b891436f83e226b2320d098ee61162af2e12e6
+contract_revision: 3
+bundle: sha256:ad268d8972b6fd563cd68e257003282f92b58750092b83e67cbd4acd875e4f77
+summary: >-
+  The change enforces the owner-only PM-role refusal for a flag that is not yet active (all four flags,
+  mixed confirm refuses whole, zero bytes, no event, no commit), keeps the owner-role confirm, owner-answer
+  removal and PM-flag confirm/VFACT removal flows green, makes the CLI fallback and missing-role guidance
+  role-neutral, reconciles the four documents with a self-testing conformance pin, and ships a valid
+  five-package minor changeset with a rollback body. One material gap fails the round: the transaction
+  answers a no-op classification as a replay before the mutation runs, so a PM-role confirm of an
+  owner-only flag that is already active returns a success arm (replayed) instead of the refusal that the
+  ticket, AC-01, API-01, the four documents and the changeset note state unconditionally; no test covers
+  that input. Everything else the reviewer reproduced is green.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 1
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    rfind: RFIND-05
+    severity: high
+    confidence: high
+    category: correctness
+    materiality: material
+    route: coder
+    location: packages/core/src/domain/contract-write.ts:3453
+    message: >-
+      The classify isReplay hook (contract-write.ts:3453, classificationChanges) returns before mutate
+      (change-write-transaction.ts:279), so the GH-553 role check at contract-write.ts:2715 never runs for
+      an owner-only flag that is already in flags.active. `contract classify <ref> --confirm <flag> --role pm`
+      then answers arm contract with replayed true instead of change.role.forbidden, for security, data,
+      irreversible and protected-path alike. Zero bytes, no event and no commit result, so no owner-only
+      flag can be added by a non-owner, but ticket acceptance 1 and 2, AC-01, API-01, DEC-01, the four
+      spec/guide sentences and the changeset note state the refusal without an already-active exception,
+      and no test exercises the input.
+    suggestion: >-
+      Refuse a non-owner confirm of an owner-only flag before the replay short-circuit (for example make the
+      classify isReplay return false when request.confirm carries an owner-only flag and request.role is not
+      owner, so the mutation produces the existing refusal), and add the already-active regression case for
+      all four flags to tests/behaviour/contract-cli-classify.test.ts. If the owner prefers to keep the
+      replay answer, the exception belongs in the contract and the four documents instead.
+    cites:
+      - AC-01
+      - PROOF-01
+      - DEC-01
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-06
+    severity: low
+    confidence: high
+    category: tooling
+    materiality: useful
+    route: pm
+    location: packages/cli/src/commands/plan.ts:136
+    message: >-
+      `jaiship plan diff GH-553` refuses input.value.rejected "repository diff for GH-553 could not be read"
+      (packages/cli/src/commands/plan.ts:136-145, runtime.readDiff not ok) at build 9b61e47 for both
+      --against main-tools and --against origin/main-tools, so the plan scope audit ran against an authorized
+      read-only git diff of the declared paths instead. Outside this change's scope; no existing ticket
+      tracks it.
+    suggestion: >-
+      File a ticket for the plan diff repository read in a lane worktree. Not re-raised on this change.
+    suppressed: false
+    published_url: null
+    published_at: null
+plan_status: ALL_STEPS_DONE
+plan_gaps: []
+scope_audit:
+  plan_diff_command: refused (RFIND-06); never read as a pass
+  method: read-only `git diff --name-status <merge-base>...HEAD` compared with the declared PH-01 and PH-02 paths
+  result: >-
+    No scope deviation. Twelve changed paths outside the change folder, every one declared: PH-01
+    (packages/core/src/domain/contract-write.ts, packages/cli/src/commands/contract.ts, the three behaviour
+    suites) and PH-02 (feature-contract.md, feature-finding-lifecycle.md, change-lifecycle.md,
+    20-lifecycle-guide.md, doc-conformance.test.ts, the changeset). tests/structure/changeset-additivity.test.ts
+    is declared read-only and is unmodified. No protected path, no frozen historical example, no prior
+    change folder and no .opencode prompt changed.
+  steps_landed: >-
+    8 of 8 step.done events: PH-01-S01..S05 (efc56d02f, 41d8fcd9c, e47d61516, f5269b6a8, 4094e4fcd) and
+    PH-02-S01..S03 (0c677e7d0, 834cf72c6, phase commit e8d83d41d). pm-notes carry one notes entry per plan
+    phase naming the phase id, the landings and the test results.
+criteria:
+  - id: AC-01
+    verdict: FAIL
+    note: >-
+      PROOF-01 PASS establishes the refusal for a flag that is not yet active, with zero bytes, no event,
+      no commit and mixed whole refusal. The same command on an already-active owner-only flag is answered
+      as a replay, so the unconditional statement is not established (RFIND-05).
+  - id: AC-02
+    verdict: PASS
+    note: PROOF-02, PROOF-03 and PROOF-05 PASS; owner-role confirm, owner-answer removal, all four PM flags confirm and VFACT removal, per-proposal role commands and read-only propose reproduced.
+  - id: AC-03
+    verdict: PASS
+    note: PROOF-04 PASS; fallback nextCommand and missing-role guidance name `--role <pm|owner>` and no longer prescribe pm alone.
+  - id: AC-04
+    verdict: PASS
+    note: The three behaviour suites exit 0 and carry the refusal, zero-write, mixed, preserved-flow and guidance cases over all four owner-only flags.
+  - id: AC-05
+    verdict: PASS
+    note: >-
+      PROOF-06 and PROOF-07 PASS; documents, front matter, pins and the five-package minor changeset with
+      a rollback body verified. lint change, preflight, plan validate, typecheck, boundaries, lint and
+      format:check reproduced green by the reviewer. The full ts-test and ts-aggregate battery was not
+      reproduced here (PROOF-08 is non-gating) and stays with quality gates and CI.
+test_coverage_gaps:
+  - >-
+    No case confirms an owner-only flag that is already active with --role pm (expected refusal, observed
+    replay). Every delivered GH-553 case starts from an empty flags.active.
+obligation_runs:
+  leg: candidate
+  candidate: 29b193de923c2f35383730664ceb89c6b0d7cf21
+  results:
+    - { id: PROOF-01, status: PASS, counts: "7/7", evidence_available: true }
+    - { id: PROOF-02, status: PASS, counts: "7/7", evidence_available: true }
+    - { id: PROOF-03, status: PASS, counts: "4/4", evidence_available: true }
+    - { id: PROOF-04, status: PASS, counts: "4/4", evidence_available: true }
+    - { id: PROOF-05, status: PASS, counts: "4/4", evidence_available: true }
+    - { id: PROOF-06, status: PASS, counts: "292/292", evidence_available: true }
+    - { id: PROOF-07, status: PASS, counts: "12/12", evidence_available: true }
+    - { id: PROOF-08, status: NOT_RUN, note: "non-gating gate command; left to quality gates and CI" }
+  evidence_trust: tool-observed
+  base_leg: >-
+    `obligation run --leg base --scope acceptance` answered "no obligation matches leg base scope
+    acceptance": the change carries no security or data flag, so there is no acceptance set.
+  removal_check: >-
+    `obligation mutate GH-553 --id PROOF-01 --removal --role reviewer` refused with "the obligation PROOF-01
+    cites no command; a mutation needs one to run", so no mutant leg was recorded. Substitute evidence
+    gathered outside the source tree: the merge-base tree extracted with git archive, built, with only the
+    three GH-553 test files added. Each suite fails exactly its GH-553 case and passes the preservation
+    cases: contract-cli-classify 6 pass 1 fail (PM-role refusal), contract-classify-correction 3 pass 1
+    fail (regression matrix), contract-classify-propose 3 pass 1 fail (fallback and missing-role
+    guidance). The delivered tests are red without the fix, as the contract declares.
+reproduction:
+  reviewer_probe:
+    what: scratch test over the delivered write harness and CLI handler, outside the source tree
+    results:
+      - "owner-only flag already active, --confirm <flag> --role pm, each of security, data, irreversible, protected-path: arm contract, replayed true, revision 4; bytes unchanged, 0 events, 0 commits (RFIND-05)"
+      - "irreversible already active, --confirm contract,irreversible --role pm: refused change.role.forbidden whole, nothing applied"
+      - "owner-only flag not active, --confirm security --role contract-author: refused change.role.forbidden"
+      - "PM flag already active, --confirm contract --role pm: replay (pre-existing no-change retry behaviour, unchanged)"
+      - "owner-only flag not active, --confirm security --role pm: refused change.role.forbidden"
+  suites:
+    - { command: "bun test tests/behaviour/contract-cli-classify.test.ts", result: "7 pass 0 fail" }
+    - { command: "bun test tests/behaviour/contract-classify-correction.test.ts", result: "4 pass 0 fail" }
+    - { command: "bun test tests/behaviour/contract-classify-propose.test.ts", result: "4 pass 0 fail" }
+    - { command: "bun test tests/structure/changeset-additivity.test.ts", result: "12 pass 0 fail" }
+    - { command: "bun test tests/checks/doc-conformance.test.ts", result: "292 pass 0 fail" }
+    - { command: "bun test tests/behaviour/contract (31 files)", result: "248 pass 0 fail" }
+  gates:
+    - { command: "pnpm typecheck", result: "exit 0" }
+    - { command: "pnpm check:boundaries", result: "exit 0, no dependency violations" }
+    - { command: "biome check on the six changed source and test files", result: "exit 0" }
+    - { command: "pnpm lint", result: "exit 0" }
+    - { command: "pnpm format:check", result: "exit 0" }
+    - { command: "bun run scripts/checks/changeset-precheck.ts", result: "satisfied, 1 changeset added" }
+    - { command: "bun run scripts/checks/surface-map.ts", result: "OK" }
+    - { command: "bash scripts/.tests/test-doc-distribution.sh", result: "no drift, 96 in-scope docs" }
+    - { command: "./scripts/lint-commit-range.sh --base main-tools", result: "PASS, 32 commits, 0 offending" }
+    - { command: "jaiship lint change GH-553", result: "verdict pass" }
+    - { command: "jaiship preflight GH-553", result: "verdict pass, 8 checks, 0 misses" }
+    - { command: "jaiship plan validate GH-553", result: "valid, tier full, readyForDevelopment true" }
+    - { command: "jaiship verify change GH-553", result: "verify.ledger.incomplete, result partial: the eleven-phase ledger is unpopulated while the change is in flight; observed, not a finding" }
+watchlist:
+  touches: 5
+  detail: >-
+    packages/cli/src/commands/contract.ts (import, PROOF-01..05) and the four test files
+    (contract-cli-classify PROOF-01/02, contract-classify-correction PROOF-05,
+    contract-classify-propose PROOF-03/04, doc-conformance PROOF-06).
+  owner_gate_required: false
+  owner_gate_paths: []
+owner_gate:
+  flag: irreversible
+  state: pending
+  detail: >-
+    Open item question 1, "owner gate: irreversible requires sign-off" (owner), asked
+    2026-12-26T10:10:34Z, unanswered. Reported by the reviewer and never cleared by the reviewer: the owner
+    signs it with blockers answer including the rollback-plan add-on before completion.
+escalation: none
+escalation_note: >-
+  RFIND-05 is a material code finding on a path the active contract flag covers; the finding answer
+  attached no flag escalation and filed no misclassification finding.
+prior_findings: RFIND-01..04 accepted and settled before this round; none re-raised.
+observations:
+  - >-
+    The refusal summary ends with the role-neutral next command `contract show <ref>`, the fixed text DEC-01
+    declares; naming `--role owner` there would be a convenience, not a contract requirement.
+  - PH-01-S05 landed before PH-01-S04; no inter-step dependency is declared.
+  - >-
+    The behaviour suites resolve @delivery-os/core through the built package output; that output was
+    current with the fix when the reviewer ran them.
+structured_report:
+  Status: FAIL
+  Round Verdict: fail
+  Findings Count: 2 issues (0c / 1h / 0m / 1l / 0i)
+  Plan Status: ALL_STEPS_DONE
+  Plan Gaps: none (OPEN_PHASES 0, EVIDENCE_MISSING 0, SCOPE_DEVIATION 0)
+  Test Coverage Gaps: "already-active owner-only flag confirmed with --role pm is untested"
+  Next Step: RETURN_TO_DELIVERY
+reviewed_at: 2026-12-26T11:26:01Z
+next_step: RETURN_TO_DELIVERY
+remediation: >-
+  The PM returns the change to delivery with `jaiship workflow reopen GH-553 delivery --reason RFIND-05`;
+  the fix rides PH-01-S01 in packages/core/src/domain/contract-write.ts with its regression case in
+  tests/behaviour/contract-cli-classify.test.ts. RFIND-06 stays with the PM as an open item. Round 2 is
+  earned by RFIND-05 and is requested with `jaiship review rounds allowed GH-553 --reader reviewer --round 2`
+  before it starts.

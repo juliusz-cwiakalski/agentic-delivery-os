@@ -782,9 +782,9 @@ describe("TC-WRITE-006 the rehearsal is isolated", () => {
     readonly stagedChanges: string;
   };
 
-  const liveSnapshot = (): LiveSnapshot => {
+  const liveSnapshot = (root: string = process.cwd()): LiveSnapshot => {
     const git = (args: readonly string[]): string =>
-      execFileSync("git", [...args], { cwd: process.cwd(), encoding: "utf8" });
+      execFileSync("git", [...args], { cwd: root, encoding: "utf8" });
     return {
       head: git(["rev-parse", "HEAD"]).trim(),
       status: git(["status", "--porcelain"]),
@@ -829,5 +829,47 @@ describe("TC-WRITE-006 the rehearsal is isolated", () => {
     // status, and nothing added to or removed from its index.
     expect(before.stagedChanges).toBe("");
     expect(liveSnapshot()).toEqual(before);
+  }, 30_000);
+
+  test("mutation control: a working-tree or staged-index change alters the snapshot", () => {
+    const tempRoot = join(process.cwd(), "tmp", "tmpdir");
+    mkdirSync(tempRoot, { recursive: true });
+    const repository = mkdtempSync(join(tempRoot, "gh694-live-snapshot-"));
+    try {
+      const git = (args: readonly string[]): void => {
+        execFileSync("git", [...args], {
+          cwd: repository,
+          env: {
+            ...process.env,
+            GIT_CONFIG_GLOBAL: "/dev/null",
+            GIT_CONFIG_SYSTEM: "/dev/null",
+            GIT_AUTHOR_NAME: "GH-694",
+            GIT_AUTHOR_EMAIL: "gh-694@example.invalid",
+            GIT_COMMITTER_NAME: "GH-694",
+            GIT_COMMITTER_EMAIL: "gh-694@example.invalid",
+          },
+          stdio: "ignore",
+        });
+      };
+      git(["init", "--quiet"]);
+      writeFileSync(join(repository, "probe.txt"), "clean\n");
+      git(["add", "--", "probe.txt"]);
+      git(["commit", "--quiet", "--no-gpg-sign", "-m", "probe"]);
+      const before = liveSnapshot(repository);
+      expect(before.stagedChanges).toBe("");
+      writeFileSync(join(repository, "probe.txt"), "dirty\n");
+      const withWorkingTreeChange = liveSnapshot(repository);
+      expect(withWorkingTreeChange.head).toBe(before.head);
+      expect(withWorkingTreeChange.status).not.toBe(before.status);
+      expect(withWorkingTreeChange.status).toContain("probe.txt");
+      expect(withWorkingTreeChange.stagedChanges).toBe(before.stagedChanges);
+      git(["add", "--", "probe.txt"]);
+      const withStagedChange = liveSnapshot(repository);
+      expect(withStagedChange.status).not.toBe(before.status);
+      expect(withStagedChange.stagedChanges).not.toBe(before.stagedChanges);
+      expect(withStagedChange.stagedChanges).toContain("probe.txt");
+    } finally {
+      rmSync(repository, { recursive: true, force: true });
+    }
   }, 30_000);
 });

@@ -32,6 +32,7 @@
  *    record cap, aggregate-only fields, malformed-line skipping, no capsule or
  *    state record kind, and non-gating append failure.
  */
+import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -45,6 +46,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { parseDocument } from "yaml";
+import { parseConfigYaml } from "../../packages/adapters/src/file/index";
 import {
   type ChangeBriefRuntime,
   createBriefCommandDefinition,
@@ -71,8 +73,13 @@ import {
   type ContractYamlPort,
   parseContractDocument,
 } from "../../packages/core/src/domain/contract-document";
-import { PRODUCTION_CATALOG, resolveConfig } from "../../packages/core/src/index";
+import {
+  PRODUCTION_CATALOG,
+  resolveConfig,
+  resolveHarnessSettings,
+} from "../../packages/core/src/index";
 import { fileFacts } from "../fixtures/config/facts";
+import { buildOpencodeStore, ROOT_SESSION } from "../fixtures/harness/opencode-store/build";
 
 const REF = "GH-999";
 const NOW = "2026-12-07T10:00:00.000Z";
@@ -1720,5 +1727,296 @@ describe("AC-05/AC-04 host-local compaction telemetry", () => {
       "review-boundary",
     ]);
     expect(contracts.COMPACTION_TELEMETRY_OUTCOMES).toEqual(["directive", "port-invoked"]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// GH-566 TC-03 production compaction seam over committed policy and real stores.
+// ---------------------------------------------------------------------------
+
+let productionCompactionSeamFactoryPromise: Promise<(options: JsonRecord) => unknown> | undefined;
+
+const loadProductionCompactionSeamFactory = async (): Promise<(options: JsonRecord) => unknown> => {
+  if (productionCompactionSeamFactoryPromise === undefined) {
+    productionCompactionSeamFactoryPromise = (async () => {
+      const production = await loadModule("../../packages/cli/src/production.ts");
+      const factory = production.createProductionCompactionSeam;
+      if (typeof factory !== "function") {
+        throw new Error("createProductionCompactionSeam is not exported from production");
+      }
+      const resolved = factory as (...args: unknown[]) => unknown;
+      return (options: JsonRecord): unknown => Reflect.apply(resolved, undefined, [options]);
+    })();
+  }
+  return productionCompactionSeamFactoryPromise;
+};
+
+const committedCompactionConfiguration = (): JsonRecord => {
+  const parsed = parseConfigYaml(
+    readFileSync(join(process.cwd(), ".jaiship/config.yaml"), "utf8"),
+    "repository-committed",
+    ".jaiship/config.yaml",
+  );
+  if (!parsed.ok) throw new Error("the committed configuration does not parse");
+  const resolved = resolveConfig({ sources: [parsed.facts] });
+  if (!resolved.ok) throw new Error("the committed configuration does not resolve");
+  return {
+    ok: true,
+    values: resolved.value.values,
+    origins: resolved.value.origins,
+  };
+};
+
+const committedHarnessSettingsRead = (): JsonRecord => {
+  const resolved = resolveConfig();
+  if (!resolved.ok) throw new Error("the shipped configuration does not resolve");
+  const settings = resolveHarnessSettings(resolved.value.values, resolved.value.origins);
+  if (!settings.ok) throw new Error("the shipped harness settings do not resolve");
+  return {
+    ok: true,
+    settings: {
+      ...settings.value,
+      opencodeDatabasePath: "~/opencode.db",
+    },
+  };
+};
+
+const GH566_HIGH_TOKENS = {
+  input: 250000,
+  output: 30000,
+  reasoning: 10000,
+  cache: { read: 6000, write: 4000 },
+} as const;
+
+const GH566_LOW_TOKENS = {
+  input: 100,
+  output: 40,
+  reasoning: 10,
+  cache: { read: 0, write: 0 },
+} as const;
+
+const setRootLatestMessageTokens = (storePath: string, tokens: unknown): void => {
+  const database = new Database(storePath);
+  try {
+    database
+      .prepare("UPDATE session_message SET data = ? WHERE id = ?")
+      .run(JSON.stringify({ tokens }), "msg_root_2");
+  } finally {
+    database.close();
+  }
+};
+
+const insertRootInProgressMessage = (storePath: string, id: string, seq: number): void => {
+  const database = new Database(storePath);
+  try {
+    database
+      .prepare(
+        "INSERT INTO session_message (id, session_id, type, seq, time_created, time_updated, data) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      )
+      .run(
+        id,
+        ROOT_SESSION,
+        "assistant",
+        seq,
+        1_700_000_003_000 + seq,
+        1_700_000_003_000 + seq,
+        JSON.stringify({ time: { streamed: 1_700_000_002_950 + seq } }),
+      );
+  } finally {
+    database.close();
+  }
+};
+
+const buildProductionSeam = async (options: {
+  readonly storePath: string;
+  readonly stateDirectory: string;
+  readonly sessionId?: string;
+  readonly opencodeDb?: string;
+}): Promise<JsonRecord> => {
+  const factory = await loadProductionCompactionSeamFactory();
+  const environment: Record<string, string | undefined> = {
+    OPENCODE_SESSION_ID: options.sessionId ?? "  ses_root  ",
+    OPENCODE_DB: options.opencodeDb ?? options.storePath,
+  };
+  const seam = factory({
+    readConfiguration: committedCompactionConfiguration,
+    resolveHarnessSettings: committedHarnessSettingsRead,
+    environment,
+    homeDirectory: join(process.cwd(), "tmp", "tmpdir", "gh566-home"),
+    stateDirectory: options.stateDirectory,
+  });
+  return asRecord(seam);
+};
+
+const telemetryRecordsAt = (stateRoot: string): readonly JsonRecord[] =>
+  jsonLines(compactionTelemetryPath(stateRoot)).map((line) => asRecord(JSON.parse(line)));
+
+describe("GH-566 TC-03 production compaction seam", () => {
+  test("above the committed policy returns directives and writes one telemetry record for coder phase, role-less workflow and pre-code-reader review with no port", async () => {
+    const root = makeTempRoot("gh566-production");
+    const store = buildOpencodeStore();
+    try {
+      setRootLatestMessageTokens(store.path, GH566_HIGH_TOKENS);
+      // The real store carries a newer trailing token-less in-progress row
+      // after the latest completed assistant usage row.
+      insertRootInProgressMessage(store.path, "msg_root_in_progress", 3);
+      const cases: readonly {
+        readonly name: string;
+        readonly reason: string;
+        readonly softLimit: number;
+        readonly role?: string;
+      }[] = [
+        { name: "phase", reason: "phase-boundary", softLimit: 220000, role: "coder" },
+        { name: "workflow", reason: "workflow-boundary", softLimit: 200000 },
+        {
+          name: "review",
+          reason: "review-boundary",
+          softLimit: 220000,
+          role: "pre-code-reader",
+        },
+      ];
+      for (const item of cases) {
+        const stateRoot = join(root, item.name);
+        mkdirSync(stateRoot, { recursive: true });
+        const seam = await buildProductionSeam({
+          storePath: store.path,
+          stateDirectory: stateRoot,
+        });
+        expect(Object.hasOwn(seam, "port"), item.name).toBe(false);
+
+        let result: JsonRecord;
+        if (item.name === "phase") {
+          const phase = await runFinalStep({ seam });
+          result = phase.result;
+          expect(phase.events.filter((entry) => entry.kind === "step.done")).toHaveLength(1);
+        } else if (item.name === "workflow") {
+          const workflow = workflowHarness(documentFor(), [completed("intake", 1)]);
+          attachSeam(workflow.runtime, seam);
+          result = await runWorkflow(workflow.runtime, ["next", REF]);
+        } else {
+          const review = reviewHarness(documentFor());
+          attachSeam(review.runtime, seam);
+          result = await runReview(review.runtime, ["verdict", REF], {
+            "--reader": "pre-code-reader",
+            "--round": "1",
+            "--verdict": "pass",
+          });
+          expect(review.events.filter((entry) => entry.kind === "review.verdict")).toHaveLength(1);
+        }
+        expect(result.error, item.name).toBeUndefined();
+        expect(directiveOf(result), item.name).toEqual({
+          recommended: true,
+          reason: item.reason,
+          currentTokens: 300000,
+          softLimit: item.softLimit,
+        });
+        const records = telemetryRecordsAt(stateRoot);
+        expect(records, item.name).toHaveLength(1);
+        const record = records[0] ?? {};
+        expect(schemaValueOf(record), item.name).toBe(TELEMETRY_SCHEMA);
+        expect(reasonValueOf(record), item.name).toBe(item.reason);
+        expect(record.outcome, item.name).toBe("directive");
+        expect(record.currentTokens, item.name).toBe(300000);
+        expect(record.softLimit, item.name).toBe(item.softLimit);
+        if (item.role === undefined) {
+          expect(record.role, item.name).toBeUndefined();
+        } else {
+          expect(record.role, item.name).toBe(item.role);
+        }
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(store.directory, { recursive: true, force: true });
+    }
+  });
+
+  test("below-limit, unobserved, missing-session and missing-store usage produce no directive or telemetry and a write failure is non-gating", async () => {
+    const root = makeTempRoot("gh566-production-gating");
+    const store = buildOpencodeStore();
+    try {
+      setRootLatestMessageTokens(store.path, GH566_LOW_TOKENS);
+      const lowState = join(root, "low");
+      mkdirSync(lowState, { recursive: true });
+      const low = await runFinalStep({
+        seam: await buildProductionSeam({ storePath: store.path, stateDirectory: lowState }),
+      });
+      expect(low.result.error).toBeUndefined();
+      expect(directiveOf(low.result)).toBeUndefined();
+      expect(existsSync(compactionTelemetryPath(lowState))).toBe(false);
+
+      setRootLatestMessageTokens(store.path, GH566_HIGH_TOKENS);
+      const unobservedCases: readonly {
+        readonly name: string;
+        readonly sessionId?: string;
+        readonly opencodeDb?: string;
+      }[] = [
+        { name: "blank-session", sessionId: "   " },
+        { name: "missing-session", sessionId: "ses_missing" },
+        {
+          name: "missing-store",
+          opencodeDb: join(store.directory, "missing-opencode.db"),
+        },
+      ];
+      for (const item of unobservedCases) {
+        const stateRoot = join(root, item.name);
+        mkdirSync(stateRoot, { recursive: true });
+        const seam = await buildProductionSeam({
+          storePath: store.path,
+          stateDirectory: stateRoot,
+          ...(item.sessionId === undefined ? {} : { sessionId: item.sessionId }),
+          ...(item.opencodeDb === undefined ? {} : { opencodeDb: item.opencodeDb }),
+        });
+        const run = await runFinalStep({ seam });
+        expect(run.result.error, item.name).toBeUndefined();
+        expect(directiveOf(run.result), item.name).toBeUndefined();
+        expect(JSON.stringify(dataOf(run.result)), item.name).not.toContain("currentTokens");
+        expect(existsSync(compactionTelemetryPath(stateRoot)), item.name).toBe(false);
+      }
+
+      const missingStateRoot = join(root, "missing-state-root");
+      const failedWrite = await runFinalStep({
+        seam: await buildProductionSeam({
+          storePath: store.path,
+          stateDirectory: missingStateRoot,
+        }),
+      });
+      expect(failedWrite.result.error).toBeUndefined();
+      expect(directiveOf(failedWrite.result)).toEqual({
+        recommended: true,
+        reason: "phase-boundary",
+        currentTokens: 300000,
+        softLimit: 220000,
+      });
+      expect(existsSync(missingStateRoot)).toBe(false);
+
+      const tokenlessStore = buildOpencodeStore();
+      try {
+        const database = new Database(tokenlessStore.path);
+        try {
+          database
+            .prepare("UPDATE session_message SET data = ? WHERE session_id = ?")
+            .run(JSON.stringify({ time: { streamed: 1_700_000_002_950 } }), ROOT_SESSION);
+        } finally {
+          database.close();
+        }
+        const tokenlessState = join(root, "tokenless");
+        mkdirSync(tokenlessState, { recursive: true });
+        const tokenless = await runFinalStep({
+          seam: await buildProductionSeam({
+            storePath: tokenlessStore.path,
+            stateDirectory: tokenlessState,
+          }),
+        });
+        expect(tokenless.result.error).toBeUndefined();
+        expect(directiveOf(tokenless.result)).toBeUndefined();
+        expect(JSON.stringify(dataOf(tokenless.result))).not.toContain("currentTokens");
+        expect(existsSync(compactionTelemetryPath(tokenlessState))).toBe(false);
+      } finally {
+        rmSync(tokenlessStore.directory, { recursive: true, force: true });
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(store.directory, { recursive: true, force: true });
+    }
   });
 });

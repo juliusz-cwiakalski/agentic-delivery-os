@@ -3,13 +3,13 @@ ados_distribution: internal
 id: SPEC-WORKFLOW-FAMILY
 status: Current
 created: 2026-12-07
-last_updated: 2026-12-20
+last_updated: 2026-12-26
 owners: ["engineering"]
 service: delivery-os
 summary: "The workflow family and the state it folds: the nine shipped states parameterized by the light, flagged and phased shapes, the step position read from the same events, the declarative exit guards and their three verdicts (including the `flagsConfirmed` and `ownerGatesCleared` facts, a `criteriaProved` fact read from recorded `gate.run` obligation statuses with an available vault body, attempted base leg and authorized unexpired waivers, and a `gatesGreen` fact that a reused full-tier `gate.outcome` satisfies at the current head while a fast-tier outcome never does), the single durable completion the tool records when a guard passes over the recorded gate outcome and cleared by an explicit reopen or the one late-confirmation reopen, `workflow status` and `workflow next`, the RFIND-/VFACT- reopen, the one late-confirmation preflight reopen keyed by the confirmation event, the step family that records progress as a `step.done` event over `PH-<nn>-S<nn>`, the one committed handover file under `change.handover.v1`, the commit messages the step, the completion and the reopen render through the typed `delivery.message.context.v1` service, and the `commit --from-phase` message derived from the phase title, its criteria, its landed steps and its handover with no model call, where the derived subject's type comes from `commitTypeForPhase` (`chore` for `PH-nn`) and the contract write-time gate bounds the phase title to the derived 72-code-unit phase commit subject (maximum title length `68 - type.length - changeRef.length` code units), and the delivery-completion static check gate before review (the production default real-spawn runner over the default four cheap checks or a contract's restricted `work.staticChecks` subset under a 180 000 ms total budget, a `verify.gates.failed` refusal naming the check, failing file and bounded redacted output tail with no completion event, and a fail-closed `verify.gates.unavailable` absent seam), the optional lifecycle compaction boundary seam on `step done` and `workflow next`, which evaluates the typed `compaction` policy against observed usage through a separate observation-only usage observer and invocation-only compaction port and on a trigger returns a structured directive or invokes the port with trigger-only host-local telemetry."
 links:
-  related_changes: ["GH-436", "GH-437", "GH-410", "GH-458", "GH-517", "GH-520", "GH-521", "GH-526", "GH-530", "GH-532", "GH-438", "GH-543", "GH-568", "GH-584", "GH-581", "GH-616", "GH-565"]
-  related_decisions: ["ODR-0008", "TDR-0094"]
+  related_changes: ["GH-436", "GH-437", "GH-410", "GH-458", "GH-517", "GH-520", "GH-521", "GH-526", "GH-530", "GH-532", "GH-438", "GH-543", "GH-568", "GH-584", "GH-581", "GH-616", "GH-565", "GH-566"]
+  related_decisions: ["ODR-0008", "TDR-0094", "TDR-0101"]
   contracts:
     - "packages/core/src/contracts/workflow.ts"
     - "packages/core/src/contracts/step.ts"
@@ -242,9 +242,24 @@ resolved soft limit triggers:
 Non-boundary paths never evaluate compaction: a mid-phase `step done`, an
 already-done final step replay, `step reopen`, `workflow status` and
 `workflow reopen` produce no directive, invoke no observer or port and append no
-telemetry. The shipped production composition supplies the policy resolver and
-host-local telemetry sink but attaches no live usage observer and no port, so a
-boundary in production observes no usage and never fabricates a token count.
+telemetry. Under the repository declaration (GH-566, [TDR-0101](../../decisions/TDR-0101-lifecycle-compaction-policy-declaration.md)),
+committed `.jaiship/config.yaml` declares enabled true, all three boundaries
+true, base `200000` and roles `coder`, `contract-author`, `doc-syncer`,
+`acceptance-author`, `pre-code-reader` and `reviewer` at `220000`, with
+`roles.pm` at `200000` as explicit parity while shipped defaults stay `120000`.
+The role-less workflow boundary resolves the base `200000` and
+`compaction.roles.pm` can never match it; the review boundary's reader role is
+`pre-code-reader` or `reviewer` (so `readiness-reviewer` maps to
+`pre-code-reader` and resolves `220000`); the reachable `step done` roles are
+`coder`, `doc-syncer` and `acceptance-author` at `220000` while
+`roles.contract-author` is declared config parity only. The shipped production
+composition supplies the policy resolver, a read-only opencode usage observer
+through `createProductionCompactionSeam` and the host-local telemetry sink, and
+attaches no compaction port; production derives usage from the newest completed
+assistant usage row with a complete five-class token set in a bounded 32-row
+candidate window of the invoking session and fabricates no token count, so an
+above-limit boundary returns `data.compaction` and writes one telemetry record
+while unobserved or below-limit boundaries stay silent.
 
 ## 4. Technical Architecture & Codebase Map
 

@@ -49,7 +49,7 @@ export const DOCTOR_EVIDENCE_OUTCOMES = [
 ] as const;
 export type DoctorEvidenceOutcome = (typeof DOCTOR_EVIDENCE_OUTCOMES)[number];
 
-/** The closed twenty-three-value reason set in declared order (DM-6). */
+/** The closed twenty-four-value reason set in declared order (DM-6). */
 export const DOCTOR_EVIDENCE_REASONS = [
   "observed",
   "observed-empty",
@@ -66,6 +66,7 @@ export const DOCTOR_EVIDENCE_REASONS = [
   "park-active",
   "park-credential-cause",
   "owner-hold",
+  "compaction-policy-absent",
   "announcement-recorded",
   "store-torn",
   "store-schema-mismatch",
@@ -457,6 +458,11 @@ export type DoctorParkFoldRead =
       readonly failureCode?: string;
     };
 
+/** The compaction-policy declaration fact (GH-566 API-4). */
+export type DoctorCompactionPolicyFact = {
+  readonly declared: boolean;
+};
+
 /** The provider check facts (F-5). */
 export type DoctorProviderFacts = {
   readonly config: DoctorProviderConfigRead;
@@ -464,6 +470,8 @@ export type DoctorProviderFacts = {
   readonly fold: DoctorParkFoldRead;
   /** The injected owner hold; active only annotates an otherwise-ok check. */
   readonly ownerHold?: OwnerHoldFact;
+  /** The compaction-policy fact; declared false only annotates an otherwise-ok check. */
+  readonly compactionPolicy?: DoctorCompactionPolicyFact;
 };
 
 /** One additive per-store fact in the state check (GH-232 F-8). */

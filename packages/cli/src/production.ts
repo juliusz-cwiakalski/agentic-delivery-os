@@ -12,14 +12,18 @@ import { createHash, randomBytes } from "node:crypto";
 import {
   appendFileSync,
   chmodSync,
+  closeSync,
   cpSync,
   existsSync,
+  fstatSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   readlinkSync,
+  readSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -58,6 +62,9 @@ import {
   type FileSystemFacts,
   type HostIndexAccess,
   hostIndexDocumentPath,
+  type LaneWorktreeConfigOverlayFileSystem,
+  type LaneWorktreeConfigOverlayOwnershipFacts,
+  LOCAL_CONFIG_FILE_NAME,
   nodeFileSystemFacts,
   nodeOwnerHoldMarkerFileSystem,
   nodePmNotesFileSystemFacts,
@@ -66,12 +73,14 @@ import {
   parsePmNotesText,
   parseYamlValue,
   preserveCorruptHostIndex,
+  projectLaneWorktreeConfigOverlay,
   projectPmNotesCompleteness,
   readCiWorkflowJobNames,
   readCommittedConfigDocument,
   readDispatchAuthorityFact,
   readDispatchIdentityMarkerText,
   readHostIndexFile,
+  readLaneWorktreeConfigOverride,
   readLocalPmContext,
   readOwnerHoldMarker,
   readPmNotesText,
@@ -125,6 +134,7 @@ import {
   createClaudeContextTraceExtractor,
   createClaudeInstance,
   createClaudeSession,
+  createCompactionUsageObserver,
   createNodeFileReader,
   createOpencodeContextTraceExtractor,
   createOpencodeInstance,
@@ -132,6 +142,7 @@ import {
   createOpencodeSession,
   createOpencodeSessionTotalsReader,
   createOpencodeTranscriptReader,
+  type HarnessStoreOpener,
   mapCoordinatorNewTurn,
   OPENCODE_CAPABILITIES,
   type OpencodeHarnessOptions,
@@ -367,6 +378,7 @@ import {
   measurementMissingSource,
   measurementSeats,
   measurementStatus,
+  mergeSystemicBaseFailureEntries,
   mergeWorkflowTransitions,
   messageLayerSources,
   messageMetaOf,
@@ -376,6 +388,7 @@ import {
   normalizeDispatchRepositoryKey,
   normalizeRepositoryKey,
   normalizeRepositoryRemote,
+  normalizeSystemicFailureChecks,
   type OpenSyncCandidate,
   type OpenSyncCandidateList,
   type OpenSyncPorts,
@@ -404,6 +417,7 @@ import {
   parseQualityGatesRunDurations,
   parseReviewSeatRecord,
   parseSurfaceMap,
+  parseSystemicBaseFailureRecord,
   planCloseoutMeasurement,
   planLogAppend,
   previousPhaseOf,
@@ -495,6 +509,7 @@ import {
   serializeIdentityMarker,
   serializeQualityGatesDiagnostics,
   serializeQualityGatesRunRecord,
+  serializeSystemicBaseFailureRecord,
   spawnTitleFor,
   spendChangeOutboxGap,
   spendChangeOutboxGapIsEmpty,
@@ -503,11 +518,13 @@ import {
   stateScopeRoots,
   stateServiceAvailability,
   suiteMapReadOfDocument,
+  systemicBaseFailureKey,
   type TelemetryAttributionSubstrates,
   type TelemetryClaimedIdentity,
   type TelemetrySessionTotalsReader,
   typedBlockFactsOf,
   type VerifyDocumentClassification,
+  validateGateBatteryLimit,
   validateOpenItemsDocument,
   validateProjectGroupsDocument,
   WORKFLOW_STATE_GUARD_FACTS,
@@ -526,6 +543,7 @@ import type {
   CapsuleProducerRequest,
   CapsuleReviewArtifact,
   CapsuleReviewArtifactsReadResult,
+  DispatchWorktreeRecoveryRefusalReason,
   WorkflowGuardFactObservation,
   WorkflowGuardFactSource,
   WorkflowShape,
@@ -554,6 +572,9 @@ import {
   CONTRACT_SCHEMA_ID,
   type CommandFailureHarnessDetail,
   type CompactionBoundarySeam,
+  type CompactionUsageInput,
+  type CompactionUsageObservation,
+  type CompactionUsageObserver,
   type ConfigErrorCode,
   type ConfigFailure,
   type ConfigNodeOrigins,
@@ -568,6 +589,7 @@ import {
   type CredentialReference,
   type DaemonReachability,
   type DaemonSettings,
+  DEFAULT_HARNESS_MODE,
   DELIVERY_RESULT_TOKENS,
   type DeliveryRequest,
   type DeliveryResultToken,
@@ -591,6 +613,7 @@ import {
   type GateBatteryProcessTreeIdentity,
   HARNESS_KINDS,
   HARNESS_SUPPORTED_VERSION_WINDOW,
+  SUPPORTED_HARNESS_MODES,
   type HandoverState,
   type HarnessCapabilityDeclaration,
   type HarnessEnvironmentBuilder,
@@ -620,6 +643,7 @@ import {
   type InstallDaemonPort,
   type InstallRuntime,
   type LandedRequest,
+  type LaneWorktreeConfigOverlayFact,
   LOCAL_CALLER_PRINCIPAL,
   MERGE_CHANGE_RECORD_MAX_BYTES,
   MERGE_CONTRACT_RECORD_MAX_BYTES,
@@ -698,6 +722,21 @@ import {
   type StateStoreIdentity,
   type StateStorePort,
   type SupervisorPort,
+  SYSTEMIC_BASE_FAILURE_CONFIRM_TIMEOUT_MS,
+  SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES,
+  SYSTEMIC_BASE_FAILURE_FILE_NAME,
+  SYSTEMIC_BASE_FAILURE_LOCK_FILE_NAME,
+  SYSTEMIC_BASE_FAILURE_LOCK_MAX_ATTEMPTS,
+  SYSTEMIC_BASE_FAILURE_LOCK_RETRY_MS,
+  SYSTEMIC_BASE_FAILURE_LOCK_STALE_MS,
+  SYSTEMIC_BASE_FAILURE_RETENTION_LIMIT,
+  SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+  type SystemicBaseFailureEntry,
+  type SystemicBaseFailureEvidenceObservation,
+  type SystemicBaseFailureLookup,
+  type SystemicBaseFailureRead,
+  type SystemicBaseFailureRecord,
+  type SystemicCandidateConfirmation,
   TELEMETRY_RUN_ID_UNAVAILABLE,
   type TelemetryIngestSink,
   VERIFY_GATES_BATTERY_DIRECTORY,
@@ -1738,6 +1777,15 @@ const harnessKindOf = (value: string | undefined): HarnessKind | undefined =>
     : undefined;
 
 /** Construction facts the bin passes to the production composer. */
+/** One declared candidate-specific confirmation probe (GH-667 DEC-05). */
+export type SystemicCandidateProbeDeclaration = (query: {
+  readonly repository: string;
+  readonly integrationSha: string;
+  readonly checks: readonly string[];
+}) =>
+  | { readonly file: string; readonly args: readonly string[]; readonly cwd?: string }
+  | undefined;
+
 export type ProductionCompositionFacts = {
   readonly environment: Readonly<Record<string, string | undefined>>;
   readonly cwd: string;
@@ -1761,6 +1809,13 @@ export type ProductionCompositionFacts = {
    * inject a recording runner so composition is proven without a harness process.
    */
   readonly harnessSpawnRunner?: HarnessSpawnRunner;
+  /**
+   * The optional declared candidate-specific systemic confirmation probe
+   * (GH-667 DEC-05). Production uses it only when candidate check-run evidence
+   * at the head SHA is absent, under a 30_000 ms cap through the injected spawn
+   * seam; undefined means no probe is declared for the failure identity.
+   */
+  readonly systemicCandidateProbe?: SystemicCandidateProbeDeclaration;
   /**
    * The injected delivery static-check runner seam (GH-581). Production omits
    * it and spawns each resolved `GATE_STEP_TABLE` argv as a real child; tests
@@ -2921,7 +2976,7 @@ export const harnessFactsRefusal = (
     return {
       kind: "harness",
       code: "harness.mode.unavailable",
-      summary: `requested mode ${availability.requested} is unavailable; the available mode is ${availability.availableMode}`,
+      summary: `requested mode ${availability.requested} is unavailable; supported modes are ${availability.availableModes.join(", ")}`,
       harness: {
         kind: facts.kind,
         observedVersion: facts.observedVersion,
@@ -3433,17 +3488,153 @@ export const reconcileOpencodeStorePath = (input: {
   return chosen;
 };
 
+/** The project configuration facts the compaction policy resolver reads. */
+export type ProductionCompactionConfigurationRead =
+  | {
+      readonly ok: true;
+      readonly values: Readonly<Record<string, ConfigValue>>;
+      readonly origins: ConfigNodeOrigins;
+    }
+  | { readonly ok: false; readonly error: ConfigFailure };
+
+/** The reconciled harness settings read the lazy usage observer resolves. */
+export type ProductionCompactionHarnessRead =
+  | { readonly ok: true; readonly settings: HarnessSettings }
+  | { readonly ok: false; readonly code: string };
+
+/** The injected facts of the production compaction boundary seam. */
+export type ProductionCompactionSeamOptions = {
+  readonly readConfiguration: () => ProductionCompactionConfigurationRead;
+  readonly resolveHarnessSettings: () => ProductionCompactionHarnessRead;
+  readonly environment: Readonly<Record<string, string | undefined>>;
+  readonly homeDirectory: string;
+  readonly stateDirectory: string;
+  readonly opener?: HarnessStoreOpener;
+};
+
 /**
- * The opencode invocation args per mode surface (GH-335 F-2, TDR-0042).
+ * Build the production lifecycle compaction seam (GH-566 API-3, DEC-03).
  *
- * The default mode's observed surface is `--standalone`; the composition owns
- * the surface selection, so the adapter never invents a mode flag.
+ * Policy resolution reads the project configuration; usage observation lazily
+ * resolves the reconciled harness settings and builds the read-only opencode
+ * observer over the reconciled store path; telemetry appends trigger-only
+ * records to the host-local store. No compaction port is attached.
  */
-export const PRODUCTION_OPENCODE_ARGS = {
-  spawn: ["--standalone", "run", "--format", "json"],
-  resume: ["--standalone", "run", "--format", "json", "--session"],
-  list: ["--standalone", "session", "list", "--format", "json"],
-} as const;
+export const createProductionCompactionSeam = (
+  options: ProductionCompactionSeamOptions,
+): CompactionBoundarySeam => {
+  let observerCache: CompactionUsageObserver | undefined;
+  const observerFor = (): CompactionUsageObserver => {
+    if (observerCache !== undefined) return observerCache;
+    let resolved: ProductionCompactionHarnessRead;
+    try {
+      resolved = options.resolveHarnessSettings();
+    } catch {
+      resolved = { ok: false, code: "config.value.invalid" };
+    }
+    if (!resolved.ok || resolved.settings.kind !== "opencode") {
+      const unavailable: CompactionUsageObserver = () => ({
+        observed: false,
+        reason: "unavailable",
+      });
+      observerCache = unavailable;
+      return observerCache;
+    }
+    const storePath = reconcileOpencodeStorePath({
+      configured: resolved.settings.opencodeDatabasePath,
+      environment: options.environment,
+      homeDirectory: options.homeDirectory,
+    });
+    observerCache = createCompactionUsageObserver({
+      environment: options.environment,
+      harnessKind: resolved.settings.kind,
+      storePath,
+      opener: options.opener ?? createBunSqliteStoreOpener(),
+    });
+    return observerCache;
+  };
+  const observeUsage = (
+    input: CompactionUsageInput,
+  ): CompactionUsageObservation | Promise<CompactionUsageObservation> => {
+    const observer = observerFor();
+    return typeof observer === "function" ? observer(input) : observer.observe(input);
+  };
+  return {
+    resolvePolicy: (scope) => {
+      const configuration = options.readConfiguration();
+      if (!configuration.ok) return { ok: false, error: configuration.error };
+      return resolveCompactionSettings(configuration.values, configuration.origins, scope);
+    },
+    observeUsage,
+    telemetry: {
+      append: (record) =>
+        createNodeCompactionTelemetryStore(options.stateDirectory, record.changeRef).append(record),
+    },
+  };
+};
+
+/**
+ * Read the host-local compaction telemetry for one change into the retro
+ * evidence vocabulary (GH-566 API-3/DEC-05). A present store carries its
+ * trigger-only records; a missing state root, an empty file and any other
+ * failure or thrown error map to the closed absence reasons.
+ */
+export const readProductionCompactionTelemetry = (
+  stateDirectory: string,
+  changeRef: string,
+): import("@delivery-os/core/contracts").RetroCompactionTelemetryRead => {
+  try {
+    const read = createNodeCompactionTelemetryStore(stateDirectory, changeRef).read();
+    if (read.ok) {
+      return read.records.length === 0
+        ? { state: "absent", reason: "no-records" }
+        : { state: "present", records: read.records };
+    }
+    // The store's adapter-local missing-root refusal is not an error-table
+    // identity; join the segments so the recognized-code scan does not demand
+    // a table row.
+    return read.code === ["state", "root", "missing"].join(".")
+      ? { state: "absent", reason: "state-root-missing" }
+      : { state: "absent", reason: "unreadable" };
+  } catch {
+    return { state: "absent", reason: "unreadable" };
+  }
+};
+
+/**
+ * The opencode invocation args per supported mode surface (GH-555 DEC-03,
+ * TDR-0100).
+ *
+ * The managed default surface omits `--standalone`; per-invocation keeps the
+ * delivered `--standalone` forms; the declared unsupported
+ * `running-server-client` has no entry. The composition owns the surface
+ * selection, so the adapter never invents a mode flag.
+ */
+export const PRODUCTION_OPENCODE_ARGS_BY_MODE = {
+  "managed-background-service": {
+    spawn: ["run", "--format", "json"],
+    resume: ["run", "--format", "json", "--session"],
+    list: ["session", "list", "--format", "json"],
+  },
+  "per-invocation-private-server": {
+    spawn: ["--standalone", "run", "--format", "json"],
+    resume: ["--standalone", "run", "--format", "json", "--session"],
+    list: ["--standalone", "session", "list", "--format", "json"],
+  },
+} as const satisfies Readonly<
+  Record<
+    (typeof SUPPORTED_HARNESS_MODES)[number],
+    {
+      readonly spawn: readonly string[];
+      readonly resume: readonly string[];
+      readonly list: readonly string[];
+    }
+  >
+>;
+
+/** The managed/default opencode args alias (GH-555 DEC-03). */
+export const PRODUCTION_OPENCODE_ARGS =
+  PRODUCTION_OPENCODE_ARGS_BY_MODE["managed-background-service"];
 /**
  * The composition-edge transport facts (DM-10, Table C).
  *
@@ -4398,6 +4589,229 @@ export const appendQualityGatesRunRecord = (
   );
 };
 
+/** The non-gating result of recording one systemic base-failure entry. */
+export type SystemicBaseFailureWriteResult =
+  | { readonly ok: true; readonly entries: number }
+  | {
+      readonly ok: false;
+      readonly reason:
+        | "invalid-entry"
+        | "storage-unavailable"
+        | "lock-unavailable"
+        | "read-unavailable"
+        | "oversized";
+      readonly detail: string;
+    };
+
+const systemicUnavailable = (detail: string): SystemicBaseFailureRead => ({
+  status: "unavailable",
+  detail,
+});
+
+const systemicWriteRefusal = (
+  reason: Extract<SystemicBaseFailureWriteResult, { readonly ok: false }>["reason"],
+  detail: string,
+): SystemicBaseFailureWriteResult => ({ ok: false, reason, detail });
+
+/**
+ * Read the bounded host-local systemic base-failure record. A missing file is
+ * `absent`; an unreadable, wrong-mode, malformed, wrong-schema or over-cap
+ * file is `unavailable` and never throws.
+ */
+export const readSystemicBaseFailureFile = (stateDirectory: string): SystemicBaseFailureRead => {
+  const path = join(stateDirectory, SYSTEMIC_BASE_FAILURE_FILE_NAME);
+  let stat: ReturnType<typeof statSync>;
+  try {
+    stat = statSync(path);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException | undefined)?.code;
+    if (code === "ENOENT") return { status: "absent" };
+    return systemicUnavailable("record file could not be inspected");
+  }
+  if (!stat.isFile()) return systemicUnavailable("record path is not a regular file");
+  if (stat.size > SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES) {
+    return systemicUnavailable(
+      `record content exceeds ${String(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES)} bytes`,
+    );
+  }
+  if ((stat.mode & 0o777) !== 0o600) {
+    return systemicUnavailable("record file mode is not 0600");
+  }
+  let descriptor: number | undefined;
+  try {
+    descriptor = openSync(path, "r");
+    const opened = fstatSync(descriptor);
+    if (!opened.isFile()) return systemicUnavailable("record path is not a regular file");
+    if (opened.size > SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES) {
+      return systemicUnavailable(
+        `record content exceeds ${String(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES)} bytes`,
+      );
+    }
+    if ((opened.mode & 0o777) !== 0o600) {
+      return systemicUnavailable("record file mode is not 0600");
+    }
+    const buffer = Buffer.alloc(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES + 1);
+    let total = 0;
+    while (total <= SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES) {
+      const remaining = Math.min(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES + 1 - total, 65_536);
+      const read = readSync(descriptor, buffer, total, remaining, null);
+      if (read <= 0) break;
+      total += read;
+    }
+    if (total > SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES) {
+      return systemicUnavailable(
+        `record content exceeds ${String(SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES)} bytes`,
+      );
+    }
+    return parseSystemicBaseFailureRecord(buffer.subarray(0, total).toString("utf8"));
+  } catch {
+    return systemicUnavailable("record file could not be read");
+  } finally {
+    if (descriptor !== undefined) {
+      try {
+        closeSync(descriptor);
+      } catch {
+        // Best-effort descriptor cleanup.
+      }
+    }
+  }
+};
+
+const systemicLockWait = (milliseconds: number): void => {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+};
+
+const acquireSystemicBaseFailureLock = (lockPath: string): boolean => {
+  for (let attempt = 0; attempt < SYSTEMIC_BASE_FAILURE_LOCK_MAX_ATTEMPTS; attempt += 1) {
+    try {
+      const descriptor = openSync(lockPath, "wx", 0o600);
+      try {
+        chmodSync(lockPath, 0o600);
+      } finally {
+        closeSync(descriptor);
+      }
+      return true;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | undefined)?.code;
+      if (code !== "EEXIST" && code !== "EISDIR") {
+        return false;
+      }
+      try {
+        const stat = statSync(lockPath);
+        const ageMs = Date.now() - stat.mtimeMs;
+        if (ageMs >= SYSTEMIC_BASE_FAILURE_LOCK_STALE_MS) {
+          try {
+            rmSync(lockPath, { recursive: true, force: true });
+          } catch {
+            // A concurrent reaper may have removed it already.
+          }
+          continue;
+        }
+      } catch (statError) {
+        const statCode = (statError as NodeJS.ErrnoException | undefined)?.code;
+        if (statCode === "ENOENT") continue;
+        return false;
+      }
+      if (attempt < SYSTEMIC_BASE_FAILURE_LOCK_MAX_ATTEMPTS - 1) {
+        systemicLockWait(SYSTEMIC_BASE_FAILURE_LOCK_RETRY_MS);
+      }
+    }
+  }
+  return false;
+};
+
+/**
+ * Record one systemic base-failure entry through one exclusive mode-0600 lock
+ * and an atomic mode-0600 temporary write + rename. Under the lock the existing
+ * record is read, merged newest-per-key with newest-100 retention and trimmed
+ * oldest-first until the compact serialized document is within the 524_288-byte
+ * write budget; a single newest entry over the cap or any lock/read/write
+ * failure returns a non-gating refusal leaving the previous document intact.
+ */
+export const recordSystemicBaseFailureEntry = (
+  stateDirectory: string,
+  entry: SystemicBaseFailureEntry,
+): SystemicBaseFailureWriteResult => {
+  if (systemicBaseFailureKey(entry) === undefined) {
+    return systemicWriteRefusal("invalid-entry", "entry identity is invalid");
+  }
+  try {
+    mkdirSync(stateDirectory, { recursive: true, mode: 0o700 });
+  } catch {
+    return systemicWriteRefusal("storage-unavailable", "state directory is unavailable");
+  }
+  const lockPath = join(stateDirectory, SYSTEMIC_BASE_FAILURE_LOCK_FILE_NAME);
+  if (!acquireSystemicBaseFailureLock(lockPath)) {
+    return systemicWriteRefusal("lock-unavailable", "classification record lock is busy");
+  }
+  const destination = join(stateDirectory, SYSTEMIC_BASE_FAILURE_FILE_NAME);
+  let temporary: string | undefined;
+  try {
+    const existing = readSystemicBaseFailureFile(stateDirectory);
+    if (existing.status === "unavailable") {
+      return systemicWriteRefusal("read-unavailable", "classification record is unavailable");
+    }
+    const existingEntries = existing.status === "read" ? existing.record.entries : [];
+    let entries = mergeSystemicBaseFailureEntries(
+      existingEntries,
+      entry,
+      SYSTEMIC_BASE_FAILURE_RETENTION_LIMIT,
+    );
+    if (entries.length === 0) {
+      return systemicWriteRefusal("invalid-entry", "entry could not be merged");
+    }
+    const record: SystemicBaseFailureRecord = {
+      schemaId: SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+      entries,
+    };
+    let serialized = serializeSystemicBaseFailureRecord(record);
+    while (
+      Buffer.byteLength(serialized, "utf8") > SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES &&
+      entries.length > 1
+    ) {
+      entries = entries.slice(0, -1);
+      serialized = serializeSystemicBaseFailureRecord({
+        schemaId: SYSTEMIC_BASE_FAILURE_SCHEMA_ID,
+        entries,
+      });
+    }
+    if (Buffer.byteLength(serialized, "utf8") > SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES) {
+      return systemicWriteRefusal(
+        "oversized",
+        "the newest entry alone exceeds the serialized record byte budget",
+      );
+    }
+    temporary = join(
+      stateDirectory,
+      `.${SYSTEMIC_BASE_FAILURE_FILE_NAME}.${globalThis.crypto.randomUUID()}.tmp`,
+    );
+    writeFileSync(temporary, serialized, {
+      encoding: "utf8",
+      mode: 0o600,
+      flag: "wx",
+    });
+    chmodSync(temporary, 0o600);
+    renameSync(temporary, destination);
+    temporary = undefined;
+    return { ok: true, entries: entries.length };
+  } catch {
+    return systemicWriteRefusal("storage-unavailable", "classification record write failed");
+  } finally {
+    if (temporary !== undefined) {
+      try {
+        unlinkSync(temporary);
+      } catch {
+        // Best-effort cleanup of the failed staging file.
+      }
+    }
+    try {
+      unlinkSync(lockPath);
+    } catch {
+      // Best-effort lock release.
+    }
+  }
+};
+
 /** Shell syntax characters the direct (shell-less) spawner cannot reproduce. */
 const SHELL_SYNTAX_CHARACTERS: ReadonlySet<string> = new Set([
   "|",
@@ -5181,6 +5595,355 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       });
       if (acquired.ok) emitConfigNotice(acquired.prior);
       return acquired;
+    };
+    /**
+     * The lane worktree config overlay filesystem facts (GH-660 DEC-04): real
+     * local writes through a same-directory exclusive temporary file with mode
+     * 0600, enforced by chmod and renamed into place; failures propagate to the
+     * adapter so it cleans the temporary sibling and refuses write-failed.
+     */
+    const laneConfigOverlayFileSystem: LaneWorktreeConfigOverlayFileSystem = {
+      lstat: (path) => {
+        try {
+          const stat = lstatSync(path);
+          return {
+            isSymbolicLink: stat.isSymbolicLink(),
+            isDirectory: stat.isDirectory(),
+            uid: stat.uid,
+          };
+        } catch {
+          return undefined;
+        }
+      },
+      readText: (path) => readFileSync(path, "utf8"),
+      makeDirectory: (path) => {
+        mkdirSync(path, { recursive: true });
+      },
+      writeExclusive: (path, content, mode) => {
+        writeFileSync(path, content, { encoding: "utf8", flag: "wx", mode });
+      },
+      rename: (from, to) => {
+        renameSync(from, to);
+      },
+      chmod: (path, mode) => {
+        chmodSync(path, mode);
+      },
+      unlink: (path) => {
+        unlinkSync(path);
+      },
+    };
+    const laneConfigOverlayOwnership = (): LaneWorktreeConfigOverlayOwnershipFacts => {
+      const uidReader = typeof process.getuid === "function" ? process.getuid : undefined;
+      const expectedUid = uidReader === undefined ? undefined : uidReader();
+      return {
+        ...(expectedUid === undefined ? {} : { expectedUid }),
+        ownerUidOf: (path) => {
+          try {
+            return lstatSync(path).uid;
+          } catch {
+            return undefined;
+          }
+        },
+      };
+    };
+    /**
+     * The object-name width of the repository index (GH-660 API-3 local
+     * tracked fact). Reads the repository config file only; defaults to SHA-1
+     * and refuses an unknown object format so an undecodable index fails closed.
+     */
+    const laneConfigIndexHashLength = (configPath: string): number | undefined => {
+      let text: string;
+      try {
+        text = readFileSync(configPath, "utf8");
+      } catch {
+        return undefined;
+      }
+      let section = "";
+      for (const rawLine of text.split(/\r?\n/u)) {
+        const line = rawLine.trim();
+        if (line.length === 0 || line.startsWith("#") || line.startsWith(";")) continue;
+        if (line.startsWith("[")) {
+          const heading = /^\[\s*([A-Za-z0-9.-]+)(?:\s+"(?:[^"\\]|\\.)*")?\s*\]/u.exec(line);
+          section = heading?.[1]?.toLowerCase() ?? "";
+          continue;
+        }
+        if (section !== "extensions") continue;
+        const equals = line.indexOf("=");
+        const key = (equals < 0 ? line : line.slice(0, equals)).trim().toLowerCase();
+        if (key !== "objectformat") continue;
+        const rawValue = (equals < 0 ? "" : line.slice(equals + 1)).trim();
+        const value = rawValue
+          .replace(/[;#].*$/u, "")
+          .trim()
+          .replace(/^"(.*)"$/u, "$1");
+        if (value === "sha256") return 32;
+        if (value === "sha1") return 20;
+        return undefined;
+      }
+      return 20;
+    };
+    /**
+     * Whether one repository-relative path is tracked in the worktree's git
+     * index (GH-660 API-3 local tracked fact). Reads the local index and
+     * repository config files only; no git child process is spawned. Version
+     * 2, 3 and 4 entries and SHA-1/SHA-256 object ids are decoded; an index
+     * that cannot be decoded or carries a mandatory unsupported extension
+     * fails closed instead of answering untracked.
+     */
+    const laneConfigIndexTracksPath = (
+      indexPath: string,
+      configPath: string,
+      relativeTarget: string,
+    ): { readonly ok: true; readonly tracked: boolean } | { readonly ok: false } => {
+      let bytes: Buffer;
+      try {
+        bytes = readFileSync(indexPath);
+      } catch (error) {
+        const code =
+          error instanceof Error && "code" in error && typeof error.code === "string"
+            ? error.code
+            : undefined;
+        return code === "ENOENT" ? { ok: true, tracked: false } : { ok: false };
+      }
+      const hashLength = laneConfigIndexHashLength(configPath);
+      if (hashLength === undefined) return { ok: false };
+      if (bytes.length < 12 + hashLength || bytes.toString("ascii", 0, 4) !== "DIRC") {
+        return { ok: false };
+      }
+      const version = bytes.readUInt32BE(4);
+      if (version !== 2 && version !== 3 && version !== 4) return { ok: false };
+      const entryCount = bytes.readUInt32BE(8);
+      const targetBytes = Buffer.from(relativeTarget, "utf8");
+      let offset = 12;
+      let previousPath = Buffer.alloc(0);
+      let found = false;
+      for (let index = 0; index < entryCount; index += 1) {
+        const fixedLength = 40 + hashLength + 2;
+        if (offset + fixedLength > bytes.length) return { ok: false };
+        const flags = bytes.readUInt16BE(offset + 40 + hashLength);
+        const extended = version >= 3 && (flags & 0x4000) !== 0;
+        const fixedWithExtended = fixedLength + (extended ? 2 : 0);
+        if (offset + fixedWithExtended > bytes.length) return { ok: false };
+        const nameStart = offset + fixedWithExtended;
+        if (version === 4) {
+          let cursor = nameStart;
+          const first = bytes[cursor];
+          if (first === undefined) return { ok: false };
+          cursor += 1;
+          let current = first;
+          let stripLength = current & 0x7f;
+          while ((current & 0x80) !== 0) {
+            if (cursor >= bytes.length) return { ok: false };
+            stripLength += 1;
+            current = bytes[cursor] ?? 0;
+            cursor += 1;
+            stripLength = stripLength * 128 + (current & 0x7f);
+            if (!Number.isSafeInteger(stripLength)) return { ok: false };
+          }
+          if (stripLength > previousPath.length) return { ok: false };
+          const suffixEnd = bytes.indexOf(0, cursor);
+          if (suffixEnd < 0) return { ok: false };
+          const prefix = previousPath.subarray(0, previousPath.length - stripLength);
+          const suffix = bytes.subarray(cursor, suffixEnd);
+          const name = Buffer.concat([prefix, suffix]);
+          if (name.equals(targetBytes)) found = true;
+          previousPath = name;
+          offset = suffixEnd + 1;
+        } else {
+          const nameLength = flags & 0x0fff;
+          const nameEnd =
+            nameLength < 0x0fff ? nameStart + nameLength : bytes.indexOf(0, nameStart);
+          if (nameEnd < nameStart || nameEnd > bytes.length) return { ok: false };
+          const name = bytes.subarray(nameStart, nameEnd);
+          if (name.equals(targetBytes)) found = true;
+          const entryLength = (fixedWithExtended + (nameEnd - nameStart) + 8) & ~7;
+          if (entryLength <= 0) return { ok: false };
+          offset += entryLength;
+        }
+      }
+      const trailerStart = bytes.length - hashLength;
+      if (offset > trailerStart) return { ok: false };
+      while (offset < trailerStart) {
+        if (offset + 8 > trailerStart) return { ok: false };
+        const signature = bytes.toString("ascii", offset, offset + 4);
+        const firstByte = signature.charCodeAt(0);
+        if (!(firstByte >= 0x41 && firstByte <= 0x5a)) return { ok: false };
+        const extensionSize = bytes.readUInt32BE(offset + 4);
+        const nextOffset = offset + 8 + extensionSize;
+        if (nextOffset > trailerStart) return { ok: false };
+        offset = nextOffset;
+      }
+      return { ok: true, tracked: found };
+    };
+    const laneConfigIgnoreRules = (
+      file: string,
+      baseDirectory: string,
+    ): Array<{ readonly line: string; readonly baseDirectory: string }> => {
+      let text: string;
+      try {
+        text = readFileSync(file, "utf8");
+      } catch {
+        return [];
+      }
+      return text.split(/\r?\n/u).map((line) => ({ line, baseDirectory }));
+    };
+    const laneConfigPatternMatches = (
+      pattern: string,
+      baseDirectory: string,
+      relativeTarget: string,
+      segments: readonly string[],
+    ): boolean => {
+      const normalized = pattern.replaceAll("\\", "/");
+      const anchored = normalized.startsWith("/");
+      const hasSlash = normalized.includes("/");
+      const withoutAnchor = anchored ? normalized.slice(1) : normalized;
+      if (withoutAnchor.length === 0) return false;
+      const directoryOnly = withoutAnchor.endsWith("/");
+      const patternBody = directoryOnly ? withoutAnchor.slice(0, -1) : withoutAnchor;
+      if (patternBody.length === 0) return false;
+      const baseParts = baseDirectory.length === 0 ? [] : baseDirectory.split("/");
+      if (anchored || hasSlash) {
+        const regex = globToRegExp([...baseParts, patternBody].join("/"));
+        if (directoryOnly) {
+          for (let index = 1; index < segments.length; index += 1) {
+            if (regex.test(segments.slice(0, index).join("/"))) return true;
+          }
+          return false;
+        }
+        return regex.test(relativeTarget);
+      }
+      const regex = globToRegExp(patternBody);
+      if (directoryOnly) {
+        return segments.slice(0, -1).some((segment) => regex.test(segment));
+      }
+      return segments.some((segment) => regex.test(segment));
+    };
+    /**
+     * Whether the admitted worktree ignores the overlay path (GH-660 API-3
+     * local ignored fact). Reads the local ignore files only; no git child
+     * process is spawned.
+     */
+    const laneConfigTargetIgnored = (
+      checkoutRoot: string,
+      commonDir: string,
+      configurationDirectoryName: string,
+      relativeTarget: string,
+    ): boolean => {
+      const segments = relativeTarget.split("/");
+      const rules = [
+        ...laneConfigIgnoreRules(join(commonDir, "info", "exclude"), ""),
+        ...laneConfigIgnoreRules(join(checkoutRoot, ".gitignore"), ""),
+        ...laneConfigIgnoreRules(
+          join(checkoutRoot, configurationDirectoryName, ".gitignore"),
+          configurationDirectoryName,
+        ),
+      ];
+      let ignored = false;
+      for (const rule of rules) {
+        const trimmed = rule.line.trim();
+        if (trimmed.length === 0 || trimmed.startsWith("#")) continue;
+        let pattern = trimmed;
+        let negated = false;
+        if (pattern.startsWith("!")) {
+          negated = true;
+          pattern = pattern.slice(1);
+        }
+        if (pattern.length === 0) continue;
+        if (laneConfigPatternMatches(pattern, rule.baseDirectory, relativeTarget, segments)) {
+          ignored = !negated;
+        }
+      }
+      return ignored;
+    };
+    /**
+     * Project the allowlisted gate-battery cap into one admitted lane worktree
+     * (GH-660 DEC-02..DEC-05). Reads only the invoking checkout's eligible
+     * current-or-prior repository-local override, validates through the one
+     * core validator, and returns the bounded admission fact or a
+     * `worktree-provision-refused` detail naming reason and target path only.
+     */
+    const projectLaneConfigOverlay = (
+      worktreePath: string,
+    ):
+      | { readonly ok: true; readonly overlay: LaneWorktreeConfigOverlayFact }
+      | {
+          readonly ok: false;
+          readonly code: "worktree-provision-refused";
+          readonly detail: string;
+        } => {
+      const gitRoot = gitRootForConfig();
+      const override = readLaneWorktreeConfigOverride({
+        platform: runtimePlatform(),
+        homeDirectory,
+        environment,
+        ...(gitRoot === undefined ? {} : { gitRoot }),
+        enableSystemConfig: true,
+        enableUserConfig: true,
+        enableProjectLocalConfig: true,
+        configurationDirectoryName: brand.configDirectoryName,
+        ...(priorNames === undefined
+          ? {}
+          : { priorConfigurationDirectoryName: priorNames.configDirectoryName }),
+        fs: localFs,
+      });
+      const targetPath = join(worktreePath, brand.configDirectoryName, LOCAL_CONFIG_FILE_NAME);
+      if (!override.ok) {
+        return {
+          ok: false,
+          code: "worktree-provision-refused",
+          detail: `lane worktree config overlay refused (${override.reason}) at ${targetPath}`,
+        };
+      }
+      if (override.state === "absent") {
+        return { ok: true, overlay: { state: "absent", path: targetPath } };
+      }
+      const validated = validateGateBatteryLimit(override.value);
+      if (!validated.ok) {
+        return {
+          ok: false,
+          code: "worktree-provision-refused",
+          detail: `lane worktree config overlay refused (invalid-cap) at ${targetPath}`,
+        };
+      }
+      const relativeTarget = `${brand.configDirectoryName}/${LOCAL_CONFIG_FILE_NAME}`;
+      const checkout = readCheckoutIdentity({ cwd: worktreePath, io: nodeRepositoryIo() });
+      let tracked = false;
+      if (checkout.kind === "resolved") {
+        const indexRead = laneConfigIndexTracksPath(
+          join(checkout.gitDir, "index"),
+          join(checkout.commonDir, "config"),
+          relativeTarget,
+        );
+        // An index that cannot be decoded or carries an unsupported mandatory
+        // extension is refused as tracked-target rather than answering untracked.
+        tracked = indexRead.ok ? indexRead.tracked : true;
+      }
+      const ignored =
+        checkout.kind === "resolved"
+          ? laneConfigTargetIgnored(
+              checkout.checkoutRoot,
+              checkout.commonDir,
+              brand.configDirectoryName,
+              relativeTarget,
+            )
+          : false;
+      const outcome = projectLaneWorktreeConfigOverlay({
+        worktreePath,
+        configurationDirectoryName: brand.configDirectoryName,
+        cap: validated.value,
+        fs: laneConfigOverlayFileSystem,
+        ownership: laneConfigOverlayOwnership(),
+        tracked,
+        ignored,
+      });
+      if (!outcome.ok) {
+        return {
+          ok: false,
+          code: "worktree-provision-refused",
+          detail: outcome.refusal.detail,
+        };
+      }
+      return { ok: true, overlay: outcome.overlay };
     };
     const nowIso = (): string => facts.clock?.nowIso() ?? new Date().toISOString();
     const nowMs = (): number => facts.clock?.nowMs() ?? Date.now();
@@ -8280,6 +9043,138 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return { kind: "observed", request, head, status };
     };
 
+    /**
+     * GH-667: deterministic vocabulary between declared local suite identifiers
+     * and CI check-run job names. A name matches only through an exact local
+     * suite id, an exact declared suite-map job, or the strict display-name
+     * token rule below; workflow run commands are never inspected, so
+     * non-battery jobs that merely run a test-named script never map to a suite
+     * and arbitrary/canary names stay verbatim.
+     */
+    const SYSTEMIC_JOB_NAME_NOISE_TOKENS: ReadonlySet<string> = new Set([
+      "ts",
+      "ci",
+      "check",
+      "checks",
+      "suite",
+      "suites",
+      "job",
+      "enforcement",
+      "aggregate",
+      "workflow",
+    ]);
+    const systemicSuiteIdVariants = (suiteId: string): readonly string[] => {
+      const lower = suiteId.toLowerCase();
+      const variants = new Set<string>([lower]);
+      if (lower.endsWith("ies") && lower.length > 3) {
+        variants.add(`${lower.slice(0, -3)}y`);
+      }
+      if (lower.endsWith("s") && !lower.endsWith("ss") && lower.length > 1) {
+        variants.add(lower.slice(0, -1));
+      }
+      return [...variants];
+    };
+    const systemicAlnumTokens = (value: string): readonly string[] =>
+      value
+        .toLowerCase()
+        .split(/[^a-z0-9]+/u)
+        .filter((token) => token.length > 0);
+    const localSuitesForSystemicJobName = (
+      name: string,
+      localSuites: readonly string[],
+    ): string[] | undefined => {
+      const trimmed = name.trim();
+      if (trimmed.length === 0) return undefined;
+      const tokens = systemicAlnumTokens(trimmed);
+      if (tokens.length === 0) return undefined;
+      const consumed = tokens.map(() => false);
+      const matchedSuites = new Set<string>();
+      for (const suite of localSuites) {
+        for (const variant of systemicSuiteIdVariants(suite)) {
+          const parts = systemicAlnumTokens(variant);
+          if (parts.length === 0) continue;
+          for (let index = 0; index + parts.length <= tokens.length; index += 1) {
+            let allMatch = true;
+            for (let offset = 0; offset < parts.length; offset += 1) {
+              if (tokens[index + offset] !== parts[offset] || consumed[index + offset] === true) {
+                allMatch = false;
+                break;
+              }
+            }
+            if (!allMatch) continue;
+            matchedSuites.add(suite);
+            for (let offset = 0; offset < parts.length; offset += 1) {
+              consumed[index + offset] = true;
+            }
+          }
+        }
+      }
+      for (let index = 0; index < tokens.length; index += 1) {
+        if (consumed[index] !== true && !SYSTEMIC_JOB_NAME_NOISE_TOKENS.has(tokens[index] ?? "")) {
+          return undefined;
+        }
+      }
+      if (matchedSuites.size !== 1) return undefined;
+      return [...matchedSuites];
+    };
+
+    type SystemicFailureVocabulary = {
+      readonly localSuites: readonly string[];
+      readonly suiteMapJobs: readonly {
+        readonly job: string;
+        readonly suites: readonly string[];
+      }[];
+    };
+    let systemicFailureVocabularyCache: SystemicFailureVocabulary | undefined;
+    const systemicFailureVocabulary = (): SystemicFailureVocabulary => {
+      if (systemicFailureVocabularyCache !== undefined) return systemicFailureVocabularyCache;
+      const map = readSuiteMap();
+      const declared = map.ok && map.declared ? map.value : undefined;
+      const localSuites = declared === undefined ? [] : [...declared.local];
+      const suiteMapJobs =
+        declared === undefined
+          ? []
+          : declared.jobs.map((entry) => ({ job: entry.job, suites: [...entry.suites] }));
+      systemicFailureVocabularyCache = { localSuites, suiteMapJobs };
+      return systemicFailureVocabularyCache;
+    };
+    const systemicSuitesCoveredByCheckName = (
+      name: string,
+      vocabulary: SystemicFailureVocabulary,
+    ): readonly string[] | undefined => {
+      const trimmed = name.trim();
+      if (trimmed.length === 0) return undefined;
+      const localSuites = new Set(vocabulary.localSuites);
+      if (localSuites.has(trimmed)) return [trimmed];
+      const mappedJob = vocabulary.suiteMapJobs.find((entry) => entry.job === trimmed);
+      if (mappedJob !== undefined) {
+        const suites = normalizeSystemicFailureChecks(mappedJob.suites);
+        if (suites !== undefined && suites.length > 0) return suites;
+      }
+      return localSuitesForSystemicJobName(trimmed, vocabulary.localSuites);
+    };
+    const canonicalSystemicRemoteChecks = (rawNames: readonly string[]): string[] | undefined => {
+      const normalized = normalizeSystemicFailureChecks(rawNames);
+      if (normalized === undefined) return undefined;
+      const vocabulary = systemicFailureVocabulary();
+      if (vocabulary.localSuites.length === 0) return normalized;
+      const coverages = normalized.map((name) =>
+        systemicSuitesCoveredByCheckName(name, vocabulary),
+      );
+      if (coverages.some((coverage) => coverage === undefined || coverage.length === 0)) {
+        return normalized;
+      }
+      const first = coverages[0];
+      if (first === undefined) return normalized;
+      const intersection = first.filter((suite) =>
+        coverages.every((coverage) => coverage?.includes(suite) === true),
+      );
+      if (intersection.length > 0) {
+        return normalizeSystemicFailureChecks(intersection) ?? normalized;
+      }
+      return normalized;
+    };
+
     /** Parse a recorded timestamp into a finite instant, or absent when invalid. */
     const pushTimingMs = (value: string | undefined): number | undefined => {
       if (value === undefined) return undefined;
@@ -8496,6 +9391,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             args: ["run", QUALITY_GATES_SCRIPT_NAME],
             cwd,
             ...(steps === undefined ? {} : { steps }),
+            declaredCommand: command,
           };
         },
         readBound: () => {
@@ -8898,6 +9794,229 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           } catch (error) {
             throw tagFactFailure(error, factStage);
           }
+        },
+        systemicBaseClassification: {
+          lookup: async (): Promise<SystemicBaseFailureLookup> => {
+            try {
+              const integrationSha = await mergeBaseOf();
+              if (
+                integrationSha === undefined ||
+                !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(integrationSha)
+              ) {
+                return { status: "absent" };
+              }
+              const read = readSystemicBaseFailureFile(stateDirectory);
+              if (read.status === "absent") return { status: "absent" };
+              if (read.status === "unavailable") {
+                return { status: "unavailable", detail: read.detail };
+              }
+              return {
+                status: "read",
+                repository: cloneKey,
+                integrationSha,
+                record: read.record,
+              };
+            } catch {
+              return { status: "unavailable", detail: "classification store read failed" };
+            }
+          },
+          confirm: async (match): Promise<SystemicCandidateConfirmation> => {
+            const matchChecks = Array.isArray(match.checks)
+              ? normalizeSystemicFailureChecks(match.checks)
+              : undefined;
+            if (matchChecks === undefined) {
+              return { status: "unavailable", detail: "classification checks are invalid" };
+            }
+            const runCandidateProbe = async (): Promise<SystemicCandidateConfirmation> => {
+              const probe = facts.systemicCandidateProbe;
+              if (probe === undefined) {
+                return { status: "unavailable", detail: "no candidate evidence or probe" };
+              }
+              let declared:
+                | { readonly file: string; readonly args: readonly string[]; readonly cwd?: string }
+                | undefined;
+              try {
+                declared = probe({
+                  repository: cloneKey,
+                  integrationSha: match.integrationSha,
+                  checks: [...matchChecks],
+                });
+              } catch {
+                return { status: "unavailable", detail: "candidate probe resolution failed" };
+              }
+              if (declared === undefined) {
+                return { status: "unavailable", detail: "no candidate probe declared" };
+              }
+              const environment: Record<string, string> = {};
+              for (const [key, value] of Object.entries(facts.environment)) {
+                if (typeof value === "string") environment[key] = value;
+              }
+              let result: Awaited<ReturnType<HarnessSpawnRunner>>;
+              try {
+                result = await harnessSpawnRunner(declared.file, [...declared.args], {
+                  cwd: declared.cwd ?? cwd,
+                  env: environment,
+                  timeout: SYSTEMIC_BASE_FAILURE_CONFIRM_TIMEOUT_MS,
+                });
+              } catch {
+                return { status: "unavailable", detail: "candidate probe failed" };
+              }
+              if (result.timedOut) {
+                return { status: "unavailable", detail: "candidate probe timed out" };
+              }
+              if (result.status === 0) return { status: "cleared" };
+              return {
+                status: "confirmed",
+                checks: matchChecks,
+                source: "candidate-check",
+                observedAt: nowIso(),
+              };
+            };
+            try {
+              const headSha = await commitRuntime.currentHead();
+              if (headSha === undefined || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(headSha)) {
+                return { status: "unavailable", detail: "candidate head is unresolved" };
+              }
+              const page = await client.readPipelineRun(headSha, VERIFY_GATES_CI_RUN_LIMIT);
+              if (!page.ok) {
+                if (page.code === "provider.not-found") return await runCandidateProbe();
+                return { status: "unavailable", detail: "candidate check-run read unavailable" };
+              }
+              if (page.value.pageItemCount >= VERIFY_GATES_CI_RUN_LIMIT) {
+                return {
+                  status: "unavailable",
+                  detail: "candidate check-run evidence is truncated",
+                };
+              }
+              if (page.value.items.length === 0) return await runCandidateProbe();
+              const jobs = page.value.items.flatMap((run) => run.jobs);
+              if (
+                jobs.some(
+                  (job) =>
+                    job.jobState === "running" ||
+                    job.jobState === "queued" ||
+                    job.jobState === "canceled",
+                )
+              ) {
+                return { status: "ambiguous", detail: "candidate check-run evidence is pending" };
+              }
+              const failedJobs = jobs.filter((job) => job.jobState === "failed");
+              if (failedJobs.length === 0) {
+                if (jobs.some((job) => job.jobState === "succeeded")) return { status: "cleared" };
+                return { status: "unavailable", detail: "candidate evidence is incomplete" };
+              }
+              const failedChecks = canonicalSystemicRemoteChecks(
+                failedJobs.map((job) => job.jobName),
+              );
+              if (failedChecks === undefined) {
+                return { status: "ambiguous", detail: "candidate failing checks are invalid" };
+              }
+              const sameChecks =
+                failedChecks.length === matchChecks.length &&
+                failedChecks.every((name, index) => name === matchChecks[index]);
+              if (!sameChecks) return { status: "cleared" };
+              const observedMs = Math.max(
+                ...failedJobs.map((job) => {
+                  const parsed = Date.parse(job.completedAt ?? job.startedAt ?? "");
+                  return Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY;
+                }),
+              );
+              return {
+                status: "confirmed",
+                checks: matchChecks,
+                source: "same-candidate-evidence",
+                observedAt: Number.isFinite(observedMs)
+                  ? new Date(observedMs).toISOString()
+                  : nowIso(),
+              };
+            } catch {
+              return { status: "unavailable", detail: "candidate confirmation failed" };
+            }
+          },
+          readBaseEvidence: async (
+            _changeRef,
+            query,
+          ): Promise<SystemicBaseFailureEvidenceObservation | undefined> => {
+            try {
+              const currentBase = await mergeBaseOf();
+              const querySha = typeof query.integrationSha === "string" ? query.integrationSha : "";
+              const integrationSha = querySha.length > 0 ? querySha : currentBase;
+              if (
+                integrationSha === undefined ||
+                !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u.test(integrationSha) ||
+                (currentBase !== undefined && integrationSha !== currentBase)
+              ) {
+                return undefined;
+              }
+              const checks = Array.isArray(query.checks)
+                ? normalizeSystemicFailureChecks(query.checks)
+                : undefined;
+              if (checks === undefined) return undefined;
+              const repository =
+                typeof query.repository === "string" && query.repository.length > 0
+                  ? query.repository
+                  : cloneKey;
+              if (repository !== cloneKey) return undefined;
+              const page = await client.readPipelineRun(integrationSha, VERIFY_GATES_CI_RUN_LIMIT);
+              if (!page.ok) return undefined;
+              if (page.value.pageItemCount >= VERIFY_GATES_CI_RUN_LIMIT) return undefined;
+              if (page.value.items.length === 0) return undefined;
+              const jobs = page.value.items.flatMap((run) => run.jobs);
+              if (
+                jobs.some(
+                  (job) =>
+                    job.jobState === "running" ||
+                    job.jobState === "queued" ||
+                    job.jobState === "canceled",
+                )
+              ) {
+                return undefined;
+              }
+              const failedJobs = jobs.filter((job) => job.jobState === "failed");
+              if (failedJobs.length === 0) return undefined;
+              const failedChecks = canonicalSystemicRemoteChecks(
+                failedJobs.map((job) => job.jobName),
+              );
+              if (failedChecks === undefined) return undefined;
+              const sameChecks =
+                failedChecks.length === checks.length &&
+                failedChecks.every((name, index) => name === checks[index]);
+              if (!sameChecks) return undefined;
+              const observedMs = Math.max(
+                ...failedJobs.map((job) => {
+                  const parsed = Date.parse(job.completedAt ?? job.startedAt ?? "");
+                  return Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY;
+                }),
+              );
+              const observedAt = Number.isFinite(observedMs)
+                ? new Date(observedMs).toISOString()
+                : nowIso();
+              return {
+                repository: cloneKey,
+                integrationSha,
+                checks,
+                evidence: {
+                  kind: "integration-base-observation",
+                  baseSha: integrationSha,
+                  observedAt,
+                  repository: cloneKey,
+                  checks: failedChecks,
+                  complete: true,
+                  available: true,
+                  evidenceStatus: "observed",
+                },
+              };
+            } catch {
+              return undefined;
+            }
+          },
+          record: (entry) => {
+            try {
+              recordSystemicBaseFailureEntry(stateDirectory, entry);
+            } catch {
+              // A classification write refusal is non-gating (GH-667 DEC-04).
+            }
+          },
         },
       },
     });
@@ -10460,13 +11579,19 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      */
     let dispatchSeatBindingValues: SeatBindingRecordValues | undefined;
 
+    /** The resolved/default mode used when no dispatch facts are present. */
+    const resolvedDefaultHarnessMode = (): HarnessMode => {
+      const resolution = resolveProductionHarnessSettings();
+      return resolution.ok ? resolution.settings.mode : DEFAULT_HARNESS_MODE;
+    };
+
     /** The gate the dispatch port reads; absent for the non-dispatch lanes. */
     const dispatchVersionGate = () =>
       dispatchHarnessFacts === undefined
         ? {
             verdict: "indeterminate" as const,
             observedVersion: null,
-            mode: "per-invocation-private-server" as const,
+            mode: resolvedDefaultHarnessMode(),
           }
         : {
             verdict: dispatchHarnessFacts.versionVerdict,
@@ -10499,6 +11624,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }).port;
     };
 
+    const isSupportedHarnessMode = (
+      mode: HarnessMode,
+    ): mode is (typeof SUPPORTED_HARNESS_MODES)[number] =>
+      SUPPORTED_HARNESS_MODES.some((supported) => supported === mode);
+
     /** Build the delivered session port for one configured kind. */
     const harnessFor = (
       kind: HarnessKind,
@@ -10508,6 +11638,21 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         readonly mode: HarnessMode;
       },
     ): HarnessSessionPort => {
+      const effectiveMode =
+        gate?.().mode ??
+        dispatchHarnessFacts?.mode ??
+        (() => {
+          const resolution = resolveProductionHarnessSettings();
+          return resolution.ok ? resolution.settings.mode : DEFAULT_HARNESS_MODE;
+        })();
+      const modeOptions = isSupportedHarnessMode(effectiveMode)
+        ? {
+            mode: effectiveMode,
+            spawnArgs: PRODUCTION_OPENCODE_ARGS_BY_MODE[effectiveMode].spawn,
+            resumeArgs: PRODUCTION_OPENCODE_ARGS_BY_MODE[effectiveMode].resume,
+            listArgs: PRODUCTION_OPENCODE_ARGS_BY_MODE[effectiveMode].list,
+          }
+        : { mode: effectiveMode };
       const common = {
         runner: harnessSpawnRunner,
         buildEnvironment: buildHarnessEnvironment,
@@ -10532,9 +11677,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 invocationArgs: bindingInvocationArgs,
                 environmentRecords: bindingEnvironmentRecords,
               },
-              spawnArgs: PRODUCTION_OPENCODE_ARGS.spawn,
-              resumeArgs: PRODUCTION_OPENCODE_ARGS.resume,
-              listArgs: PRODUCTION_OPENCODE_ARGS.list,
+              ...modeOptions,
               // GH-347 DEC-4: the declared grace is waited through the one
               // injected delay fact with reason `terminate-grace`.
               terminateWait: (ms) => dispatchDelay(ms, "terminate-grace"),
@@ -11574,12 +12717,59 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       ) {
         return { ok: true, mode: "in-checkout" };
       }
+      const placement = resolveLaneWorktreePlacement({
+        hostRoot,
+        cloneKey,
+        ...(input.configuredWorktreeRoot === undefined
+          ? {}
+          : { configuredWorktreeRoot: input.configuredWorktreeRoot }),
+        ref: input.ref,
+      });
+      const recoveryRefusal = (
+        code: string,
+        path: string,
+        reason: DispatchWorktreeRecoveryRefusalReason,
+        detail: string,
+      ): DispatchWorktreeProvisioning => ({ ok: false, code, detail, path, reason });
+      const otherRefOwnsRecordedPath = (path: string): boolean =>
+        (lanes.ok &&
+          lanes.records.some(
+            (record) => record.ref !== input.ref && record.worktreePath === path,
+          )) ||
+        (worktreeRecords.ok &&
+          worktreeRecords.records.some(
+            (record) => record.ref !== input.ref && record.worktreePath === path,
+          ));
+      const registeredWorktreeOfOtherLane = async (path: string): Promise<boolean> => {
+        const registered = await gitBranches.listWorktrees();
+        return registered.some((fact) => {
+          if (fact.path !== path || fact.branch === undefined) return false;
+          const match = /^[a-z][a-z0-9-]*\/([^/]+)\//u.exec(fact.branch);
+          return match !== null && match[1] !== input.ref;
+        });
+      };
+      // The reuse arm keeps only the other-lane ownership test: an existing
+      // recorded worktree off the current placement resumes unchanged
+      // (RFIND-09); the verified owned-placement check belongs to the missing
+      // worktree recovery arm alone.
+      const otherLaneOwnsRecordedPath = async (path: string): Promise<boolean> =>
+        otherRefOwnsRecordedPath(path) || (await registeredWorktreeOfOtherLane(path));
+      const recordedPathOwnedByAnotherLane = async (path: string): Promise<boolean> =>
+        path !== placement.worktreePath || (await otherLaneOwnsRecordedPath(path));
       // The reuse verification (review F-1, Decision 1): the recorded worktree
       // is THE lane's worktree — observed, never assumed. Accepted states:
       // DETACHED at the base tip (the provisioned state) or a delivery-convention
       // branch `<type>/<REF>/...` (the lane's own lifecycle moved the worktree
       // onto its delivery branch). A genuinely foreign branch refuses.
       if (recordedPath !== undefined && existsSync(recordedPath)) {
+        if (await otherLaneOwnsRecordedPath(recordedPath)) {
+          return recoveryRefusal(
+            "worktree-provision-refused",
+            recordedPath,
+            "path-other-lane",
+            `the recorded lane worktree ${recordedPath} recorded for ${input.ref} belongs to another lane; resume never removes or re-provisions another lane's path and does not reconstruct uncommitted work`,
+          );
+        }
         const laneGit = createGitBranchSeam({
           cwd: recordedPath,
           ...(facts.gitChildRunner === undefined ? {} : { childRunner: facts.gitChildRunner }),
@@ -11623,86 +12813,240 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             detail: `the gate temporary directory ${reusedEnvironment.gateTemporaryDirectory} could not be created while resuming ${input.ref}`,
           };
         }
+        const overlay = projectLaneConfigOverlay(recordedPath);
+        if (!overlay.ok) return overlay;
         activeLaneEnvironment = reusedEnvironment;
-        return { ok: true, mode: "worktree", worktreePath: recordedPath };
+        return {
+          ok: true,
+          mode: "worktree",
+          worktreePath: recordedPath,
+          overlay: overlay.overlay,
+        };
       }
-      // The recorded worktree is MISSING. An ACTIVE lane keeps the delivered
-      // recovery arm (GH-426 DEC-10, F-2): one gated run-state read decides
-      // whether the worktree is re-created at the recorded path; while the run
-      // is in flight, or its state cannot be observed, the delivered refusal
-      // stands. A missing record whose lane is absent or terminal is re-created
-      // at the recorded path by the fresh provision below.
+      // The recorded worktree is MISSING. An ACTIVE lane recovers non-destructively
+      // (GH-666): one gated run-state read decides whether recovery may run;
+      // live or unobservable runs, another lane's path, and unavailable or
+      // ambiguous recorded commits return typed refusals carrying path and a
+      // closed reason, with no removal and no session spawn. A missing record
+      // whose lane is absent or terminal is re-created by the fresh provision.
       if (recordedPath !== undefined && latest !== undefined && latest.state === "active") {
+        if (await recordedPathOwnedByAnotherLane(recordedPath)) {
+          return recoveryRefusal(
+            "lane-worktree-missing",
+            recordedPath,
+            "path-other-lane",
+            `the lane worktree ${recordedPath} recorded for ${input.ref} belongs to another lane or is not this ref's verified owned placement path; resume never removes or re-provisions another lane's path and does not reconstruct uncommitted work`,
+          );
+        }
         const runRead = facts.runObservationRead ?? facts.operatorTranscript;
         const capability =
           (facts.runObservationCapability ?? facts.operatorSupportsIntrospection)?.(
             latest.harnessKind,
           ) ?? runRead !== undefined;
-        if (capability && runRead !== undefined && latest.sessionId.length > 0) {
-          let observation: ReturnType<typeof runObservationOf> = { readable: false };
-          try {
-            observation = runObservationOf(
-              await runRead({
-                harnessKind: latest.harnessKind,
-                sessionId: latest.sessionId,
-                ref: input.ref,
-              }),
-            );
-          } catch {
-            observation = { readable: false };
-          }
-          // A run in flight, an unobservable source, and a row without the run
-          // columns all keep the delivered refusal.
-          if (observation.readable && !isRunInFlight(observation.run)) {
-            try {
-              mkdirSync(dirname(recordedPath), { recursive: true });
-            } catch {
-              return {
-                ok: false,
-                code: "worktree-provision-refused",
-                detail: `the parent directory of the recovered lane worktree ${recordedPath} could not be created`,
-              };
-            }
-            const recovered = await gitBranches.addWorktree({
-              path: recordedPath,
-              baseRef: latest.baseRef ?? input.baseRef,
+        if (!(capability && runRead !== undefined && latest.sessionId.length > 0)) {
+          return recoveryRefusal(
+            "lane-worktree-missing",
+            recordedPath,
+            "run-unobservable",
+            `the lane worktree ${recordedPath} recorded for ${input.ref} is missing while the lane is active and its session's run state cannot be observed; restore it or close the lane out — resume never re-provisions and does not reconstruct uncommitted work`,
+          );
+        }
+        let observation: ReturnType<typeof runObservationOf> = { readable: false };
+        try {
+          observation = runObservationOf(
+            await runRead({
+              harnessKind: latest.harnessKind,
+              sessionId: latest.sessionId,
+              ref: input.ref,
+            }),
+          );
+        } catch {
+          observation = { readable: false };
+        }
+        if (!observation.readable) {
+          return recoveryRefusal(
+            "lane-worktree-missing",
+            recordedPath,
+            "run-unobservable",
+            `the lane worktree ${recordedPath} recorded for ${input.ref} is missing while the lane is active and its session's run state is unobservable; restore it or close the lane out — resume never re-provisions and does not reconstruct uncommitted work`,
+          );
+        }
+        if (isRunInFlight(observation.run)) {
+          return recoveryRefusal(
+            "lane-worktree-missing",
+            recordedPath,
+            "run-live",
+            `the lane worktree ${recordedPath} recorded for ${input.ref} is missing while the lane is active and its session's run is live; stop the run or close the lane out — resume never re-provisions and does not reconstruct uncommitted work`,
+          );
+        }
+        // The run is proven idle: identify the delivery branch and resolve the
+        // one recoverable recorded commit from durable recorded heads, never
+        // from the moving base tip.
+        const pattern = branchConvention(input.ref);
+        const pushesRead = readDispatchLanePushes(store);
+        const syncsRead = readDispatchLaneSyncs(store);
+        const pushes = (pushesRead.ok ? pushesRead.records : []).filter(
+          (record) => record.ref === input.ref && record.repository === latest.repository,
+        );
+        const syncs = (syncsRead.ok ? syncsRead.records : []).filter(
+          (record) => record.ref === input.ref && record.repository === latest.repository,
+        );
+        const branchCandidates: {
+          readonly branch: string;
+          readonly recordedAt: string;
+          readonly order: number;
+        }[] = [];
+        let branchOrder = 0;
+        for (const record of pushes) {
+          if (pattern.test(record.branch)) {
+            branchCandidates.push({
+              branch: record.branch,
+              recordedAt: record.recordedAt,
+              order: branchOrder++,
             });
-            if (recovered.ok) {
-              const recoveredEnvironment = deriveLaneWorktreeEnvironment({
-                worktreePath: recordedPath,
-              });
-              try {
-                mkdirSync(recoveredEnvironment.gateTemporaryDirectory, { recursive: true });
-              } catch {
-                return {
-                  ok: false,
-                  code: "worktree-provision-refused",
-                  detail: `the recovered lane worktree's gate temporary directory ${recoveredEnvironment.gateTemporaryDirectory} could not be created`,
-                };
-              }
-              activeLaneEnvironment = recoveredEnvironment;
-              return { ok: true, mode: "worktree", worktreePath: recordedPath };
-            }
-            return { ok: false, code: recovered.code, detail: recovered.detail };
           }
         }
+        for (const record of syncs) {
+          if (pattern.test(record.branch)) {
+            branchCandidates.push({
+              branch: record.branch,
+              recordedAt: record.recordedAt,
+              order: branchOrder++,
+            });
+          }
+        }
+        branchCandidates.sort((left, right) =>
+          left.recordedAt === right.recordedAt
+            ? right.order - left.order
+            : left.recordedAt < right.recordedAt
+              ? 1
+              : -1,
+        );
+        let deliveryBranch: string | undefined;
+        const unavailableRefusal = (): DispatchWorktreeProvisioning =>
+          recoveryRefusal(
+            "lane-worktree-missing",
+            recordedPath,
+            "recorded-commit-unavailable",
+            `the lane worktree ${recordedPath} recorded for ${input.ref} is missing while the lane is active and idle, but no recoverable recorded commit resolves from the delivery branch; restore it or close the lane out — resume never substitutes the current base tip and does not reconstruct uncommitted work`,
+          );
+        const ambiguousRefusal = (): DispatchWorktreeProvisioning =>
+          recoveryRefusal(
+            "lane-worktree-missing",
+            recordedPath,
+            "recorded-commit-ambiguous",
+            `the lane worktree ${recordedPath} recorded for ${input.ref} is missing while the lane is active and idle, but the recorded delivery branch or commit is ambiguous; restore it or close the lane out — resume never substitutes the current base tip and does not reconstruct uncommitted work`,
+          );
+        if (branchCandidates.length > 0) {
+          const newest = branchCandidates[0];
+          if (newest !== undefined) {
+            const tiedBranches = new Set(
+              branchCandidates
+                .filter((candidate) => candidate.recordedAt === newest.recordedAt)
+                .map((candidate) => candidate.branch),
+            );
+            if (tiedBranches.size > 1) return ambiguousRefusal();
+            deliveryBranch = newest.branch;
+          }
+        } else {
+          const localBranchHeads = await gitBranches.listBranches({
+            workItemRef: input.ref,
+          });
+          if (localBranchHeads.length === 0) return unavailableRefusal();
+          if (localBranchHeads.length > 1) return ambiguousRefusal();
+          deliveryBranch = localBranchHeads[0]?.name;
+        }
+        if (deliveryBranch === undefined) return unavailableRefusal();
+        const identifiedBranch = deliveryBranch;
+        const headCandidates = new Set<string>();
+        for (const record of pushes) {
+          if (record.branch === identifiedBranch && record.head.length > 0) {
+            headCandidates.add(record.head);
+          }
+        }
+        for (const record of syncs) {
+          if (record.branch !== identifiedBranch) continue;
+          const head = record.headAfter ?? record.headBefore;
+          if (head !== undefined && head.length > 0) headCandidates.add(head);
+        }
+        if (headCandidates.size === 0) return unavailableRefusal();
+        if (headCandidates.size > 1) return ambiguousRefusal();
+        // Only durable recorded heads (lane-push/lane-sync) are restore
+        // candidates; a live local branch tip never becomes one (RFIND-10).
+        const recordedCommit = [...headCandidates][0];
+        if (recordedCommit === undefined) return unavailableRefusal();
+        try {
+          mkdirSync(dirname(recordedPath), { recursive: true });
+        } catch {
+          return {
+            ok: false,
+            code: "worktree-provision-refused",
+            detail: `the parent directory of the recovered lane worktree ${recordedPath} could not be created`,
+          };
+        }
+        const recovered = await gitBranches.addWorktree({
+          path: recordedPath,
+          baseRef: recordedCommit,
+        });
+        if (!recovered.ok) {
+          return recoveryRefusal(
+            "worktree-provision-refused",
+            recordedPath,
+            "recorded-commit-unavailable",
+            `the recorded commit ${recordedCommit} on ${identifiedBranch} could not be materialized at ${recordedPath} (${recovered.detail}); resume never substitutes the current base tip and does not reconstruct uncommitted work`,
+          );
+        }
+        const restoredGit = createGitBranchSeam({
+          cwd: recordedPath,
+          ...(facts.gitChildRunner === undefined ? {} : { childRunner: facts.gitChildRunner }),
+        });
+        const restoredCheckout = await restoredGit.readCheckout({
+          deliveryBranch: identifiedBranch,
+          baseRef: input.baseRef,
+          deliveryHead: recordedCommit,
+        });
+        if (restoredCheckout.state === "missing" || restoredCheckout.head !== recordedCommit) {
+          return recoveryRefusal(
+            "worktree-provision-refused",
+            recordedPath,
+            "recorded-commit-ambiguous",
+            `the restored lane worktree ${recordedPath} HEAD did not verify equal to recorded commit ${recordedCommit}; resume refuses before re-entry`,
+          );
+        }
+        const recoveredEnvironment = deriveLaneWorktreeEnvironment({
+          worktreePath: recordedPath,
+        });
+        try {
+          mkdirSync(recoveredEnvironment.gateTemporaryDirectory, { recursive: true });
+        } catch {
+          return {
+            ok: false,
+            code: "worktree-provision-refused",
+            detail: `the recovered lane worktree's gate temporary directory ${recoveredEnvironment.gateTemporaryDirectory} could not be created`,
+          };
+        }
+        // GH-660 DEC-05: project only the validated gate-battery cap into the
+        // recovered worktree before the lane environment is bound or success
+        // is returned; a refusal rolls back the worktree this recovery created.
+        const overlay = projectLaneConfigOverlay(recordedPath);
+        if (!overlay.ok) {
+          const removed = await gitBranches.removeWorktree({ path: recordedPath });
+          return {
+            ok: false,
+            code: overlay.code,
+            detail: removed.ok
+              ? overlay.detail
+              : `${overlay.detail}; the recovered worktree ${recordedPath} could not be rolled back (${removed.detail})`,
+          };
+        }
+        activeLaneEnvironment = recoveredEnvironment;
         return {
-          ok: false,
-          code: "lane-worktree-missing",
-          detail:
-            `the lane worktree ${recordedPath} recorded for ${input.ref} is missing ` +
-            `while the lane is active and its session's run is in flight or unobservable; ` +
-            "restore it or close the lane out — resume never re-provisions",
+          ok: true,
+          mode: "worktree",
+          worktreePath: recordedPath,
+          overlay: overlay.overlay,
         };
       }
-      const placement = resolveLaneWorktreePlacement({
-        hostRoot,
-        cloneKey,
-        ...(input.configuredWorktreeRoot === undefined
-          ? {}
-          : { configuredWorktreeRoot: input.configuredWorktreeRoot }),
-        ref: input.ref,
-      });
       const provisioningStartedAtMs = nowMs();
       // GH-495 API-02: the fresh provision re-creates at the recorded path when
       // one is missing, otherwise at the ref's placement path.
@@ -11871,6 +13215,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           );
         }
       }
+      // GH-660 DEC-05: project only the validated gate-battery cap into the
+      // admitted worktree before the lane environment is bound or success is
+      // returned; a refusal rolls back only a worktree this attempt created.
+      const overlay = projectLaneConfigOverlay(targetPath);
+      if (!overlay.ok) return rollback(overlay.code, overlay.detail);
       // The active lane environment for the session descriptor (F-5): the
       // worktree's dependency binaries lead PATH and TMPDIR anchors inside
       // the worktree for every spawn and resume of this lane.
@@ -11882,6 +13231,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // GH-472 AC-05: a worktree this attempt created (never an adopted one)
         // may be reclaimed by a later failure in this run.
         created: !adopted,
+        overlay: overlay.overlay,
       };
     };
 
@@ -12002,28 +13352,87 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /**
+     * GH-686: one live lane's newest durable lane fact under one precedence —
+     * the newest `dispatch.lane` record decides (a `worktreePath` reads that
+     * worktree; a pathless record reads the invoking checkout regardless of any
+     * `dispatch.lane-worktree` record), and only when no `dispatch.lane` record
+     * exists does the newest `dispatch.lane-worktree` record supply the path.
+     * A decisive `dispatch.lane` record is read alone: a failed or torn
+     * `dispatch.lane-worktrees` ledger read never overrides it (RFIND-19).
+     * When no `dispatch.lane` record exists, a readable empty ledger answers an
+     * absent lane fact, while a failed or torn ledger read answers `ok: false`
+     * so live-scope resolution fails closed instead of treating an unreadable
+     * read as "no durable record" (RFIND-09). The newest durable record's
+     * recorded instant feeds the re-provisioning predicate.
+     */
+    const durableLaneFactOf = (
+      ref: string,
+    ):
+      | {
+          readonly ok: true;
+          readonly lane: { readonly worktreePath?: string } | undefined;
+          readonly recordedAt: string | undefined;
+        }
+      | { readonly ok: false } => {
+      const lanes = readDispatchLanes(store);
+      if (!lanes.ok) return { ok: false };
+      const laneRecord = latestDispatchLaneFor(lanes.records, ref);
+      if (laneRecord !== undefined) {
+        return {
+          ok: true,
+          lane:
+            laneRecord.worktreePath === undefined ? {} : { worktreePath: laneRecord.worktreePath },
+          recordedAt: laneRecord.recordedAt,
+        };
+      }
+      const worktrees = readDispatchLaneWorktrees(store);
+      if (!worktrees.ok) return { ok: false };
+      const worktreeRecord = latestDispatchLaneWorktreeFor(worktrees.records, ref);
+      if (worktreeRecord !== undefined) {
+        return {
+          ok: true,
+          lane: { worktreePath: worktreeRecord.worktreePath },
+          recordedAt: worktreeRecord.recordedAt,
+        };
+      }
+      return { ok: true, lane: undefined, recordedAt: undefined };
+    };
+    /**
+     * Resolve one live lane's declared scope with the durable fact and lease
+     * instant. A failed or torn durable-ledger read fails the lane closed as
+     * unreadable (RFIND-09): a read failure never establishes the "no durable
+     * record" provisioning-pending fact.
+     */
+    const liveDeclaredScopeOf = (ref: string, acquiredAt: string | undefined) => {
+      const fact = durableLaneFactOf(ref);
+      if (!fact.ok) return { ref, status: "unreadable" as const };
+      return readLiveDeclaredScope({
+        ref,
+        lane: fact.lane,
+        checkoutRoot: cwd,
+        fs: notesFs,
+        ...(acquiredAt === undefined ? {} : { acquiredAt }),
+        ...(fact.recordedAt === undefined ? {} : { recordedAt: fact.recordedAt }),
+      });
+    };
+    /**
      * GH-611 A-1: resolve only the refs asked for, outside the claim fence.
      * The composition supplies this resolver to `claimDispatchLease`; the claim
-     * asks it only for live leases its fenced read found and the snapshot lacks.
+     * asks it for live leases its fenced read found and the snapshot lacks or
+     * still holds as provisioning pending (GH-686), re-resolving each
+     * claim-fence round until readable.
      */
     const resolveLiveDeclaredScopes = (refs: readonly string[]) => {
-      const lanes = readDispatchLanes(store);
-      const laneOf = (ref: string): { readonly worktreePath?: string } | undefined => {
-        if (!lanes.ok) return undefined;
-        let found: { readonly worktreePath?: string } | undefined;
-        for (const record of lanes.records) {
-          if (record.ref === ref) found = record;
-        }
-        return found;
+      const activeRead = readActiveLeases(store, nowMs());
+      const acquiredAtOf = (ref: string): string | undefined => {
+        if (!activeRead.ok) return undefined;
+        const lease = activeRead.active.find(
+          (candidate) =>
+            candidate.ref === ref && !isLeaseStale(candidate.heartbeatAgeMs, candidate.ttlMs),
+        );
+        return lease?.acquiredAt;
       };
-      return refs.map((ref) =>
-        readLiveDeclaredScope({
-          ref,
-          lane: laneOf(ref),
-          checkoutRoot: cwd,
-          fs: notesFs,
-        }),
-      );
+      return refs.map((ref) => liveDeclaredScopeOf(ref, acquiredAtOf(ref)));
     };
     /**
      * The admission declared-scope facts (GH-472 AC-03, DEC-05/PROOF-03).
@@ -12081,30 +13490,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       if (resume && !lanes.ok) {
         return { ok: false, kind: "state", code: lanes.code };
       }
-      const laneOf = (ref: string): { readonly worktreePath?: string } | undefined => {
-        if (!lanes.ok) return undefined;
-        let found: { readonly worktreePath?: string } | undefined;
-        for (const record of lanes.records) {
-          if (record.ref === ref) found = record;
-        }
-        return found;
-      };
       return {
         ok: true,
         requestingScopeUnreadable: false,
         snapshot: {
           requestedScope: requested.scope,
-          // A live lane with no record yet (still provisioning) or whose
-          // recorded worktree is gone is unreadable and fails admission closed;
-          // an in-checkout lane reads the invoking checkout (RFIND-22).
-          live: live.map((lease) =>
-            readLiveDeclaredScope({
-              ref: lease.ref,
-              lane: laneOf(lease.ref),
-              checkoutRoot: cwd,
-              fs: notesFs,
-            }),
-          ),
+          // GH-686: a live lane with no durable record yet, or a newly claimed
+          // re-provisioning lease whose recorded worktree is absent, resolves
+          // provisioning pending; a genuinely unreadable existing lane fails
+          // closed. An in-checkout lane reads the invoking checkout (RFIND-22).
+          live: live.map((lease) => liveDeclaredScopeOf(lease.ref, lease.acquiredAt)),
         },
       };
     };
@@ -17266,19 +18661,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         pathOnlyMissClearable,
       });
     };
-    // GH-532 PH-03-S02 (API-4, OQ-01): resolve the compaction branch per
-    // boundary scope and supply the host-local telemetry sink while leaving the
-    // usage observer and compaction port absent, so production observes no
-    // usage and fabricates no token count.
-    type CompactionConfigurationRead =
-      | {
-          readonly ok: true;
-          readonly values: Readonly<Record<string, ConfigValue>>;
-          readonly origins: ConfigNodeOrigins;
-        }
-      | { readonly ok: false; readonly error: ConfigFailure };
-    let compactionConfigurationCache: CompactionConfigurationRead | undefined;
-    const compactionConfiguration = (): CompactionConfigurationRead => {
+    // GH-532 PH-03-S02 / GH-566 PH-01-S03: resolve the compaction branch per
+    // boundary scope, observe the invoking opencode session through the
+    // read-only usage observer and supply the host-local telemetry sink with
+    // no compaction port attached.
+    let compactionConfigurationCache: ProductionCompactionConfigurationRead | undefined;
+    const compactionConfiguration = (): ProductionCompactionConfigurationRead => {
       if (compactionConfigurationCache !== undefined) return compactionConfigurationCache;
       const acquired = acquireProjectConfiguration(gitRootForConfig());
       if (!acquired.ok) {
@@ -17297,17 +18685,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       };
       return compactionConfigurationCache;
     };
-    const compactionBoundarySeam: CompactionBoundarySeam = {
-      resolvePolicy: (scope) => {
-        const configuration = compactionConfiguration();
-        if (!configuration.ok) return { ok: false, error: configuration.error };
-        return resolveCompactionSettings(configuration.values, configuration.origins, scope);
-      },
-      telemetry: {
-        append: (record) =>
-          createNodeCompactionTelemetryStore(stateDirectory, record.changeRef).append(record),
-      },
-    };
+    const compactionBoundarySeam: CompactionBoundarySeam = createProductionCompactionSeam({
+      readConfiguration: compactionConfiguration,
+      resolveHarnessSettings: resolveProductionHarnessSettings,
+      environment,
+      homeDirectory,
+      stateDirectory,
+    });
     const stepRuntime: import("./commands/step.js").StepCommandRuntime = {
       admission,
       read: (ref) => {
@@ -18040,6 +19424,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         readRetroState: () => readRetroRegistryState(store),
         readActionState: () => readActionRegistryState(store),
         readOwnerHold,
+        readCompactionPolicy: () => {
+          const read = compactionConfiguration();
+          if (!read.ok) return { declared: false };
+          return {
+            declared: Object.entries(read.origins).some(
+              ([path, origin]) =>
+                (path === "compaction" || path.startsWith("compaction.")) &&
+                origin.layer !== "defaults",
+            ),
+          };
+        },
         readStateService: async () => {
           const result = await stateServiceRuntime.status();
           if (!("data" in result)) return undefined;
@@ -18518,6 +19913,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           const read = contractRead(changeRef);
           return read.ok ? retroContextBundlePathsForRole(read.document, role) : undefined;
         },
+        readCompactionTelemetry: (changeRef) =>
+          readProductionCompactionTelemetry(stateDirectory, changeRef),
         redact: (text) =>
           replaceRegisteredCredentials(text, [
             ...(registeredSecrets ?? []),

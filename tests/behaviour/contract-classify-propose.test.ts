@@ -34,6 +34,7 @@ const MAP: SurfaceMap = {
 
 type ProposalOptions = {
   readonly map?: SurfaceMap;
+  readonly mapReadable?: boolean;
   readonly delivered?: readonly {
     readonly changeRef: string;
     readonly flags: readonly ContractFlag[];
@@ -49,11 +50,14 @@ type ProposalOptions = {
 const runtimeWith = (harness: Harness, options: ProposalOptions = {}): ContractCommandRuntime => ({
   ...harness.command,
   proposal: {
-    surfaceMap: async () => ({
-      ok: true as const,
-      map: options.map ?? MAP,
-      source: "injected" as const,
-    }),
+    surfaceMap: async () =>
+      options.mapReadable === false
+        ? { ok: false as const, detail: "the surface map is unreadable" }
+        : {
+            ok: true as const,
+            map: options.map ?? MAP,
+            source: "injected" as const,
+          },
     deliveredChanges: async (_currentRef) => options.delivered ?? [],
     coverage: async (_touchedPaths) => options.coverage ?? [],
   },
@@ -170,5 +174,96 @@ describe("TC-02 contract classify proposes and names its source", () => {
         (proposal) => proposal.flag === "thin-coverage" && proposal.source === "coverage",
       ),
     ).toHaveLength(1);
+  });
+});
+
+describe("GH-553 proposal role commands and CLI guidance (TC-04, TC-05)", () => {
+  test("each proposal names the role that may confirm it and the propose read writes nothing", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+    const before = target.readContractFile();
+    const treeBefore = target.treeHash();
+    const paths =
+      ".jaiship/config.yaml,packages/core/src/state/projection.ts,packages/core/src/contracts/flag.ts";
+
+    const data = await invokeOver(runtimeWith(target), ["classify", CHANGE_REF, "--paths", paths], {
+      "--paths": paths,
+    });
+
+    expect(data.arm).toBe("contract-propose");
+    expect(data.mapReadable).toBe(true);
+    const proposals = data.proposals as readonly {
+      flag: string;
+      nextCommand: string;
+      correctionCommand: string;
+    }[];
+
+    for (const flag of ["data", "protected-path"]) {
+      const ownerProposal = proposals.find((proposal) => proposal.flag === flag);
+      expect(ownerProposal).toBeDefined();
+      expect(ownerProposal?.nextCommand).toBe(
+        `contract classify ${CHANGE_REF} --confirm ${flag} --role owner`,
+      );
+      expect(ownerProposal?.correctionCommand).toContain(`--remove ${flag}`);
+      expect(ownerProposal?.correctionCommand).toContain("--role owner");
+      expect(ownerProposal?.correctionCommand).toContain("owner answer");
+      expect(ownerProposal?.correctionCommand).not.toContain("VFACT-");
+    }
+
+    for (const flag of ["contract", "thin-coverage"]) {
+      const pmProposal = proposals.find((proposal) => proposal.flag === flag);
+      expect(pmProposal).toBeDefined();
+      expect(pmProposal?.nextCommand).toBe(
+        `contract classify ${CHANGE_REF} --confirm ${flag} --role pm`,
+      );
+      expect(pmProposal?.correctionCommand).toContain(`--remove ${flag}`);
+      expect(pmProposal?.correctionCommand).toContain("--role pm");
+      expect(pmProposal?.correctionCommand).toContain("VFACT-");
+    }
+
+    expect(target.events()).toHaveLength(0);
+    expect(target.commits).toHaveLength(0);
+    expect(target.readContractFile()).toBe(before);
+    expect(target.treeHash()).toBe(treeBefore);
+  });
+
+  test("the unreadable-map fallback and missing-role guidance name both roles and write nothing", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+    const before = target.readContractFile();
+    const paths = "packages/core/src/index.ts";
+
+    const pending = await invokeOver(
+      runtimeWith(target, { mapReadable: false }),
+      ["classify", CHANGE_REF, "--paths", paths],
+      { "--paths": paths },
+    );
+    expect(pending.arm).toBe("contract-propose");
+    expect(pending.mapReadable).toBe(false);
+    expect(pending.proposals).toEqual([]);
+    const fallback = String(pending.nextCommand);
+    expect(fallback).toContain(
+      `contract classify ${CHANGE_REF} --confirm <flag> --role <pm|owner>`,
+    );
+    expect(fallback).not.toContain("--role pm");
+    expect(target.events()).toHaveLength(0);
+    expect(target.commits).toHaveLength(0);
+    expect(target.readContractFile()).toBe(before);
+
+    const missing = await invokeOver(
+      runtimeWith(target),
+      ["classify", CHANGE_REF, "--confirm", "contract"],
+      { "--confirm": "contract" },
+    );
+    const error = missing.error as
+      | { readonly code?: unknown; readonly summary?: unknown }
+      | undefined;
+    expect(error?.code).toBe("change.schema.invalid");
+    const summary = String(error?.summary);
+    expect(summary).toContain("--role <pm|owner>");
+    expect(summary).not.toContain("--role pm");
+    expect(target.events()).toHaveLength(0);
+    expect(target.commits).toHaveLength(0);
+    expect(target.readContractFile()).toBe(before);
   });
 });

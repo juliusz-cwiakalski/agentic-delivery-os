@@ -236,6 +236,7 @@ import {
   readDaemonLanes,
   readDispatchAttemptHistory,
   readDispatchAttempts,
+  readDispatchLaneWorktrees,
   readDispatchLanes,
   readDispatchLastMessage,
   readDispatchLog,
@@ -302,6 +303,8 @@ import type { BrandingInputError, ResolverInput } from "@delivery-os/core/brandi
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import type {
   ClonesListData,
+  DispatchCleanupDecision,
+  DispatchFailureProvisioningFact,
   CredentialFailureProjection,
   CredentialFailureReason,
   OutboxEffectRecord,
@@ -389,6 +392,7 @@ import {
   type DispatchResumeMode,
   type DoctorCheckoutFacts,
   type DoctorCommitResolution,
+  type DoctorCompactionPolicyFact,
   type DoctorCredentialPresence,
   type DoctorParkFoldRead,
   type DoctorProviderCredentialPresence,
@@ -1208,12 +1212,16 @@ export const readDeclaredScopePaths = (
 
 /**
  * Resolve one live lane's declared scope before the fence (GH-472 AC-03;
- * RFIND-22). A live lane with no `dispatch.lane` record yet (a lease held only
- * through provisioning) or whose recorded worktree is absent on disk is
- * `unreadable`: the reader fails closed rather than reading the requesting
- * checkout as if it were the live lane. An in-checkout lane (a record with no
- * worktree) reads the invoking checkout; a readable source with no contract and
- * no plan is a still-pre-contract prep lane and resolves empty.
+ * RFIND-22; GH-686). A live lane with no durable `dispatch.lane` record and no
+ * durable `dispatch.lane-worktree` record yet, or a newly claimed live lease
+ * (its `acquiredAt` later than the newest durable record's `recordedAt`) whose
+ * recorded worktree is absent on disk, is `provisioning` pending: the claim
+ * re-resolves it boundedly instead of refusing immediately. A durable record
+ * whose recorded worktree is absent where the live lease does not postdate the
+ * newest durable record, or whose contract or plan is unreadable, unparseable
+ * or invalid, is `unreadable` and fails closed. An in-checkout lane (a record
+ * with no worktree) reads the invoking checkout; a readable source with no
+ * contract and no plan is a still-pre-contract prep lane and resolves empty.
  */
 export const readLiveDeclaredScope = (input: {
   readonly ref: string;
@@ -1221,11 +1229,29 @@ export const readLiveDeclaredScope = (input: {
   /** The invoking checkout: the source root for an in-checkout lane. */
   readonly checkoutRoot: string;
   readonly fs: PmNotesFileSystemFacts;
+  /** GH-686: the live lease acquisition instant, when supplied. */
+  readonly acquiredAt?: string;
+  /** GH-686: the newest durable lane-record instant for the ref, when supplied. */
+  readonly recordedAt?: string;
 }): QueueLiveDeclaredScope => {
   const { ref, lane, checkoutRoot, fs } = input;
-  if (lane === undefined) return { ref, status: "unreadable" };
-  const sourceRoot = lane.worktreePath ?? checkoutRoot;
+  if (lane === undefined) return { ref, status: "provisioning" };
+  const recordedPath = lane.worktreePath;
+  const sourceRoot = recordedPath ?? checkoutRoot;
   if (sourceRoot.length === 0 || !fs.exists(sourceRoot)) {
+    if (recordedPath !== undefined && recordedPath.length > 0) {
+      const acquiredMs = input.acquiredAt === undefined ? undefined : Date.parse(input.acquiredAt);
+      const recordedMs = input.recordedAt === undefined ? undefined : Date.parse(input.recordedAt);
+      if (
+        acquiredMs !== undefined &&
+        recordedMs !== undefined &&
+        Number.isFinite(acquiredMs) &&
+        Number.isFinite(recordedMs) &&
+        acquiredMs > recordedMs
+      ) {
+        return { ref, status: "provisioning" };
+      }
+    }
     return { ref, status: "unreadable" };
   }
   const read = readDeclaredScopePaths({ changesDirectory: `${sourceRoot}/doc/changes`, fs }, ref);
@@ -4488,6 +4514,8 @@ export type DoctorComposition = {
   readonly readActionState?: () => DoctorStateStoresRead;
   /** The per-run owner-hold reader supplied by the production composition. */
   readonly readOwnerHold?: () => OwnerHoldFact;
+  /** The compaction-policy fact reader supplied by the production composition (GH-566 API-4). */
+  readonly readCompactionPolicy?: () => DoctorCompactionPolicyFact;
   /** The shared read-only state-service verdict reader (GH-542 API-4). */
   readonly readStateService?: () =>
     | Promise<
@@ -4795,6 +4823,9 @@ export const createDoctorCommandRuntime = (
       };
     },
     ...(options.readOwnerHold === undefined ? {} : { readOwnerHold: options.readOwnerHold }),
+    ...(options.readCompactionPolicy === undefined
+      ? {}
+      : { readCompactionPolicy: options.readCompactionPolicy }),
     nowIso: options.clock.nowIso,
     nowMs: options.clock.nowMs,
   };
@@ -7448,6 +7479,10 @@ export type RetroCompositionOptions = {
   readonly readContext?: (
     changeRef: string,
   ) => import("@delivery-os/core/contracts").RetroContextReadResult;
+  /** The additive compaction-telemetry read seam (GH-566). */
+  readonly readCompactionTelemetry?: (
+    changeRef: string,
+  ) => import("@delivery-os/core/contracts").RetroCompactionTelemetryRead;
   /** The additive served-path seam for context bundle comparison (GH-556). */
   readonly readContextBundlePaths?: import("@delivery-os/core/contracts").RetroContextBundlePathsRead;
   readonly readChanges?: () => readonly import("@delivery-os/core/contracts").RetroChangeFacts[];
@@ -7617,10 +7652,14 @@ export const createRetroCommandRuntime = (
       readNotes: (changeRef) => retroNotesFrom(options, changeRef),
       readSpend: (changeRef) => retroSpendFrom(options.store, changeRef),
     };
-  const collectors: import("@delivery-os/core/contracts").RetroCollectorRead =
+  const withContext: import("@delivery-os/core/contracts").RetroCollectorRead =
     options.readContext === undefined
       ? baseCollectors
       : { ...baseCollectors, readContext: options.readContext };
+  const collectors: import("@delivery-os/core/contracts").RetroCollectorRead =
+    options.readCompactionTelemetry === undefined
+      ? withContext
+      : { ...withContext, readCompactionTelemetry: options.readCompactionTelemetry };
   let actionSeq = 0;
   let closureSeq = 0;
   const actionPort = createRetroActionRegistryPort(options.store);
@@ -9996,29 +10035,85 @@ export const createDispatchOperatorRuntime = (
  * error summary. A reused worktree (`created: false`), a run that provisioned
  * nothing, and a successful run are returned untouched.
  */
+const decideFailedWorktreeCleanup = (
+  provisioning: DispatchFailureProvisioningFact,
+  composition: DispatchComposition,
+  ref: string,
+): DispatchCleanupDecision => {
+  const path = provisioning.path;
+  if (provisioning.created !== true) {
+    return { outcome: "retain", path, reason: "reused" };
+  }
+  if (provisioning.acquired) {
+    return { outcome: "retain", path, reason: "acquired" };
+  }
+  if (provisioning.activeRecord === "failed") {
+    return { outcome: "retain", path, reason: "active-record-failed" };
+  }
+  if (provisioning.activeRecord !== "not-attempted") {
+    return { outcome: "retain", path, reason: "active-record" };
+  }
+  const lanes = readDispatchLanes(composition.store);
+  if (!lanes.ok) {
+    return { outcome: "retain", path, reason: "uncertain" };
+  }
+  for (const record of lanes.records) {
+    if (record.state === "active" && record.worktreePath === path) {
+      return { outcome: "retain", path, reason: "active-record" };
+    }
+  }
+  const worktrees = readDispatchLaneWorktrees(composition.store);
+  if (!worktrees.ok) {
+    return { outcome: "retain", path, reason: "uncertain" };
+  }
+  for (const record of worktrees.records) {
+    if (record.worktreePath !== path) continue;
+    if (record.ref !== ref) {
+      return { outcome: "retain", path, reason: "other-lane-record" };
+    }
+    if (record.attemptId !== provisioning.attemptId) {
+      return { outcome: "retain", path, reason: "other-attempt-record" };
+    }
+  }
+  if (composition.removeWorktree === undefined) {
+    return { outcome: "retain", path, reason: "uncertain" };
+  }
+  return { outcome: "remove", path, reason: "fresh-unowned-pre-session" };
+};
+
 const reclaimFailedWorktree = async (
   result: DispatchRunResult,
   composition: DispatchComposition,
+  ref: string,
 ): Promise<DispatchRunResult> => {
   if (result.ok) return result;
   const provisioning = result.error.provisioning;
-  if (provisioning === undefined || provisioning.created !== true) return result;
-  const remove = composition.removeWorktree;
-  if (remove === undefined) return result;
-  const removal = await remove({ path: provisioning.path });
-  if (removal.ok) {
-    // The seam is the authority; confirming its post-condition best-effort keeps
-    // a seam that reported success without a leftover directory honest. A
-    // refusal above never reaches here, so a dirty worktree is never forced.
-    try {
-      rmSync(provisioning.path, { recursive: true, force: true });
-    } catch {
-      // Best effort: a leftover never changes the failure verdict.
+  if (provisioning === undefined) return result;
+  const decision = decideFailedWorktreeCleanup(provisioning, composition, ref);
+  let disclosure: string;
+  if (decision.outcome === "retain") {
+    disclosure = `the lane worktree ${decision.path} was retained after the failure (reason: ${decision.reason})`;
+  } else {
+    const remove = composition.removeWorktree;
+    if (remove === undefined) {
+      disclosure = `the lane worktree ${decision.path} was retained after the failure (reason: uncertain)`;
+    } else {
+      const removal = await remove({ path: decision.path });
+      if (removal.ok) {
+        // The seam is the authority; confirming its post-condition best-effort keeps
+        // a seam that reported success without a leftover directory honest. A
+        // refusal above never reaches here, so a dirty worktree is never forced.
+        try {
+          rmSync(decision.path, { recursive: true, force: true });
+        } catch {
+          // Best effort: a leftover never changes the failure verdict.
+        }
+        disclosure = `the lane worktree ${decision.path} this attempt created was removed after the failure (reason: fresh-unowned-pre-session)`;
+      } else {
+        disclosure = `the lane worktree ${decision.path} this attempt created was retained after the failure (reason: dirty-refused; code: ${removal.code})`;
+      }
     }
   }
-  const disclosure = removal.ok
-    ? `the lane worktree ${provisioning.path} this attempt created was removed after the failure`
-    : `the lane worktree ${provisioning.path} this attempt created was retained: the removal refused (${removal.code}: ${removal.detail})`;
   const summary =
     result.error.summary === undefined ? disclosure : `${result.error.summary}; ${disclosure}`;
   return { ...result, error: { ...result.error, summary } };
@@ -10234,7 +10329,7 @@ export const createDispatchCommandRuntime = (
         ...(resumeMode === undefined ? {} : { resumeMode }),
         ...(prefillCostAcknowledged === undefined ? {} : { prefillCostAcknowledged }),
       });
-      return reclaimFailedWorktree(result, composition);
+      return reclaimFailedWorktree(result, composition, input.ref);
     },
   },
   ...(composition.gate === undefined

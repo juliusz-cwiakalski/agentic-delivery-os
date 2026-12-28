@@ -1,0 +1,114 @@
+# GH-587 independent review round 1 (reviewer seat) - recorded through
+# `jaiship review finding add-batch GH-587 --round 1 --reader reviewer --from-file <this file>`.
+# One entry per root cause. Evidence for every clause is in code-review/review-iter-1.yaml.
+findings:
+  - category: process
+    materiality: useful
+    path: packages/core/src/domain/obligation-run.ts
+    line: 352
+    cites: [PH-01-S03, DEC-01, API-01]
+    summary: >-
+      Step PH-01-S03 (declared write path: tests/behaviour/obligation-run-legs.test.ts only)
+      landed commit 1985852a2, which also rewrote the redactFailureText path-pattern character
+      class in packages/core/src/domain/obligation-run.ts:352 from the escaped bracket spelling to
+      the unescaped-[ form; the step text and commit message name only the test extension, the
+      step was recorded done and the phase completed with that commit. Verified semantically
+      identical: a 60,000-string differential of the base and head patterns shows 0 mismatches and
+      biome format and lint (2.6.4) are stable on both spellings, so no behaviour, bound or gate
+      depends on it. Keep step commits inside the step's declared paths and disclose a production
+      edit in the step text or commit body.
+  - category: code
+    materiality: useful
+    path: packages/core/src/domain/obligation-run.ts
+    line: 352
+    cites: [API-01, DEC-01, AC-01, PROOF-01, TC-01]
+    summary: >-
+      redactFailureText replaces every slash-led token, not only rooted paths, so applying it to
+      records[].result and the gate.run payload.result (new in this change at lines 757, 812 and
+      840) also mangles repository-relative paths in ordinary assertion-failure results: a result
+      such as 'tests/behaviour/obligation-run-legs.test.ts:775:17 > case [1ms] ...' now persists as
+      'tests<path>:775:17 > case [1ms] ...' (verified by running the head pattern and the GH-593
+      bound port over 14 result shapes). The failing file name is lost on the two capsule surfaces
+      while the evidence body keeps failingTest and outputExcerpt, and no consumer parses result
+      (the main-tools tip reads it for display only), so the 200-character bound, statuses and keys
+      are intact; a follow-up could anchor the pattern on rooted forms (leading slash, drive, UNC,
+      tilde) so relative paths survive.
+  - category: format
+    materiality: useful
+    path: doc/spec/features/feature-privacy-guard.md
+    line: 126
+    cites: [API-03, DEC-02, DEC-04, NG-03, OQ-01, PROOF-06, TC-05]
+    summary: >-
+      feature-privacy-guard.md:126 opens the new Change-capsule privacy section with the
+      unqualified invariant that change capsules pass the working-tree
+      private.absolute-user-path scan without per-change allowlist entries, which is broader than
+      contract API-03 (the same claim qualified by gate.run error results being sanitized): the
+      mutation leg still persists its raw result (packages/core/src/domain/obligation-mutate.ts
+      lines 454, 491 and 542; NG-03, OQ-01) and agent-authored capsule text is unchecked, so a
+      capsule can still fail the scan. No recorded mutant-leg event carries a host path today (0 of
+      32 across doc/changes capsules), so the sentence holds in observed data; narrow it to the base
+      and candidate gate.run result and update the pinned phrase at
+      tests/checks/doc-conformance.test.ts:19661.
+  - category: process
+    materiality: useful
+    path: packages/core/src/domain/obligation-mutate.ts
+    line: 226
+    cites: [PROOF-01, PROOF-02, PROOF-05, PROOF-06, PROOF-09, PROOF-10]
+    summary: >-
+      The tool-mediated mutation and base-leg checks cannot exercise this change's fix-detecting
+      proofs: `jaiship obligation mutate GH-587 --id PROOF-06 --removal --role reviewer` is refused
+      change.ref.unresolved with 'the obligation PROOF-06 cites no command; a mutation needs one to
+      run' (obligation-mutate.ts lines 222-228; PROOF-01..08 are method test with no command slot);
+      for the command-cited PROOF-09 the removal copy would keep built output because
+      createNodeMutationTree.copy is a whole-worktree cpSync (mutation-runner.ts:173) and
+      revertToBase rewrites tracked files only (lines 218-263) while the suites resolve
+      @delivery-os/core to packages/core/dist/index.js (require.resolve verified), so a reverted src
+      would be reported survived; and the base leg materializes the merge-base worktree with no
+      dependencies or build output (obligation-runner.ts lines 160-210), so bun-test obligations are
+      red there for unresolved imports (the GH-604 and GH-657 capsule base-leg results record it).
+      Not run for PROOF-01, PROOF-02, PROOF-05 and PROOF-09 for those reasons (GH-542 RFIND-47
+      precedent). Alternative evidence: the merge-base tree plus this change's test files,
+      provisioned offline and built, runs the legs suite 4 pass / 2 fail (TC-01 at line 779 and
+      TC-02 at line 904 fail on the raw persisted result) and doc-conformance 288 pass / 2 fail.
+      Outside this change's scope; a ticket must be filed.
+  - category: process
+    materiality: useful
+    path: packages/cli/src/production.ts
+    line: 16369
+    cites: [review.verdict, review_fix, quality_gates]
+    summary: >-
+      The fold completed review_fix with no reviewer round: review.verdict events carry only
+      iteration and verdict (capsule events 29 and 44 are the pre-code reader's rounds),
+      production.ts lines 16369-16384 fold the highest iteration of any seat as the latest review
+      verdict, and that pre-code round-2 pass satisfied noFurtherRound and reviewVerdictStands
+      (production.ts lines 16751-16764 and 16873-16879; workflow-state.ts lines 489-490), so events
+      60 and 62 (commit 3b3835278) advanced delivery to review to gates; a reviewer round-1 fail
+      would likewise be masked by the higher pre-code iteration. Independent reviewer round 1 is
+      recorded now; the state repair belongs to the PM and a ticket must be filed to seat-scope the
+      verdict fold.
+  - category: coverage
+    materiality: cosmetic
+    path: tests/behaviour/obligation-run-legs.test.ts
+    line: 920
+    cites: [TC-02, PROOF-02]
+    summary: >-
+      The TC-02 positive control plants the unsanitized text at scanned/unsanitized.txt (line 920)
+      while the zero-violation assertion reads changes/events.jsonl and the evidence JSON files
+      (lines 907-916), so the control does not itself prove those artifact paths are scanned. A
+      probe with the same helpers shows they are (planting the leak there yields 3
+      private.absolute-user-path violations; the clean artifacts yield 0), so the assertion is
+      non-vacuous today; planting the control in changes/events.jsonl as well would pin it.
+  - category: process
+    materiality: useful
+    path: packages/core/src/domain/obligation-mutate.ts
+    line: 491
+    cites: [NG-03, OQ-01, DEC-02]
+    summary: >-
+      The mutation leg persists its raw policy result: packages/core/src/domain/obligation-mutate.ts
+      writes run.record.result unsanitized into the vault evidence body (line 454), the gate.run
+      payload (line 491) and the mutation record (line 542), so an unresolved-import kill on a lane
+      whose scratch directory sits under the home directory would write an absolute host path into
+      the change capsule exactly as the base leg did before this fix. Declared out of scope by NG-03
+      and deferred by OQ-01, and no recorded mutant-leg event carries a host path today (0 of 32),
+      so it does not fail this round; a ticket must be filed to apply the same sanitizedResult
+      chokepoint to the mutant leg.

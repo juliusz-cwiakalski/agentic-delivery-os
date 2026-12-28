@@ -121,6 +121,53 @@ describe("TC-HOLDDOCS-003 the feature specs and command pages are reconciled", (
     ]);
   });
 
+  test("the doctor spec pins the compaction-policy annotation, precedence and clamp wording", () => {
+    const text = read("doc/spec/features/feature-doctor.md");
+    expectAll(text, [
+      "Compaction-policy amendment",
+      "compaction-policy-absent",
+      "immediately after `owner-hold`",
+      "24 reasons",
+      "layer other than `defaults`",
+      "defaults-only `PRODUCTION_DEFAULTS.compaction`",
+      "`readCompactionPolicy`",
+      "four-reason precedence",
+      "`observed`, `park-active`, `compaction-policy-absent`, `owner-hold`, `announcement-recorded`",
+      "`announcement-recorded` yields only when all five co-occur",
+      "`; compaction policy not declared (compaction)`",
+      "base detail yields first (to zero when needed)",
+      "compaction segment stays whole",
+      "owner-hold prefix stays whole",
+      "clamped by code points",
+      "keep both segments within 200",
+      "sources stay 11",
+    ]);
+  });
+
+  test("the doctor command page pins the parallel compaction annotation and keeps the owner-hold tokens", () => {
+    const doctor = read("doc/planning/oss-tooling/milestones/m1/commands/doctor.md");
+    expectAll(doctor, [
+      "## Compaction policy annotation",
+      "non-defaults declaration predicate",
+      "compaction-policy-absent",
+      "immediately after `owner-hold`",
+      "`; compaction policy not declared (compaction)`",
+      "four-reason precedence",
+      "`observed`, `park-active`, `compaction-policy-absent`, `owner-hold`, `announcement-recorded`",
+      "`announcement-recorded` yields only when all five co-occur",
+      "base detail yields first (to zero when needed)",
+      "compaction segment stays whole",
+      "owner-hold prefix stays whole",
+      "clamped by code points",
+      "keep both segments within 200",
+      "owner-hold",
+      "never cut mid-word",
+      "fix hint",
+      "exit change",
+      "<PREFIX>_OWNER_HOLD",
+    ]);
+  });
+
   test("the autonomous-delivery spec records the gate and the explicit denials", () => {
     const text = read("doc/spec/features/feature-autonomous-delivery.md");
     expectAll(text, [

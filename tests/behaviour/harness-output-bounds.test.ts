@@ -150,12 +150,13 @@ const REFUSALS = [
   },
   {
     code: "harness.mode.unavailable",
-    summary: "requested managed-background-service is unavailable",
+    summary:
+      "requested mode running-server-client is unavailable; supported modes are managed-background-service, per-invocation-private-server",
     harness: {
       kind: "opencode",
       observedVersion: "2.3.2",
       versionVerdict: "inside",
-      mode: "managed-background-service",
+      mode: "running-server-client",
     },
   },
   {
