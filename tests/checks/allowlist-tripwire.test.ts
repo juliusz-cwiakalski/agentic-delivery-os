@@ -16,6 +16,7 @@ import {
   type CommittedDeclaration,
   declarationFailures,
   enumerateHostCoordinates,
+  profileHostSlotFailures,
   runTripwire,
   SHIPPED_TABLE_SNAPSHOT,
   tableSnapshotFailures,
@@ -63,15 +64,30 @@ describe("TC-TRIP-001 mutation arms", () => {
     expect(failures[0]).toContain("shipped table");
   });
 
-  test("mutation 3b: an effective argv that differs from the declared argv is drift", () => {
-    // A table-matching argv whose derived construction differs from the
-    // declaration: the positional form gains the `--` terminator, so a
-    // committed declaration that omits it is effective-argv drift.
+  test("mutation 3b: a profile-supplied hostname is refused, never accepted as effective argv", () => {
     const failures = declarationFailures(
       [ghDeclaration(["auth", "token", "--hostname", "example.com"])],
       COMMAND_ALLOWLIST,
     );
-    expect(failures).toEqual([]);
+    expect(failures.length).toBe(1);
+    expect(failures[0]).toMatch(/host|hostname|github\.credential/i);
+  });
+
+  test("mutation 3d: a profile supplying the host slot fails naming the surface", () => {
+    const profile: CommittedDeclaration = {
+      path: "tests/fixtures/config/host-profile.yaml",
+      configPath: "credentials.github.profiles.default.sourceKey",
+      sourceKey: {
+        style: "command",
+        program: "/usr/bin/gh",
+        args: ["auth", "token", "--hostname=example.com"],
+      },
+    };
+    const failures = profileHostSlotFailures([profile]);
+    expect(failures.length).toBe(1);
+    expect(failures[0]).toContain("tests/fixtures/config/host-profile.yaml");
+    expect(failures[0]).toContain("credentials.github.profiles.default.sourceKey");
+    expect(failures[0]).toMatch(/host/);
   });
 
   test("mutation 3c: a harness-export declaration without the -- terminator is drift", () => {
@@ -105,6 +121,18 @@ describe("TC-TRIP-001 mutation arms", () => {
   test("mutation 4b: the snapshot equals the shipped table (the pin is live)", () => {
     expect(tableSnapshotFailures(COMMAND_ALLOWLIST, undefined)).toEqual([]);
     expect(SHIPPED_TABLE_SNAPSHOT).toHaveLength(2);
+    const ghPin = SHIPPED_TABLE_SNAPSHOT.find((entry) => entry.program === "gh");
+    expect(ghPin?.valueFlag).toBeUndefined();
+    expect(ghPin?.bindingSuppliedSlot).toEqual({ slot: "host", active: true });
+  });
+
+  test("mutation 4c: adding a profile value flag to the binding-supplied entry drifts from the snapshot", () => {
+    const mutated = COMMAND_ALLOWLIST.map((entry) =>
+      entry.program === "gh"
+        ? { ...entry, valueFlag: { name: "--hostname", slot: "host" as const } }
+        : entry,
+    );
+    expect(tableSnapshotFailures(mutated, undefined).length).toBeGreaterThan(0);
   });
 
   test("mutation 5: absence of host coordinates never fails; adding one is enumerated live", () => {
@@ -121,6 +149,58 @@ describe("TC-TRIP-001 mutation arms", () => {
     expect(failures).toEqual([]);
   });
 
+  test("mutation 5b: invalid committed integrations.<kind>.host fails naming the surface; a valid host passes", () => {
+    const invalid = runTripwire({
+      liveTable: COMMAND_ALLOWLIST,
+      committedDeclarations: [],
+      declaredHostCoordinates: ["integrations.github.host"],
+      declaredHosts: [
+        {
+          path: "tests/fixtures/config/host.yaml",
+          coordinate: "integrations.github.host",
+          host: "bad_host!",
+        },
+      ],
+    });
+    expect(invalid.length).toBeGreaterThan(0);
+    expect(invalid[0]).toContain("tests/fixtures/config/host.yaml");
+    expect(invalid[0]).toContain("integrations.github.host");
+    const valid = runTripwire({
+      liveTable: COMMAND_ALLOWLIST,
+      committedDeclarations: [],
+      declaredHostCoordinates: ["integrations.github.host"],
+      declaredHosts: [
+        {
+          path: "tests/fixtures/config/host.yaml",
+          coordinate: "integrations.github.host",
+          host: "github.com",
+        },
+      ],
+    });
+    expect(valid).toEqual([]);
+  });
+
+  test("mutation 5c: a committed profile supplying the host slot fails through runTripwire", () => {
+    const failures = runTripwire({
+      liveTable: COMMAND_ALLOWLIST,
+      committedDeclarations: [],
+      declaredHostCoordinates: [],
+      profileDeclarations: [
+        {
+          path: "tests/fixtures/config/host-profile.yaml",
+          configPath: "credentials.github.profiles.default.sourceKey",
+          sourceKey: {
+            style: "command",
+            program: "/usr/bin/gh",
+            args: ["auth", "token", "--hostname", "example.com"],
+          },
+        },
+      ],
+    });
+    expect(failures.length).toBeGreaterThan(0);
+    expect(failures[0]).toContain("tests/fixtures/config/host-profile.yaml");
+  });
+
   test("mutation 6: the allowlist module in the change-set admits a reviewed widening", () => {
     const failures = runTripwire({
       liveTable: widenedTable(),
@@ -132,10 +212,7 @@ describe("TC-TRIP-001 mutation arms", () => {
   });
 
   test("vacuity control: a table-matching declaration with the exact table argv passes", () => {
-    const failures = declarationFailures(
-      [ghDeclaration(["auth", "token", "--hostname", "example.com"])],
-      COMMAND_ALLOWLIST,
-    );
+    const failures = declarationFailures([ghDeclaration(["auth", "token"])], COMMAND_ALLOWLIST);
     expect(failures).toEqual([]);
   });
 });
