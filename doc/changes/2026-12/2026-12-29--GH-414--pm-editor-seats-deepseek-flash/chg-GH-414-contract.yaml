@@ -159,7 +159,7 @@ work:
     - {name: "cmd-evidence-bounds", spec: {argv: ["bun", "test", "tests/checks/seat-binding-evidence-bounds.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-privacy-release", spec: {argv: ["bun", "test", "tests/checks/privacy-release.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
 flags:
-  active: ["protected-path"]
+  active: ["protected-path", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "Both pm and editor now depend on the paid deepseek provider, so a lane cannot run its planning phases when that provider is parked, exhausted or inside its peak window, just as its coding seats already cannot.", mitigation: "State the paid-provider dependency in DEC-04, the notes, the changeset body and the PR description; the owner/operator keeps the paid provider available for planning phases or pauses the lane; PROOF-13 and OQ-01 record the post-merge live resolve and override removal as owner evidence outside the repo diff."}
