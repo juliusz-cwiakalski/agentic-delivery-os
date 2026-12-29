@@ -590,9 +590,7 @@ export type SupervisorPort = {
    * reports active; success is returned only after the manager confirms it.
    * An unsupported platform stays classified as `daemon.supervisor-unsupported`.
    */
-  readonly start: (request: {
-    readonly unit: string;
-  }) =>
+  readonly start: (request: { readonly unit: string }) =>
     | { readonly ok: true; readonly active: true; readonly unit: string }
     | {
         readonly ok: false;
