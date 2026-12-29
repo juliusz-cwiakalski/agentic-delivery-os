@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-439"
-revision: 6
-generatedBy: "contract revise@0.1.0"
+revision: 7
+generatedBy: "contract path-sync@0.1.0"
 title: "Paths: the conflict verdict and the locks (structured change artifacts, T6)"
 kind: "feature"
 changeType: "feat"
@@ -268,7 +268,6 @@ work:
         - "packages/cli/src/edge.ts"
         - "packages/cli/src/production.ts"
         - "packages/cli/src/commands/brief.ts"
-        - "packages/cli/src/output/change-brief-text.ts"
         - "packages/cli/src/commands/push.ts"
         - "packages/core/src/app/queue.ts"
         - "packages/core/src/domain/plan-overlap.ts"
@@ -310,7 +309,6 @@ work:
           paths:
             - "packages/core/src/domain/change-brief.ts"
             - "packages/cli/src/commands/brief.ts"
-            - "packages/cli/src/output/change-brief-text.ts"
             - "packages/cli/src/commands/push.ts"
             - "packages/core/src/contracts/dispatch.ts"
             - "packages/core/src/app/dispatch-lane-push.ts"
