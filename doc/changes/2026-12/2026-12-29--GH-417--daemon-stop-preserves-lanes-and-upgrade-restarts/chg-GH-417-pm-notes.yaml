@@ -103,3 +103,6 @@ notes:
   - text: "Retro: PROOF-12 base leg hung unrecorded because the new file-backed lane-output case waits on base behavior that never completes, and the sync conflict with GH-396 needed a manual merge because the sync auto-resolver handles only front-matter last_updated/related_changes hunks; prevent recurrence by giving new behaviour tests bounded child/await timeouts so base legs fail fast, and syncing earlier in delivery to shrink the conflict window."
     type: retro
     date: "2026-12-29"
+  - text: "PR opened: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/718 (PR #718, base main-tools <- fix/GH-417/daemon-stop-preserves-lanes-and-upgrade-restarts, title fix(GH-417): preserve lanes on stop and restart daemon after upgrade, pushed head a1deeb0ac88ce33a62c577ccd5d9a116cb53969f, body/title verbatim from jaiship message pr GH-417 --json; @pr-manager create mode). Left open for human review and merge."
+    type: info
+    date: "2026-12-29"
