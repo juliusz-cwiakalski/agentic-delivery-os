@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-396"
-revision: 10
-generatedBy: "contract revise@0.1.0"
+revision: 11
+generatedBy: "contract path-sync@0.1.0"
 title: "Add host-only credential layers and bindings"
 kind: "feature"
 changeType: "feat"
@@ -228,6 +228,11 @@ work:
         - "tests/checks/allowlist-tripwire.test.ts"
         - "tests/structure/inventory.json"
         - "tests/structure/content-inventory.test.ts"
+        - "packages/core/src/contracts/credentials.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/domain/credential-layers.ts"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "tests/behaviour/credential-composition-proof.test.ts"
       steps:
         - id: "PH-03-S01"
           action: "Add packages/adapters/src/file/host-credentials-config.ts with injected filesystem facts reading <hostStateRoot>/credentials/config.yaml through the delivered yaml-parser seam, accepting only credentials and bindings at the host file and validating profiles, bindings and role requests through the core credential-layers model; re-export through packages/adapters/src/file/index.ts; update tests/structure/inventory.json and tests/structure/content-inventory.test.ts executable allowances; extend tests/behaviour/config-sources.test.ts only for the host-layer read parts that pass at this step."
