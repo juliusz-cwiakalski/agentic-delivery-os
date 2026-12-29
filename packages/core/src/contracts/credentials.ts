@@ -137,3 +137,143 @@ export type CredentialResolution =
 export type CredentialPort = {
   readonly resolve: (reference: CredentialReference) => CredentialResolution;
 };
+
+/**
+ * The additive host-layer credential profile contract (GH-396 API-1).
+ *
+ * Profiles live only in the host credentials file; `sourceKey` uses the closed
+ * four-style source-key vocabulary and `audience`/`targets` carry the declared
+ * product-key grant and optional target host list.
+ */
+export type CredentialProfileAudience = "*" | readonly string[];
+
+export type CredentialProfile = {
+  readonly sourceKey: CredentialSourceKey;
+  readonly audience?: CredentialProfileAudience;
+  readonly targets?: readonly string[];
+};
+
+export type CredentialProfiles = Readonly<Record<string, CredentialProfile>>;
+
+export type CredentialIntegrationProfiles = {
+  readonly profiles: CredentialProfiles;
+};
+
+export type CredentialCredentials = Readonly<Record<string, CredentialIntegrationProfiles>>;
+
+/** `bindings.<productKey>.<integration>: <role>` declarations (host file only). */
+export type CredentialBindings = Readonly<Record<string, Readonly<Record<string, string>>>>;
+
+/** `integrations.<kind>.host` plus the optional `credential` role request. */
+export type CredentialIntegrationCoordinate = {
+  readonly host: string;
+  readonly credential?: string;
+};
+export type CredentialIntegrations = Readonly<Record<string, CredentialIntegrationCoordinate>>;
+
+/** The declared layer vocabulary for credential declarations and their origins. */
+export type CredentialPlacementLayer =
+  | "defaults"
+  | "host"
+  | "system"
+  | "user-global"
+  | "repository-committed"
+  | "repository-local"
+  | "environment"
+  | "cli";
+
+/** Credential origin vocabulary: file-backed layers and the shipped defaults. */
+export type CredentialOriginLayer = "defaults" | "host" | "repository-committed";
+export type CredentialOrigin =
+  | { readonly layer: "defaults" }
+  | {
+      readonly layer: "host" | "repository-committed";
+      readonly file: string;
+      readonly line: number;
+    };
+
+export type CredentialPlacementInput = {
+  readonly layer: CredentialPlacementLayer;
+  readonly values: Readonly<Record<string, unknown>>;
+  readonly hostStateRoot?: string;
+};
+
+export type CredentialPlacementFailure = {
+  readonly ok: false;
+  readonly code: "config.value.invalid";
+  readonly key: string;
+  readonly message: string;
+  readonly layer: CredentialPlacementLayer;
+};
+export type CredentialPlacementValidation = { readonly ok: true } | CredentialPlacementFailure;
+
+export type CredentialValidationFailure = {
+  readonly ok: false;
+  readonly code: "config.value.invalid";
+  readonly key: string;
+  readonly message: string;
+};
+
+export type CredentialProfileParseOptions = {
+  readonly kind?: string;
+  readonly role?: string;
+};
+export type CredentialProfileParseResult =
+  | { readonly ok: true; readonly profile: CredentialProfile }
+  | CredentialValidationFailure;
+export type CredentialCredentialsValidation =
+  | { readonly ok: true; readonly value: CredentialCredentials }
+  | CredentialValidationFailure;
+export type CredentialBindingsValidation =
+  | { readonly ok: true; readonly value: CredentialBindings }
+  | CredentialValidationFailure;
+export type CredentialIntegrationsValidation =
+  | { readonly ok: true; readonly value: CredentialIntegrations }
+  | CredentialValidationFailure;
+
+export type CredentialSelectionBinding = "host" | "request" | "default";
+export type CredentialSelectionRefusalReason =
+  | "profile-missing"
+  | "audience-refused"
+  | "product-key-invalid"
+  | "host-target-mismatch"
+  | "invalid-profile"
+  | "duplicate-binding";
+export type CredentialSelectionSuccess = {
+  readonly ok: true;
+  readonly role: string;
+  readonly sourceKey: CredentialSourceKey;
+  readonly binding: CredentialSelectionBinding;
+};
+export type CredentialSelectionFailure = {
+  readonly ok: false;
+  readonly reason: CredentialSelectionRefusalReason;
+  readonly role?: string;
+  readonly key?: string;
+  readonly message?: string;
+};
+export type CredentialSelection = CredentialSelectionSuccess | CredentialSelectionFailure;
+export type CredentialSelectionInput = {
+  readonly integration: string;
+  readonly kind: string;
+  readonly productKey?: string;
+  readonly profiles: CredentialProfiles;
+  readonly bindings: CredentialBindings;
+  readonly request?: string;
+  readonly host?: string;
+};
+
+export type DeclaredProductReference = {
+  readonly productKey: string;
+  readonly product: string;
+};
+export type DeclaredProductKeyFailure = {
+  readonly ok: false;
+  readonly code:
+    | "declared-product-key.invalid"
+    | "declared-product-key.duplicate"
+    | "declared-product-key.clone-identity";
+  readonly key: string;
+  readonly message: string;
+};
+export type DeclaredProductKeyValidation = { readonly ok: true } | DeclaredProductKeyFailure;

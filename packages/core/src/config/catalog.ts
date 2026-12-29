@@ -67,7 +67,12 @@ export type RecordField = FieldMeta & {
   readonly type: "record";
   readonly value: CatalogField;
 } & Defaultable<Readonly<Record<string, ConfigValue>>>;
-export type CatalogField = ScalarField | ListField | MapField | RecordField;
+/** An additive union field: any one of the declared variants (GH-396 DEC-02). */
+export type UnionField = FieldMeta & {
+  readonly type: "union";
+  readonly variants: readonly CatalogField[];
+} & Defaultable<ConfigValue>;
+export type CatalogField = ScalarField | ListField | MapField | RecordField | UnionField;
 export type ConfigCatalog = Readonly<Record<string, CatalogField>>;
 
 /** Bootstrap identity is supplied before discovery; it is never a resolved key. */
@@ -948,6 +953,63 @@ const RESOURCES_BRANCH = {
 } as const satisfies CatalogField;
 
 /**
+ * The additive host-layer credential branches (GH-396 DEC-02, API-1).
+ *
+ * Record branches keep integration, product, role and kind names dynamic like
+ * existing provider maps. Layer placement is enforced by the pure placement
+ * validator and config source rather than narrowed in the shared catalog shape.
+ */
+const CREDENTIAL_AUDIENCE_FIELD = {
+  type: "union",
+  variants: [{ type: "string" }, { type: "array", items: { type: "string" } }],
+} as const satisfies CatalogField;
+
+const CREDENTIAL_PROFILE_VALUE = {
+  type: "object",
+  required: true,
+  fields: {
+    sourceKey: {
+      type: "object",
+      required: true,
+      fields: CREDENTIAL_SOURCE_KEY_FIELDS,
+    },
+    audience: CREDENTIAL_AUDIENCE_FIELD,
+    targets: { type: "array", items: { type: "string" } },
+  },
+} as const satisfies CatalogField;
+
+const CREDENTIALS_BRANCH = {
+  type: "record",
+  value: {
+    type: "object",
+    required: true,
+    fields: {
+      profiles: { type: "record", value: CREDENTIAL_PROFILE_VALUE },
+    },
+  },
+} as const satisfies CatalogField;
+
+const BINDINGS_BRANCH = {
+  type: "record",
+  value: {
+    type: "record",
+    value: { type: "string" },
+  },
+} as const satisfies CatalogField;
+
+const INTEGRATIONS_BRANCH = {
+  type: "record",
+  value: {
+    type: "object",
+    required: true,
+    fields: {
+      host: { type: "string", required: true },
+      credential: { type: "string" },
+    },
+  },
+} as const satisfies CatalogField;
+
+/**
  * The production catalog. `provider` is a typed branch (GH-182 F-1); its
  * dynamic-name maps use the additive record field kind (PD-F), while every
  * fixed branch keeps exact unknown-key discipline.
@@ -991,6 +1053,9 @@ export const PRODUCTION_CATALOG = {
   archive: ARCHIVE_BRANCH,
   compaction: COMPACTION_BRANCH,
   resources: RESOURCES_BRANCH,
+  credentials: CREDENTIALS_BRANCH,
+  bindings: BINDINGS_BRANCH,
+  integrations: INTEGRATIONS_BRANCH,
 } as const satisfies ConfigCatalog;
 
 export const fieldAt = (
