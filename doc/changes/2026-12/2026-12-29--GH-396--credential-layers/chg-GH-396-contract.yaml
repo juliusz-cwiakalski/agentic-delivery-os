@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-396"
-revision: 17
-generatedBy: "contract path-sync@0.1.0"
+revision: 18
+generatedBy: "contract revise@0.1.0"
 title: "Add host-only credential layers and bindings"
 kind: "feature"
 changeType: "feat"
@@ -322,6 +322,31 @@ work:
           verify: [{cite: "cmd-changeset"}, {cite: "cmd-consumer-check"}]
       verify: [{cite: "cmd-doc-guards"}, {cite: "cmd-changeset"}, {cite: "cmd-contract-inventory"}, {cite: "cmd-content-inventory"}, {cite: "cmd-consumer-check"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}, {gate: "ts-format"}, {gate: "ts-test"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-04"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-06"
+      title: "Remediate credential selection and style lookup"
+      goal: "Remediate review round 1 material findings RFIND-06 (audience check skipped for a clone with no declared product key) and RFIND-15 (plain-object style-rule lookup throws on prototype-named styles) in packages/core/src/domain/credential-layers.ts, with fail-closed audience-refused selection for no-product clones and a typed unknown-style refusal that readHostCredentialsConfig propagates; add regression coverage in the developer behaviour suites tests/behaviour/credential-layers.test.ts (TC-02) and tests/behaviour/credential-layer-sources.test.ts (TC-03); the declared acceptance carrier tests/acceptance/gh-396-credential-layers.acceptance.test.ts stays untouched because no acceptance-author phase is added and PH-01 remains the sole acceptance-author phase; never edit that declared acceptance path; the two unchanged consumer paths tests/checks/new-code-naming.test.ts and doc/spec/features/feature-privacy-guard.md are declared read-only to clear existing whole-set impact pins while editing only the three declared write paths."
+      criteria: ["AC-03", "AC-04", "AC-06"]
+      paths:
+        - "packages/core/src/domain/credential-layers.ts"
+        - "tests/behaviour/credential-layers.test.ts"
+        - "tests/behaviour/credential-layer-sources.test.ts"
+        - {path: "tests/checks/new-code-naming.test.ts", access: "read"}
+        - {path: "doc/spec/features/feature-privacy-guard.md", access: "read"}
+      steps:
+        - id: "PH-06-S01"
+          action: "Remediate RFIND-06 in packages/core/src/domain/credential-layers.ts: make selectCredentialProfile audience-check the default profile selected by a clone with no declared product key so a default profile with an explicit restricted audience (for example [\"product-a\"]) is refused audience-refused keyed at credentials.<integration>.profiles.default.audience unless the audience is implicit wildcard or \"*\"; keep host binding, product request and default precedence and provenance intact; add regression coverage in tests/behaviour/credential-layers.test.ts (TC-02) and tests/behaviour/credential-layer-sources.test.ts (TC-03) for the no-product restricted-audience refusal and preserved implicit/wildcard default admission; never edit tests/acceptance/gh-396-credential-layers.acceptance.test.ts."
+          verify: [{cite: "cmd-credential-command"}, {cite: "cmd-config-resolver"}, {cite: "cmd-typecheck"}]
+        - id: "PH-06-S02"
+          action: "Remediate RFIND-15 in packages/core/src/domain/credential-layers.ts: replace the plain-object CREDENTIAL_STYLE_RULES[style] lookup in validateSourceKey with an own-property-safe lookup (Object.hasOwn or a null-prototype map) and guard rule access so prototype-named styles (constructor, toString, __proto__, hasOwnProperty) return the existing typed unknown-style refusal instead of throwing, keeping the typed refusal contract through readHostCredentialsConfig; add regression tests in tests/behaviour/credential-layers.test.ts (TC-02) and tests/behaviour/credential-layer-sources.test.ts (TC-03) for prototype-named styles at the pure validator and host credentials reader; never edit tests/acceptance/gh-396-credential-layers.acceptance.test.ts."
+          verify: [{cite: "cmd-config-sources"}, {cite: "cmd-content-inventory"}, {cite: "cmd-typecheck"}]
+        - id: "PH-06-S03"
+          action: "Run the declared credential, config, inventory, consumer, typecheck and boundary verification after both remediations, confirm the declared acceptance carrier stayed untouched, confirm all changed files stay within the three declared write paths, and confirm the two read-only pin-clearing paths tests/checks/new-code-naming.test.ts and doc/spec/features/feature-privacy-guard.md stayed untouched."
+          verify: [{cite: "cmd-consumer-check"}, {cite: "cmd-content-inventory"}, {cite: "cmd-boundaries"}, {cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-credential-command"}, {cite: "cmd-config-resolver"}, {cite: "cmd-config-sources"}, {cite: "cmd-consumer-check"}, {cite: "cmd-content-inventory"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}]
+      dependsOn: ["PH-05"]
       handover:
         required: false
         nextInputs: []
