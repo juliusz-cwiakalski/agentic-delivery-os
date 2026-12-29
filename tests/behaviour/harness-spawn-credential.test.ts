@@ -4,8 +4,14 @@
  */
 import { describe, expect, test } from "bun:test";
 import { createEnvironmentCredentialPort } from "../../packages/adapters/src/credentials/index";
-import { ERROR_TABLE } from "../../packages/core/src/contracts/index";
-import { buildHarnessSpawnEnvironment } from "../../packages/core/src/domain/harness-spawn-env";
+import {
+  ERROR_TABLE,
+  type ProviderCredentialDeclaration,
+} from "../../packages/core/src/contracts/index";
+import {
+  buildHarnessSpawnEnvironment,
+  providerCredentialEnvironmentEntries,
+} from "../../packages/core/src/domain/harness-spawn-env";
 import { canonicalHarnessJson } from "../../packages/core/src/domain/index";
 import { fixtureBrand } from "../fixtures/credentials/cases";
 import {
@@ -273,6 +279,117 @@ describe("TC-HDA-018 credentials stay strictly required", () => {
     expect(built.error.code).toBe("config.credential.missing");
     expect(built.error.field).toBe(DECLARED_CREDENTIAL_VARIABLE);
     expect(canonicalHarnessJson(built.error)).not.toContain("synthetic-credential-material");
+  }, 30_000);
+});
+
+describe("GH-721 providerCredentialEnvironmentEntries", () => {
+  const declarations: Readonly<Record<string, ProviderCredentialDeclaration>> = {
+    "provider-literal": { sourceKey: { style: "literal", name: "PROVIDER_LITERAL_KEY" } },
+    "provider-prefixed": {
+      sourceKey: { style: "environment-prefixed", suffix: "PROVIDER_SUFFIX_KEY" },
+    },
+  };
+  const prefixedName = `${fixtureBrand.environmentPrefix}PROVIDER_SUFFIX_KEY`;
+
+  test("derives ordered literal and environment-prefixed entries with the declared name and source key", () => {
+    const entries = providerCredentialEnvironmentEntries(
+      declarations,
+      fixtureBrand.environmentPrefix,
+      [],
+      () => true,
+    );
+    expect(entries).toEqual([
+      {
+        kind: "credential",
+        name: "PROVIDER_LITERAL_KEY",
+        reference: {
+          referenceName: "provider-literal",
+          sourceKey: { style: "literal", name: "PROVIDER_LITERAL_KEY" },
+        },
+      },
+      {
+        kind: "credential",
+        name: prefixedName,
+        reference: {
+          referenceName: "provider-prefixed",
+          sourceKey: { style: "environment-prefixed", suffix: "PROVIDER_SUFFIX_KEY" },
+        },
+      },
+    ]);
+  }, 30_000);
+
+  test("dedupes existing and repeated names, skips unresolvable declarations and non-environment styles", () => {
+    const entries = providerCredentialEnvironmentEntries(
+      {
+        existing: { sourceKey: { style: "literal", name: "EXISTING_KEY" } },
+        unresolved: { sourceKey: { style: "literal", name: "UNRESOLVED_KEY" } },
+        command: {
+          sourceKey: { style: "command", program: "/synthetic/tool", args: ["read"] },
+        },
+        store: {
+          sourceKey: { style: "harness-store", harness: "opencode", integrationId: "store-1" },
+        },
+        first: { sourceKey: { style: "literal", name: "SHARED_KEY" } },
+        second: { sourceKey: { style: "literal", name: "SHARED_KEY" } },
+        prefixed: {
+          sourceKey: { style: "environment-prefixed", suffix: "PROVIDER_SUFFIX_KEY" },
+        },
+      },
+      fixtureBrand.environmentPrefix,
+      ["EXISTING_KEY"],
+      (reference) => reference.referenceName !== "unresolved",
+    );
+    expect(entries).toEqual([
+      {
+        kind: "credential",
+        name: "SHARED_KEY",
+        reference: {
+          referenceName: "first",
+          sourceKey: { style: "literal", name: "SHARED_KEY" },
+        },
+      },
+      {
+        kind: "credential",
+        name: prefixedName,
+        reference: {
+          referenceName: "prefixed",
+          sourceKey: { style: "environment-prefixed", suffix: "PROVIDER_SUFFIX_KEY" },
+        },
+      },
+    ]);
+  }, 30_000);
+
+  test("the builder resolves the derived entries into the child environment through the credential port", () => {
+    const literalValue = "synthetic-provider-literal-material";
+    const prefixedValue = "synthetic-provider-prefixed-material";
+    const entries = providerCredentialEnvironmentEntries(
+      declarations,
+      fixtureBrand.environmentPrefix,
+      [],
+      () => true,
+    );
+    const built = buildHarnessSpawnEnvironment({
+      descriptor: {
+        kind: "host",
+        workDirectory: "/synthetic/work/GH-721",
+        environment: entries,
+      },
+      parentEnvironment: {
+        PROVIDER_LITERAL_KEY: literalValue,
+        [prefixedName]: prefixedValue,
+      },
+      credentials: createEnvironmentCredentialPort({
+        environment: {
+          PROVIDER_LITERAL_KEY: literalValue,
+          [prefixedName]: prefixedValue,
+        },
+        brand: fixtureBrand,
+      }),
+    });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.value.PROVIDER_LITERAL_KEY).toBe(literalValue);
+    expect(built.value[prefixedName]).toBe(prefixedValue);
   }, 30_000);
 });
 
