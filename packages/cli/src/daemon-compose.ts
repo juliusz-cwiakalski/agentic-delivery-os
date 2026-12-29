@@ -1108,7 +1108,35 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
         const identity = lane.executionIdentity;
         if (identity?.processGroupId === undefined) return {};
         const census = processPort.processGroupCensus?.(identity.processGroupId);
-        return census === undefined ? {} : { census };
+        const base = census === undefined ? {} : { census };
+        // GH-417 AC-10: the installed service manager's report that the unit
+        // process is gone is process-release evidence, used only when the
+        // recorded leader is no longer alive so a preserved lane is never
+        // released while it still runs.
+        const supervisor = composedSupervisor();
+        const inspection = supervisor.inspect();
+        if (
+          inspection.supported &&
+          inspection.descriptor.installed &&
+          supervisor.reportProcessGone !== undefined &&
+          !processPort.isAlive(identity.processGroupId)
+        ) {
+          const reported = supervisor.reportProcessGone({
+            unit: composition.unit,
+            pid: identity.processGroupId,
+            processGroupId: identity.processGroupId,
+          });
+          if (reported.ok && reported.gone) {
+            return {
+              ...base,
+              serviceManagerReport: {
+                confirmedGone: true,
+                ...(reported.detail === undefined ? {} : { detail: reported.detail }),
+              },
+            };
+          }
+        }
+        return base;
       },
       ...(composition.livenessIntervalMs === undefined
         ? {}

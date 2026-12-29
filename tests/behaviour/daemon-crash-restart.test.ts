@@ -25,9 +25,12 @@ import { createDaemonCommandDefinition } from "../../packages/cli/src/commands/d
 import { createDaemonCommandRuntime } from "../../packages/cli/src/daemon-compose";
 import {
   appendDaemonLane,
+  claimQueueLease,
+  declareQueueEntry,
   readDaemonHeartbeat,
   readDaemonInstance,
   readDaemonLanes,
+  readQueueLeases,
 } from "../../packages/core/src/app/index";
 import type {
   ControlConnection,
@@ -46,6 +49,7 @@ import {
 import { createNodeStateEdge, createSingleStateStore } from "../../packages/core/src/state/index";
 import {
   createMountHarness,
+  createRecordingSupervisor,
   mountComposition,
   reentryEnvironmentFrom,
   stateDirectoryName,
@@ -235,6 +239,99 @@ describe("TC-DAEMON-030 a crashed daemon is restartable once the lock is proved 
         },
       });
       expect(JSON.stringify(lanes.latest)).not.toContain('"state":"failed"');
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("the composed daemon reconciles a parked lane with the installed service manager's report that the unit process is gone and releases capacity with service-manager-report evidence", async () => {
+    const harness = createMountHarness({ label: "gh417-service-manager-report" });
+    try {
+      const repo = "github.com/acme/service-manager";
+      const nowMs = harness.clock.nowMs();
+      for (const ref of ["GH-417", "GH-418"]) {
+        expect(
+          declareQueueEntry(harness.store, {
+            ref,
+            repository: repo,
+            repositoryRoot: "/work/widgets",
+            priority: 1,
+            recordedAt: harness.clock.nowIso(),
+            fenceToken: `seed-entry-${ref}`,
+          }).ok,
+        ).toBe(true);
+      }
+      expect(
+        appendDaemonLane(harness.store, "seed-gh417-sm", {
+          schema: DAEMON_LANE_PAYLOAD_SCHEMA,
+          ref: "GH-417",
+          state: "parked",
+          processId: 4400,
+          spawnOrdinal: 1,
+          recordedAt: harness.clock.nowIso(),
+          executionIdentity: {
+            launchToken: "launch-GH-417-sm",
+            processGroupId: 7200,
+            leaderProcessStartMs: 8_000,
+            root: harness.stateDirectory,
+          },
+        }).ok,
+      ).toBe(true);
+      expect(
+        claimQueueLease(harness.store, {
+          ref: "GH-417",
+          holder: "dispatch",
+          runner: "dispatch",
+          weightClass: "standard",
+          nowIso: harness.clock.nowIso(),
+          nowMs,
+          fenceToken: "claim-gh417-sm",
+          noRenewal: true,
+          lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+        }).ok,
+      ).toBe(true);
+      const supervisor = createRecordingSupervisor({ installed: true });
+      const port = {
+        ...supervisor.port,
+        reportProcessGone: () => ({ ok: true as const, gone: true, detail: "unit-inactive:main-pid-0" }),
+      };
+      const started = await invoke(
+        createDaemonCommandRuntime(
+          mountComposition(harness, {
+            pid: 333,
+            supervisor: port,
+            ...freshTokens(),
+          }),
+        ),
+        ["start"],
+      );
+      expect(isSuccess(started)).toBe(true);
+      const lanes = readDaemonLanes(harness.store);
+      expect(lanes.ok).toBe(true);
+      if (lanes.ok) {
+        const latest = lanes.records.filter((lane) => lane.ref === "GH-417").at(-1);
+        expect(latest?.state).toBe("failed");
+        expect(latest?.executionIdentity?.launchToken).toBe("launch-GH-417-sm");
+      }
+      const leases = readQueueLeases(harness.store);
+      expect(leases.ok).toBe(true);
+      if (leases.ok) {
+        const latest = leases.records.filter((record) => record.ref === "GH-417").at(-1);
+        expect(latest?.operation).toBe("released");
+        expect(latest?.releaseEvidence?.[0]?.kind).toBe("service-manager-report");
+      }
+      const admitted = claimQueueLease(harness.store, {
+        ref: "GH-418",
+        holder: "dispatch",
+        runner: "dispatch",
+        weightClass: "standard",
+        nowIso: harness.clock.nowIso(),
+        nowMs,
+        fenceToken: "claim-gh418-after-sm",
+        noRenewal: true,
+        lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+      });
+      expect(admitted.ok).toBe(true);
     } finally {
       harness.dispose();
     }

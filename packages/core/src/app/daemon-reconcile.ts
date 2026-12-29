@@ -36,7 +36,12 @@ import {
   readDaemonLanes,
   readDaemonReconciliations,
 } from "./daemon.js";
-import { readQueueDependencies, readQueueEntries, readQueueParks } from "./queue.js";
+import {
+  readQueueDependencies,
+  readQueueEntries,
+  readQueueParks,
+  releaseQueueLease,
+} from "./queue.js";
 
 export type DaemonEvidenceProvider = (
   lane: DaemonLaneRecord,
@@ -51,6 +56,8 @@ export type DaemonReconcileInput = {
   readonly reconcileMaxLanes: number;
   readonly recover: DaemonRecoveryPort;
   readonly evidence?: DaemonEvidenceProvider;
+  /** The instant used to read active leases; absent derives it from nowIso. */
+  readonly nowMs?: number;
 };
 
 export type DaemonReconcileResult =
@@ -233,8 +240,11 @@ export const reconcileDaemon = (input: DaemonReconcileInput): DaemonReconcileRes
     };
   }
 
+  // GH-417 AC-09/AC-10: parked lanes are re-evaluated on every reconciliation
+  // so a later census can account for them and release quarantined capacity.
   const inFlight = [...latestByRef(lanes.records).values()].filter(
-    (lane) => lane.state === "delivering" || lane.state === "detached",
+    (lane) =>
+      lane.state === "delivering" || lane.state === "detached" || lane.state === "parked",
   );
   const bounded = inFlight.slice(0, input.reconcileMaxLanes);
   const truncated = inFlight.length > bounded.length;
@@ -242,6 +252,8 @@ export const reconcileDaemon = (input: DaemonReconcileInput): DaemonReconcileRes
   const reportLanes: DaemonReconciliationLane[] = [];
   const questions: string[] = [];
   const nowIso = input.nowIso;
+  const parsedNowMs = Date.parse(nowIso);
+  const nowMs = input.nowMs ?? (Number.isFinite(parsedNowMs) ? parsedNowMs : 0);
 
   for (const lane of bounded) {
     const restartRead = input.recover.readRestarts(lane.ref);
@@ -255,6 +267,25 @@ export const reconcileDaemon = (input: DaemonReconcileInput): DaemonReconcileRes
       bound: input.restartBound,
     });
     decisions.push(decision);
+    if (decision.releaseEvidence !== undefined) {
+      const released = releaseQueueLease(input.store, {
+        ref: decision.ref,
+        releaseEvidence: decision.releaseEvidence,
+        nowIso,
+        nowMs,
+        fenceToken: input.fenceToken,
+      });
+      if (!released.ok) {
+        // GH-417 AC-11: external-operation capacity is owned by the effect
+        // owner and stays quarantined on process evidence; any other failure
+        // fails the reconciliation instead of silently leaving capacity held.
+        const external =
+          "detail" in released && released.detail.includes("provider-evidence-required");
+        if (!external) {
+          return { ok: false, code: "daemon.state-recovery-failed", path: decision.ref };
+        }
+      }
+    }
     const appended = appendDaemonLane(
       input.store,
       input.fenceToken,
@@ -271,7 +302,7 @@ export const reconcileDaemon = (input: DaemonReconcileInput): DaemonReconcileRes
         return { ok: false, code: "daemon.state-recovery-failed", path: decision.ref };
       }
     }
-    if (decision.action === "terminal-failed") {
+    if (decision.action === "terminal-failed" && decision.reason === "restart-budget-exhausted") {
       const exhausted = input.recover.ensureExhaustion(
         exhaustionRecordFor(decision, input.instanceId, nowIso),
       );

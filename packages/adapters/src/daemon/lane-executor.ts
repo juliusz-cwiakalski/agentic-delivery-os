@@ -32,6 +32,7 @@ export type LaneExecutorAdapterOptions = {
 const handleFor = (handle: HarnessSessionHandle): LaneHandle => ({
   sessionId: handle.sessionId,
   harnessKind: handle.harnessKind,
+  ...(handle.pid === undefined ? {} : { processId: handle.pid }),
 });
 
 export const createLaneExecutor = (options: LaneExecutorAdapterOptions): LaneExecutorPort => {

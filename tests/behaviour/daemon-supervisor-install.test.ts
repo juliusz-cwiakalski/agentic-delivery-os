@@ -103,10 +103,50 @@ const isProcessAlive = (pid: number): boolean => {
 const repoTsUrl = (relativePath: string): string =>
   pathToFileURL(join(process.cwd(), relativePath)).href;
 
+/**
+ * The user-manager client environment under a scrubbed runner (PATH, HOME,
+ * TMPDIR only): derive XDG_RUNTIME_DIR from the caller's uid when absent and
+ * the session bus address from that runtime directory so systemctl --user can
+ * reach the live manager without weakening a single assertion.
+ */
+const systemdUserEnvironment = (): Record<string, string> => {
+  const environment: Record<string, string> = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value !== undefined) environment[name] = value;
+  }
+  const uid = typeof process.getuid === "function" ? process.getuid() : undefined;
+  if (
+    (environment.XDG_RUNTIME_DIR === undefined || environment.XDG_RUNTIME_DIR.length === 0) &&
+    uid !== undefined
+  ) {
+    const candidate = `/run/user/${String(uid)}`;
+    if (existsSync(candidate)) environment.XDG_RUNTIME_DIR = candidate;
+  }
+  const runtimeDirectory = environment.XDG_RUNTIME_DIR;
+  if (
+    (environment.DBUS_SESSION_BUS_ADDRESS === undefined ||
+      environment.DBUS_SESSION_BUS_ADDRESS.length === 0) &&
+    runtimeDirectory !== undefined
+  ) {
+    environment.DBUS_SESSION_BUS_ADDRESS = `unix:path=${runtimeDirectory}/bus`;
+  }
+  return environment;
+};
+
+/** The user configuration home holding the temporary unit under any HOME. */
+const systemdConfigHome = (): string => {
+  const configured = process.env.XDG_CONFIG_HOME;
+  if (configured !== undefined && configured.length > 0) return configured;
+  const home = process.env.HOME;
+  const base = home !== undefined && home.length > 0 ? home : homedir();
+  return join(base, ".config");
+};
+
 const SYSTEMD_USER_MANAGER_AVAILABLE = ((): boolean => {
   if (process.platform !== "linux") return false;
   const probe = spawnSync("systemctl", ["--user", "show", "--property=Version", "--value"], {
     encoding: "utf8",
+    env: systemdUserEnvironment(),
   });
   return probe.error === undefined && probe.status === 0;
 })();
@@ -465,6 +505,54 @@ describe("GH-238 supervisor install", () => {
     });
   }, 30_000);
 
+  test("GH-417 the supervisor adapter reports the unit process gone only when the service manager reports the unit inactive or failed with no main process", () => {
+    const reportWith = (responses: {
+      readonly active: { readonly status: number; readonly stdout?: string };
+      readonly mainPid: { readonly status: number; readonly stdout?: string };
+    }) =>
+      createSupervisorAdapter({
+        platform: "linux",
+        configDirectory: "/config",
+        unit: "ados.service",
+        scope: "0123456789abcdef",
+        environmentName: "ADOS_STATE_DIR",
+        stateDirectory: "/srv/ados",
+        fs: createMemorySupervisor().fs,
+        run: (_command, args) => {
+          if (args.includes("is-active")) return responses.active;
+          if (args.some((arg) => arg.includes("MainPID"))) return responses.mainPid;
+          return { status: 0 };
+        },
+        nowIso: () => NOW,
+      }).reportProcessGone?.({ unit: "ados.service", pid: 7200, processGroupId: 7200 });
+
+    expect(reportWith({ active: { status: 0, stdout: "active\n" }, mainPid: { status: 0, stdout: "7200\n" } })).toMatchObject({ ok: true, gone: false });
+    expect(reportWith({ active: { status: 3, stdout: "inactive\n" }, mainPid: { status: 0, stdout: "0\n" } })).toMatchObject({
+      ok: true,
+      gone: true,
+      detail: "unit-inactive:main-pid-0",
+    });
+    expect(reportWith({ active: { status: 3, stdout: "failed\n" }, mainPid: { status: 0, stdout: "7200\n" } })).toMatchObject({
+      ok: true,
+      gone: false,
+    });
+    const unsupported = createSupervisorAdapter({
+      platform: "darwin",
+      configDirectory: "/config",
+      unit: "ados.service",
+      scope: "0123456789abcdef",
+      environmentName: "ADOS_STATE_DIR",
+      stateDirectory: "/srv/ados",
+      fs: createMemorySupervisor().fs,
+      run: createMemorySupervisor().run,
+      nowIso: () => NOW,
+    });
+    expect(unsupported.reportProcessGone?.({ unit: "ados.service" })).toMatchObject({
+      ok: false,
+      code: "daemon.supervisor-unsupported",
+    });
+  }, 30_000);
+
   test("TC-02 GH-417 repeated drain and immediate stop and start cycles signal only owned daemon pids, keep healthy lane process trees alive, confirm start with the service manager and keep one daemon owner", async () => {
     const harness = createMountHarness({ label: "gh417-supervisor-cycles" });
     const laneTrees: Array<{ readonly pid: number; readonly stop: () => void }> = [];
@@ -644,11 +732,7 @@ describe("GH-238 supervisor install", () => {
       const stateDir = join(root, "state");
       mkdirSync(stateDir, { recursive: true, mode: 0o700 });
       const unitName = `gh417-integration-${globalThis.crypto.randomUUID().slice(0, 8)}.service`;
-      const xdgConfigHome = process.env.XDG_CONFIG_HOME;
-      const configHome =
-        xdgConfigHome !== undefined && xdgConfigHome.length > 0
-          ? xdgConfigHome
-          : join(homedir(), ".config");
+      const configHome = systemdConfigHome();
       const unitDir = join(configHome, "systemd", "user");
       mkdirSync(unitDir, { recursive: true });
       const unitPath = join(unitDir, unitName);
@@ -749,8 +833,15 @@ describe("GH-238 supervisor install", () => {
         }),
       );
 
+      const systemctlEnvironment = {
+        ...systemdUserEnvironment(),
+        XDG_CONFIG_HOME: configHome,
+      };
       const systemctl = (...args: readonly string[]) =>
-        spawnSync("systemctl", ["--user", ...args], { encoding: "utf8" });
+        spawnSync("systemctl", ["--user", ...args], {
+          encoding: "utf8",
+          env: systemctlEnvironment,
+        });
       const readPidFile = (path: string): number | undefined => {
         if (!existsSync(path)) return undefined;
         const parsed = Number.parseInt(readFileSync(path, "utf8").trim(), 10);

@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-417"
-revision: 19
+revision: 20
 generatedBy: "contract path-sync@0.1.0"
 title: "M4-S46: A stop or restart of the daemon leaves in-flight lanes running, and an upgrade starts the daemon again (M4)"
 kind: "fix"
@@ -365,6 +365,8 @@ work:
         - "packages/core/src/app/daemon.ts"
         - "packages/core/src/domain/daemon-lane.ts"
         - "tests/structure/state-contract.test.ts"
+        - "packages/adapters/src/daemon/lane-executor.ts"
+        - "packages/adapters/src/daemon/supervisor.ts"
       steps:
         - id: "PH-06-S01"
           action: "Record an optional execution identity on each launched lane with its launch token, process group id, leader process start identity and root; add the parked lane state and park reconciliation action, a launcher process-group census and a vouched re-presented-launch check; preserve a recognised survivor's identity with reattach or explicit park and record an unvouchable lane parked without relaunch, assumed death or failure."

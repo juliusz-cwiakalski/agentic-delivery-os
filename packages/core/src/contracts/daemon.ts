@@ -611,6 +611,20 @@ export type SupervisorInstallOutcome =
       readonly detail: string;
     };
 
+/**
+ * GH-417: the service manager's report that the unit process is gone. `gone`
+ * is true only when the manager reports the unit not active and its main
+ * process absent; an unsupported platform is classified, never a guess.
+ */
+export type SupervisorProcessReport =
+  | { readonly ok: true; readonly gone: boolean; readonly detail?: string }
+  | {
+      readonly ok: false;
+      readonly code: string;
+      readonly platform: string;
+      readonly detail: string;
+    };
+
 /** The injected supervisor adapter seam; all filesystem/process calls are injected. */
 export type SupervisorPort = {
   readonly kind: DaemonSupervisorKind;
@@ -633,6 +647,17 @@ export type SupervisorPort = {
   readonly uninstall: (request: {
     readonly unit: string;
   }) => { readonly removed: boolean } | { readonly code: string; readonly detail: string };
+  /**
+   * GH-417 additive manager report: whether the installed service manager
+   * reports the unit's process gone (unit inactive or failed with no live main
+   * process). Optional for compatibility with injected doubles; absent keeps
+   * the delivered behavior and never fabricates a report.
+   */
+  readonly reportProcessGone?: (request: {
+    readonly unit: string;
+    readonly pid?: number;
+    readonly processGroupId?: number;
+  }) => SupervisorProcessReport;
 };
 
 /** One bounded effect-state view for the daemon's detection duty. */

@@ -18,6 +18,11 @@ export type DaemonPresentedLaunch = {
   readonly vouchedByLauncher: boolean;
 };
 
+export type DaemonLaneReleaseEvidence = {
+  readonly kind: "kernel-identity-absent" | "service-manager-report";
+  readonly detail?: string;
+};
+
 export type DaemonLaneEvidence = {
   readonly ref: string;
   readonly lane: DaemonLaneRecord;
@@ -35,6 +40,11 @@ export type DaemonLaneEvidence = {
   readonly census?: DaemonProcessGroupCensus;
   /** GH-417: a re-presented launch the launcher vouches (or refuses to vouch) for. */
   readonly presentedLaunch?: DaemonPresentedLaunch;
+  /** GH-417: the service manager's report that the unit process is gone. */
+  readonly serviceManagerReport?: {
+    readonly confirmedGone: boolean;
+    readonly detail?: string;
+  };
 };
 
 export type DaemonLaneDecision = {
@@ -46,6 +56,8 @@ export type DaemonLaneDecision = {
   readonly resumeFromPhase?: string;
   readonly reason?: "evidence-insufficient" | "restart-budget-exhausted" | string;
   readonly failureReason?: string;
+  /** GH-417: the evidence kind that accounts for a gone process and releases capacity. */
+  readonly releaseEvidence?: DaemonLaneReleaseEvidence;
 };
 
 const executionStartMs = (identity: DaemonLaneExecutionIdentity): number | undefined =>
@@ -78,6 +90,29 @@ const isCensusRecognizedSurvivor = (
  * matches, the launcher vouches for it, and its presented kernel process
  * identity matches the recorded launch identity.
  */
+/**
+ * GH-417 AC-10: the launcher's census proves the recorded process identity gone
+ * only when the census is observable for that exact group and no member still
+ * carries the recorded leader kernel start identity. Absence of capability is
+ * not evidence of death.
+ */
+const censusProvesProcessAbsent = (
+  identity: DaemonLaneExecutionIdentity,
+  census: DaemonProcessGroupCensus | undefined,
+): boolean => {
+  if (census === undefined || !census.observable) return false;
+  if (identity.processGroupId === undefined) return false;
+  if (census.processGroupId !== identity.processGroupId) return false;
+  const expectedStartMs = executionStartMs(identity);
+  if (expectedStartMs === undefined) return false;
+  return !census.members.some((member) => {
+    if (member.processGroupId !== undefined && member.processGroupId !== identity.processGroupId) {
+      return false;
+    }
+    return member.processStartMs !== undefined && member.processStartMs === expectedStartMs;
+  });
+};
+
 const isVouchedPresentedLaunch = (
   identity: DaemonLaneExecutionIdentity,
   presented: DaemonPresentedLaunch | undefined,
@@ -126,6 +161,42 @@ export const decideDaemonLane = (input: {
         classification: "alive",
         action: "reattach",
         restarts: input.restarts,
+      };
+    }
+    const classification: DaemonLaneClassification =
+      evidence.failureReason !== undefined ? "crashed" : "interrupted";
+    if (censusProvesProcessAbsent(identity, evidence.census)) {
+      return {
+        ref: evidence.ref,
+        classification,
+        action: "terminal-failed",
+        restarts: input.restarts,
+        reason: "process-group-absent",
+        releaseEvidence: {
+          kind: "kernel-identity-absent",
+          detail: `census: process group ${String(identity.processGroupId)} leader absent`,
+        },
+        ...(evidence.failureReason === undefined
+          ? {}
+          : { failureReason: evidence.failureReason }),
+      };
+    }
+    if (evidence.serviceManagerReport?.confirmedGone === true) {
+      return {
+        ref: evidence.ref,
+        classification,
+        action: "terminal-failed",
+        restarts: input.restarts,
+        reason: "service-manager-process-gone",
+        releaseEvidence: {
+          kind: "service-manager-report",
+          detail:
+            evidence.serviceManagerReport.detail ??
+            `service manager reports process ${String(identity.processGroupId ?? identity.launchToken)} gone`,
+        },
+        ...(evidence.failureReason === undefined
+          ? {}
+          : { failureReason: evidence.failureReason }),
       };
     }
     return {
