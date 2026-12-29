@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-713"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "Record the second amendment of 2026-12-29 to the delivery master plan: the service runs the loop"
 kind: "docs"
 changeType: "docs"
@@ -50,7 +50,7 @@ decisions:
   - {id: "DEC-01", question: "How many phases and what shape does this docs-only plan amendment take?", choice: "Two phases: PH-01 with the default coder executor appends the entry, pins the expected plan snapshot and runs the checks, PH-02 with executor doc-syncer reconciles documentation read-only; kind and changeType are docs and the derived shape is light with no active flag.",
    why: "The ticket scopes the deliverable to one appended entry in one planning file and states docs-only; the two-phase docs pattern is the GH-618 and GH-703 precedent and lets PH-02 record the reconciliation with no doc/spec edit.", consequences: ["The work section declares the plan path and the new expected snapshot path plus base-green verify commands.", "No changeset or acceptance test is needed because no product code or current-truth spec changes."], status: "accepted"}
   - {id: "DEC-02", question: "How is the ticket's 2-space-indented amendment code block placed in the list form of the entries above it while preserving the amendment text?", choice: "Move only the top-level marker to column 0 as - 2026-12-29: like the existing entries; copy the other 35 lines verbatim from the ticket code block keeping their 2-space continuation indentation, and write any whitespace-only separator line as an empty line (the ticket block has no nested bullets and no whitespace-only line).",
-   why: "VFACT-06 shows the ticket code block indents all 36 lines by 2 spaces while section 11 entries start - <date>: at column 0 with 2-space continuation lines, and AC-01 asks for the list form of the entries above it; shifting only the top-level marker aligns the list while keeping the amendment prose and continuation indentation intact.", consequences: ["The expected-delivery-master-plan.md snapshot pins the exact bytes and PROOF-01 compares the delivered plan to it byte for byte.", "The absence proof checks that no two-space-indented top-level marker line exists in the delivered plan."], status: "accepted"}
+   why: "VFACT-06 shows the ticket code block indents all 36 lines by 2 spaces while section 11 entries start - <date>: at column 0 with 2-space continuation lines, and AC-01 asks for the list form of the entries above it; shifting only the top-level marker aligns the list while keeping the amendment prose and continuation indentation intact.", consequences: ["The expected-delivery-master-plan.md snapshot pins the exact bytes and PROOF-01 compares the delivered plan to it byte for byte.", "The absence proof checks that no two-space-indented top-level marker line exists in the delivered plan.", "The snapshot is seeded as a copy of the base plan before delivery so cmd-04 is green before delivery, and PH-01 overwrites it with the edited plan."], status: "accepted"}
   - {id: "DEC-03", question: "What is the scope boundary and are distribution markers or doc/spec edits needed?", choice: "Only doc/planning/oss-tooling/delivery-master-plan.md and the GH-713 change folder change; no code, test, schema, config, doc/spec or other planning document edit, no tracker or issue edit, and no distribution marker or license header on the plan.",
    why: "The ticket scopes the change to section 11 of the plan only, forbids edits to every other section and to the named tickets (GH-706 to GH-712 and the addendum on GH-562), and VFACT-04 shows doc/spec does not reference the plan and doc/planning sits outside the doc-distribution guard.", consequences: ["PH-02 confirms no doc/spec edit and the scope guard proves no path outside the plan and change folder changed.", "Existing entries and all other sections of the plan remain byte-identical per PROOF-01 and PROOF-05."], status: "accepted"}
   - {id: "DEC-04", question: "Which flags does this change carry given that classification proposes contract, thin-coverage and irreversible from delivered-change history?", choice: "flags.active and flags.removed stay empty in this contract write; the PM removes the history-proposed contract and thin-coverage with contract classify --remove ... --reason citing VFACT-01 --role pm, and the owner-only irreversible history proposal stays unconfirmed (not active, no owner gate because no mapped path matches).",
@@ -80,7 +80,7 @@ work:
         - {path: "doc/changes/2026-12/2026-12-29--GH-713--service-runs-the-loop-amendment/expected-delivery-master-plan.md", edit: "add"}
       steps:
         - id: "PH-01-S01"
-          action: "Append the GH-713 amendment to section 11 after the GH-703 2026-12-29 entry per DEC-02 and copy the edited plan to expected-delivery-master-plan.md in the change folder."
+          action: "Append the GH-713 amendment to section 11 after the GH-703 2026-12-29 entry per DEC-02 and overwrite expected-delivery-master-plan.md in the change folder with the edited plan (the snapshot is seeded from the base plan so cmd-04 is green before delivery)."
           verify: [{cite: "cmd-07"}, {cite: "cmd-08"}]
         - id: "PH-01-S02"
           action: "Run the forbidden-literals, privacy-literals, planning-truth and doc-conformance test suites; if a check refuses a line make the least edit and disclose it."
