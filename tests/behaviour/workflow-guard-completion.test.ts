@@ -29,6 +29,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import {
+  buildReviewVerdict,
   capsulePhaseEventKey,
   DELIVERY_STATIC_CHECK_BUDGET_MS,
   evidenceVaultRules,
@@ -203,11 +204,12 @@ const seedLine = (
   kind: CapsuleEvent["kind"],
   writer: string,
   payload: Readonly<Record<string, unknown>>,
+  eventKey = `seed-${sequence}`,
 ): string =>
   `${JSON.stringify({
     schemaId: "delivery.capsule.event.v3",
     sequence,
-    eventKey: `seed-${sequence}`,
+    eventKey,
     workItemRef: ref,
     runId: "seed",
     kind,
@@ -300,8 +302,32 @@ const stepDone = (ref: string, sequence: number, step: string): string =>
     role: "coder",
   });
 
-const reviewVerdict = (ref: string, sequence: number): string =>
-  seedLine(ref, sequence, "review.verdict", "review", { iteration: 1, verdict: "pass" });
+type ReviewVerdictSeed = {
+  readonly reader?: string;
+  readonly round?: number;
+  readonly verdict?: "pass" | "fail";
+  readonly eventKey?: string;
+};
+
+const reviewVerdict = (
+  ref: string,
+  sequence: number,
+  options: ReviewVerdictSeed = {},
+): string => {
+  const reader = options.reader ?? "reviewer";
+  const round = options.round ?? 1;
+  const verdict = options.verdict ?? "pass";
+  const built = buildReviewVerdict({ changeRef: ref, reader, round, verdict });
+  if (!built.ok) throw new Error(`${built.code}: ${built.detail}`);
+  return seedLine(
+    ref,
+    sequence,
+    "review.verdict",
+    "review",
+    { iteration: round, verdict },
+    options.eventKey ?? built.request.eventKey,
+  );
+};
 
 /**
  * The full seed: intake, preflight and review already recorded, the contract's
