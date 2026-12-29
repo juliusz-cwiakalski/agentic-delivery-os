@@ -1,16 +1,11 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-414"
-revision: 8
+revision: 9
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-16225739e52d355f08e8a42117591282"
+  key: "idem-7acbb68f381f1f918ffdb5352f77b188"
   outcome: "applied"
-blockers:
-  - ref: 3
-    text: "PH-02-S02 step recording is refused with message.refs.foreign naming GH-389 because the contract PH-02 goal and PH-02-S02 action text include that foreign tracker reference and step done renders both into the commit body. All PH-02 verification passed (privacy-release 7 pass; ts-test 18235 pass 0 fail; ts-aggregate exit 0). contract-author must reword the PH-02 goal and PH-02-S02 action to remove the GH-389 reference (for example use the historical small-example directory or omit its identifier) while staying under the 1200-char rendered body cap, then PH-02-S02 can be landed and PH-02 committed."
-    owner: "contract-author"
-    due: "PH-02"
-    raisedAt: "2026-12-29T06:26:57.850Z"
+blockers: []
 questions:
   - ref: 2
     text: "owner gate: irreversible requires sign-off"
