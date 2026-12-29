@@ -372,3 +372,27 @@ notes:
       push, CI read.
     type: info
     date: "2026-12-29"
+  - text: >-
+      Synced-head (0c0874356, after restoring 3 upstream-only import-sort files
+      to origin/main-tools so the diff is contract-declared) candidate
+      obligations refreshed PASS 17/17 (672 tests) and quality-gates battery
+      ran 1528962ms: fail 0/8 (outcome delivery.quality-gates.v1 seq 386 head
+      0c0874356; lint/format/typecheck/changeset-precheck steps pass; pnpm
+      test aggregate exited 143 SIGTERM after 25m29s with failed 1 of 59
+      parsed tests). Failing cases: tests/behaviour/watchdog-exit.test.ts
+      TC-WATCHDOG-005 (2 cases) and tests/gate/gate-wiring-invariants.test.ts
+      GH-593 RFIND-28 real composed verify gates command + retired-surface
+      mutation unmutated copy. @fixer reproduced all standalone green
+      (watchdog-exit 4/0 17.7s; gate-wiring-invariants 59/0 569s; ci-checks
+      retired-surface mutation 6/0 75.78s) plus 487 related
+      doc/provider/credential tests 0 fail, typecheck exit 0, biome lint/format
+      clean; no deterministic failure and no GH-396 merge drift (failing test
+      files unchanged from main-tools). Retro: aggregate battery on the shared
+      16-vCPU host (load avg ~6.5-8.6) was SIGTERMed/truncated at 25m29s and
+      timing-sensitive gate/watchdog suites exceeded per-test budgets under
+      contention; preventive: re-run the battery when host load is lower and
+      treat standalone-green timing cases as flakes only with recorded
+      evidence. Next: refresh candidate obligations at new head and re-run the
+      quality-gates battery.
+    type: retro
+    date: "2026-12-29"
