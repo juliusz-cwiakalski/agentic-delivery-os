@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-417"
-revision: 9
+revision: 10
 generatedBy: "contract path-sync@0.1.0"
 title: "M4-S46: A stop or restart of the daemon leaves in-flight lanes running, and an upgrade starts the daemon again (M4)"
 kind: "fix"
@@ -504,6 +504,24 @@ work:
         - "tests/fixtures/ports/v1-contract-inventory.json"
         - {path: ".changeset/gh-417-daemon-stop-preserves-lanes-and-upgrade-restarts-minor.md", edit: "add"}
         - "scripts/checks/error-table-sync.ts"
+        - {path: "tests/behaviour/daemon-foreground-lifetime.test.ts", access: "read"}
+        - {path: "tests/behaviour/daemon-foreground-stop-semantics.test.ts", access: "read"}
+        - {path: "tests/checks/install-lifecycle-dryrun.test.ts", access: "read"}
+        - {path: "tests/behaviour/install-migrate.test.ts", access: "read"}
+        - {path: "tests/behaviour/state-service-fallback.test.ts", access: "read"}
+        - {path: "tests/behaviour/state-service-lane-independence.test.ts", access: "read"}
+        - {path: "tests/behaviour/state-service-restart.test.ts", access: "read"}
+        - {path: "tests/behaviour/state-service-migration.test.ts", access: "read"}
+        - {path: "tests/behaviour/state-service-protocol.test.ts", access: "read"}
+        - {path: "tests/behaviour/state-service-socket.test.ts", access: "read"}
+        - {path: "tests/behaviour/state-service-crash-idempotency.test.ts", access: "read"}
+        - {path: "tests/behaviour/state-salvage.test.ts", access: "read"}
+        - {path: "tests/behaviour/daemon-reconciliation-crash.test.ts", access: "read"}
+        - {path: "tests/behaviour/queue-lease-takeover.test.ts", access: "read"}
+        - {path: "tests/behaviour/queue-integrity.test.ts", access: "read"}
+        - {path: "tests/behaviour/queue-claim-single-flight.test.ts", access: "read"}
+        - {path: "tests/behaviour/queue-orphan-lease-reconcile.test.ts", access: "read"}
+        - {path: "tests/behaviour/dispatch-lane-sync-admission.test.ts", access: "read"}
       steps:
         - id: "PH-09-S01"
           action: "Add .changeset/gh-417-daemon-stop-preserves-lanes-and-upgrade-restarts-minor.md declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent, a non-empty body naming the rollback plan and the owner-confirmed irreversible gate; add it before running the aggregate."
