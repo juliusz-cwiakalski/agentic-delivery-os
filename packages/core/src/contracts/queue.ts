@@ -13,6 +13,12 @@
  * exists in this module.
  */
 
+import type {
+  ContractConflictClass,
+  ContractConflictLockClass,
+  ContractConflictReason,
+  ContractConflictVerdict,
+} from "./contract-conflicts.js";
 import type { CredentialFailureReason } from "./credentials.js";
 import type {
   DispatchLaneSeats,
@@ -1149,6 +1155,16 @@ export type DeliveryMatrixRow = {
   readonly sharedPaths: readonly string[];
   readonly ordering?: string;
   readonly reason?: string;
+  /**
+   * The additive same-repository conflict verdict (GH-439 PH-02; AC-05): the
+   * closed `parallel|serialize|order` verdict, its conflict class, lock class
+   * and deterministic order consistent with `contract conflicts`.
+   */
+  readonly conflictVerdict?: ContractConflictVerdict;
+  readonly conflictClass?: ContractConflictClass;
+  readonly lockClass?: ContractConflictLockClass;
+  readonly conflictReason?: ContractConflictReason;
+  readonly order?: readonly string[];
 };
 
 /** One shared declared path with the refs that declare it. */
@@ -1170,6 +1186,11 @@ export type DeliveryOrderStep = {
   readonly wave: number;
   readonly reason: DeliveryOrderReason;
   readonly after: readonly string[];
+  /** The additive same-repository conflict summary for this order entry (GH-439 PH-02). */
+  readonly conflictVerdict?: ContractConflictVerdict;
+  readonly conflictClass?: ContractConflictClass;
+  readonly lockClass?: ContractConflictLockClass;
+  readonly order?: readonly string[];
 };
 
 /**

@@ -8190,12 +8190,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ...(map === undefined ? {} : { protected: [...map.protected] }),
             ...(map === undefined ? {} : { contract: [...(map.flags.contract ?? [])] }),
           };
+          const lockClassesRead = await readLockClassesAtBase();
+          const repository = resolveProductionRepository(undefined, { persist: false });
+          const lockClasses =
+            lockClassesRead.status === "read" ? lockClassesRead.base.table : undefined;
           const entries = refs.map((ref) => {
-            const read = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, ref);
+            const read = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, ref, {
+              lockClassesRead,
+              ...(repository === undefined ? {} : { repository }),
+            });
             const stored = contractRead(ref);
             const contractFlags = contractConflictFlagsOf(
               stored.ok ? stored.document.flags.active : [],
             );
+            const storedWriteAt = storedContractWriteAt(ref);
             if (read.status === "unreadable") {
               return { ref, declaration: "unreadable" as const, scope: {}, contractFlags };
             }
@@ -8205,6 +8213,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               declaration: paths.length === 0 ? ("missing" as const) : ("declared" as const),
               scope: read.scope,
               contractFlags,
+              compiledScope: read.compiled,
+              ...(repository === undefined ? {} : { repository }),
+              ...(storedWriteAt === undefined ? {} : { storedWriteAt }),
             };
           });
           return {
@@ -8214,6 +8225,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               laneCap: resolved.lane.maxConcurrentLanes,
               patterns,
               surfaceMap: map === undefined ? "unreadable" : "read",
+              ...(lockClasses === undefined ? {} : { lockClasses }),
+              ...(repository === undefined ? {} : { repository }),
             }),
           };
         },
@@ -13405,7 +13418,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * unreadable (RFIND-09): a read failure never establishes the "no durable
      * record" provisioning-pending fact.
      */
-    const liveDeclaredScopeOf = (ref: string, acquiredAt: string | undefined) => {
+    const liveDeclaredScopeOf = (
+      ref: string,
+      acquiredAt: string | undefined,
+      scopeOptions: {
+        readonly lockClassesRead?: LockClassesRead;
+        readonly repository?: string;
+      } = {},
+    ) => {
       const fact = durableLaneFactOf(ref);
       if (!fact.ok) return { ref, status: "unreadable" as const };
       return readLiveDeclaredScope({
@@ -13415,6 +13435,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         fs: notesFs,
         ...(acquiredAt === undefined ? {} : { acquiredAt }),
         ...(fact.recordedAt === undefined ? {} : { recordedAt: fact.recordedAt }),
+        ...(scopeOptions.lockClassesRead === undefined
+          ? {}
+          : { lockClassesRead: scopeOptions.lockClassesRead }),
+        ...(scopeOptions.repository === undefined ? {} : { repository: scopeOptions.repository }),
       });
     };
     /**
@@ -13424,17 +13448,31 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * still holds as provisioning pending (GH-686), re-resolving each
      * claim-fence round until readable.
      */
-    const resolveLiveDeclaredScopes = (refs: readonly string[]) => {
+    const resolveLiveDeclaredScopes = (
+      refs: readonly string[],
+      scopeOptions: {
+        readonly lockClassesRead?: LockClassesRead;
+        readonly repository?: string;
+      } = {},
+    ) => {
       const activeRead = readActiveLeases(store, nowMs());
-      const acquiredAtOf = (ref: string): string | undefined => {
+      const leaseOf = (ref: string) => {
         if (!activeRead.ok) return undefined;
-        const lease = activeRead.active.find(
+        return activeRead.active.find(
           (candidate) =>
             candidate.ref === ref && !isLeaseStale(candidate.heartbeatAgeMs, candidate.ttlMs),
         );
-        return lease?.acquiredAt;
       };
-      return refs.map((ref) => liveDeclaredScopeOf(ref, acquiredAtOf(ref)));
+      return refs.map((ref) => {
+        const lease = leaseOf(ref);
+        const repository = lease?.repository ?? scopeOptions.repository;
+        return liveDeclaredScopeOf(ref, lease?.acquiredAt, {
+          ...(scopeOptions.lockClassesRead === undefined
+            ? {}
+            : { lockClassesRead: scopeOptions.lockClassesRead }),
+          ...(repository === undefined ? {} : { repository }),
+        });
+      });
     };
     /**
      * The admission declared-scope facts (GH-472 AC-03, DEC-05/PROOF-03).
@@ -13449,11 +13487,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * scope keeps the delivered numeric-cap admission rather than admitting on
      * a scope nobody could read.
      */
-    const laneDeclaredScope = (
+    const laneDeclaredScope = async (
       repository: string,
       requestingRef: string,
       resume: boolean,
-    ):
+      lockClassesRead?: LockClassesRead,
+    ): Promise<
       | {
           readonly ok: true;
           readonly snapshot?: QueueDeclaredScope;
@@ -13465,7 +13504,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           readonly kind: "queue";
           readonly code: "queue.lease-conflict";
           readonly detail: string;
-        } => {
+        }
+    > => {
       const activeRead = resume
         ? readActiveLeases(store, nowMs(), { resuming: { repository, ref: requestingRef } })
         : readActiveLeases(store, nowMs());
@@ -13477,7 +13517,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         (lease) =>
           lease.repository === repository && !isLeaseStale(lease.heartbeatAgeMs, lease.ttlMs),
       );
-      const requested = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, requestingRef);
+      const requested = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, requestingRef, {
+        ...(lockClassesRead === undefined ? {} : { lockClassesRead }),
+        repository,
+      });
       if (requested.status === "unreadable") {
         if (!resume) return { ok: true, requestingScopeUnreadable: true };
         if (requested.rootAbsent === true) return { ok: true, requestingScopeUnreadable: false };
@@ -13497,11 +13540,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         requestingScopeUnreadable: false,
         snapshot: {
           requestedScope: requested.scope,
+          requestedCompiled: requested.compiled,
+          requestedRepository: repository,
           // GH-686: a live lane with no durable record yet, or a newly claimed
           // re-provisioning lease whose recorded worktree is absent, resolves
           // provisioning pending; a genuinely unreadable existing lane fails
           // closed. An in-checkout lane reads the invoking checkout (RFIND-22).
-          live: live.map((lease) => liveDeclaredScopeOf(lease.ref, lease.acquiredAt)),
+          live: live.map((lease) =>
+            liveDeclaredScopeOf(lease.ref, lease.acquiredAt, {
+              ...(lockClassesRead === undefined ? {} : { lockClassesRead }),
+              repository: lease.repository ?? repository,
+            }),
+          ),
         },
       };
     };
@@ -13735,9 +13785,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const ttlMs = leaseTtlMs;
         const isRetryableStateCode = (code: string): boolean =>
           code === "state.store.torn" || code === "state.lock.busy";
+        const lockClassesRead = await readLockClassesAtBase();
         let waitedMs = 0;
         for (;;) {
-          const scopeResult = laneDeclaredScope(repository, ref, resume);
+          const scopeResult = await laneDeclaredScope(repository, ref, resume, lockClassesRead);
           if (!scopeResult.ok) {
             if (scopeResult.kind === "queue") {
               return {
@@ -13786,7 +13837,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             },
             ...(scopeResult.snapshot === undefined ? {} : { declaredScope: scopeResult.snapshot }),
             ...(scopeResult.requestingScopeUnreadable ? { requestingScopeUnreadable: true } : {}),
-            resolveDeclaredScopes: (refs) => resolveLiveDeclaredScopes(refs),
+            resolveDeclaredScopes: (refs) =>
+              resolveLiveDeclaredScopes(refs, { lockClassesRead, repository }),
             sessionActivityRead: sessionActivityReadFor(settings),
             supportsSessionIntrospection: supportsSessionIntrospectionFor(),
           });
