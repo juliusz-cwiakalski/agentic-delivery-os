@@ -12,6 +12,7 @@ import {
 import {
   BOOTSTRAP_DESCRIPTOR,
   type ConfigCatalog,
+  catalogPaths,
   generateConfigSchema,
   LANE_BRANCH,
   PRODUCTION_CATALOG,
@@ -60,6 +61,10 @@ describe("TC-CONFIG-008/009/011 canonical schema, partial and final", () => {
       "archive",
       "compaction",
       "resources",
+      // GH-396: the additive host-only credential layer branches.
+      "credentials",
+      "bindings",
+      "integrations",
     ]);
     expect(PRODUCTION_SCHEMA).toEqual(generateConfigSchema(PRODUCTION_CATALOG));
     const result = resolveConfig();
@@ -1036,5 +1041,160 @@ describe("GH-593 resources branch schema split", () => {
         expect(result.error).not.toHaveProperty("key");
       }
     }
+  });
+});
+
+describe("GH-396 credential layer configuration branches", () => {
+  const profile = {
+    sourceKey: { style: "literal", name: "GITHUB_TOKEN" },
+  };
+
+  test("the production catalog adds credentials, bindings and integrations after resources for 165 keys", () => {
+    expect(Object.keys(PRODUCTION_CATALOG).slice(-4)).toEqual([
+      "resources",
+      "credentials",
+      "bindings",
+      "integrations",
+    ]);
+    expect(catalogPaths(PRODUCTION_CATALOG)).toHaveLength(165);
+    expect(PRODUCTION_CATALOG.credentials.type).toBe("record");
+    expect(PRODUCTION_CATALOG.bindings.type).toBe("record");
+    expect(PRODUCTION_CATALOG.integrations.type).toBe("record");
+  });
+
+  test("accepted credentials, bindings and integrations shapes resolve and audience accepts wildcard or a list", () => {
+    const resolved = resolveConfig({
+      sources: [
+        fileFacts(
+          "repository-committed",
+          {
+            credentials: {
+              github: {
+                profiles: {
+                  default: profile,
+                  work: {
+                    sourceKey: {
+                      style: "command",
+                      program: "/usr/bin/gh",
+                      args: ["auth", "token"],
+                    },
+                    audience: ["product-a"],
+                    targets: ["github.com"],
+                  },
+                  any: { sourceKey: { style: "literal", name: "ANY_TOKEN" }, audience: "*" },
+                },
+              },
+            },
+            bindings: { "product-a": { github: "work" } },
+            integrations: { github: { host: "github.com", credential: "default" } },
+          },
+          3,
+        ),
+      ],
+    });
+    expect(resolved.ok).toBe(true);
+    if (resolved.ok) {
+      expect(resolved.value.values.bindings).toEqual({ "product-a": { github: "work" } });
+      expect(resolved.value.values.integrations).toEqual({
+        github: { host: "github.com", credential: "default" },
+      });
+    }
+
+    for (const audience of ["*", ["product-a", "product-b"]]) {
+      const union = resolveConfig({
+        sources: [
+          fileFacts(
+            "repository-committed",
+            {
+              credentials: {
+                github: {
+                  profiles: { work: { ...profile, audience } },
+                },
+              },
+            },
+            4,
+          ),
+        ],
+      });
+      expect(union.ok, JSON.stringify(audience)).toBe(true);
+    }
+  });
+
+  test("wrong types and unknown keys fail closed while provider credentials and legacy references stay accepted", () => {
+    const invalidCases = [
+      {
+        credentials: {
+          github: { profiles: { default: { sourceKey: { style: "literal", name: 42 } } } },
+        },
+      },
+      { credentials: { github: { profiles: { work: { ...profile, audience: 42 } } } } },
+      {
+        credentials: { github: { profiles: { work: { ...profile, audience: { product: "a" } } } } },
+      },
+      { credentials: { github: { profiles: { default: { ...profile, targets: "github.com" } } } } },
+      { bindings: { "product-a": { github: 42 } } },
+      { integrations: { github: { host: 42 } } },
+    ];
+    for (const values of invalidCases) {
+      const refused = resolveConfig({
+        sources: [fileFacts("repository-committed", values as never, 5)],
+      });
+      expect(refused.ok, JSON.stringify(values)).toBe(false);
+      if (!refused.ok) expect(refused.error.code).toBe("config.value.invalid");
+    }
+    const unknown = resolveConfig({
+      sources: [
+        fileFacts(
+          "repository-committed",
+          {
+            credentials: {
+              github: {
+                profiles: { default: { ...profile, audience: ["product-a"], extra: true } },
+              },
+            },
+          } as never,
+          6,
+        ),
+      ],
+    });
+    expect(unknown.ok).toBe(false);
+    if (!unknown.ok) expect(unknown.error.code).toBe("config.key.unknown");
+
+    const legacy = resolveConfig({
+      sources: [
+        fileFacts(
+          "repository-committed",
+          {
+            provider: {
+              credentials: {
+                zai: { sourceKey: { style: "literal", name: "ZAI_API_KEY" } },
+                deepseek: { sourceKey: { style: "literal", name: "DEEPSEEK_API_KEY" } },
+              },
+            },
+            github: { credential: { sourceKey: { style: "literal", name: "GITHUB_TOKEN" } } },
+            jira: { credential: { sourceKey: { style: "literal", name: "JIRA_TOKEN" } } },
+          },
+          7,
+        ),
+      ],
+    });
+    expect(legacy.ok).toBe(true);
+    if (legacy.ok) {
+      expect(legacy.value.values.provider).toMatchObject({
+        credentials: {
+          zai: { sourceKey: { style: "literal", name: "ZAI_API_KEY" } },
+          deepseek: { sourceKey: { style: "literal", name: "DEEPSEEK_API_KEY" } },
+        },
+      });
+      expect(legacy.value.values.github).toMatchObject({
+        credential: { sourceKey: { style: "literal", name: "GITHUB_TOKEN" } },
+      });
+      expect(legacy.value.values.jira).toMatchObject({
+        credential: { sourceKey: { style: "literal", name: "JIRA_TOKEN" } },
+      });
+    }
+    expect(Object.hasOwn(PRODUCTION_DEFAULTS, "credentials")).toBe(false);
+    expect(Object.hasOwn(PRODUCTION_DEFAULTS, "bindings")).toBe(false);
+    expect(Object.hasOwn(PRODUCTION_DEFAULTS, "integrations")).toBe(false);
   });
 });

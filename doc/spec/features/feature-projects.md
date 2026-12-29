@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-FEATURE-PROJECTS
 status: Current
 created: 2026-11-11
-last_updated: 2026-12-12
+last_updated: 2026-12-29
 owners: ["engineering"]
 service: delivery-os
-summary: "The host overview and the flat record set: the two-layer state scope (host root plus a per-clone clone state root), the clone-identity marker and its minted key, the additive declared-product-key and clone-key contract exports beside the served `cloneKey` on the resolved clone scope, the derived host index with bounded maintenance, the registration root pinned to the main checkout's physical path, and the DEC-18 key guard, the live read-only `clones list [--json]` surface with its `clones.v1` payload and the permanent byte-compatible `repos list` / `repos.v1` alias, deterministic `CLONE` table, exit projection, three `repos.*` contract error identities, handover and daemon projections, the four state-location outcomes, and the delivered `projects list --flat` alias that serves the byte-compatible `projects.v1` payload; the persisted field and file names stay frozen while a new marker and a maintained index carry `delivery.products.*`; the board reads the host index once per `--all`/`--clone` run, unions it with the invoking checkout, and never maintains it."
+summary: "The host overview and the flat record set: the two-layer state scope (host root plus a per-clone clone state root), the clone-identity marker and its minted key, the additive declared-product-key and clone-key contract exports beside the served `cloneKey` on the resolved clone scope, the host-only credential layer file `<host root>/credentials/config.yaml` and the credential consumer's first-use declared-product-key validation, uniqueness refusal naming the key and both products, and clone-identity exclusion (the additive credential branches bring the catalog to 165 keys), the derived host index with bounded maintenance, the registration root pinned to the main checkout's physical path, and the DEC-18 key guard, the live read-only `clones list [--json]` surface with its `clones.v1` payload and the permanent byte-compatible `repos list` / `repos.v1` alias, deterministic `CLONE` table, exit projection, three `repos.*` contract error identities, handover and daemon projections, the four state-location outcomes, and the delivered `projects list --flat` alias that serves the byte-compatible `projects.v1` payload; the persisted field and file names stay frozen while a new marker and a maintained index carry `delivery.products.*`; the board reads the host index once per `--all`/`--clone` run, unions it with the invoking checkout, and never maintains it."
 links:
-  related_changes: ["GH-288", "GH-289", "GH-309", "GH-320", "GH-297", "GH-293", "GH-365", "GH-406", "GH-404", "GH-408", "GH-482"]
+  related_changes: ["GH-288", "GH-289", "GH-309", "GH-320", "GH-297", "GH-293", "GH-365", "GH-406", "GH-404", "GH-408", "GH-482", "GH-396"]
   related_decisions: ["TDR-0022", "ODR-0004", "TDR-0031", "ODR-0006", "ODR-0007"]
 ---
 
@@ -21,8 +21,9 @@ Delivery state is scoped per clone. Two layers resolve it: the **host root**
 injected home plus `brand.stateDirectoryName` — and a **clone state root**
 `<host root>/projects/<clone identity>` minted once from the checkout's
 clone-identity marker. The host root keeps only host-wide documents: the derived
-host index `host-index.json` and the host-wide owner-hold marker; a
-pre-migration store left at the host root is detected there, never read from it.
+host index `host-index.json`, the host-wide owner-hold marker and the host-only
+credential layer `<host root>/credentials/config.yaml`; a pre-migration store
+left at the host root is detected there, never read from it.
 
 The delivery vocabulary — product, repository, main checkout, worktree,
 lane, work item, clone identity, product key — is defined once in the
@@ -57,7 +58,7 @@ in [ODR-0007](../../decisions/ODR-0007-mechanical-rename-product-vocabulary.md).
 
 | Layer | Path | Holds |
 |---|---|---|
-| Host root | an absolute `<PREFIX>_STATE_DIR` override, else the current default root when it exists, else the prior-identity default root when it exists, else the current default root (first use) | `host-index.json`, `owner-hold`, `projects/`, `unbound/` |
+| Host root | an absolute `<PREFIX>_STATE_DIR` override, else the current default root when it exists, else the prior-identity default root when it exists, else the current default root (first use) | `host-index.json`, `owner-hold`, `projects/`, `unbound/`, and the host-only credential layer `credentials/config.yaml` |
 | Repository root | `<host root>/projects/<clone identity>` | The delivered store layout under workspace `default`: ledger, header, index, fence, `documents.<ws>/`, `quarantine.<ws>/`, the audit chain key, the retro sidecar and its lock, and the retro chain key |
 
 The state-scope policy lives once, in the app tier
@@ -71,6 +72,13 @@ fallback. No surface composes a state directory from a home and a brand value.
 The workspace identifier stays `default` inside every repository root, and the store
 layout inside a root is the delivered layout unchanged: isolation comes from the
 root, not from re-keying the workspace.
+
+The host-only credential layer at `<host root>/credentials/config.yaml` carries
+`credentials.<integration>.profiles.<role>` and
+`bindings.<productKey>.<integration>` (GH-396). There is no project-local
+credential layer; the additive `credentials`, `bindings` and `integrations`
+configuration branches bring the ordinary production catalog to 165
+configuration keys. See the [Credentials guide](../../guides/credentials.md).
 
 ### Prior-identity host root
 
@@ -147,8 +155,12 @@ substring-containing keys are accepted — with every rejection naming its rule
 (`length`, `charset`, `hyphen-position`, `reserved-segment`). It names the
 product (see [Project Groups](feature-project-groups.md)), is never compared
 against the clone identity, and is enforced only where a key is used as a
-declared key — the credential, manifest, and workspace consumers own those
-enforcement points; nothing on this page enforces it. New code names the
+declared key — the manifest and workspace consumers own their own enforcement
+points. The credential consumer enforces it at first use (GH-396): host
+`bindings.<productKey>.<integration>` keys and profile audience entries are
+validated with the pattern and predicate, duplicate declared product keys across
+products are refused naming the key and both products, and a clone identity is
+never accepted as a credential key. New code names the
 concept `declaredProductKey`; the *declared* qualifier stays in the additive
 contract while the legacy names (`projectKey`, the `projects` family) remain
 permanent aliases. The noun `project` is retired from the model's

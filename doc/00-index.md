@@ -102,6 +102,7 @@ ados_distribution: redistributable
 | [Ceremony Runner](guides/ceremony-runner.md) | Operator guide: the four verbs, the declaration document and vocabularies, a worked project declaration, notes and windows, dry-run/`--apply`, catch-up, artifacts, and the measurement record |
 | [Migrating to Per-Repository Delivery State](guides/migrating-to-per-repository-state.md) | One-step, reversible move of an existing single delivery store into a per-repository clone state root, and the default-root-only lane containment that denies an override or prior-identity root to lane tools |
 | [Tracker Credential Provisioning](guides/tracker-credential-provisioning.md) | Provision the declared truth-read reference over the four source styles (default `GITHUB_TOKEN`), the explicit `gh` bridge and the allowlisted token read, least privilege, rotation, and the 404 scope check |
+| [Credentials](guides/credentials.md) | Host-only credential layers with layer table and precedence, the four source styles and their cost, per-integration setup for GitHub three ways plus Jira, GitLab and AI providers, the security and redaction model, reading `jaiship auth list` and `jaiship doctor` output, and troubleshooting |
 | [Tools Convention](guides/tools-convention.md) | Standard for building CLI tools |
 
 ## Tools

@@ -9,6 +9,8 @@ const valueSchema = (field: CatalogField, partial: boolean): TrustedSchema => {
     base = { type: "object", additionalProperties: valueSchema(field.value, partial) };
   else if (field.type === "array")
     base = { type: "array", items: valueSchema(field.items, partial) };
+  else if (field.type === "union")
+    base = { anyOf: field.variants.map((variant) => valueSchema(variant, partial)) };
   else base = { type: field.type };
   return field.nullable ? { anyOf: [base, { type: "null" }] } : base;
 };

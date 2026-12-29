@@ -28,6 +28,7 @@ import {
   neutralEnvironmentFacts,
   nodeFileSystemFacts,
   projectLaneWorktreeConfigOverlay,
+  readHostCredentialsConfig,
   readLaneWorktreeConfigOverride,
 } from "@delivery-os/adapters/file";
 import { createLegacyCompat } from "@delivery-os/adapters/legacy";
@@ -710,7 +711,7 @@ const directoryEntries = (directory: string): string[] => readdirSync(directory)
 describe("GH-660 TC-02 repository-local override allowlist read", () => {
   test("an eligible current file returns only the allowlisted raw value and current source path", () => {
     const fs = testFs({
-      [PATHS.local]: `verify:\n  ${CAP_FIELD}: 1\n  preflight-max-concurrent-commands: 7\ngithub:\n  credential:\n    sourceKey:\n      style: literal\n      name: CANARY_CREDENTIAL\n`,
+      [PATHS.local]: `verify:\n  ${CAP_FIELD}: 1\n  preflight-max-concurrent-commands: 7\nlane:\n  liveness-interval: CANARY_LANE\n`,
       [PRIOR_LOCAL]: `verify:\n  ${CAP_FIELD}: 9\n`,
     });
     const result = readLaneWorktreeConfigOverride(
@@ -895,7 +896,7 @@ describe("GH-660 TC-04 source canary isolation, merge preservation and unchanged
       const worktree = join(root, "worktree");
       mkdirSync(join(checkout, DIR), { recursive: true });
       mkdirSync(join(worktree, DIR), { recursive: true });
-      const sourceText = `# ${CANARY}-COMMENT\nverify:\n  ${CAP_FIELD}: 1\n  preflight-max-concurrent-commands: 7\ngithub:\n  credential:\n    sourceKey:\n      style: literal\n      name: ${CANARY}_CRED\nlane:\n  liveness-interval: 660660\n`;
+      const sourceText = `# ${CANARY}-COMMENT\nverify:\n  ${CAP_FIELD}: 1\n  preflight-max-concurrent-commands: 7\nprovider:\n  defaultChain: ${CANARY}_CHAIN\nlane:\n  liveness-interval: 660660\n`;
       writeFileSync(localFileIn(checkout), sourceText);
       const target = localFileIn(worktree);
       writeFileSync(
@@ -1296,5 +1297,296 @@ describe("GH-660 TC-07 adapter missing override, injected eligibility and defaul
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe("GH-396 host-layer credentials reader", () => {
+  const HOST_ROOT = "/host-state";
+  const HOST_FILE = `${HOST_ROOT}/credentials/config.yaml`;
+  const hostYaml = (lines: readonly string[]): string => lines.join("\n");
+
+  test("an absent host file is the valid empty layer", () => {
+    const result = readHostCredentialsConfig({ hostStateRoot: HOST_ROOT, fs: testFs({}) });
+    expect(result).toEqual({
+      ok: true,
+      path: HOST_FILE,
+      credentials: {},
+      bindings: {},
+      origins: {},
+    });
+  });
+
+  test("reads profiles and bindings with host-layer origins", () => {
+    const text = hostYaml([
+      "credentials:",
+      "  github:",
+      "    profiles:",
+      "      default:",
+      "        sourceKey:",
+      "          style: literal",
+      "          name: GITHUB_TOKEN",
+      "bindings:",
+      "  product-a:",
+      "    github: default",
+    ]);
+    const fs = testFs({ [HOST_FILE]: text });
+    const result = readHostCredentialsConfig({ hostStateRoot: HOST_ROOT, fs });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.path).toBe(HOST_FILE);
+    expect(result.credentials.github?.profiles.default?.sourceKey).toEqual({
+      style: "literal",
+      name: "GITHUB_TOKEN",
+    });
+    expect(result.bindings["product-a"]?.github).toBe("default");
+    const origins = Object.values(result.origins);
+    expect(origins.length).toBeGreaterThan(0);
+    for (const label of origins) {
+      expect(label).toMatch(/^layer=host file=\/host-state\/credentials\/config\.yaml line=\d+$/);
+    }
+    expect(fs.reads.get(HOST_FILE)).toBe(1);
+  });
+
+  test("refuses branches the host file does not own by dotted field", () => {
+    const integrations = readHostCredentialsConfig({
+      hostStateRoot: HOST_ROOT,
+      fs: testFs({
+        [HOST_FILE]: hostYaml(["integrations:", "  github:", "    host: github.com"]),
+      }),
+    });
+    expect(integrations.ok).toBe(false);
+    if (!integrations.ok) {
+      expect(integrations.error.code).toBe("config.value.invalid");
+      expect(integrations.error.key).toContain("integrations.github");
+      expect(integrations.error.message).toContain("credentials/config.yaml");
+    }
+    const legacy = readHostCredentialsConfig({
+      hostStateRoot: HOST_ROOT,
+      fs: testFs({
+        [HOST_FILE]: hostYaml([
+          "github:",
+          "  credential:",
+          "    sourceKey:",
+          "      style: literal",
+          "      name: GITHUB_TOKEN",
+        ]),
+      }),
+    });
+    expect(legacy.ok).toBe(false);
+    if (!legacy.ok) {
+      expect(legacy.error.key).toContain("github.credential");
+      expect(legacy.error.message).toContain("credentials/config.yaml");
+    }
+  });
+
+  test("validates profiles through the shared model", () => {
+    const bad = readHostCredentialsConfig({
+      hostStateRoot: HOST_ROOT,
+      fs: testFs({
+        [HOST_FILE]: hostYaml([
+          "credentials:",
+          "  github:",
+          "    profiles:",
+          "      work:",
+          "        sourceKey:",
+          "          style: literal",
+          "          name: WORK_TOKEN",
+          "        audience: [Bad_Key]",
+        ]),
+      }),
+    });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) {
+      expect(bad.error.code).toBe("config.value.invalid");
+      expect(bad.error.key).toContain("audience");
+      expect(bad.error.message).toContain("Bad_Key");
+    }
+  });
+});
+
+describe("GH-396 every-layer credential placement refusal", () => {
+  const HOST_POINTER = "credentials/config.yaml";
+  const credentialsText = [
+    "credentials:",
+    "  github:",
+    "    profiles:",
+    "      default:",
+    "        sourceKey:",
+    "          style: literal",
+    "          name: GITHUB_TOKEN",
+  ].join("\n");
+  const bindingsText = ["bindings:", "  product-a:", "    github: default"].join("\n");
+  const integrationsText = [
+    "integrations:",
+    "  github:",
+    "    host: github.com",
+    "    credential: default",
+  ].join("\n");
+  const legacyTexts = [
+    {
+      expected: "provider.credentials",
+      text: [
+        "provider:",
+        "  credentials:",
+        "    zai:",
+        "      sourceKey:",
+        "        style: literal",
+        "        name: ZAI_API_KEY",
+      ].join("\n"),
+    },
+    {
+      expected: "github.credential",
+      text: [
+        "github:",
+        "  credential:",
+        "    sourceKey:",
+        "      style: literal",
+        "      name: GITHUB_TOKEN",
+      ].join("\n"),
+    },
+    {
+      expected: "jira.credential",
+      text: [
+        "jira:",
+        "  credential:",
+        "    sourceKey:",
+        "      style: literal",
+        "      name: JIRA_TOKEN",
+      ].join("\n"),
+    },
+  ] as const;
+
+  const expectRefusedAt = (
+    files: Record<string, string>,
+    layer: "system" | "user-global" | "repository-committed" | "repository-local",
+    expectedKey: string,
+    overrides: Partial<FileAcquisitionInput> = {},
+  ): void => {
+    const fs = testFs(files);
+    const result = acquireFileConfig(input({ enableProjectLocalConfig: true, fs, ...overrides }));
+    expect(result.ok, expectedKey).toBe(false);
+    if (result.ok) return;
+    expect(result.error.code).toBe("config.value.invalid");
+    expect(result.error.layer).toBe(layer);
+    expect(result.error.key ?? "").toContain(expectedKey);
+    expect(result.error.message ?? "").toContain(HOST_POINTER);
+  };
+
+  test("repository-committed, user-global and system credentials or bindings refuse by dotted field", () => {
+    for (const [path, layer, text, expected] of [
+      [PATHS.committed, "repository-committed", credentialsText, "credentials.github"],
+      [PATHS.committed, "repository-committed", bindingsText, "bindings.product-a"],
+      [PATHS.user, "user-global", credentialsText, "credentials.github"],
+      [PATHS.user, "user-global", bindingsText, "bindings.product-a"],
+      [PATHS.system, "system", credentialsText, "credentials.github"],
+      [PATHS.system, "system", bindingsText, "bindings.product-a"],
+    ] as const) {
+      expectRefusedAt({ [path]: text }, layer, expected);
+    }
+  });
+
+  test("repository-local credential declarations refuse in supported and legacy branches", () => {
+    expectRefusedAt({ [PATHS.local]: credentialsText }, "repository-local", "credentials.github");
+    expectRefusedAt({ [PATHS.local]: bindingsText }, "repository-local", "bindings.product-a");
+    for (const legacy of legacyTexts) {
+      expectRefusedAt({ [PATHS.local]: legacy.text }, "repository-local", legacy.expected);
+    }
+  });
+
+  test("integrations outside the repository-committed manifest refuse; committed accepts them", () => {
+    for (const [path, layer] of [
+      [PATHS.user, "user-global"],
+      [PATHS.system, "system"],
+      [PATHS.local, "repository-local"],
+    ] as const) {
+      expectRefusedAt({ [path]: integrationsText }, layer, "integrations.github");
+    }
+    const fs = testFs({ [PATHS.committed]: integrationsText });
+    const accepted = acquireFileConfig(input({ fs }));
+    expect(accepted.ok).toBe(true);
+    if (accepted.ok) expect(fs.reads.get(PATHS.committed)).toBe(1);
+  });
+
+  test("committed manifest and legacy credential references stay accepted and resolve", () => {
+    const committed = [
+      "provider:",
+      "  credentials:",
+      "    zai:",
+      "      sourceKey:",
+      "        style: literal",
+      "        name: ZAI_API_KEY",
+      "    deepseek:",
+      "      sourceKey:",
+      "        style: literal",
+      "        name: DEEPSEEK_API_KEY",
+      "github:",
+      "  credential:",
+      "    sourceKey:",
+      "      style: literal",
+      "      name: GITHUB_TOKEN",
+      "jira:",
+      "  credential:",
+      "    sourceKey:",
+      "      style: literal",
+      "      name: JIRA_TOKEN",
+      "integrations:",
+      "  github:",
+      "    host: github.com",
+      "    credential: default",
+    ].join("\n");
+    const fs = testFs({ [PATHS.committed]: committed });
+    const acquired = acquireFileConfig(input({ fs }));
+    expect(acquired.ok).toBe(true);
+    if (!acquired.ok) return;
+    expect(acquired.sources).toHaveLength(1);
+    const resolved = resolveConfig({ sources: acquired.sources });
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    const integrations = resolved.value.values.integrations;
+    expect(integrations).toEqual({
+      github: { host: "github.com", credential: "default" },
+    });
+    const provider = resolved.value.values.provider;
+    expect(
+      typeof provider === "object" && provider !== null && !Array.isArray(provider)
+        ? Object.keys(provider.credentials ?? {}).sort()
+        : [],
+    ).toEqual(["deepseek", "zai"]);
+  });
+
+  test("CI=true default acquisition reports repository-local ci-disabled and reads nothing", () => {
+    const fs = testFs({ [PATHS.local]: credentialsText });
+    const acquired = acquireFileConfig(
+      input({ environment: { CI: "true" }, enableProjectLocalConfig: false, fs }),
+    );
+    expect(acquired.ok).toBe(true);
+    if (!acquired.ok) return;
+    expect(acquired.skipped).toContainEqual({
+      layer: "repository-local",
+      reason: "ci-disabled",
+    });
+    expect(fs.reads.get(PATHS.local)).toBeUndefined();
+  });
+
+  test("default-only and credential-free local configuration resolves byte-identically", () => {
+    const baseline = resolveConfig();
+    expect(baseline.ok).toBe(true);
+    const acquired = acquireFileConfig(
+      input({
+        fs: testFs({ [PATHS.local]: `lane:\n  liveness-interval: 30000\n` }),
+        enableProjectLocalConfig: true,
+      }),
+    );
+    expect(acquired.ok).toBe(true);
+    if (!acquired.ok || !baseline.ok) return;
+    const resolved = resolveConfig({ sources: acquired.sources });
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    for (const key of ["credentials", "bindings", "integrations"]) {
+      expect(Object.hasOwn(resolved.value.values, key)).toBe(false);
+    }
+    expect(JSON.stringify(resolved.value.values.provider)).toBe(
+      JSON.stringify(baseline.value.values.provider),
+    );
   });
 });
