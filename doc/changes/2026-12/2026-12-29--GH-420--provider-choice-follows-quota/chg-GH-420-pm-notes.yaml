@@ -169,3 +169,30 @@ notes:
       @coder remediation.
     type: delivery
     date: "2026-12-29"
+  - text: >-
+      Review round 1 remediation complete. Follow-up tickets filed for
+      out-of-scope process findings: GH-704 (workflow review completion must
+      scope review verdicts to reviewer seat; RFIND-12) and GH-705 (obligation
+      mutate --removal parity with run; RFIND-14). Contract revision 20 (commit
+      a62cf932a) decided validity-aware observation reuse for RFIND-10 (clear
+      any age; provider-outage <300s outage park TTL; credential <900s
+      credential park TTL; parked quota only before governing strictly-future
+      reset, reset_missing stale; floor <maxAgeSeconds) and history-derived
+      projection samples for RFIND-09, adding steps PH-02-S03, PH-03-S03,
+      PH-04-S03, PH-05-S02, PH-06-S03; revision 21 path-sync b5ac6867e declared
+      the eight doc-syncer pages under PH-06. Coder remediation landed: PH-02-S03
+      546dc31d5, PH-03-S03 7a2f7c52d, PH-04-S03 f8217a868, PH-05-S02 7a5242f4d,
+      PH-06-S03 4daa76510, format/cleanup 89c6ec652/b56da7ed3; RFIND-10
+      resolved by coder step PH-02-S03 (7edc64237), RFIND-09 resolved by coder
+      step PH-03-S03 (bf4cb870b). Verify: cmd-docs 318 pass, cmd-policy 40
+      pass, cmd-pins 598 pass, typecheck pass; lint change shows only expected
+      owner-gate change.map.protected at .jaiship/config.yaml (RFIND-05).
+      Delivery re-completed commit 04b2c2535; state review. Re-run @doc-syncer
+      after code change: GAPS_CLOSED, updated TDR-0102, doc/decisions/00-index.md,
+      provider-conditions-and-parks guide and feature-provider-engine/profiles/
+      config-layer/peak-pausing/state-layer pages to validity-aware reuse and
+      history-derived samples; doc-conformance + state-shard current truth 326
+      pass/0 fail; residual gaps none. Next: reviewer round 2 (allowed=yes via
+      material finding).
+    type: delivery
+    date: "2026-12-29"

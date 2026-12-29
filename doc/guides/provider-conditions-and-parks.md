@@ -24,7 +24,7 @@ A provider entry is evaluated for these closed condition kinds:
   a declared IANA zone is evaluated in local seconds-of-day, so a policy never
   depends on the host's zone or on a shell profile.
 - `quota-exhausted` — a subscription token limit is at or above its threshold.
-- `quota-headroom` — a fresh provider observation projects usage to reach its
+- `quota-headroom` — a reusable provider observation projects usage to reach its
   declared `headroomPercent` before the limit reset; the provider parks until
   the latest strictly-future reset among the crossed limits.
 - `budget-exhausted` — a declared spend ceiling is measured at or above its
@@ -123,7 +123,7 @@ composition-supplied observations and by the clamp.
 
 ## Observation ledger, projection, and explain (GH-420)
 
-A fresh provider observation is stored as one additive group-store
+A provider observation is stored as one additive group-store
 `provider.observation` record (schema `delivery.provider.observation.v1`, key
 prefix `provider.observations:`, durable as `sync-committed-before-ack` per
 TDR-0102) with a bounded, secret-free snapshot (`providerName`, `observedAtMs`,
@@ -134,7 +134,7 @@ Observation reuse is validity-aware: reusable only while `ageSeconds < maxAgeSec
 AND condition valid — clear and floor failures to `maxAgeSeconds`, `provider-outage`
 below the 300s outage failure park TTL, credential failures below the 900s
 credential park TTL, and a parked quota token-limit only before its governing
-reset (`reset_missing` is stale) — so a failure past its park TTL or a parked
+reset (an absent or non-future reset, including `reset_missing`, is stale) — so a failure past its park TTL or a parked
 observation at or after its governing reset is re-probed even while younger than
 `maxAgeSeconds`, recovering `clear` and resolving the expired failure/park. The
 shared refresh seam visits only providers of profiles on the preference chain,
