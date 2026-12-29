@@ -107,3 +107,33 @@ notes:
       PH-06-S01.
     type: delivery
     date: "2026-12-29"
+  - text: >-
+      Plan phase PH-06 complete (Record release boundary and reconcile specs):
+      step landings PH-06-S01 8fe718279 and PH-06-S02 d88874006; phase commit
+      c47fd0a19 (AC-16, AC-17). Verify: cmd-release 7 pass; cmd-docs 318 pass;
+      state-shard truth 8 pass; cmd-pins 598 pass/0 fail (39 files); proof
+      suites quota 30, policy 40, freshness 20, deepseek 39, admission 22,
+      selection 39, preflight 11, provider-cli 14, status 8, board 14, daemon
+      14 all pass; pnpm typecheck pass; logs tmp/tmpdir/. Deviations: contract
+      rev 18 removed foreign GH-599 literal from PH-06-S01 action; path-sync
+      added tests/behaviour/provider-policy-adoption.test.ts (balance/floor
+      summary assertion). Lint change: path-unmodified gap closed; only
+      finding is expected owner gate change.map.protected at
+      .jaiship/config.yaml pending owner sign-off (`blockers answer --flag
+      protected-path`). System-spec update (@doc-syncer, phase 7): GAPS_CLOSED
+      - reconciled 20 pages (feature-provider-engine explain/help,
+      feature-cli-entrypoint, overview/glossary, overview/architecture-overview,
+      doc/00-index, guides/engine-first-operations, quality/test-specs
+      dispatch-engine/resident-daemon/state-layer, plus related_changes/body
+      updates on provider-profiles/peak-pausing/dispatch-engine/resident-daemon/
+      config-layer/board/doctor/state-layer/event-taxonomy and
+      provider-conditions-and-parks); verification doc-conformance +
+      state-shard current-truth + engine-first 348 pass, content-inventory/
+      identity-docs/privacy-release/state-shard/engine-first 64 pass,
+      doc-distribution OK 96 docs no drift; residual none in allowed surface;
+      doc/planning/oss-tooling/cli-command-registry.md (doc/planning, outside
+      doc-syncer write roots) provider row omits explain - non-gating
+      observation. Next: record doc-syncer step role and advance delivery ->
+      review.
+    type: delivery
+    date: "2026-12-29"

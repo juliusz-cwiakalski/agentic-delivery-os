@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The read-only doctor command and its bounded delivery.doctor.v1 report: five checks in fixed order (repo, tracker, provider, state, ci), the closed ok/fail/unreachable verdicts, eleven evidence sources, four evidence outcomes, twenty-four reasons, one closed hint template per condition, the additive `compaction-policy-absent` provider annotation derived from non-default compaction origins with explicit precedence and detail clamp order, the structured httpStatus credential-rejection classification, credential presence facts carrying the classified source/reason/remedy projection with the source identity displayed for all four declared source styles, read limits of 50 tracker items and 20 check runs, machine/human bounds, the doctor.check.failed error identity with its deterministic failure summary, per-check containment, quota-free provider diagnosis, the delivery, retro-registry, and action-registry store verdicts plus the additive resident-state-service and shard facts in the state check, production mounting as the forty-third prompt-required family with archive following as the forty-fourth, one shared read-only state verdict read, and zero-write execution."
 links:
-  related_changes: ["GH-224", "GH-229", "GH-232", "GH-236", "GH-277", "GH-279", "GH-280", "GH-286", "GH-288", "GH-287", "GH-394", "GH-542", "GH-571", "GH-566"]
+  related_changes: ["GH-224", "GH-229", "GH-232", "GH-236", "GH-277", "GH-279", "GH-280", "GH-286", "GH-288", "GH-287", "GH-394", "GH-420", "GH-542", "GH-571", "GH-566"]
   related_decisions: ["ADR-0003", "TDR-0005", "TDR-0019", "TDR-0095", "TDR-0101"]
   contracts:
     - "packages/core/src/contracts/doctor.ts"

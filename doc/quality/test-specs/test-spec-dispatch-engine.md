@@ -7,7 +7,7 @@ last_updated: 2026-12-26
 owners: ["engineering"]
 service: delivery-os
 links:
-  related_changes: ["GH-239", "GH-275", "GH-277", "GH-279", "GH-286", "GH-289", "GH-293", "GH-347", "GH-354", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-436", "GH-475", "GH-495", "GH-528", "GH-541", "GH-571", "GH-576", "GH-585", "GH-596", "GH-666", "GH-686"]
+  related_changes: ["GH-239", "GH-275", "GH-277", "GH-279", "GH-286", "GH-289", "GH-293", "GH-347", "GH-354", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-420", "GH-422", "GH-426", "GH-436", "GH-475", "GH-495", "GH-528", "GH-541", "GH-571", "GH-576", "GH-585", "GH-596", "GH-666", "GH-686"]
   related_decisions: ["TDR-0049", "TDR-0050", "TDR-0051", "TDR-0052", "TDR-0053", "TDR-0054", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089", "TDR-0097"]
   feature_spec: doc/spec/features/feature-dispatch-engine.md
 ---
@@ -519,6 +519,28 @@ temporary root) beside `PATH`, the dispatch admission `opencode --version` probe
 resolving the credential and failing closed `config.credential.missing` before
 admission when absent, and the `--resume-prompt` shell-source `env.sh` refusal at
 `input.value.rejected` before any runtime call.
+
+## GH-420 provider observation at admission and dispatch status
+
+The GH-420 suites assert the admission observation refresh and its additive read
+surfaces. `tests/behaviour/provider-nomination-admission.test.ts` covers the
+fresh-observation `quota-headroom` park and profile switch with bounded
+seventeen-field evidence, the stale-or-absent observation refresh before
+nomination (one fetch and one persisted record; a fresh observation reuses with
+zero fetch and no duplicate record), the pay-per-token below-floor refusal, and
+the recovery `profile.reverted` event with path-separated evidence.
+`tests/behaviour/dispatch-status-park.test.ts` asserts the additive
+`providerProfile` and bounded `providerObservation` summary (`providerName`,
+`observedAtMs`/`observedAt`, `ageSeconds`, `maxAgeSeconds`, `condition`,
+`limits` with reset evidence) read from the lane profile and latest
+`provider.observation` ledger record in JSON and human output while existing
+park facts stay intact, and that a pre-change lane omits both fields and keeps
+its existing bytes byte-identical.
+`tests/behaviour/dispatch-admission-preflight.test.ts` pins the preserved
+order: the observation refresh precedes nomination, the credential preflight
+(`ports.preflight`) runs after nomination and before owner-hold and the lease
+claim, refusing with no record appended, and no duplicate change-artifact
+preflight is added.
 
 ## Performance and Bounds Tests
 
