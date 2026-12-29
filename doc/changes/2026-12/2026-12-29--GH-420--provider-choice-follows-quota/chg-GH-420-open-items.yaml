@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-420"
-revision: 3
+revision: 4
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-8eb58cafb2c4bec4df5229c7fe40fc72"
+  key: "idem-9f507cf999c0f1832dd0e28707516f77"
   outcome: "applied"
 blockers: []
 questions:
@@ -19,4 +19,8 @@ questions:
     text: "owner gate: irreversible requires sign-off — five-package minor changeset .changeset/gh-420-provider-choice-follows-quota-minor.md with rollback plan; rollback is revert of GH-420 commits, no destructive migration; merge authority remains with the human owner"
     owner: "owner"
     askedAt: "2026-12-29T11:10:33.695Z"
+  - ref: 4
+    text: "owner gate: protected-path requires sign-off — the diff touches protected .jaiship/config.yaml (subscription profile, preferenceChain [delivery,subscription,paid], watch policy keys 900/80/50/3600); rollback is revert of GH-420 commits; merge authority remains with the human owner"
+    owner: "owner"
+    askedAt: "2026-12-29T11:11:10.758Z"
 decisions: []
