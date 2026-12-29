@@ -12,12 +12,17 @@ import type {
   ProfileEvent,
   ProfileSelectionResult,
   ProviderEngineResult,
+  ProviderObservationCondition,
   ProviderParkView,
   ProviderResolveResult,
   ProviderWatchConditionView,
   StateResult,
 } from "@delivery-os/core/contracts";
-import type { ProviderMigrateReport, ProviderSimulateData } from "@delivery-os/core/provider";
+import type {
+  ProviderMigrateReport,
+  ProviderSimulateData,
+  QuotaProjectionVerdict,
+} from "@delivery-os/core/provider";
 import {
   formatUtcIso,
   isProviderMigrateFileBasename,
@@ -68,6 +73,69 @@ export type ProviderMigrateOutcome =
     }
   | ProviderRuntimeFailure;
 
+export type ProviderExplainInput = {
+  readonly profile?: string;
+  readonly providerName?: string;
+};
+
+export type ProviderExplainFreshness = "fresh" | "stale";
+
+export type ProviderExplainLimit = {
+  readonly type: string;
+  readonly percentage: number;
+  readonly resetEpochMs?: number;
+  readonly burnRate?: number;
+  readonly projectedAtReset?: number;
+  readonly verdict?: QuotaProjectionVerdict;
+  readonly reason?: string;
+};
+
+export type ProviderExplainObservation = {
+  readonly providerName: string;
+  readonly source: string;
+  readonly observedAtMs: number;
+  readonly observedAt: string;
+  readonly ageSeconds: number;
+  readonly maxAgeSeconds: number;
+  readonly freshness: ProviderExplainFreshness;
+  readonly condition: ProviderObservationCondition;
+};
+
+export type ProviderExplainProvider = {
+  readonly providerName: string;
+  readonly observation?: ProviderExplainObservation;
+  readonly limits: readonly ProviderExplainLimit[];
+  readonly maxAgeSeconds: number;
+  readonly headroomPercent: number;
+  readonly expirePercent: number;
+  readonly burnWindowSeconds: number;
+};
+
+export type ProviderExplainProfile = {
+  readonly profile: string;
+  readonly tier: string;
+  readonly eligibility: ProfileEligibility;
+  readonly providers: readonly ProviderExplainProvider[];
+};
+
+export type ProviderExplainNomination = {
+  readonly outcome: "selected" | "refused";
+  readonly profile?: string;
+  readonly tier?: string;
+  readonly code?: string;
+  readonly summary: string;
+  readonly eligibility: readonly ProfileEligibility[];
+};
+
+export type ProviderExplainData = {
+  readonly profiles: readonly ProviderExplainProfile[];
+  readonly nomination: ProviderExplainNomination;
+};
+
+export type ProviderExplainOutcome =
+  | { readonly ok: true; readonly data: ProviderExplainData }
+  | ProviderRuntimeFailure;
+
 export type ProviderCommandRuntime = {
   readonly resolve: (input: {
     readonly chainName?: string;
@@ -86,6 +154,7 @@ export type ProviderCommandRuntime = {
   readonly watchStatus?: (input: {
     readonly providerName?: string;
   }) => Promise<ProviderWatchStatusOutcome>;
+  readonly explain?: (input: ProviderExplainInput) => Promise<ProviderExplainOutcome>;
   readonly simulate?: (input: ProviderSimulateInput) => Promise<ProviderSimulateOutcome>;
   readonly migrate?: (input: ProviderMigrateInput) => Promise<ProviderMigrateOutcome>;
 };
@@ -104,6 +173,11 @@ type Grammar =
       readonly forSpawn: boolean;
     }
   | { readonly kind: "watch-status"; readonly providerName?: string }
+  | {
+      readonly kind: "explain";
+      readonly profile?: string;
+      readonly providerName?: string;
+    }
   | { readonly kind: "simulate"; readonly fixturePath: string }
   | {
       readonly kind: "migrate";
@@ -144,6 +218,30 @@ const grammarOf = (
 ): Grammar | { readonly error: Record<string, unknown> } => {
   const [subcommand, second, ...rest] = positionals;
   if (subcommand === undefined) return invocationError("provider requires a subcommand");
+  if (subcommand === "explain") {
+    if (second !== undefined || rest.length > 0)
+      return invocationError("explain takes no positional");
+    if (
+      flags["--chain"] !== undefined ||
+      flags["--all"] !== undefined ||
+      flags["--agent"] !== undefined ||
+      flags["--for-spawn"] !== undefined ||
+      flags["--fixture"] !== undefined ||
+      flags["--file"] !== undefined ||
+      flags["--profiles-dir"] !== undefined ||
+      flags["--hook"] !== undefined ||
+      flags["--write"] !== undefined
+    ) {
+      return invocationError("explain accepts only --profile and --provider");
+    }
+    const profile = stringFlag(flags, "--profile");
+    const providerName = stringFlag(flags, "--provider");
+    return {
+      kind: "explain",
+      ...(profile === undefined ? {} : { profile }),
+      ...(providerName === undefined ? {} : { providerName }),
+    };
+  }
   if (subcommand === "resolve") {
     if (second !== undefined || rest.length > 0)
       return invocationError("resolve takes no positional");
@@ -406,6 +504,61 @@ const isWatchStatusData = (
   return Array.isArray(providers) && providers.every(isWatchConditionView);
 };
 
+const isExplainData = (value: unknown): value is ProviderExplainData => {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as { readonly profiles?: unknown; readonly nomination?: unknown };
+  return (
+    Array.isArray(candidate.profiles) &&
+    typeof candidate.nomination === "object" &&
+    candidate.nomination !== null
+  );
+};
+
+const explainHumanText = (data: ProviderExplainData): string => {
+  const lines: string[] = [];
+  for (const profile of data.profiles) {
+    const blockers =
+      profile.eligibility.blockers.length === 0
+        ? ""
+        : ` blockers=${profile.eligibility.blockers
+            .map((blocker) => blocker.value)
+            .join(",")}`;
+    lines.push(
+      `profile ${profile.profile} (tier ${profile.tier}) eligibility=${profile.eligibility.verdict}${blockers}`,
+    );
+    for (const provider of profile.providers) {
+      const observation = provider.observation;
+      if (observation === undefined) {
+        lines.push(
+          `  provider ${provider.providerName}: observation none maxAgeSeconds=${provider.maxAgeSeconds}`,
+        );
+      } else {
+        lines.push(
+          `  provider ${provider.providerName}: observation source=${observation.source} ` +
+            `observedAt=${observation.observedAt} ageSeconds=${observation.ageSeconds} ` +
+            `maxAgeSeconds=${observation.maxAgeSeconds} freshness=${observation.freshness} ` +
+            `condition=${observation.condition}`,
+        );
+      }
+      for (const limit of provider.limits) {
+        const reset =
+          limit.resetEpochMs === undefined ? "none" : formatUtcIso(limit.resetEpochMs);
+        const projection =
+          limit.verdict === undefined
+            ? ""
+            : ` burnRate=${limit.burnRate ?? 0} projectedAtReset=${limit.projectedAtReset ?? limit.percentage} ` +
+              `verdict=${limit.verdict} reason=${limit.reason ?? ""}`;
+        lines.push(`    ${limit.type} ${limit.percentage}% reset=${reset}${projection}`);
+      }
+    }
+  }
+  const nomination = data.nomination;
+  const selected = nomination.profile === undefined ? "" : ` ${nomination.profile}`;
+  const code = nomination.code === undefined ? "" : ` (${nomination.code})`;
+  lines.push(`nomination=${nomination.outcome}${selected}${code}: ${nomination.summary}`);
+  return lines.join("\n");
+};
+
 export const createProviderCommandDefinition = (
   runtime: ProviderCommandRuntime,
 ): CommandDefinition => ({
@@ -444,6 +597,7 @@ export const createProviderCommandDefinition = (
         `skipped ${data.simulation.summary.skippedCount}; announcements ${codes}`,
       ].join("\n");
     }
+    if (isExplainData(data)) return explainHumanText(data);
     if (isWatchStatusData(data)) {
       return data.providers
         .map((provider) => {
@@ -628,6 +782,21 @@ export const createProviderCommandDefinition = (
       );
       if (!result.ok) return providerError(result.code, result.summary);
       return { data: { providers: result.providers } };
+    }
+
+    if (grammar.kind === "explain") {
+      if (runtime.explain === undefined) {
+        return providerError(
+          "input.value.rejected",
+          "provider explain is not wired on this surface",
+        );
+      }
+      const result = await runtime.explain({
+        ...(grammar.profile === undefined ? {} : { profile: grammar.profile }),
+        ...(grammar.providerName === undefined ? {} : { providerName: grammar.providerName }),
+      });
+      if (!result.ok) return providerError(result.code, result.summary);
+      return { data: result.data };
     }
 
     const result = runtime.parks(

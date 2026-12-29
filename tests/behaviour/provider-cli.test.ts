@@ -9,9 +9,17 @@ import type {
   QuotaTransport,
   StateStorePort,
 } from "@delivery-os/core/contracts";
+import {
+  createProviderObservationRecord,
+  persistProviderObservation,
+  providerObservationRecordKey,
+  type QuotaProjectionSample,
+} from "@delivery-os/core/provider";
 import { assertEnvelopeContract } from "@delivery-os/testkit";
 import { createConfigProgram } from "../../packages/cli/src/edge";
+import { helpEntryFor, renderHelp } from "../../packages/cli/src/help";
 import { type CliDependencies, runCli } from "../../packages/cli/src/index";
+import { resolveBrandIdentity } from "../../packages/core/src/branding";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 
 const NOW = Date.UTC(2026, 0, 1, 0, 0, 0);
@@ -69,10 +77,18 @@ const outage: QuotaTransport = {
   },
 };
 
+type RunOptions = {
+  readonly config?: string;
+  readonly credentialPort?: CredentialPort;
+  readonly clock?: ProviderClock;
+  readonly projectionSamples?: Readonly<Record<string, readonly QuotaProjectionSample[]>>;
+};
+
 const run = async (
   args: readonly string[],
   quota: QuotaTransport,
   reuse?: { readonly store: StateStorePort; readonly root: string },
+  options?: RunOptions,
 ): Promise<{
   exitCode: number;
   stdout: string;
@@ -93,7 +109,7 @@ const run = async (
       exists: (path) => path === "/repo/.synthetic/config.yaml",
       readText: (path) => {
         if (path !== "/repo/.synthetic/config.yaml") throw new Error("missing file");
-        return CONFIG;
+        return options?.config ?? CONFIG;
       },
     },
     repositoryIo: {
@@ -102,12 +118,15 @@ const run = async (
       readText: () => "",
     },
     provider: {
-      clock,
-      credentialPort,
+      clock: options?.clock ?? clock,
+      credentialPort: options?.credentialPort ?? credentialPort,
       transport: quota,
       sleep: { sleep: async () => undefined },
       stateStore: store,
       newFenceToken: () => `fence-${counter++}`,
+      ...(options?.projectionSamples === undefined
+        ? {}
+        : { projectionSamples: options.projectionSamples }),
     },
   });
   if (!program.ok) throw new Error("program composition failed");
@@ -280,5 +299,391 @@ describe("TC-PROV-044/046 invalid flags and exact-code classification", () => {
         removeRoot(result.root);
       }
     }
+  });
+});
+
+/* ------------------------- GH-420 TC-11 provider explain ---------------- */
+
+const EXPLAIN_NOW = Date.UTC(2026, 0, 1, 6, 30, 0);
+const RESET_EXHAUST = EXPLAIN_NOW + 1_800_000;
+const RESET_EXPIRE = EXPLAIN_NOW + 7_200_000;
+const RESET_CLEAR = EXPLAIN_NOW + 3_600_000;
+
+const DISABLED_OVERRIDE = `        peakPolicy:
+          enabled: false
+          override:
+            graceSeconds: 300
+            windows:
+              - { timezone: UTC, startSecondsOfDay: 21600, endSecondsOfDay: 36000, multiplier: 3, bufferBeforeSeconds: 300, bufferAfterSeconds: 600, days: [mon, tue, wed, thu, fri] }
+`;
+
+const DISABLED_NO_OVERRIDE = `        peakPolicy:
+          enabled: false
+`;
+
+const explainConfig = (primaryPolicy: string): string => `provider:
+  defaultChain: ch
+  credentials:
+    zai:
+      sourceKey:
+        style: literal
+        name: ZAI_API_KEY
+  entries:
+    p0:
+      class: subscription
+    p1:
+      class: pay-per-token
+  chains:
+    ch:
+      entries:
+        - p0
+        - p1
+      allowPaidFallback: true
+  profiles:
+    tiers:
+      t:
+        description: explain tier
+    profiles:
+      primary:
+        tier: t
+        providers: [p0]
+        seats:
+          seat:
+            model: p0-model
+            pacingClass: judgment
+            capability: text-only
+${primaryPolicy}      fallback:
+        tier: t
+        providers: [p1]
+        seats:
+          seat:
+            model: p1-model
+            pacingClass: judgment
+            capability: text-only
+    preferenceChain:
+      base: primary
+      fallbacks: [fallback]
+    watch:
+      p0:
+        mapping: coding-plan-windows
+        endpoint: https://p0.test/quota
+        credentialRef: zai
+        thresholdPercent: 100
+        maxAgeSeconds: 900
+        headroomPercent: 80
+        expirePercent: 50
+        burnWindowSeconds: 3600
+      p1:
+        mapping: coding-plan-windows
+        endpoint: https://p1.test/quota
+        credentialRef: zai
+        thresholdPercent: 100
+        maxAgeSeconds: 900
+`;
+
+const seedObservation = (
+  store: StateStorePort,
+  record: Parameters<typeof createProviderObservationRecord>[0],
+  fenceToken: string,
+): void => {
+  const persisted = persistProviderObservation({
+    store,
+    fenceToken,
+    record: createProviderObservationRecord(record),
+  });
+  if (!persisted.ok) throw new Error(`seed failed: ${persisted.error.code}`);
+};
+
+const p0Samples: readonly QuotaProjectionSample[] = [
+  {
+    observedAtMs: EXPLAIN_NOW - 1_800_000,
+    limits: [
+      { type: "TOKENS_LIMIT", percentage: 50, resetEpochMs: RESET_EXHAUST },
+      { type: "TOKENS_LIMIT", percentage: 9, resetEpochMs: RESET_EXPIRE },
+    ],
+  },
+];
+
+const seedExplainStore = (store: StateStorePort): void => {
+  seedObservation(
+    store,
+    {
+      providerName: "p0",
+      observedAtMs: EXPLAIN_NOW,
+      source: "watch:p0",
+      condition: "clear",
+      limits: [
+        { type: "TOKENS_LIMIT", percentage: 60, resetEpochMs: RESET_EXHAUST },
+        { type: "TOKENS_LIMIT", percentage: 10, resetEpochMs: RESET_EXPIRE },
+      ],
+    },
+    "seed-p0",
+  );
+  seedObservation(
+    store,
+    {
+      providerName: "p1",
+      observedAtMs: EXPLAIN_NOW - 1_250_000,
+      source: "watch:p1",
+      condition: "clear",
+      limits: [{ type: "TOKENS_LIMIT", percentage: 55, resetEpochMs: RESET_CLEAR }],
+    },
+    "seed-p1",
+  );
+};
+
+type ExplainLimit = {
+  readonly type: string;
+  readonly percentage: number;
+  readonly resetEpochMs?: number;
+  readonly burnRate?: number;
+  readonly projectedAtReset?: number;
+  readonly verdict?: string;
+  readonly reason?: string;
+};
+
+type ExplainProvider = {
+  readonly providerName: string;
+  readonly observation?: {
+    readonly source: string;
+    readonly observedAtMs: number;
+    readonly observedAt: string;
+    readonly ageSeconds: number;
+    readonly maxAgeSeconds: number;
+    readonly freshness: string;
+    readonly condition: string;
+  };
+  readonly limits: readonly ExplainLimit[];
+  readonly maxAgeSeconds: number;
+  readonly headroomPercent: number;
+  readonly expirePercent: number;
+  readonly burnWindowSeconds: number;
+};
+
+type ExplainProfile = {
+  readonly profile: string;
+  readonly eligibility: { readonly verdict: string };
+  readonly providers: readonly ExplainProvider[];
+};
+
+type ExplainData = {
+  readonly profiles: readonly ExplainProfile[];
+  readonly nomination: {
+    readonly outcome: string;
+    readonly profile?: string;
+    readonly eligibility: readonly { readonly profile: string; readonly verdict: string }[];
+  };
+};
+
+const explainRun = async (
+  args: readonly string[],
+  options?: {
+    readonly config?: string;
+    readonly projectionSamples?: Readonly<Record<string, readonly QuotaProjectionSample[]>>;
+  },
+): Promise<{
+  readonly exitCode: number;
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly data?: ExplainData;
+  readonly error?: { readonly code?: string; readonly summary?: string };
+  readonly stateChanged: boolean;
+  readonly credentialCalls: number;
+  readonly transportCalls: number;
+}> => {
+  const root = makeTempRoot("provider-cli-explain");
+  const store = openStore(makeIdentity(root)).store;
+  seedExplainStore(store);
+  const integrityBefore = store.checkIntegrity();
+  const docBefore = store.read({ requiredKeys: [providerObservationRecordKey("p0")] });
+  let credentialCalls = 0;
+  let transportCalls = 0;
+  const countingCredential: CredentialPort = {
+    resolve: () => {
+      credentialCalls += 1;
+      return { ok: true, material: { value: "CANARY-SECRET" } };
+    },
+  };
+  const countingTransport: QuotaTransport = {
+    send: async () => {
+      transportCalls += 1;
+      throw new Error("provider explain must not fetch");
+    },
+  };
+  try {
+    const result = await run(
+      ["explain", ...args],
+      countingTransport,
+      { store, root },
+      {
+        config: explainConfig(options?.config ?? DISABLED_OVERRIDE),
+        credentialPort: countingCredential,
+        clock: { nowMs: () => EXPLAIN_NOW },
+        projectionSamples: options?.projectionSamples ?? { p0: p0Samples },
+      },
+    );
+    const parsed = (
+      result.stdout.trim().startsWith("{") ? JSON.parse(result.stdout) : {}
+    ) as {
+      readonly data?: ExplainData;
+      readonly error?: { readonly code?: string; readonly summary?: string };
+    };
+    const integrityAfter = store.checkIntegrity();
+    const docAfter = store.read({ requiredKeys: [providerObservationRecordKey("p0")] });
+    const countBefore = integrityBefore.ok ? integrityBefore.value.evidence.recordCount : -1;
+    const countAfter = integrityAfter.ok ? integrityAfter.value.evidence.recordCount : -2;
+    return {
+      exitCode: result.exitCode,
+      stdout: result.stdout,
+      stderr: result.stderr,
+      ...(parsed.data === undefined ? {} : { data: parsed.data }),
+      ...(parsed.error === undefined ? {} : { error: parsed.error }),
+      stateChanged: countBefore !== countAfter || JSON.stringify(docBefore) !== JSON.stringify(docAfter),
+      credentialCalls,
+      transportCalls,
+    };
+  } finally {
+    removeRoot(root);
+  }
+};
+
+describe("GH-420 TC-11 provider explain is read-only and projects the effective schedule", () => {
+  test("JSON lists observation, freshness, limits, projection, verdict and nomination with zero writes/fetch/credential reads", async () => {
+    const result = await explainRun(["--json"]);
+    expect(result.exitCode).toBe(0);
+    expect(result.data).toBeDefined();
+    const primary = result.data?.profiles.find((profile) => profile.profile === "primary");
+    expect(primary?.eligibility.verdict).toBe("eligible");
+    const p0 = primary?.providers.find((provider) => provider.providerName === "p0");
+    expect(p0?.observation).toMatchObject({
+      source: "watch:p0",
+      observedAt: new Date(EXPLAIN_NOW).toISOString(),
+      ageSeconds: 0,
+      maxAgeSeconds: 900,
+      freshness: "fresh",
+      condition: "clear",
+    });
+    expect(p0?.headroomPercent).toBe(80);
+    expect(p0?.expirePercent).toBe(50);
+    expect(p0?.burnWindowSeconds).toBe(3600);
+    const [exhaust, expire] = p0?.limits ?? [];
+    expect(exhaust).toMatchObject({
+      type: "TOKENS_LIMIT",
+      percentage: 60,
+      resetEpochMs: RESET_EXHAUST,
+      verdict: "will-exhaust",
+    });
+    expect(exhaust?.burnRate).toBeCloseTo(10 / 1800, 10);
+    expect(exhaust?.projectedAtReset).toBeCloseTo(90, 10);
+    expect(exhaust?.reason).toContain("headroomPercent 80");
+    expect(expire).toMatchObject({
+      type: "TOKENS_LIMIT",
+      percentage: 10,
+      resetEpochMs: RESET_EXPIRE,
+      verdict: "will-expire",
+    });
+    expect(expire?.projectedAtReset).toBeCloseTo(22, 10);
+    expect(expire?.reason).toContain("headroom relaxed to exhaustion threshold 100");
+
+    const fallback = result.data?.profiles.find((profile) => profile.profile === "fallback");
+    const p1 = fallback?.providers.find((provider) => provider.providerName === "p1");
+    expect(p1?.observation).toMatchObject({
+      source: "watch:p1",
+      ageSeconds: 1250,
+      maxAgeSeconds: 900,
+      freshness: "stale",
+    });
+    expect(p1?.limits[0]).toMatchObject({
+      type: "TOKENS_LIMIT",
+      percentage: 55,
+      resetEpochMs: RESET_CLEAR,
+      burnRate: 0,
+      projectedAtReset: 55,
+      verdict: "clear",
+    });
+    expect(result.data?.nomination).toMatchObject({
+      outcome: "selected",
+      profile: "primary",
+    });
+    expect(result.data?.nomination.eligibility.map((entry) => entry.profile)).toEqual([
+      "primary",
+      "fallback",
+    ]);
+    expect(result.data?.nomination.eligibility[1]?.verdict).toBe("shadowed");
+    expect(result.stateChanged).toBe(false);
+    expect(result.credentialCalls).toBe(0);
+    expect(result.transportCalls).toBe(0);
+    expect(result.stdout).not.toContain("CANARY-SECRET");
+  });
+
+  test("a disabled policy's retained override schedule changes the projected figure and verdict", async () => {
+    const withOverride = await explainRun(["--json"]);
+    const withoutOverride = await explainRun(["--json"], {
+      config: DISABLED_NO_OVERRIDE,
+    });
+    const firstLimit = (result: typeof withOverride) =>
+      result.data?.profiles
+        .find((profile) => profile.profile === "primary")
+        ?.providers.find((provider) => provider.providerName === "p0")?.limits[0];
+    expect(firstLimit(withOverride)).toMatchObject({ verdict: "will-exhaust" });
+    expect(firstLimit(withOverride)?.projectedAtReset).toBeCloseTo(90, 10);
+    expect(firstLimit(withoutOverride)).toMatchObject({ verdict: "clear" });
+    expect(firstLimit(withoutOverride)?.projectedAtReset).toBeCloseTo(70, 10);
+  });
+
+  test("human mode renders observation, limits, projection and nomination", async () => {
+    const result = await explainRun([]);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("profile primary (tier t) eligibility=eligible");
+    expect(result.stdout).toContain("provider p0: observation source=watch:p0");
+    expect(result.stdout).toContain(
+      `observedAt=${new Date(EXPLAIN_NOW).toISOString()} ageSeconds=0 maxAgeSeconds=900 freshness=fresh condition=clear`,
+    );
+    expect(result.stdout).toContain(`TOKENS_LIMIT 60% reset=${new Date(RESET_EXHAUST).toISOString()}`);
+    expect(result.stdout).toContain("burnRate=");
+    expect(result.stdout).toContain("projectedAtReset=");
+    expect(result.stdout).toContain("verdict=will-exhaust");
+    expect(result.stdout).toContain("reason=");
+    expect(result.stdout).toContain("provider p1: observation source=watch:p1");
+    expect(result.stdout).toContain("freshness=stale");
+    expect(result.stdout).toContain("nomination=selected primary");
+    expect(result.stdout).not.toContain("CANARY-SECRET");
+  });
+
+  test("filters narrow to one profile or provider and unknown filters refuse classified invalid input", async () => {
+    const byProfile = await explainRun(["--profile", "fallback", "--json"]);
+    expect(byProfile.exitCode).toBe(0);
+    expect(byProfile.data?.profiles.map((profile) => profile.profile)).toEqual(["fallback"]);
+    expect(byProfile.data?.profiles[0]?.providers.map((provider) => provider.providerName)).toEqual([
+      "p1",
+    ]);
+
+    const byProvider = await explainRun(["--provider", "p1", "--json"]);
+    expect(byProvider.exitCode).toBe(0);
+    expect(byProvider.data?.profiles.map((profile) => profile.profile)).toEqual(["fallback"]);
+    expect(byProvider.data?.profiles[0]?.providers.map((provider) => provider.providerName)).toEqual([
+      "p1",
+    ]);
+
+    for (const args of [
+      ["--profile", "unknown", "--json"],
+      ["--provider", "unknown", "--json"],
+      ["--chain", "ch", "--json"],
+      ["extra", "--json"],
+    ] as const) {
+      const result = await explainRun(args);
+      expect(result.exitCode, args.join(" ")).toBe(1);
+      expect(result.error?.code, args.join(" ")).toBe("input.value.rejected");
+      expect(result.stderr.length).toBeGreaterThan(0);
+    }
+  });
+
+  test("provider help lists the eighth subcommand explain with usage", () => {
+    const family = helpEntryFor(["provider"]);
+    expect(family).toBeDefined();
+    const brand = resolveBrandIdentity({ workingName: "synthetic" });
+    if (!brand.ok || family === undefined) throw new Error("help entry unavailable");
+    const rendered = renderHelp(family, brand.value);
+    expect(rendered).toContain("provider explain [--profile <name>] [--provider <name>]");
   });
 });

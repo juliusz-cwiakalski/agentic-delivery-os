@@ -487,18 +487,24 @@ import {
   createProviderWatchStatus,
   effectivePeakPolicyZoneNames,
   effectivePeakRulesOf,
+  effectiveProjectionRulesFor,
   evaluateEffectivePeakWindow,
   evaluateProfileLifecycle,
+  formatUtcIso,
   isWatchObservationStale,
   normaliseProviderPathEvidence,
   normaliseZoneName,
+  projectQuotaLimits,
   PROVIDER_MIGRATE_TARGET_NAME,
+  PROVIDER_WATCH_DEFAULT_BURN_WINDOW_SECONDS,
+  PROVIDER_WATCH_DEFAULT_EXPIRE_PERCENT,
   PROVIDER_WATCH_DEFAULT_HEADROOM_PERCENT,
   PROVIDER_WATCH_DEFAULT_MAX_AGE_SECONDS,
   type ProviderAdmissionPathEvidence,
   type ProviderMigrateAssignment,
   type ProviderMigrateRefusalReason,
   type ProviderMigrateSourceState,
+  type QuotaProjectionSample,
   parseAndValidateProfileConfiguration,
   parseAndValidateProviderConfiguration,
   parseProfileConfiguration,
@@ -690,6 +696,11 @@ import {
 import {
   createProviderCommandDefinition,
   type ProviderCommandRuntime,
+  type ProviderExplainData,
+  type ProviderExplainLimit,
+  type ProviderExplainObservation,
+  type ProviderExplainProfile,
+  type ProviderExplainProvider,
 } from "./commands/provider.js";
 import { createPushCommandDefinition, type PushCommandRuntime } from "./commands/push.js";
 import {
@@ -2624,6 +2635,13 @@ export type ProviderComposition = {
    * which is the delivered production steady state.
    */
   readonly availabilityObservations?: Readonly<Record<string, ProviderAvailabilityObservation>>;
+  /**
+   * Optional historical observation samples keyed by provider name for the
+   * read-only `provider explain` projection (GH-420, API-08). Absent means the
+   * burn rate is computed from the latest observation alone (zero under two
+   * samples); never fetched or persisted.
+   */
+  readonly projectionSamples?: Readonly<Record<string, readonly QuotaProjectionSample[]>>;
   /**
    * The zone seam the peak evaluation binds through (GH-350 F-1/F-8, ADR-0013).
    * Absent means the engine's zone-unaware default: a non-UTC window refuses
@@ -7376,6 +7394,233 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
             ? {}
             : { observedAtMs: provider.watchObservedAtMs() }),
         });
+      },
+      explain: async (input) => {
+        const snapshot = resolve({});
+        if (!snapshot.ok) {
+          return {
+            ok: false,
+            code: snapshot.error.code,
+            summary: `configuration rejected (${snapshot.error.code})`,
+          };
+        }
+        const providerParsed = parseAndValidateProviderConfiguration(snapshot.value.config.values);
+        if (!providerParsed.ok) {
+          return {
+            ok: false,
+            code: providerParsed.error.code,
+            summary: providerParsed.error.detail,
+          };
+        }
+        const profileParsed = parseAndValidateProfileConfiguration(
+          snapshot.value.config.values,
+          providerParsed.config,
+        );
+        if (!profileParsed.ok) {
+          return {
+            ok: false,
+            code: profileParsed.error.code,
+            summary: profileParsed.error.detail,
+          };
+        }
+        if (
+          input.profile !== undefined &&
+          profileParsed.config.profiles[input.profile] === undefined
+        ) {
+          return {
+            ok: false,
+            code: "input.value.rejected",
+            summary: `profile ${input.profile} is not declared`,
+          };
+        }
+        if (
+          input.providerName !== undefined &&
+          providerParsed.config.entries[input.providerName] === undefined
+        ) {
+          return {
+            ok: false,
+            code: "input.value.rejected",
+            summary: `provider ${input.providerName} is not declared`,
+          };
+        }
+        const nowMs = provider.clock.nowMs();
+        const zoneFactsFor = provider.zoneFactsFor ?? providerZoneFactsFor;
+        const observationsRead = readProviderObservations(provider.stateStore);
+        if (!observationsRead.ok) {
+          return {
+            ok: false,
+            code: observationsRead.error.code,
+            summary: `observation ledger read failed (${observationsRead.error.code})`,
+          };
+        }
+        const observationsByProvider = new Map(
+          observationsRead.value.map((record) => [record.providerName, record] as const),
+        );
+        const probe = createResolvedProviderProbe(
+          providerParsed.config.entries,
+          nowMs,
+          zoneFactsFor,
+          {
+            store: provider.stateStore,
+            ...(profileParsed.config.watch === undefined
+              ? {}
+              : { watch: profileParsed.config.watch }),
+            ...(provider.availabilityObservations === undefined
+              ? {}
+              : { observations: provider.availabilityObservations }),
+          },
+        );
+        const selection = selectProfile({
+          profiles: profileParsed.config,
+          probe,
+          nowMs,
+          zoneFacts: zoneFactsFor,
+        });
+        const nomination: ProviderExplainData["nomination"] = selection.ok
+          ? {
+              outcome: "selected",
+              profile: selection.decision.profile,
+              tier: selection.decision.tier,
+              summary: `selected profile ${selection.decision.profile}`,
+              eligibility: selection.decision.eligibility,
+            }
+          : {
+              outcome: "refused",
+              code: selection.code,
+              summary: selection.summary,
+              eligibility: selection.eligibility,
+            };
+        const selectionEligibility = selection.ok
+          ? selection.decision.eligibility
+          : selection.eligibility;
+        const eligibilityByProfile = new Map(
+          selectionEligibility.map((entry) => [entry.profile, entry] as const),
+        );
+        const eligibilityFor = (profileName: string) => {
+          const found = eligibilityByProfile.get(profileName);
+          if (found !== undefined) return found;
+          const derived = selectProfile({
+            profiles: {
+              ...profileParsed.config,
+              preferenceChain: { base: profileName, fallbacks: [], order: [profileName] },
+            },
+            probe,
+            nowMs,
+            zoneFacts: zoneFactsFor,
+          });
+          const derivedEligibility = derived.ok ? derived.decision.eligibility : derived.eligibility;
+          return (
+            derivedEligibility.find((entry) => entry.profile === profileName) ?? {
+              profile: profileName,
+              verdict: derived.ok ? ("eligible" as const) : ("ineligible" as const),
+              blockers: [],
+            }
+          );
+        };
+        const chainOrder = profileParsed.config.preferenceChain?.order ?? [];
+        const declaredNames = Object.keys(profileParsed.config.profiles);
+        const orderedNames: string[] = [];
+        for (const name of [...chainOrder, ...[...declaredNames].sort()]) {
+          if (declaredNames.includes(name) && !orderedNames.includes(name)) orderedNames.push(name);
+        }
+        const profileNames =
+          input.profile === undefined ? orderedNames : [input.profile];
+        const profiles: ProviderExplainProfile[] = [];
+        for (const profileName of profileNames) {
+          const profile = profileParsed.config.profiles[profileName];
+          if (profile === undefined) continue;
+          let providers = profile.providers;
+          if (input.providerName !== undefined) {
+            if (!providers.includes(input.providerName)) continue;
+            providers = [input.providerName];
+          }
+          const projectionRules = effectiveProjectionRulesFor(profile);
+          const explainedProviders: ProviderExplainProvider[] = [];
+          for (const providerName of providers) {
+            const target = profileParsed.config.watch?.[providerName];
+            const maxAgeSeconds =
+              target === undefined
+                ? PROVIDER_WATCH_DEFAULT_MAX_AGE_SECONDS
+                : watchTargetMaxAgeSeconds(target);
+            const headroomPercent =
+              target?.headroomPercent ?? PROVIDER_WATCH_DEFAULT_HEADROOM_PERCENT;
+            const expirePercent = target?.expirePercent ?? PROVIDER_WATCH_DEFAULT_EXPIRE_PERCENT;
+            const burnWindowSeconds =
+              target?.burnWindowSeconds ?? PROVIDER_WATCH_DEFAULT_BURN_WINDOW_SECONDS;
+            const record = observationsByProvider.get(providerName);
+            let observation: ProviderExplainObservation | undefined;
+            const limits: ProviderExplainLimit[] = [];
+            if (record !== undefined) {
+              const ageSeconds = watchObservationAgeSeconds({
+                nowMs,
+                observedAtMs: record.observedAtMs,
+              });
+              observation = {
+                providerName,
+                source: record.source,
+                observedAtMs: record.observedAtMs,
+                observedAt: formatUtcIso(record.observedAtMs),
+                ageSeconds,
+                maxAgeSeconds,
+                freshness: isWatchObservationStale({ ageSeconds, maxAgeSeconds })
+                  ? "stale"
+                  : "fresh",
+                condition: record.condition,
+              };
+              const projections = projectQuotaLimits({
+                observation: { limits: record.limits },
+                samples: provider.projectionSamples?.[providerName] ?? [],
+                nowMs,
+                headroomPercent,
+                expirePercent,
+                burnWindowSeconds,
+                ...(projectionRules === undefined ? {} : { projectionRules }),
+                zoneFacts: zoneFactsFor,
+              });
+              let tokenIndex = 0;
+              for (const limit of record.limits) {
+                const base = {
+                  type: limit.type,
+                  percentage: limit.percentage,
+                  ...(limit.resetEpochMs === undefined ? {} : { resetEpochMs: limit.resetEpochMs }),
+                };
+                if (limit.type !== "TOKENS_LIMIT") {
+                  limits.push(base);
+                  continue;
+                }
+                const projection = projections[tokenIndex];
+                tokenIndex += 1;
+                limits.push(
+                  projection === undefined
+                    ? base
+                    : {
+                        ...base,
+                        burnRate: projection.burnRate,
+                        projectedAtReset: projection.projectedAtReset,
+                        verdict: projection.verdict,
+                        reason: projection.reason,
+                      },
+                );
+              }
+            }
+            explainedProviders.push({
+              providerName,
+              ...(observation === undefined ? {} : { observation }),
+              limits,
+              maxAgeSeconds,
+              headroomPercent,
+              expirePercent,
+              burnWindowSeconds,
+            });
+          }
+          profiles.push({
+            profile: profileName,
+            tier: profile.tier,
+            eligibility: eligibilityFor(profileName),
+            providers: explainedProviders,
+          });
+        }
+        return { ok: true, data: { profiles, nomination } };
       },
     };
     commands.provider = createProviderCommandDefinition(providerRuntime);
