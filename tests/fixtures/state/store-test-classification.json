@@ -908,6 +908,10 @@
       "class": "contract"
     },
     {
+      "path": "tests/behaviour/provider-profile-spawn.test.ts",
+      "class": "contract"
+    },
+    {
       "path": "tests/behaviour/provider-quota-evaluation.test.ts",
       "class": "contract"
     },
