@@ -662,10 +662,11 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
   // re-entered child resolves the same project state root the parent did.
   const stateDirectoryBinding =
     composition.stateDirectoryEnvironmentValue ?? composition.stateDirectory;
+  const scope = daemonScopeDigest(composition.stateDirectory);
   // GH-417 host-scoped service: the state service lock scope is the host root it
   // serves (the same value the service-main host-scoped lock writes), so daemon
   // composition recognises its own live service instead of a foreign root.
-  const scope = daemonScopeDigest(stateDirectoryBinding);
+  const serviceScope = daemonScopeDigest(stateDirectoryBinding);
   // The unit's working directory: a project-scoped state root is derived from the
   // checkout, so the unit must run where the checkout identity resolves.
   const workingDirectory = composition.workingDirectory;
@@ -703,7 +704,7 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
     if (current.record.scope === undefined) {
       return { kind: "unknown", record: current.record, cause: "scope-absent" };
     }
-    if (current.record.scope !== scope) return { kind: "foreign", record: current.record };
+    if (current.record.scope !== serviceScope) return { kind: "foreign", record: current.record };
     return { kind: "own", record: current.record };
   };
   const serviceLockConflictDetail = (

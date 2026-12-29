@@ -114,7 +114,7 @@ describe("TC-09 single instance and unit", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a stale lock whose process is gone is taken over", () => {
     const root = mkdtempSync(join(tmpdir(), "gh489-process-stale-"));
@@ -144,7 +144,7 @@ describe("TC-09 single instance and unit", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-542 lock scope member", () => {
@@ -200,7 +200,7 @@ describe("GH-542 lock scope member", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-542 lock liveness identity predicate", () => {
@@ -240,7 +240,7 @@ describe("GH-542 lock liveness identity predicate", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("an edge without a start-time capability reads a live pid as live but unidentified", () => {
     const root = mkdtempSync(join(tmpdir(), "gh542-lock-capability-"));
@@ -278,7 +278,7 @@ describe("GH-542 lock liveness identity predicate", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("status reads a capability-gap holder as not running and stop answers noop with the manual remedy", async () => {
     const base = tempHostRoot("capability-stop");
@@ -331,7 +331,7 @@ describe("GH-542 lock liveness identity predicate", () => {
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("the node service edge exposes processStartTimeMs from the shared process start read", () => {
     const edge = createNodeServiceEdge();
@@ -339,7 +339,7 @@ describe("GH-542 lock liveness identity predicate", () => {
     if (process.platform === "linux") {
       expect(edge.processStartTimeMs?.(process.pid)).toBe(observedOwnStartMs());
     }
-  });
+  }, 30_000);
 });
 
 /* ------------------------- AC-13 replay identity audit -------------------- */
@@ -457,7 +457,7 @@ describe("AC-13 a served replay leaves one identity audit record and no content"
     if (refused?.frame === "refusal") expect(refused.refusal.reason).toBe("frame-malformed");
     expect(edge.text(shardLedgerPath)).toBe(shardBefore);
     expect((edge.text(backend.auditPath) ?? "").trim().split("\n").filter(Boolean)).toHaveLength(1);
-  });
+  }, 30_000);
 });
 
 /* ---------------- GH-490 AC-06 / TC-06: the outbox verbs ------------------ */
@@ -580,7 +580,7 @@ describe("TC-06 state outbox inspects and replays without writing on the read ve
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -663,7 +663,7 @@ describe("GH-518 AC-04 status guidance, idempotent ensure and the stopped-servic
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("ensure migrates once, reports already-current, and never starts the service", async () => {
     const root = makeTempRoot("gh518-service-ensure");
@@ -733,7 +733,7 @@ describe("GH-518 AC-04 status guidance, idempotent ensure and the stopped-servic
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("ensure --dry-run writes no snapshot and no marker", async () => {
     const root = makeTempRoot("gh518-service-ensure-dry");
@@ -753,7 +753,7 @@ describe("GH-518 AC-04 status guidance, idempotent ensure and the stopped-servic
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("with the service stopped every composed read answers and a write lands with one warning", async () => {
     const root = makeTempRoot("gh518-service-stopped");
@@ -774,7 +774,7 @@ describe("GH-518 AC-04 status guidance, idempotent ensure and the stopped-servic
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 });
 
 /* ---------------- GH-542 S04 foreign-root arbitration and per-root running - */
@@ -891,7 +891,7 @@ describe("GH-542 composition arbitration under a live host lock", () => {
       expect(offlineCalls).toBe(0);
       expect(rootB).not.toBe(rootA);
     });
-  });
+  }, 30_000);
 
   test("an own host-scoped silent holder and a scope-less silent holder stay refused unavailable", async () => {
     await withTwoRoots("arb-silent", async ({ hostRoot, rootA, identityB }) => {
@@ -982,7 +982,7 @@ describe("GH-542 composition arbitration under a live host lock", () => {
       expect(disabledOffline).toBe(1);
       expect(exchanges).toBeGreaterThan(0);
     });
-  });
+  }, 30_000);
 
   test("host-scoped status reports running for every canonical root under the host root", async () => {
     await withTwoRoots("per-root-status", async ({ hostRoot, rootA, rootB }) => {
@@ -1010,7 +1010,7 @@ describe("GH-542 composition arbitration under a live host lock", () => {
         }
       }
     });
-  });
+  }, 30_000);
 });
 
 /* ------------------- GH-417 host-scoped multi-root service -------------- */

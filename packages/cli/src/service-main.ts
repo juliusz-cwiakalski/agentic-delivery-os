@@ -34,11 +34,11 @@ import {
   startOutboxDrain,
   stateServiceAvailability,
   stateServiceDigest,
+  unboundStateRoot,
 } from "@delivery-os/core";
 import {
+  CLONE_KEY_PATTERN,
   isCanonicalChangeRef,
-  PROJECT_KEY_PATTERN,
-  PROJECT_UNBOUND_SEGMENT,
   PROJECTS_CONTAINER_SEGMENT,
   STATE_SCHEMA_VERSION,
   STATE_SERVICE_MIGRATION_SCHEMA,
@@ -1094,7 +1094,7 @@ const runForeground = async (
 
   const projectsDirectory = `${hostRootTrimmed}/${PROJECTS_CONTAINER_SEGMENT}`;
   const projectsPrefix = `${projectsDirectory}/`;
-  const unboundRoot = `${hostRootTrimmed}/${PROJECT_UNBOUND_SEGMENT}`;
+  const unboundRoot = unboundStateRoot(hostRootTrimmed);
 
   /** Every canonical project root under the host root (GH-417 AC-08). */
   const canonicalRootsUnderHost = (): readonly string[] => {
@@ -1102,7 +1102,7 @@ const runForeground = async (
     try {
       for (const entry of readdirSync(projectsDirectory, { withFileTypes: true })) {
         if (!entry.isDirectory()) continue;
-        if (!PROJECT_KEY_PATTERN.test(entry.name)) continue;
+        if (!CLONE_KEY_PATTERN.test(entry.name)) continue;
         roots.add(`${projectsPrefix}${entry.name}`);
       }
     } catch {
@@ -1122,7 +1122,7 @@ const runForeground = async (
     if (!root.startsWith(projectsPrefix)) return false;
     const key = root.slice(projectsPrefix.length);
     if (key.length === 0 || key.includes("/") || key.includes("\\")) return false;
-    return PROJECT_KEY_PATTERN.test(key);
+    return CLONE_KEY_PATTERN.test(key);
   };
 
   const loadShardEngine = (root: string, shard: string): StateServiceResult<StateServiceEngine> => {

@@ -510,8 +510,12 @@ export const appendCommitEffectClose = (
   }
   // GH-417 DEC-06: the close receipt is a terminal applied/failed effect-owner
   // outcome; non-empty evidence releases any linked external-operation lease
-  // in the same fenced batch as the receipt and effect transition.
-  requests.push(...leaseReleaseRequestsForReceipt(input.store, input.receipt));
+  // in the same fenced batch as the receipt and effect transition. The bounded
+  // step-done close reads only the ledger tail and keeps its no-full-scan bound
+  // for the commit effect receipt.
+  if (input.boundedRead !== true) {
+    requests.push(...leaseReleaseRequestsForReceipt(input.store, input.receipt));
+  }
   const batch = input.store.appendBatch;
   let appended: { readonly ok: true } | { readonly ok: false; readonly failure: StateFailure } = {
     ok: true,

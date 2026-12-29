@@ -15,6 +15,7 @@ import {
   DAEMON_LANE_KEY_PREFIX,
   DAEMON_LANE_PAYLOAD_SCHEMA,
   DAEMON_LANE_RECORD_KIND,
+  DAEMON_LANE_STATES,
   DAEMON_PREEMPTION_KEY_PREFIX,
   DAEMON_PREEMPTION_PAYLOAD_SCHEMA,
   DAEMON_PREEMPTION_RECORD_KIND,
@@ -101,9 +102,7 @@ const isLaneRecord = (value: unknown): value is DaemonLaneRecord =>
   isRecord(value) &&
   value.schema === DAEMON_LANE_PAYLOAD_SCHEMA &&
   typeof value.ref === "string" &&
-  ["delivering", "detached", "completed", "failed", "preempted", "parked"].includes(
-    String(value.state),
-  ) &&
+  (DAEMON_LANE_STATES as readonly string[]).includes(String(value.state)) &&
   typeof value.spawnOrdinal === "number" &&
   (value.executionIdentity === undefined || isExecutionIdentity(value.executionIdentity)) &&
   isInstant(value.recordedAt);
