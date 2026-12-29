@@ -265,10 +265,12 @@ describe("TC-WDAY-033 arm 5b the vocabulary is imported where the rule lives", (
 /* ----------------------------- arms 2 and 3 ----------------------------- */
 
 describe("TC-WDAY-033 arm 2 the allowlist grows by exactly one within the bound", () => {
-  test("park evidence is fifteen fields ending in days, announcement eighteen, bounds unchanged", () => {
-    expect([...PARK_EVIDENCE_FIELDS]).toHaveLength(15);
-    expect(PARK_EVIDENCE_FIELDS.at(-1)).toBe("days");
-    expect([...ANNOUNCEMENT_EVIDENCE_FIELDS]).toHaveLength(18);
+  test("park evidence is seventeen fields with days at index 14, announcement twenty, bounds unchanged", () => {
+    expect([...PARK_EVIDENCE_FIELDS]).toHaveLength(17);
+    expect(PARK_EVIDENCE_FIELDS.indexOf("days")).toBe(14);
+    expect(PARK_EVIDENCE_FIELDS.at(-1)).toBe("limitPercentage");
+    expect(PARK_EVIDENCE_FIELDS.at(-2)).toBe("limitType");
+    expect([...ANNOUNCEMENT_EVIDENCE_FIELDS]).toHaveLength(20);
     expect(ANNOUNCEMENT_EVIDENCE_FIELDS).toContain("days");
     expect(PROVIDER_EVIDENCE_MAX_FIELDS).toBe(20);
     expect(PROVIDER_EVIDENCE_MAX_BYTES).toBe(1024);

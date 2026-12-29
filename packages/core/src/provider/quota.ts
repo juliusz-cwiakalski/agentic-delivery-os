@@ -10,14 +10,17 @@ import type {
   AnnouncementCode,
   CredentialPort,
   CredentialReference,
+  EffectivePeakPolicy,
   ProviderClock,
   ProviderConfiguration,
   ProviderErrorCode,
   ProviderParkEvidence,
+  ProviderProfilePeakRules,
   ProviderWatchConditionView,
   ProviderWatchMappingPort,
   ProviderWatchNormalization,
   ProviderWatchTarget,
+  ProviderZoneFacts,
   QuotaEvaluation,
   QuotaLimit,
   QuotaSnapshot,
@@ -25,6 +28,7 @@ import type {
   QuotaTransportResult,
 } from "#contracts";
 import { formatUtcIso } from "./parks.js";
+import { effectiveProjectionRulesOf, integrateProjectionMultiplierSeconds } from "./peak-rules.js";
 
 export type QuotaNormalizationFailure = {
   readonly errorCode: ProviderErrorCode;
@@ -137,52 +141,259 @@ export const normalizeQuotaEnvelopeResult = (
   return { limits };
 };
 
-/** Evaluate a normalized snapshot against the configured threshold (DM-9). */
+/** The declared watch policy defaults (GH-420, DEC-01): applied policy-side. */
+export const PROVIDER_WATCH_DEFAULT_HEADROOM_PERCENT = 80 as const;
+export const PROVIDER_WATCH_DEFAULT_EXPIRE_PERCENT = 50 as const;
+export const PROVIDER_WATCH_DEFAULT_BURN_WINDOW_SECONDS = 3600 as const;
+
+/** One historical observation sample for burn-rate computation (GH-420). */
+export type QuotaProjectionSample = {
+  readonly observedAtMs: number;
+  readonly limits: readonly QuotaLimit[];
+};
+
+export type QuotaProjectionVerdict = "will-exhaust" | "will-expire" | "clear";
+
+/** One token limit's projection to its reset (GH-420, API-03). */
+export type QuotaLimitProjection = {
+  readonly type: string;
+  readonly percentage: number;
+  readonly resetEpochMs?: number;
+  readonly retainedSampleCount: number;
+  readonly burnRate: number;
+  readonly projectedAtReset: number;
+  readonly verdict: QuotaProjectionVerdict;
+  readonly reason: string;
+};
+
+/** Input to the pure per-limit projection (GH-420, API-03). */
+export type QuotaProjectionInput = {
+  readonly observation: QuotaSnapshot;
+  readonly samples?: readonly QuotaProjectionSample[];
+  readonly nowMs: number;
+  readonly headroomPercent?: number;
+  readonly expirePercent?: number;
+  readonly burnWindowSeconds?: number;
+  readonly projectionRules?: ProviderProfilePeakRules;
+  readonly projectionPolicy?: EffectivePeakPolicy;
+  readonly zoneFacts?: (zone: string) => ProviderZoneFacts | undefined;
+};
+
+/** Optional headroom/projection policy applied during snapshot evaluation (GH-420). */
+export type QuotaHeadroomPolicy = {
+  readonly headroomPercent?: number;
+  readonly expirePercent?: number;
+  readonly burnWindowSeconds?: number;
+  readonly samples?: readonly QuotaProjectionSample[];
+  readonly projectionRules?: ProviderProfilePeakRules;
+  readonly projectionPolicy?: EffectivePeakPolicy;
+  readonly zoneFacts?: (zone: string) => ProviderZoneFacts | undefined;
+};
+
+const projectionPercentText = (value: number): string => String(Math.round(value * 100) / 100);
+
+const retainedSamplesForLimit = (
+  limit: QuotaLimit,
+  samples: readonly QuotaProjectionSample[],
+  nowMs: number,
+  burnWindowSeconds: number,
+): readonly { readonly observedAtMs: number; readonly percentage: number }[] => {
+  const all: { readonly observedAtMs: number; readonly percentage: number }[] = [];
+  const windowStartMs = nowMs - burnWindowSeconds * 1_000;
+  for (const sample of samples) {
+    if (sample.observedAtMs < windowStartMs || sample.observedAtMs >= nowMs) continue;
+    for (const sampleLimit of sample.limits) {
+      if (sampleLimit.type !== limit.type) continue;
+      if (sampleLimit.resetEpochMs !== limit.resetEpochMs) continue;
+      all.push({ observedAtMs: sample.observedAtMs, percentage: sampleLimit.percentage });
+    }
+  }
+  all.push({ observedAtMs: nowMs, percentage: limit.percentage });
+  return all.sort((left, right) => left.observedAtMs - right.observedAtMs);
+};
+
+const burnRateOfSamples = (
+  samples: readonly { readonly observedAtMs: number; readonly percentage: number }[],
+): number => {
+  const oldest = samples[0];
+  const newest = samples[samples.length - 1];
+  if (samples.length < 2 || oldest === undefined || newest === undefined) return 0;
+  const elapsedSeconds = (newest.observedAtMs - oldest.observedAtMs) / 1_000;
+  const delta = newest.percentage - oldest.percentage;
+  if (!(elapsedSeconds > 0) || !(delta > 0)) return 0;
+  return delta / elapsedSeconds;
+};
+
+/**
+ * Pure per-TOKENS_LIMIT projection to each limit's reset (GH-420, DEC-03):
+ * burn rate over samples within burnWindowSeconds sharing the latest reset,
+ * projected = used + burnRate x integral of the projection multiplier schedule.
+ */
+export const projectQuotaLimits = (input: QuotaProjectionInput): readonly QuotaLimitProjection[] => {
+  const headroomPercent = input.headroomPercent ?? PROVIDER_WATCH_DEFAULT_HEADROOM_PERCENT;
+  const expirePercent = input.expirePercent ?? PROVIDER_WATCH_DEFAULT_EXPIRE_PERCENT;
+  const burnWindowSeconds = input.burnWindowSeconds ?? PROVIDER_WATCH_DEFAULT_BURN_WINDOW_SECONDS;
+  const rules = input.projectionRules ?? effectiveProjectionRulesOf(input.projectionPolicy);
+  const samples = input.samples ?? [];
+  const projections: QuotaLimitProjection[] = [];
+  for (const limit of input.observation.limits) {
+    if (limit.type !== "TOKENS_LIMIT") continue;
+    const retained = retainedSamplesForLimit(limit, samples, input.nowMs, burnWindowSeconds);
+    const burnRate = burnRateOfSamples(retained);
+    const reset = limit.resetEpochMs;
+    const finiteReset = reset !== undefined && Number.isFinite(reset);
+    const futureReset = finiteReset && reset !== undefined && reset > input.nowMs;
+    const integralSeconds =
+      futureReset && reset !== undefined
+        ? integrateProjectionMultiplierSeconds({
+            fromMs: input.nowMs,
+            toMs: reset,
+            ...(rules === undefined ? {} : { rules }),
+            ...(input.zoneFacts === undefined ? {} : { zoneFacts: input.zoneFacts }),
+          })
+        : 0;
+    const projectedAtReset = limit.percentage + burnRate * integralSeconds;
+    const verdict: QuotaProjectionVerdict =
+      projectedAtReset >= headroomPercent
+        ? "will-exhaust"
+        : projectedAtReset < expirePercent
+          ? "will-expire"
+          : "clear";
+    const projectedText = projectionPercentText(projectedAtReset);
+    const reason =
+      verdict === "will-exhaust"
+        ? `projected ${projectedText}% at reset reaches headroomPercent ${headroomPercent}%`
+        : verdict === "will-expire"
+          ? `projected ${projectedText}% at reset is below expirePercent ${expirePercent}%; headroom relaxed to exhaustion threshold 100% until reset`
+          : `projected ${projectedText}% at reset is between expirePercent ${expirePercent}% and headroomPercent ${headroomPercent}%`;
+    projections.push({
+      type: limit.type,
+      percentage: limit.percentage,
+      ...(finiteReset && reset !== undefined ? { resetEpochMs: reset } : {}),
+      retainedSampleCount: retained.length,
+      burnRate,
+      projectedAtReset,
+      verdict,
+      reason,
+    });
+  }
+  return projections;
+};
+
+const resetMissingFailure = (
+  limitType: string | undefined,
+  limitPercentage: number | undefined,
+): QuotaEvaluation => ({
+  status: "failed",
+  errorCode: "provider.quota.exceeded",
+  announcementCode: "provider.quota.reset_missing",
+  failureClass: "reset_missing",
+  httpStatus: 200,
+  evidence: {
+    conditionKinds: ["quota-headroom"],
+    ...(limitType === undefined ? {} : { limitType }),
+    ...(limitPercentage === undefined ? {} : { limitPercentage }),
+  },
+});
+
+/** Evaluate a normalized snapshot against the configured threshold (DM-9; GH-420 adds headroom). */
 export const evaluateQuotaSnapshot = (
   snapshot: QuotaSnapshot,
   thresholdPercent: number,
   nowMs: number,
+  policy?: QuotaHeadroomPolicy,
 ): QuotaEvaluation => {
   const tokens = snapshot.limits.filter((limit) => limit.type === "TOKENS_LIMIT");
   const exhausted = tokens.filter((limit) => limit.percentage >= thresholdPercent);
-  if (exhausted.length === 0) return { status: "clear", snapshot };
-  const futureResets = exhausted
-    .map((limit) => limit.resetEpochMs)
-    .filter(
-      (reset): reset is number => reset !== undefined && Number.isFinite(reset) && reset > nowMs,
-    );
-  if (futureResets.length > 0) {
-    const reset = Math.min(...futureResets);
-    const waitSeconds = Math.ceil((reset - nowMs) / 1_000);
-    const evidence: ProviderParkEvidence = {
-      conditionKinds: ["quota-exhausted"],
-      waitSeconds,
-      resetEpochMs: reset,
-    };
-    return {
-      status: "parked",
-      waitSeconds,
-      expiresAtMs: reset,
-      snapshot,
-      evidence,
-    };
+  if (exhausted.length > 0) {
+    const futureResets = exhausted
+      .map((limit) => limit.resetEpochMs)
+      .filter(
+        (reset): reset is number => reset !== undefined && Number.isFinite(reset) && reset > nowMs,
+      );
+    if (futureResets.length > 0) {
+      const reset = Math.min(...futureResets);
+      const waitSeconds = Math.ceil((reset - nowMs) / 1_000);
+      const evidence: ProviderParkEvidence = {
+        conditionKinds: ["quota-exhausted"],
+        waitSeconds,
+        resetEpochMs: reset,
+      };
+      return {
+        status: "parked",
+        waitSeconds,
+        expiresAtMs: reset,
+        snapshot,
+        evidence,
+      };
+    }
+    // A past reset clamps to zero only when the exhausted limits' only reset
+    // evidence is past and no exhausted limit lacks a valid reset (DM-9). A
+    // mixed past/absent case is indeterminate: never treat it as clear.
+    const everyLimitHasReset = exhausted.every((limit) => {
+      const reset = limit.resetEpochMs;
+      return reset !== undefined && Number.isFinite(reset);
+    });
+    if (!everyLimitHasReset) {
+      return {
+        status: "failed",
+        errorCode: "provider.quota.exceeded",
+        announcementCode: "provider.quota.reset_missing",
+        failureClass: "reset_missing",
+        httpStatus: 200,
+      };
+    }
   }
-  // A past reset clamps to zero only when the exhausted limits' only reset
-  // evidence is past and no exhausted limit lacks a valid reset (DM-9). A
-  // mixed past/absent case is indeterminate: never treat it as clear.
-  const everyLimitHasReset = exhausted.every((limit) => {
-    const reset = limit.resetEpochMs;
-    return reset !== undefined && Number.isFinite(reset);
+  if (policy === undefined) return { status: "clear", snapshot };
+  const headroomPercent = policy.headroomPercent ?? PROVIDER_WATCH_DEFAULT_HEADROOM_PERCENT;
+  const expirePercent = policy.expirePercent ?? PROVIDER_WATCH_DEFAULT_EXPIRE_PERCENT;
+  const burnWindowSeconds = policy.burnWindowSeconds ?? PROVIDER_WATCH_DEFAULT_BURN_WINDOW_SECONDS;
+  const projections = projectQuotaLimits({
+    observation: snapshot,
+    nowMs,
+    headroomPercent,
+    expirePercent,
+    burnWindowSeconds,
+    ...(policy.samples === undefined ? {} : { samples: policy.samples }),
+    ...(policy.projectionRules === undefined ? {} : { projectionRules: policy.projectionRules }),
+    ...(policy.projectionPolicy === undefined ? {} : { projectionPolicy: policy.projectionPolicy }),
+    ...(policy.zoneFacts === undefined ? {} : { zoneFacts: policy.zoneFacts }),
   });
-  if (everyLimitHasReset) {
-    return { status: "clear", snapshot };
+  let latestReset: number | undefined;
+  let governing: QuotaLimit | undefined;
+  for (let index = 0; index < tokens.length; index += 1) {
+    const limit = tokens[index];
+    const projection = projections[index];
+    if (limit === undefined || projection === undefined) continue;
+    if (limit.percentage >= thresholdPercent) continue;
+    if (projection.verdict === "will-expire") continue;
+    const crossed = limit.percentage >= headroomPercent || projection.verdict === "will-exhaust";
+    if (!crossed) continue;
+    const reset = limit.resetEpochMs;
+    if (reset === undefined || !Number.isFinite(reset) || reset <= nowMs) {
+      return resetMissingFailure(limit.type, limit.percentage);
+    }
+    if (latestReset === undefined || reset > latestReset) {
+      latestReset = reset;
+      governing = limit;
+    }
   }
+  if (latestReset === undefined) return { status: "clear", snapshot };
+  const waitSeconds = Math.ceil((latestReset - nowMs) / 1_000);
+  const evidence: ProviderParkEvidence = {
+    conditionKinds: ["quota-headroom"],
+    waitSeconds,
+    resetEpochMs: latestReset,
+    ...(governing === undefined
+      ? {}
+      : { limitType: governing.type, limitPercentage: governing.percentage }),
+  };
   return {
-    status: "failed",
-    errorCode: "provider.quota.exceeded",
-    announcementCode: "provider.quota.reset_missing",
-    failureClass: "reset_missing",
-    httpStatus: 200,
+    status: "parked",
+    waitSeconds,
+    expiresAtMs: latestReset,
+    snapshot,
+    evidence,
   };
 };
 
@@ -191,10 +402,13 @@ export const evaluateQuotaResponse = (
   result: QuotaTransportResult,
   thresholdPercent: number,
   nowMs: number,
+  policy?: QuotaHeadroomPolicy,
 ): QuotaEvaluation => {
   const normalized = normalizeQuotaEnvelopeResult(result);
   if ("limits" in normalized) {
-    return evaluateQuotaSnapshot(normalized, thresholdPercent, nowMs);
+    return policy === undefined
+      ? evaluateQuotaSnapshot(normalized, thresholdPercent, nowMs)
+      : evaluateQuotaSnapshot(normalized, thresholdPercent, nowMs, policy);
   }
   return {
     status: "failed",

@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-420"
-revision: 6
-generatedBy: "contract set@0.1.0"
+revision: 7
+generatedBy: "contract path-sync@0.1.0"
 title: "Provider choice follows quota: admission reads a fresh observation and parks an entry with headroom"
 kind: "feature"
 changeType: "feat"
@@ -236,6 +236,7 @@ work:
         - "tests/behaviour/provider-peak-policy-config.test.ts"
         - "tests/behaviour/doctor-provider.test.ts"
         - "tests/checks/provider-simulate-cli.test.ts"
+        - "tests/fixtures/events/state-additivity-baseline.json"
       steps:
         - id: "PH-01-S01"
           action: "Edit packages/core/src/contracts/provider.ts to insert quota-headroom after quota-exhausted in PROVIDER_CONDITION_KINDS, PROVIDER_CONDITION_TIE_ORDER (7 each), PARK_CAUSES (9) and PROVIDER_SKIP_REASONS (10), keep PROVIDER_WATCH_CONDITIONS six and ANNOUNCEMENT_CODES thirteen, append limitType/limitPercentage to PARK_EVIDENCE_FIELDS after days (17; days index 14, limitType 15, limitPercentage 16) and grow ANNOUNCEMENT_EVIDENCE_FIELDS to 20 (park spread plus parkName 17, parkExpiresAt 18, announcementCode 19; max 20/1024), add provider.observation to PROVIDER_RECORD_KINDS (three) with PROVIDER_OBSERVATION_SCHEMA_ID delivery.provider.observation.v1 and provider.observations: key prefix plus bounded observation types/ProviderObservationSummary, and add limitType/limitPercentage to ProviderParkEvidence; edit packages/core/src/contracts/provider-profile.ts PROFILE_EVIDENCE_FIELDS to 17 fields (limitType, limitPercentage, resetEpochMs, projectionVerdict, floor, balance, failureClass as optional bounded strings), EffectivePeakPolicy.projectionRules and ProviderWatchTarget fields; edit config/catalog.ts and provider/validate.ts for watch keys; edit contracts/doctor.ts DOCTOR_WIRING_NEUTRAL_CONDITIONS to insert quota-headroom after quota-exhausted (six) and domain/doctor.ts to keep the constant-driven filter and its comment naming all six causes; update announcements.ts mapping quota-headroom to provider.quota.parked; update tests/fixtures/provider/contract-inventory.json, profile/contract-inventory.json, evidence/{park-allowlist,announcement-allowlist,max-evidence,over-bound-evidence,unknown-key-evidence}.json and profile/parks/cause-taxonomy.ts (9 rows, 7 attributable); update provider-budgets-contract (7 condition kinds, budget-exhausted indices 3/3/4, 7-value tie order, park 17 arithmetic base 8+timezone+budget 5+days+2 limit fields, announcement 20, three record kinds), provider-peak-days-contract (17/20, days index 14 not last, max 20/1024), provider-peak-rules-schema (9/7/10 and three record kinds), provider-chain-resolution (exact new skip/park arrays), provider-parks (allowlist 17, 17/20, days index 14), provider-simulate-cli and provider-budget-ref (PARK_EVIDENCE_FIELDS 17), provider-contract (17/20, attributable 7), provider-profile-contract (7/9/10 and 17-field inventory), provider-watch-contract (record kinds three), provider-evidence-bounds (17/20 max fixtures, not 16/18), doctor-contract (six wiring-neutral array) and doctor-provider (six causes incl quota-headroom stay ok), plus content-inventory allowances and port-contract-inventory fixtures; expected base red on changed count/field assertions and green after edits."

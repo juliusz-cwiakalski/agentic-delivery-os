@@ -91,7 +91,11 @@ describe("TC-WFRESH-004 watch-stale is watch-only in the closed sets", () => {
     ] as const) {
       expect(set as readonly string[], label).not.toContain("watch-stale");
     }
-    expect([...PROVIDER_RECORD_KINDS]).toEqual(["provider.park", "provider.announcement"]);
+    expect([...PROVIDER_RECORD_KINDS]).toEqual([
+      "provider.park",
+      "provider.announcement",
+      "provider.observation",
+    ]);
   });
 
   test("a stale reading produces no announcement and no park", async () => {

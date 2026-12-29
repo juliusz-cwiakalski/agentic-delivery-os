@@ -10,5 +10,7 @@
   "parkName": "x",
   "parkExpiresAt": "x",
   "announcementCode": "x",
-  "rawBody": "canary"
+  "rawBody": "canary",
+  "limitType": "TOKENS_LIMIT",
+  "limitPercentage": 85
 }

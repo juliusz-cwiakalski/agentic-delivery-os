@@ -641,11 +641,15 @@ const exportedNamesOf = (file: string): string[] => {
 
 describe("TC-WDAY-034 vocabulary economy and exactly three sanctioned exports", () => {
   test("every closed set is unchanged and days is in none of them", () => {
-    expect([...PARK_CAUSES]).toHaveLength(8);
-    expect([...PROVIDER_CONDITION_KINDS]).toHaveLength(6);
-    expect([...PROVIDER_SKIP_REASONS]).toHaveLength(9);
+    expect([...PARK_CAUSES]).toHaveLength(9);
+    expect([...PROVIDER_CONDITION_KINDS]).toHaveLength(7);
+    expect([...PROVIDER_SKIP_REASONS]).toHaveLength(10);
     expect(ANNOUNCEMENT_CODES).toContain("provider.peak.parked");
-    expect([...PROVIDER_RECORD_KINDS]).toEqual(["provider.park", "provider.announcement"]);
+    expect([...PROVIDER_RECORD_KINDS]).toEqual([
+      "provider.park",
+      "provider.announcement",
+      "provider.observation",
+    ]);
     expect(PROVIDER_PARK_SCHEMA_ID).toBe("delivery.provider.park.v1");
     expect(PROVIDER_ANNOUNCEMENT_SCHEMA_ID).toBe("delivery.provider.announcement.v1");
     for (const set of [

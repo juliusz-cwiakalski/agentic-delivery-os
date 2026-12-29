@@ -44,8 +44,8 @@ const seatsOf = (profile: string): Record<string, Seat> =>
   (profiles.profiles[profile]?.seats ?? {}) as Record<string, Seat>;
 
 describe("TC-INV-002 both profiles hold 24 complete seats with the declared inheritance", () => {
-  test("step 1: both seat maps hold exactly 24 rows, the same agent set, equal to the checkout roster", () => {
-    expect(profileNames).toEqual(["delivery", "paid"]);
+  test("step 1: all seat maps hold exactly 24 rows, the same agent set, equal to the checkout roster", () => {
+    expect(profileNames).toEqual(["delivery", "paid", "subscription"]);
     for (const name of profileNames) {
       const seats = seatsOf(name);
       expect(Object.keys(seats), name).toHaveLength(24);
@@ -103,7 +103,7 @@ describe("TC-INV-002 both profiles hold 24 complete seats with the declared inhe
 
   test("step 5: no model choice and no model literal was introduced", () => {
     // The model set of each profile is exactly the set the base rows declared.
-    expect(Object.keys(inventory.seats.models).sort()).toEqual(["delivery", "paid"]);
+    expect(Object.keys(inventory.seats.models).sort()).toEqual(["delivery", "paid", "subscription"]);
     for (const name of profileNames) {
       const models = [...new Set(Object.values(seatsOf(name)).map((seat) => seat.model))].sort();
       expect(models, name).toEqual([...(inventory.seats.models[name] ?? [])].sort());

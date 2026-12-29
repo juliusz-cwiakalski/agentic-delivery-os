@@ -2,7 +2,9 @@
   "park": {
     "providerName": "zai-coding-plan",
     "chainName": "default",
-    "conditionKinds": ["peak-window"],
+    "conditionKinds": [
+      "peak-window"
+    ],
     "waitSeconds": 3599,
     "resetEpochMs": 1767276000000,
     "httpStatus": 429,
@@ -14,12 +16,22 @@
     "budgetBasis": "cost",
     "budgetMeasured": 40.5,
     "budgetCeiling": 40.5,
-    "days": ["mon", "tue", "wed", "thu", "fri"]
+    "days": [
+      "mon",
+      "tue",
+      "wed",
+      "thu",
+      "fri"
+    ],
+    "limitType": "TOKENS_LIMIT",
+    "limitPercentage": 85
   },
   "announcement": {
     "providerName": "zai-coding-plan",
     "chainName": "default",
-    "conditionKinds": ["budget-exhausted"],
+    "conditionKinds": [
+      "budget-exhausted"
+    ],
     "waitSeconds": 3599,
     "resetEpochMs": 1767276000000,
     "httpStatus": 429,
@@ -31,9 +43,17 @@
     "budgetBasis": "cost",
     "budgetMeasured": 40.5,
     "budgetCeiling": 40.5,
-    "days": ["mon", "tue", "wed", "thu", "fri"],
+    "days": [
+      "mon",
+      "tue",
+      "wed",
+      "thu",
+      "fri"
+    ],
     "parkName": "provider:zai-coding-plan",
     "parkExpiresAt": "2026-01-02T12:00:00.000Z",
-    "announcementCode": "provider.budget.parked"
+    "announcementCode": "provider.budget.parked",
+    "limitType": "TOKENS_LIMIT",
+    "limitPercentage": 85
   }
 }

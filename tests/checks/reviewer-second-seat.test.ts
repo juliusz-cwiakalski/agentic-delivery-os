@@ -58,7 +58,7 @@ const profilesOf = (relative: string): Record<string, { readonly seats?: Seats }
 describe("TC-11 the second seat is security-only in round one", () => {
   test("the committed configuration declares one reviewer seat per profile", () => {
     const profiles = profilesOf(CONFIG);
-    expect(Object.keys(profiles).sort()).toEqual(["delivery", "paid"]);
+    expect(Object.keys(profiles).sort()).toEqual(["delivery", "paid", "subscription"]);
     for (const [name, profile] of Object.entries(profiles)) {
       expect(reviewerRows(profile.seats), name).toHaveLength(1);
       expect(secondSeatRefusal(reviewerRows(profile.seats)), name).toBeUndefined();

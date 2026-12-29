@@ -154,6 +154,17 @@ const PAID_SEATS = ALL_SEATS.map((seat) => ({
   capability: capabilityFor(seat),
 }));
 
+const subscriptionModelFor = (seat: string): string =>
+  (BASE_FLASH as readonly string[]).includes(seat)
+    ? "zai-coding-plan/glm-5.3-flash"
+    : "zai-coding-plan/glm-5.4";
+
+const SUBSCRIPTION_SEATS = ALL_SEATS.map((seat) => ({
+  model: subscriptionModelFor(seat),
+  pacingClass: pacingFor(seat),
+  capability: capabilityFor(seat),
+}));
+
 const EXPECTED_ENTRIES = {
   "zai-coding-plan": {
     class: "subscription",
@@ -213,6 +224,10 @@ const EXPECTED_WATCH = {
     endpoint: "https://api.z.ai/api/monitor/usage/quota/limit",
     credentialRef: "zai",
     thresholdPercent: 100,
+    maxAgeSeconds: 900,
+    headroomPercent: 80,
+    expirePercent: 50,
+    burnWindowSeconds: 3600,
   },
   deepseek: {
     mapping: "deepseek-balance",
@@ -220,6 +235,9 @@ const EXPECTED_WATCH = {
     credentialRef: "deepseek",
     floor: 2,
     maxAgeSeconds: 900,
+    headroomPercent: 80,
+    expirePercent: 50,
+    burnWindowSeconds: 3600,
   },
 } as const;
 
@@ -536,7 +554,7 @@ const driftFindings = (
   ) {
     findings.push({ id: "tiers", message: `tiers ${JSON.stringify(profiles.tiers)}` });
   }
-  if (Object.keys(profileMap).sort().join(",") !== "delivery,paid") {
+  if (Object.keys(profileMap).sort().join(",") !== "delivery,paid,subscription") {
     findings.push({
       id: "profiles.keys",
       message: `profiles ${Object.keys(profileMap).join(",")}`,
@@ -544,6 +562,7 @@ const driftFindings = (
   }
   const delivery = asRecord(profileMap.delivery);
   const paid = asRecord(profileMap.paid);
+  const subscription = asRecord(profileMap.subscription);
   if (JSON.stringify(delivery.providers) !== JSON.stringify(["zai-coding-plan", "deepseek"])) {
     findings.push({
       id: "profile-providers:delivery",
@@ -556,7 +575,13 @@ const driftFindings = (
       message: `paid providers ${JSON.stringify(paid.providers)}`,
     });
   }
-  for (const [name, profile] of Object.entries({ delivery, paid })) {
+  if (JSON.stringify(subscription.providers) !== JSON.stringify(["zai-coding-plan"])) {
+    findings.push({
+      id: "profile-providers:subscription",
+      message: `subscription providers ${JSON.stringify(subscription.providers)}`,
+    });
+  }
+  for (const [name, profile] of Object.entries({ delivery, paid, subscription })) {
     if (asRecord(profile).tier !== "delivery") {
       findings.push({
         id: `profile-tier:${name}`,
@@ -574,7 +599,7 @@ const driftFindings = (
   }
   if (
     JSON.stringify(profiles.preferenceChain) !==
-    JSON.stringify({ base: "delivery", fallbacks: ["paid"] })
+    JSON.stringify({ base: "delivery", fallbacks: ["subscription", "paid"] })
   ) {
     findings.push({
       id: "preference-chain",
@@ -590,7 +615,7 @@ const driftFindings = (
     delivery: DELIVERY_WINDOWS,
     paid: PAID_WINDOWS,
   };
-  for (const [name, profile] of Object.entries({ delivery, paid })) {
+  for (const [name, profile] of Object.entries({ delivery, paid, subscription })) {
     const seats = asRecord(asRecord(profile).seats);
     const observed = Object.keys(seats).sort();
     for (const missing of observedRoster.filter((seat) => !observed.includes(seat))) {
@@ -609,7 +634,9 @@ const driftFindings = (
       const expected =
         name === "delivery"
           ? EXPECTED_SEATS[ALL_SEATS.indexOf(seat)]
-          : PAID_SEATS[ALL_SEATS.indexOf(seat)];
+          : name === "paid"
+            ? PAID_SEATS[ALL_SEATS.indexOf(seat)]
+            : SUBSCRIPTION_SEATS[ALL_SEATS.indexOf(seat)];
       if (expected === undefined) continue;
       const body = seats[seat];
       if (body === undefined) continue;
@@ -631,6 +658,42 @@ const driftFindings = (
           message: `seat ${name}:${seat} claims vision-capable on ${model}`,
         });
       }
+    }
+    if (name === "subscription") {
+      const expectedPolicy = { enabled: false, override: DELIVERY_WINDOWS };
+      if (Object.hasOwn(asRecord(profile), "peakWindows")) {
+        findings.push({
+          id: "peak-windows:subscription",
+          message: "subscription profile must not declare legacy peakWindows",
+        });
+      }
+      if (JSON.stringify(asRecord(profile).peakPolicy) !== JSON.stringify(expectedPolicy)) {
+        findings.push({
+          id: "peak-policy:subscription",
+          message: `profile subscription peakPolicy ${JSON.stringify(asRecord(profile).peakPolicy)} vs declared ${JSON.stringify(expectedPolicy)}`,
+        });
+      }
+      const policy = asRecord(asRecord(profile).peakPolicy);
+      const overrideRulesMax = deriveGraceSecondsMax(
+        asArray(asRecord(policy.override).windows).map((window) => ({
+          timezone: String(asRecord(window).timezone),
+          startSecondsOfDay: Number(asRecord(window).startSecondsOfDay),
+          endSecondsOfDay: Number(asRecord(window).endSecondsOfDay),
+          multiplier: Number(asRecord(window).multiplier),
+          bufferBeforeSeconds: Number(asRecord(window).bufferBeforeSeconds),
+          bufferAfterSeconds: Number(asRecord(window).bufferAfterSeconds),
+          ...(Array.isArray(asRecord(window).days)
+            ? { days: asRecord(window).days as string[] }
+            : {}),
+        })),
+      );
+      if (overrideRulesMax !== 300) {
+        findings.push({
+          id: "grace-bound:subscription",
+          message: `profile subscription override derived grace max ${overrideRulesMax}`,
+        });
+      }
+      continue;
     }
     if (JSON.stringify(asRecord(profile).peakWindows) !== JSON.stringify(expectedWindows[name])) {
       findings.push({
@@ -691,17 +754,35 @@ describe("GH-374 TC-POL-CFG-001 the real committed document loads through the de
     }
     expect(providers.defaultChain).toBe("subscription-first");
     const profiles = realProfiles();
-    expect(Object.keys(profiles.profiles).sort()).toEqual(["delivery", "paid"]);
+    expect(Object.keys(profiles.profiles).sort()).toEqual([
+      "delivery",
+      "paid",
+      "subscription",
+    ]);
     for (const [name, profile] of Object.entries(profiles.profiles)) {
-      expect(profile.peakWindows?.graceSecondsDefault).toBe(300);
-      expect(profile.peakWindows?.graceSecondsMax).toBe(300);
-      expect(profile.peakWindows?.windows).toHaveLength(2);
-      for (const window of profile.peakWindows?.windows ?? []) {
-        expect(window.bufferBeforeSeconds).toBeGreaterThan(0);
-        expect(window.bufferAfterSeconds).toBeGreaterThan(0);
-      }
       expect(Object.keys(profile.seats)).toHaveLength(24);
       expect(name).toBeTruthy();
+      if (name === "subscription") {
+        const policy = profile.effectivePeakPolicy;
+        expect(policy?.mode).toBe("disabled");
+        expect(policy?.enabled).toBe(false);
+        expect(policy?.rules).toBeUndefined();
+        expect(policy?.projectionRules?.graceSecondsDefault).toBe(300);
+        expect(policy?.projectionRules?.graceSecondsMax).toBe(300);
+        expect(policy?.projectionRules?.windows).toHaveLength(2);
+        for (const window of policy?.projectionRules?.windows ?? []) {
+          expect(window.bufferBeforeSeconds).toBeGreaterThan(0);
+          expect(window.bufferAfterSeconds).toBeGreaterThan(0);
+        }
+      } else {
+        expect(profile.peakWindows?.graceSecondsDefault).toBe(300);
+        expect(profile.peakWindows?.graceSecondsMax).toBe(300);
+        expect(profile.peakWindows?.windows).toHaveLength(2);
+        for (const window of profile.peakWindows?.windows ?? []) {
+          expect(window.bufferBeforeSeconds).toBeGreaterThan(0);
+          expect(window.bufferAfterSeconds).toBeGreaterThan(0);
+        }
+      }
     }
   });
 
@@ -948,19 +1029,34 @@ describe("GH-374 TC-POL-CFG-006 declared entry bodies are pinned and the deliver
 
 /* -------------------------------- CFG-007 -------------------------------- */
 
-describe("GH-374 TC-POL-CFG-007 two profiles over one tier and the declared preference chain", () => {
-  test("the branch declares exactly the two profiles, one tier and no second name authority", () => {
+describe("GH-374 TC-POL-CFG-007 three profiles over one tier and the declared preference chain", () => {
+  test("the branch declares exactly the three profiles, one tier and no second name authority", () => {
     const profiles = asRecord(withProvider(readDocument()).profiles);
     expect(Object.keys(asRecord(profiles.tiers))).toEqual(["delivery"]);
-    expect(Object.keys(asRecord(profiles.profiles)).sort()).toEqual(["delivery", "paid"]);
+    expect(Object.keys(asRecord(profiles.profiles)).sort()).toEqual([
+      "delivery",
+      "paid",
+      "subscription",
+    ]);
     const delivery = asRecord(asRecord(profiles.profiles).delivery);
     const paid = asRecord(asRecord(profiles.profiles).paid);
+    const subscription = asRecord(asRecord(profiles.profiles).subscription);
     expect(delivery.providers).toEqual(["zai-coding-plan", "deepseek"]);
     expect(paid.providers).toEqual(["deepseek"]);
+    expect(subscription.providers).toEqual(["zai-coding-plan"]);
     expect(delivery.tier).toBe("delivery");
     expect(paid.tier).toBe("delivery");
-    expect(profiles.preferenceChain).toEqual({ base: "delivery", fallbacks: ["paid"] });
-    for (const profile of [delivery, paid]) {
+    expect(subscription.tier).toBe("delivery");
+    expect(profiles.preferenceChain).toEqual({
+      base: "delivery",
+      fallbacks: ["subscription", "paid"],
+    });
+    expect(subscription.peakPolicy).toEqual({
+      enabled: false,
+      override: DELIVERY_WINDOWS,
+    });
+    expect(Object.hasOwn(subscription, "peakWindows")).toBe(false);
+    for (const profile of [delivery, paid, subscription]) {
       expect("agentOverrides" in profile).toBe(false);
       expect("pacing" in profile).toBe(false);
       expect("envRecord" in profile).toBe(false);
@@ -1117,7 +1213,7 @@ describe("GH-374 TC-POL-CFG-009 entry peaks are the admission truth, weekday-onl
 /* -------------------------------- SEAT-006 ------------------------------- */
 
 describe("GH-374 TC-POL-SEAT-006 every declared seat model is expressible", () => {
-  test("48/48 models match the grammar and the bound, with exactly three distinct models", () => {
+  test("72/72 models match the grammar and the bound, with exactly three distinct models", () => {
     const profiles = realProfiles();
     const models: string[] = [];
     for (const profile of Object.values(profiles.profiles)) {
@@ -1132,7 +1228,7 @@ describe("GH-374 TC-POL-SEAT-006 every declared seat model is expressible", () =
         models.push(seat.model);
       }
     }
-    expect(models).toHaveLength(48);
+    expect(models).toHaveLength(72);
     expect([...new Set(models)].sort()).toEqual([
       "deepseek/deepseek-flash",
       "zai-coding-plan/glm-5.3-flash",
@@ -1205,7 +1301,7 @@ describe("GH-374 TC-POL-DRIFT-001 credentials, entries and chains are pinned at 
 /* ------------------------------- DRIFT-002 ------------------------------- */
 
 describe("GH-374 TC-POL-DRIFT-002 each profile's seat set equals the agent roster in both directions", () => {
-  test("24/24 seats equal the roster and both profiles agree", () => {
+  test("24/24 seats per profile equal the roster and all three profiles agree", () => {
     const observedRoster = roster();
     expect(observedRoster).toHaveLength(24);
     const profiles = realProfiles();
@@ -1216,6 +1312,9 @@ describe("GH-374 TC-POL-DRIFT-002 each profile's seat set equals the agent roste
     expect(Object.keys(profiles.profiles.delivery?.seats ?? {}).sort()).toEqual(
       Object.keys(profiles.profiles.paid?.seats ?? {}).sort(),
     );
+    expect(Object.keys(profiles.profiles.delivery?.seats ?? {}).sort()).toEqual(
+      Object.keys(profiles.profiles.subscription?.seats ?? {}).sort(),
+    );
     expect(driftFindings(readDocument(), observedRoster)).toEqual([]);
   });
 
@@ -1225,6 +1324,7 @@ describe("GH-374 TC-POL-DRIFT-002 each profile's seat set equals the agent roste
     const findings = driftFindings(document, extended);
     expect(findings.map((finding) => finding.id)).toContain("seat-missing:delivery:new-role");
     expect(findings.map((finding) => finding.id)).toContain("seat-missing:paid:new-role");
+    expect(findings.map((finding) => finding.id)).toContain("seat-missing:subscription:new-role");
 
     const narrowed = deepClone(readDocument());
     const paidSeats = asRecord(
@@ -1241,10 +1341,11 @@ describe("GH-374 TC-POL-DRIFT-002 each profile's seat set equals the agent roste
 /* ------------------------------- DRIFT-003 ------------------------------- */
 
 describe("GH-374 TC-POL-DRIFT-003 the seat matrix and both profiles' peak-window arithmetic are pinned", () => {
-  test("the 50 seat bodies and both peakWindows branches equal the declared values", () => {
+  test("the 72 seat bodies, both peakWindows branches and the subscription projection schedule equal the declared values", () => {
     const profiles = realProfiles();
     const delivery = profiles.profiles.delivery;
     const paid = profiles.profiles.paid;
+    const subscription = profiles.profiles.subscription;
     for (const seat of ALL_SEATS) {
       const expected = {
         model: baseModelFor(seat),
@@ -1256,10 +1357,19 @@ describe("GH-374 TC-POL-DRIFT-003 the seat matrix and both profiles' peak-window
         seat,
         { ...expected, model: "deepseek/deepseek-flash" },
       ]);
+      expect([seat, subscription?.seats[seat]]).toEqual([
+        seat,
+        { ...expected, model: subscriptionModelFor(seat) },
+      ]);
     }
     const documents = asRecord(asRecord(withProvider(readDocument()).profiles).profiles);
     expect(asRecord(asRecord(documents.delivery).peakWindows)).toEqual(DELIVERY_WINDOWS);
     expect(asRecord(asRecord(documents.paid).peakWindows)).toEqual(PAID_WINDOWS);
+    expect(asRecord(asRecord(documents.subscription).peakPolicy)).toEqual({
+      enabled: false,
+      override: DELIVERY_WINDOWS,
+    });
+    expect(subscription?.effectivePeakPolicy?.projectionRules).toEqual(DELIVERY_RULES);
     expect(JSON.parse(JSON.stringify(delivery?.peakWindows))).toEqual(DELIVERY_RULES);
     expect(JSON.parse(JSON.stringify(paid?.peakWindows))).toEqual(PAID_RULES);
     for (const profile of [delivery, paid]) {
@@ -1273,6 +1383,18 @@ describe("GH-374 TC-POL-DRIFT-003 the seat matrix and both profiles' peak-window
     expect(delivery?.seats["image-generator"]?.capability).toBe("text-only");
     for (const seat of BASE_FULL) expect(delivery?.seats[seat]?.capability).toBe("text-only");
     for (const seat of BASE_FLASH) expect(delivery?.seats[seat]?.capability).toBe("text-only");
+  });
+
+  test("a changed subscription override multiplier fails by name", () => {
+    const subscriptionDrift = deepClone(readDocument());
+    const subscription = asRecord(
+      asRecord(asRecord(asRecord(subscriptionDrift.provider).profiles).profiles).subscription,
+    );
+    const override = asRecord(asRecord(subscription.peakPolicy).override);
+    asRecord(asArray(override.windows)[1]).multiplier = 4;
+    expect(driftFindings(subscriptionDrift, roster()).map((finding) => finding.id)).toContain(
+      "peak-policy:subscription",
+    );
   });
 
   test("a changed paid multiplier and an over-bound grace both fail by name", () => {
@@ -1313,7 +1435,10 @@ describe("GH-374 TC-POL-DRIFT-004 the preference chain, tier, watch targets and 
       expect("entries" in asRecord(budget)).toBe(false);
     }
     const profiles = asRecord(withProvider(readDocument()).profiles);
-    expect(profiles.preferenceChain).toEqual({ base: "delivery", fallbacks: ["paid"] });
+    expect(profiles.preferenceChain).toEqual({
+      base: "delivery",
+      fallbacks: ["subscription", "paid"],
+    });
     expect(Object.keys(asRecord(profiles.tiers))).toEqual(["delivery"]);
     expect(profiles.watch).toEqual(EXPECTED_WATCH);
   });
