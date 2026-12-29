@@ -309,11 +309,7 @@ type ReviewVerdictSeed = {
   readonly eventKey?: string;
 };
 
-const reviewVerdict = (
-  ref: string,
-  sequence: number,
-  options: ReviewVerdictSeed = {},
-): string => {
+const reviewVerdict = (ref: string, sequence: number, options: ReviewVerdictSeed = {}): string => {
   const reader = options.reader ?? "reviewer";
   const round = options.round ?? 1;
   const verdict = options.verdict ?? "pass";
@@ -2498,5 +2494,207 @@ describe("GH-581 the delivery completion static-check gate", () => {
     expect(appends).toBe(0);
     expect(commits).toBe(0);
     expect(events.length).toBe(eventsFromJsonl(deliveryReadyEvents(ref)).length);
+  }, 30_000);
+});
+
+// ---------------------------------------------------------------------------
+// GH-704 — the review guard reads only reviewer-seat review.verdict events
+// keyed by the real review-command identity, never a pre-code-reader or
+// closeout-ingested verdict.
+// ---------------------------------------------------------------------------
+
+const reviewStateEvents = (ref: string, tail: readonly string[]): string =>
+  [
+    seedLine(ref, 1, "capsule.opened", "contract", {
+      contractVersion: "delivery.capsule.v1",
+      workItemRef: ref,
+    }),
+    complete(ref, 2, "intake"),
+    complete(ref, 3, "contract"),
+    complete(ref, 4, "preflight"),
+    stepDone(ref, 5, "PH-01-S01"),
+    stepDone(ref, 6, "PH-01-S02"),
+    complete(ref, 7, "delivery"),
+    lintGate(ref, 8, "pass"),
+    ...tail,
+  ].join("");
+
+const gatesStateEvents = (ref: string, tail: readonly string[]): string =>
+  [
+    seedLine(ref, 1, "capsule.opened", "contract", {
+      contractVersion: "delivery.capsule.v1",
+      workItemRef: ref,
+    }),
+    complete(ref, 2, "intake"),
+    complete(ref, 3, "contract"),
+    complete(ref, 4, "preflight"),
+    stepDone(ref, 5, "PH-01-S01"),
+    stepDone(ref, 6, "PH-01-S02"),
+    complete(ref, 7, "delivery"),
+    complete(ref, 8, "review"),
+    lintGate(ref, 9, "pass"),
+    mergeGate(ref, 10),
+    ...tail,
+  ].join("");
+
+const commitBranchChange = (probe: Probe, ref: string): void => {
+  const path = `src/${ref.toLowerCase()}-branch-change.ts`;
+  writeFileSync(join(probe.root, path), `export const branchChange = "${ref}";\n`, "utf8");
+  git(probe.root, ["add", path]);
+  git(probe.root, ["commit", "-m", `feat: branch change for ${ref}`]);
+};
+
+describe("GH-704 the workflow review guard reads only reviewer-seat verdicts", () => {
+  test("TC-01 a pre-code-reader pass and a closeout-ingested key alone leave the review guard unknown and append nothing", async () => {
+    const ref = "GH-971";
+    const preCode = buildReviewVerdict({
+      changeRef: ref,
+      reader: "pre-code-reader",
+      round: 3,
+      verdict: "pass",
+    });
+    expect(preCode.ok).toBe(true);
+    if (!preCode.ok) return;
+    const probe = await buildProbe([ref], (repo) => {
+      seedChange(
+        repo,
+        ref,
+        reviewStateEvents(ref, [
+          seedLine(
+            ref,
+            9,
+            "review.verdict",
+            "review",
+            { iteration: 3, verdict: "pass" },
+            preCode.request.eventKey,
+          ),
+          seedLine(
+            ref,
+            10,
+            "review.verdict",
+            "closeout",
+            { iteration: 1, verdict: "pass" },
+            `${ref}:review:1`,
+          ),
+        ]),
+      );
+    });
+    commitBranchChange(probe, ref);
+
+    const seeded = eventsOf(probe.root, ref);
+    expect(seeded.find((event) => event.eventKey === preCode.request.eventKey)?.kind).toBe(
+      "review.verdict",
+    );
+    expect(seeded.find((event) => event.eventKey === `${ref}:review:1`)?.kind).toBe(
+      "review.verdict",
+    );
+
+    const status = await run(probe, ["workflow", "status", ref]);
+    expect(status.exitCode).toBe(0);
+    const statusData = dataOf(status);
+    expect(statusData.state).toBe("review");
+    expect(factById(statusData, "noFurtherRound")?.met).toBe("unknown");
+
+    const before = eventsOf(probe.root, ref).length;
+    const outcome = await run(probe, ["workflow", "next", ref]);
+    expect(outcome.exitCode).toBe(0);
+    const data = dataOf(outcome);
+    expect(data.completed).toBeUndefined();
+    expect(data.state).toBe("review");
+    const after = eventsOf(probe.root, ref);
+    expect(after.length).toBe(before);
+    expect(
+      after.some((event) => {
+        if (event.kind !== "phase.transition") return false;
+        const payload = event.payload as Record<string, unknown>;
+        return payload.phaseId === "review" && payload.operation === "complete";
+      }),
+    ).toBe(false);
+  }, 30_000);
+
+  test("TC-02 a reviewer-seat pass keyed by buildReviewVerdict completes review and reviewVerdictStands reads true", async () => {
+    const ref = "GH-972";
+    const reviewerPass = buildReviewVerdict({
+      changeRef: ref,
+      reader: "reviewer",
+      round: 1,
+      verdict: "pass",
+    });
+    expect(reviewerPass.ok).toBe(true);
+    if (!reviewerPass.ok) return;
+    const probe = await buildProbe([ref], (repo) => {
+      seedChange(repo, ref, reviewStateEvents(ref, [reviewVerdict(ref, 9)]));
+    });
+    commitBranchChange(probe, ref);
+
+    const seededReview = eventsOf(probe.root, ref).find((event) => event.kind === "review.verdict");
+    expect(seededReview?.eventKey).toBe(reviewerPass.request.eventKey);
+    expect(seededReview?.payload).toEqual({ iteration: 1, verdict: "pass" });
+
+    const before = eventsOf(probe.root, ref).length;
+    const outcome = await run(probe, ["workflow", "next", ref]);
+    expect(outcome.exitCode).toBe(0);
+    const data = dataOf(outcome);
+    expect(data.completed).toEqual({
+      state: "review",
+      verdict: "pass",
+      ordinal: expect.any(Number),
+    });
+    expect(data.state).toBe("gates");
+    const after = eventsOf(probe.root, ref);
+    expect(after.length).toBe(before + 1);
+    expect(after[after.length - 1]?.kind).toBe("phase.transition");
+    expect(after[after.length - 1]?.payload).toEqual({
+      phaseId: "review",
+      operation: "complete",
+      outcome: "landed",
+    });
+
+    const status = await run(probe, ["workflow", "status", ref]);
+    expect(status.exitCode).toBe(0);
+    const statusData = dataOf(status);
+    expect(statusData.state).toBe("gates");
+    expect(factById(statusData, "reviewVerdictStands")?.met).toBe(true);
+  }, 30_000);
+
+  test("TC-03 a later pre-code-reader pass does not mask an earlier reviewer-seat fail", async () => {
+    const ref = "GH-973";
+    const reviewerFail = buildReviewVerdict({
+      changeRef: ref,
+      reader: "reviewer",
+      round: 1,
+      verdict: "fail",
+    });
+    const preCodePass = buildReviewVerdict({
+      changeRef: ref,
+      reader: "pre-code-reader",
+      round: 2,
+      verdict: "pass",
+    });
+    expect(reviewerFail.ok && preCodePass.ok).toBe(true);
+    if (!reviewerFail.ok || !preCodePass.ok) return;
+    expect(reviewerFail.request.eventKey).not.toBe(preCodePass.request.eventKey);
+
+    const probe = await buildProbe([ref], (repo) => {
+      seedChange(
+        repo,
+        ref,
+        gatesStateEvents(ref, [
+          reviewVerdict(ref, 11, { reader: "reviewer", round: 1, verdict: "fail" }),
+          reviewVerdict(ref, 12, { reader: "pre-code-reader", round: 2, verdict: "pass" }),
+        ]),
+      );
+    });
+    const verdicts = eventsOf(probe.root, ref).filter((event) => event.kind === "review.verdict");
+    expect(verdicts.map((event) => event.eventKey)).toEqual([
+      reviewerFail.request.eventKey,
+      preCodePass.request.eventKey,
+    ]);
+
+    const status = await run(probe, ["workflow", "status", ref]);
+    expect(status.exitCode).toBe(0);
+    const statusData = dataOf(status);
+    expect(statusData.state).toBe("gates");
+    expect(factById(statusData, "reviewVerdictStands")?.met).toBe(false);
   }, 30_000);
 });
