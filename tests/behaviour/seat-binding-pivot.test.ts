@@ -32,10 +32,10 @@ import {
 } from "../../packages/core/src/app/dispatch-seat-binding";
 import {
   DISPATCH_SEAT_BINDING_RECORD_KIND,
-  type DispatchSeatBindingPayload,
   HARNESS_OBSERVED_ABSENCE_PLACEHOLDER,
-  type QueueParkRecord,
   SEAT_BINDING_WALK_SESSION_BOUND,
+  type DispatchSeatBindingPayload,
+  type QueueParkRecord,
   type SeatBindingProjectionSession,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";

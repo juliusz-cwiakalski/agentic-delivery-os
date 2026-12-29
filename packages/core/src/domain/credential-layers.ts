@@ -7,6 +7,9 @@
  */
 import {
   CREDENTIAL_TARGET_DEFAULTS,
+  DEFAULT_CREDENTIAL_PROFILE_ROLE,
+  HOST_CREDENTIAL_LAYER,
+  HOST_CREDENTIALS_CONFIG_RELATIVE_PATH,
   type CredentialBindingsValidation,
   type CredentialCredentialsValidation,
   type CredentialIntegrationCoordinate,
@@ -25,12 +28,9 @@ import {
   type CredentialSelectionInput,
   type CredentialSourceKey,
   type CredentialValidationFailure,
-  DEFAULT_CREDENTIAL_PROFILE_ROLE,
   type DeclaredProductKeyFailure,
   type DeclaredProductKeyValidation,
   type DeclaredProductReference,
-  HOST_CREDENTIAL_LAYER,
-  HOST_CREDENTIALS_CONFIG_RELATIVE_PATH,
 } from "../contracts/credentials.js";
 import { CLONE_KEY_PATTERN, isDeclaredProductKey } from "../contracts/projects.js";
 

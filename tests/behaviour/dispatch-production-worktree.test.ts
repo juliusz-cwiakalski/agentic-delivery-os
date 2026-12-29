@@ -91,13 +91,14 @@ import {
   createGitMergeSeam,
   type GitChildRunner,
 } from "../../packages/adapters/src/git/index";
-import { createMergeCommandRuntime } from "../../packages/cli/src/edge";
-import { type CliStreams, runCli } from "../../packages/cli/src/index";
-import { createLaneLogSweep, createProductionComposer } from "../../packages/cli/src/production";
 import {
   type DispatchWorktreeProvisioning,
   runDispatch,
 } from "../../packages/core/src/app/dispatch";
+import { createMergeCommandRuntime } from "../../packages/cli/src/edge";
+import { type CliStreams, runCli } from "../../packages/cli/src/index";
+import { createLaneLogSweep, createProductionComposer } from "../../packages/cli/src/production";
+import { resolveConfig } from "../../packages/core/src/config/index";
 import {
   appendDispatchLane,
   latestDispatchLaneFor,
@@ -117,7 +118,6 @@ import {
   scopeProjectKey,
 } from "../../packages/core/src/app/state-scope";
 import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
-import { resolveConfig } from "../../packages/core/src/config/index";
 import {
   DISPATCH_LANE_PAYLOAD_SCHEMA,
   DISPATCH_LANE_WORKTREE_RECORD_KIND,
