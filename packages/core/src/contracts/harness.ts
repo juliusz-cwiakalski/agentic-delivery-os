@@ -436,6 +436,14 @@ export type HarnessSpawnStreamOptions = {
    * it would double-write the artifact family for one value.
    */
   readonly stdoutSink?: HarnessStreamSink;
+  /**
+   * The optional lane-owned output destinations (GH-417 API-6). When present
+   * the host starter opens the file before spawn and passes its descriptor as
+   * the child's stdout (or stderr), creating no parent pipe for that stream;
+   * lines still stream by tailing the file under the same output bounds.
+   */
+  readonly stdoutPath?: string;
+  readonly stderrPath?: string;
 };
 
 /**
