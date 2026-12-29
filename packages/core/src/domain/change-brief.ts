@@ -16,6 +16,10 @@ import {
   type ChangeDecisionItem,
   type ChangeOpenItemsDocument,
   type ChangeQuestionItem,
+  type ContractConflictClass,
+  type ContractConflictLockClass,
+  type ContractConflictReason,
+  type ContractConflictVerdict,
   type ContractDocument,
   type ContractFlag,
   WORKFLOW_STATES,
@@ -68,6 +72,20 @@ export type ChangeBriefHandover =
     }
   | { readonly state: "absent" };
 
+/** One additive same-repository conflict verdict concerning the change (GH-439 AC-06). */
+export type ChangeBriefConflict = {
+  /** The other change reference the conflict is with. */
+  readonly ref: string;
+  /** Both change references, deterministic order. */
+  readonly refs: readonly string[];
+  readonly verdict: ContractConflictVerdict;
+  readonly conflictClass: ContractConflictClass;
+  readonly lockClass: ContractConflictLockClass;
+  readonly overlappingPaths: readonly string[];
+  readonly reason: ContractConflictReason;
+  readonly order: readonly string[];
+};
+
 /** One substituted review round carried by the brief (GH-599 DEC-04). */
 export type ChangeBriefSubstitutedRound = {
   readonly round: number;
@@ -109,6 +127,8 @@ export type ChangeBriefPayload = {
   readonly readTelemetry?: BundleReadReport;
   /** Additive report of substituted review rounds (GH-599); absent adds nothing. */
   readonly substitutedRounds?: readonly ChangeBriefSubstitutedRound[];
+  /** Additive same-repository conflict verdicts concerning the change (GH-439); absent adds nothing. */
+  readonly conflicts?: readonly ChangeBriefConflict[];
   /** The sections the brief could not read; never silence (DEC-07). */
   readonly missing: readonly string[];
   /** The definition-of-done proof view when the composition supplied it (AC-07). */
@@ -401,6 +421,8 @@ export type ChangeBriefInput = {
   readonly definitionOfDone?: ChangeBriefDefinitionOfDone;
   /** Additive report of substituted review rounds (GH-599); absent adds nothing. */
   readonly substitutedRounds?: readonly ChangeBriefSubstitutedRound[];
+  /** Additive same-repository conflict verdicts concerning the change (GH-439). */
+  readonly conflicts?: readonly ChangeBriefConflict[];
 };
 
 /**
@@ -614,6 +636,9 @@ export const changeBriefProjection = (input: ChangeBriefInput): ChangeBriefPaylo
     ...(input.substitutedRounds === undefined || input.substitutedRounds.length === 0
       ? {}
       : { substitutedRounds: input.substitutedRounds }),
+    ...(input.conflicts === undefined || input.conflicts.length === 0
+      ? {}
+      : { conflicts: input.conflicts }),
     ...(input.definitionOfDone === undefined ? {} : { definitionOfDone: input.definitionOfDone }),
     missing,
   };
@@ -675,6 +700,14 @@ export const renderChangeBriefHuman = (payload: ChangeBriefPayload, binaryName: 
           : `  replaced ${round.replacedSeat.profile}/${round.replacedSeat.seat} (${round.replacedSeat.provider}/${round.replacedSeat.model})`;
       out.push(
         `  round ${String(round.round)}  role ${round.role} seat ${round.seat}  profile ${round.profile}  provider ${round.provider} model ${round.model}${replaced}  independent review ${round.independentReview}`,
+      );
+    }
+  }
+  if (payload.conflicts !== undefined && payload.conflicts.length > 0) {
+    out.push("conflicts:");
+    for (const conflict of payload.conflicts) {
+      out.push(
+        `  ${conflict.ref}  verdict=${conflict.verdict}  class=${conflict.conflictClass}  lock=${conflict.lockClass}  reason=${conflict.reason}  refs=${listText(conflict.refs)}  paths=${listText(conflict.overlappingPaths)}  order=${listText(conflict.order)}`,
       );
     }
   }

@@ -239,7 +239,12 @@ import {
   bundleReadReport,
   CHANGE_SECRET_PATTERNS,
   type ChangeRegisterGrammarValue,
+  type CompiledContractScope,
   type ContextBundleTicket,
+  type ContractConflictClass,
+  type ContractConflictLockClass,
+  type ContractConflictReason,
+  type ContractConflictVerdict,
   type CoordinatorSettings,
   type CoverageFileFact,
   changeFolderRecoveryGuidance,
@@ -249,6 +254,7 @@ import {
   classifyReviewSeatRound,
   classifyVerifyDocument,
   compareSeatBinding,
+  compileContractScope,
   composeMessage,
   computeDeliveryOrder,
   computeSpendReport,
@@ -293,6 +299,7 @@ import {
   emptyHandoverGate,
   emptyOpenItemsDocument,
   encodeStateServiceFrame,
+  evaluateContractConflict,
   evaluateCoordinatorRestartAdmission,
   evaluateHarnessModeAvailability,
   evaluateHeadCi,
@@ -16011,6 +16018,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               return { ok: appended.ok };
             },
             nowIso,
+            readConflicts: async (ref) => {
+              try {
+                return await sameRepositoryConflictEntriesFor(ref);
+              } catch {
+                return [];
+              }
+            },
           },
           { ref: changeRef },
         );
@@ -17181,6 +17195,98 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       );
       return event?.occurredAt;
     };
+    type ProductionConflictEntry = {
+      readonly ref: string;
+      readonly refs: readonly string[];
+      readonly verdict: ContractConflictVerdict;
+      readonly conflictClass: ContractConflictClass;
+      readonly lockClass: ContractConflictLockClass;
+      readonly overlappingPaths: readonly string[];
+      readonly reason: ContractConflictReason;
+      readonly order: readonly string[];
+    };
+    /**
+     * GH-439 AC-06, AC-07: recompute same-repository conflict verdicts concerning
+     * one change from current stored contracts against live lanes and queue-ready
+     * changes. Read-only: no state, event or contract write; another-repository
+     * lane or entry is excluded, and a pair without an overlap is omitted.
+     */
+    const sameRepositoryConflictEntriesFor = async (
+      changeRef: string,
+    ): Promise<readonly ProductionConflictEntry[]> => {
+      const currentRead = contractRead(changeRef);
+      if (!currentRead.ok) return [];
+      const repository = resolveProductionRepository(undefined, { persist: false });
+      const lockClassesRead = await readLockClassesAtBase();
+      const lockClasses =
+        lockClassesRead.status === "read" ? lockClassesRead.base.table : undefined;
+      const currentStoredAt = storedContractWriteAt(changeRef);
+      const currentScope: CompiledContractScope = compileContractScope({
+        ref: changeRef,
+        revision: currentRead.document.revision,
+        work: currentRead.document.work,
+        ...(lockClasses === undefined ? {} : { lockClasses }),
+        ...(repository === undefined ? {} : { repository }),
+        ...(currentStoredAt === undefined ? {} : { storedWriteAt: currentStoredAt }),
+      });
+      const candidates = new Map<string, string | undefined>();
+      const addCandidate = (ref: string, candidateRepository: string | undefined): void => {
+        if (ref === changeRef || candidates.has(ref)) return;
+        candidates.set(ref, candidateRepository);
+      };
+      const active = readActiveLeases(store, nowMs());
+      if (active.ok) {
+        for (const lease of active.active) {
+          if (lease.heartbeatAgeMs > lease.ttlMs) continue;
+          addCandidate(lease.ref, lease.repository);
+        }
+      }
+      const queueEntries = readQueueEntries(store);
+      if (queueEntries.ok) {
+        for (const entry of queueEntries.latest) addCandidate(entry.ref, entry.repository);
+      }
+      const orderedCandidates = [...candidates.entries()].sort((left, right) =>
+        left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0,
+      );
+      const conflicts: ProductionConflictEntry[] = [];
+      for (const [otherRef, recordedRepository] of orderedCandidates) {
+        if (
+          repository !== undefined &&
+          recordedRepository !== undefined &&
+          recordedRepository !== repository
+        ) {
+          continue;
+        }
+        const otherRead = contractRead(otherRef);
+        if (!otherRead.ok) continue;
+        const otherRepository = recordedRepository ?? repository;
+        const otherStoredAt = storedContractWriteAt(otherRef);
+        const otherScope = compileContractScope({
+          ref: otherRef,
+          revision: otherRead.document.revision,
+          work: otherRead.document.work,
+          ...(lockClasses === undefined ? {} : { lockClasses }),
+          ...(otherRepository === undefined ? {} : { repository: otherRepository }),
+          ...(otherStoredAt === undefined ? {} : { storedWriteAt: otherStoredAt }),
+        });
+        const payload = evaluateContractConflict(currentScope, otherScope);
+        if (payload.reason === "different-repository" || payload.reason === "no-overlap") {
+          continue;
+        }
+        const refs = changeRef < otherRef ? [changeRef, otherRef] : [otherRef, changeRef];
+        conflicts.push({
+          ref: otherRef,
+          refs,
+          verdict: payload.verdict,
+          conflictClass: payload.conflictClass,
+          lockClass: payload.lockClass,
+          overlappingPaths: payload.overlappingPaths,
+          reason: payload.reason,
+          order: payload.order,
+        });
+      }
+      return conflicts;
+    };
     const contractRuntime: import("./commands/contract.js").ContractCommandRuntime = {
       readFile: (path) => {
         try {
@@ -17930,6 +18036,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       state: (ref) => foldedStateOf(ref),
       ownerAddOns: (ref) => ownerAddOnReportOf(ref),
       readReviewSeats: (changeRef: string) => reviewSeatReaderFor(changeRef),
+      readConflicts: async (ref) => {
+        try {
+          return await sameRepositoryConflictEntriesFor(ref);
+        } catch {
+          return [];
+        }
+      },
       // GH-436 DEC-17, AC-32: the brief reports the fetch rate per role and
       // phase and the served-read amplification from the host-local store. Both
       // are reported signals against their targets, never a gate; a missing or

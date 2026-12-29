@@ -12,7 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { GitPushRunnerResult } from "../../packages/adapters/src/git/index";
 import { createPushCommandDefinition } from "../../packages/cli/src/commands/push";
-import { appendDispatchLanePush } from "../../packages/core/src/app/index";
+import { appendDispatchLanePush, declareQueueEntry } from "../../packages/core/src/app/index";
 import {
   DISPATCH_LANE_PUSH_PAYLOAD_SCHEMA,
   MERGE_GATE_VERIFICATION_SCHEMA,
@@ -62,6 +62,7 @@ type PushRun = {
   readonly lanePushRecords: readonly unknown[];
   readonly pushInvocations: readonly (readonly string[])[];
   readonly gitVerbs: readonly string[];
+  readonly recordKinds: readonly string[];
 };
 
 const runPush = async (input: {
@@ -72,11 +73,24 @@ const runPush = async (input: {
   readonly storeWrap?: (store: StateStorePort) => StateStorePort;
   readonly order?: string[];
   readonly transport?: ParityTransport;
+  readonly extraRefs?: readonly string[];
+  readonly git?: (invocation: {
+    readonly seam: "git";
+    readonly file: string;
+    readonly args: readonly string[];
+  }) => {
+    readonly stdout: string;
+    readonly stderr: string;
+    readonly status: number;
+    readonly timedOut: boolean;
+  };
   readonly setup?: (harness: ParityHarness) => void;
+  readonly inspect?: (harness: ParityHarness) => void;
 }): Promise<PushRun> => {
   const guarded = createGuardedRunner({
     head: HEAD,
     ...(input.branch === undefined ? {} : { branch: input.branch }),
+    ...(input.git === undefined ? {} : { git: input.git }),
     ...(input.push === undefined
       ? {}
       : {
@@ -92,16 +106,16 @@ const runPush = async (input: {
     guarded,
     transport: input.transport ?? readableParityTransport(),
     ...(input.pmNotesBranch === undefined ? {} : { pmNotesBranch: input.pmNotesBranch }),
+    ...(input.extraRefs === undefined ? {} : { extraRefs: input.extraRefs }),
     ...(input.storeWrap === undefined ? {} : { storeWrap: input.storeWrap }),
   });
   input.setup?.(harness);
   try {
     const run = await harness.run(input.argv ?? ["push", REF, "--json"]);
     const records = harness.store.readRecords();
-    const lanePushRecords =
-      records.ok === true
-        ? records.value.records.filter((record) => record.kind === "dispatch.lane-push")
-        : [];
+    const allRecords = records.ok === true ? records.value.records : [];
+    const lanePushRecords = allRecords.filter((record) => record.kind === "dispatch.lane-push");
+    input.inspect?.(harness);
     return {
       exit: run.exit,
       stdout: run.stdout,
@@ -116,6 +130,7 @@ const runPush = async (input: {
       gitVerbs: harness.guarded.records
         .filter((record) => record.seam === "git")
         .map((record) => record.args[0] ?? ""),
+      recordKinds: allRecords.map((record) => record.kind),
     };
   } finally {
     harness.dispose();
@@ -423,7 +438,7 @@ const rewritePushConfig = (
   writeFileSync(path, rewritten, "utf8");
 };
 
-const fixtureContractText = (ref: string): string =>
+const fixtureContractText = (ref: string, path = "a.ts"): string =>
   [
     'schemaVersion: "change.contract.v1"',
     `changeRef: "${ref}"`,
@@ -456,7 +471,7 @@ const fixtureContractText = (ref: string): string =>
     '      goal: "One fixture phase."',
     '      criteria: ["AC-01"]',
     "      paths:",
-    '        - "a.ts"',
+    `        - ${JSON.stringify(path)}`,
     "      steps:",
     '        - id: "PH-01-S01"',
     '          action: "Assert the fixture parses."',
@@ -1313,4 +1328,220 @@ describe("GH-659 AC-05 additive answer and bounded private human output", () => 
     };
     expect(definition.humanText?.(malformed, brand)).toBe(baseRendered);
   });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-439 AC-07 — push recomputes same-repository conflict verdicts.         */
+/* ------------------------------------------------------------------------- */
+
+const writeContractFile = (
+  harness: ParityHarness,
+  ref: string,
+  path: string,
+  slug: string,
+): { readonly folder: string; readonly file: string } => {
+  const folder = join(harness.checkout, "doc", "changes", "2026-11", `2026-11-19--${ref}--${slug}`);
+  mkdirSync(folder, { recursive: true });
+  const file = join(folder, `chg-${ref}-contract.yaml`);
+  writeFileSync(file, fixtureContractText(ref, path), "utf8");
+  return { folder, file };
+};
+
+const softLockTableGit = (invocation: { readonly args: readonly string[] }) => {
+  const ok = (stdout: string) => ({ stdout, stderr: "", status: 0, timedOut: false });
+  const verb = invocation.args[0];
+  if (verb === "merge-base") return ok("abc1234\n");
+  if (verb === "show") {
+    const target = invocation.args[1] ?? "";
+    if (target.endsWith(":.jaiship/config.yaml")) {
+      return ok(
+        [
+          "lockClasses:",
+          "  schemaVersion: delivery.lock-classes.v1",
+          "  hard: []",
+          "  soft:",
+          "    - packages/cli/src/production.ts",
+          "",
+        ].join("\n"),
+      );
+    }
+    return { stdout: "", stderr: "unexpected show target", status: 1, timedOut: false };
+  }
+  if (verb === "for-each-ref") return ok(`${BRANCH} ${HEAD}\n`);
+  if (verb === "rev-parse") {
+    return ok(invocation.args[1] === "--abbrev-ref" ? `${BRANCH}\n` : `${HEAD}\n`);
+  }
+  return { stdout: "", stderr: `unexpected git argv ${String(verb)}`, status: 1, timedOut: false };
+};
+
+describe("GH-439 AC-07 push recomputes same-repository conflict verdicts", () => {
+  const SHARED = "packages/core/src/shared-push.ts";
+  const SOFT_SHARED = "packages/cli/src/production.ts";
+
+  test("a same-repository live hard conflict is reported additively with order and writes no extra state or contract", async () => {
+    let contractBefore:
+      | { readonly folder: string; readonly file: string; readonly text: string }
+      | undefined;
+    let contractAfter: string | undefined;
+    let eventsExistsAfter: boolean | undefined;
+    const baseline = await runPush({
+      push: accepted,
+      extraRefs: ["GH-348"],
+      setup: (harness) => {
+        harness.seedLease({ ref: "GH-348", holder: "dispatch" });
+      },
+    });
+    const run = await runPush({
+      push: accepted,
+      extraRefs: ["GH-348"],
+      setup: (harness) => {
+        const current = writeContractFile(harness, REF, SHARED, "parity-fixture");
+        writeContractFile(harness, "GH-348", SHARED, "other");
+        contractBefore = {
+          folder: current.folder,
+          file: current.file,
+          text: readFileSync(current.file, "utf8"),
+        };
+        harness.seedLease({ ref: "GH-348", holder: "dispatch" });
+      },
+      inspect: (_harness) => {
+        if (contractBefore !== undefined) contractAfter = readFileSync(contractBefore.file, "utf8");
+        eventsExistsAfter = (() => {
+          try {
+            readFileSync(join(contractBefore?.folder ?? "", "events.jsonl"), "utf8");
+            return true;
+          } catch {
+            return false;
+          }
+        })();
+      },
+    });
+    expect(run.exit, run.stderr).toBe(0);
+    expect(lanePushOf(run.data).verdict).toBe("pushed");
+    expect(run.data?.prOutcome).toBeDefined();
+    expect(run.data?.timing).toBeDefined();
+    const conflicts = run.data?.conflicts as readonly Record<string, unknown>[];
+    expect(conflicts).toEqual([
+      {
+        ref: "GH-348",
+        refs: ["GH-347", "GH-348"],
+        verdict: "serialize",
+        conflictClass: "write-overlap",
+        lockClass: "hard",
+        overlappingPaths: [SHARED],
+        reason: "hard-lock",
+        order: ["GH-347", "GH-348"],
+      },
+    ]);
+    // The conflict recomputation wrote no state record beyond the delivered push record.
+    expect(run.recordKinds).toEqual(baseline.recordKinds);
+    expect(contractAfter).toBe(contractBefore?.text);
+    expect(eventsExistsAfter).toBe(false);
+
+    const human = await runPush({
+      push: accepted,
+      argv: ["push", REF],
+      extraRefs: ["GH-348"],
+      setup: (harness) => {
+        writeContractFile(harness, REF, SHARED, "parity-fixture");
+        writeContractFile(harness, "GH-348", SHARED, "other");
+        harness.seedLease({ ref: "GH-348", holder: "dispatch" });
+      },
+    });
+    expect(human.exit).toBe(0);
+    const lines = human.stdout.trimEnd().split("\n");
+    expect(lines.length).toBeLessThanOrEqual(16);
+    expect(Buffer.byteLength(human.stdout, "utf8")).toBeLessThanOrEqual(2048);
+    expect(human.stdout).toContain(
+      "conflict ref=GH-348 verdict=serialize class=write-overlap lock=hard",
+    );
+    expect(human.stdout).toContain(`paths=${SHARED}`);
+    expect(human.stdout).toContain("order=GH-347,GH-348");
+  }, 30_000);
+
+  test("a same-repository soft overlap is disclosed as parallel with lockClass soft", async () => {
+    const run = await runPush({
+      push: accepted,
+      extraRefs: ["GH-350"],
+      git: softLockTableGit,
+      setup: (harness) => {
+        writeContractFile(harness, REF, SOFT_SHARED, "parity-fixture");
+        writeContractFile(harness, "GH-350", SOFT_SHARED, "other");
+        harness.seedLease({ ref: "GH-350", holder: "dispatch" });
+      },
+    });
+    expect(run.exit, run.stderr).toBe(0);
+    const conflicts = run.data?.conflicts as readonly Record<string, unknown>[];
+    expect(conflicts).toEqual([
+      {
+        ref: "GH-350",
+        refs: ["GH-347", "GH-350"],
+        verdict: "parallel",
+        conflictClass: "write-overlap",
+        lockClass: "soft",
+        overlappingPaths: [SOFT_SHARED],
+        reason: "soft-overlap",
+        order: ["GH-347", "GH-350"],
+      },
+    ]);
+    const human = await runPush({
+      push: accepted,
+      argv: ["push", REF],
+      extraRefs: ["GH-350"],
+      git: softLockTableGit,
+      setup: (harness) => {
+        writeContractFile(harness, REF, SOFT_SHARED, "parity-fixture");
+        writeContractFile(harness, "GH-350", SOFT_SHARED, "other");
+        harness.seedLease({ ref: "GH-350", holder: "dispatch" });
+      },
+    });
+    expect(human.exit).toBe(0);
+    expect(human.stdout).toContain("conflict ref=GH-350 verdict=parallel");
+    expect(human.stdout).toContain("lock=soft");
+    expect(human.stdout).toContain("reason=soft-overlap");
+  }, 30_000);
+
+  test("an other-repository lane and ready change are omitted from the push answer and human output", async () => {
+    const run = await runPush({
+      push: accepted,
+      setup: (harness) => {
+        writeContractFile(harness, REF, SHARED, "parity-fixture");
+        writeContractFile(harness, "GH-351", SHARED, "other-repo");
+        const seeded = declareQueueEntry(harness.store, {
+          ref: "GH-351",
+          repository: "github.com/owner/other",
+          repositoryRoot: "/other",
+          priority: 1,
+          recordedAt: new Date(harness.clock.nowMs()).toISOString(),
+          fenceToken: "seed-other-repo",
+        });
+        expect(seeded.ok).toBe(true);
+      },
+    });
+    expect(run.exit, run.stderr).toBe(0);
+    expect(lanePushOf(run.data).verdict).toBe("pushed");
+    expect(run.data).not.toHaveProperty("conflicts");
+    expect(run.data?.prOutcome).toBeDefined();
+    expect(run.data?.timing).toBeDefined();
+
+    const human = await runPush({
+      push: accepted,
+      argv: ["push", REF],
+      setup: (harness) => {
+        writeContractFile(harness, REF, SHARED, "parity-fixture");
+        writeContractFile(harness, "GH-351", SHARED, "other-repo");
+        const seeded = declareQueueEntry(harness.store, {
+          ref: "GH-351",
+          repository: "github.com/owner/other",
+          repositoryRoot: "/other",
+          priority: 1,
+          recordedAt: new Date(harness.clock.nowMs()).toISOString(),
+          fenceToken: "seed-other-repo",
+        });
+        expect(seeded.ok).toBe(true);
+      },
+    });
+    expect(human.exit).toBe(0);
+    expect(human.stdout).not.toContain("conflict");
+  }, 30_000);
 });
