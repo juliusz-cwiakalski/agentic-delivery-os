@@ -1443,7 +1443,10 @@ const createCommitActRunner = (
         attempt: 1,
         queryVerdict: applied ? "found" : "not-found",
         status: applied ? "applied" : "failed",
-        evidence: [{ key: "check", value: "query-by-log-since" }],
+        evidence: [
+          { key: "check", value: "query-by-log-since" },
+          { key: "provider", value: "git" },
+        ],
         ...(appliedSha === undefined ? {} : { discoveredSha: appliedSha }),
         baselineHead: head,
         recordedAt: options.nowIso(),

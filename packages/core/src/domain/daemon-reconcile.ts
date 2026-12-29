@@ -59,7 +59,7 @@ const executionStartMs = (identity: DaemonLaneExecutionIdentity): number | undef
  * of the process group it started contains a member whose kernel process start
  * identity matches the recorded leader identity.
  */
-export const isCensusRecognizedSurvivor = (
+const isCensusRecognizedSurvivor = (
   identity: DaemonLaneExecutionIdentity,
   census: DaemonProcessGroupCensus | undefined,
 ): boolean => {
@@ -84,7 +84,7 @@ export const isCensusRecognizedSurvivor = (
  * matches, the launcher vouches for it, and its presented kernel process
  * identity matches the recorded launch identity.
  */
-export const isVouchedPresentedLaunch = (
+const isVouchedPresentedLaunch = (
   identity: DaemonLaneExecutionIdentity,
   presented: DaemonPresentedLaunch | undefined,
 ): boolean => {

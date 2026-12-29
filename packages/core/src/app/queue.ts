@@ -122,7 +122,6 @@ import {
   isLeaseStale,
   leaseConflict,
   leaseHeartbeatAgeMs,
-  liveLaneCount,
   makeLeaseId,
   newestOtherRefLease,
   type QueueClaimPrecondition,
@@ -265,7 +264,25 @@ const LEASE_KEYS = [
   "ttlMs",
   "recordedAt",
   "takeover",
+  "capacityBasis",
+  "effectId",
+  "releaseEvidence",
 ] as const;
+const LEASE_CAPACITY_BASIS_VALUES = ["process", "external-operation"] as const;
+const LEASE_RELEASE_EVIDENCE_KINDS = [
+  "confirmed-finish",
+  "kernel-identity-absent",
+  "service-manager-report",
+  "provider-evidence",
+] as const;
+const LEASE_RELEASE_EVIDENCE_KEYS = [
+  "kind",
+  "recordedAt",
+  "detail",
+  "effectId",
+  "evidence",
+] as const;
+const EFFECT_EVIDENCE_KEYS = ["key", "value"] as const;
 const TAKEOVER_KEYS = [
   "previousHolder",
   "leaseId",
@@ -344,6 +361,32 @@ const isTakeoverEvidence = (value: unknown): boolean =>
   isNonEmptyString(value.lastHeartbeatAt) &&
   isNonEmptyString(value.takenOverAt);
 
+const isEffectEvidence = (value: unknown): boolean =>
+  isPlainRecord(value) &&
+  hasOnlyKeys(value, EFFECT_EVIDENCE_KEYS) &&
+  isNonEmptyString(value.key) &&
+  typeof value.value === "string";
+
+const isLeaseReleaseEvidence = (value: unknown): boolean => {
+  if (!isPlainRecord(value) || !hasOnlyKeys(value, LEASE_RELEASE_EVIDENCE_KEYS)) return false;
+  if (
+    typeof value.kind !== "string" ||
+    !(LEASE_RELEASE_EVIDENCE_KINDS as readonly string[]).includes(value.kind)
+  ) {
+    return false;
+  }
+  if (!isNonEmptyString(value.recordedAt)) return false;
+  if (value.detail !== undefined && !isNonEmptyString(value.detail)) return false;
+  if (value.effectId !== undefined && !isNonEmptyString(value.effectId)) return false;
+  if (
+    value.evidence !== undefined &&
+    (!Array.isArray(value.evidence) || !value.evidence.every((entry) => isEffectEvidence(entry)))
+  ) {
+    return false;
+  }
+  return true;
+};
+
 const isLeaseRecord = (value: unknown): value is QueueLeaseRecord => {
   if (!isPlainRecord(value) || !hasOnlyKeys(value, LEASE_KEYS)) return false;
   if (value.schema !== QUEUE_LEASE_SCHEMA) return false;
@@ -373,6 +416,21 @@ const isLeaseRecord = (value: unknown): value is QueueLeaseRecord => {
   if (!isNonEmptyString(value.acquiredAt) || !isNonEmptyString(value.heartbeatAt)) return false;
   if (!isInteger(value.ttlMs) || value.ttlMs <= 0) return false;
   if (!isNonEmptyString(value.recordedAt)) return false;
+  if (
+    value.capacityBasis !== undefined &&
+    (typeof value.capacityBasis !== "string" ||
+      !(LEASE_CAPACITY_BASIS_VALUES as readonly string[]).includes(value.capacityBasis))
+  ) {
+    return false;
+  }
+  if (value.effectId !== undefined && !isNonEmptyString(value.effectId)) return false;
+  if (
+    value.releaseEvidence !== undefined &&
+    (!Array.isArray(value.releaseEvidence) ||
+      !value.releaseEvidence.every((entry) => isLeaseReleaseEvidence(entry)))
+  ) {
+    return false;
+  }
   return value.takeover === undefined || isTakeoverEvidence(value.takeover);
 };
 
@@ -3630,6 +3688,9 @@ const newLeaseRecord = (input: {
   readonly leaseId?: string;
   readonly takeover?: QueueLeaseRecord["takeover"];
   readonly scope?: QueueLeaseScope;
+  readonly capacityBasis?: QueueLeaseRecord["capacityBasis"];
+  readonly effectId?: QueueLeaseRecord["effectId"];
+  readonly releaseEvidence?: QueueLeaseRecord["releaseEvidence"];
 }): QueueLeaseRecord => ({
   schema: QUEUE_LEASE_SCHEMA,
   leaseId: input.leaseId ?? makeLeaseId(input.repository, input.holder, input.nowIso),
@@ -3645,6 +3706,9 @@ const newLeaseRecord = (input: {
   ttlMs: input.ttlMs,
   recordedAt: input.nowIso,
   ...(input.takeover === undefined ? {} : { takeover: input.takeover }),
+  ...(input.capacityBasis === undefined ? {} : { capacityBasis: input.capacityBasis }),
+  ...(input.effectId === undefined ? {} : { effectId: input.effectId }),
+  ...(input.releaseEvidence === undefined ? {} : { releaseEvidence: input.releaseEvidence }),
 });
 
 /**
@@ -3842,10 +3906,16 @@ const claimQueueLeaseAttempt = (
     }
     const lane = request.lane;
     if (lane !== undefined) {
-      // Step 2: the per-repository cap. A live `repo-exclusive` lease fills
-      // every slot; the capacity text appears only above cap 1.
+      // Step 2: the per-repository cap. GH-417: stale leases stay counted as
+      // quarantined capacity until evidence releases them; only the requesting
+      // ref's own stale lease is excluded because its own renewal reuses that
+      // slot. A (live or quarantined) `repo-exclusive` lease fills every slot;
+      // the capacity text appears only above cap 1.
       const cap = lane.maxConcurrentLanes;
-      const liveCount = liveLaneCount(live, cap);
+      const capacityLeases = repositoryLeases.filter((lease) => lease.ref !== ref);
+      const liveCount = capacityLeases.some((lease) => lease.scope === "repo-exclusive")
+        ? cap
+        : capacityLeases.length;
       const declaredScope = request.declaredScope;
       const requestingScopeUnreadable = request.requestingScopeUnreadable === true;
       if (declaredScope !== undefined && !requestingScopeUnreadable) {
@@ -3866,7 +3936,7 @@ const claimQueueLeaseAttempt = (
         }
         if (verdict.kind === "refusal") return verdict.failure;
       } else if (liveCount >= cap) {
-        const named = newestOtherRefLease(live, ref) ?? live[0];
+        const named = newestOtherRefLease(capacityLeases, ref) ?? capacityLeases[0];
         if (named !== undefined) {
           const conflict = leaseConflict(named);
           const capacity = cap > 1 ? `; cap:${String(cap)}; live:${String(liveCount)}` : "";
@@ -3938,6 +4008,21 @@ const claimQueueLeaseAttempt = (
           };
         }
       }
+      // GH-417 DEC-06: a stale same-lane lease held by another holder is
+      // quarantined capacity, never a timeout-only takeover. It is released
+      // only through an evidence path, so admission refuses naming the holder.
+      if (staleSameLane !== undefined && staleSameLane.holder !== request.holder) {
+        const conflict = leaseConflict(staleSameLane);
+        return {
+          ok: false,
+          kind: "queue",
+          code: "queue.lease-conflict",
+          conflict,
+          detail: conflictDetail(staleSameLane, {
+            suffix: "; stale-lease; capacity-quarantined",
+          }),
+        };
+      }
       // NFR-1 cap-1 fidelity: the delivered claim RENEWS an own-holder lease for
       // the same ref (stale or not); the lane mode keeps that outcome instead of
       // turning a re-dispatch into a takeover.
@@ -3954,6 +4039,10 @@ const claimQueueLeaseAttempt = (
           acquiredAt: staleSameLane.acquiredAt,
           leaseId: staleSameLane.leaseId,
           scope: "worktree",
+          ...(staleSameLane.capacityBasis === undefined
+            ? {}
+            : { capacityBasis: staleSameLane.capacityBasis }),
+          ...(staleSameLane.effectId === undefined ? {} : { effectId: staleSameLane.effectId }),
         });
         const appended = append([
           {
@@ -4079,6 +4168,8 @@ const claimQueueLeaseAttempt = (
         nowIso: request.nowIso,
         acquiredAt: existing.acquiredAt,
         leaseId: existing.leaseId,
+        ...(existing.capacityBasis === undefined ? {} : { capacityBasis: existing.capacityBasis }),
+        ...(existing.effectId === undefined ? {} : { effectId: existing.effectId }),
       });
       const appended = append([
         {
@@ -4123,6 +4214,8 @@ const claimQueueLeaseAttempt = (
         lastHeartbeatAt: existing.heartbeatAt,
         takenOverAt: request.nowIso,
       },
+      ...(existing.capacityBasis === undefined ? {} : { capacityBasis: existing.capacityBasis }),
+      ...(existing.effectId === undefined ? {} : { effectId: existing.effectId }),
     });
     const incident: QueueIncidentRecord = {
       schema: QUEUE_INCIDENT_SCHEMA,
@@ -4368,6 +4461,8 @@ export const renewDispatchLease = (
       acquiredAt: existing.acquiredAt,
       leaseId: existing.leaseId,
       scope: existing.scope,
+      ...(existing.capacityBasis === undefined ? {} : { capacityBasis: existing.capacityBasis }),
+      ...(existing.effectId === undefined ? {} : { effectId: existing.effectId }),
     });
     const appended = appendLeaseRecords(
       store,
@@ -4746,6 +4841,17 @@ export const releaseQueueLease = (
       readonly condition: QueueParkCondition;
       readonly recheckMs?: number;
     };
+    /**
+     * GH-417 DEC-06: process capacity releases only on an allowed evidence
+     * kind. Absent is the operator's explicit release as `confirmed-finish`.
+     */
+    readonly releaseEvidence?: {
+      readonly kind:
+        | "confirmed-finish"
+        | "kernel-identity-absent"
+        | "service-manager-report";
+      readonly detail?: string;
+    };
     readonly nowIso: string;
     readonly nowMs: number;
     readonly fenceToken: string;
@@ -4816,6 +4922,34 @@ export const releaseQueueLease = (
           detail: boundedConflictDetail({ holder: conflict.holder, leaseId: conflict.leaseId }),
         };
       }
+      if (existing.capacityBasis === "external-operation") {
+        // GH-417 DEC-06: external-operation capacity is owned by the effect
+        // owner and releases only through terminal provider evidence on the
+        // linked CommandReceiptRecord, never by an operator release.
+        const conflict = leaseConflict(existing);
+        return {
+          ok: false,
+          kind: "queue",
+          code: "queue.lease-conflict",
+          conflict,
+          detail: conflictDetail(existing, {
+            suffix: "; capacity-basis:external-operation; provider-evidence-required",
+          }),
+        };
+      }
+      const releaseKind = request.releaseEvidence?.kind ?? "confirmed-finish";
+      if (
+        releaseKind !== "confirmed-finish" &&
+        releaseKind !== "kernel-identity-absent" &&
+        releaseKind !== "service-manager-report"
+      ) {
+        return {
+          ok: false,
+          kind: "input",
+          code: "input.value.rejected",
+          detail: `release evidence kind ${String(releaseKind)} cannot release process capacity`,
+        };
+      }
       const record = newLeaseRecord({
         operation: "released",
         repository,
@@ -4827,6 +4961,17 @@ export const releaseQueueLease = (
         nowIso: request.nowIso,
         acquiredAt: existing.acquiredAt,
         leaseId: existing.leaseId,
+        ...(existing.capacityBasis === undefined ? {} : { capacityBasis: existing.capacityBasis }),
+        ...(existing.effectId === undefined ? {} : { effectId: existing.effectId }),
+        releaseEvidence: [
+          {
+            kind: releaseKind,
+            recordedAt: request.nowIso,
+            ...(request.releaseEvidence?.detail === undefined
+              ? {}
+              : { detail: request.releaseEvidence.detail }),
+          },
+        ],
       });
       if (request.park === undefined) {
         const appended = append([
@@ -5036,9 +5181,10 @@ export const reconcileQueueLeases = (
           compareText(left.ref, right.ref),
         )) {
           const hasEntry = entryOf(fold.value, lease.ref) !== undefined;
-          const stale = lease.heartbeatAgeMs >= lease.ttlMs;
           const laneLive = liveLaneRefs.has(lease.ref);
-          if (hasEntry || (laneLive && !stale)) {
+          // GH-417 DEC-06: an active lane keeps its slot even past TTL, and
+          // external-operation capacity stays quarantined for the effect owner.
+          if (hasEntry || laneLive || lease.capacityBasis === "external-operation") {
             retained.push(lease.ref);
             continue;
           }
@@ -5054,6 +5200,15 @@ export const reconcileQueueLeases = (
             acquiredAt: lease.acquiredAt,
             leaseId: lease.leaseId,
             scope: lease.scope,
+            ...(lease.capacityBasis === undefined ? {} : { capacityBasis: lease.capacityBasis }),
+            ...(lease.effectId === undefined ? {} : { effectId: lease.effectId }),
+            releaseEvidence: [
+              {
+                kind: "confirmed-finish",
+                recordedAt: request.nowIso,
+                detail: "orphan-lease-reconcile: no queue entry and no live lane",
+              },
+            ],
           });
           appends.push({
             kind: QUEUE_LEASE_RECORD_KIND,
@@ -5113,9 +5268,10 @@ export const reconcileQueueLeases = (
       compareText(left.ref, right.ref),
     )) {
       const hasEntry = entryOf(fold.value, lease.ref) !== undefined;
-      const stale = lease.heartbeatAgeMs >= lease.ttlMs;
       const laneLive = liveLaneRefs.has(lease.ref);
-      if (hasEntry || (laneLive && !stale)) {
+      // GH-417 DEC-06: an active lane keeps its slot even past TTL, and
+      // external-operation capacity stays quarantined for the effect owner.
+      if (hasEntry || laneLive || lease.capacityBasis === "external-operation") {
         retained.push(lease.ref);
         continue;
       }
@@ -5131,6 +5287,15 @@ export const reconcileQueueLeases = (
         acquiredAt: lease.acquiredAt,
         leaseId: lease.leaseId,
         scope: lease.scope,
+        ...(lease.capacityBasis === undefined ? {} : { capacityBasis: lease.capacityBasis }),
+        ...(lease.effectId === undefined ? {} : { effectId: lease.effectId }),
+        releaseEvidence: [
+          {
+            kind: "confirmed-finish",
+            recordedAt: request.nowIso,
+            detail: "orphan-lease-reconcile: no queue entry and no live lane",
+          },
+        ],
       });
       appends.push({
         kind: QUEUE_LEASE_RECORD_KIND,
