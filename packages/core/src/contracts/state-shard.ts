@@ -8,9 +8,9 @@
  * clock or an environment.
  *
  * The table is the machine form of TDR-0092 D-1: 16 change-shard kinds by
- * kind, 46 group-store kinds by kind, one shard-local kind (`state.salvage`)
+ * kind, 47 group-store kinds by kind, one shard-local kind (`state.salvage`)
  * and one kind (`document`) placed by its document family, so routing is total
- * over all 64 delivered kinds.
+ * over all 65 delivered kinds.
  */
 
 /**
@@ -76,7 +76,7 @@ export const STATE_CHANGE_SHARD_KINDS = [
   "harness.telemetry.baseline",
 ] as const;
 
-/** The forty-six repository group-store record kinds (TDR-0092 D-1). */
+/** The forty-seven repository group-store record kinds (TDR-0092 D-1; TDR-0102). */
 export const STATE_GROUP_SHARD_KINDS = [
   "queue.entry",
   "queue.dependency",
@@ -97,6 +97,7 @@ export const STATE_GROUP_SHARD_KINDS = [
   "audit.invocation",
   "provider.park",
   "provider.announcement",
+  "provider.observation",
   "provider.profile-target",
   "coordinator.iteration",
   "coordinator.restart",
@@ -140,7 +141,7 @@ export type StateChangeShardKind = (typeof STATE_CHANGE_SHARD_KINDS)[number];
 export type StateGroupShardKind = (typeof STATE_GROUP_SHARD_KINDS)[number];
 export type StateGroupDocumentName = (typeof STATE_GROUP_DOCUMENTS)[number];
 
-/** Every delivered record kind the routing table covers (64). */
+/** Every delivered record kind the routing table covers (65). */
 export const STATE_ROUTED_KINDS = [
   ...STATE_CHANGE_SHARD_KINDS,
   ...STATE_GROUP_SHARD_KINDS,
@@ -148,7 +149,7 @@ export const STATE_ROUTED_KINDS = [
   "document",
 ] as const;
 
-/** The total delivered kind count: 16 + 46 + 1 + 1. */
+/** The total delivered kind count: 16 + 47 + 1 + 1. */
 export const STATE_ROUTED_KIND_COUNT = STATE_ROUTED_KINDS.length;
 
 /**

@@ -1,0 +1,398 @@
+change_id: GH-420
+title: "Provider choice follows quota: admission reads a fresh observation and parks an entry with headroom"
+branch: feat/GH-420/provider-choice-follows-quota
+milestone: "M4: Jaiship-native delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "Intake 2026-12-29. Ticket GH-420 is OPEN with label `change` and milestone `M4: Jaiship-native delivery` attached (number 5). State detection: no change folder for GH-420, no local or remote branch matching GH-420, no pull request, no prior lifecycle events; lane worktree detached at main-tools tip 33b0f939e189c698559008923365b0fe3a93e46f equal to local main-tools and origin/main-tools (git ls-remote 33b0f939e189c698559008923365b0fe3a93e46f), so the branch is current with main-tools; branch `feat/GH-420/provider-choice-follows-quota` created from that tip; change folder `doc/changes/2026-12/2026-12-29--GH-420--provider-choice-follows-quota/`. Dependencies delivered: GH-419 (closed 2026-11-30), GH-422 (closed 2026-12-02), GH-436/T3 (closed 2026-12-08); GH-421 follows this ticket. Scope from body + owner comments: required behaviour 1-6 (admission reads a fresh quota/balance observation younger than declared maxAgeSeconds and fetches one when none is that young; park with cause `quota-headroom` at or above a declared `headroomPercent` until that limit's reset while 100 stays exhaustion; pay-per-token balance floor refusal names the floor; observation also runs on the resident daemon loop schedule and on demand beside a dispatch; every admission switch and revert is an event naming profiles, limit and reset; a subscription-provider-only profile is on the preference chain so hours where only pay-per-token has a window serve the subscription), plus owner comment 2026-11-27 required behaviour 7-9 (projection to reset per limit `used + burnRate x secondsToReset` over a declared burn window with verdicts `will-exhaust` reaching headroomPercent and `will-expire` staying below a declared `expirePercent` default 50 relaxing headroom down to exhaustion without moving a seat against its binding; peak multipliers are inputs to the projection; read-only `provider explain` command) and the owner-added acceptance criteria. Owner comment 2026-12-18 role-launch rail naming/refusal is recorded as a proposal; owner comment 2026-12-18 later narrows this issue to admission-time quota observation and headroom parks (overlap with GH-599 is the recorded-unavailability vocabulary), so the contract records it as a non-goal or open question defaulting out of scope. Master-plan section 6 correction carried onto this ticket: admission runs the preflight again before a lane is admitted. Spec cross-check against feature-provider-profiles.md, feature-provider-engine.md, feature-peak-pausing.md, feature-dispatch-engine.md and feature-resident-daemon.md: the closed park-cause/condition/event vocabularies and provider policy configuration keys must grow (`quota-headroom`, headroom/burn/expire settings, admission switch/revert trace, explanation surface); profile eligibility is currently a synchronous read-only probe consuming recorded parks and watch freshness with no live fetch and no state write today, and provider resolve/profile resolve already emit profile.switched/profile.reverted on the CLI resolve path; the watch mappings and freshness bound exist from GH-419; the resident daemon supervision loop has no quota re-evaluation wired. No blocking requirement contradiction found: the contract must define the design choices (headroom default, burn window, expirePercent default, observation scheduler cadence, projection math with peak multipliers, config key placement, event/park vocabulary, provider explain output) and record them as decisions. Expected doc impacts: doc/spec/features/feature-provider-profiles.md, feature-provider-engine.md, feature-peak-pausing.md, feature-dispatch-engine.md, feature-resident-daemon.md, feature-config-layer.md, plus doc/guides/provider-conditions-and-parks.md and CLI command reference pages for provider dispatch status/board surfaces. Candidate flags from the ticket's named paths: contract (packages/core/src/contracts/**), thin-coverage (packages/**/src/**), protected-path (.jaiship/config.yaml preference-chain and provider policy edits), irreversible (changeset for release-affecting package changes). Next: create pm-context entry, run contract classify, and delegate contract authoring to @contract-author."
+    type: info
+    date: "2026-12-29"
+  - text: "Contract complete at revision 2 (commits c39f94913 set, 20774027a revise; classify f54650b34/70ec005da): authored by @contract-author with AC-01..17, VFACT-01..13, DEC-01..13, OQ-01..05, PROOF-01..17, TC-01..17, PH-01..06 (11 steps), API-01..11, NG-01..05, 15 work commands, 175 impact answers, RSK-01..06, 121 stored identifiers. Flags active: thin-coverage, contract, first-of-a-kind (role pm), protected-path (.jaiship/config.yaml) and irreversible (.changeset/gh-420-provider-choice-follows-quota-minor.md with rollback plan; owner sign-off remains an owner gate at blockers sync/DoD per GH-665/GH-666 precedent) confirmed by @pm with role owner on the autonomous lane; history-only security, data and environment-bound proposals left unconfirmed (no matching declared path). Gates: `jaiship lint change GH-420` pass 0 findings, `jaiship plan validate GH-420` valid tier=full readyForDevelopment=true, `jaiship preflight GH-420` pass 8 checks 0 misses (60 cited commands reused, typed-block skipped). Workflow transitions intake -> contract -> preflight -> pre_code_read recorded (commits 86524bcda intake complete, 8315f21ff contract complete). Next: pre-code reading round 1 via @readiness-reviewer."
+    type: info
+    date: "2026-12-29"
+  - text: "DoR pre-code reading round 1 (reader=pre-code-reader, round=1): NOT_READY/FAIL (findings commit 6ab7331b9, verdict commit b065d5740, record readiness-review/readiness-iter-1.md). Five material findings: RFIND-01 plan coverage (omits base-green pin tests and cmd-pins for closed sets/evidence/record kinds: provider-budgets-contract, provider-peak-days-contract, provider-peak-rules-schema, provider-chain-resolution, provider-parks, provider-simulate-cli, provider-budget-ref, peak-window-gap-policy); RFIND-02 design (quota-headroom missing from doctor wiring-neutral cause set DOCTOR_WIRING_NEUTRAL_CONDITIONS and contracts/doctor, feature-doctor.md, doctor tests); RFIND-03 contract (provider.observation new record kind lacks required decision record/durability/routing per TDR-0090 C-6/TDR-0092/TDR-0093; feature-state-layer.md, feature-event-taxonomy.md and doc-conformance rows omitted); RFIND-04 design (subscription profile peakPolicy.enabled:false disables peak-multiplier projection required by required behaviour 8; committed subscription fixture needed); RFIND-05 contract (balance-floor switch/revert event evidence underspecified/impossible against the 14-field allowlist and no-reset balance observations; separate floor recovery evidence from limit-reset evidence). Useful RFIND-06 (stale RSK-02 wording) and cosmetic RFIND-07 (PH-01-S02 profile.py typo) accepted by PM with expiry 2027-03-31. Reopened state contract (commit c7d251344, reason RFIND-01). Round 2 allowed=yes (material_findings=5, ceiling 3). Next: @contract-author revises contract addressing RFIND-01..05 coherently; then lint change, plan validate, preflight and targeted pre-code reading round 2."
+    type: info
+    date: "2026-12-29"
+  - text: "Contract revised to revision 4 (commits 637ffc921 revise, 095a8557f set; workflow contract complete 498105ea0) addressing DoR round 1 material findings RFIND-01..05: RFIND-01 added base-green pin tests to owning phase paths and cmd-pins (36 files) with updated counts/positions/field assertions (condition kinds 7, tie order 7, park causes 9, skip reasons 10, park evidence 17, announcement 20, record kinds 3, doctor wiring-neutral 6); RFIND-02 added doctor contract/domain/doc/tests and quota-headroom as wiring-neutral cause in DOCTOR_WIRING_NEUTRAL_CONDITIONS; RFIND-03 declared new decision record doc/decisions/TDR-0102-<slug>.md routed to @decision-advisor for provider.observation routing/durability and added feature-state-layer.md, feature-event-taxonomy.md and their doc-conformance rows with updated counts; RFIND-04 separated the subscription projection multiplier schedule from admission peak gating with a committed subscription fixture; RFIND-05 defined path-separated balance-floor vs headroom-limit event evidence within the 17-field allowlist. Identifiers unchanged (121); goal.docs 17, cmd-pins 36 files, impact answers 179. Gates: lint change pass 0 findings, plan validate valid tier=full, preflight pass 8 checks 0 misses, obligation candidate 17/17 PASS. RFIND-06/07 remain accepted. State advanced contract -> preflight -> pre_code_read. Round 2 allowed=yes (material_findings=5, ceiling 3). Next: targeted pre-code reading round 2 via @readiness-reviewer on the rev4 delta."
+    type: info
+    date: "2026-12-29"
+  - text: "DoR pre-code reading round 2 (reader=pre-code-reader, round=2): NOT_READY/FAIL (findings commit e60ad9c4e, verdict commit 6712d9f8b, resolves 55bdaead9/9f6902349/6d0c88867/489f4fd46/e83dc0c81, record readiness-review/readiness-iter-2.md). RFIND-01..05 verified addressed and closed; RFIND-06/07 remain accepted. New material finding RFIND-08 (coverage/plan_coverage/cross_artifact_consistency): provider.observation raises routed kinds 64->65 but three base-green tests asserting 64 are absent from all phase paths and cmd-pins: tests/behaviour/merge-production-composition.test.ts:3122, tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts:559,1751, tests/acceptance/engine-owned-landing.acceptance.test.ts:983 (counts must be updated to 65). Reopened state contract (commit 2fe9f4395, reason RFIND-08). Next: @contract-author adds the three paths to the owning phases and cmd-pins with expected count 65; then lint/plan/preflight, allow the round-3 verification within ceiling 3, and run targeted pre-code reading round 3."
+    type: info
+    date: "2026-12-29"
+  - text: "Contract revised to revision 6 (commits a23a1059b revise, 2fc0607b9 set; workflow contract complete e55c6267f) addressing DoR round 2 RFIND-08: added tests/behaviour/merge-production-composition.test.ts, tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts, tests/acceptance/engine-owned-landing.acceptance.test.ts to PH-02 paths (26) and cmd-pins (39 files); PH-02-S01 names all three and requires routed-kind assertions updated 64->65 (red on old 64, green after update); count text reconciled 36->39 across PH-06-S02/DEC-13/goal/deliveryRequest/notes. Identifiers, phases and steps unchanged. Gates: lint change pass 0 findings, plan validate valid tier=full, preflight pass 8 checks 0 misses, obligation candidate PASS (17). State contract -> preflight -> pre_code_read. Round 3 allowed=yes via `review rounds allowed --allow --reason` (ceiling 3, one material finding RFIND-08 remaining). Next: targeted pre-code reading round 3 via @readiness-reviewer."
+    type: info
+    date: "2026-12-29"
+  - text: "DoR pre-code reading round 3 (reader=pre-code-reader, round=3, ceiling): READY/PASS (resolve RFIND-08 commit 8b954e69f, verdict commit aad49aecc, record readiness-review/readiness-iter-3.md). RFIND-08 verified addressed in revision 6 (three routed-kind count tests in PH-02 paths and 39-file cmd-pins, 64->65 assertions, counts 65/47/16 agree) and closed; RFIND-01..05 closed; RFIND-06/07 accepted; no new findings. Definition of done met; state pre_code_read leaves next. Next: advance pre_code_read -> delivery and execute phases PH-01..PH-06 per contract (decide executors: toolsmith if definitions phase exists; doc-syncer for any reconcile phase; coder otherwise; @decision-advisor for TDR-0102)."
+    type: info
+    date: "2026-12-29"
+  - text: >-
+      Plan phase PH-01 complete (Add quota policy vocabulary and projection):
+      step landings PH-01-S01 9369f2d81 and PH-01-S02 8499ab905; phase commit
+      this commit. Contract revision 9 (commit 8e6cce685) shortened PH-01 step
+      actions to fit commitlint body cap; contract revision 8 (commit 00c03f305)
+      first shortened PH-01-S01. Deviations: contract path-sync revision 7
+      added tests/fixtures/events/state-additivity-baseline.json to PH-01;
+      contract revisions 8 and 9 shortened PH-01 step actions only, preserving
+      all semantics, criteria, paths, verify commands and steps. Verify: cmd-quota
+      bun test tests/behaviour/provider-quota-evaluation.test.ts 30 pass/0 fail;
+      cmd-policy bun test tests/behaviour/provider-policy-adoption.test.ts
+      40 pass/0 fail; cmd-pins 39-file suite 590 pass/0 fail; pnpm typecheck
+      exit 0; logs tmp/tmpdir/cmd-quota.log, cmd-policy.log, cmd-pins.log,
+      typecheck.log. Next: PH-02-S01.
+    type: delivery
+    date: "2026-12-29"
+  - text: >-
+      Plan phase PH-02 complete (Record quota observations and refresh policy):
+      step landings PH-02-S01 b3df8a4e4 and PH-02-S02 ce294bfd9; phase commit
+      a7ed1b658 (AC-02, AC-04). Verify: cmd-freshness 20 pass/0 fail;
+      cmd-deepseek 39 pass/0 fail; cmd-pins 595 pass/0 fail (39 files);
+      pnpm typecheck exit 0; logs tmp/tmpdir/. TDR-0102 authored by
+      @decision-advisor (Proposed) with 00-index/00-register rows. Retro:
+      contract revisions 10-14 (path-syncs adc6ea711, 29225c4b0, bd866d751,
+      0b2db6c23; set f079228fd) were needed because PH-02-S01 action exceeded
+      the 1200-char step-done commit body cap and extra paths were synced; the
+      coder ran those contract writes while PH-02 worktree edits were
+      uncommitted, so the commit primitive swept source/test changes into the
+      contract path-sync commits, leaving step commits b3df8a4e4 and ce294bfd9
+      carrying only events.jsonl (content present and verify green; attribution
+      untidy). Installed jaiship binary rejects PH-01 config keys
+      (config.key.unknown on workflow next), so lifecycle commands run through
+      the lane build (./dist/jaiship build 335ba03 or bun
+      packages/cli/bin/jaiship.ts); lane binary rebuilt from worktree by
+      @runner (log tmp/tmpdir/build-binary.log). Next: PH-03-S01.
+    type: delivery
+    date: "2026-12-29"
+  - text: >-
+      Plan phase PH-03 complete (Wire fresh observation into admission): step
+      landings PH-03-S01 25c5a2e8a and PH-03-S02 a3e2e81cf; phase commit
+      425b8110b (AC-01, AC-03, AC-05, AC-06, AC-08, AC-15). Contract revision 16
+      path-sync e5a2d8b71 added declared paths cleanly (contract+events only)
+      before code edits. Verify: cmd-admission 22 pass/0 fail; cmd-selection
+      39 pass/0 fail; cmd-preflight 11 pass/0 fail; cmd-pins 598 pass/0 fail
+      (39 files); related suites 98 pass/0 fail; pnpm typecheck exit 0; logs
+      tmp/tmpdir/ph03-*.log. Next: PH-04-S01.
+    type: delivery
+    date: "2026-12-29"
+  - text: >-
+      Plan phase PH-04 complete (Expose explain, status and board evidence):
+      step landings PH-04-S01 92b414891 and PH-04-S02 efef7e108; phase commit
+      64bbd8afe (AC-11, AC-12, AC-13). Verify: cmd-provider-cli 14 pass/0 fail;
+      cmd-status 8 pass/0 fail; cmd-board 14 pass/0 fail; cmd-pins 598
+      pass/0 fail (39 files); pnpm typecheck pass; logs
+      tmp/tmpdir/cmd-provider-cli.log, cmd-status.log, cmd-board.log,
+      cmd-pins.log, p04-s02-typecheck.out. Next: PH-05-S01.
+    type: delivery
+    date: "2026-12-29"
+  - text: >-
+      Plan phase PH-05 complete (Run quota observation in resident daemon):
+      step landing PH-05-S01 6e87fbe71; phase commit 5a68daa5c (AC-14). Verify:
+      cmd-daemon 14 pass/0 fail; cmd-pins 598 pass/0 fail (39 files); pnpm
+      typecheck pass; logs tmp/tmpdir/cmd-daemon.log, cmd-pins.log,
+      ph05-typecheck.log. Open gap: lint change reports change.paths.unmodified
+      at PH-04 declared path tests/fixtures/help-guide/coverage.json (unchanged
+      in diff although PH-04-S01 action names updating the help-guide coverage
+      fixture for 8 subcommands/9 help surfaces); PH-06 must close it. Next:
+      PH-06-S01.
+    type: delivery
+    date: "2026-12-29"
+  - text: >-
+      Plan phase PH-06 complete (Record release boundary and reconcile specs):
+      step landings PH-06-S01 8fe718279 and PH-06-S02 d88874006; phase commit
+      c47fd0a19 (AC-16, AC-17). Verify: cmd-release 7 pass; cmd-docs 318 pass;
+      state-shard truth 8 pass; cmd-pins 598 pass/0 fail (39 files); proof
+      suites quota 30, policy 40, freshness 20, deepseek 39, admission 22,
+      selection 39, preflight 11, provider-cli 14, status 8, board 14, daemon
+      14 all pass; pnpm typecheck pass; logs tmp/tmpdir/. Deviations: contract
+      rev 18 removed foreign GH-599 literal from PH-06-S01 action; path-sync
+      added tests/behaviour/provider-policy-adoption.test.ts (balance/floor
+      summary assertion). Lint change: path-unmodified gap closed; only
+      finding is expected owner gate change.map.protected at
+      .jaiship/config.yaml pending owner sign-off (`blockers answer --flag
+      protected-path`). System-spec update (@doc-syncer, phase 7): GAPS_CLOSED
+      - reconciled 20 pages (feature-provider-engine explain/help,
+      feature-cli-entrypoint, overview/glossary, overview/architecture-overview,
+      doc/00-index, guides/engine-first-operations, quality/test-specs
+      dispatch-engine/resident-daemon/state-layer, plus related_changes/body
+      updates on provider-profiles/peak-pausing/dispatch-engine/resident-daemon/
+      config-layer/board/doctor/state-layer/event-taxonomy and
+      provider-conditions-and-parks); verification doc-conformance +
+      state-shard current-truth + engine-first 348 pass, content-inventory/
+      identity-docs/privacy-release/state-shard/engine-first 64 pass,
+      doc-distribution OK 96 docs no drift; residual none in allowed surface;
+      doc/planning/oss-tooling/cli-command-registry.md (doc/planning, outside
+      doc-syncer write roots) provider row omits explain - non-gating
+      observation. Next: record doc-syncer step role and advance delivery ->
+      review.
+    type: delivery
+    date: "2026-12-29"
+  - text: >-
+      Delivery completed (commit 8802d2177 after doc-syncer step role
+      recording f1dc0fd9f/23ceaa79f and @doc-syncer reconciliation commit
+      1afb644d7); static format:check then failed on 24 GH-420 files, fixed
+      format-only by @fixer (commit e5666b384, format:check exit 0 over 4067
+      files, log tmp/tmpdir/format-check-after.log). Independent review round 1
+      (reader=reviewer round=1 seat zai-coding-plan/glm-5.4, round-start
+      e6d8536fe, findings 511b2e102, verdict a4c271b65, report
+      code-review/review-iter-1.yaml, head e6d8536fe contract rev 19): FAIL - 2
+      material, 4 useful, 1 cosmetic (RFIND-09..15). Material RFIND-09 code
+      (burn projection inert in production: no production path supplies
+      projectionSamples/policy, burnRate 0, peak schedule no effect; PROOF-08/09/
+      10 pass only via injected samples; route coder); RFIND-10 design
+      (freshness reuses failure/parked observations for 900s vs 300s park TTL;
+      reset-passed headroom observation reported reset_missing; route
+      contract-author; escalation contract flag confirmed --role pm). Accepted
+      by PM expiry 2027-03-31: RFIND-11 useful code (sequential fetches ~30s on
+      two-provider chain), RFIND-12 useful process (fold marked review complete
+      at seq 154 from pre-code-reader round-3 verdict; tool defect; follow-up
+      ticket proposed), RFIND-13 useful process (8 docs outside declared paths,
+      accurate doc-syncer output), RFIND-14 useful process (obligation mutate
+      --removal refuses proofs citing no command), RFIND-15 cosmetic format (7
+      unorganized-import assist notices; biome lint/format green). Reopened
+      delivery (1056d808d reason RFIND-09) and review (3c289f821 reason
+      RFIND-10); round 2 allowed=yes (material finding). Retro: coder verify
+      commands lacked format check so 24 unformatted files reached delivery
+      static gate; fold review guard read pre-code-reader verdict (independent
+      reviewer rounds now govern review). Next: @contract-author revises
+      contract for RFIND-10 and remediation steps/paths for RFIND-09/10; then
+      @coder remediation.
+    type: delivery
+    date: "2026-12-29"
+  - text: >-
+      Review round 1 remediation complete. Follow-up tickets filed for
+      out-of-scope process findings: GH-704 (workflow review completion must
+      scope review verdicts to reviewer seat; RFIND-12) and GH-705 (obligation
+      mutate --removal parity with run; RFIND-14). Contract revision 20 (commit
+      a62cf932a) decided validity-aware observation reuse for RFIND-10 (clear
+      any age; provider-outage <300s outage park TTL; credential <900s
+      credential park TTL; parked quota only before governing strictly-future
+      reset, reset_missing stale; floor <maxAgeSeconds) and history-derived
+      projection samples for RFIND-09, adding steps PH-02-S03, PH-03-S03,
+      PH-04-S03, PH-05-S02, PH-06-S03; revision 21 path-sync b5ac6867e declared
+      the eight doc-syncer pages under PH-06. Coder remediation landed: PH-02-S03
+      546dc31d5, PH-03-S03 7a2f7c52d, PH-04-S03 f8217a868, PH-05-S02 7a5242f4d,
+      PH-06-S03 4daa76510, format/cleanup 89c6ec652/b56da7ed3; RFIND-10
+      resolved by coder step PH-02-S03 (7edc64237), RFIND-09 resolved by coder
+      step PH-03-S03 (bf4cb870b). Verify: cmd-docs 318 pass, cmd-policy 40
+      pass, cmd-pins 598 pass, typecheck pass; lint change shows only expected
+      owner-gate change.map.protected at .jaiship/config.yaml (RFIND-05).
+      Delivery re-completed commit 04b2c2535; state review. Re-run @doc-syncer
+      after code change: GAPS_CLOSED, updated TDR-0102, doc/decisions/00-index.md,
+      provider-conditions-and-parks guide and feature-provider-engine/profiles/
+      config-layer/peak-pausing/state-layer pages to validity-aware reuse and
+      history-derived samples; doc-conformance + state-shard current truth 326
+      pass/0 fail; residual gaps none. Next: reviewer round 2 (allowed=yes via
+      material finding).
+    type: delivery
+    date: "2026-12-29"
+  - text: >-
+      Review round 2 (reader=reviewer round=2 seat zai-coding-plan/glm-5.4,
+      round-start 9e20e878a, verdict pass b9db58eb7, report
+      code-review/review-iter-2.yaml, head 9e20e878a tree 5fe26be52, contract
+      rev 21): PASS. RFIND-09 verified fixed (unchanged repro-burn NOT
+      REPRODUCED: admission #2 available=false quota-headroom will-exhaust;
+      explain E2E derives burnRate 0.01/94% will-exhaust from history with no
+      projectionSamples option; shared helper in engine/refresh/explain;
+      PROOF-08/09/10/11 PASS; RFIND-09 closed). RFIND-10 verified fixed
+      (repro-outage NOT REPRODUCED, re-probed; verify-recovery 27/27: outage
+      re-probe at 300s, reset-passed headroom re-probed clear, no reset_missing;
+      shared isProviderObservationReusable predicate on seam+probe; PROOF-02/03/
+      14 PASS; RFIND-10 closed). New non-material findings accepted by PM expiry
+      2027-03-31: RFIND-16 useful code (daemon refresh omits zoneFacts; UTC-only
+      config unreachable), RFIND-17 useful design (shared provider projected
+      with first chain profile schedule; committed profiles identical x2/x3),
+      RFIND-18 useful code (history read parses ledger per tick; follow-up
+      optimization); RFIND-15 addendum provider/index.ts:86 noted. Verification:
+      obligation run 17/17 PASS on 9e20e878a; plan validate valid; typecheck/
+      lint/format 0; doc-conformance 318; state-shard 8; scope 119/119 covered
+      (RFIND-13 deviation closed); 16/16 steps landed; base leg not declared
+      (not claimed); mutate --removal refused (RFIND-14 accepted, not claimed).
+      Escalations none; owner gates protected-path/irreversible unsigned.
+      Definition of done met. Next: workflow next review -> gates, delegate
+      quality-gates battery to @runner, run range lint.
+    type: delivery
+    date: "2026-12-29"
+  - text: >-
+      Gates state: range lint gate PASS (`./scripts/lint-commit-range.sh
+      --base origin/main-tools`): 112 commits in range, 0 offending commits,
+      mode none, resolved commitlint binary repository-local
+      node_modules/.bin/commitlint, origin ref origin/main-tools, explicit base
+      origin/main-tools merge-base 33b0f939e, head 69516c531.
+    type: delivery
+    date: "2026-12-29"
+  - text: >-
+      Gates state blocked on owner gate. Quality-gates battery
+      (`./dist/jaiship verify gates GH-420 --quality-gates`, delegated to @runner
+      at HEAD a82fab22e) refused `verify.gates.failed` at admission: the diff
+      touches protected .jaiship/config.yaml without a recorded protected-path
+      owner sign-off; no aggregate command ran and no delivery.quality-gates.v1
+      outcome was appended (runner log tmp/run-logs-runner/2026-12-29/
+      120808-quality-gates-gh420.log, raw tmp/tmpdir/quality-gates.log).
+      `jaiship blockers sync GH-420` materialized change-arm owner-gate questions
+      ref 1 "owner gate: protected-path requires an owner gate when the change
+      touches the map" and ref 2 "owner gate: irreversible requires sign-off"
+      (revision 2); PM additionally published owner-gate texts as ref 3
+      (irreversible) and ref 4 (protected-path), which remain open as duplicates
+      (blockers clear does not remove questions). Owner action required:
+      `jaiship blockers answer GH-420 1 --flag protected-path --text <sign-off>`
+      and `jaiship blockers answer GH-420 2 --flag irreversible --text
+      <sign-off>` (refs 3/4 may be answered the same way; owner-gate clearance
+      is not merge approval; rollback basis: revert GH-420 commits, changeset
+      .changeset/gh-420-provider-choice-follows-quota-minor.md has rollback
+      plan). PM does not forge the owner signature. On resume: re-run verify
+      gates --quality-gates, complete gates, refresh candidate obligations at
+      final head, complete dod, then PR sequence (sync, push, CI read,
+      message pr, push, sync --check).
+    type: blocker
+    date: "2026-12-29"
+  - text: >-
+      Owner gates cleared under user-delegated autonomous authority: protected-path
+      (refs 1, 4) and irreversible (refs 2, 3) signed; open-items revision 10
+      blockers [] questions []; brief shows all five flags met. Gates state:
+      candidate obligations refreshed at head 787c6b652 17/17 PASS (691 tests,
+      events seq 235-251). Quality-gates battery `./dist/jaiship verify gates
+      GH-420 --quality-gates` ran 1185s: fail 0/8 (outcome seq 252; lint,
+      format:check, typecheck, changeset-precheck steps passed; pnpm test
+      failed 16 of 18311 tests across 13 files). @fixer triage: 10 GH-420
+      regressions fixed, 2 flaky latency tests passed alone
+      (contract-production-composition GH-543, gate-wiring-invariants GH-593).
+      Fixes (commit f5de635f0 via --from-phase PH-06 to avoid a fabricated
+      GH-601 subject): GH-601 fixture-distribution mirror
+      doc/changes/2026-12/2026-12-20--GH-601--sqlite-record-load-measurements/
+      fixture-generator.ts + test updated to provider.observation/65 kinds;
+      tests/behaviour/seat-binding-admission.test.ts creds/transport injection;
+      state-service-spec-current-truth 64 base/65 delivered tokens;
+      merge-coordinator-boundary + merge-landing-retirement scan excludes
+      provider refresher; status-seats goldens additive providerProfile;
+      contract-roster-pins 3-profile title; dispatch-contract providerObservation
+      field; store-test-classification 412->414 + json list;
+      provider-profile-hermetic census 4->5. Lint change still pass. Retro:
+      cmd-pins (39 declared files) and per-phase verify commands missed
+      aggregate-only base-green pins (GH-601 fixture mirror, dispatch-contract,
+      status goldens, store-test-classification, hermetic census, roster pins,
+      state-shard truth, scan false positives, seat-binding injection); the
+      aggregate battery is the first place they surfaced, costing a full 20-min
+      battery cycle plus fix cycle. Preventive: contract cmd-pins or phase verify
+      should include the aggregate-sensitive pins that assert routed-kind counts,
+      record field sets, status/board goldens, store-test classification and
+      hermetic construction census, or run targeted aggregate test discovery
+      before gates. Next: refresh candidate obligations at new head f5de635f0
+      and re-run quality-gates battery.
+    type: retro
+    date: "2026-12-29"
+  - text: >-
+      Gates state complete: after owner signatures (open-items rev 10) and
+      gate-test remediation (fixer commit f5de635f0; contract path-sync revs
+      22-27 declared the fixed paths, head 04743f5c6), candidate obligations
+      refreshed 17/17 PASS at head 04743f5c6 (691 selected/executed/passed,
+      0 failed/skipped). Quality-gates battery `./dist/jaiship verify gates
+      GH-420 --quality-gates` PASS 8/8 (tests, lint, format, typecheck,
+      boundaries, prompt-conformance, help-guide-coverage, exports-parity;
+      18,311 selected/executed/passed, 0 failed/skipped; 1253.7s; outcome
+      delivery.quality-gates.v1 pass 8/8 seq 295 at head 04743f5c6; log
+      tmp/run-logs-runner/2026-12-29/134643-quality-gates3.log; prior red
+      outcome seq 252 superseded). Range lint gate PASS at head b8db0c58d
+      (`./scripts/lint-commit-range.sh --base origin/main-tools`: 132 commits
+      in range, 0 offending, mode none, commitlint binary
+      node_modules/.bin/commitlint, origin ref origin/main-tools, merge-base
+      33b0f939e). Outcome events committed b8db0c58d. Next: gates -> dod.
+    type: delivery
+    date: "2026-12-29"
+  - text: >-
+      DoD complete and dod -> pr (workflow next commit 1e557a7bb, state pr).
+      Definition-of-done facts at HEAD 09736e81b: gatesGreen true (quality-gates
+      outcome seq 295 pass 8/8), criteriaProved true (17/17 required proofs
+      fresh PASS on merge candidate 09736e81b with available evidence; base
+      legs attempted for all 17 proofs at merge base 33b0f939e with temp root
+      /tmp/opencode/gh420-oblig-base: 15 ERROR unresolved-import/missing-symbol
+      and 2 FAIL assertion, expected-red as declared), docsReconciled true (17
+      declared docs pages + doc-syncer step), findingsClosed true (no open
+      finding), ownerGatesCleared true (protected-path + irreversible signed
+      under user-delegated autonomous authority, open-items rev 10 empty); all
+      five flags met; plan validate valid tier full. Unscoped base leg refused
+      `no obligation matches leg base` (acceptance-only selection); base legs
+      ran per proof with `--leg base --id PROOF-nn`. Next: pr state sequence.
+    type: delivery
+    date: "2026-12-29"
+  - text: >-
+      PR/MR created: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/717
+      (PR #717, OPEN, non-draft, not merged; base main-tools, head
+      feat/GH-420/provider-choice-follows-quota at bd2ae6f86, title
+      `feat(GH-420): admission reads fresh quota and parks with headroom` and
+      body 8122 bytes verbatim from `jaiship message pr GH-420 --json`).
+      PR-phase sync sequence: first `jaiship sync GH-420` outcome=conflicted
+      behind=true baseHead b0cc1297a (GH-703 + GH-414) paths
+      tests/behaviour/provider-profile-edge-wiring.test.ts,
+      tests/fixtures/contract/inventory/roster.json,
+      tests/structure/provider-policy-adoption-reference.test.ts consumed=false;
+      @coder merged origin/main-tools in b3a30a227 preserving both sides;
+      re-sync outcome=up-to-date behind=false baseHead b0cc1297a consumed=false
+      recorded=true. Range lint PASS at head b3a30a227 (137 commits, 0
+      offending, base origin/main-tools merge-base b0cc1297a). `push` lanePush=pushed
+      head b3a30a227 recorded=true; CI head read
+      `verify gates GH-420 --head b3a30a227` verdict=fail reason=ci-failed
+      (TS exports/publint/attw: roster.json delivery models stale incl
+      glm-5.3-flash after GH-414 seat move); @fixer fixed roster.json delivery
+      model set to [deepseek-flash, glm-5.4], related tests 359 pass/0 fail;
+      committed bd2ae6f86 and pushed (lanePush=pushed). CI head read
+      `verify gates GH-420 --head bd2ae6f86` verdict=pass reason=ci-green
+      runs=26 (all 26 checks success, incl TS tests and aggregate check).
+    type: info
+    date: "2026-12-29"
+  - text: >-
+      Post-PR base sync to origin/main-tools 9bc874ea3 (GH-396 host-only
+      credential layers and bindings, PR #716): `jaiship sync GH-420` returned
+      conflicted on doc/decisions/00-register.md,
+      doc/spec/features/feature-config-layer.md,
+      tests/checks/doc-conformance.test.ts and
+      tests/structure/store-test-classification.test.ts (merge aborted, head
+      7bf6921d7); @coder merged origin/main-tools into the branch in e09a3888e
+      (parents 9bc874ea3 + 7bf6921d7) unioning GH-396 + GH-420 register rows
+      (ADR-0016 + TDR-0102, related_changes GH-396 + GH-420), both
+      config-layer doc sections with merged catalog count 165 keys (GH-420
+      watch fields inside dynamic record shape), both doc-conformance pin
+      blocks with count pin 162->165, and recomputed store classification
+      scanned 2004 / store-using 414 (base 2002 / 412, 414-entry list);
+      targeted suites 266 pass/0 fail + 220 pass/0 fail + 6 pass/0 fail,
+      typecheck pass, biome 0 errors. Re-sync outcome=up-to-date behind=false
+      baseHead 9bc874ea3 consumed=false recorded=true. Range lint PASS at head
+      e09a3888e (141 commits, 0 offending, base origin/main-tools merge-base
+      9bc874ea3). Next: refresh obligations + gate evidence on synced head,
+      push, CI read.
+    type: info
+    date: "2026-12-29"
+  - text: >-
+      Synced-head (0c0874356, after restoring 3 upstream-only import-sort files
+      to origin/main-tools so the diff is contract-declared) candidate
+      obligations refreshed PASS 17/17 (672 tests) and quality-gates battery
+      ran 1528962ms: fail 0/8 (outcome delivery.quality-gates.v1 seq 386 head
+      0c0874356; lint/format/typecheck/changeset-precheck steps pass; pnpm
+      test aggregate exited 143 SIGTERM after 25m29s with failed 1 of 59
+      parsed tests). Failing cases: tests/behaviour/watchdog-exit.test.ts
+      TC-WATCHDOG-005 (2 cases) and tests/gate/gate-wiring-invariants.test.ts
+      GH-593 RFIND-28 real composed verify gates command + retired-surface
+      mutation unmutated copy. @fixer reproduced all standalone green
+      (watchdog-exit 4/0 17.7s; gate-wiring-invariants 59/0 569s; ci-checks
+      retired-surface mutation 6/0 75.78s) plus 487 related
+      doc/provider/credential tests 0 fail, typecheck exit 0, biome lint/format
+      clean; no deterministic failure and no GH-396 merge drift (failing test
+      files unchanged from main-tools). Retro: aggregate battery on the shared
+      16-vCPU host (load avg ~6.5-8.6) was SIGTERMed/truncated at 25m29s and
+      timing-sensitive gate/watchdog suites exceeded per-test budgets under
+      contention; preventive: re-run the battery when host load is lower and
+      treat standalone-green timing cases as flakes only with recorded
+      evidence. Next: refresh candidate obligations at new head and re-run the
+      quality-gates battery.
+    type: retro
+    date: "2026-12-29"

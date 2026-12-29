@@ -21,6 +21,12 @@ const failed = (
   failureClass: string,
   httpStatus: number,
   observedFields?: readonly string[],
+  balanceEvidence?: {
+    readonly sourceSummary: string;
+    readonly balance: number;
+    readonly basis: string;
+    readonly floor: number;
+  },
 ): ProviderWatchNormalization => ({
   status: "failed",
   errorCode,
@@ -28,6 +34,7 @@ const failed = (
   failureClass,
   httpStatus,
   ...(observedFields === undefined ? {} : { observedFields }),
+  ...(balanceEvidence ?? {}),
 });
 
 const httpFailure = (status: number): ProviderWatchNormalization | undefined => {
@@ -89,6 +96,15 @@ const formatDecimal = (value: Decimal): string => {
       : (value.units + 10n ** BigInt(value.scale - 2) / 2n) / 10n ** BigInt(value.scale - 2);
   const text = units.toString().padStart(3, "0");
   return `${text.slice(0, -2)}.${text.slice(-2)}`;
+};
+
+/** Exact decimal to a bounded JSON number (trailing fractional zeros removed). */
+const decimalToNumber = (value: Decimal): number => {
+  const digits = value.units.toString();
+  if (value.scale === 0) return Number(digits);
+  const padded = digits.padStart(value.scale + 1, "0");
+  const plain = `${padded.slice(0, -value.scale)}.${padded.slice(-value.scale)}`;
+  return Number(plain);
 };
 
 type BalanceEntry = {
@@ -192,6 +208,7 @@ export const normalizeDeepseekBalance = (input: DeepseekWatchInput): ProviderWat
   }
   const amount = formatDecimal(resolved);
   const floor = formatDecimal(decimalFromNumber(input.floor));
+  const balance = decimalToNumber(resolved);
   const sourceSummary =
     input.currency === undefined
       ? `balance ${amount} (${basis}) vs floor ${floor}`
@@ -199,7 +216,14 @@ export const normalizeDeepseekBalance = (input: DeepseekWatchInput): ProviderWat
   if (compareDecimal(resolved, decimalFromNumber(input.floor)) >= 0) {
     return {
       status: "clear",
-      snapshot: { mapping: "deepseek-balance", limits: [], sourceSummary },
+      snapshot: {
+        mapping: "deepseek-balance",
+        limits: [],
+        sourceSummary,
+        balance,
+        basis,
+        floor: input.floor,
+      },
     };
   }
   // Below floor: the engine's exhaustion class. The recovery condition is
@@ -209,5 +233,7 @@ export const normalizeDeepseekBalance = (input: DeepseekWatchInput): ProviderWat
     "provider.quota.reset_missing",
     "below-floor:top-up",
     input.status,
+    undefined,
+    { sourceSummary, balance, basis, floor: input.floor },
   );
 };

@@ -7,7 +7,7 @@ last_updated: 2026-12-29
 owners: ["engineering"]
 service: delivery-os
 links:
-  related_changes: ["GH-238", "GH-286", "GH-290", "GH-294", "GH-417", "GH-436"]
+  related_changes: ["GH-238", "GH-286", "GH-290", "GH-294", "GH-436", "GH-420", "GH-417"]
   feature_spec: doc/spec/features/feature-resident-daemon.md
 ---
 
@@ -147,7 +147,20 @@ derived from durable state at every projection.
 - `tests/behaviour/daemon-lane-supervision.test.ts` — claim/spawn/record/observe/
   release, no in-process delivery work, the supervise-only degradation, prefill
   safety, corroborated-stall handling with restart admission, and the distinct
-  lane execution set.
+  lane execution set; also the GH-420 resident-daemon provider-observation duty:
+  the optional `providerObservation` runtime port runs only on the existing
+  heartbeat-cycle cadence with no new cadence configuration key, invokes the
+  shared refresh seam over preference-chain providers using validity-aware reuse
+  (clear and floor failures to `maxAgeSeconds`, `provider-outage` below the 300s
+  failure park TTL, credential failures below the 900s credential park TTL, a
+  parked quota token-limit only before its governing reset, with `reset_missing`
+  stale), re-probes after the failure park TTL or a passed governing reset and
+  recovers `clear`, derives history-derived projection samples from persisted
+  `provider.observation` history with the effective projection rules and no
+  injected samples (daemon and admission deriving identical will-exhaust parks),
+  fetches and persists exactly once when stale, and persists only bounded
+  `provider.observation` records and `quota-headroom` parks, while watch status
+  stays write-free and fetch-free.
 - `tests/behaviour/daemon-preemption.test.ts` — pending active-session
   preemption, boundary apply, restart re-evaluation, immediate no-session apply,
   and single-flight.
@@ -524,7 +537,7 @@ transport, clock, and wake are injected.
 | F-4 protocol v1 | `control-codec`, `control-session`, `control-conformance` |
 | F-5 layered transport | `control-transport`, `daemon-hermetic` |
 | F-6 connection concurrency | `control-connection`, `control-conformance` |
-| F-7 heartbeat and status | `daemon-heartbeat`, `daemon-lifecycle` |
+| F-7 heartbeat and status | `daemon-heartbeat`, `daemon-lifecycle`, `daemon-lane-supervision` (GH-420 provider-observation duty) |
 | F-8 reconciliation | `daemon-reconciliation`, `daemon-reconciliation-crash` |
 | F-9 lane supervision | `daemon-lane-supervision` |
 | F-10 external effects | `daemon-effects`, `commit-act` |

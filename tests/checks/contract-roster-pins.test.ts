@@ -108,7 +108,9 @@ describe("TC-INV-003 every roster pin moves from 25 to 24 with no model literal"
 
   test("step 4: the 25/25 seats case is renamed and asserts 24/24", () => {
     const reference = read("tests/structure/provider-policy-adoption-reference.test.ts");
-    expect(reference).toContain('test("24/24 seats equal the roster and both profiles agree"');
+    expect(reference).toContain(
+      'test("24/24 seats per profile equal the roster and all three profiles agree"',
+    );
     expect(reference).toMatch(
       /test\("24\/24 seats[\s\S]*?expect\(observedRoster\)\.toHaveLength\(24\)/,
     );

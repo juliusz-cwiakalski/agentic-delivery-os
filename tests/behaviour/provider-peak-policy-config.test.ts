@@ -18,6 +18,7 @@ import { resolveConfig } from "../../packages/core/src/index";
 import {
   effectivePeakPolicyZoneNames,
   effectivePeakRulesOf,
+  effectiveProjectionRulesOf,
   parseProfilePeakWindows,
   resolveEffectivePeakPolicy,
 } from "../../packages/core/src/provider/peak-rules";
@@ -269,17 +270,100 @@ describe("GH-529 TC-01 effective policy resolution modes", () => {
     });
   });
 
-  test("peakPolicy.enabled false resolves disabled with zero windows and no rules, with or without declared windows", () => {
-    for (const profile of [
-      { peakPolicy: { enabled: false } },
-      { peakWindows: { graceSeconds: 60, windows: [window()] }, peakPolicy: { enabled: false } },
-    ]) {
-      const { policy } = parsedProfile(providerDocument(profile));
-      expect(policy).toEqual({ mode: "disabled", enabled: false });
-      expect(policy.rules).toBeUndefined();
-      expect(effectivePeakRulesOf(policy)).toBeUndefined();
-      expect(effectivePeakPolicyZoneNames(policy)).toEqual([]);
-    }
+  test("peakPolicy.enabled false without a schedule resolves disabled with no rules and no projectionRules", () => {
+    const { policy } = parsedProfile(providerDocument({ peakPolicy: { enabled: false } }));
+    expect(policy).toEqual({ mode: "disabled", enabled: false });
+    expect(policy.rules).toBeUndefined();
+    expect(policy.projectionRules).toBeUndefined();
+    expect(effectivePeakRulesOf(policy)).toBeUndefined();
+    expect(effectiveProjectionRulesOf(policy)).toBeUndefined();
+    expect(effectivePeakPolicyZoneNames(policy)).toEqual([]);
+  });
+
+  test("peakPolicy.enabled false with a declared schedule retains projectionRules while gating stays off", () => {
+    const expectedProjection = {
+      windows: [
+        {
+          timezone: "UTC",
+          startSecondsOfDay: 3600,
+          endSecondsOfDay: 7200,
+          multiplier: 2,
+          bufferBeforeSeconds: 300,
+          bufferAfterSeconds: 300,
+        },
+      ],
+      graceSecondsDefault: 60,
+      graceSecondsMax: 300,
+    };
+    const legacy = parsedProfile(
+      providerDocument({
+        peakWindows: { graceSeconds: 60, windows: [window()] },
+        peakPolicy: { enabled: false },
+      }),
+    ).policy;
+    expect(legacy).toEqual({
+      mode: "disabled",
+      enabled: false,
+      projectionRules: expectedProjection,
+    });
+    expect(legacy.rules).toBeUndefined();
+    expect(effectivePeakRulesOf(legacy)).toBeUndefined();
+    expect(effectiveProjectionRulesOf(legacy)).toEqual(expectedProjection);
+    expect(effectivePeakPolicyZoneNames(legacy)).toEqual([]);
+
+    const override = parsedProfile(
+      providerDocument({
+        peakPolicy: {
+          enabled: false,
+          override: { graceSeconds: 60, windows: [window()] },
+        },
+      }),
+    ).policy;
+    expect(override).toEqual({
+      mode: "disabled",
+      enabled: false,
+      projectionRules: expectedProjection,
+    });
+    expect(override.rules).toBeUndefined();
+    expect(effectivePeakRulesOf(override)).toBeUndefined();
+    expect(effectiveProjectionRulesOf(override)).toEqual(expectedProjection);
+    expect(effectivePeakPolicyZoneNames(override)).toEqual([]);
+  });
+
+  test("a disabled policy with an invalid override or both override and peakWindows refuses", () => {
+    const both = refusalOf(
+      providerDocument({
+        peakWindows: { graceSeconds: 60, windows: [window()] },
+        peakPolicy: {
+          enabled: false,
+          override: { graceSeconds: 60, windows: [window()] },
+        },
+      }),
+    );
+    expect(both.code).toBe("provider.profile.invalid");
+    expect(both.field).toBe("profiles.p.peakPolicy");
+
+    const providers = providerConfigOf(providerDocument({}));
+    const parsedWindows = parseProfilePeakWindows({ graceSeconds: 60, windows: [window()] });
+    if (!parsedWindows.ok) throw new Error(parsedWindows.failure.detail);
+    const programmatic = resolveEffectivePeakPolicy(
+      {
+        name: "p",
+        providers: ["deepseek"],
+        peakWindows: parsedWindows.rules,
+        peakPolicy: {
+          enabled: false,
+          override: {
+            graceSeconds: parsedWindows.rules.graceSecondsDefault,
+            windows: parsedWindows.rules.windows,
+          },
+        },
+      },
+      providers,
+    );
+    expect(programmatic.ok).toBe(false);
+    if (programmatic.ok) return;
+    expect(programmatic.failure.field).toBe("profiles.p.peakPolicy");
   });
 
   test("a legacy-entry-only profile converts one window with zero grace default and max", () => {

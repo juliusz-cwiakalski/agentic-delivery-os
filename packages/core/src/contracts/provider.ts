@@ -30,10 +30,11 @@ export const PROVIDER_ZONE_NAME_PATTERN = "^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_
  */
 export const PROVIDER_PEAK_DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 
-/** The closed condition kinds that can drive a park (DM-8; GH-350 adds the sixth). */
+/** The closed condition kinds that can drive a park (DM-8; GH-350 adds the sixth, GH-420 the seventh). */
 export const PROVIDER_CONDITION_KINDS = [
   "peak-window",
   "quota-exhausted",
+  "quota-headroom",
   "budget-exhausted",
   "provider-outage",
   "credential-missing",
@@ -45,16 +46,18 @@ export type ProviderConditionKind = (typeof PROVIDER_CONDITION_KINDS)[number];
 export const PROVIDER_CONDITION_TIE_ORDER = [
   "peak-window",
   "quota-exhausted",
+  "quota-headroom",
   "budget-exhausted",
   "provider-outage",
   "credential-missing",
   "credential-rejected",
 ] as const satisfies readonly ProviderConditionKind[];
 
-/** The closed park causes (DM-10, DEC-5; GH-350 adds the eighth). */
+/** The closed park causes (DM-10, DEC-5; GH-350 adds the eighth, GH-420 the ninth). */
 export const PARK_CAUSES = [
   "peak-window",
   "quota-exhausted",
+  "quota-headroom",
   "budget-exhausted",
   "provider-outage",
   "credential-missing",
@@ -64,11 +67,12 @@ export const PARK_CAUSES = [
 ] as const;
 export type ParkCause = (typeof PARK_CAUSES)[number];
 
-/** The closed nine-value skip-reason set with deterministic precedence (DM-7, GH-350). */
+/** The closed ten-value skip-reason set with deterministic precedence (DM-7, GH-350; GH-420 adds quota-headroom). */
 export const PROVIDER_SKIP_REASONS = [
   "disabled",
   "peak-window",
   "quota-exhausted",
+  "quota-headroom",
   "budget-exhausted",
   "provider-outage",
   "credential-missing",
@@ -121,8 +125,12 @@ export type ProviderBudgetBasis = (typeof PROVIDER_BUDGET_BASES)[number];
 export const ANNOUNCEMENT_SEVERITIES = ["info", "warning"] as const;
 export type AnnouncementSeverity = (typeof ANNOUNCEMENT_SEVERITIES)[number];
 
-/** The closed provider record kinds inside the delivered state schema (EVT-1/2). */
-export const PROVIDER_RECORD_KINDS = ["provider.park", "provider.announcement"] as const;
+/** The closed provider record kinds inside the delivered state schema (EVT-1/2; GH-420 adds provider.observation). */
+export const PROVIDER_RECORD_KINDS = [
+  "provider.park",
+  "provider.announcement",
+  "provider.observation",
+] as const;
 export type ProviderRecordKind = (typeof PROVIDER_RECORD_KINDS)[number];
 
 /** Park lifecycle states; expiry is derived at read time, never written (DM-12). */
@@ -132,6 +140,7 @@ export type ProviderParkState = (typeof PROVIDER_PARK_STATES)[number];
 /** Record payload schema identifiers (DM-10, DM-11). */
 export const PROVIDER_PARK_SCHEMA_ID = "delivery.provider.park.v1" as const;
 export const PROVIDER_ANNOUNCEMENT_SCHEMA_ID = "delivery.provider.announcement.v1" as const;
+export const PROVIDER_OBSERVATION_SCHEMA_ID = "delivery.provider.observation.v1" as const;
 
 /** The rebuildable derived-document name (DM-12). */
 export const PROVIDER_PARKS_DOCUMENT_NAME = "provider-parks.json" as const;
@@ -142,10 +151,12 @@ export const PROVIDER_PARKS_PROJECTION_SCHEMA_ID = "delivery.provider.parks.v1" 
 /** Store-scoped record keys used by the provider ledger records. */
 export const PROVIDER_PARK_RECORD_KEY = "provider.parks" as const;
 export const PROVIDER_ANNOUNCEMENT_RECORD_KEY = "provider.announcements" as const;
+export const PROVIDER_OBSERVATION_RECORD_KEY_PREFIX = "provider.observations:" as const;
 
 /**
- * The closed fifteen-field park evidence allowlist (DM-10, NFR-5; GH-350 adds
- * `timezone` plus the five budget fields; GH-382 appends the governing `days`).
+ * The closed seventeen-field park evidence allowlist (DM-10, NFR-5; GH-350 adds
+ * `timezone` plus the five budget fields; GH-382 appends the governing `days`;
+ * GH-420 appends the governing `limitType` and `limitPercentage`).
  */
 export const PARK_EVIDENCE_FIELDS = [
   "providerName",
@@ -163,12 +174,14 @@ export const PARK_EVIDENCE_FIELDS = [
   "budgetMeasured",
   "budgetCeiling",
   "days",
+  "limitType",
+  "limitPercentage",
 ] as const;
 
 /**
- * The closed eighteen-field announcement evidence allowlist (DM-11, NFR-5;
+ * The closed twenty-field announcement evidence allowlist (DM-11, NFR-5;
  * GH-350 spreads the fourteen-field park list and adds three; GH-382 inherits
- * the appended `days`).
+ * the appended `days`; GH-420 inherits the appended limit fields).
  */
 export const ANNOUNCEMENT_EVIDENCE_FIELDS = [
   ...PARK_EVIDENCE_FIELDS,
@@ -320,7 +333,7 @@ export type CombinedProviderCondition =
       readonly evidence: ProviderParkEvidence;
     };
 
-/** The park evidence shape: exactly the fifteen allowlisted fields, all optional. */
+/** The park evidence shape: exactly the seventeen allowlisted fields, all optional. */
 export type ProviderParkEvidence = {
   readonly providerName?: string;
   readonly chainName?: string;
@@ -342,9 +355,13 @@ export type ProviderParkEvidence = {
    * written before the member stays valid.
    */
   readonly days?: readonly (typeof PROVIDER_PEAK_DAYS)[number][];
+  /** The quota limit type governing a quota-headroom park (GH-420). */
+  readonly limitType?: string;
+  /** The quota limit percentage governing a quota-headroom park (GH-420). */
+  readonly limitPercentage?: number;
 };
 
-/** The announcement evidence shape: the fifteen base fields plus three (max 18). */
+/** The announcement evidence shape: the seventeen base fields plus three (max 20). */
 export type ProviderAnnouncementEvidence = ProviderParkEvidence & {
   readonly parkName?: string;
   readonly parkExpiresAt?: string;
@@ -460,6 +477,36 @@ export type QuotaLimit = {
 /** A normalized, secret-free quota snapshot (DM-9). */
 export type QuotaSnapshot = {
   readonly limits: readonly QuotaLimit[];
+};
+
+/** The closed observation condition vocabulary: clear or a provider condition kind (GH-420). */
+export type ProviderObservationCondition = "clear" | ProviderConditionKind;
+
+/** The bounded summary of one provider observation for status and explanation (GH-420). */
+export type ProviderObservationSummary = {
+  readonly providerName: string;
+  readonly observedAtMs: number;
+  readonly observedAt: string;
+  readonly ageSeconds: number;
+  readonly maxAgeSeconds: number;
+  readonly condition: ProviderObservationCondition;
+  readonly limits: readonly QuotaLimit[];
+  readonly source?: string;
+};
+
+/** The bounded, secret-free persisted observation record payload (GH-420, API-04). */
+export type ProviderObservationRecord = {
+  readonly schemaVersion: typeof PROVIDER_OBSERVATION_SCHEMA_ID;
+  readonly providerName: string;
+  readonly observedAtMs: number;
+  readonly source: string;
+  readonly condition: ProviderObservationCondition;
+  readonly limits: readonly QuotaLimit[];
+  readonly balance?: number;
+  readonly basis?: string;
+  readonly floor?: number;
+  readonly failureClass?: string;
+  readonly observedFields?: readonly string[];
 };
 
 /** The park record payload (DM-10, EVT-1). */
@@ -621,6 +668,8 @@ export type QuotaEvaluation =
       readonly announcementCode: AnnouncementCode;
       readonly failureClass: string;
       readonly httpStatus: number;
+      /** Optional bounded evidence naming the offending limit (GH-420). */
+      readonly evidence?: ProviderParkEvidence;
     };
 
 /** One provider's non-mutating quota view (F-8). */

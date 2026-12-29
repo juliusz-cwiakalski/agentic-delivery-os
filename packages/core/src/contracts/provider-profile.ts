@@ -56,6 +56,13 @@ export const PROFILE_EVIDENCE_FIELDS = [
   "providerName",
   "conditionKinds",
   "blockers",
+  "limitType",
+  "limitPercentage",
+  "resetEpochMs",
+  "projectionVerdict",
+  "floor",
+  "balance",
+  "failureClass",
 ] as const;
 
 /** Evidence bounds applied to profile events and target records (NFR-8). */
@@ -153,6 +160,11 @@ export type EffectivePeakPolicy = {
   readonly enabled: boolean;
   /** Present when enabled: the single rule source for admission and the watch. */
   readonly rules?: ProviderProfilePeakRules;
+  /**
+   * Present when a disabled policy retained a declared override or legacy
+   * schedule as projection-only rules (GH-420); it never feeds admission gating.
+   */
+  readonly projectionRules?: ProviderProfilePeakRules;
 };
 
 /** A named model-per-tier assignment (DM-2). */
@@ -247,6 +259,21 @@ export type ProviderWatchTarget = {
    * gives a record child no defaults-layer origin.
    */
   readonly maxAgeSeconds?: number;
+  /**
+   * The quota-headroom threshold percentage (GH-420, DEC-01): an integer 1..99,
+   * default 80 applied policy-side.
+   */
+  readonly headroomPercent?: number;
+  /**
+   * The quota-expiration threshold percentage (GH-420, DEC-01): an integer
+   * 0..99 at most `headroomPercent`, default 50 applied policy-side.
+   */
+  readonly expirePercent?: number;
+  /**
+   * The burn-rate sampling window in seconds (GH-420, DEC-01): a positive
+   * integer, default 3600 applied policy-side.
+   */
+  readonly burnWindowSeconds?: number;
 };
 
 /** The declared env-record grammar options (DM-7, DEC-3). */
@@ -306,6 +333,13 @@ export type ProfileEvidence = {
   readonly providerName?: string;
   readonly conditionKinds?: readonly string[];
   readonly blockers?: readonly string[];
+  readonly limitType?: string;
+  readonly limitPercentage?: string;
+  readonly resetEpochMs?: string;
+  readonly projectionVerdict?: string;
+  readonly floor?: string;
+  readonly balance?: string;
+  readonly failureClass?: string;
 };
 
 /** One structured profile event (EVT-1..EVT-3, EVT-5). */
@@ -444,11 +478,17 @@ export type ProviderWatchConditionView = {
   readonly observedFields?: readonly string[];
 };
 
-/** The normalized snapshot a vendor watch mapping produces (DM-9). */
+/** The normalized snapshot a vendor watch mapping produces (DM-9; GH-420 balance evidence). */
 export type ProviderWatchSnapshot = {
   readonly mapping: import("./provider.js").ProviderWatchMappingKind;
   readonly limits: readonly QuotaLimit[];
   readonly sourceSummary: string;
+  /** The observed balance amount for a balance mapping, bounded and secret-free. */
+  readonly balance?: number;
+  /** The currency code or sum basis the observed balance stands for. */
+  readonly basis?: string;
+  /** The declared floor the balance was compared against. */
+  readonly floor?: number;
 };
 
 /** The result of normalizing one vendor watch response (F-5). */
@@ -468,6 +508,18 @@ export type ProviderWatchNormalization =
       readonly announcementCode: string;
       readonly failureClass: string;
       readonly httpStatus: number;
+      /**
+       * The bounded source summary a balance failure carries (GH-420): for a
+       * below-floor refusal it names the observed balance, basis and declared
+       * floor so the refusal never invents a reset.
+       */
+      readonly sourceSummary?: string;
+      /** The observed balance amount for a balance failure (GH-420). */
+      readonly balance?: number;
+      /** The currency code or sum basis the balance failure was read on. */
+      readonly basis?: string;
+      /** The declared floor the failed balance was compared against. */
+      readonly floor?: number;
       /**
        * The documented field-path names an unknown-shape object body met:
        * sorted, allowlisted, bounded, names only. Present (possibly empty) when

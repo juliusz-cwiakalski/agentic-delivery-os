@@ -188,7 +188,10 @@ import {
   probeJiraMcp,
   resolveJiraTransportSelection,
 } from "@delivery-os/adapters/jira";
-import { createProviderQuotaTransport } from "@delivery-os/adapters/provider-quota";
+import {
+  createProviderQuotaTransport,
+  createProviderWatchMappings,
+} from "@delivery-os/adapters/provider-quota";
 import {
   findGitRoot,
   nodeRepositoryIo,
@@ -773,12 +776,16 @@ import {
   bindZoneFacts,
   effectivePeakRulesOf,
   evaluateEffectivePeakWindow,
+  evaluateProfileLifecycle,
+  evaluateProviderAdmissionObservations,
   nominateProviderProfile,
   normaliseZoneName,
   parseAndValidateProfileConfiguration,
   parseAndValidateProviderConfiguration,
   parseCredentialSourceKey,
+  persistProfileTarget,
   persistProviderResolution,
+  readProfileTarget,
   resolveSeatBindingSet,
   type SeatBindingRecordValues,
   selectProfile,
@@ -1924,6 +1931,8 @@ export type ProductionCompositionFacts = {
    * tests inject a port so a missing credential is proven without ambient state.
    */
   readonly credentials?: CredentialPort;
+  /** Optional provider quota transport seam (GH-420); production constructs the HTTP transport. */
+  readonly providerQuotaTransport?: QuotaTransport;
   /**
    * The injected git child runner. Production spawns the git binary; tests
    * inject branch and history facts without touching a checkout.
@@ -6557,6 +6566,28 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         nowIso,
         landingPass: async () =>
           runDaemonLandingDuty === undefined ? { ok: true } : await runDaemonLandingDuty(),
+        providerObservation: {
+          resolve: () => {
+            const acquired = acquireProjectConfiguration(gitRootForConfig());
+            if (!acquired.ok) return undefined;
+            const resolved = resolveConfig({ sources: acquired.sources });
+            if (!resolved.ok) return undefined;
+            const providerParsed = parseAndValidateProviderConfiguration(resolved.value.values);
+            if (!providerParsed.ok) return undefined;
+            const profileParsed = parseAndValidateProfileConfiguration(
+              resolved.value.values,
+              providerParsed.config,
+            );
+            if (!profileParsed.ok) return undefined;
+            return {
+              profiles: profileParsed.config,
+              credentials: providerParsed.config.credentials,
+              credentialPort: credentials,
+              transport: providerQuotaTransport,
+              mappings: createProviderWatchMappings(),
+            };
+          },
+        },
       });
       // With no absolute `XDG_CONFIG_HOME` and no home the user configuration
       // root is unresolvable: `install` AND `uninstall` refuse with
@@ -12466,7 +12497,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return dispatchProfileContext;
     };
 
-    const nominationPredicate = (): ReturnType<typeof nominateProviderProfile> => {
+    const providerQuotaTransport = facts.providerQuotaTransport ?? createProviderQuotaTransport();
+
+    const nominationPredicate = async (): Promise<ReturnType<typeof nominateProviderProfile>> => {
       const closedSet = [
         "provider.profile.absent",
         "provider.profile.invalid",
@@ -12512,16 +12545,85 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return { ok: false, refusal: { code, summary: profileParsed.error.detail } };
       }
       const zoneFactsFor = productionZoneFactsFor();
-      return nominateProviderProfile({
-        profiles: profileParsed.config,
-        probe: createResolvedProviderProbe(providerParsed.config.entries, nowMs(), zoneFactsFor, {
+      const evaluated = await evaluateProviderAdmissionObservations(
+        {
+          clock: { nowMs },
+          credentialPort: credentials,
+          transport: providerQuotaTransport,
+          mappings: createProviderWatchMappings(),
+          stateStore: store,
+          newFenceToken,
+        },
+        {
+          profiles: profileParsed.config,
+          credentials: providerParsed.config.credentials,
+          zoneFacts: zoneFactsFor,
+        },
+      );
+      if (!evaluated.ok) {
+        return {
+          ok: false,
+          refusal: {
+            code: "provider.profile.unavailable",
+            summary: `provider observation refresh failed (${evaluated.error.code})`,
+          },
+        };
+      }
+      const probe = createResolvedProviderProbe(
+        providerParsed.config.entries,
+        nowMs(),
+        zoneFactsFor,
+        {
           store,
           ...(profileParsed.config.watch === undefined
             ? {}
             : { watch: profileParsed.config.watch }),
-        }),
+        },
+      );
+      const selection = selectProfile({
+        profiles: profileParsed.config,
+        probe,
         nowMs: nowMs(),
         zoneFacts: zoneFactsFor,
+      });
+      const persisted = readProfileTarget(store);
+      if (!persisted.ok) {
+        return {
+          ok: false,
+          refusal: {
+            code: "provider.profile.unavailable",
+            summary: `profile target read failed (${persisted.error.code})`,
+          },
+        };
+      }
+      const lifecycle = evaluateProfileLifecycle({
+        profiles: profileParsed.config,
+        selection,
+        ...(persisted.value === undefined ? {} : { persisted: persisted.value }),
+        nowMs: nowMs(),
+      });
+      if (lifecycle.append && lifecycle.target !== undefined) {
+        const written = persistProfileTarget({
+          store,
+          fenceToken: newFenceToken(),
+          record: lifecycle.target,
+        });
+        if (!written.ok) {
+          return {
+            ok: false,
+            refusal: {
+              code: "provider.profile.unavailable",
+              summary: `profile target write failed (${written.error.code})`,
+            },
+          };
+        }
+      }
+      return nominateProviderProfile({
+        profiles: profileParsed.config,
+        probe,
+        nowMs: nowMs(),
+        zoneFacts: zoneFactsFor,
+        selection: lifecycle.selection,
       });
     };
 
@@ -14400,6 +14502,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             harnessDeclaration(kind).lifecycleCapabilities.includes("session-introspection")),
         // GH-422 DM-8, DEC-8: the live seat read of `dispatch status`.
         seatFacts: statusSeatFacts,
+        // GH-420 API-09: the injected clock for observation age in status.
+        nowMs,
       }),
     };
 
@@ -19777,7 +19881,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       provider: createProductionProviderComposition({
         clock: { nowMs },
         credentialPort: credentials,
-        transport: createProviderQuotaTransport(),
+        transport: providerQuotaTransport,
         sleep: {
           sleep: (milliseconds) =>
             new Promise<void>((resolve) => {

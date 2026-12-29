@@ -17,6 +17,7 @@ import type {
   ContractConflictVerdict,
 } from "./contract-conflicts.js";
 import type { DeliveryResultToken } from "./delivery-result.js";
+import type { ProviderObservationSummary } from "./provider.js";
 import type {
   HarnessKind,
   HarnessMode,
@@ -355,6 +356,8 @@ export type DispatchAttemptRecord = {
   readonly prefillCostAcknowledged?: boolean;
   /** The nominated provider profile recorded at admission (GH-294 DM-1); classified absence on pre-change records. */
   readonly providerProfile?: string;
+  /** The additive bounded provider observation summary recorded at admission (GH-420 API-09). */
+  readonly providerObservation?: ProviderObservationSummary;
   /**
    * The session identities this attempt held — one per spawn/resume (GH-335
    * DM-8). Absent on a pre-change record and on an attempt that held none; an
@@ -808,6 +811,11 @@ export type DispatchLaneRecord = {
    * window-pausable.
    */
   readonly providerProfile?: string;
+  /**
+   * The additive bounded provider observation summary recorded at admission
+   * (GH-420 API-09). Absent on pre-change records and never inferred.
+   */
+  readonly providerObservation?: ProviderObservationSummary;
   /**
    * The base branch the lane was provisioned against (GH-412 DM-6), written on
    * every `active` record this invocation appends. Absent on pre-change

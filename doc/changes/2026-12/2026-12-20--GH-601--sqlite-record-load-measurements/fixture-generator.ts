@@ -3,7 +3,7 @@
  *
  * Discovery artifact only: lives in the change folder, never imported by
  * product code. Builds one group store and 30 change stores with deterministic
- * payloads from a seed. The delivered 64-kind routing vocabulary is mirrored
+ * payloads from a seed. The delivered 65-kind routing vocabulary is mirrored
  * from packages/core/src/contracts/state-shard.ts and the 64 KiB / 16 KiB /
  * 256 KiB payload caps from the contracts (VFACT-02, VFACT-03).
  *
@@ -35,7 +35,7 @@ export const CHANGE_SHARD_KINDS = [
   "harness.telemetry.baseline",
 ] as const;
 
-/** The 46 delivered group-store record kinds (read-only mirror of VFACT-02). */
+/** The 47 delivered group-store record kinds (read-only mirror of VFACT-02). */
 export const GROUP_SHARD_KINDS = [
   "queue.entry",
   "queue.dependency",
@@ -56,6 +56,7 @@ export const GROUP_SHARD_KINDS = [
   "audit.invocation",
   "provider.park",
   "provider.announcement",
+  "provider.observation",
   "provider.profile-target",
   "coordinator.iteration",
   "coordinator.restart",
@@ -175,6 +176,7 @@ export const KIND_PROFILE: Readonly<Record<string, SizeProfileName>> = {
   "audit.invocation": "medium",
   "provider.park": "small",
   "provider.announcement": "small",
+  "provider.observation": "small",
   "provider.profile-target": "small",
   "coordinator.iteration": "small",
   "coordinator.restart": "tiny",
@@ -227,6 +229,7 @@ export const GROUP_KIND_WEIGHTS: Readonly<Record<string, number>> = {
   "audit.invocation": 320,
   "provider.park": 35,
   "provider.announcement": 25,
+  "provider.observation": 20,
   "provider.profile-target": 20,
   "coordinator.iteration": 140,
   "coordinator.restart": 25,

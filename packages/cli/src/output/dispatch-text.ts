@@ -207,6 +207,26 @@ export const renderDispatchStatusText = (data: DispatchStatusData): string => {
     // exactly as today (DEC-8, the byte-for-byte exception-mode basis).
     ...(data.worktreePath === undefined ? [] : [`worktreePath=${data.worktreePath}`]),
     ...(data.behind === undefined ? [] : [`behind=${String(data.behind)}`]),
+    // GH-420 API-09: additive provider profile and observation lines rendered
+    // only when the join produced them; pre-change lanes stay byte-identical.
+    ...(data.providerProfile === undefined ? [] : [`providerProfile=${data.providerProfile}`]),
+    ...(data.providerObservation === undefined
+      ? []
+      : [
+          `providerObservation=${data.providerObservation.providerName}`,
+          `providerObservedAt=${data.providerObservation.observedAt}`,
+          `providerAgeSeconds=${data.providerObservation.ageSeconds}`,
+          `providerMaxAgeSeconds=${data.providerObservation.maxAgeSeconds}`,
+          `providerCondition=${data.providerObservation.condition}`,
+          ...data.providerObservation.limits.map(
+            (limit) =>
+              `providerLimit type=${limit.type} percentage=${limit.percentage} reset=${
+                limit.resetEpochMs === undefined
+                  ? "none"
+                  : new Date(limit.resetEpochMs).toISOString()
+              }`,
+          ),
+        ]),
     ...(data.park === undefined
       ? []
       : [

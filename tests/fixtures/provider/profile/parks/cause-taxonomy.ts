@@ -29,6 +29,12 @@ export const PARK_CAUSE_TAXONOMY: Readonly<Record<ParkCause, ParkCauseClassifica
     attributable: true,
     effect: "provider unavailable while active; blocker value quota-exhausted",
   },
+  "quota-headroom": {
+    subject: "provider",
+    attributable: true,
+    effect:
+      "provider unavailable while active; blocker value quota-headroom; quota-headroom above exhaustion threshold",
+  },
   "budget-exhausted": {
     subject: "provider",
     attributable: true,

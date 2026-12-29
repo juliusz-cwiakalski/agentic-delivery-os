@@ -18,9 +18,9 @@ import {
   type DeliveryResultToken,
   DISPATCH_ATTEMPT_PAYLOAD_SCHEMA,
   DISPATCH_DIVERGENCE_PAYLOAD_SCHEMA,
+  DISPATCH_FAILURE_ACTIVE_RECORD_STATES,
   DISPATCH_LANE_PAYLOAD_SCHEMA,
   DISPATCH_LANE_SYNC_RECORD_OUTCOMES,
-  DISPATCH_FAILURE_ACTIVE_RECORD_STATES,
   DISPATCH_LANE_WORKTREE_PAYLOAD_SCHEMA,
   DISPATCH_MAX_ENVIRONMENTAL_READMISSIONS,
   DISPATCH_MAX_ERROR_DETAIL_CHARS,
@@ -46,11 +46,11 @@ import {
   type DispatchPushParityPort,
   type DispatchPushParityReading,
   type DispatchResumeMode,
+  type DispatchResumeNotStartedReason,
   type DispatchStopCause,
   type DispatchStopParkReason,
-  type DispatchWorktreeRecoveryRefusalReason,
-  type DispatchResumeNotStartedReason,
   type DispatchTranscriptRead,
+  type DispatchWorktreeRecoveryRefusalReason,
   dispatchLaneSyncCauseEvidenceRef,
   dispatchLaneSyncEvidenceRef,
   dispatchPushEvidenceRef,
@@ -107,7 +107,6 @@ import {
   evaluateGateStop,
   isGateStopEligible,
 } from "../domain/dispatch-resume.js";
-import type { RecordedGateOutcome } from "../domain/gate-reuse.js";
 import {
   decideLadder,
   decideRunEnd,
@@ -116,6 +115,7 @@ import {
   resumeStartBudget,
   runObservationOf,
 } from "../domain/dispatch-resume-observation.js";
+import type { RecordedGateOutcome } from "../domain/gate-reuse.js";
 import {
   appendDispatchAttempt,
   appendDispatchDivergence,
@@ -423,7 +423,7 @@ export type DispatchNomination =
  * recorded on the attempt record. Resumes never re-nominate: the port is
  * consulted once per admission, never on the resume path of a recorded lane.
  */
-export type DispatchNominatePort = () => DispatchNomination;
+export type DispatchNominatePort = () => DispatchNomination | Promise<DispatchNomination>;
 
 /** The binding-coverage gate's result (GH-422 F-4). */
 export type DispatchSeatBindingCoverageResult =
@@ -1129,7 +1129,7 @@ const runDispatchOnce = async (
   // event, no spawn.
   let nomination: { readonly profile: string } | undefined;
   if (ports.nominate !== undefined) {
-    const nominated = ports.nominate();
+    const nominated = await ports.nominate();
     if (!nominated.ok) {
       return {
         ok: false,

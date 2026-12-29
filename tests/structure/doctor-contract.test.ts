@@ -186,6 +186,7 @@ describe("TC-DOCTOR-021 / TC-HOLDDOCTOR-006 / TC-HOLDNEG-002 contract vocabulary
     expect([...DOCTOR_WIRING_NEUTRAL_CONDITIONS]).toEqual([
       "peak-window",
       "quota-exhausted",
+      "quota-headroom",
       "provider-outage",
       "chain-exhausted",
       "reevaluation-cap",

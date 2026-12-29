@@ -29,8 +29,16 @@ slaState (fresh, escalated, default-applied), default, waived by).
 The delivered full board's `LANES` rows carry the additive optional `behind` fact
 alongside `worktreePath`; it is `true` when the lane's branch does not contain the
 base head its newest sync record fetched, is present only when computable, and
-carries no merge authority. See [board v1](../../m2/commands/board.md) for the
-delivered contract.
+carries no merge authority. GH-420 adds the additive optional `providerProfile`
+and `providerObservation` summary per lane row, sourced by the ref-keyed join over
+the newest `dispatch.lane` record and the latest `provider.observation` ledger
+record; the board read never refreshes or writes observations, while the shared
+refresh seam uses validity-aware reuse (failure park TTL and governing-reset
+re-probe) and history-derived projection samples from persisted
+`provider.observation` history with no production injection; pre-change lanes
+without written observations render unchanged and existing parked/owner-gate
+sections stay green. See
+[board v1](../../m2/commands/board.md) for the delivered contract.
 
 ## EXIT STATUS
 

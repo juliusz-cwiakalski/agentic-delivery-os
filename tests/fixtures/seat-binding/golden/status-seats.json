@@ -6,6 +6,7 @@
   "stale": false,
   "marker": "active",
   "probe": "live",
+  "providerProfile": "delivery",
   "pid": 4242,
   "sessionId": "session-422",
   "lane": {

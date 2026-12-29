@@ -32,6 +32,7 @@ const PROVIDER_PATHS = [
   "provider parks list",
   "provider profile resolve",
   "provider watch status",
+  "provider explain",
   "provider simulate",
   "provider migrate legacy",
 ] as const;
@@ -58,7 +59,7 @@ const writeCoverage = (root: string, coverage: Coverage): void => {
   writeFileSync(join(root, COVERAGE), JSON.stringify(coverage));
 };
 
-/** The eight help surfaces the family declares, in their declared order. */
+/** The nine help surfaces the family declares, in their declared order. */
 const providerEntries = (entries: readonly HelpEntry[]): readonly HelpEntry[] =>
   entries.filter((entry) => entry.path[0] === "provider");
 
@@ -70,7 +71,7 @@ const helpViolations = (entries: readonly HelpEntry[]): string[] => {
     if (!found.includes(path)) failures.push(`missing help entry ${path}`);
   }
   if (family.length !== PROVIDER_PATHS.length) {
-    failures.push(`provider help entries ${String(family.length)} != 8`);
+    failures.push(`provider help entries ${String(family.length)} != 9`);
   }
   for (const entry of family) {
     if (entry.usage.length === 0) failures.push(`${entry.path.join(" ")}: no usage`);
@@ -101,7 +102,7 @@ describe("TC-CONFORM-006 the mounted family's help and coverage agree in both di
     expect([...coverage.commands].sort()).toEqual([...PROMPT_REQUIRED_COMMANDS].sort());
   });
 
-  test("the eight help surfaces carry the five sections and the M1 pointer", () => {
+  test("the nine help surfaces carry the five sections and the M1 pointer", () => {
     expect(helpViolations(allHelpEntries())).toEqual([]);
     const family = providerEntries(allHelpEntries());
     expect(family.map((entry) => entry.path.join(" "))).toEqual([...PROVIDER_PATHS]);
@@ -187,7 +188,7 @@ describe("TC-CONFORM-006 the both-directions proof is non-vacuous", () => {
       (entry) => entry.path.join(" ") !== "provider watch status",
     );
     expect(helpViolations(withoutWatch)).toContain("missing help entry provider watch status");
-    expect(helpViolations(withoutWatch)).toContain("provider help entries 7 != 8");
+    expect(helpViolations(withoutWatch)).toContain("provider help entries 8 != 9");
   });
 
   test("the delivered controls read the same fixture unchanged", () => {

@@ -310,6 +310,11 @@ const PROVIDER_WATCH_TARGET = {
     // bound carries no defaults-layer origin. Positivity is refused by the
     // consumer that honours the bound.
     maxAgeSeconds: { type: "number" },
+    // GH-420 headroom/expiration/burn-window policy; the defaults (80/50/3600)
+    // are applied policy-side, so the catalog declares shapes only.
+    headroomPercent: { type: "number" },
+    expirePercent: { type: "number" },
+    burnWindowSeconds: { type: "number" },
   },
 } as const satisfies CatalogField;
 

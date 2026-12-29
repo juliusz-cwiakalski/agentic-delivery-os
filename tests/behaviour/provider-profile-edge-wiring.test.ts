@@ -13,7 +13,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parse, stringify } from "yaml";
 import type {
   CredentialPort,
   ProviderClock,
@@ -24,11 +23,14 @@ import {
   PROVIDER_ANNOUNCEMENT_RECORD_KEY,
   PROVIDER_PARK_RECORD_KEY,
 } from "@delivery-os/core/contracts";
+import { parse, stringify } from "yaml";
 import { createConfigProgram } from "../../packages/cli/src/edge";
 import { type CliDependencies, runCli } from "../../packages/cli/src/index";
 import {
   createAnnouncementRecord,
   createParkRecord,
+  createProviderObservationRecord,
+  persistProviderObservation,
   persistProviderResolution,
 } from "../../packages/core/src/provider/parks";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
@@ -177,6 +179,7 @@ type Harness = {
   readonly setNow: (value: number) => void;
   readonly contentReads: string[];
   readonly existenceProbes: string[];
+  readonly transportCalls: readonly string[];
 };
 
 type HarnessOptions = {
@@ -194,18 +197,22 @@ const harness = (options: HarnessOptions = {}): Harness => {
   const clock: ProviderClock = { nowMs: () => now };
   const contentReads: string[] = [];
   const existenceProbes: string[] = [];
+  const transportCalls: string[] = [];
   let counter = 0;
   const credentialPort: CredentialPort = {
     resolve: () => ({ ok: true, material: { value: "CANARY-SECRET" } }),
   };
   const transport: QuotaTransport = {
-    send: async () => ({
-      status: 200,
-      bodyText: JSON.stringify({
-        is_available: true,
-        balance_infos: [{ currency: "USD", total_balance: "12.50" }],
-      }),
-    }),
+    send: async (request) => {
+      transportCalls.push(request.endpoint);
+      return {
+        status: 200,
+        bodyText: JSON.stringify({
+          is_available: true,
+          balance_infos: [{ currency: "USD", total_balance: "12.50" }],
+        }),
+      };
+    },
   };
   const program = createConfigProgram({
     workingName: "jaiship",
@@ -263,6 +270,7 @@ const harness = (options: HarnessOptions = {}): Harness => {
     },
     contentReads,
     existenceProbes,
+    transportCalls,
   };
 };
 
@@ -786,5 +794,108 @@ describe("GH-377 TC-PROFILE-079 the read writes no park, announcement or cleared
     expect(afterAnnouncements.ok && JSON.stringify(afterAnnouncements.value.values)).toBe(
       JSON.stringify(beforeAnnouncements.value.values),
     );
+  });
+});
+
+describe("GH-420 edge composition reads the fresh observation ledger without fetching", () => {
+  const seedObservation = (
+    store: StateStorePort,
+    input: Parameters<typeof createProviderObservationRecord>[0],
+  ): void => {
+    const persisted = persistProviderObservation({
+      store,
+      fenceToken: "seed-provider-observation",
+      record: createProviderObservationRecord(input),
+    });
+    if (!persisted.ok) throw new Error(`observation seed failed: ${persisted.error.code}`);
+  };
+
+  test("a fresh below-floor ledger observation switches to fallback with floor-path evidence and zero fetch", async () => {
+    const observedAtMs = PEAK_CLEAR - 1_000;
+    const { run, setNow, transportCalls } = harness({
+      config: CONFIG,
+      seed: (store) =>
+        seedObservation(store, {
+          providerName: "p0",
+          observedAtMs,
+          source: "balance 1.25 USD vs floor 5.00",
+          condition: "quota-exhausted",
+          limits: [],
+          balance: 1.25,
+          basis: "USD",
+          floor: 5,
+          failureClass: "below-floor:top-up",
+        }),
+    });
+    setNow(PEAK_CLEAR);
+    const result = await run(["profile", "resolve", "--agent", "pm", "--json"]);
+    expect(result.exitCode).toBe(0);
+    const envelope = data(result.stdout);
+    expect(envelope.outcome).toBe("switched");
+    expect(envelope.profile).toBe("fallback");
+    const events = envelope.events as readonly Record<string, unknown>[];
+    const switched = events.find((event) => event.code === "profile.switched");
+    expect(switched?.evidence).toMatchObject({
+      previousProfile: "base",
+      newProfile: "fallback",
+      providerName: "p0",
+      floor: "5",
+      balance: "1.25",
+      failureClass: "below-floor:top-up",
+    });
+    for (const forbidden of ["limitType", "limitPercentage", "resetEpochMs", "projectionVerdict"]) {
+      expect(switched?.evidence).not.toHaveProperty(forbidden);
+    }
+    expect(transportCalls).toEqual([]);
+  });
+
+  test("a fresh clear observation selects base and a stale one reports watch-stale, both with zero fetch", async () => {
+    const fresh = harness({
+      config: CONFIG,
+      seed: (store) =>
+        seedObservation(store, {
+          providerName: "p0",
+          observedAtMs: PEAK_CLEAR - 1_000,
+          source: "balance 12.50 USD vs floor 5.00",
+          condition: "clear",
+          limits: [],
+          balance: 12.5,
+          basis: "USD",
+          floor: 5,
+        }),
+    });
+    fresh.setNow(PEAK_CLEAR);
+    const freshResult = await fresh.run(["profile", "resolve", "--agent", "pm", "--json"]);
+    expect(freshResult.exitCode).toBe(0);
+    const freshEnvelope = data(freshResult.stdout);
+    expect(freshEnvelope.profile).toBe("base");
+    expect(freshEnvelope.outcome).toBe("selected");
+    expect(fresh.transportCalls).toEqual([]);
+
+    const stale = harness({
+      config: CONFIG,
+      seed: (store) =>
+        seedObservation(store, {
+          providerName: "p0",
+          observedAtMs: PEAK_CLEAR - 901_000,
+          source: "balance 12.50 USD vs floor 5.00",
+          condition: "clear",
+          limits: [],
+          balance: 12.5,
+          basis: "USD",
+          floor: 5,
+        }),
+    });
+    stale.setNow(PEAK_CLEAR);
+    const staleResult = await stale.run(["profile", "resolve", "--agent", "pm", "--json"]);
+    expect(staleResult.exitCode).toBe(0);
+    const staleEnvelope = data(staleResult.stdout);
+    expect(staleEnvelope.profile).toBe("fallback");
+    const eligibility = staleEnvelope.eligibility as readonly Record<string, unknown>[];
+    const base = eligibility.find((entry) => entry.profile === "base");
+    expect(base?.verdict).toBe("ineligible");
+    const blockers = (base?.blockers ?? []) as readonly Record<string, unknown>[];
+    expect(blockers[0]).toMatchObject({ kind: "condition", value: "watch-stale" });
+    expect(stale.transportCalls).toEqual([]);
   });
 });

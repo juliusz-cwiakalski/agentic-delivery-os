@@ -193,21 +193,63 @@ provider:
           windows:
             - { timezone: UTC, startSecondsOfDay: 3600, endSecondsOfDay: 14400, multiplier: 2, bufferBeforeSeconds: 1800, bufferAfterSeconds: 300, days: [mon, tue, wed, thu, fri] }
             - { timezone: UTC, startSecondsOfDay: 21600, endSecondsOfDay: 36000, multiplier: 2, bufferBeforeSeconds: 300, bufferAfterSeconds: 600, days: [mon, tue, wed, thu, fri] }
+      subscription:
+        tier: delivery
+        providers: [zai-coding-plan]
+        seats:
+          acceptance-author: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          bootstrapper: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          ceo: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          ceo-assistant: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: text-only }
+          coder: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          committer: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: text-only }
+          contract-author: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          decision-advisor: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          decision-critic: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          designer: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: vision-capable }
+          doc-syncer: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: text-only }
+          editor: { model: zai-coding-plan/glm-5.3-flash, pacingClass: execution, capability: text-only }
+          external-researcher: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: text-only }
+          fixer: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          image-generator: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: text-only }
+          image-reviewer: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: vision-capable }
+          meeting-organizer: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: text-only }
+          pm: { model: zai-coding-plan/glm-5.3-flash, pacingClass: judgment, capability: text-only }
+          pr-manager: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: text-only }
+          readiness-reviewer: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          review-feedback-applier: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          reviewer: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          runner: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: text-only }
+          toolsmith: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+        peakPolicy:
+          enabled: false
+          override:
+            graceSeconds: 300
+            windows:
+              - { timezone: UTC, startSecondsOfDay: 3600, endSecondsOfDay: 14400, multiplier: 2, bufferBeforeSeconds: 1800, bufferAfterSeconds: 300, days: [mon, tue, wed, thu, fri] }
+              - { timezone: UTC, startSecondsOfDay: 21600, endSecondsOfDay: 36000, multiplier: 3, bufferBeforeSeconds: 300, bufferAfterSeconds: 600, days: [mon, tue, wed, thu, fri] }
     preferenceChain:
       base: delivery
-      fallbacks: [paid]
+      fallbacks: [subscription, paid]
     watch:
       zai-coding-plan:
         mapping: coding-plan-windows
         endpoint: https://api.z.ai/api/monitor/usage/quota/limit
         credentialRef: zai
         thresholdPercent: 100
+        maxAgeSeconds: 900
+        headroomPercent: 80
+        expirePercent: 50
+        burnWindowSeconds: 3600
       deepseek:
         mapping: deepseek-balance
         endpoint: https://api.deepseek.com/user/balance
         credentialRef: deepseek
         floor: 2
         maxAgeSeconds: 900
+        headroomPercent: 80
+        expirePercent: 50
+        burnWindowSeconds: 3600
 
 # GH-435 F-6, DM-6: the command policy's per-repository allowlist. Every vector a
 # cited command runs must match one prefix exactly at an argument boundary, and

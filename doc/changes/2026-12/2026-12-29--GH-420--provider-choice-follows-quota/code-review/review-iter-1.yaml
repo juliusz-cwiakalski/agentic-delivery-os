@@ -1,0 +1,140 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-420
+branch: feat/GH-420/provider-choice-follows-quota
+status: FAIL
+summary: "Reviewer round 1 over the complete diff main-tools...e6d8536fe (126 files, +9182/-479; contract revision 19). The headroom park, additive provider.observation ledger, DeepSeek floor evidence, read-only `provider explain`, status/board evidence, daemon duty, changeset and docs are delivered and all 17 proof obligations record PASS on the candidate, but two material findings stand: the burn-rate and peak-multiplier projection is inert in production because no production path supplies projection samples (RFIND-09, code), and the freshness rule reuses failure and parked observations for the full maxAgeSeconds, so a transient outage blocks a provider for 900s against a 300s park TTL and a reset-passed headroom observation is reported reset_missing (RFIND-10, design). Plan steps and evidence are complete; one doc-only scope deviation and a lifecycle fold anomaly are recorded as useful process findings. The owner gate for protected-path and irreversible remains unsigned."
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 1
+  low: 4
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: subscription
+  substituted: false
+findings:
+  - id: F-1
+    rfind: RFIND-09
+    severity: high
+    confidence: high
+    category: correctness
+    location: "packages/cli/src/production.ts:12464"
+    message: "Burn projection is inert in production. evaluateProviderAdmissionObservations is composed without projectionSamples, no production code constructs a QuotaProjectionSample, and the shared refresh seam (quota.ts:934-944; the daemon duty's only evaluator) passes neither samples nor projection policy. burnRate is structurally 0, will-exhaust collapses to the static percentage >= headroomPercent clause, the declared peak multiplier schedule multiplies zero, will-expire relaxation changes no decision, burnWindowSeconds has no production effect and `provider explain` always prints burnRate=0. Reproduced with .local/review-r1/repro-burn.ts: the store holds 34% (T-1000s) and 40% (T) with the same reset and a x2 window, admission returns available=true/clear; with that prior record as a sample the pure projection yields 83.2% will-exhaust. PROOF-08/09/10 pass only via hand-injected projectionSamples (provider-profile-selection.test.ts:1138, :1223)."
+    suggestion: "Derive samples from the observation history the store already retains (readRecords under provider.observations:, as readProviderObservations does at parks.ts:566) in production.ts and daemon-compose.ts; make refreshProviderObservations evaluate with the same samples and projection policy as admission; add a composition-level test that runs two sequential refreshes and asserts a will-exhaust park without injecting samples."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-10
+    severity: high
+    confidence: high
+    category: correctness
+    location: "packages/core/src/provider/quota.ts:812"
+    message: "The freshness rule reuses any observation younger than maxAgeSeconds with zero fetch, including failure and parked observations. A transient transport failure at T keeps the provider provider-outage and unavailable at admission and on the daemon duty until T+900s, three times the decided 300s outage park TTL, with the park expired and the transport healthy; a quota-headroom observation whose reset has passed while still fresh is reported provider.quota.exceeded / provider.quota.reset_missing / reset_missing until it goes stale. Reproduced with .local/review-r1/repro-outage.ts (T+600s: park view [], admission provider-outage available=false fetched=false with 0 transport calls; 85%/reset T+300s: errorCode provider.quota.exceeded, announcementCode provider.quota.reset_missing). AC-03 and DEC-05 do not distinguish a failure observation from a reading."
+    suggestion: "The contract decides: a failure observation goes stale after its park TTL and a parked observation is re-probed at (or shortly after) its reset, or the 900s blackout is explicitly accepted; then the freshness predicate in refreshProviderObservations takes the observation's condition and reset into account and the proof predicates gain a recovery case."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-11
+    severity: low
+    confidence: high
+    category: performance
+    location: "packages/core/src/provider/quota.ts:806"
+    message: "refreshProviderObservations awaits each chain provider's fetch sequentially (15s timeout each) inside the awaited admission nomination and daemon tick, so a slow vendor adds up to ~30s per admission on the committed two-provider chain. Not reproduced; established by reading the loop and both call sites."
+    suggestion: "Run the independent per-provider fetches concurrently to cap the added latency at one timeout."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-12
+    severity: medium
+    confidence: high
+    category: process
+    location: "doc/changes/2026-12/2026-12-29--GH-420--provider-choice-follows-quota/events.jsonl:154"
+    message: "The workflow fold marked review complete (seq 154, 09:42:58Z) ten seconds after delivery complete (seq 153) with no post-delivery review verdict in between; the guard was satisfied by the pre-code-reader's round-3 pass (seq 99, 05:59Z) recorded before any code landed. This round is the first review of the delivered diff. Out of scope for GH-420's code."
+    suggestion: "PM decides settlement (this round's verdict now stands on e6d8536fe) or a reopen; file a ticket for the fold selecting the latest verdict by reader scope."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-13
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: "doc/00-index.md:1"
+    message: "Eight documentation files changed outside every declared phase path (doc/00-index.md, doc/guides/engine-first-operations.md, doc/overview/architecture-overview.md, doc/overview/glossary.md, doc/quality/test-specs/test-spec-dispatch-engine.md, test-spec-resident-daemon.md, test-spec-state-layer.md, doc/spec/features/feature-cli-entrypoint.md). The edits are accurate doc-syncer reconciliations; the risk is plan bookkeeping only."
+    suggestion: "A `contract path-sync` declaring the eight paths, or PM acceptance as system_spec_update output."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-14
+    severity: low
+    confidence: high
+    category: process
+    location: "doc/changes/2026-12/2026-12-29--GH-420--provider-choice-follows-quota/.local/review-r1/mutate-removal.log:2"
+    message: "`obligation mutate --removal` is refused for PROOF-08, PROOF-01 and PROOF-14 with change.ref.unresolved \"the obligation cites no command\" although `obligation run --leg candidate` executed the same proofs from their TC paths. Mutation evidence is unavailable this round. Out of scope for GH-420's code."
+    suggestion: "File a ticket so mutate resolves the command the way run does, or have the proofs cite commands."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    rfind: RFIND-15
+    severity: low
+    confidence: high
+    category: format
+    location: "packages/core/src/provider/peak-rules.ts:25"
+    message: "Seven changed source files carry unorganized imports introduced by this change (peak-rules.ts:25, domain/owner-gate-sla.ts:10, domain/dispatch-operator-view.ts:13, contracts/index.ts:1282, contracts/dispatch.ts:13, contracts/dispatch-operator.ts:11, cli/src/edge.ts:483). The repository gate (biome lint, biome format) is green; `biome check` reports the 7 assist errors."
+    suggestion: "Run `bunx biome check --write` on the seven files."
+    suppressed: false
+    published_url: null
+    published_at: null
+verification:
+  - command: "bun packages/cli/bin/jaiship.ts obligation run GH-420 --leg candidate"
+    result: "17/17 PASS on candidate e6d8536fe (tree c98622ab); events seq 155-171"
+  - command: "bun packages/cli/bin/jaiship.ts obligation mutate GH-420 --id PROOF-08 --removal --role reviewer (also PROOF-01, PROOF-14)"
+    result: "REFUSED change.ref.unresolved \"the obligation cites no command; a mutation needs one to run\" (exit 1)"
+  - command: "bun .local/review-r1/repro-burn.ts"
+    result: "REPRODUCED RFIND-09"
+  - command: "bun .local/review-r1/repro-outage.ts"
+    result: "REPRODUCED RFIND-10 (both manifestations)"
+  - command: "pnpm typecheck"
+    result: "exit 0"
+  - command: "pnpm lint && pnpm format:check"
+    result: "exit 0 / exit 0"
+  - command: "bun packages/cli/bin/jaiship.ts plan validate GH-420"
+    result: "verdict=valid artifact=yaml:chg-GH-420-contract.yaml tier=full"
+plan_status: ALL_STEPS_DONE
+plan_gaps:
+  - SCOPE_DEVIATION
+test_coverage_gaps:
+  - "No composition-level test runs admission without injected projectionSamples, so the missing production sample source is invisible to PROOF-08/09/10."
+  - "No proof covers recovery after a failure observation or after a headroom park's reset while the observation is still fresh."
+owner_gate:
+  protected-path: unsigned
+  irreversible: unsigned
+  note: "Reported, not cleared by the reviewer; contract classify GH-420 --confirm protected-path|irreversible --role owner remains the owner's act."
+escalation:
+  - rfind: RFIND-10
+    flag: contract
+    role: pm
+    add_ons:
+      - name: "the pre-code reader"
+        due: delivery
+      - name: "a consumer check"
+        due: gates
+    nextCommand: "contract classify GH-420 --confirm contract --role pm"
+  - rfind: RFIND-09
+    flag: none
+    note: "A code finding names no flag; its path packages/cli/src/production.ts is on the active thin-coverage surface."
+reviewed_at: "2026-12-29T10:00:38Z"
+next_step: "REVISION_REQUESTED for RFIND-10 (PM hands to @contract-author via `contract revise`), then RETURN_TO_DELIVERY for RFIND-09 and RFIND-11 (`workflow reopen GH-420 delivery --reason RFIND-09`); re-review round 2 after remediation, requested through `review rounds allowed`."

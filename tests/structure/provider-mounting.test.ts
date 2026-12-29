@@ -278,7 +278,7 @@ describe("TC-MOUNT-007 the tails shift one place and the stale class widens", ()
     expect(failures).toEqual([]);
   });
 
-  test("the provider family and its seven members are in the static inventory", () => {
+  test("the provider family and its eight members are in the static inventory", () => {
     const paths = allHelpEntries()
       .filter((entry) => entry.path[0] === "provider")
       .map((entry) => entry.path.join(" "));
@@ -289,6 +289,7 @@ describe("TC-MOUNT-007 the tails shift one place and the stale class widens", ()
       "provider parks list",
       "provider profile resolve",
       "provider watch status",
+      "provider explain",
       "provider simulate",
       "provider migrate legacy",
     ]);
