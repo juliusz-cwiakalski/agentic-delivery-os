@@ -830,7 +830,12 @@ import type {
   VerifyGatesBatteryGuardAcquisition,
   VerifyGatesCommandRuntime,
 } from "./commands/verify-gates.js";
-import { createDaemonCommandRuntime, resolveProjectDaemonSettings } from "./daemon-compose.js";
+import {
+  createDaemonCommandRuntime,
+  DAEMON_SUPERVISED_START_CONFIRM_POLL_MS,
+  DAEMON_SUPERVISED_START_CONFIRM_TIMEOUT_MS,
+  resolveProjectDaemonSettings,
+} from "./daemon-compose.js";
 import {
   type ConfigProgramOptions,
   type CoordinatorComposition,
@@ -20250,7 +20255,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           if (!started.ok) {
             return { ok: false, code: started.code, detail: started.detail };
           }
-          const deadline = (facts.clock?.nowMs() ?? Date.now()) + 5_000;
+          const deadline =
+            (facts.clock?.nowMs() ?? Date.now()) + DAEMON_SUPERVISED_START_CONFIRM_TIMEOUT_MS;
           for (;;) {
             const snapshot = await readDaemonInstallStatus();
             if (
@@ -20272,7 +20278,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               };
             }
             await new Promise<void>((resolve) => {
-              setTimeout(resolve, 50);
+              setTimeout(resolve, DAEMON_SUPERVISED_START_CONFIRM_POLL_MS);
             });
           }
         },

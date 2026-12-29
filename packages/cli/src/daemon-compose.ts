@@ -140,6 +140,10 @@ const SERVICE_START_TIMEOUT_MS = 5_000;
 const SERVICE_STOP_TIMEOUT_MS = 5_000;
 const SERVICE_POLL_MS = 50;
 
+/** GH-417 API-2: the bounded wait for a fresh supervised daemon instance after start. */
+export const DAEMON_SUPERVISED_START_CONFIRM_TIMEOUT_MS = 5_000;
+export const DAEMON_SUPERVISED_START_CONFIRM_POLL_MS = 50;
+
 export type DaemonComposition = {
   readonly store: StateStorePort;
   readonly lock: DaemonLockPort;
