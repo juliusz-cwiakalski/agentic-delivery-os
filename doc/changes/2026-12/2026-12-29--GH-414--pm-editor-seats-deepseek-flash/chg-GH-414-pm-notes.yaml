@@ -58,6 +58,12 @@ notes:
   - text: "Gates state — range commit lint: `./scripts/lint-commit-range.sh --base main-tools` VERDICT PASS (exit 0), base main-tools merge-base=33b0f939e189c698559008923365b0fe3a93e46f head=8d102d7c64a6d80491135aa577ada37e6fd6ffe6, 70 commits in range, offending commits 0, distinct rules hit 0, mode none, commitlint binary node_modules/.bin/commitlint origin repository-local ref refs/remotes/origin/main-tools. Fold advanced review -> gates at commit 8d102d7c6. Next: delegate quality-gates battery to @runner (`TMPDIR=$PWD/tmp/tmpdir jaiship verify gates GH-414 --quality-gates`)."
     type: info
     date: "2026-12-29"
+  - text: "Gates state — quality-gates battery GREEN at head 4c8dcc6c94e44cb593a41c63595fd12e79fd5f54 via `jaiship verify gates GH-414 --quality-gates` exit 0: outcome quality-gates pass 8/8 gates, 21/21 steps, tests selected/executed/passed 18235, failed 0, skipped 0, elapsedMs 1895577, log tmp/run-logs-runner/2026-12-29/113923-gh414-quality-gates-2.log. First battery admission refused verify.gates.failed because required proofs stale after artifact commits; refreshed candidate + base obligations PROOF-01..10 and PROOF-12 (all candidate PASS, base legs attempted, criteriaProved=true). Range commit lint PASS at current head (71 commits, 0 offending, mode explicit, commitlint node_modules/.bin/commitlint origin repository-local). Retros: obligation refresh before battery; note log. Next: advance gates -> dod, sync blockers owner gate ref2 irreversible, refresh obligations at dod head."
+    type: info
+    date: "2026-12-29"
+  - text: "Retro: first quality-gates battery was refused at admission (verify.gates.failed) because required proofs PROOF-01..10,12 were stale after review/pm-notes artifact commits; refreshed candidate and base legs (all candidate PASS, criteriaProved=true) and the second battery passed 8/8, 21/21, 18235 tests, 0 fail in 1895577 ms. Prevention: refresh required obligations on the final candidate head after artifact commits and before invoking the battery."
+    type: retro
+    date: "2026-12-29"
   - text: "PH-01 completed: steps PH-01-S01 (a61968e7a), PH-01-S02 (b9e5afed3), PH-01-S03 (ade2375d2); all 11 PH-01 verify commands pass (policy-adoption, policy-reference, golden-seats, contract-seat-inheritance, contract-roster-pins, seat-binding-set, seat-binding-pivot, edge-wiring, harness-invariant, evidence-bounds, pm-seat-permissions), lint change pass and preflight pass at 4e83b2ff9; delivered via phase commit."
     type: info
     date: "2026-12-29"
