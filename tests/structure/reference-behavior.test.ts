@@ -839,7 +839,7 @@ const GH336_STATEMENTS: readonly Gh336Statement[] = [
       "`packages/adapters/src/jira/mcp-transport.ts`",
       "`jira.workflows`",
       "config.value.invalid",
-      "162 configuration keys",
+      "165 configuration keys",
       "Offline-vs-EC-5 boundary",
       "WORKFLOW_TRACKER_COLUMNS",
       "PR/MR link",
@@ -879,7 +879,7 @@ const GH336_STATEMENTS: readonly Gh336Statement[] = [
     carries: [
       "`jira` sits immediately after `github`",
       "`github`, `jira`, `verify`",
-      "162 configuration keys",
+      "165 configuration keys",
       "`jira.workflows`",
       "config.value.invalid",
     ],
@@ -1309,7 +1309,7 @@ describe("GH-336 TC-10 reconciled seven spec pages, three overview pages and TDR
 
 /**
  * GH-593 — the reference behavior page pins the opt-in resource-accounting
- * contract it references beside the 162-key ordinary catalog and the additive
+ * contract it references beside the 165-key ordinary catalog and the additive
  * tenth metrics `resources` key: production tier and battery entries resolve
  * `resources` before work, the host-facts reader is host-wide and
  * process-tree inclusive, nested parent/child gate/step spans aggregate gate
@@ -1317,7 +1317,7 @@ describe("GH-336 TC-10 reconciled seven spec pages, three overview pages and TDR
  */
 const GH593_REFERENCE_PAGE = "doc/spec/features/feature-adapter-reference-behavior.md";
 const GH593_REFERENCE_PINS = [
-  "162 configuration keys",
+  "165 configuration keys",
   "additive `resources` branch after `compaction`",
   "tenth `resources` metrics key",
   "production tier runner and battery entries resolve it before work",
