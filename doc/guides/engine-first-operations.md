@@ -440,10 +440,12 @@ observed, because resuming would attach a second client to a working session.
 Recovery and reuse stay within the formula countable bound: with W the number of
 worktrees registered in the clone (one `rev-parse --absolute-git-dir` read per
 `git worktree list` entry) and b = 1 when a reuse resume is on a delivery branch
-(else 0), a missing-worktree recovery resume issues at most 7 + W local git
+(else 0), a missing-worktree recovery resume issues at most 7 + W + 2 local git
 invocations (including `addWorktree` and the restored HEAD verification) and an
-existing-worktree reuse resume issues at most 6 + W + b local git invocations
-(including the reuse verification), counted through the injected git child runner
+existing-worktree reuse resume issues at most 6 + W + b + 2 local git invocations
+(including the reuse verification), where the extra 2 are one merge-base read
+and one show for the lock-class table used by the commit fence, counted through
+the injected git child runner
 (`gitChildRunner`), with no new poll loop, timer or spawned process outside that
 injected git seam; cleanup issues only its dirty-refusing `removeWorktree` seam
 invocation. An existing recorded worktree off the current placement path is reused
