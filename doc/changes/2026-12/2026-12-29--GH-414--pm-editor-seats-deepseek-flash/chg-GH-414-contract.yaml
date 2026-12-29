@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-414"
-revision: 8
+revision: 9
 generatedBy: "contract revise@0.1.0"
 title: "Move pm and editor seats to deepseek-flash in the committed seat policy"
 kind: "infra"
@@ -131,7 +131,7 @@ work:
         nextInputs: []
     - id: "PH-02"
       title: "Record release boundary and verify seat policy"
-      goal: "Release and spec-reconciliation final phase: add exactly one five-package minor changeset .changeset/gh-414-pm-editor-seats-deepseek-flash-minor.md with testkit absent, a non-empty body stating the seat move, paid-provider dependency and whole-table operator-local override consequences and rollback; confirm goal.docs none with no doc/spec or guide edit and the historical GH-389 example unchanged; record the post-merge reference-worker override removal and live pm/editor resolve read as owner evidence on ticket GH-414 and pm-notes outside the repo diff; verify the changeset via privacy-release and the full aggregate gates."
+      goal: "Release/spec-reconciliation final phase: add one five-package minor changeset (testkit absent, non-empty consequences/rollback body); confirm goal.docs none, no doc/spec/guide edit, and the historical example under doc/planning/concepts/structured-change-artifacts/examples/ unchanged; record post-merge override removal and live pm/editor resolve as owner evidence on ticket GH-414 and pm-notes outside repo diff; verify via privacy-release and full aggregate gates."
       criteria: ["AC-04"]
       paths:
         - {path: ".changeset/gh-414-pm-editor-seats-deepseek-flash-minor.md", edit: "add"}
@@ -140,7 +140,7 @@ work:
           action: "Add .changeset/gh-414-pm-editor-seats-deepseek-flash-minor.md declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent, a non-empty body summarizing the pm and editor seat move to deepseek/deepseek-flash and the recomputed pins, the consequences (both seats now depend on the paid deepseek provider so planning phases cannot run when it is parked, exhausted or in peak window; operator-local override repeats the whole table because a replacing merge would drop seats), and a rollback paragraph reverting the config and pin commits and removing the changeset with no schema, state, migration or runtime effect; keep pre-existing changesets byte-identical."
           verify: [{cite: "cmd-privacy-release"}]
         - id: "PH-02-S02"
-          action: "Confirm goal.docs none and no doc/spec or guide edit, leave the historical GH-389 example unchanged, and record in the PR/commit evidence that the reference worker's post-merge operator-local override removal and live provider profile resolve --agent pm and --agent editor read are owner evidence on ticket GH-414 and pm-notes outside the repo diff; run the full verification battery with privacy-release, ts-test and ts-aggregate and confirm no production code, schema, state, migration or new test file changed."
+          action: "Confirm goal.docs none, no doc/spec/guide edit, and historical example unchanged; record in PR/commit evidence that reference-worker post-merge override removal and live pm/editor resolve are owner evidence on ticket GH-414 and pm-notes outside repo diff; run privacy-release, ts-test and ts-aggregate; confirm no production code, schema, state, migration or new test changed."
           verify: [{cite: "cmd-privacy-release"}, {gate: "ts-test"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-privacy-release"}, {gate: "ts-test"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-01"]
