@@ -14357,6 +14357,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             harnessDeclaration(kind).lifecycleCapabilities.includes("session-introspection")),
         // GH-422 DM-8, DEC-8: the live seat read of `dispatch status`.
         seatFacts: statusSeatFacts,
+        // GH-420 API-09: the injected clock for observation age in status.
+        nowMs,
       }),
     };
 

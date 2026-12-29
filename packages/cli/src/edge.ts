@@ -430,6 +430,7 @@ import {
   type ProviderClock,
   type ProviderConfiguration,
   type ProviderObservationRecord,
+  type ProviderObservationSummary,
   type ProviderParkRecord,
   type ProviderParkView,
   type ProviderProfileConfiguration,
@@ -5460,6 +5461,41 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
         boardDispatchWorktreePaths[`${repository}|${ref}`] = path;
       }
     }
+    const newestLaneByRef = new Map<
+      string,
+      import("@delivery-os/core/contracts").DispatchLaneRecord
+    >();
+    if (laneRead.ok) {
+      for (const record of laneRead.records) newestLaneByRef.set(record.ref, record);
+    }
+    const providerObservationByRef = new Map<string, ProviderObservationSummary>();
+    if (
+      laneRead.ok &&
+      [...newestLaneByRef.values()].some(
+        (record) => record.providerProfile !== undefined || record.providerObservation !== undefined,
+      )
+    ) {
+      const observations = readProviderObservations(store);
+      if (observations.ok) {
+        const nowMs = composition.nowMs();
+        for (const [ref, record] of newestLaneByRef) {
+          if (record.providerProfile === undefined && record.providerObservation === undefined) {
+            continue;
+          }
+          const summary = providerObservationSummaryFor({
+            records: observations.value,
+            ...(record.providerObservation === undefined
+              ? {}
+              : { laneObservation: record.providerObservation }),
+            ...(record.providerProfile === undefined
+              ? {}
+              : { providerNameHint: record.providerProfile }),
+            nowMs,
+          });
+          if (summary !== undefined) providerObservationByRef.set(ref, summary);
+        }
+      }
+    }
     // The board's actions surface reads the repository's own action registry
     // once (GH-287 F-6): a failed read is disclosed and fabricates no row.
     const actionFacts = boardActionsFrom(store, composition.nowMs());
@@ -5574,6 +5610,8 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
         };
       }
       const lease = candidate.lease;
+      const laneRecord = newestLaneByRef.get(candidate.ref);
+      const providerObservation = providerObservationByRef.get(candidate.ref);
       lanes.push({
         ref: candidate.ref,
         laneId: candidate.ref,
@@ -5588,6 +5626,10 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
                 : { phaseUnknownReason: phase.phaseUnknownReason }),
             }
           : { phase: phase.phase }),
+        ...(laneRecord?.providerProfile === undefined
+          ? {}
+          : { providerProfile: laneRecord.providerProfile }),
+        ...(providerObservation === undefined ? {} : { providerObservation }),
       });
     }
 
@@ -10337,6 +10379,78 @@ export type DispatchOperatorComposition = {
    * byte-identical.
    */
   readonly seatFacts?: import("@delivery-os/core/contracts").DispatchSeatFactsPort;
+  /** The injected clock in epoch milliseconds (GH-420 API-09); defaults to wall clock. */
+  readonly nowMs?: () => number;
+};
+
+const selectLatestProviderObservation = (
+  records: readonly ProviderObservationRecord[],
+  preferredProviderName?: string,
+): ProviderObservationRecord | undefined => {
+  if (records.length === 0) return undefined;
+  if (preferredProviderName !== undefined) {
+    const match = records.find((record) => record.providerName === preferredProviderName);
+    if (match !== undefined) return match;
+  }
+  let best = records[0];
+  for (const candidate of records.slice(1)) {
+    if (candidate !== undefined && candidate.observedAtMs > (best?.observedAtMs ?? 0)) {
+      best = candidate;
+    }
+  }
+  return best;
+};
+
+const providerObservationSummaryFromRecord = (
+  record: ProviderObservationRecord,
+  nowMs: number,
+  maxAgeSeconds: number = PROVIDER_WATCH_DEFAULT_MAX_AGE_SECONDS,
+): ProviderObservationSummary => ({
+  providerName: record.providerName,
+  observedAtMs: record.observedAtMs,
+  observedAt: formatUtcIso(record.observedAtMs),
+  ageSeconds: watchObservationAgeSeconds({ nowMs, observedAtMs: record.observedAtMs }),
+  maxAgeSeconds,
+  condition: record.condition,
+  limits: record.limits.map((limit) => ({
+    type: limit.type,
+    percentage: limit.percentage,
+    ...(limit.resetEpochMs === undefined ? {} : { resetEpochMs: limit.resetEpochMs }),
+  })),
+  ...(record.source.length === 0 ? {} : { source: record.source }),
+});
+
+const providerObservationSummaryFromLane = (
+  summary: ProviderObservationSummary,
+  nowMs: number,
+  maxAgeSeconds: number = summary.maxAgeSeconds,
+): ProviderObservationSummary => ({
+  ...summary,
+  observedAt: formatUtcIso(summary.observedAtMs),
+  ageSeconds: watchObservationAgeSeconds({ nowMs, observedAtMs: summary.observedAtMs }),
+  maxAgeSeconds,
+});
+
+const providerObservationSummaryFor = (input: {
+  readonly records: readonly ProviderObservationRecord[];
+  readonly laneObservation?: ProviderObservationSummary;
+  readonly providerNameHint?: string;
+  readonly nowMs: number;
+  readonly maxAgeSeconds?: number;
+}): ProviderObservationSummary | undefined => {
+  const maxAgeSeconds = input.maxAgeSeconds ?? input.laneObservation?.maxAgeSeconds;
+  const preferredProviderName = input.laneObservation?.providerName ?? input.providerNameHint;
+  const record = selectLatestProviderObservation(input.records, preferredProviderName);
+  if (record !== undefined) {
+    return providerObservationSummaryFromRecord(
+      record,
+      input.nowMs,
+      maxAgeSeconds ?? PROVIDER_WATCH_DEFAULT_MAX_AGE_SECONDS,
+    );
+  }
+  return input.laneObservation === undefined
+    ? undefined
+    : providerObservationSummaryFromLane(input.laneObservation, input.nowMs, maxAgeSeconds);
 };
 
 /**
@@ -10391,7 +10505,24 @@ export const createDispatchOperatorRuntime = (
             : { supportsSessionIntrospection: composition.supportsIntrospection }),
         });
         if (!read.ok) return failureOf(read, `dispatch lane read failed (${read.code})`);
-        return { ok: true as const, data: read.data };
+        let data = read.data;
+        if (data.providerProfile !== undefined || data.providerObservation !== undefined) {
+          const observations = readProviderObservations(composition.store);
+          if (observations.ok) {
+            const summary = providerObservationSummaryFor({
+              records: observations.value,
+              ...(data.providerObservation === undefined
+                ? {}
+                : { laneObservation: data.providerObservation }),
+              ...(data.providerProfile === undefined
+                ? {}
+                : { providerNameHint: data.providerProfile }),
+              nowMs: (composition.nowMs ?? Date.now)(),
+            });
+            if (summary !== undefined) data = { ...data, providerObservation: summary };
+          }
+        }
+        return { ok: true as const, data };
       },
     },
     delivering: {

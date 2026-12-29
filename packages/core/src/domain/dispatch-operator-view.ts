@@ -231,6 +231,15 @@ export const buildStatusData = (input: {
     ...(record === undefined || record.worktreePath === undefined
       ? {}
       : { worktreePath: record.worktreePath }),
+    // GH-420 API-09: the nominated profile and any recorded observation summary
+    // ride additively from the newest lane record; pre-change records omit both
+    // and render byte-identically.
+    ...(record === undefined || record.providerProfile === undefined
+      ? {}
+      : { providerProfile: record.providerProfile }),
+    ...(record === undefined || record.providerObservation === undefined
+      ? {}
+      : { providerObservation: record.providerObservation }),
     ...(input.park === undefined ? {} : { park: input.park }),
     ...(gateStop === undefined ? {} : { gateStop }),
     // The lane's own push fact (GH-416 DM-3): carried verbatim from the newest

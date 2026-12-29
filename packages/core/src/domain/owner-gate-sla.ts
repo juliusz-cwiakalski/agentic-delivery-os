@@ -67,6 +67,7 @@ import {
   type OwnerGateSlaPolicyRow,
   type OwnerGateSlaState,
   type OwnerGateUnknownAgeReason,
+  type ProviderObservationSummary,
   STATUS_FACTS_SCHEMA_VERSION,
 } from "#contracts";
 
@@ -527,6 +528,25 @@ const heldRow = (repository: string, fact: BoardHeldFact, nowMs: number): BoardH
   };
 };
 
+const boundedProviderObservation = (
+  summary: ProviderObservationSummary,
+): ProviderObservationSummary => ({
+  providerName: boundedText(summary.providerName, BOARD_MAX_KIND_CHARS),
+  observedAtMs: summary.observedAtMs,
+  observedAt: boundedText(summary.observedAt, BOARD_MAX_UNTIL_CHARS),
+  ageSeconds: summary.ageSeconds,
+  maxAgeSeconds: summary.maxAgeSeconds,
+  condition: summary.condition,
+  limits: summary.limits.slice(0, 64).map((limit) => ({
+    type: boundedText(limit.type, BOARD_MAX_KIND_CHARS),
+    percentage: limit.percentage,
+    ...(limit.resetEpochMs === undefined ? {} : { resetEpochMs: limit.resetEpochMs }),
+  })),
+  ...(summary.source === undefined
+    ? {}
+    : { source: boundedText(summary.source, BOARD_MAX_REASON_CHARS) }),
+});
+
 const laneRow = (
   repository: string,
   fact: BoardLaneFact,
@@ -560,6 +580,12 @@ const laneRow = (
   ...(behindByLane === undefined || behindByLane[`${repository}|${fact.ref}`] === undefined
     ? {}
     : { behind: behindByLane[`${repository}|${fact.ref}`] }),
+  ...(fact.providerProfile === undefined
+    ? {}
+    : { providerProfile: boundedText(fact.providerProfile, BOARD_MAX_KIND_CHARS) }),
+  ...(fact.providerObservation === undefined
+    ? {}
+    : { providerObservation: boundedProviderObservation(fact.providerObservation) }),
 });
 
 const compareTextBy =
@@ -612,7 +638,10 @@ const repositoryFieldsClamped = (repository: BoardRepositoryFacts): boolean =>
       overCap(lane.phase ?? undefined, BOARD_MAX_PHASE_CHARS) ||
       overCap(lane.holder ?? undefined, BOARD_MAX_OWNER_CHARS) ||
       overCap(lane.reason, BOARD_MAX_REASON_CHARS) ||
-      overCap(lane.leaseId, BOARD_MAX_ID_CHARS),
+      overCap(lane.leaseId, BOARD_MAX_ID_CHARS) ||
+      overCap(lane.providerProfile, BOARD_MAX_KIND_CHARS) ||
+      overCap(lane.providerObservation?.providerName, BOARD_MAX_KIND_CHARS) ||
+      overCap(lane.providerObservation?.source, BOARD_MAX_REASON_CHARS),
   ) ||
   repository.gates.some(
     (gate) =>
@@ -851,6 +880,24 @@ export const renderBoardHuman = (data: BoardData, brand: BrandIdentity): string 
     (row) =>
       `${row.repository}  ${row.ref}  state=${row.state}  phase=${row.phase ?? row.phaseUnknownReason ?? "null"}  holder=${row.holder ?? "null"}${
         row.behind === undefined ? "" : `  behind=${String(row.behind)}`
+      }${
+        row.providerProfile === undefined ? "" : `  providerProfile=${row.providerProfile}`
+      }${
+        row.providerObservation === undefined
+          ? ""
+          : `  provider=${row.providerObservation.providerName}` +
+            `  providerAge=${String(row.providerObservation.ageSeconds)}s/${String(row.providerObservation.maxAgeSeconds)}s` +
+            `  providerCondition=${row.providerObservation.condition}` +
+            `  providerLimits=${
+              row.providerObservation.limits
+                .map(
+                  (limit) =>
+                    `${limit.type}:${String(limit.percentage)}%${
+                      limit.resetEpochMs === undefined ? "" : `@${String(limit.resetEpochMs)}`
+                    }`,
+                )
+                .join(",") || "none"
+            }`
       }`,
   );
   const heldLines = data.held.map(

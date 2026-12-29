@@ -13,6 +13,7 @@
 
 import type { ActionAgingState } from "./action.js";
 import type { CiFailureClass } from "./merge.js";
+import type { ProviderObservationSummary } from "./provider.js";
 import type { STATUS_FACTS_SCHEMA_VERSION } from "./status.js";
 
 /** The declared escalation threshold: 24 hours in integer milliseconds (DEC-2). */
@@ -279,6 +280,10 @@ export type BoardLaneRow = {
    * exactly when computable; absent renders exactly as today.
    */
   readonly behind?: boolean;
+  /** The nominated provider profile joined from the newest lane record (GH-420 API-10). */
+  readonly providerProfile?: string;
+  /** The additive bounded provider observation summary joined from the ledger (GH-420 API-10). */
+  readonly providerObservation?: ProviderObservationSummary;
 };
 
 /** One held-landing row (GH-568 API-04): the board's additive HELD section. */
@@ -389,6 +394,10 @@ export type BoardLaneFact = {
   readonly reason?: string;
   readonly phase: string | null;
   readonly phaseUnknownReason?: BoardLanePhaseUnknownReason;
+  /** The nominated provider profile joined from the newest lane record (GH-420 API-10). */
+  readonly providerProfile?: string;
+  /** The additive bounded provider observation summary joined from the ledger (GH-420 API-10). */
+  readonly providerObservation?: ProviderObservationSummary;
 };
 
 /** One owner-ask fact projected through the delivered open-question view (DM-5). */

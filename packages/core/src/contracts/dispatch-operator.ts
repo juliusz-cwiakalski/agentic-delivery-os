@@ -26,6 +26,7 @@ import type {
   SeatBindingBasis,
 } from "./dispatch.js";
 import type { HarnessKind, HarnessOutcome, HarnessVersionWindowOrigin } from "./harness.js";
+import type { ProviderObservationSummary } from "./provider.js";
 
 /* ------------------------------------------------------------------------- */
 /* The query family.                                                         */
@@ -270,6 +271,10 @@ export type DispatchStatusData = {
    * present exactly when computable, absent and byte-identical otherwise.
    */
   readonly behind?: boolean;
+  /** The nominated provider profile carried from the lane record (GH-420 API-09). */
+  readonly providerProfile?: string;
+  /** The additive bounded provider observation summary joined from the ledger (GH-420 API-09). */
+  readonly providerObservation?: ProviderObservationSummary;
   /** The open park's additive fact (GH-413 DM-3); absent when no park stands. */
   readonly park?: DispatchStatusParkFact;
   /** GH-596: the newest lane record's additive gate-stop fact; absent pre-change. */
