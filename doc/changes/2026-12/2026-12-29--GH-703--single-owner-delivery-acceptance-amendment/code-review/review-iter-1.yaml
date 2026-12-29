@@ -1,0 +1,52 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-703
+branch: docs/GH-703/single-owner-delivery-acceptance-amendment
+status: PASS
+summary: "The delivered plan is byte-identical to the DEC-02 transform of the GH-703 ticket code block (68 lines: top-level \"- 2026-12-29:\" moved to column 0, the line-19 whitespace-only separator written as an empty line, every other line verbatim at 2-space continuation/nested-bullet indent), placed at lines 671-738 directly after the 2026-12-20 entry (657-670) and before the blank line and \"## 12. Kickoff and resume prompt\" at 740; snapshot sha256 == delivered plan == merge-base plan plus the branch patch, 0 removed lines, 13 top-level headings identical, and only the plan and the GH-703 change folder differ from origin/main-tools. All 10 proofs recorded a fresh PASS on merge candidate d258f3b5 with available tool-observed evidence (bun suites 30/30, 39/39, 334/334; direct forbidden-literals check 0 violations); the per-id base leg behaves as declared (PROOF-01 red on base, PROOF-02 green on base) and the acceptance-scope base leg is empty by design (0 acceptance tests, no security or data flag). No material, useful or cosmetic finding stands."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings: []
+reviewed_at: "2026-12-29T04:43:37Z"
+next_step: PROCEED
+plan_status: ALL_STEPS_DONE
+plan_gaps: []
+test_coverage_gaps: []
+criteria:
+  AC-01: "PASS - PROOF-01, PROOF-02, PROOF-03 fresh PASS on d258f3b5; entry byte-identical to DEC-02 transform of ticket block; placement verified at lines 671-738 before ## 12. at 740"
+  AC-02: "PASS - PROOF-04, PROOF-05 fresh PASS on d258f3b5; git diff --name-only names only the plan and the GH-703 change folder; 68 added / 0 removed plan lines, all inside the entry"
+  AC-03: "PASS - PROOF-06 (30/30), PROOF-07 (39/39), PROOF-08 (334/334) fresh PASS on d258f3b5; bun run scripts/checks/forbidden-literals.ts reports 0 violations with the plan registered"
+  AC-04: "PASS - PROOF-09, PROOF-10 fresh PASS on d258f3b5; no doc/spec path in the branch diff; PH-02 read-only reconciliation recorded by doc-syncer (step PH-02-S01, commit ed6f66a83)"
+obligations:
+  candidate_leg: "10/10 PASS on d258f3b506c5ca242085efa81f6c1a27695b9540 (tree 09d944fe), evidence bodies available, trust tool-observed"
+  base_leg_per_id: "PROOF-01 FAIL on base as declared (expectedOnBase red: snapshot absent); PROOF-02 PASS on base as declared (expectedOnBase green)"
+  base_leg_acceptance_scope: "refused change.ref.unresolved: no obligation matches leg base scope acceptance - the acceptance set is empty (0 acceptance tests, no security or data flag); reported, not accepted as a pass"
+  mutation: "not requested - the base-leg red for PROOF-01 already establishes the anchor proof fails without the change; the remaining proofs are green-on-base guards by design"
+steps_audit:
+  PH-01-S01: "step.done seq 13 (ee7ef7b5c)"
+  PH-01-S02: "step.done seq 14 (5c64a997f)"
+  PH-02-S01: "step.done seq 15 (ed6f66a83, role doc-syncer)"
+  phase_evidence: "pm-notes notes: entries name PH-01 and PH-02 with their step commits and test results"
+observations:
+  - "jaiship verify change GH-703 returns verify.ledger.incomplete (result=partial, variant=lite; missing=clarify_scope, specification, delivery, quality_gates, dod_check, pr_creation) - the expected mid-lifecycle shape at the review phase: quality_gates, dod_check and pr_creation have not run, and the lite ledger reads the null tool-owned pm-notes phase timestamps while the capsule records intake, contract, preflight and delivery landed (seq 9, 11, 12, 16). Not a change defect; re-run at dod_check."
+  - "The work-section projection (contract show / context get --section work) renders PH-02's path as access: read with edit: modify, while the stored contract line 98 is {path: ..., access: read} with no edit key, matching schema pathEntry oneOf[0]; the edit value is carried from the sibling PH-01 write declaration. Display-only, tooling outside this change's scope, with a plausible intentional reading (the path's change-level edit kind); not raised as a finding."
+  - "Ticket AC-2 wording says the stat names the one file; the branch diff names six (the plan plus five GH-703 change-folder artifacts). Contract AC-02 resolves this as the one file outside the change folder, which is the only reading possible for any ADOS change; the contract wins."
+logs:
+  - "/tmp/opencode/gh703-review/obligation-candidate.log"
+  - "/tmp/opencode/gh703-review/obligation-candidate-git.log"
+  - "/tmp/opencode/gh703-review/obligation-candidate-bun.log"
+  - "/tmp/opencode/gh703-review/obligation-base.log"
