@@ -252,6 +252,36 @@ export const createSupervisorAdapter = (options: SupervisorAdapterOptions): Supe
         }),
       };
     },
+    start: ({ unit }) => {
+      if (!supervisorSupported(options.platform)) {
+        return {
+          ok: false,
+          code: "daemon.supervisor-unsupported",
+          platform: options.platform,
+          detail: `no ${kind} adapter`,
+        };
+      }
+      const started = run("systemctl", ["--user", "start", unit]);
+      if (started.status !== 0) {
+        return {
+          ok: false,
+          code: "daemon.state-recovery-failed",
+          platform: options.platform,
+          detail: "systemctl-start-failed",
+        };
+      }
+      const active = run("systemctl", ["--user", "is-active", unit]);
+      const state = (active.stdout ?? "").trim();
+      if (active.status !== 0 || state !== "active") {
+        return {
+          ok: false,
+          code: "daemon.state-recovery-failed",
+          platform: options.platform,
+          detail: `systemctl-not-active:${state.length === 0 ? "unknown" : state}`,
+        };
+      }
+      return { ok: true, active: true, unit };
+    },
     uninstall: ({ unit }) => {
       const unitFile = unitPath(options);
       const marker = readMarker(options);

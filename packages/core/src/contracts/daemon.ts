@@ -585,6 +585,21 @@ export type SupervisorPort = {
   readonly platform: string;
   readonly inspect: () => SupervisorInspection;
   readonly install: (request: SupervisorInstallRequest) => SupervisorInstallOutcome;
+  /**
+   * Start the installed unit through the service manager and confirm the unit
+   * reports active; success is returned only after the manager confirms it.
+   * An unsupported platform stays classified as `daemon.supervisor-unsupported`.
+   */
+  readonly start: (request: {
+    readonly unit: string;
+  }) =>
+    | { readonly ok: true; readonly active: true; readonly unit: string }
+    | {
+        readonly ok: false;
+        readonly code: string;
+        readonly platform: string;
+        readonly detail: string;
+      };
   readonly uninstall: (request: {
     readonly unit: string;
   }) => { readonly removed: boolean } | { readonly code: string; readonly detail: string };

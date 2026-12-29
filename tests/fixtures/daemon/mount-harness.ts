@@ -179,6 +179,7 @@ export type RecordingSupervisor = {
     readonly enables: number;
     readonly lingers: number;
     readonly inspects: number;
+    readonly starts: number;
     readonly uninstalls: number;
   };
   readonly installed: () => boolean;
@@ -192,7 +193,7 @@ export const createRecordingSupervisor = (
   options: { readonly installed?: boolean; readonly supported?: boolean } = {},
 ): RecordingSupervisor => {
   let installed = options.installed ?? false;
-  const counters = { writes: 0, enables: 0, lingers: 0, inspects: 0, uninstalls: 0 };
+  const counters = { writes: 0, enables: 0, lingers: 0, inspects: 0, starts: 0, uninstalls: 0 };
   const supported = options.supported ?? true;
   const descriptor = (): DaemonSupervisorDescriptor => ({
     kind: "systemd-user",
@@ -227,6 +228,26 @@ export const createRecordingSupervisor = (
       counters.lingers += 1;
       installed = true;
       return { ok: true, descriptor: descriptor() };
+    },
+    start: ({ unit }) => {
+      counters.starts += 1;
+      if (!supported) {
+        return {
+          ok: false,
+          code: "daemon.supervisor-unsupported",
+          platform: "linux",
+          detail: "no systemd-user adapter",
+        };
+      }
+      if (!installed) {
+        return {
+          ok: false,
+          code: "daemon.state-recovery-failed",
+          platform: "linux",
+          detail: `systemctl-start-failed:${unit}`,
+        };
+      }
+      return { ok: true, active: true, unit };
     },
     uninstall: () => {
       counters.uninstalls += 1;
@@ -494,7 +515,11 @@ export const createMemorySupervisor = (): MemorySupervisor => {
     },
     run: (command, args) => {
       commands.push(`${command} ${args.join(" ")}`.trim());
-      return { status: failing.has(command) ? 1 : 0 };
+      if (failing.has(command)) return { status: 1 };
+      if (command === "systemctl" && args.includes("is-active")) {
+        return { status: 0, stdout: "active\n" };
+      }
+      return { status: 0 };
     },
     failCommand: (command) => {
       failing.add(command);
