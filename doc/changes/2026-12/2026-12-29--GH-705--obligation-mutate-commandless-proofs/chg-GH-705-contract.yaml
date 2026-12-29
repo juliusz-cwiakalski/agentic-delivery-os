@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-705"
-revision: 3
-generatedBy: "contract revise@0.1.0"
+revision: 4
+generatedBy: "contract path-sync@0.1.0"
 title: "Align obligation mutate command resolution with obligation run"
 kind: "fix"
 changeType: "fix"
@@ -121,6 +121,8 @@ work:
         - "doc/spec/features/feature-verify-gates.md"
         - "doc/spec/features/feature-command-policy.md"
         - {path: ".changeset/gh-705-obligation-mutate-commandless-proofs-minor.md", edit: "add"}
+        - "scripts/checks/privacy-literals.registry.json"
+        - "tests/fixtures/privacy-literals/registry.ts"
       steps:
         - id: "PH-02-S01"
           action: "Update doc/spec/features/feature-verify-gates.md in the Obligation run and Mutation and removal check sections and doc/spec/features/feature-command-policy.md in the obligation run and mutation paragraph to state that obligation mutate resolves the stored obligation command exactly as obligation run does, including a command-less method test proof resolved from its declared proofs.tests path or id to [bun, test, <testFile>] with cwd . and origin tool, that mutation runs that resolved vector under the delivered command policy, and that a genuinely missing runnable command refuses change.ref.unresolved naming the accepted proof shapes (method test citing a declared proofs.tests path or id, or method command citing an inline command spec or named work command) while a gate citation stays refused; keep both pages' front matter and doc distribution intact."
