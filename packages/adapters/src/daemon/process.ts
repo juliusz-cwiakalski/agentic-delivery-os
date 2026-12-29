@@ -6,7 +6,7 @@
  * performs a liveness check. No shell evaluation.
  */
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import type {
   CoordinatorKillResult,
   CoordinatorProcessIdentity,
@@ -14,11 +14,15 @@ import type {
   DaemonProcessPort,
 } from "@delivery-os/core/contracts";
 
+type ProcessGroupCensus = NonNullable<DaemonProcessPort["processGroupCensus"]>;
+
 export type NodeProcessPortOptions = {
   readonly spawnImpl?: typeof spawn;
   readonly killImpl?: (pid: number, signal?: NodeJS.Signals | 0) => boolean;
   /** The platform start-time reader; defaults to `/proc` on Linux. */
   readonly startTimeMsImpl?: (pid: number) => number | undefined;
+  /** The launcher process-group census; defaults to `/proc` on Linux. */
+  readonly processGroupCensusImpl?: ProcessGroupCensus;
 };
 
 /** The Linux userspace clock-tick constant used by `/proc/<pid>/stat`. */
@@ -54,9 +58,53 @@ const readLinuxProcessStartTimeMs = (pid: number): number | undefined => {
   }
 };
 
+const readLinuxProcessGroupCensus = (processGroupId: number): ReturnType<ProcessGroupCensus> => {
+  if (process.platform !== "linux" || !Number.isInteger(processGroupId) || processGroupId <= 0) {
+    return { observable: false, processGroupId, members: [] };
+  }
+  try {
+    const procStat = readFileSync("/proc/stat", "utf8");
+    const bootLine = procStat.split("\n").find((line) => line.startsWith("btime "));
+    if (bootLine === undefined) return { observable: false, processGroupId, members: [] };
+    const bootSeconds = Number(bootLine.slice("btime ".length).trim());
+    if (!Number.isFinite(bootSeconds)) return { observable: false, processGroupId, members: [] };
+    const members: {
+      readonly pid: number;
+      readonly processGroupId: number;
+      readonly processStartMs?: number;
+    }[] = [];
+    for (const entry of readdirSync("/proc")) {
+      if (!/^\d+$/u.test(entry)) continue;
+      try {
+        const stat = readFileSync(`/proc/${entry}/stat`, "utf8");
+        const close = stat.lastIndexOf(")");
+        if (close < 0) continue;
+        const fields = stat.slice(close + 2).split(" ");
+        const pgrp = Number(fields[2]);
+        if (!Number.isFinite(pgrp) || pgrp !== processGroupId) continue;
+        const startTicks = Number(fields[19]);
+        const processStartMs = Number.isFinite(startTicks)
+          ? Math.round(bootSeconds * 1000 + (startTicks * 1000) / LINUX_CLOCK_TICKS_PER_SECOND)
+          : undefined;
+        members.push({
+          pid: Number(entry),
+          processGroupId: pgrp,
+          ...(processStartMs === undefined ? {} : { processStartMs }),
+        });
+      } catch {
+        // A process may exit or become unreadable between readdir and read.
+      }
+    }
+    return { observable: true, processGroupId, members };
+  } catch {
+    return { observable: false, processGroupId, members: [] };
+  }
+};
+
 export const createNodeProcessPort = (options: NodeProcessPortOptions = {}): DaemonProcessPort => {
   const spawnImpl = options.spawnImpl ?? spawn;
   const startTimeMsImpl = options.startTimeMsImpl ?? readLinuxProcessStartTimeMs;
+  const processGroupCensusImpl = options.processGroupCensusImpl ?? readLinuxProcessGroupCensus;
   const killImpl =
     options.killImpl ??
     ((pid: number, signal?: NodeJS.Signals | 0): boolean => {
@@ -86,6 +134,7 @@ export const createNodeProcessPort = (options: NodeProcessPortOptions = {}): Dae
       killImpl(pid, signal) ? { ok: true } : { ok: false, detail: "signal-failed" },
     isAlive: (pid) => killImpl(pid, 0),
     startTimeMs: (pid) => startTimeMsImpl(pid),
+    processGroupCensus: (processGroupId) => processGroupCensusImpl(processGroupId),
   };
 };
 

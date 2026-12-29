@@ -190,3 +190,106 @@ describe("PH-06 TDR-0095 is a scoped successor with its anchors", () => {
     );
   });
 });
+
+describe("PH-09 the GH-417 amendment pins D-5, C-11 to C-14, the resolved OQ-02/OQ-06 and the index/register rows", () => {
+  test("the TDR-0095 title, D-5 rules and C-11 to C-14 are pinned", () => {
+    const record = read(RECORD);
+    expect(record).toContain(
+      "; since GH-417, One Host State Service Serves Every Host Root, a Unit Stop Reaches Only Its Own Process, a Restart Preserves or Parks Each Lane, and Capacity Releases on Evidence Only",
+    );
+    expect(record).toContain(
+      "### D-5: The GH-417 amendment — one host service for every root, a unit stop that reaches only its own process, a restart that preserves or parks each lane, and capacity released on evidence only",
+    );
+    for (const id of ["D-5.1", "D-5.2", "D-5.3", "D-5.4", "D-5.5", "D-5.6", "D-5.7", "D-5.8"]) {
+      expect(record, id).toContain(id);
+    }
+    expect(record).toContain(
+      "**D-5.1 One database behind one service per host — the host service (GH-542 OQ-06 resolved).**",
+    );
+    expect(record).toContain(
+      "**D-5.2 A unit stop reaches only the unit's own process (GH-542 OQ-02 resolved).**",
+    );
+    expect(record).toContain(
+      "**D-5.3 A service restart preserves each surviving execution identity or explicitly parks it.**",
+    );
+    expect(record).toContain(
+      "**D-5.4 Capacity is released on evidence only — never on a timeout alone.**",
+    );
+    expect(record).toContain(
+      "**D-5.5 An upgrade starts the daemon again, and a stop names what it leaves running.**",
+    );
+    expect(record).toContain("**D-5.6 A lane's output is not a pipe the service holds.**");
+    expect(record).toContain(
+      "### C-11: One database behind one service per host — one host service and one logical database surface serve every root (GH-542 OQ-06 resolved)",
+    );
+    expect(record).toContain(
+      "### C-12: A restart preserves each surviving execution identity or explicitly parks it — a survivor only by census or by vouch",
+    );
+    expect(record).toContain(
+      "### C-13: Capacity is released on evidence only — never on a timeout alone",
+    );
+    expect(record).toContain(
+      "### C-14: An upgrade starts a supervised daemon again, a stop names what it left running, and a dry run reads nothing",
+    );
+  });
+
+  test("the in-place revisions and the resolved OQ-02 and OQ-06 are pinned", () => {
+    const record = read(RECORD);
+    expect(record).toContain(
+      "Superseded in part by the GH-417 amendment (D-5.5): since GH-417 an `install --stop-daemon` that stopped a live daemon starts it again through its recorded supervisor after a successful swap, confirms the start with the service manager and reports `drained-and-started-again` with the fresh instance",
+    );
+    expect(record).toContain(
+      "Since the GH-417 amendment the service serves the host state root — every canonical root under it — the lock record's `scope` is the digest of that host root, and OQ-06 is resolved (D-5.1)",
+    );
+    expect(record).toContain(
+      'D-1.5\'s sentence that the daemon unit "keeps its own shape" is superseded as to `KillMode` alone.',
+    );
+    expect(record).toContain(
+      "- [x] Does the daemon unit need `KillMode=process`, or the service its own control group, so that a daemon unit teardown can never reach a daemon-spawned service? Answered by the GH-417 amendment (D-5.2): the daemon unit sets `KillMode=process`, so a unit stop reaches the daemon's own process and neither a lane's tree nor a daemon-spawned service in that control group; the service keeps its own unit and its own `KillMode=process`, and GH-542 OQ-02 is resolved.",
+    );
+    expect(record).toContain(
+      'Answered by the GH-417 amendment (D-5.1): one host service serves every root under the host root, so every project\'s daemon is served and the "daemon on the file path while a neighbour is served" half is dissolved for a host service; it stays open only for a holder that is not a host service of its host root, which is a transitional state. GH-542 OQ-06 is resolved.',
+    );
+    expect(record).toContain(
+      "GH-417's own OQ-02 asks whether that conflict is recorded by amending this record or by a new one; its default, DEC-08 and the records guide's `Proposed` state answer it — amended here, with the index and the register rows reconciled and TDR-0090 unedited.",
+    );
+  });
+
+  test("the index row title and GH-417 prose are pinned", () => {
+    const index = read(INDEX);
+    expect(index).toContain(
+      "; GH-417 Amendment: One Host State Service Serves Every Host Root, a Unit Stop Reaches Only Its Own Process, a Restart Preserves or Parks Each Lane, and Capacity Releases on Evidence Only (TDR-0090 D1 and C-10 Scoped-Superseded; GH-518 DEC-04 Amended) | Proposed | 2026-12-15 |",
+    );
+    expect(index).toContain(
+      "Revised for GH-417 on 2026-12-29 (a PM-dispatched `@decision-advisor` decision act at that change's PH-02 boundary, before any source edit of it; `D-5` and `C-11` to `C-14`): the ticket's acceptance addendum of that day adds to GH-417's body and replaces nothing in it, and it resolves the two open questions this record left — GH-542 OQ-02, a daemon unit `KillMode` change, and OQ-06, a multi-root service — while superseding, each where it stands, the sentences of this paragraph that read as settled: the daemon unit's unchanged shape, the restart-nothing upgrade chain, the one-root service with its foreign-root file path, and the one-served-project limit.",
+    );
+    expect(index).toContain(
+      "Since GH-417 one resident state service per host root serves every canonical repository and product root under that host over isolated per-root ledgers — one host lock, one host socket, one logical database surface, lazy root admission and root-addressed clients, no second per-root service and no foreign-root refusal or file-path fallback while the host service is live, one physical SQLite database staying M7 work (D-5.1)",
+    );
+    expect(index).toContain(
+      "both daemon unit renderers set `KillMode=process` with no `PartOf`, `BindsTo` or `Requires`, so a unit stop reaches only the unit's own process and restart cycles confirmed with the installed service manager neither kill a healthy child nor start a second owner (D-5.2)",
+    );
+    expect(index).toContain("and TDR-0090 is still not edited.");
+  });
+
+  test("the register row anchors, GH-417 prose and unedited TDR-0090 are pinned", () => {
+    const register = read(REGISTER);
+    expect(register).toContain(
+      "the GH-417 amendment adds `D-5` with `C-11`…`C-14`, resolving this record's own GH-542 OQ-02 and OQ-06",
+    );
+    expect(register).toContain("Revised for GH-417 on 2026-12-29");
+    expect(register).toContain("resolving GH-542 OQ-06 (D-5.1, C-11)");
+    expect(register).toContain("resolving GH-542 OQ-02 (D-5.2)");
+    expect(register).toContain(
+      "TDR-0090 is still not edited: D1's several-roots scope is honoured as written, and the superseded sentences are this record's own.",
+    );
+    expect(register).toContain(
+      "Revised for GH-417 on 2026-12-29 (a PM-dispatched `@decision-advisor` decision act at that change's PH-02 boundary, before any source edit of it) it adds `D-5` and `C-11`…`C-14` and resolves this record's own GH-542 OQ-02 and OQ-06 in place",
+    );
+
+    const prior = read(PRIOR);
+    expect(prior).not.toContain("GH-417");
+    expect(prior).not.toContain("D-5");
+    expect(prior).toContain("superseded_by: []");
+  });
+});

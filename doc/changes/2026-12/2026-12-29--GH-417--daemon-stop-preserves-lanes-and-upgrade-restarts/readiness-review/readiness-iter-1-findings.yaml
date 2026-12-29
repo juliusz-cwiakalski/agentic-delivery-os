@@ -1,0 +1,57 @@
+# GH-417 readiness round 1 (pre-code-reader). Evidence for every clause is in readiness-iter-1.md.
+findings:
+  - category: contract
+    materiality: material
+    path: doc/changes/2026-12/2026-12-29--GH-417--daemon-stop-preserves-lanes-and-upgrade-restarts/chg-GH-417-contract.yaml
+    line: 585
+    cites: [flags, goal, criteria, proofs, work, notes]
+    summary: >-
+      Active flag add-ons are undischarged: jaiship brief change GH-417 reports the thin-coverage add-on "characterization tests first" (due delivery) and the contract add-on "a consumer check" (due gates) unmet, while the contract text contains no "characterization" or "consumer" occurrence; no criterion, proof, test, command, step or verify names either add-on, PH-02 edits packages/core/src/domain/daemon-supervisor.ts and its peers without a characterization baseline first, and work.commands only runs the 17 proof suites with no consumer-check command despite work.impactAnswers listing 112 answered paths. packages/core/src/domain/change-brief.ts:425,437 marks add-ons met by lifecycle position once delivery/gates is reached, so delivery would pass the gates with both add-ons never executed or proven (GH-587 RFIND-01 precedent).
+
+  - category: contract
+    materiality: material
+    path: doc/changes/2026-12/2026-12-29--GH-417--daemon-stop-preserves-lanes-and-upgrade-restarts/chg-GH-417-contract.yaml
+    line: 585
+    cites: [flags, API-3, AC-08, AC-15, PH-05, PH-08, DEC-09, OQ-03, notes]
+    summary: >-
+      Owner-only flags required by the declared paths are absent and unmaterialized: flags.active is [contract, thin-coverage, first-of-a-kind] while PH-05 declares packages/core/src/state/service/server.ts and client.ts mapped to data by .jaiship/config.yaml:268-269 and PH-08 declares the .changeset/gh-417-daemon-stop-preserves-lanes-and-upgrade-restarts-minor.md path mapped to irreversible by .jaiship/config.yaml:277-278; scripts/checks/surface-map.ts runSurfaceMapCheck/unflaggedSurfaces reports change.map.protected in ts-aggregate once those paths enter the diff; jaiship blockers list GH-417 is revision 0 and jaiship brief change GH-417 shows open items none, with flags.risks [] (line 588), so no typed owner gate or sign-off is published; confirming data also activates packages/core/src/domain/acceptance-guard.ts:92 acceptancePhaseOrderViolation (called at contract-write.ts:1528, lint-change.ts:355, preflight.ts:1680, plan-validate.ts:538), which refuses every coder phase PH-02..PH-08 because no executor: acceptance-author phase precedes them, and the data add-ons "a concurrency rehearsal" and "acceptance tests written first" (packages/core/src/domain/change-brief.ts:417-420) appear nowhere in the contract. Delivery cannot admit this plan as written.
+
+  - category: process
+    materiality: material
+    path: doc/changes/2026-12/2026-12-29--GH-417--daemon-stop-preserves-lanes-and-upgrade-restarts/chg-GH-417-contract.yaml
+    line: 193
+    cites: [PH-01, PH-01-S01, PH-01-S02, PH-02, DEC-08, AC-13, AC-14]
+    summary: >-
+      PH-01 declares executor: doc-syncer (line 206) and dependsOn: [] ahead of implementation PH-02..PH-08, but PH-01-S01 (line 193) requires obtaining the @decision-advisor amendment of TDR-0095 and DEC-08/AC-14 route the decision act through @decision-advisor, which doc-syncer cannot invoke (.opencode/agents/doc-syncer.md:35 mission, :63 "Reconcile only when the change has landed", :69-79 allowed doc surface, :125-129 tools glob/read/write/edit with no @decision-advisor delegation); .opencode/agents/coder.md:71 delegates non-coder phases to their executor and coder consult @decision-advisor for decisions; precedent GH-541 DEC-07/PH-05-S04 states the decision act is delegated to @decision-advisor at the PM boundary and "the doc-syncer does not edit the decision record"; PH-01-S02 (line 196) also rewrites 19 current-truth pages before any code lands. Delivery stalls at the first phase or violates decision ownership and role rules.
+
+  - category: coverage
+    materiality: material
+    path: doc/changes/2026-12/2026-12-29--GH-417--daemon-stop-preserves-lanes-and-upgrade-restarts/chg-GH-417-contract.yaml
+    line: 94
+    cites: [VFACT-07, AC-11, PROOF-11, TC-11, PH-06, PH-06-S02]
+    summary: >-
+      VFACT-07 (line 94) falsely observes that outbox effect records carry state and evidence and that external capacity is only an absent tie: packages/core/src/contracts/effects.ts:47-65 OutboxEffectRecord has no evidence field (only state and identity), while CommandReceiptRecord at :67-76 carries evidence (line 73); PH-06 (lines 343-384) declares neither the effect-owner implementation paths packages/core/src/app/effects.ts (appendOutboxEffect:151, appendCommandReceipt:197, appendCommitEffectClose:351, recoverCommitEffect:531, detectDaemonEffects:606), packages/core/src/app/outbox.ts, packages/core/src/app/outbox-drainer.ts, packages/core/src/domain/effect-protocol.ts nor packages/cli/src/edge.ts, and no step defines how a QueueLeaseRecord (contracts/queue.ts:58-73 has no effectId or capacity basis) links to an effectId or which receipt statuses release external capacity; AC-11/PROOF-11/TC-11 therefore cannot be implemented inside PH-06's declared paths without failing change.paths.out-of-scope, and the contract rests on a false fact about the current effects contract.
+
+  - category: fact
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-29--GH-417--daemon-stop-preserves-lanes-and-upgrade-restarts/chg-GH-417-contract.yaml
+    line: 100
+    cites: [VFACT-10, work.commands]
+    summary: >-
+      VFACT-10 (lines 100-102) cites 8 files but observes "455 tests across 17 files"; the exact cited command reproduces green with 76 pass, 0 fail, 1091 expect() calls across 8 files, and the full ten work.commands span 17 files/486 tests with exit 0 per the base run. The base-green claim holds; the count and 17-file scope are wrong.
+
+  - category: fact
+    materiality: useful
+    ticket: GH-417
+    cites: [ticket, VFACT-10]
+    summary: >-
+      Ticket GH-417 "Observed" (2026-11-25, build e5ff051) states the delivered harness mode is per-invocation-private-server with PRODUCTION_OPENCODE_ARGS running --standalone run --format json, but current base defaults to managed-background-service: DEFAULT_HARNESS_MODE = "managed-background-service" (packages/core/src/contracts/harness.ts:853), harness.mode default (packages/core/src/config/defaults.ts:99) and PRODUCTION_OPENCODE_ARGS selects PRODUCTION_OPENCODE_ARGS_BY_MODE["managed-background-service"] (packages/cli/src/production.ts:3636-3637), selected by TDR-0100; the contract asserts no harness mode and AC-06/07/12 do not depend on the stale sentence, so this is a reproduction discrepancy only.
+
+  - category: contract
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-29--GH-417--daemon-stop-preserves-lanes-and-upgrade-restarts/chg-GH-417-contract.yaml
+    line: 592
+    cites: [flags, DEC-09, goal, notes, deliveryRequest]
+    nonMaterialReason: "Stored flags.active is authoritative and the flag and surface checks read it, so this prose fails no gate until a reader or gate relies on flags.risks holding risk mitigations/owner gates or on flags.active being empty."
+    summary: >-
+      Flag prose was not updated after classification and the risk-gate note is false: stored flags.active is [contract, thin-coverage, first-of-a-kind] (line 586), yet DEC-09 (line 120) says "Leave flags.active empty", goal.deliveryRequest.verification (line 10) says "Flags active remain empty until PM classification", note rollback-and-owner-gates (line 592) says "flags.active is empty on this first write", and the same note says "Risk mitigations and owner gates live in flags.risks and OQ-03" while flags.risks is [] (line 588) and the contract contains no risk entries at all; OQ-03 states owner confirms data/irreversible later but no risk or owner-gate entry is recorded.

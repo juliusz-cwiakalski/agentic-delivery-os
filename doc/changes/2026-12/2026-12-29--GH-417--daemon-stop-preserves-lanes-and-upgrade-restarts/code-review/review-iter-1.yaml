@@ -1,0 +1,179 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-417
+branch: fix/GH-417/daemon-stop-preserves-lanes-and-upgrade-restarts
+status: FAIL
+summary: "Round 1 reviewed candidate 01bec30b9 (merge base 33b0f939e, 107 files, +8028/-939) against the ticket body, the 2026-12-29 acceptance addendum, contract revision 19 and the readiness rounds. The unit renderers, supervisor start, cross-process detached-lane reporting, install --stop-daemon outcomes, host-scoped state service with lazy root admission, file-backed lane output, TDR-0095 amendment, docs and the five-package minor changeset are delivered and their proofs pass; the systemd user-manager integration case ran and passed directly on this host (12/12, no skip). Two material findings stand: the survivor census and evidence-only release rules have no production composition (a verifiably dead lane stays parked and quarantined forever; no kernel-checked or service-manager release is ever produced; the vouched re-presentation has no presenter), and the obligation runner records PROOF-01/02/03/16 as ERROR on every host because the ticket-sanctioned systemd skip is classified harness-error under the command-policy environment, leaving four merge-required criteria unestablished in the record. Ten useful or cosmetic findings cover a cross-process stop false failure, silent file-backed fallbacks, release-evidence labelling, unbounded per-root service caches, lexical root admission, supervised-start failure reporting, unmutable proofs, a review-to-gates transition without a verdict, pre-existing residuals and identity field redundancy."
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 8
+  low: 1
+  info: 1
+spec_compliance: FAIL
+plan_compliance: PASS
+plan_gaps: []
+test_coverage_gaps: []
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+obligations:
+  candidate_leg: "15 PASS (PROOF-04..15, 17, 18, 19); 4 ERROR harness-error (PROOF-01, 02, 03, 16: 1 selected test not executed, evidence a46e78eb, a5b8e64f, 0f7a39dc, 956a4504); candidate 01bec30b9, tree 72459055"
+  acceptance_base_leg: "PROOF-18 base FAIL aa4d051e, PROOF-19 base FAIL 848625fa (expected red on base); PROOF-01..17 base leg unattempted by the acceptance-scope run"
+  mutation: "PROOF-16 removal mutant killed (28 fail, 1 error, 88 pass across the 12 baseline files; evidence 2dee5a24); PROOF-17 removal mutant killed (evidence 723615a7); method:test proofs PROOF-01..15 refused by obligation mutate (cites no command)"
+  direct_observation: "bun test tests/behaviour/daemon-supervisor-install.test.ts in the lane = 12 pass, 0 fail, 0 skip (TC-03 executed against the live systemd user manager); all 39 evidence bodies available, tool-observed"
+  evidence_log: "tmp/opencode-review/obligation-candidate-all.log, tmp/opencode-review/obligation-candidate-rest.log, tmp/opencode-review/obligation-removal.log"
+flags_addons:
+  thin-coverage: "AC-16/PROOF-16 baseline cited at PH-02 phase verify and PH-02-S02 before the first source edit; candidate ERROR (harness) but directly green and removal-killed"
+  contract: "AC-17/PROOF-17 consumer check cited at PH-06 and PH-09 phase verify; 293/293 PASS"
+  data: "PH-01 acceptance-author phase first, acceptance tests expected-red on base (FAIL recorded) and PASS on candidate; owner gate irreversible answered (blockers revision 2); brief shows all five flags met"
+  irreversible: "five-package minor changeset with rollback body present; no hand-edited package version"
+watchlist: "ownerGateRequired=false, ownerGatePaths=[]; no CI workflow or test configuration path touched"
+residuals:
+  - "Pre-existing queue add then second service-backed append failure (wal.ts:139, base-confirmed by the delivery, not reproduced here) - RFIND-20"
+  - "Aggregate host-load flakes (mutation-battery gate-wiring-invariants, GH-593 TC-17) green in isolation - RFIND-20"
+lifecycle_note: "jaiship workflow next GH-417 run during the plan audit advanced the change from review to gates (commit 01bec30b9, capsule event 122) with no reviewer verdict recorded; the verdict below is recorded after that transition and the PM should workflow reopen review or delivery on RFIND-10/RFIND-11 so the lifecycle reflects the real order (RFIND-19)."
+findings:
+  - id: F-1
+    rfind: RFIND-10
+    severity: high
+    confidence: high
+    category: correctness
+    location: "packages/core/src/app/daemon-reconcile.ts:236"
+    message: "Survivor census and evidence-only release exist only as domain rules: no production caller passes kernel-identity-absent or service-manager-report to releaseQueueLease (both call sites default to confirmed-finish), evidence.census feeds only decideDaemonLane, reconcileDaemon never re-evaluates a parked lane, and DaemonPresentedLaunch has no producer. A lane whose process group is verifiably gone after a restart stays parked with its slot quarantined indefinitely, so AC-09's \"until a census accounts for it\" and AC-10's kernel-checked and service-manager releases are unproven in production."
+    suggestion: "Compose the census-absent result into releaseQueueLease with releaseEvidence kind kernel-identity-absent plus a terminal transition out of parked, include parked lanes in reconciliation, and either wire a launch presenter that vouches or record in the contract that re-presentation has no producer in this change."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-11
+    severity: high
+    confidence: high
+    category: process
+    location: "tests/behaviour/daemon-supervisor-install.test.ts:640"
+    message: "PROOF-01, 02, 03 and 16 record ERROR on the candidate (harness-error, one selected test not executed) because the TC-03 test.skipIf case skips under the obligation runner's command-policy environment (PATH, HOME, TMPDIR only; systemctl --user unreachable) and the runner classifies the skip as harness-error; four merge-required criteria are not established by a recorded PASS and cannot be on any host. Direct execution in the lane ran TC-03 and passed (12/12)."
+    suggestion: "PM records the waiver or blocker that discharges the ERROR statuses, requests a contract revision moving TC-03 into its own file so PROOF-01/02/16 record PASS, and files a tool ticket for the runner (inherit XDG_RUNTIME_DIR or classify a named skip as SKIPPED)."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-12
+    severity: medium
+    confidence: high
+    category: correctness
+    location: "packages/cli/src/daemon-compose.ts:1616"
+    message: "The cross-process drain stop requires every lane that read delivering before SIGTERM to read detached; a lane that completes or fails in that window never does, so the wait times out and reports daemon.state-recovery-failed missing-release although the daemon released."
+    suggestion: "Treat completed, failed and preempted as accounted, or key the wait on the daemon's own detach records."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-13
+    severity: medium
+    confidence: high
+    category: reliability
+    location: "packages/adapters/src/harness/opencode.ts:673"
+    message: "streamOutputOf swallows a streamOutputFor fault and silently falls back to a parent-held pipe, and openTail returns undefined on an open failure so the stream yields no lines and no error."
+    suggestion: "Surface a stderr line or refuse the stream instead of silently leaving the file-backed contract."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-14
+    severity: medium
+    confidence: high
+    category: correctness
+    location: "packages/core/src/app/queue.ts:4937"
+    message: "Every production release is labelled confirmed-finish by default, including the operator release, an aborted engine release and the orphan reconcile by absence; the bounded step-done close skips external-capacity release; and no production path mints an external-operation lease, so the AC-11 machinery is dormant."
+    suggestion: "Consider an explicit operator or aborted evidence kind, and record whether minting external-operation leases is a later change."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-15
+    severity: medium
+    confidence: medium
+    category: performance
+    location: "packages/cli/src/service-main.ts:916"
+    message: "Per-root and per-shard caches and drain loops are never evicted, the hello reply advertises every root times every shard against the 16 MiB frame bound, and appendCommandReceipt reads the whole lease ledger per receipt."
+    suggestion: "Add an eviction or bound before multi-project hosts grow and pin the hello size with a test."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    rfind: RFIND-16
+    severity: medium
+    confidence: high
+    category: security
+    location: "packages/cli/src/service-main.ts:1119"
+    message: "Root admission validates <hostRoot>/projects/<key> lexically by prefix and pattern without realpath, so a symlinked project directory is served wherever it points (same-user boundary today; PROJECT_KEY_PATTERN rejects dots and separators)."
+    suggestion: "Resolve the real path and require it to stay under the canonical host root before the socket is ever shared."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    rfind: RFIND-17
+    severity: medium
+    confidence: medium
+    category: correctness
+    location: "packages/cli/src/commands/install.ts:228"
+    message: "A supervised start failure after a successful swap exits as internalFailure although the artifact is installed, SupervisorPort.start reuses daemon.state-recovery-failed, and any installed unit counts as supervised even for a hand-started daemon."
+    suggestion: "Consider a distinct outcome token or advisory carrying the start command so a script does not read a completed upgrade as a failed install."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-9
+    rfind: RFIND-18
+    severity: low
+    confidence: high
+    category: contract
+    location: "doc/changes/2026-12/2026-12-29--GH-417--daemon-stop-preserves-lanes-and-upgrade-restarts/chg-GH-417-contract.yaml:1"
+    message: "The method:test proofs declare no command, so obligation mutate refuses each one; the removal evidence for the behaviour proofs is carried only indirectly by the PROOF-16 baseline mutant."
+    suggestion: "Declare a per-proof command or fault set in a contract revision so each proof can be mutated on its own."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-10
+    rfind: RFIND-19
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/core/src/domain/workflow-state.ts:489"
+    message: "workflow next advanced review to gates with no reviewer verdict recorded (guards are diffComplete and noFurtherRound only), and add-batch cannot land more than nine findings because the joined Findings trailer exceeds the 100-character cap; both are tool defects outside this change's scope."
+    suggestion: "File a tool ticket; reopen review or delivery on RFIND-10/RFIND-11 so the lifecycle order is correct."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-11
+    rfind: RFIND-20
+    severity: info
+    confidence: medium
+    category: process
+    location: "packages/core/src/state/service/wal.ts:139"
+    message: "Pre-existing residual confirmed by the delivery on base and not reproduced here: a second service-backed append after queue add fails because the ledger tail runs ahead of the applied offset; the aggregate host-load flakes are pre-existing test-infrastructure flakiness."
+    suggestion: "File tickets for both; neither is introduced by GH-417."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-12
+    rfind: RFIND-21
+    severity: info
+    confidence: high
+    category: correctness
+    location: "packages/core/src/contracts/daemon.ts:168"
+    message: "DaemonLaneExecutionIdentity carries three start-time fields while only one is written and the reader falls back across all three."
+    suggestion: "Keep one recorded field or document the two aliases."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-29T12:10:34Z"
+next_step: RETURN_TO_DELIVERY
+next_commands:
+  - "jaiship review verdict GH-417 --reader reviewer --round 1 --verdict fail (recorded by this review)"
+  - "PM: jaiship workflow reopen GH-417 delivery --reason RFIND-10 (code, material) and dispatch @coder; decide RFIND-11 via blockers publish/answer or a waiver for PROOF-01/02/03/16 and request jaiship contract revise GH-417 for the TC-03 file split (RFIND-18 optional)"
+  - "after remediation: jaiship review rounds allowed GH-417 --reader reviewer --round 2, then jaiship review round-start GH-417 --round 2 --role reviewer"

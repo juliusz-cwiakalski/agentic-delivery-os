@@ -54,6 +54,7 @@ const renderStop = (data: DaemonStopData): string =>
     `result=${data.result}`,
     `instance=${data.instance?.instanceId ?? "none"}`,
     `detached_lanes=${data.detachedLanes.length}`,
+    ...data.detachedLanes.map((ref) => `detached_lane=${ref}`),
     `degraded=${data.degraded.length === 0 ? "none" : data.degraded.join(",")}`,
   ].join("\n");
 

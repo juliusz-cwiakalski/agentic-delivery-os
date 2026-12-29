@@ -26,25 +26,52 @@ export const createOrderingRecorder = (): OrderingRecorder => {
 export type RecordingDaemon = InstallDaemonPort & {
   readonly statusCalls: () => number;
   readonly stopCalls: () => number;
+  readonly startSupervisedCalls: () => number;
 };
 
 export const createRecordingDaemon = (
-  options: { readonly running?: boolean; readonly ordering?: OrderingRecorder } = {},
+  options: {
+    readonly running?: boolean;
+    readonly supervised?: boolean;
+    readonly ordering?: OrderingRecorder;
+  } = {},
 ): RecordingDaemon => {
   let statusCalls = 0;
   let stopCalls = 0;
+  let startCalls = 0;
   const running = options.running ?? false;
   return {
     statusCalls: () => statusCalls,
     stopCalls: () => stopCalls,
+    startSupervisedCalls: () => startCalls,
     status: async () => {
       statusCalls += 1;
-      return running ? { running: true, instanceId: "fixture", pid: 1234 } : { running: false };
+      return running
+        ? {
+            running: true,
+            instanceId: "fixture",
+            pid: 1234,
+            supervised: options.supervised === true,
+            startCommand: "jaiship daemon start",
+          }
+        : {
+            running: false,
+            supervised: options.supervised === true,
+            startCommand: "jaiship daemon start",
+          };
     },
     stop: async () => {
       stopCalls += 1;
       options.ordering?.stop();
       return { ok: true };
+    },
+    startSupervised: async () => {
+      startCalls += 1;
+      return {
+        ok: false,
+        code: "daemon.state-recovery-failed",
+        detail: "migration starts no daemon",
+      };
     },
   };
 };

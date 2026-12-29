@@ -27,6 +27,7 @@ import {
 } from "../../packages/core/src/state/service/index";
 import { composeServeState } from "../../packages/mcp/src/serve";
 import {
+  buildMultiRootServiceBackend,
   buildServiceBackend,
   createMemoryEdge,
   createSyncClientTransport,
@@ -367,5 +368,258 @@ describe("AC-12 a refused later page fails the whole read with no partial result
     expect(readRecordsCalls).toBe(2);
     expect(capturedReadRecords.length).toBe(2);
     expect(JSON.stringify(capturedReadRecords[0])).toContain("queue.");
+  });
+});
+
+/* ------------------- GH-417 host-scoped root routing ------------------- */
+
+const HOST_ROOT_A = "/virtual/host/projects/root-a-00000001";
+const HOST_ROOT_B = "/virtual/host/projects/root-b-00000002";
+const HOST_ROOT_C = "/virtual/host/projects/root-c-00000003";
+const HOST_ROOTS = [HOST_ROOT_A, HOST_ROOT_B, HOST_ROOT_C] as const;
+
+const hostIdentity = (root: string) => ({
+  ...IDENTITY,
+  stateDirectory: root,
+});
+
+const hostClientFor = (
+  server: ReturnType<typeof buildServiceBackend>["server"],
+  root: string,
+  pid: number,
+) =>
+  createStateServiceClient({
+    identity: hostIdentity(root),
+    transport: createSyncClientTransport(server),
+    client: { pid, processStartMs: 1, buildId: `gh417-client-${String(pid)}` },
+  });
+
+const rawHostExchange = (
+  server: ReturnType<typeof buildServiceBackend>["server"],
+  request: Record<string, unknown>,
+): readonly StateServiceFrame[] => {
+  const encode = (frame: Record<string, unknown>): Uint8Array => {
+    const encoded = encodeStateServiceFrame(frame as never);
+    if (!encoded.ok) throw new Error(encoded.error.detail);
+    return encoded.value;
+  };
+  const transport = createSyncClientTransport(server);
+  const frames = transport.exchange({
+    hello: encode({
+      frame: "hello",
+      requestId: 1,
+      minVersion: "state.protocol.v1",
+      maxVersion: "state.protocol.v1",
+      client: TEST_CLIENT_IDENTITY,
+    }),
+    request: encode({ frame: "request", requestId: 2, ...request }),
+  });
+  const decodedFrames: StateServiceFrame[] = [];
+  for (const frame of frames) {
+    const decoded = decodeStateServiceFrame(frame);
+    if (decoded.ok) decodedFrames.push(decoded.value);
+  }
+  return decodedFrames;
+};
+
+const rawHelloRoots = (frames: readonly StateServiceFrame[]): readonly string[] => {
+  for (const frame of frames) {
+    if (frame.frame !== "hello-reply") continue;
+    return frame.reply.shards.map((shard) => shard.root);
+  }
+  return [];
+};
+
+const rawResponseBody = (
+  frames: readonly StateServiceFrame[],
+): Record<string, unknown> | undefined => {
+  for (const frame of frames) {
+    if (frame.frame !== "response" || frame.requestId !== 2) continue;
+    const body = frame.body;
+    return typeof body === "object" && body !== null && !Array.isArray(body)
+      ? (body as Record<string, unknown>)
+      : undefined;
+  }
+  return undefined;
+};
+
+describe("GH-417 host-scoped root routing and concurrency", () => {
+  test("one server advertises two roots, lazily admits a third, and isolates root-addressed reads, writes and shard maps", () => {
+    const backend = buildMultiRootServiceBackend({
+      edge: createMemoryEdge(),
+      primaryRoot: HOST_ROOT_A,
+      roots: [
+        {
+          root: HOST_ROOT_A,
+          records: [buildRecord("park", "seed:a", 1, { root: "a" })],
+          shardRecords: {
+            "GH-1": [
+              buildRecord("phase.transition", "phase.transitions:GH-1", 1, { changeRef: "GH-1" }),
+            ],
+          },
+        },
+        { root: HOST_ROOT_B },
+        { root: HOST_ROOT_C },
+      ],
+      initialRoots: [HOST_ROOT_A, HOST_ROOT_B],
+    });
+
+    const initial = rawHostExchange(backend.server, {
+      operation: "status",
+      shard: { root: HOST_ROOT_A, shard: "group" },
+    });
+    expect(rawHelloRoots(initial)).toContain(HOST_ROOT_A);
+    expect(rawHelloRoots(initial)).toContain(HOST_ROOT_B);
+    expect(rawHelloRoots(initial)).not.toContain(HOST_ROOT_C);
+    expect(rawResponseBody(initial)?.root).toBe(HOST_ROOT_A);
+
+    const lazy = rawHostExchange(backend.server, {
+      operation: "status",
+      shard: { root: HOST_ROOT_C, shard: "group" },
+    });
+    expect(rawHelloRoots(lazy)).toContain(HOST_ROOT_C);
+    expect(rawResponseBody(lazy)?.root).toBe(HOST_ROOT_C);
+
+    const later = rawHostExchange(backend.server, {
+      operation: "status",
+      shard: { root: HOST_ROOT_B, shard: "group" },
+    });
+    expect(rawHelloRoots(later)).toContain(HOST_ROOT_C);
+
+    const clientA = hostClientFor(backend.server, HOST_ROOT_A, 5_101);
+    const clientB = hostClientFor(backend.server, HOST_ROOT_B, 5_102);
+    const clientC = hostClientFor(backend.server, HOST_ROOT_C, 5_103);
+    const fenceA = clientA.acquireFence("a");
+    const fenceB = clientB.acquireFence("b");
+    const fenceC = clientC.acquireFence("c");
+    expect(fenceA.ok).toBe(true);
+    expect(fenceB.ok).toBe(true);
+    expect(fenceC.ok).toBe(true);
+    if (!fenceA.ok || !fenceB.ok || !fenceC.ok) return;
+
+    expect(
+      clientA.append(fenceA.value.handle, {
+        kind: "park",
+        recordKey: "gh417:root-a-only",
+        payload: { marker: "root-a-only" },
+      }).ok,
+    ).toBe(true);
+    expect(
+      clientA.append(fenceA.value.handle, {
+        kind: "phase.transition",
+        recordKey: "phase.transitions:GH-1",
+        workItemRef: "GH-1",
+        payload: { changeRef: "GH-1", phase: "delivery" },
+      }).ok,
+    ).toBe(true);
+    expect(
+      clientB.append(fenceB.value.handle, {
+        kind: "park",
+        recordKey: "gh417:root-b-only",
+        payload: { marker: "root-b-only" },
+      }).ok,
+    ).toBe(true);
+    expect(
+      clientC.append(fenceC.value.handle, {
+        kind: "park",
+        recordKey: "gh417:root-c-only",
+        payload: { marker: "root-c-only" },
+      }).ok,
+    ).toBe(true);
+    clientA.releaseFence(fenceA.value.handle);
+    clientB.releaseFence(fenceB.value.handle);
+    clientC.releaseFence(fenceC.value.handle);
+
+    // Only root A's change shard loaded; no other root's shard map was touched.
+    expect(backend.shardLoads).toEqual([{ root: HOST_ROOT_A, shard: "GH-1" }]);
+    expect(backend.engines.get(HOST_ROOT_A)?.recordCount()).toBe(2);
+    expect(backend.engines.get(HOST_ROOT_B)?.recordCount()).toBe(1);
+    expect(backend.engines.get(HOST_ROOT_C)?.recordCount()).toBe(1);
+
+    const ledgers: readonly (readonly [string, string])[] = [
+      [backend.ledgerPathOf(HOST_ROOT_A), "root-a-only"],
+      [backend.ledgerPathOf(HOST_ROOT_B), "root-b-only"],
+      [backend.ledgerPathOf(HOST_ROOT_C), "root-c-only"],
+    ];
+    for (const [path, marker] of ledgers) {
+      const text = backend.edge.text(path) ?? "";
+      expect(text).toContain(marker);
+      for (const [, otherMarker] of ledgers) {
+        if (otherMarker === marker) continue;
+        expect(text).not.toContain(otherMarker);
+      }
+    }
+    const shardText = backend.edge.text(backend.shardLedgerPathOf(HOST_ROOT_A, "GH-1")) ?? "";
+    expect(shardText).toContain("phase.transition");
+  });
+
+  test("concurrent root-addressed clients over three roots share one service and a restart reconciles every root without cross-root duplication", async () => {
+    const backend = buildMultiRootServiceBackend({
+      edge: createMemoryEdge(),
+      primaryRoot: HOST_ROOT_A,
+      roots: [{ root: HOST_ROOT_A }, { root: HOST_ROOT_B }, { root: HOST_ROOT_C }],
+      initialRoots: [HOST_ROOT_A, HOST_ROOT_B],
+    });
+
+    const runClient = async (root: string, index: number): Promise<void> => {
+      const client = hostClientFor(backend.server, root, 6_000 + index);
+      const fence = client.acquireFence(`concurrent-${String(index)}`);
+      expect(fence.ok).toBe(true);
+      if (!fence.ok) return;
+      for (let ordinal = 1; ordinal <= 4; ordinal += 1) {
+        const appended = client.append(fence.value.handle, {
+          kind: "park",
+          recordKey: `concurrent:${String(index)}:${String(ordinal)}`,
+          payload: { marker: `marker-${String(index)}-only`, ordinal },
+        });
+        expect(appended.ok).toBe(true);
+        await Promise.resolve();
+      }
+      expect(client.releaseFence(fence.value.handle).ok).toBe(true);
+    };
+
+    await Promise.all(HOST_ROOTS.map((root, index) => runClient(root, index)));
+
+    const recordsByRoot = new Map<string, readonly ReturnType<typeof buildRecord>[]>();
+    for (const [index, root] of HOST_ROOTS.entries()) {
+      const engine = backend.engines.get(root);
+      expect(engine?.recordCount()).toBe(4);
+      const text = backend.edge.text(backend.ledgerPathOf(root)) ?? "";
+      expect(text).toContain(`marker-${String(index)}-only`);
+      for (let other = 0; other < HOST_ROOTS.length; other += 1) {
+        if (other === index) continue;
+        expect(text).not.toContain(`marker-${String(other)}-only`);
+      }
+      recordsByRoot.set(root, engine?.snapshot().records ?? []);
+    }
+
+    // Restart reconciliation under one host service: each root rebuilds only
+    // its own records with no duplicate and no cross-root record.
+    const restarted = buildMultiRootServiceBackend({
+      edge: createMemoryEdge(),
+      primaryRoot: HOST_ROOT_A,
+      roots: HOST_ROOTS.map((root) => ({
+        root,
+        records: recordsByRoot.get(root) ?? [],
+      })),
+      initialRoots: HOST_ROOTS,
+    });
+    for (const [index, root] of HOST_ROOTS.entries()) {
+      expect(restarted.engines.get(root)?.recordCount()).toBe(4);
+      const read = rawHostExchange(restarted.server, {
+        operation: "readRecords",
+        shard: { root, shard: "group" },
+        readRecords: { atSeq: 4, keyPrefix: "concurrent:" },
+      });
+      const body = rawResponseBody(read);
+      const records = Array.isArray(body?.records) ? body.records : [];
+      expect(records).toHaveLength(4);
+      const text = JSON.stringify(records);
+      expect(text).toContain(`marker-${String(index)}-only`);
+      for (let other = 0; other < HOST_ROOTS.length; other += 1) {
+        if (other === index) continue;
+        expect(text).not.toContain(`marker-${String(other)}-only`);
+      }
+    }
   });
 });

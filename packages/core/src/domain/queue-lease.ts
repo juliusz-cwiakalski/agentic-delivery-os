@@ -110,6 +110,8 @@ export const foldActiveLeases = (
       ttlMs: record.ttlMs,
       heartbeatAgeMs: leaseHeartbeatAgeMs(record.heartbeatAt, nowMs),
       ...(record.takeover === undefined ? {} : { takeover: record.takeover }),
+      ...(record.capacityBasis === undefined ? {} : { capacityBasis: record.capacityBasis }),
+      ...(record.effectId === undefined ? {} : { effectId: record.effectId }),
     });
   }
   return active.sort((left, right) =>

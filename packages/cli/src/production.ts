@@ -43,7 +43,11 @@ import {
   resolveCredentialSourceKey,
   runHarnessExport,
 } from "@delivery-os/adapters/credentials";
-import { createNodeProcessPort, createUnixTransport } from "@delivery-os/adapters/daemon";
+import {
+  createNodeProcessPort,
+  createSupervisorAdapter,
+  createUnixTransport,
+} from "@delivery-os/adapters/daemon";
 import {
   acquireFileConfig,
   changeLockFilePath,
@@ -288,7 +292,9 @@ import {
   deriveMessageAreas,
   deriveWorkflowShape,
   detectPriorNamespace,
+  dispatchLogFileName,
   dispatchLogsFamilyRoot,
+  dispatchLogsRefDirectory,
   EvaluateVerifyChange,
   emptyHandoverGate,
   emptyOpenItemsDocument,
@@ -613,7 +619,6 @@ import {
   type GateBatteryProcessTreeIdentity,
   HARNESS_KINDS,
   HARNESS_SUPPORTED_VERSION_WINDOW,
-  SUPPORTED_HARNESS_MODES,
   type HandoverState,
   type HarnessCapabilityDeclaration,
   type HarnessEnvironmentBuilder,
@@ -630,6 +635,7 @@ import {
   type HarnessSessionPort,
   type HarnessSpawnRunner,
   type HarnessSpawnStarter,
+  type HarnessStreamKind,
   type HarnessVersionProbe,
   type HarnessVersionVerdict,
   type HarnessVersionWindowOrigin,
@@ -721,6 +727,7 @@ import {
   type StateServiceClientTransportPort,
   type StateStoreIdentity,
   type StateStorePort,
+  SUPPORTED_HARNESS_MODES,
   type SupervisorPort,
   SYSTEMIC_BASE_FAILURE_CONFIRM_TIMEOUT_MS,
   SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES,
@@ -823,7 +830,12 @@ import type {
   VerifyGatesBatteryGuardAcquisition,
   VerifyGatesCommandRuntime,
 } from "./commands/verify-gates.js";
-import { createDaemonCommandRuntime, resolveProjectDaemonSettings } from "./daemon-compose.js";
+import {
+  createDaemonCommandRuntime,
+  DAEMON_SUPERVISED_START_CONFIRM_POLL_MS,
+  DAEMON_SUPERVISED_START_CONFIRM_TIMEOUT_MS,
+  resolveProjectDaemonSettings,
+} from "./daemon-compose.js";
 import {
   type ConfigProgramOptions,
   type CoordinatorComposition,
@@ -1130,7 +1142,9 @@ export const composeProductionStateStore = (
   const lockRecord = availability.record;
   const serviceLockLive = availability.live && lockRecord !== undefined;
   const identified = availability.identified === true;
-  const ownScope = daemonScopeDigest(facts.identity.stateDirectory);
+  // GH-417 AC-08: the host-scoped service lock names the host root; every
+  // canonical project root under it is served by that one service.
+  const ownScope = daemonScopeDigest(facts.hostRoot);
   const servedRootOf = (record: NonNullable<typeof lockRecord>): "own" | "foreign" | "unknown" =>
     record.scope === undefined ? "unknown" : record.scope === ownScope ? "own" : "foreign";
   const servedRootPhrase = (root: "own" | "foreign" | "unknown"): string =>
@@ -1155,8 +1169,10 @@ export const composeProductionStateStore = (
     buildId: facts.buildId,
   };
   const unidentified = serviceLockLive && !identified;
+  // While the host service is live, every canonical root composes onto it; no
+  // root takes the file path or a foreign-root refusal (GH-417 AC-08).
   const serviceTransport =
-    serviceLockLive && identified && !facts.noService && lockServedRoot !== "foreign"
+    serviceLockLive && identified && !facts.noService
       ? (() => {
           try {
             return (
@@ -5400,6 +5416,33 @@ export const composeProductionResourceWorkerSpans = (input: {
   return { port: guard.ok ? guard.port : input.port };
 };
 
+/**
+ * The lane-owned file-backed output destinations beneath the dispatch-log
+ * family root (GH-417 API-6). The lane-output directory is a sibling of the
+ * observed log files so the operator log read keeps listing only its own files.
+ */
+const laneOutputPathsFor = (input: {
+  readonly familyRoot: string;
+  readonly ref: string;
+  readonly recordedAt: string;
+  readonly streamKind: HarnessStreamKind;
+  readonly attemptId?: string;
+  readonly iterationOrdinal?: number;
+}): { readonly stdoutPath: string; readonly stderrPath: string } => {
+  const directory = `${dispatchLogsRefDirectory(input.familyRoot, input.ref)}/lane-output`;
+  const stem = dispatchLogFileName({
+    recordedAt: input.recordedAt,
+    streamKind: input.streamKind,
+    segmentOrdinal: 1,
+    ...(input.attemptId === undefined ? {} : { attemptId: input.attemptId }),
+    ...(input.iterationOrdinal === undefined ? {} : { iterationOrdinal: input.iterationOrdinal }),
+  }).replace(/\.log$/u, "");
+  return {
+    stdoutPath: `${directory}/${stem}.stdout.log`,
+    stderrPath: `${directory}/${stem}.stderr.log`,
+  };
+};
+
 export const createProductionComposer = (facts: ProductionCompositionFacts): EntrypointComposer => {
   return (brand: BrandIdentity, invocation?: EntrypointInvocationFact) => {
     const environment = facts.environment;
@@ -6226,6 +6269,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         frame: "request",
         requestId: 2,
         operation: "status",
+        shard: { root: stateDirectory, shard: "group" },
       });
       if (!hello.ok || !request.ok) return { ok: false };
       const frames = await new Promise<readonly Uint8Array[] | undefined>((resolve) => {
@@ -11724,6 +11768,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                   },
                   fs: dispatchLogFs,
                 }),
+              // GH-417 API-6/AC-12: production lanes inherit lane-owned files as
+              // stdout/stderr descriptors, so no daemon or state-service pipe
+              // carries lane output and writes continue across a stop/restart.
+              streamOutputFor: (context) =>
+                laneOutputPathsFor({
+                  familyRoot: dispatchLogRoot,
+                  ref: context.workItemRef,
+                  recordedAt: context.recordedAt,
+                  streamKind: context.streamKind,
+                  ...(context.attemptId === undefined ? {} : { attemptId: context.attemptId }),
+                  ...(context.iterationOrdinal === undefined
+                    ? {}
+                    : { iterationOrdinal: context.iterationOrdinal }),
+                }),
             })
           : createClaudeSession({
               ...common,
@@ -14767,7 +14825,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 newestDaemon === undefined
                   ? null
                   : {
-                      state: newestDaemon.state,
+                      // A parked lane is non-delivering for the corroborator,
+                      // the same M2 evidence class as a detached lane.
+                      state: newestDaemon.state === "parked" ? "detached" : newestDaemon.state,
                       pid: newestDaemon.processId ?? null,
                       liveness:
                         newestDaemon.processId === undefined
@@ -20120,35 +20180,107 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // The definitions source reads (GH-415 DM-7): the two local reads over
       // the injected runner, composed here so no install surface names a spawn.
       const installSourceRead = createInstallSourceRead({ runner: processGitRunner });
+      const installPlatform =
+        process.platform === "darwin" ? "darwin" : process.platform === "win32" ? "win32" : "linux";
+      const installUnit = `${brand.binaryName}-daemon.service`;
+      const installStartCommand = `${brand.binaryName} daemon start`;
+      const installSupervisorConfigDirectory = supervisorConfigDirectoryFor({
+        environment,
+        homeDirectory,
+      });
+      const installSupervisor = () =>
+        facts.supervisor ??
+        createSupervisorAdapter({
+          platform: installPlatform,
+          configDirectory: installSupervisorConfigDirectory ?? daemonDirectory,
+          unit: installUnit,
+          scope: daemonScopeDigest(daemonDirectory),
+          environmentName: stateScopeEnvironmentName(brand.environmentPrefix),
+          stateDirectory: hostRoot,
+        });
+      const installSupervisorFacts = (): { readonly supervised: boolean } => {
+        try {
+          const inspection = installSupervisor().inspect();
+          return { supervised: inspection.supported && inspection.descriptor.installed };
+        } catch {
+          return { supervised: false };
+        }
+      };
+      const readDaemonInstallStatus = async (): Promise<{
+        readonly running: boolean;
+        readonly instanceId?: string;
+        readonly pid?: number;
+      }> => {
+        const read = await daemonRuntime.status({ live: false });
+        if (typeof read !== "object" || read === null || !("data" in read)) {
+          return { running: false };
+        }
+        const data = (read as { readonly data?: unknown }).data;
+        if (typeof data !== "object" || data === null) return { running: false };
+        const snapshot = data as {
+          readonly instance?: { readonly instanceId?: unknown; readonly pid?: unknown };
+          readonly heartbeat?: { readonly state?: unknown };
+        };
+        const running = snapshot.heartbeat?.state === "running";
+        const instance = snapshot.instance;
+        if (!running) return { running: false };
+        return {
+          running: true,
+          ...(typeof instance?.instanceId === "string" ? { instanceId: instance.instanceId } : {}),
+          ...(typeof instance?.pid === "number" ? { pid: instance.pid } : {}),
+        };
+      };
+      let stoppedInstanceId: string | undefined;
       const daemonPort: InstallDaemonPort = {
         status: async () => {
-          const read = await daemonRuntime.status({ live: false });
-          if (typeof read !== "object" || read === null || !("data" in read)) {
-            return { running: false };
-          }
-          const data = (read as { readonly data?: unknown }).data;
-          if (typeof data !== "object" || data === null) return { running: false };
-          const snapshot = data as {
-            readonly instance?: { readonly instanceId?: unknown; readonly pid?: unknown };
-            readonly heartbeat?: { readonly state?: unknown };
+          const snapshot = await readDaemonInstallStatus();
+          const supervisor = installSupervisorFacts();
+          return {
+            ...snapshot,
+            supervised: supervisor.supervised,
+            startCommand: installStartCommand,
           };
-          const running = snapshot.heartbeat?.state === "running";
-          const instance = snapshot.instance;
-          return running
-            ? {
-                running: true,
-                ...(typeof instance?.instanceId === "string"
-                  ? { instanceId: instance.instanceId }
-                  : {}),
-                ...(typeof instance?.pid === "number" ? { pid: instance.pid } : {}),
-              }
-            : { running: false };
         },
         stop: async () => {
+          const before = await readDaemonInstallStatus();
           const stopped = await daemonRuntime.stop({ mode: "drain" });
-          return typeof stopped === "object" && stopped !== null && "data" in stopped
-            ? { ok: true }
-            : { ok: false };
+          if (typeof stopped !== "object" || stopped === null || !("data" in stopped)) {
+            return { ok: false };
+          }
+          stoppedInstanceId = before.instanceId;
+          return { ok: true };
+        },
+        startSupervised: async () => {
+          const started = installSupervisor().start({ unit: installUnit });
+          if (!started.ok) {
+            return { ok: false, code: started.code, detail: started.detail };
+          }
+          const deadline =
+            (facts.clock?.nowMs() ?? Date.now()) + DAEMON_SUPERVISED_START_CONFIRM_TIMEOUT_MS;
+          for (;;) {
+            const snapshot = await readDaemonInstallStatus();
+            if (
+              snapshot.running &&
+              snapshot.instanceId !== undefined &&
+              snapshot.instanceId !== stoppedInstanceId &&
+              snapshot.pid !== undefined
+            ) {
+              return {
+                ok: true,
+                instance: { instanceId: snapshot.instanceId, pid: snapshot.pid },
+              };
+            }
+            if ((facts.clock?.nowMs() ?? Date.now()) >= deadline) {
+              return {
+                ok: false,
+                code: "daemon.state-recovery-failed",
+                detail: "no-fresh-daemon-instance",
+              };
+            }
+            await new Promise<void>((resolve) => {
+              setTimeout(resolve, DAEMON_SUPERVISED_START_CONFIRM_POLL_MS);
+            });
+          }
         },
       };
       const stateServiceStatus: NonNullable<
