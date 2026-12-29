@@ -1,0 +1,25 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-705
+branch: fix/GH-705/obligation-mutate-commandless-proofs
+status: PASS
+summary: "Round 2 (reviewer seat deepseek/deepseek-flash, profile paid, receipt code-review/round-start-2.yaml at d654dd28e) re-reviews the RFIND-04 remediation at HEAD d654dd28e against origin/main-tools (merge base 329383c5f). The remediation (commit fbf3062f8) adds a direct-source import of resolveMutationObligation from packages/core/src/domain/obligation-mutate.ts in tests/behaviour/obligation-mutate-removal.test.ts asserting PROOF-02 resolves to argv [bun, test, src/value.test.ts], cwd ., origin tool before driving the removal mutation. The branch CLI removal check `bun packages/cli/bin/jaiship.ts obligation mutate GH-705 --id PROOF-02 --removal --role reviewer` now returns status killed (exit 1, failing case \"a command-less method test proof runs its resolved command under --removal and keeps its own declared test path\", evidence a2179a054ba8d3cd07c5b2c2fbaa9f7816559f69e229ef62bfa583012cc4640e, body available), and the source tree stays unchanged. Fresh candidate leg at d654dd28e records PROOF-01..05 PASS (PROOF-01/03 b4b5ba244d87b141111abf2dc5ce0cc10fc230d726f7b5f80788fe2fcc5335eb, PROOF-02 cc224eb2552b5dc070be150c8b221c42960654ca520c666676955db8f54078ca, PROOF-04 5b2d7f023f54687706aa15b8f606510f48fb89d7e59239f55b1c4cf8007f3b63, PROOF-05 c1fa607584ae31006dd99a6642c3a78202187e02a35c6bc7a341a63cec184096). Obligation suites 20 pass / 0 fail; privacy-release, doc-conformance, content-inventory and store-test-classification 353 pass / 0 fail; changeset-precheck satisfied (1 added changeset, 16 changed paths); biome clean; plan validate valid; all 6 steps carry step.done and both phases carry pm-notes evidence. No new material or useful finding. RFIND-04 remediation is effective and introduces no regression; RFIND-05/06/07 remain accepted to 2027-03-31 and are not re-litigated. AC-01..AC-04 verified."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: deepseek
+  model: deepseek-flash
+  profile: paid
+  substituted: false
+findings: []
+reviewed_at: "2026-12-29T21:06:00Z"
+next_step: PROCEED
