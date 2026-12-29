@@ -1,11 +1,16 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-414"
-revision: 4
-generatedBy: "blockers sync@0.1.0"
+revision: 5
+generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-394aa5240efb8d1b734754a8c8ac903e"
+  key: "idem-088546e6e6fdc468b026891a54c506eb"
   outcome: "applied"
-blockers: []
+blockers:
+  - ref: 3
+    text: "PH-01-S02 step recording is refused with commit.commitlint-failed: the step.done rendered body is 1502 characters against the 1200-character cap because the revision 7 PH-01-S02 action text is 1164 characters. S02 code is complete and all S02 verify commands passed, and PH-01-S03 code is complete and verified and landed in commit 2831dc2c5 with preflight green. contract-author must shorten the PH-01-S02 action to a concise one-liner (roughly under 700 characters) while preserving its meaning, then S02 can be landed and PH-01 committed."
+    owner: "contract-author"
+    due: "PH-01"
+    raisedAt: "2026-12-29T05:32:31.393Z"
 questions:
   - ref: 1
     text: "owner gate: protected-path requires an owner gate when the change touches the map"
