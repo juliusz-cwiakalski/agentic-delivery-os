@@ -235,7 +235,7 @@ describe("PH-06 the current truth states the async outbox", () => {
       "delivery.outbox.effect.async.v1",
       "every delivered external effect under `outbox.effects:` keeps the repository group store",
       "outbox.async:<REF>:",
-      "The routed kind count stays 63",
+      "The routed kind count stays 64 for the base routing vocabulary",
       "TDR-0093",
     ]);
   });
@@ -281,7 +281,7 @@ describe("PH-06 the current truth states the async outbox", () => {
       "outbox.async:<canonicalRef>:<effectId>",
       "outbox.effects:",
       "TDR-0093",
-      "routed kind count stays 63",
+      "The routed kind count stays 64 for the base routing vocabulary",
       "never a taxonomy topic",
       "state outbox",
     ]);

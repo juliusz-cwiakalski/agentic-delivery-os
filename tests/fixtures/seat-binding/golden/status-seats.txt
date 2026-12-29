@@ -15,6 +15,7 @@ ownerStartedAt=2026-12-01T00:00:00.000Z
 lastToken=none
 lastOutcome=none
 recordedAt=2026-12-01T00:00:00.000Z
+providerProfile=delivery
 seat agent=acceptance-author name=acceptance-author model=deepseek/deepseek-flash variable=OC_JAISHIP_AGENT_ACCEPTANCE_AUTHOR_MODEL
 seat agent=bootstrapper name=bootstrapper model=zai-coding-plan/glm-5.4 variable=OC_JAISHIP_AGENT_BOOTSTRAPPER_MODEL
 seat agent=ceo name=ceo model=zai-coding-plan/glm-5.4 variable=OC_JAISHIP_AGENT_CEO_MODEL

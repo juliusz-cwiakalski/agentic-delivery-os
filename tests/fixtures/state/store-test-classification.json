@@ -908,8 +908,17 @@
       "class": "contract"
     },
     {
+      "path": "tests/behaviour/provider-quota-evaluation.test.ts",
+      "class": "contract"
+    },
+    {
       "path": "tests/behaviour/provider-simulate.test.ts",
       "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/provider-watch-freshness.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation listStoreFiles"
     },
     {
       "path": "tests/behaviour/queue-binding-invariant.test.ts",
