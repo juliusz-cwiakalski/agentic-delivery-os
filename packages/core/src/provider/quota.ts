@@ -250,7 +250,9 @@ const burnRateOfSamples = (
  * burn rate over samples within burnWindowSeconds sharing the latest reset,
  * projected = used + burnRate x integral of the projection multiplier schedule.
  */
-export const projectQuotaLimits = (input: QuotaProjectionInput): readonly QuotaLimitProjection[] => {
+export const projectQuotaLimits = (
+  input: QuotaProjectionInput,
+): readonly QuotaLimitProjection[] => {
   const headroomPercent = input.headroomPercent ?? PROVIDER_WATCH_DEFAULT_HEADROOM_PERCENT;
   const expirePercent = input.expirePercent ?? PROVIDER_WATCH_DEFAULT_EXPIRE_PERCENT;
   const burnWindowSeconds = input.burnWindowSeconds ?? PROVIDER_WATCH_DEFAULT_BURN_WINDOW_SECONDS;
@@ -765,13 +767,11 @@ const failureParkForObservation = (
   });
 };
 
-const observationBalanceEvidence = (
-  balance: {
-    readonly balance?: number;
-    readonly basis?: string;
-    readonly floor?: number;
-  },
-): {
+const observationBalanceEvidence = (balance: {
+  readonly balance?: number;
+  readonly basis?: string;
+  readonly floor?: number;
+}): {
   readonly balance?: number;
   readonly basis?: string;
   readonly floor?: number;
@@ -936,8 +936,7 @@ export const refreshProviderObservations = async (
               target.thresholdPercent ?? 100,
               nowMs,
               {
-                headroomPercent:
-                  target.headroomPercent ?? PROVIDER_WATCH_DEFAULT_HEADROOM_PERCENT,
+                headroomPercent: target.headroomPercent ?? PROVIDER_WATCH_DEFAULT_HEADROOM_PERCENT,
                 expirePercent: target.expirePercent ?? PROVIDER_WATCH_DEFAULT_EXPIRE_PERCENT,
                 burnWindowSeconds:
                   target.burnWindowSeconds ?? PROVIDER_WATCH_DEFAULT_BURN_WINDOW_SECONDS,
@@ -953,11 +952,10 @@ export const refreshProviderObservations = async (
                 ...observationBalanceEvidence(snapshot),
               });
             } else if (evaluation.status === "parked") {
-              const parkedCondition: ProviderConditionKind = evaluation.evidence.conditionKinds?.includes(
-                "quota-headroom",
-              )
-                ? "quota-headroom"
-                : "quota-exhausted";
+              const parkedCondition: ProviderConditionKind =
+                evaluation.evidence.conditionKinds?.includes("quota-headroom")
+                  ? "quota-headroom"
+                  : "quota-exhausted";
               observation = createProviderObservationRecord({
                 providerName,
                 observedAtMs: nowMs,
@@ -977,11 +975,10 @@ export const refreshProviderObservations = async (
               });
               announcement = createParkAnnouncement(park, nowMs);
             } else {
-              const failedCondition: ProviderConditionKind = evaluation.evidence?.conditionKinds?.includes(
-                "quota-headroom",
-              )
-                ? "quota-headroom"
-                : "quota-exhausted";
+              const failedCondition: ProviderConditionKind =
+                evaluation.evidence?.conditionKinds?.includes("quota-headroom")
+                  ? "quota-headroom"
+                  : "quota-exhausted";
               observation = createProviderObservationRecord({
                 providerName,
                 observedAtMs: nowMs,
@@ -1016,9 +1013,7 @@ export const refreshProviderObservations = async (
         park === undefined
           ? otherActiveParks
           : otherActiveParks.some((candidate) => candidate.name === park.name)
-            ? otherActiveParks.map((candidate) =>
-                candidate.name === park.name ? park : candidate,
-              )
+            ? otherActiveParks.map((candidate) => (candidate.name === park.name ? park : candidate))
             : [...otherActiveParks, park];
       const persistedParks = persistProviderResolution({
         store: runtime.stateStore,
@@ -1035,10 +1030,7 @@ export const refreshProviderObservations = async (
         persistedParks.value.newAnnouncements.map((entry) => entry.identity),
       );
       for (const entry of persistedParks.value.newAnnouncements) announcements.push(entry);
-      if (
-        announcement !== undefined &&
-        !newAnnouncementIdentities.has(announcement.identity)
-      ) {
+      if (announcement !== undefined && !newAnnouncementIdentities.has(announcement.identity)) {
         announcements.push(announcement);
       }
     }

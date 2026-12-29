@@ -9,10 +9,7 @@ import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  PROVIDER_WATCH_CONDITIONS,
-  type ProviderComposition,
-} from "@delivery-os/core/contracts";
+import { PROVIDER_WATCH_CONDITIONS, type ProviderComposition } from "@delivery-os/core/contracts";
 import { createConfigProgram } from "../../packages/cli/src/edge";
 import { type CliDependencies, runCli } from "../../packages/cli/src/index";
 import {

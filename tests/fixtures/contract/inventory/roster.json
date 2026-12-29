@@ -47,16 +47,8 @@
     "write-decision"
   ],
   "retired": {
-    "agents": [
-      "spec-writer",
-      "plan-writer",
-      "test-plan-writer"
-    ],
-    "commands": [
-      "write-spec",
-      "write-test-plan",
-      "write-plan"
-    ]
+    "agents": ["spec-writer", "plan-writer", "test-plan-writer"],
+    "commands": ["write-spec", "write-test-plan", "write-plan"]
   },
   "seats": {
     "inherited": {
@@ -103,13 +95,8 @@
         "zai-coding-plan/glm-5.3-flash",
         "zai-coding-plan/glm-5.4"
       ],
-      "paid": [
-        "deepseek/deepseek-flash"
-      ],
-      "subscription": [
-        "zai-coding-plan/glm-5.3-flash",
-        "zai-coding-plan/glm-5.4"
-      ]
+      "paid": ["deepseek/deepseek-flash"],
+      "subscription": ["zai-coding-plan/glm-5.3-flash", "zai-coding-plan/glm-5.4"]
     }
   }
 }

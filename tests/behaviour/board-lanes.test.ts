@@ -220,7 +220,9 @@ const boardObservationSummary = {
   ageSeconds: 120,
   maxAgeSeconds: 900,
   condition: "clear" as const,
-  limits: [{ type: "TOKENS_LIMIT", percentage: 84, resetEpochMs: Date.parse("2026-11-06T18:00:00Z") }],
+  limits: [
+    { type: "TOKENS_LIMIT", percentage: 84, resetEpochMs: Date.parse("2026-11-06T18:00:00Z") },
+  ],
   source: "watch-normalized",
 };
 
@@ -259,9 +261,7 @@ describe("GH-420 board lane provider profile and observation evidence", () => {
         `providerLimits=TOKENS_LIMIT:84%@${String(Date.parse("2026-11-06T18:00:00Z"))}`,
       );
       // The pre-change lane renders unchanged without provider cells.
-      const failedLines = humanRun.stdout
-        .split("\n")
-        .filter((line) => line.includes("GH-3002"));
+      const failedLines = humanRun.stdout.split("\n").filter((line) => line.includes("GH-3002"));
       expect(failedLines).toHaveLength(1);
       expect(failedLines[0]).not.toContain("providerProfile=");
     } finally {
@@ -315,14 +315,26 @@ describe("GH-420 board lane provider profile and observation evidence", () => {
           observedAtMs: Date.parse("2026-11-06T11:57:00Z"),
           source: "watch-normalized",
           condition: "quota-headroom",
-          limits: [{ type: "TOKENS_LIMIT", percentage: 95, resetEpochMs: Date.parse("2026-11-06T18:00:00Z") }],
+          limits: [
+            {
+              type: "TOKENS_LIMIT",
+              percentage: 95,
+              resetEpochMs: Date.parse("2026-11-06T18:00:00Z"),
+            },
+          ],
         }),
         createProviderObservationRecord({
           providerName: "zai-coding-plan",
           observedAtMs: Date.parse("2026-11-06T11:58:00Z"),
           source: "watch-normalized",
           condition: "clear",
-          limits: [{ type: "TOKENS_LIMIT", percentage: 84, resetEpochMs: Date.parse("2026-11-06T18:00:00Z") }],
+          limits: [
+            {
+              type: "TOKENS_LIMIT",
+              percentage: 84,
+              resetEpochMs: Date.parse("2026-11-06T18:00:00Z"),
+            },
+          ],
         }),
       ];
       for (const [index, record] of observations.entries()) {

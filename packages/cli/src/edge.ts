@@ -5472,7 +5472,8 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
     if (
       laneRead.ok &&
       [...newestLaneByRef.values()].some(
-        (record) => record.providerProfile !== undefined || record.providerObservation !== undefined,
+        (record) =>
+          record.providerProfile !== undefined || record.providerObservation !== undefined,
       )
     ) {
       const observations = readProviderObservations(store);
@@ -7550,7 +7551,9 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
             nowMs,
             zoneFacts: zoneFactsFor,
           });
-          const derivedEligibility = derived.ok ? derived.decision.eligibility : derived.eligibility;
+          const derivedEligibility = derived.ok
+            ? derived.decision.eligibility
+            : derived.eligibility;
           return (
             derivedEligibility.find((entry) => entry.profile === profileName) ?? {
               profile: profileName,
@@ -7565,8 +7568,7 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
         for (const name of [...chainOrder, ...[...declaredNames].sort()]) {
           if (declaredNames.includes(name) && !orderedNames.includes(name)) orderedNames.push(name);
         }
-        const profileNames =
-          input.profile === undefined ? orderedNames : [input.profile];
+        const profileNames = input.profile === undefined ? orderedNames : [input.profile];
         const profiles: ProviderExplainProfile[] = [];
         for (const profileName of profileNames) {
           const profile = profileParsed.config.profiles[profileName];

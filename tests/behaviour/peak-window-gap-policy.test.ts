@@ -195,7 +195,6 @@ describe("GH-476 TC-05 the committed margin is the margin the operator overlay c
   });
 });
 
-
 /* ------------------------------ GH-420 subscription --------------------- */
 
 describe("GH-420 TC-06 the committed subscription projection schedule", () => {
@@ -210,11 +209,7 @@ describe("GH-420 TC-06 the committed subscription projection schedule", () => {
 
   test("subscription peakPolicy override feeds projection while gating stays disabled and delivery/paid stay unchanged", () => {
     const profiles = declaredProfiles();
-    expect(Object.keys(profiles.profiles).sort()).toEqual([
-      "delivery",
-      "paid",
-      "subscription",
-    ]);
+    expect(Object.keys(profiles.profiles).sort()).toEqual(["delivery", "paid", "subscription"]);
     const subscription = profiles.profiles.subscription;
     if (subscription === undefined) throw new Error("expected the subscription profile");
     const policy = subscription.effectivePeakPolicy;

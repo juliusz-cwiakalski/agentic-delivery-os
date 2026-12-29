@@ -1104,14 +1104,16 @@ const parseWatchTarget = (
     );
   }
   const effectiveHeadroomPercent = headroomPercent ?? 80;
-  const expirePercent = value.expirePercent === undefined ? undefined : integer(value.expirePercent);
+  const expirePercent =
+    value.expirePercent === undefined ? undefined : integer(value.expirePercent);
   const invalidExplicitExpire =
     value.expirePercent !== undefined &&
     (expirePercent === undefined ||
       expirePercent < 0 ||
       expirePercent > 99 ||
       expirePercent > effectiveHeadroomPercent);
-  const defaultExpireExceedsHeadroom = value.expirePercent === undefined && 50 > effectiveHeadroomPercent;
+  const defaultExpireExceedsHeadroom =
+    value.expirePercent === undefined && 50 > effectiveHeadroomPercent;
   if (invalidExplicitExpire || defaultExpireExceedsHeadroom) {
     return profileInvalid(
       `provider.profiles.watch.${name}.expirePercent must be an integer 0..99 and <= headroomPercent (${effectiveHeadroomPercent})`,

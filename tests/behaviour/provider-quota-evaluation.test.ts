@@ -207,7 +207,9 @@ describe("GH-420 TC-09 headroom, projection and relaxation", () => {
     bufferAfterSeconds: extra.bufferAfterSeconds ?? 0,
     ...(extra.days === undefined ? {} : { days: extra.days }),
   });
-  const rulesOf = (windows: readonly ReturnType<typeof ruleWindow>[]): ProviderProfilePeakRules => ({
+  const rulesOf = (
+    windows: readonly ReturnType<typeof ruleWindow>[],
+  ): ProviderProfilePeakRules => ({
     windows,
     graceSecondsDefault: 0,
     graceSecondsMax: 0,
@@ -443,19 +445,17 @@ describe("GH-420 TC-09 headroom, projection and relaxation", () => {
 
   test("verdict thresholds are inclusive headroom and exclusive expire, and will-expire is not parked", () => {
     const reset = NOW + 3600 * 1000;
-    const atHeadroom = evaluateQuotaSnapshot(
-      snapshot([limit(80, reset)]),
-      100,
-      NOW,
-      { headroomPercent: 80, expirePercent: 50, burnWindowSeconds: 3600 },
-    );
+    const atHeadroom = evaluateQuotaSnapshot(snapshot([limit(80, reset)]), 100, NOW, {
+      headroomPercent: 80,
+      expirePercent: 50,
+      burnWindowSeconds: 3600,
+    });
     expect(atHeadroom.status).toBe("parked");
-    const belowHeadroom = evaluateQuotaSnapshot(
-      snapshot([limit(79, reset)]),
-      100,
-      NOW,
-      { headroomPercent: 80, expirePercent: 50, burnWindowSeconds: 3600 },
-    );
+    const belowHeadroom = evaluateQuotaSnapshot(snapshot([limit(79, reset)]), 100, NOW, {
+      headroomPercent: 80,
+      expirePercent: 50,
+      burnWindowSeconds: 3600,
+    });
     expect(belowHeadroom.status).toBe("clear");
 
     const expire = projectQuotaLimits({
@@ -469,12 +469,11 @@ describe("GH-420 TC-09 headroom, projection and relaxation", () => {
     })[0];
     expect(atExpire?.verdict).toBe("clear");
 
-    const relaxed = evaluateQuotaSnapshot(
-      snapshot([limit(49, reset)]),
-      100,
-      NOW,
-      { headroomPercent: 80, expirePercent: 50, burnWindowSeconds: 3600 },
-    );
+    const relaxed = evaluateQuotaSnapshot(snapshot([limit(49, reset)]), 100, NOW, {
+      headroomPercent: 80,
+      expirePercent: 50,
+      burnWindowSeconds: 3600,
+    });
     expect(relaxed.status).toBe("clear");
   });
 });

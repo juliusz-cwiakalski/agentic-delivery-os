@@ -754,11 +754,7 @@ describe("GH-374 TC-POL-CFG-001 the real committed document loads through the de
     }
     expect(providers.defaultChain).toBe("subscription-first");
     const profiles = realProfiles();
-    expect(Object.keys(profiles.profiles).sort()).toEqual([
-      "delivery",
-      "paid",
-      "subscription",
-    ]);
+    expect(Object.keys(profiles.profiles).sort()).toEqual(["delivery", "paid", "subscription"]);
     for (const [name, profile] of Object.entries(profiles.profiles)) {
       expect(Object.keys(profile.seats)).toHaveLength(24);
       expect(name).toBeTruthy();

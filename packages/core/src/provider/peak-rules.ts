@@ -474,7 +474,6 @@ export const evaluateEffectivePeakWindow = (
   return { open: second >= open && second < end, windowEndMs };
 };
 
-
 /* ------------------------------------------------------------------------- *
  * GH-420 — projection multiplier integral (DEC-03, API-03).
  *
@@ -523,10 +522,7 @@ const projectionIntervalsForWindow = (
     for (let day = firstDay; day <= lastDay; day += 1) {
       const weekdayIndex = (((day + 3) % 7) + 7) % 7;
       const weekday = PROVIDER_PEAK_DAYS[weekdayIndex];
-      if (
-        window.days !== undefined &&
-        (weekday === undefined || !window.days.includes(weekday))
-      ) {
+      if (window.days !== undefined && (weekday === undefined || !window.days.includes(weekday))) {
         continue;
       }
       const dayBaseSeconds = day * PROJECTION_SECONDS_PER_DAY;

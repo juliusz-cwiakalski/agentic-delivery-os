@@ -522,9 +522,7 @@ const explainRun = async (
         projectionSamples: options?.projectionSamples ?? { p0: p0Samples },
       },
     );
-    const parsed = (
-      result.stdout.trim().startsWith("{") ? JSON.parse(result.stdout) : {}
-    ) as {
+    const parsed = (result.stdout.trim().startsWith("{") ? JSON.parse(result.stdout) : {}) as {
       readonly data?: ExplainData;
       readonly error?: { readonly code?: string; readonly summary?: string };
     };
@@ -538,7 +536,8 @@ const explainRun = async (
       stderr: result.stderr,
       ...(parsed.data === undefined ? {} : { data: parsed.data }),
       ...(parsed.error === undefined ? {} : { error: parsed.error }),
-      stateChanged: countBefore !== countAfter || JSON.stringify(docBefore) !== JSON.stringify(docAfter),
+      stateChanged:
+        countBefore !== countAfter || JSON.stringify(docBefore) !== JSON.stringify(docAfter),
       credentialCalls,
       transportCalls,
     };
@@ -639,7 +638,9 @@ describe("GH-420 TC-11 provider explain is read-only and projects the effective 
     expect(result.stdout).toContain(
       `observedAt=${new Date(EXPLAIN_NOW).toISOString()} ageSeconds=0 maxAgeSeconds=900 freshness=fresh condition=clear`,
     );
-    expect(result.stdout).toContain(`TOKENS_LIMIT 60% reset=${new Date(RESET_EXHAUST).toISOString()}`);
+    expect(result.stdout).toContain(
+      `TOKENS_LIMIT 60% reset=${new Date(RESET_EXHAUST).toISOString()}`,
+    );
     expect(result.stdout).toContain("burnRate=");
     expect(result.stdout).toContain("projectedAtReset=");
     expect(result.stdout).toContain("verdict=will-exhaust");
@@ -654,16 +655,16 @@ describe("GH-420 TC-11 provider explain is read-only and projects the effective 
     const byProfile = await explainRun(["--profile", "fallback", "--json"]);
     expect(byProfile.exitCode).toBe(0);
     expect(byProfile.data?.profiles.map((profile) => profile.profile)).toEqual(["fallback"]);
-    expect(byProfile.data?.profiles[0]?.providers.map((provider) => provider.providerName)).toEqual([
-      "p1",
-    ]);
+    expect(byProfile.data?.profiles[0]?.providers.map((provider) => provider.providerName)).toEqual(
+      ["p1"],
+    );
 
     const byProvider = await explainRun(["--provider", "p1", "--json"]);
     expect(byProvider.exitCode).toBe(0);
     expect(byProvider.data?.profiles.map((profile) => profile.profile)).toEqual(["fallback"]);
-    expect(byProvider.data?.profiles[0]?.providers.map((provider) => provider.providerName)).toEqual([
-      "p1",
-    ]);
+    expect(
+      byProvider.data?.profiles[0]?.providers.map((provider) => provider.providerName),
+    ).toEqual(["p1"]);
 
     for (const args of [
       ["--profile", "unknown", "--json"],

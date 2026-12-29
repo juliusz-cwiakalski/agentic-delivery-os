@@ -144,10 +144,7 @@ const OBSERVED_AT_MS = Date.parse("2026-11-18T23:58:00.000Z");
 const NOW_MS = Date.parse(NOW);
 const RESET_MS = Date.parse("2026-11-19T06:00:00.000Z");
 
-const observationRecord = (
-  overrides: Record<string, unknown> = {},
-  sequence = 3,
-): StateRecord => ({
+const observationRecord = (overrides: Record<string, unknown> = {}, sequence = 3): StateRecord => ({
   schemaVersion: "delivery.state.v1",
   kind: "provider.observation",
   key: "provider.observations:zai-coding-plan",

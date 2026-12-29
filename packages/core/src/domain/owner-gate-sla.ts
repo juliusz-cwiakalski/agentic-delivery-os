@@ -880,9 +880,7 @@ export const renderBoardHuman = (data: BoardData, brand: BrandIdentity): string 
     (row) =>
       `${row.repository}  ${row.ref}  state=${row.state}  phase=${row.phase ?? row.phaseUnknownReason ?? "null"}  holder=${row.holder ?? "null"}${
         row.behind === undefined ? "" : `  behind=${String(row.behind)}`
-      }${
-        row.providerProfile === undefined ? "" : `  providerProfile=${row.providerProfile}`
-      }${
+      }${row.providerProfile === undefined ? "" : `  providerProfile=${row.providerProfile}`}${
         row.providerObservation === undefined
           ? ""
           : `  provider=${row.providerObservation.providerName}` +

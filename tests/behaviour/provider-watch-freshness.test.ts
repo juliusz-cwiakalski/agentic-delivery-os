@@ -601,8 +601,11 @@ describe("TC-OBS-001 provider.observation record vocabulary and group routing", 
         failureClass: "below-floor:top-up",
       });
       expect(
-        persistProviderObservation({ store, fenceToken: "gh420-observation-fence-2", record: second })
-          .ok,
+        persistProviderObservation({
+          store,
+          fenceToken: "gh420-observation-fence-2",
+          record: second,
+        }).ok,
       ).toBe(true);
       const latest = readProviderObservation(store, "deepseek");
       expect(latest.ok).toBe(true);
@@ -655,7 +658,9 @@ describe("TC-OBS-002 refresh visits chain providers only, skips fresh, fetches o
       const latestParks = foldParks(ledger.value.parks);
       expect(latestParks.find((park) => park.name === "provider:cp")?.cause).toBe("quota-headroom");
       expect(
-        first.value.announcements.some((announcement) => announcement.code === "provider.quota.parked"),
+        first.value.announcements.some(
+          (announcement) => announcement.code === "provider.quota.parked",
+        ),
       ).toBe(true);
       expect(readProviderObservation(store, "offchain").ok).toBe(true);
       const offchain = readProviderObservation(store, "offchain");
@@ -702,7 +707,8 @@ describe("TC-OBS-002 refresh visits chain providers only, skips fresh, fetches o
       if (latestDs.ok) expect(latestDs.value?.observedAtMs).toBe(NOW + 900_000);
       const latest = readProviderObservations(store);
       expect(latest.ok).toBe(true);
-      if (latest.ok) expect(latest.value.map((record) => record.providerName)).toEqual(["cp", "ds"]);
+      if (latest.ok)
+        expect(latest.value.map((record) => record.providerName)).toEqual(["cp", "ds"]);
     } finally {
       removeRoot(root);
     }

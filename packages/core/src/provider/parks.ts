@@ -440,7 +440,8 @@ const observationFromJson = (value: unknown): ProviderObservationRecord | undefi
   if (typeof value.condition !== "string" || !observationConditions.has(value.condition)) {
     return undefined;
   }
-  if (!Array.isArray(value.limits) || value.limits.length > OBSERVATION_MAX_LIMITS) return undefined;
+  if (!Array.isArray(value.limits) || value.limits.length > OBSERVATION_MAX_LIMITS)
+    return undefined;
   const limits: QuotaLimit[] = [];
   for (const entry of value.limits) {
     const parsed = quotaLimitFromJson(entry);

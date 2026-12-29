@@ -93,10 +93,7 @@
     "QuotaTransportResult"
   ],
   "closedSets": {
-    "costClasses": [
-      "subscription",
-      "pay-per-token"
-    ],
+    "costClasses": ["subscription", "pay-per-token"],
     "conditionKinds": [
       "peak-window",
       "quota-exhausted",
@@ -144,32 +141,12 @@
       "provider.budget.parked",
       "provider.budget.crossed"
     ],
-    "recordKinds": [
-      "provider.park",
-      "provider.announcement",
-      "provider.observation"
-    ],
-    "parkStates": [
-      "active",
-      "cleared"
-    ],
-    "severities": [
-      "info",
-      "warning"
-    ],
-    "watchMappingKinds": [
-      "coding-plan-windows",
-      "deepseek-balance",
-      "openai-usage-windows"
-    ],
-    "budgetScopes": [
-      "ticket",
-      "window"
-    ],
-    "budgetBases": [
-      "cost",
-      "tokens"
-    ],
+    "recordKinds": ["provider.park", "provider.announcement", "provider.observation"],
+    "parkStates": ["active", "cleared"],
+    "severities": ["info", "warning"],
+    "watchMappingKinds": ["coding-plan-windows", "deepseek-balance", "openai-usage-windows"],
+    "budgetScopes": ["ticket", "window"],
+    "budgetBases": ["cost", "tokens"],
     "watchConditions": [
       "clear",
       "quota-exhausted",

@@ -30,7 +30,10 @@ import {
 } from "../../packages/core/src/domain/harness-profile-propagation";
 import { evaluateBudgets } from "../../packages/core/src/provider/budgets";
 import { nominateProviderProfile } from "../../packages/core/src/provider/engine";
-import { effectiveProjectionRulesFor, selectProfile } from "../../packages/core/src/provider/profile";
+import {
+  effectiveProjectionRulesFor,
+  selectProfile,
+} from "../../packages/core/src/provider/profile";
 import {
   effectivePeakRulesOf,
   effectiveProjectionRulesOf,
@@ -1757,11 +1760,7 @@ const SUBSCRIPTION_WINDOWS = [
 describe("GH-420 TC-POL-CFG-011 the committed subscription profile and projection schedule", () => {
   test("three profiles, 24 zai seats, disabled gating and the declared projection schedule", () => {
     const profiles = declaredProfileConfig();
-    expect(Object.keys(profiles.profiles).sort()).toEqual([
-      "delivery",
-      "paid",
-      "subscription",
-    ]);
+    expect(Object.keys(profiles.profiles).sort()).toEqual(["delivery", "paid", "subscription"]);
     expect(profiles.preferenceChain).toEqual({
       base: "delivery",
       fallbacks: ["subscription", "paid"],

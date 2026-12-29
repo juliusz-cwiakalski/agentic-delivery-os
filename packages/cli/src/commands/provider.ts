@@ -520,9 +520,7 @@ const explainHumanText = (data: ProviderExplainData): string => {
     const blockers =
       profile.eligibility.blockers.length === 0
         ? ""
-        : ` blockers=${profile.eligibility.blockers
-            .map((blocker) => blocker.value)
-            .join(",")}`;
+        : ` blockers=${profile.eligibility.blockers.map((blocker) => blocker.value).join(",")}`;
     lines.push(
       `profile ${profile.profile} (tier ${profile.tier}) eligibility=${profile.eligibility.verdict}${blockers}`,
     );
@@ -541,8 +539,7 @@ const explainHumanText = (data: ProviderExplainData): string => {
         );
       }
       for (const limit of provider.limits) {
-        const reset =
-          limit.resetEpochMs === undefined ? "none" : formatUtcIso(limit.resetEpochMs);
+        const reset = limit.resetEpochMs === undefined ? "none" : formatUtcIso(limit.resetEpochMs);
         const projection =
           limit.verdict === undefined
             ? ""

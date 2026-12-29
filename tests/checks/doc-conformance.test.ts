@@ -22532,7 +22532,13 @@ const GH420_DOC_ROWS: readonly { readonly page: string; readonly required: reado
   },
   {
     page: "doc/spec/features/feature-resident-daemon.md",
-    required: ["providerObservation", "heartbeat", "provider.observation", "quota-headroom", "maxAgeSeconds"],
+    required: [
+      "providerObservation",
+      "heartbeat",
+      "provider.observation",
+      "quota-headroom",
+      "maxAgeSeconds",
+    ],
   },
   {
     page: "doc/spec/features/feature-config-layer.md",
@@ -22575,7 +22581,15 @@ const GH420_DOC_ROWS: readonly { readonly page: string; readonly required: reado
   },
   {
     page: "doc/spec/features/feature-event-taxonomy.md",
-    required: ["65", "64", "47", "16", "provider.observation", "TDR-0102", "sync-committed-before-ack"],
+    required: [
+      "65",
+      "64",
+      "47",
+      "16",
+      "provider.observation",
+      "TDR-0102",
+      "sync-committed-before-ack",
+    ],
   },
   {
     page: "doc/guides/provider-conditions-and-parks.md",
@@ -22608,7 +22622,13 @@ const GH420_DOC_ROWS: readonly { readonly page: string; readonly required: reado
   },
   {
     page: "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md",
-    required: ["providerObservation", "providerProfile", "provider.observation", "decision 54", "subscription-only"],
+    required: [
+      "providerObservation",
+      "providerProfile",
+      "provider.observation",
+      "decision 54",
+      "subscription-only",
+    ],
   },
   {
     page: "doc/planning/oss-tooling/milestones/m1/commands/board.md",
@@ -22635,9 +22655,13 @@ describe("GH-420 the reconciled docs, guide, command pages and changeset state t
       const text = read(row.page);
       const flat = text.replace(/\s+/gu, " ");
       for (const phrase of row.required) {
-        if (!flat.includes(phrase.replace(/\s+/gu, " "))) failures.push(`${row.page}: missing ${phrase}`);
+        if (!flat.includes(phrase.replace(/\s+/gu, " ")))
+          failures.push(`${row.page}: missing ${phrase}`);
       }
-      if (row.page === "doc/spec/features/feature-provider-engine.md" || row.page === "doc/spec/features/feature-doctor.md") {
+      if (
+        row.page === "doc/spec/features/feature-provider-engine.md" ||
+        row.page === "doc/spec/features/feature-doctor.md"
+      ) {
         for (const phrase of GH420_STALE_PHRASES) {
           if (flat.includes(phrase)) failures.push(`${row.page}: stale ${phrase}`);
         }

@@ -349,9 +349,7 @@ describe("GH-420 TC-WSHAPE-022 floor evidence on clear and below-floor results",
     expect(usd.floor).toBe(5);
     expect(usd.sourceSummary).toBe("balance 12.50 USD vs floor 5.00");
 
-    const summed = clearSnapshot(
-      normalize("deepseek/live-multi-currency.json", { floor: 5 }),
-    );
+    const summed = clearSnapshot(normalize("deepseek/live-multi-currency.json", { floor: 5 }));
     expect(summed.balance).toBe(15.5);
     expect(summed.basis).toBe("sum of 2 currencies");
     expect(summed.floor).toBe(5);
