@@ -291,3 +291,21 @@ notes:
       and re-run quality-gates battery.
     type: retro
     date: "2026-12-29"
+  - text: >-
+      Gates state complete: after owner signatures (open-items rev 10) and
+      gate-test remediation (fixer commit f5de635f0; contract path-sync revs
+      22-27 declared the fixed paths, head 04743f5c6), candidate obligations
+      refreshed 17/17 PASS at head 04743f5c6 (691 selected/executed/passed,
+      0 failed/skipped). Quality-gates battery `./dist/jaiship verify gates
+      GH-420 --quality-gates` PASS 8/8 (tests, lint, format, typecheck,
+      boundaries, prompt-conformance, help-guide-coverage, exports-parity;
+      18,311 selected/executed/passed, 0 failed/skipped; 1253.7s; outcome
+      delivery.quality-gates.v1 pass 8/8 seq 295 at head 04743f5c6; log
+      tmp/run-logs-runner/2026-12-29/134643-quality-gates3.log; prior red
+      outcome seq 252 superseded). Range lint gate PASS at head b8db0c58d
+      (`./scripts/lint-commit-range.sh --base origin/main-tools`: 132 commits
+      in range, 0 offending, mode none, commitlint binary
+      node_modules/.bin/commitlint, origin ref origin/main-tools, merge-base
+      33b0f939e). Outcome events committed b8db0c58d. Next: gates -> dod.
+    type: delivery
+    date: "2026-12-29"
