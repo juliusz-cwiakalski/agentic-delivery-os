@@ -40,10 +40,13 @@ import { createParkAnnouncement } from "./announcements.js";
 import {
   createParkRecord,
   createProviderObservationRecord,
+  foldParks,
   formatUtcIso,
   persistProviderObservation,
   persistProviderResolution,
   providerObservationRecordKey,
+  providerParkName,
+  readProviderLedger,
   readProviderObservation,
 } from "./parks.js";
 import { effectiveProjectionRulesOf, integrateProjectionMultiplierSeconds } from "./peak-rules.js";
@@ -1001,33 +1004,43 @@ export const refreshProviderObservations = async (
     });
     if (!persisted.ok) return persisted;
 
-    if (park !== undefined) {
+    const shouldResolveParks = park !== undefined || observation.condition === "clear";
+    if (shouldResolveParks) {
+      const ledger = readProviderLedger(runtime.stateStore);
+      if (!ledger.ok) return ledger;
+      const ownParkName = providerParkName(providerName);
+      const otherActiveParks = foldParks(ledger.value.parks).filter(
+        (candidate) => candidate.state === "active" && candidate.name !== ownParkName,
+      );
+      const nextParks =
+        park === undefined
+          ? otherActiveParks
+          : otherActiveParks.some((candidate) => candidate.name === park.name)
+            ? otherActiveParks.map((candidate) =>
+                candidate.name === park.name ? park : candidate,
+              )
+            : [...otherActiveParks, park];
       const persistedParks = persistProviderResolution({
         store: runtime.stateStore,
         fenceToken: nextFenceToken(),
         nowMs,
-        parks: [park],
+        parks: nextParks,
         announcements: announcement === undefined ? [] : [announcement],
       });
       if (!persistedParks.ok) return persistedParks;
-      parks.push(park);
-      if (announcement !== undefined) announcements.push(announcement);
-      for (const resumed of persistedParks.value.newAnnouncements) {
-        if (announcement === undefined || resumed.identity !== announcement.identity) {
-          announcements.push(resumed);
-        }
+      const newParkIdentities = new Set(persistedParks.value.newParks.map((entry) => entry.name));
+      for (const entry of persistedParks.value.newParks) parks.push(entry);
+      if (park !== undefined && !newParkIdentities.has(park.name)) parks.push(park);
+      const newAnnouncementIdentities = new Set(
+        persistedParks.value.newAnnouncements.map((entry) => entry.identity),
+      );
+      for (const entry of persistedParks.value.newAnnouncements) announcements.push(entry);
+      if (
+        announcement !== undefined &&
+        !newAnnouncementIdentities.has(announcement.identity)
+      ) {
+        announcements.push(announcement);
       }
-    } else if (observation.condition === "clear") {
-      const persistedParks = persistProviderResolution({
-        store: runtime.stateStore,
-        fenceToken: nextFenceToken(),
-        nowMs,
-        parks: [],
-        announcements: [],
-      });
-      if (!persistedParks.ok) return persistedParks;
-      parks.push(...persistedParks.value.newParks);
-      announcements.push(...persistedParks.value.newAnnouncements);
     }
 
     entries.push({

@@ -556,7 +556,7 @@ describe("AC-13 held landing budget configuration and closed data", () => {
       asNumber(requireExport(contracts, ["RETRO_MAX_HELD_EPISODES"], "RETRO_MAX_HELD_EPISODES")),
     ).toBe(100);
     const routed = requireExport(contracts, ["STATE_ROUTED_KIND_COUNT"], "STATE_ROUTED_KIND_COUNT");
-    expect(routed).toBe(64);
+    expect(routed).toBe(65);
     const changeKinds = requireExport(
       contracts,
       ["STATE_CHANGE_SHARD_KINDS"],
@@ -1749,7 +1749,7 @@ describe("AC-13 GH-667 systemic pre-slot refusal appends no pass or merge record
       "infrastructure",
     ]);
     expect(requireExport(contracts, ["STATE_ROUTED_KIND_COUNT"], "STATE_ROUTED_KIND_COUNT")).toBe(
-      64,
+      65,
     );
     const changeKinds = requireExport(
       contracts,

@@ -136,7 +136,7 @@ describe("AC-24 a change-scoped record lands only in its own shard and a group r
 });
 
 describe("AC-08 an async intent follows its canonical ref and the external form stays group-scoped", () => {
-  test("outbox.async lands in the change shard, the external intent in the group store, and 63 kinds stand", () => {
+  test("outbox.async lands in the change shard, the external intent in the group store, and 65 kinds stand", () => {
     const root = makeRoot("outbox-async");
     try {
       const store = openStore(root);
@@ -204,7 +204,7 @@ describe("AC-08 an async intent follows its canonical ref and the external form 
           },
         }).ok,
       ).toBe(true);
-      expect(STATE_ROUTED_KIND_COUNT).toBe(64);
+      expect(STATE_ROUTED_KIND_COUNT).toBe(65);
       expect(STATE_ROUTED_KINDS).not.toContain("outbox.async");
     } finally {
       removeRoot(root);
@@ -419,7 +419,7 @@ describe("GH-568 TC-10 held-landing and waiver record validation and routing", (
   });
 
   test("merge.held-landing routes to the change shard under merge.held-landing: and validates its closed key set", () => {
-    expect(STATE_ROUTED_KIND_COUNT).toBe(64);
+    expect(STATE_ROUTED_KIND_COUNT).toBe(65);
     expect(STATE_CHANGE_SHARD_KINDS).toHaveLength(16);
     expect(STATE_CHANGE_SHARD_KINDS).toContain("merge.held-landing");
     expect(
@@ -509,8 +509,8 @@ describe("GH-568 TC-10 held-landing and waiver record validation and routing", (
 });
 
 describe("GH-565 PH-02-S00 characterization: pre-change routed kind baseline", () => {
-  test("the routed kind count is 63 and the change-shard kind list has 15 entries before the change", () => {
-    expect(STATE_ROUTED_KIND_COUNT).toBe(64);
+  test("the routed kind count is 65 and the change-shard kind list has 16 entries", () => {
+    expect(STATE_ROUTED_KIND_COUNT).toBe(65);
     expect(STATE_CHANGE_SHARD_KINDS).toHaveLength(16);
     expect(STATE_CHANGE_SHARD_KINDS).toContain("merge.landing-decision");
     expect(
@@ -546,7 +546,7 @@ describe("GH-565 merge.landing-decision routes to the change shard and validates
   });
 
   test("the kind routes to the change shard, its read prefix follows the ref and the validator refuses extra keys", () => {
-    expect(STATE_ROUTED_KIND_COUNT).toBe(64);
+    expect(STATE_ROUTED_KIND_COUNT).toBe(65);
     expect(STATE_CHANGE_SHARD_KINDS).toHaveLength(16);
     expect(STATE_CHANGE_SHARD_KINDS).toContain("merge.landing-decision");
     expect(
