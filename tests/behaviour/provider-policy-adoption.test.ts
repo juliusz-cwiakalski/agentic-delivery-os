@@ -30,7 +30,14 @@ import {
 } from "../../packages/core/src/domain/harness-profile-propagation";
 import { evaluateBudgets } from "../../packages/core/src/provider/budgets";
 import { nominateProviderProfile } from "../../packages/core/src/provider/engine";
-import { selectProfile } from "../../packages/core/src/provider/profile";
+import { effectiveProjectionRulesFor, selectProfile } from "../../packages/core/src/provider/profile";
+import {
+  effectivePeakRulesOf,
+  effectiveProjectionRulesOf,
+  evaluateEffectivePeakWindow,
+} from "../../packages/core/src/provider/peak-rules";
+import { UTC_ZONE_FACTS } from "../../packages/core/src/provider/peak";
+import { projectQuotaLimits } from "../../packages/core/src/provider/quota";
 import {
   buildProfileEnvRecord,
   validateEnvRecord,
@@ -621,6 +628,13 @@ describe("GH-374 TC-POL-CFG-010 both watch targets answer one closed condition w
       }
       expect(byName.get("deepseek")?.maxAgeSeconds).toBe(900);
       expect(byName.get("zai-coding-plan")?.maxAgeSeconds).toBe(900);
+      const watch = declaredProfileConfig().watch;
+      for (const name of ["deepseek", "zai-coding-plan"]) {
+        expect([name, watch?.[name]?.maxAgeSeconds]).toEqual([name, 900]);
+        expect([name, watch?.[name]?.headroomPercent]).toEqual([name, 80]);
+        expect([name, watch?.[name]?.expirePercent]).toEqual([name, 50]);
+        expect([name, watch?.[name]?.burnWindowSeconds]).toEqual([name, 3600]);
+      }
       expect(composed.calls.transport).toBe(2);
       expect(snapshot(composed.state)).toEqual(before);
     } finally {
@@ -1563,7 +1577,7 @@ describe("GH-374 TC-POL-NOM-001 nomination returns delivery and provider.profile
 /* -------------------------------- NOM-002 -------------------------------- */
 
 describe("GH-374 TC-POL-NOM-002 the committed effective windows drive admission", () => {
-  test("02:00Z refuses both profiles inside the window; the 05:00Z gap admits delivery", async () => {
+  test("02:00Z selects subscription while delivery and paid are in peak windows; the 05:00Z gap admits delivery", async () => {
     const providers = declaredProviderConfig();
     const profiles = declaredProfileConfig();
     const at = (hours: number) => Date.UTC(2026, 10, 20, hours, 0, 0);
@@ -1573,17 +1587,26 @@ describe("GH-374 TC-POL-NOM-002 the committed effective windows drive admission"
       probe: createResolvedProviderProbe(providers.entries, at(2)),
       nowMs: at(2),
     });
-    expect(early.ok).toBe(false);
-    if (!early.ok) {
-      expect(early.code).toBe("provider.profile.unavailable");
-      const delivery = early.eligibility.find((entry) => entry.profile === "delivery");
+    expect(early.ok).toBe(true);
+    if (early.ok) {
+      expect(early.decision.profile).toBe("subscription");
+      const delivery = early.decision.eligibility.find((entry) => entry.profile === "delivery");
       expect(delivery?.verdict).toBe("ineligible");
       expect(delivery?.blockers).toHaveLength(1);
       expect(delivery?.blockers[0]?.kind).toBe("condition");
       expect(delivery?.blockers[0]?.value).toBe("peak-window");
-      const paid = early.eligibility.find((entry) => entry.profile === "paid");
-      expect(paid?.verdict).toBe("ineligible");
-      expect(paid?.blockers[0]?.value).toBe("peak-window");
+      const paid = early.decision.eligibility.find((entry) => entry.profile === "paid");
+      expect(paid?.verdict).toBe("shadowed");
+      const paidWindows = profiles.profiles.paid?.effectivePeakPolicy?.rules?.windows ?? [];
+      expect(
+        paidWindows.some(
+          (window) => evaluateEffectivePeakWindow(window, at(2), UTC_ZONE_FACTS).open,
+        ),
+      ).toBe(true);
+      const subscription = early.decision.eligibility.find(
+        (entry) => entry.profile === "subscription",
+      );
+      expect(subscription?.verdict).toBe("eligible");
     }
 
     const gap = selectProfile({
@@ -1596,6 +1619,10 @@ describe("GH-374 TC-POL-NOM-002 the committed effective windows drive admission"
       expect(gap.decision.profile).toBe("delivery");
       const paid = gap.decision.eligibility.find((entry) => entry.profile === "paid");
       expect(paid?.verdict).toBe("shadowed");
+      const subscription = gap.decision.eligibility.find(
+        (entry) => entry.profile === "subscription",
+      );
+      expect(subscription?.verdict).toBe("shadowed");
     }
 
     const noonProbe = createResolvedProviderProbe(providers.entries, NOON_MS);
@@ -1603,7 +1630,7 @@ describe("GH-374 TC-POL-NOM-002 the committed effective windows drive admission"
     expect(noon.ok).toBe(true);
 
     for (const [hours, exitCode, expectedProfile] of [
-      [2, 2, undefined],
+      [2, 0, "subscription"],
       [5, 0, "delivery"],
     ] as const) {
       const composed = harness({
@@ -1616,25 +1643,18 @@ describe("GH-374 TC-POL-NOM-002 the committed effective windows drive admission"
       try {
         const result = await composed.run(["provider", "profile", "resolve", "--json"]);
         expect([hours, result.exitCode]).toEqual([hours, exitCode]);
-        if (expectedProfile === undefined) {
-          expect([hours, asRecord(result.data).outcome]).toEqual([hours, "refused"]);
-          expect([hours, asRecord(result.data).code]).toEqual([
-            hours,
-            "provider.profile.unavailable",
-          ]);
-        } else {
-          expect([hours, asRecord(result.data).profile]).toEqual([hours, expectedProfile]);
-        }
+        expect([hours, asRecord(result.data).profile]).toEqual([hours, expectedProfile]);
       } finally {
         composed.cleanup();
       }
     }
   });
 
-  // TC-WDAY-028 step 6 (F-2): inside the committed windows both profiles carry
-  // the effective `peak-window` blocker; the `+`-joined multi-blocker
+  // TC-WDAY-028 step 6 (F-2): inside the committed windows delivery and paid
+  // carry the effective `peak-window` blocker while the disabled subscription
+  // profile stays eligible and is nominated; the `+`-joined multi-blocker
   // eligibility string is asserted with an unavailable provider probe as well.
-  test("a weekday 07:00Z inside the window refuses every profile with the effective blocker", async () => {
+  test("a weekday 07:00Z nominates subscription while delivery and paid carry the effective blocker", async () => {
     const providers = declaredProviderConfig();
     const profiles = declaredProfileConfig();
     const nowMs = Date.UTC(2026, 10, 20, 7, 0, 0);
@@ -1644,13 +1664,8 @@ describe("GH-374 TC-POL-NOM-002 the committed effective windows drive admission"
       probe: createResolvedProviderProbe(providers.entries, nowMs),
       nowMs,
     });
-    expect(nomination.ok).toBe(false);
-    if (nomination.ok) return;
-    expect(nomination.refusal.code).toBe("provider.profile.unavailable");
-    expect(nomination.refusal.eligibility).toEqual([
-      "delivery:ineligible:condition",
-      "paid:ineligible:condition",
-    ]);
+    expect(nomination.ok).toBe(true);
+    if (nomination.ok) expect(nomination.profile).toBe("subscription");
 
     // The delivered `+`-joined multi-blocker eligibility string (engine.ts join).
     const unavailableProbe = {
@@ -1668,6 +1683,7 @@ describe("GH-374 TC-POL-NOM-002 the committed effective windows drive admission"
     if (!multi.ok) {
       expect(multi.refusal.eligibility).toEqual([
         "delivery:ineligible:condition+condition+condition",
+        "subscription:ineligible:condition",
         "paid:ineligible:condition+condition",
       ]);
     }
@@ -1681,11 +1697,11 @@ describe("GH-374 TC-POL-NOM-002 the committed effective windows drive admission"
     });
     try {
       const result = await composed.run(["provider", "profile", "resolve", "--json"]);
-      expect(result.exitCode).toBe(2);
+      expect(result.exitCode).toBe(0);
       const data = asRecord(result.data);
-      expect(data.outcome).toBe("refused");
-      expect(data.code).toBe("provider.profile.unavailable");
-      const eligibility = data.eligibility;
+      expect(data.outcome).toBe("switched");
+      expect(data.profile).toBe("subscription");
+      const eligibility = asRecord(result.data).eligibility;
       if (!Array.isArray(eligibility)) throw new Error("expected the eligibility list");
       const delivery = asRecord(
         eligibility.find((entry) => asRecord(entry).profile === "delivery"),
@@ -1697,15 +1713,140 @@ describe("GH-374 TC-POL-NOM-002 the committed effective windows drive admission"
       expect(asRecord(deliveryBlockers[0]).kind).toBe("condition");
       expect(asRecord(deliveryBlockers[0]).value).toBe("peak-window");
       const paid = asRecord(eligibility.find((entry) => asRecord(entry).profile === "paid"));
-      expect(paid.verdict).toBe("ineligible");
-      const paidBlockers = paid.blockers;
-      if (!Array.isArray(paidBlockers)) throw new Error("expected the paid blockers");
-      expect(paidBlockers).toHaveLength(1);
-      expect(asRecord(paidBlockers[0]).kind).toBe("condition");
-      expect(asRecord(paidBlockers[0]).value).toBe("peak-window");
+      expect(paid.verdict).toBe("shadowed");
+      const paidWindows = profiles.profiles.paid?.effectivePeakPolicy?.rules?.windows ?? [];
+      expect(
+        paidWindows.some(
+          (window) => evaluateEffectivePeakWindow(window, nowMs, UTC_ZONE_FACTS).open,
+        ),
+      ).toBe(true);
+      const subscription = asRecord(
+        eligibility.find((entry) => asRecord(entry).profile === "subscription"),
+      );
+      expect(subscription.verdict).toBe("eligible");
     } finally {
       composed.cleanup();
     }
+  });
+});
+
+/* ------------------------------ GH-420 subscription ---------------------- */
+
+const SUBSCRIPTION_WINDOWS = [
+  {
+    timezone: "UTC",
+    startSecondsOfDay: 3600,
+    endSecondsOfDay: 14400,
+    multiplier: 2,
+    bufferBeforeSeconds: 1800,
+    bufferAfterSeconds: 300,
+    days: ["mon", "tue", "wed", "thu", "fri"],
+  },
+  {
+    timezone: "UTC",
+    startSecondsOfDay: 21600,
+    endSecondsOfDay: 36000,
+    multiplier: 3,
+    bufferBeforeSeconds: 300,
+    bufferAfterSeconds: 600,
+    days: ["mon", "tue", "wed", "thu", "fri"],
+  },
+] as const;
+
+describe("GH-420 TC-POL-CFG-011 the committed subscription profile and projection schedule", () => {
+  test("three profiles, 24 zai seats, disabled gating and the declared projection schedule", () => {
+    const profiles = declaredProfileConfig();
+    expect(Object.keys(profiles.profiles).sort()).toEqual([
+      "delivery",
+      "paid",
+      "subscription",
+    ]);
+    expect(profiles.preferenceChain).toEqual({
+      base: "delivery",
+      fallbacks: ["subscription", "paid"],
+      order: ["delivery", "subscription", "paid"],
+    });
+    const delivery = profiles.profiles.delivery;
+    const subscription = profiles.profiles.subscription;
+    if (delivery === undefined || subscription === undefined) {
+      throw new Error("expected delivery and subscription profiles");
+    }
+    expect(subscription.providers).toEqual(["zai-coding-plan"]);
+    expect(Object.keys(subscription.seats).sort()).toEqual(roster());
+    for (const [seat, declaration] of Object.entries(subscription.seats)) {
+      expect([seat, declaration.model.startsWith("zai-coding-plan/")]).toEqual([seat, true]);
+      expect([seat, delivery.seats[seat]?.pacingClass]).toEqual([seat, declaration.pacingClass]);
+      expect([seat, delivery.seats[seat]?.capability]).toEqual([seat, declaration.capability]);
+    }
+    const policy = subscription.effectivePeakPolicy;
+    if (policy === undefined) throw new Error("expected the effective subscription policy");
+    expect(policy.mode).toBe("disabled");
+    expect(policy.enabled).toBe(false);
+    expect(policy.rules).toBeUndefined();
+    expect(effectivePeakRulesOf(policy)).toBeUndefined();
+    const expectedProjection = {
+      windows: SUBSCRIPTION_WINDOWS,
+      graceSecondsDefault: 300,
+      graceSecondsMax: 300,
+    };
+    expect(policy.projectionRules).toEqual(expectedProjection);
+    expect(effectiveProjectionRulesOf(policy)).toEqual(expectedProjection);
+    expect(effectiveProjectionRulesFor(subscription)).toEqual(expectedProjection);
+    expect(subscription.peakPolicy).toEqual({
+      enabled: false,
+      override: { graceSeconds: 300, windows: SUBSCRIPTION_WINDOWS },
+    });
+    expect(subscription.peakWindows).toBeUndefined();
+  });
+
+  test("the committed subscription override multipliers feed projection over the reset interval", () => {
+    const subscription = declaredProfileConfig().profiles.subscription;
+    if (subscription === undefined) throw new Error("expected the subscription profile");
+    const rules = effectiveProjectionRulesFor(subscription);
+    if (rules === undefined) throw new Error("expected the subscription projection rules");
+    const resetMs = Date.UTC(2026, 10, 20, 2, 0, 0);
+    const nowMs = Date.UTC(2026, 10, 20, 0, 0, 0);
+    const sampleMs = nowMs - 900_000;
+    const observation = {
+      limits: [{ type: "TOKENS_LIMIT" as const, percentage: 15, resetEpochMs: resetMs }],
+    };
+    const samples = [
+      {
+        observedAtMs: sampleMs,
+        limits: [{ type: "TOKENS_LIMIT" as const, percentage: 10, resetEpochMs: resetMs }],
+      },
+    ];
+    const projected = projectQuotaLimits({
+      observation,
+      samples,
+      nowMs,
+      headroomPercent: 80,
+      expirePercent: 50,
+      burnWindowSeconds: 3600,
+      projectionRules: rules,
+    });
+    expect(projected).toHaveLength(1);
+    const withSchedule = projected[0];
+    if (withSchedule === undefined) throw new Error("expected a projection");
+    expect(withSchedule.retainedSampleCount).toBe(2);
+    expect(withSchedule.burnRate).toBeCloseTo(5 / 900, 10);
+    // 00:00-00:30 at 1x plus 00:30-02:00 at 2x = 12,600 weighted seconds.
+    expect(withSchedule.projectedAtReset).toBeCloseTo(15 + (5 / 900) * 12_600, 6);
+    expect(withSchedule.verdict).toBe("will-exhaust");
+    expect(withSchedule.reason).toContain("headroomPercent");
+
+    const unscaled = projectQuotaLimits({
+      observation,
+      samples,
+      nowMs,
+      headroomPercent: 80,
+      expirePercent: 50,
+      burnWindowSeconds: 3600,
+    })[0];
+    if (unscaled === undefined) throw new Error("expected an unscaled projection");
+    expect(unscaled.projectedAtReset).toBeCloseTo(15 + (5 / 900) * 7_200, 6);
+    expect(unscaled.verdict).toBe("clear");
+    expect(withSchedule.projectedAtReset).not.toBeCloseTo(unscaled.projectedAtReset, 1);
   });
 });
 

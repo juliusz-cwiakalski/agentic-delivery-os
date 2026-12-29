@@ -344,16 +344,21 @@ describe("GH-529 TC-01 effective policy resolution modes", () => {
     expect(both.field).toBe("profiles.p.peakPolicy");
 
     const providers = providerConfigOf(providerDocument({}));
+    const parsedWindows = parseProfilePeakWindows({ graceSeconds: 60, windows: [window()] });
+    if (!parsedWindows.ok) throw new Error(parsedWindows.failure.detail);
     const programmatic = resolveEffectivePeakPolicy(
       {
         name: "p",
         providers: ["deepseek"],
-        peakWindows: { graceSeconds: 60, windows: [window()] as never },
+        peakWindows: parsedWindows.rules,
         peakPolicy: {
           enabled: false,
-          override: { graceSeconds: 60, windows: [window()] as never },
+          override: {
+            graceSeconds: parsedWindows.rules.graceSecondsDefault,
+            windows: parsedWindows.rules.windows,
+          },
         },
-      } as ProviderProfile,
+      },
       providers,
     );
     expect(programmatic.ok).toBe(false);

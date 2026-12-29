@@ -15,7 +15,10 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
-import type { ProviderProfilePeakRules } from "../../packages/core/src/contracts/index";
+import type {
+  ProviderProfilePeakRules,
+  ProviderProfilePeakWindow,
+} from "../../packages/core/src/contracts/index";
 import { decidePeakStops } from "../../packages/core/src/domain/daemon-peak-pause";
 import {
   peakWindowEndSeconds,
@@ -24,8 +27,16 @@ import {
 } from "../../packages/core/src/provider/peak";
 import {
   deriveGraceSecondsMax,
+  effectivePeakRulesOf,
+  effectiveProjectionRulesOf,
+  integrateProjectionMultiplierSeconds,
   parseProfilePeakWindows,
 } from "../../packages/core/src/provider/peak-rules";
+import { effectiveProjectionRulesFor } from "../../packages/core/src/provider/profile";
+import {
+  parseAndValidateProfileConfiguration,
+  parseAndValidateProviderConfiguration,
+} from "../../packages/core/src/provider/validate";
 
 const ROOT = process.cwd();
 const CONFIG_PATH = join(ROOT, ".jaiship/config.yaml");
@@ -181,5 +192,73 @@ describe("GH-476 TC-05 the committed margin is the margin the operator overlay c
   }
   test("the suite never reads a resolved effective configuration or the overlay", () => {
     expect(CONFIG_PATH).toBe(join(ROOT, ".jaiship/config.yaml"));
+  });
+});
+
+
+/* ------------------------------ GH-420 subscription --------------------- */
+
+describe("GH-420 TC-06 the committed subscription projection schedule", () => {
+  const declaredProfiles = () => {
+    const document = parseYaml(readFileSync(CONFIG_PATH, "utf8")) as unknown;
+    const providers = parseAndValidateProviderConfiguration(document);
+    if (!providers.ok) throw new Error(providers.error.detail);
+    const profiles = parseAndValidateProfileConfiguration(document, providers.config);
+    if (!profiles.ok) throw new Error(profiles.error.detail);
+    return profiles.config;
+  };
+
+  test("subscription peakPolicy override feeds projection while gating stays disabled and delivery/paid stay unchanged", () => {
+    const profiles = declaredProfiles();
+    expect(Object.keys(profiles.profiles).sort()).toEqual([
+      "delivery",
+      "paid",
+      "subscription",
+    ]);
+    const subscription = profiles.profiles.subscription;
+    if (subscription === undefined) throw new Error("expected the subscription profile");
+    const policy = subscription.effectivePeakPolicy;
+    if (policy === undefined) throw new Error("expected the effective subscription policy");
+    expect(policy.mode).toBe("disabled");
+    expect(policy.enabled).toBe(false);
+    expect(policy.rules).toBeUndefined();
+    expect(effectivePeakRulesOf(policy)).toBeUndefined();
+    const projection = effectiveProjectionRulesOf(policy);
+    expect(projection).toEqual(effectiveProjectionRulesFor(subscription));
+    expect(projection?.graceSecondsDefault).toBe(300);
+    expect(projection?.graceSecondsMax).toBe(300);
+    expect(deriveGraceSecondsMax(projection?.windows ?? [])).toBe(300);
+    expect(projection?.windows).toHaveLength(2);
+    const early = projection?.windows.find((window) => window.startSecondsOfDay === 3_600);
+    const late = projection?.windows.find((window) => window.startSecondsOfDay === 21_600);
+    expect(early).toEqual({
+      timezone: "UTC",
+      startSecondsOfDay: 3_600,
+      endSecondsOfDay: 14_400,
+      multiplier: 2,
+      bufferBeforeSeconds: 1_800,
+      bufferAfterSeconds: 300,
+      days: ["mon", "tue", "wed", "thu", "fri"],
+    } satisfies ProviderProfilePeakWindow);
+    expect(late).toEqual({
+      timezone: "UTC",
+      startSecondsOfDay: 21_600,
+      endSecondsOfDay: 36_000,
+      multiplier: 3,
+      bufferBeforeSeconds: 300,
+      bufferAfterSeconds: 600,
+      days: ["mon", "tue", "wed", "thu", "fri"],
+    } satisfies ProviderProfilePeakWindow);
+
+    const start = Date.parse("2026-12-14T00:00:00.000Z");
+    expect(
+      integrateProjectionMultiplierSeconds({
+        fromMs: start,
+        toMs: start + 2 * 3600_000,
+        ...(projection === undefined ? {} : { rules: projection }),
+      }),
+    ).toBe(12_600);
+    expect(profiles.profiles.delivery?.peakWindows).toEqual(committedRules("delivery"));
+    expect(profiles.profiles.paid?.peakWindows).toEqual(committedRules("paid"));
   });
 });
