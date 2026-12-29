@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-703"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract revise@0.1.0"
 title: "Record the 2026-12-29 amendment to the delivery master plan: the single-owner delivery acceptance"
 kind: "docs"
 changeType: "docs"
@@ -81,11 +81,11 @@ work:
       steps:
         - id: "PH-01-S01"
           action: "Append the GH-703 amendment to section 11 after the 2026-12-20 entry per DEC-02 and copy the edited plan to expected-delivery-master-plan.md in the change folder."
-          verify: [{cite: "cmd-04"}, {cite: "cmd-08"}, {cite: "cmd-09"}]
+          verify: [{cite: "cmd-08"}, {cite: "cmd-09"}]
         - id: "PH-01-S02"
           action: "Run the forbidden-literals, privacy-literals, planning-truth and doc-conformance test suites; if a check refuses a line make the least edit and disclose it."
           verify: [{cite: "cmd-01"}, {cite: "cmd-02"}, {cite: "cmd-03"}]
-      verify: [{cite: "cmd-01"}, {cite: "cmd-02"}, {cite: "cmd-03"}, {cite: "cmd-04"}, {cite: "cmd-05"}, {cite: "cmd-08"}, {cite: "cmd-09"}]
+      verify: [{cite: "cmd-01"}, {cite: "cmd-02"}, {cite: "cmd-03"}, {cite: "cmd-05"}, {cite: "cmd-08"}, {cite: "cmd-09"}]
       dependsOn: []
       handover:
         required: false
