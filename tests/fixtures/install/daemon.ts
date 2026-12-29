@@ -11,9 +11,7 @@ import type {
   InstallDaemonState,
 } from "../../../packages/core/src/contracts/install";
 
-export type InstallDaemonStartResult = Awaited<
-  ReturnType<InstallDaemonPort["startSupervised"]>
->;
+export type InstallDaemonStartResult = Awaited<ReturnType<InstallDaemonPort["startSupervised"]>>;
 
 export type RecordingDaemon = {
   readonly port: InstallDaemonPort;

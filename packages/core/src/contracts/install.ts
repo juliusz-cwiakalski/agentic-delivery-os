@@ -408,7 +408,10 @@ export type InstallDaemonPort = {
    * manager and wait for a fresh daemon instance.
    */
   readonly startSupervised: () => Promise<
-    | { readonly ok: true; readonly instance: { readonly instanceId: string; readonly pid: number } }
+    | {
+        readonly ok: true;
+        readonly instance: { readonly instanceId: string; readonly pid: number };
+      }
     | { readonly ok: false; readonly code?: string; readonly detail?: string }
   >;
 };

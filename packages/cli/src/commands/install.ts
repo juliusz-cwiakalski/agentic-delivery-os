@@ -202,14 +202,13 @@ const daemonStartCommandOf = (runtime: InstallRuntime, state: InstallDaemonState
  */
 const daemonOutcomeAfterSwap = async (
   runtime: InstallRuntime,
-  gate: { readonly state: "absent" } | { readonly state: "stopped"; readonly stopped: InstallDaemonState },
+  gate:
+    | { readonly state: "absent" }
+    | { readonly state: "stopped"; readonly stopped: InstallDaemonState },
 ): Promise<
   | {
       readonly ok: true;
-      readonly fields: Pick<
-        InstallOutcome,
-        "daemon" | "daemonInstance" | "daemonStartCommand"
-      >;
+      readonly fields: Pick<InstallOutcome, "daemon" | "daemonInstance" | "daemonStartCommand">;
     }
   | { readonly ok: false; readonly refusal: Refusal }
 > => {

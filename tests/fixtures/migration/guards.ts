@@ -54,7 +54,11 @@ export const createRecordingDaemon = (
             supervised: options.supervised === true,
             startCommand: "jaiship daemon start",
           }
-        : { running: false, supervised: options.supervised === true, startCommand: "jaiship daemon start" };
+        : {
+            running: false,
+            supervised: options.supervised === true,
+            startCommand: "jaiship daemon start",
+          };
     },
     stop: async () => {
       stopCalls += 1;

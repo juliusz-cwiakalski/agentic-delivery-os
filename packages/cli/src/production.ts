@@ -617,7 +617,6 @@ import {
   type GateBatteryProcessTreeIdentity,
   HARNESS_KINDS,
   HARNESS_SUPPORTED_VERSION_WINDOW,
-  SUPPORTED_HARNESS_MODES,
   type HandoverState,
   type HarnessCapabilityDeclaration,
   type HarnessEnvironmentBuilder,
@@ -725,6 +724,7 @@ import {
   type StateServiceClientTransportPort,
   type StateStoreIdentity,
   type StateStorePort,
+  SUPPORTED_HARNESS_MODES,
   type SupervisorPort,
   SYSTEMIC_BASE_FAILURE_CONFIRM_TIMEOUT_MS,
   SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES,
@@ -20170,9 +20170,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         if (!running) return { running: false };
         return {
           running: true,
-          ...(typeof instance?.instanceId === "string"
-            ? { instanceId: instance.instanceId }
-            : {}),
+          ...(typeof instance?.instanceId === "string" ? { instanceId: instance.instanceId } : {}),
           ...(typeof instance?.pid === "number" ? { pid: instance.pid } : {}),
         };
       };

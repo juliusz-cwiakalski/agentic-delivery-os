@@ -571,7 +571,11 @@ describe("GH-238 supervisor install", () => {
         const crossProcess = createDaemonCommandRuntime(
           mountComposition(harness, { pid: 8000 + index, supervisor: adapterPort, ...tokens() }),
         );
-        const stopped = await crossProcess.stop({ mode });
+        // The cross-process stop signals and waits for the daemon's own
+        // terminal release; the owner stops as it would on that signal.
+        const stopping = crossProcess.stop({ mode });
+        const ownStop = await runtime.stop({ mode });
+        const stopped = await stopping;
         expect("error" in stopped).toBe(false);
         if (!("error" in stopped)) {
           expect(stopped.data.result).toBe(mode === "drain" ? "draining" : "stopped");
@@ -585,7 +589,6 @@ describe("GH-238 supervisor install", () => {
           signalledPids.push(call.pid);
         }
 
-        const ownStop = await runtime.stop({ mode });
         expect("error" in ownStop).toBe(false);
         expect(harness.lock.read().state).toBe("absent");
         for (const tree of [laneA, laneB]) {
