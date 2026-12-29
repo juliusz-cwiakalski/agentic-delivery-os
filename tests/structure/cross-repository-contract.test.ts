@@ -613,6 +613,9 @@ describe("TC-XCTR-007 identity reuse and the distinct report types", () => {
       // GH-490 appends the async-outbox bound refusal row; the pre-change
       // snapshot is never edited for an additive row.
       "state.outbox.full",
+      // GH-439 appends the hard-locked commit path refusal row; the pre-change
+      // snapshot is never edited for an additive row.
+      "commit.path.hard-locked",
       // GH-521 appends the twenty message-composition rows under one new kind.
       "message.context.invalid",
       "message.registry.missing",

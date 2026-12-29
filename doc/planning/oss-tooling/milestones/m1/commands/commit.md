@@ -75,10 +75,12 @@ Envelope `data`: `changeRef`, `subject`, optional `body`, `stagedFiles`,
 noOp: true }` when the phase-completion path is not composed or on a dry
 run), optional `dryRun`, optional `commitSkipped:
 "skipped-no-pending-work"` on a phase-mode dry run with nothing stageable,
-`safety` (`completed`, `findings`), `telemetry` (`emitted`, optional
-`detail`), and optional `degradedScope: "plan-absent" | "contract-projection"` when
-the staging set came from a degraded plan source (no plan artifact and no
-contract, or the contract projection) rather than a plan document.
+the additive path-fence fields `softOverlaps`, `scopeFindings` and `warnings`
+(each absent when empty), `safety` (`completed`, `findings`), `telemetry`
+(`emitted`, optional `detail`), and optional `degradedScope: "plan-absent" |
+"contract-projection"` when the staging set came from a degraded plan source
+(no plan artifact and no contract, or the contract projection) rather than a
+plan document.
 
 A phase-mode completion that lands the transition alone (nothing stageable
 is pending) or is an already-completed no-op returns success with no
@@ -143,6 +145,26 @@ $ <binary> commit GH-310 --json | cat
 {"schemaVersion":1,"runId":"r_01J8ZMB43D","exitCode":0,"timing":{"started":"2026-11-18T12:45:12Z","durationMs":1600},"data":{"changeRef":"GH-310","subject":"feat(GH-310): scheduler lease acquisition and hand-off","stagedFiles":["packages/core/src/scheduler/lease.ts"],"excluded":{"forbiddenPaths":[],"oversizedBinaries":[],"untrackedNotStaged":[],"noiseStripped":[],"scopeDrift":[]},"commitSha":"9d10b7c","messageSource":"template","transport":"none","atomic":false,"safety":{"completed":true,"findings":[]},"telemetry":{"emitted":true}}}
 ```
 
+## PATH FENCE
+
+Before any safety scan, staging or commit, the primitive consults the
+same-repository live-lock read and the change's compiled scope over the
+candidate staging paths. A candidate path hard-locked by a live lane in the
+same repository (the change's own lane excluded; a lane recorded in another
+repository contributes no lock) is refused with the typed
+`commit.path.hard-locked` identity at exit `1` before staging or committing,
+with zero staged files, no commit created, and bounded detail naming the holder
+refs and hard-locked paths (no host paths). A soft overlap with a
+same-repository live lane is recorded non-gating in `softOverlaps`. A candidate
+staged or diff path outside the change's compiled scope is recorded as a
+`change.paths.out-of-scope` scope finding in `scopeFindings`; a changed path no
+phase declared exactly but which lies inside a declared folder or glob is
+recorded as a `change.paths.undeclared` warning in `warnings` that never gates.
+The fence reads the merge-base `lockClasses` table (thirty hard lifecycle-core
+patterns and fifteen soft shared-file paths; hard over soft; unmatched hard),
+never the working tree, and writes no state, event or contract before the
+commit act.
+
 ## STAGING AND ORDERING
 
 The staging set is the mapped plan-phase scope union the change folder; a
@@ -152,11 +174,13 @@ before the commit act and the pre-write bytes are restored if the act fails.
 
 ## ERRORS
 
-`commit.staging-blocked-untracked`, `commit.commitlint-failed`,
-`commit.safety.secret-suspected`, `commit.safety.scan-unavailable`,
-`commit.atomic-abort` (neither side landed; classified). The commit surface
-runs inside a delivery session. A template fallback is success evidence
-(`messageSource: template`), never an error. Broken grammar resolves
+Six error identities: `commit.staging-blocked-untracked`,
+`commit.commitlint-failed`, `commit.safety.secret-suspected`,
+`commit.safety.scan-unavailable`, `commit.atomic-abort` (neither side landed;
+classified), and `commit.path.hard-locked` (a candidate staging path is
+hard-locked by a same-repository live lane; nothing staged or committed). The
+commit surface runs inside a delivery session. A template fallback is success
+evidence (`messageSource: template`), never an error. Broken grammar resolves
 through `input.value.rejected`.
 
 ## SEE ALSO

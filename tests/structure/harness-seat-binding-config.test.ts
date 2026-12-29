@@ -220,6 +220,7 @@ describe("TC-SEATB-CONF-003 the derived name grammar", () => {
     expect(Object.keys(config).sort()).toEqual([
       "commandPolicy",
       "compaction",
+      "lockClasses",
       "provider",
       "surfaceMap",
       "verify",

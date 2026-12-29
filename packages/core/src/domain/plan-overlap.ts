@@ -6,6 +6,8 @@
  * argument order and replay. No I/O, clock, randomness, or environment access.
  */
 import {
+  type CompiledContractScope,
+  type ContractConflictPayload,
   DELIVERY_CONFLICT_FLAGS,
   DELIVERY_ORDER_FINDING_CODES,
   type DeliveryConflictFlag,
@@ -17,6 +19,7 @@ import {
   type DeliveryOrderStep,
   type DeliveryOrderWave,
   type DeliverySharedFile,
+  type LockClasses,
   PLAN_MAX_OVERLAPPING_PATHS,
   PLAN_SCHEMA_VERSION,
   type PlanDocument,
@@ -29,6 +32,8 @@ import {
   QUEUE_OVERLAP_SCHEMA_VERSION,
   type QueueOverlapData,
 } from "#contracts";
+import { evaluateContractConflict } from "./contract-conflicts.js";
+import { effectiveLockClassOfDeclaration } from "./lock-classes.js";
 import { globToRegExp, normalizeRepoPath, packageCovers, staticPrefix } from "./plan-paths.js";
 
 /** The injected pair. */
@@ -244,6 +249,12 @@ export type DeliveryOrderEntryInput = {
   readonly declaration: DeliveryDeclarationState;
   readonly scope: PlanScope;
   readonly contractFlags?: readonly DeliveryConflictFlag[];
+  /** The caller-compiled scope carrying access, edit, effective lock class and repository. */
+  readonly compiledScope?: CompiledContractScope;
+  /** The recorded repository identity of this ref; absent compares conservatively same. */
+  readonly repository?: string;
+  /** The first stored contract write instant for deterministic conflict order. */
+  readonly storedWriteAt?: string;
 };
 
 /** The repository patterns the conflict-prone classes are classified against. */
@@ -259,6 +270,10 @@ export type DeliveryOrderInput = {
   readonly patterns?: DeliveryOrderPatterns;
   /** The surface-map read the patterns came from; an absent read is `unreadable`. */
   readonly surfaceMap?: "read" | "unreadable";
+  /** The merge-base lock-class table; absent resolves every declared path hard. */
+  readonly lockClasses?: LockClasses;
+  /** The caller's repository identity; a per-entry value takes precedence. */
+  readonly repository?: string;
 };
 
 /** Map a contract's active flags onto the conflict-prone classes (GH-497 DEC-01). */
@@ -294,6 +309,56 @@ const scopePlan = (ref: string, scope: PlanScope): PlanDocument => ({
   tier: { name: "lite" },
   phases: [{ id: 1, title: ref, kind: "delivery", scope }],
 });
+
+/** Build a compiled contract scope from one PlanScope descriptor set. */
+const compiledScopeFromPlanScope = (
+  ref: string,
+  scope: PlanScope,
+  lockClasses: LockClasses | undefined,
+  repository: string | undefined,
+): CompiledContractScope => {
+  const descriptors = [...(scope.files ?? []), ...(scope.folders ?? []), ...(scope.packages ?? [])];
+  const seen = new Set<string>();
+  const paths = [];
+  for (const descriptor of descriptors) {
+    const path = normalizeRepoPath(descriptor);
+    if (seen.has(path)) continue;
+    seen.add(path);
+    paths.push({
+      path,
+      access: "write" as const,
+      edit: "modify" as const,
+      lockClass: effectiveLockClassOfDeclaration(path, lockClasses),
+    });
+  }
+  return {
+    ref,
+    ...(repository === undefined ? {} : { repository }),
+    paths,
+  };
+};
+
+const compiledScopeOfEntry = (
+  entry: DeliveryOrderEntryInput,
+  input: DeliveryOrderInput,
+): CompiledContractScope => {
+  const base =
+    entry.compiledScope ??
+    compiledScopeFromPlanScope(
+      entry.ref,
+      entry.scope,
+      input.lockClasses,
+      entry.repository ?? input.repository,
+    );
+  const repository = base.repository ?? entry.repository ?? input.repository;
+  const storedWriteAt = base.storedWriteAt ?? entry.storedWriteAt;
+  return {
+    ...base,
+    ref: entry.ref,
+    ...(repository === undefined ? {} : { repository }),
+    ...(storedWriteAt === undefined ? {} : { storedWriteAt }),
+  };
+};
 
 const matchesAny = (patterns: readonly string[] | undefined, path: string): boolean => {
   if (patterns === undefined || patterns.length === 0) return false;
@@ -406,17 +471,45 @@ export const computeDeliveryOrder = (input: DeliveryOrderInput): QueueOverlapDat
           refB: right.ref,
           planB: scopePlan(right.ref, right.scope),
         });
-        row = {
-          a: left.ref,
-          b: right.ref,
-          verdict: overlap.verdict,
-          sharedPaths: overlap.overlappingPaths,
-          ...(overlap.ordering === undefined ? {} : { ordering: overlap.ordering }),
-          ...(overlap.reason === undefined ? {} : { reason: overlap.reason }),
-        };
-        for (const path of overlap.overlappingPaths) {
-          sharedByRef.get(left.ref)?.add(path);
-          sharedByRef.get(right.ref)?.add(path);
+        const conflict: ContractConflictPayload = evaluateContractConflict(
+          compiledScopeOfEntry(left, input),
+          compiledScopeOfEntry(right, input),
+        );
+        const differentRepository = conflict.reason === "different-repository";
+        const softOverlap =
+          conflict.reason === "soft-overlap" || conflict.reason === "read-only-overlap";
+        row = differentRepository
+          ? {
+              a: left.ref,
+              b: right.ref,
+              verdict: "parallel",
+              sharedPaths: [],
+              conflictVerdict: conflict.verdict,
+              conflictClass: conflict.conflictClass,
+              lockClass: conflict.lockClass,
+              conflictReason: conflict.reason,
+              order: conflict.order,
+            }
+          : {
+              a: left.ref,
+              b: right.ref,
+              verdict: softOverlap ? "parallel" : overlap.verdict,
+              sharedPaths: softOverlap ? conflict.overlappingPaths : overlap.overlappingPaths,
+              ...(softOverlap || overlap.ordering === undefined
+                ? {}
+                : { ordering: overlap.ordering }),
+              ...(softOverlap || overlap.reason === undefined ? {} : { reason: overlap.reason }),
+              conflictVerdict: conflict.verdict,
+              conflictClass: conflict.conflictClass,
+              lockClass: conflict.lockClass,
+              conflictReason: conflict.reason,
+              order: conflict.order,
+            };
+        if (!differentRepository) {
+          for (const path of row.sharedPaths) {
+            sharedByRef.get(left.ref)?.add(path);
+            sharedByRef.get(right.ref)?.add(path);
+          }
         }
       }
       verdicts.set(pairKey(left.ref, right.ref), row.verdict);
@@ -548,7 +641,40 @@ export const computeDeliveryOrder = (input: DeliveryOrderInput): QueueOverlapDat
           : "no contract or plan declares a path for this ref; an empty declaration is not no-overlap",
     });
   }
-  const reasonOfRef = new Map(steps.map((step) => [step.ref, step.reason]));
+  const declaredRefSet = new Set(declared.map((entry) => entry.ref));
+  const stepsWithConflict: DeliveryOrderStep[] = steps.map((step) => {
+    if (!declaredRefSet.has(step.ref)) return step;
+    const incident = rows.filter(
+      (row) =>
+        (row.a === step.ref || row.b === step.ref) &&
+        row.conflictVerdict !== undefined &&
+        row.conflictReason !== "different-repository",
+    );
+    const serializing = incident.find((row) => row.conflictVerdict === "serialize");
+    const soft = incident.find(
+      (row) => row.lockClass === "soft" && row.conflictReason === "soft-overlap",
+    );
+    const chosen = serializing ?? soft;
+    if (chosen !== undefined) {
+      return {
+        ...step,
+        ...(chosen.conflictVerdict === undefined
+          ? {}
+          : { conflictVerdict: chosen.conflictVerdict }),
+        ...(chosen.conflictClass === undefined ? {} : { conflictClass: chosen.conflictClass }),
+        ...(chosen.lockClass === undefined ? {} : { lockClass: chosen.lockClass }),
+        ...(chosen.order === undefined ? {} : { order: chosen.order }),
+      };
+    }
+    return {
+      ...step,
+      conflictVerdict: "parallel",
+      conflictClass: "disjoint",
+      lockClass: "none",
+      order: [step.ref],
+    };
+  });
+  const reasonOfRef = new Map(stepsWithConflict.map((step) => [step.ref, step.reason]));
   const waves: DeliveryOrderWave[] = waveRefs.map((wave, index) => {
     const refs = [...wave.refs].sort(compareText);
     if (wave.reason !== "independent") return { index, refs, reason: wave.reason };
@@ -566,7 +692,7 @@ export const computeDeliveryOrder = (input: DeliveryOrderInput): QueueOverlapDat
     matrix: rows,
     sharedFiles,
     conflictFlags,
-    order: steps,
+    order: stepsWithConflict,
     waves,
     findings,
     nextWave: firstDeclared === undefined ? [] : [...firstDeclared.refs],

@@ -48,10 +48,24 @@ typed open-items store, the last confirmed handover and the folded state.
 
 Envelope `data`: `schemaVersion`, `changeRef`, `title`, `revision`, `state`,
 `openItems[]`, `flags[]` (each with its add-ons), `decisions[]`, `handover`
-(`present` with `phase`, `done` and `deviations`, or `absent`), `missing[]`, and
-the optional `readTelemetry`. A missing or unreadable contract or open-items
-store is a classified `change` error; an absent open-items file is a
-verified-empty document.
+(`present` with `phase`, `done` and `deviations`, or `absent`), `missing[]`,
+the optional `readTelemetry`, and the additive optional `conflicts` list when
+at least one same-repository conflict concerns the change. A missing or
+unreadable contract or open-items store is a classified `change` error; an
+absent open-items file is a verified-empty document.
+
+When the composition supplies the same-repository conflict read, `brief change
+<ref>` carries `conflicts[]`: each entry names the other `ref`, the
+deterministic `refs` pair, `verdict` (`parallel|serialize|order`),
+`conflictClass`, `lockClass`, `reason`, `overlappingPaths` and `order`. The
+read compares the change's compiled scope (its effective lock classes from the
+merge-base `lockClasses` table) against the live lanes and queue-ready changes
+whose recorded repository identity matches the single current invocation
+repository, omits a different-repository peer and any pair with no overlap,
+adds nothing when no conflict exists, and writes no state, event or contract.
+The human brief renders the same entries as a `conflicts:` block. The field is
+additive and leaves existing brief fields, surfaces and the no-timing rule
+unchanged.
 
 ## EXIT STATUS
 

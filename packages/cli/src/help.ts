@@ -1580,6 +1580,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> contract classify <ref> [--paths <path,...>] (--confirm <flags> | --remove <flag> --reason <text>) --role <role>",
       "<binary> contract show <ref> [--since-revision <n>]",
       "<binary> contract ids <ref>",
+      "<binary> contract conflicts <ref> <ref>",
     ],
     [
       ["--from-file <path>", "The form or item the write reads; never stdin"],
@@ -1608,6 +1609,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> contract classify GH-435 --paths packages/core/src/index.ts",
       "<binary> contract classify GH-435 --confirm contract --role pm",
       "<binary> contract show GH-435 --since-revision 4",
+      "<binary> contract conflicts GH-435 GH-436",
     ],
   ),
   // GH-435: the preflight documents itself in the M6 root, before the tail.

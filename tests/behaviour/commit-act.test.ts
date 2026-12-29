@@ -20,7 +20,7 @@ import {
   STATE_SCHEMA_VERSION,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
-import { runCommitAct } from "../../packages/core/src/domain/commit-act";
+import { type CommitPathFenceFacts, runCommitAct } from "../../packages/core/src/domain/commit-act";
 import {
   createNodeStateEdge,
   createSingleStateStore,
@@ -514,6 +514,223 @@ describe("GH-543 commit act timing and deferred telemetry", () => {
       expect(readBytes).toBeLessThan(ledgerBytes / 2);
     } finally {
       removeRoot(root);
+    }
+  }, 30_000);
+});
+
+/* GH-439 PH-03 — the commit path fence (AC-08, PROOF-14, TC-14). */
+describe("GH-439 commit act path fence", () => {
+  const makeTree = (paths: readonly string[]) => ({
+    branch: "feat/GH-310/fence",
+    files: paths.map((path) => ({
+      path,
+      status: "modified" as const,
+      tracked: true,
+      binary: false,
+      sizeBytes: 20,
+      diffText: "+export const v = 2;\n",
+      overCap: false,
+    })),
+    lastCommitSubjects: [],
+    head: "a".repeat(40),
+    commitCount: 1,
+  });
+  const request = (scopePaths: readonly string[], extra: Record<string, unknown> = {}) => ({
+    mode: "standalone" as const,
+    skeleton: {
+      ref: "GH-310",
+      refSource: "argument" as const,
+      type: "feat" as const,
+      scope: "GH-310",
+      breaking: false,
+    },
+    scope: { paths: scopePaths, source: "plan-union" as const },
+    requiresBody: false,
+    dryRun: false,
+    baselineHead: "a".repeat(40),
+    draft: { subject: "feat(GH-310): direct act", breaking: false },
+    ...extra,
+  });
+  const run = async (input: {
+    readonly paths: readonly string[];
+    readonly scopePaths: readonly string[];
+    readonly facts?: CommitPathFenceFacts;
+    readonly dryRun?: boolean;
+  }) => {
+    const calls = { stage: 0, commit: 0, safety: 0, fenceInputs: [] as unknown[] };
+    const git: CommitGitPort = {
+      readTree: async () => makeTree(input.paths),
+      stage: async () => {
+        calls.stage += 1;
+        return true;
+      },
+      commit: async () => {
+        calls.commit += 1;
+        return { ok: true, sha: "b".repeat(40) };
+      },
+      head: async () => "a".repeat(40),
+      resetTo: async () => true,
+      commitExists: async () => true,
+      logSince: async () => ({ ok: true, commits: [], capped: false }),
+    };
+    const outcome = await runCommitAct(
+      request(input.scopePaths, input.dryRun === true ? { dryRun: true } : {}) as never,
+      {
+        git,
+        safety: {
+          scan: async () => {
+            calls.safety += 1;
+            return { ok: true, findings: [] };
+          },
+        },
+        commitlint: createScriptedCommitlint([{ status: "valid", errors: [] }]),
+        transports: {},
+        availability: transportAvailability(),
+        appendTelemetry: async () => ({ ok: true }),
+        nowIso: () => "2026-12-16T00:00:00Z",
+        ...(input.facts === undefined
+          ? {}
+          : {
+              readPathFence: async (fenceInput: unknown) => {
+                calls.fenceInputs.push(fenceInput);
+                return input.facts;
+              },
+            }),
+      },
+    );
+    return { outcome, calls };
+  };
+
+  test("a hard-locked candidate refuses before staging or committing with bounded holder/path detail", async () => {
+    const facts: CommitPathFenceFacts = {
+      repository: "github.com/acme/widgets",
+      compiled: [{ path: "src/a.ts", access: "write", lockClass: "hard" }],
+      liveLocks: [
+        {
+          ref: "GH-348",
+          repository: "github.com/acme/widgets",
+          paths: [{ path: "src/a.ts", access: "write", lockClass: "hard" }],
+        },
+      ],
+    };
+    const { outcome, calls } = await run({
+      paths: ["src/a.ts"],
+      scopePaths: ["src/a.ts"],
+      facts,
+    });
+    expect(outcome.kind).toBe("failure");
+    if (outcome.kind !== "failure") return;
+    expect(outcome.code).toBe("commit.path.hard-locked");
+    expect(outcome.detail).toContain("GH-348");
+    expect(outcome.detail).toContain("src/a.ts");
+    expect(String(outcome.detail).length).toBeLessThanOrEqual(320);
+    expect(String(outcome.detail)).not.toContain(process.cwd());
+    expect(calls.stage).toBe(0);
+    expect(calls.commit).toBe(0);
+    expect(calls.safety).toBe(0);
+    expect(calls.fenceInputs).toEqual([
+      {
+        changeRef: "GH-310",
+        candidatePaths: ["src/a.ts"],
+        declaredPaths: ["src/a.ts"],
+      },
+    ]);
+  }, 30_000);
+
+  test("excludes the change's own lane and live lanes in another repository", async () => {
+    for (const liveLocks of [
+      [
+        {
+          ref: "GH-310",
+          repository: "github.com/acme/widgets",
+          paths: [{ path: "src/a.ts", access: "write" as const, lockClass: "hard" as const }],
+        },
+      ],
+      [
+        {
+          ref: "GH-349",
+          repository: "github.com/acme/other",
+          paths: [{ path: "src/a.ts", access: "write" as const, lockClass: "hard" as const }],
+        },
+      ],
+    ]) {
+      const { outcome, calls } = await run({
+        paths: ["src/a.ts"],
+        scopePaths: ["src/a.ts"],
+        facts: {
+          repository: "github.com/acme/widgets",
+          compiled: [{ path: "src/a.ts", access: "write", lockClass: "hard" }],
+          liveLocks,
+        },
+      });
+      expect(outcome.kind).toBe("landed");
+      if (outcome.kind !== "landed") return;
+      expect(outcome.softOverlaps).toBeUndefined();
+      expect(calls.stage).toBe(1);
+      expect(calls.commit).toBe(1);
+    }
+  }, 30_000);
+
+  test("soft overlap is recorded non-gating on landed and dry-run outcomes", async () => {
+    const facts: CommitPathFenceFacts = {
+      repository: "github.com/acme/widgets",
+      compiled: [{ path: "src/a.ts", access: "write", lockClass: "soft" }],
+      liveLocks: [
+        {
+          ref: "GH-348",
+          repository: "github.com/acme/widgets",
+          paths: [{ path: "src/a.ts", access: "write", lockClass: "soft" }],
+        },
+      ],
+    };
+    const landed = await run({ paths: ["src/a.ts"], scopePaths: ["src/a.ts"], facts });
+    expect(landed.outcome.kind).toBe("landed");
+    if (landed.outcome.kind !== "landed") return;
+    expect(landed.outcome.softOverlaps).toEqual([{ ref: "GH-348", paths: ["src/a.ts"] }]);
+    expect(landed.calls.stage).toBe(1);
+
+    const preview = await run({
+      paths: ["src/a.ts"],
+      scopePaths: ["src/a.ts"],
+      facts,
+      dryRun: true,
+    });
+    expect(preview.outcome.kind).toBe("dry-run");
+    if (preview.outcome.kind !== "dry-run") return;
+    expect(preview.outcome.softOverlaps).toEqual([{ ref: "GH-348", paths: ["src/a.ts"] }]);
+    expect(preview.calls.stage).toBe(0);
+    expect(preview.calls.commit).toBe(0);
+  }, 30_000);
+
+  test("out-of-scope findings and undeclared warnings are reported with bounded detail and never gate", async () => {
+    const { outcome, calls } = await run({
+      paths: ["src/inside.ts", "other/outside.ts"],
+      scopePaths: ["src/"],
+      facts: {
+        repository: "github.com/acme/widgets",
+        compiled: [{ path: "src/", access: "write", lockClass: "hard" }],
+        liveLocks: [],
+      },
+    });
+    expect(outcome.kind).toBe("landed");
+    if (outcome.kind !== "landed") return;
+    expect(calls.stage).toBe(1);
+    expect(outcome.scopeFindings).toEqual([
+      {
+        code: "change.paths.out-of-scope",
+        path: "other/outside.ts",
+        detail: expect.stringContaining("other/outside.ts"),
+      },
+    ]);
+    expect(outcome.warnings).toEqual([
+      {
+        kind: "change.paths.undeclared",
+        path: "src/inside.ts",
+        detail: expect.stringContaining("src/inside.ts"),
+      },
+    ]);
+    for (const entry of [...(outcome.scopeFindings ?? []), ...(outcome.warnings ?? [])]) {
+      expect(entry.detail.length).toBeLessThanOrEqual(320);
     }
   }, 30_000);
 });

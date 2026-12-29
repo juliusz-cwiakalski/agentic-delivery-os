@@ -464,3 +464,85 @@ describe("GH-669 compact-form identity includes timeoutMs while the base vector 
     expect(failure?.detail).toContain("1..600000");
   });
 });
+
+describe("GH-439 compact path form carries lock escalation", () => {
+  test("a compact path carrying lock and lockReason resolves to the same effective path and round-trips", () => {
+    const resolved = resolvePathRecord(
+      { path: "packages/core/src/index.ts", lock: "hard", lockReason: "shared contract" },
+      "paths[0]",
+    );
+    expect(resolved).toEqual({
+      ok: true,
+      entry: {
+        path: "packages/core/src/index.ts",
+        access: "write",
+        edit: "modify",
+        lock: "hard",
+        lockReason: "shared contract",
+      },
+    });
+    if (!resolved.ok) return;
+    expect(effectivePath(resolved.entry)).toEqual({
+      path: "packages/core/src/index.ts",
+      access: "write",
+      edit: "modify",
+      lock: "hard",
+      lockReason: "shared contract",
+    });
+
+    const escalated = CONTRACT.replace(
+      '        - "packages/core/src/index.ts"',
+      '        - {path: "packages/core/src/index.ts", lock: "hard", lockReason: "shared contract"}',
+    );
+    const parsed = parseContractDocument(escalated, port, { milestone: { required: false } });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const compacted = compactContract(parsed.document, { gateNames: ["pnpm check"] });
+    expect(compacted.ok).toBe(true);
+    if (!compacted.ok) return;
+    const emitted = emitContractDocument(compacted.document);
+    expect(emitted).toContain('lock: "hard"');
+    expect(emitted).toContain('lockReason: "shared contract"');
+    const reparsed = parseContractDocument(emitted, port, { milestone: { required: false } });
+    expect(reparsed.ok).toBe(true);
+    if (!reparsed.ok) return;
+    expect(reparsed.document.work.phases[0]?.paths[0]).toEqual({
+      path: "packages/core/src/index.ts",
+      access: "write",
+      edit: "modify",
+      lock: "hard",
+      lockReason: "shared contract",
+    });
+  });
+
+  test("a bare path resolves with no lock override", () => {
+    const resolved = resolvePathRecord({ path: "a.txt" }, "paths[0]");
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.entry).not.toHaveProperty("lock");
+    expect(resolved.entry).not.toHaveProperty("lockReason");
+    expect(effectivePath(resolved.entry)).toEqual({
+      path: "a.txt",
+      access: "write",
+      edit: "modify",
+    });
+  });
+
+  test("a compact entry with lock soft or a missing, blank or orphan reason is refused by field", () => {
+    for (const [record, field] of [
+      [{ path: "a.txt", lock: "soft", lockReason: "demote" }, "paths[0].lock"],
+      [{ path: "a.txt", lock: "other", lockReason: "x" }, "paths[0].lock"],
+      [{ path: "a.txt", lock: "hard" }, "paths[0].lockReason"],
+      [{ path: "a.txt", lock: "hard", lockReason: "" }, "paths[0].lockReason"],
+      [{ path: "a.txt", lock: "hard", lockReason: "   " }, "paths[0].lockReason"],
+      [{ path: "a.txt", lock: "hard", lockReason: "a\nb" }, "paths[0].lockReason"],
+      [{ path: "a.txt", lockReason: "orphan" }, "paths[0].lockReason"],
+    ] as const) {
+      const resolved = resolvePathRecord(record, "paths[0]");
+      expect(resolved.ok, JSON.stringify(record)).toBe(false);
+      if (resolved.ok) continue;
+      expect(resolved.failure.field).toBe(field);
+      expect(resolved.failure.code).toBe("change.schema.invalid");
+    }
+  });
+});

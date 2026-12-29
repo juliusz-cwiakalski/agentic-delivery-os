@@ -415,6 +415,29 @@ export const renderContractIdsText = (data: unknown): string | undefined => {
   return bounded(out);
 };
 
+/**
+ * Render the read-only `contract conflicts <ref> <ref>` verdict for a person
+ * (GH-439 PH-02; AC-03): the closed verdict, class, lock class, reason, the
+ * overlapping declared paths and the deterministic order. Bounded like every
+ * contract projection; writes nothing.
+ */
+export const renderContractConflictsText = (data: unknown): string | undefined => {
+  if (!isRecord(data) || data.arm !== "contract-conflicts") return undefined;
+  const out: string[] = [
+    `contract conflicts ${textOf(data.verdict)}  class ${textOf(data.conflictClass)}  lock ${textOf(data.lockClass)}  reason ${textOf(data.reason)}`,
+  ];
+  const paths = listOf(data.overlappingPaths).map((entry) => textOf(entry));
+  if (paths.length === 0) out.push("overlap none");
+  else {
+    out.push(`overlap ${String(paths.length)} path(s)`);
+    for (const path of paths) out.push(`  ${path}`);
+  }
+  const order = listOf(data.order).map((entry) => textOf(entry));
+  out.push(`order ${order.length === 0 ? "none" : order.join(" -> ")}`);
+  out.push(`schema ${textOf(data.schemaVersion)}`);
+  return bounded(out);
+};
+
 /** Render the printed form: the schema's shape with no allocated identifier. */
 export const renderContractFormText = (data: unknown): string | undefined => {
   if (!isRecord(data) || data.arm !== "contract-form") return undefined;

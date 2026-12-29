@@ -61,6 +61,13 @@ export type DispatchLanePushPorts = {
   ) => { readonly ok: boolean } | Promise<{ readonly ok: boolean }>;
   /** The injected instant the record and the answer carry. */
   readonly nowIso: () => string;
+  /** The additive same-repository conflict verdicts recomputed before PR (GH-439); absent adds nothing. */
+  readonly readConflicts?: (
+    ref: string,
+  ) =>
+    | Promise<readonly NonNullable<PushCommandData["conflicts"]>[number][] | undefined>
+    | readonly NonNullable<PushCommandData["conflicts"]>[number][]
+    | undefined;
 };
 
 /** The refusal arm: a typed pre-act resolution refusal (no act, no record). */
@@ -97,6 +104,7 @@ export const runDispatchLanePush = async (
     protectedNames: PROTECTED_REF_NAMES,
   });
   if (resolution.kind === "refused") return resolution;
+  const conflicts = (await ports.readConflicts?.(ref)) ?? [];
 
   const identity = ports.readLaneIdentity(ref);
   // The head the lane pushes: read from the invocation checkout at act time,
@@ -134,6 +142,7 @@ export const runDispatchLanePush = async (
         recorded: appended.ok,
         ...(appended.ok ? { recordedAt } : {}),
       },
+      ...(conflicts.length === 0 ? {} : { conflicts }),
     },
   };
 };

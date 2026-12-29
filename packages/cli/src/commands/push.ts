@@ -29,6 +29,7 @@ const MAX_HUMAN_LINES = 16;
 const MAX_HUMAN_BYTES = 2048;
 const MAX_LINE_VALUE_CHARS = 240;
 const MAX_CHECK_NAMES = 8;
+const MAX_CONFLICTS = 8;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -114,6 +115,27 @@ const timingDurationText = (value: unknown): string | undefined => {
   return undefined;
 };
 
+const stringListValue = (value: unknown): string =>
+  Array.isArray(value)
+    ? value
+        .filter((entry): entry is string => typeof entry === "string")
+        .map((entry) => singleLineValue(entry))
+        .join(",")
+    : "";
+
+const conflictLines = (value: unknown): string[] => {
+  if (!Array.isArray(value)) return [];
+  const lines: string[] = [];
+  for (const entry of value.slice(0, MAX_CONFLICTS)) {
+    if (!isRecord(entry)) continue;
+    const ref = typeof entry.ref === "string" ? singleLineValue(entry.ref) : "";
+    lines.push(
+      `conflict ref=${ref} verdict=${singleLineValue(String(entry.verdict ?? ""))} class=${singleLineValue(String(entry.conflictClass ?? ""))} lock=${singleLineValue(String(entry.lockClass ?? ""))} reason=${singleLineValue(String(entry.reason ?? ""))} refs=${stringListValue(entry.refs)} paths=${stringListValue(entry.overlappingPaths)} order=${stringListValue(entry.order)}`,
+    );
+  }
+  return lines;
+};
+
 const additiveHumanLines = (data: unknown): string[] => {
   if (!isRecord(data)) return [];
   const lines: string[] = [];
@@ -126,6 +148,7 @@ const additiveHumanLines = (data: unknown): string[] => {
       if (rendered !== undefined) lines.push(`timing.${key}=${rendered}`);
     }
   }
+  lines.push(...conflictLines(data.conflicts));
   return lines;
 };
 

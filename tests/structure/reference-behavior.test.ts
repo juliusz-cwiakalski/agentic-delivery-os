@@ -839,7 +839,7 @@ const GH336_STATEMENTS: readonly Gh336Statement[] = [
       "`packages/adapters/src/jira/mcp-transport.ts`",
       "`jira.workflows`",
       "config.value.invalid",
-      "165 configuration keys",
+      "169 configuration keys",
       "Offline-vs-EC-5 boundary",
       "WORKFLOW_TRACKER_COLUMNS",
       "PR/MR link",
@@ -879,7 +879,7 @@ const GH336_STATEMENTS: readonly Gh336Statement[] = [
     carries: [
       "`jira` sits immediately after `github`",
       "`github`, `jira`, `verify`",
-      "165 configuration keys",
+      "169 configuration keys",
       "`jira.workflows`",
       "config.value.invalid",
     ],
@@ -1309,7 +1309,7 @@ describe("GH-336 TC-10 reconciled seven spec pages, three overview pages and TDR
 
 /**
  * GH-593 — the reference behavior page pins the opt-in resource-accounting
- * contract it references beside the 165-key ordinary catalog and the additive
+ * contract it references beside the 169-key ordinary catalog and the additive
  * tenth metrics `resources` key: production tier and battery entries resolve
  * `resources` before work, the host-facts reader is host-wide and
  * process-tree inclusive, nested parent/child gate/step spans aggregate gate
@@ -1317,7 +1317,7 @@ describe("GH-336 TC-10 reconciled seven spec pages, three overview pages and TDR
  */
 const GH593_REFERENCE_PAGE = "doc/spec/features/feature-adapter-reference-behavior.md";
 const GH593_REFERENCE_PINS = [
-  "165 configuration keys",
+  "169 configuration keys",
   "additive `resources` branch after `compaction`",
   "tenth `resources` metrics key",
   "production tier runner and battery entries resolve it before work",
@@ -1355,5 +1355,23 @@ describe("GH-593 reference behavior resource-accounting pins", () => {
       }
     }
     expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * GH-439 TC-19 — the configuration-key pins move 162 -> 169 together with the
+ * config-layer and adapter-reference pages after the GH-396 merge.
+ */
+describe("GH-439 TC-19 configuration-key pins move 162 -> 169", () => {
+  test("both configuration-key carriers and the reference-behavior pins state 169", () => {
+    const reference = read(GH336_REFERENCE);
+    const config = read(GH336_CONFIG);
+    expect(reference).toContain("169 configuration keys");
+    expect(reference).not.toContain("162 configuration keys");
+    expect(config).toContain("169 configuration keys");
+    expect(config).not.toContain("162 configuration keys");
+    expect(config).toContain("169 `catalogPaths`");
+    expect(GH593_REFERENCE_PINS).toContain("169 configuration keys");
+    expect(GH593_REFERENCE_PINS).not.toContain("162 configuration keys");
   });
 });

@@ -39,6 +39,7 @@ import {
 } from "./commit-message.js";
 import { classifyCommitSafety, findingClasses } from "./commit-safety.js";
 import { computeStagingPlan } from "./commit-staging.js";
+import { globToRegExp, normalizeRepoPath } from "./plan-paths.js";
 import { sha256Hex } from "./sha256.js";
 import { type CommitTransportPorts, generateCommitMessage } from "./commit-transport.js";
 
@@ -118,6 +119,62 @@ export type CommitActRequest = {
   >;
 };
 
+/**
+ * The commit path fence (GH-439 PH-03; AC-08, DEC-07): one candidate path's
+ * compiled declaration facts. Pure data; the injected read supplies the
+ * same-repository live-lock and compiled-scope facts before staging.
+ */
+export type CommitPathFencePath = {
+  readonly path: string;
+  readonly access: "read" | "write";
+  readonly lockClass: "hard" | "soft";
+};
+
+/** One same-repository live lane's compiled declared paths (own lane excluded). */
+export type CommitLiveLockFence = {
+  readonly ref: string;
+  readonly repository?: string;
+  readonly paths: readonly CommitPathFencePath[];
+};
+
+/** The injected same-repository live-lock and compiled-scope fence facts. */
+export type CommitPathFenceFacts = {
+  readonly repository?: string;
+  /** The committing change's compiled scope paths; absent keeps scope-path fallback. */
+  readonly compiled?: readonly CommitPathFencePath[];
+  /** Declared scope entries distinguishing an undeclared path from an out-of-scope one. */
+  readonly declared?: readonly string[];
+  /** Same-repository live lanes' compiled paths, excluding the change's own lane. */
+  readonly liveLocks?: readonly CommitLiveLockFence[];
+};
+
+/** The input each candidate staging check hands the fence reader. */
+export type CommitPathFenceInput = {
+  readonly changeRef: string;
+  readonly candidatePaths: readonly string[];
+  readonly declaredPaths: readonly string[];
+};
+
+/** One out-of-scope scope finding recorded on a commit outcome. */
+export type CommitScopeFinding = {
+  readonly code: "change.paths.out-of-scope";
+  readonly path: string;
+  readonly detail: string;
+};
+
+/** One never-gating undeclared-path warning recorded on a commit outcome. */
+export type CommitPathWarning = {
+  readonly kind: "change.paths.undeclared";
+  readonly path: string;
+  readonly detail: string;
+};
+
+/** One non-gating soft overlap recorded on a commit outcome. */
+export type CommitSoftOverlap = {
+  readonly ref: string;
+  readonly paths: readonly string[];
+};
+
 /** The injected seams; every one is a port, never a concrete implementation. */
 /** The timing facts one commit act observes (GH-543 API-4). */
 export type CommitActTimingObservation = {
@@ -145,6 +202,14 @@ export type CommitActPorts = {
     record: CommitTelemetryRecord,
   ) => { readonly ok: true } | { readonly ok: false; readonly detail: string };
   readonly nowIso: () => string;
+  /**
+   * GH-439 PH-03: the same-repository live-lock and compiled-scope read the
+   * fence consults over candidate staging paths before any safety scan,
+   * staging or commit. Absent leaves the fence uncomposed.
+   */
+  readonly readPathFence?: (
+    input: CommitPathFenceInput,
+  ) => Promise<CommitPathFenceFacts | undefined> | CommitPathFenceFacts | undefined;
 };
 
 /** The envelope exclusion disclosure shape (DM-2). */
@@ -181,6 +246,12 @@ export type CommitActSuccess = {
   readonly transitionId?: string;
   readonly safety: CommitEnvelopeData["safety"];
   readonly telemetry: CommitEnvelopeData["telemetry"];
+  /** Non-gating same-repository soft overlaps recorded by the path fence. */
+  readonly softOverlaps?: readonly CommitSoftOverlap[];
+  /** Out-of-scope staged or diff paths recorded as scope findings. */
+  readonly scopeFindings?: readonly CommitScopeFinding[];
+  /** Undeclared paths inside a declared folder or glob; never gates. */
+  readonly warnings?: readonly CommitPathWarning[];
 };
 
 /** A completion with no stageable pending work: the transition lands alone. */
@@ -391,6 +462,135 @@ const resolveMessage = async (
   };
 };
 
+const FENCE_DETAIL_MAX_CHARS = 320;
+const HARD_LOCK_MAX_ENTRIES = 5;
+
+const compareFenceText = (left: string, right: string): number =>
+  left < right ? -1 : left > right ? 1 : 0;
+
+const boundedFenceDetail = (detail: string): string =>
+  detail.length <= FENCE_DETAIL_MAX_CHARS
+    ? detail
+    : `${detail.slice(0, FENCE_DETAIL_MAX_CHARS - 1)}…`;
+
+const fencePathCovers = (declared: string, target: string): boolean => {
+  const normalizedDeclared = normalizeRepoPath(declared);
+  const normalizedTarget = normalizeRepoPath(target);
+  if (normalizedDeclared.length === 0 || normalizedTarget.length === 0) return false;
+  if (normalizedDeclared === normalizedTarget) return true;
+  if (normalizedDeclared.includes("*") || normalizedDeclared.includes("?")) {
+    return globToRegExp(normalizedDeclared).test(normalizedTarget);
+  }
+  return normalizedTarget.startsWith(`${normalizedDeclared}/`);
+};
+
+const hardLockDetail = (matches: readonly { ref: string; path: string }[]): string => {
+  const unique = [
+    ...new Map(matches.map((entry) => [`${entry.ref}\u0000${entry.path}`, entry])).values(),
+  ].sort(
+    (left, right) =>
+      compareFenceText(left.ref, right.ref) || compareFenceText(left.path, right.path),
+  );
+  const shown = unique
+    .slice(0, HARD_LOCK_MAX_ENTRIES)
+    .map((entry) => `${entry.ref} holds ${entry.path}`);
+  const remaining = unique.length - shown.length;
+  const suffix = remaining > 0 ? `; +${String(remaining)} more` : "";
+  return boundedFenceDetail(
+    `path hard-locked by live lane${unique.length === 1 ? "" : "s"}: ${shown.join("; ")}${suffix}`,
+  );
+};
+
+type CommitPathFenceEvaluation = {
+  readonly hardDetail?: string;
+  readonly softOverlaps: readonly CommitSoftOverlap[];
+  readonly scopeFindings: readonly CommitScopeFinding[];
+  readonly warnings: readonly CommitPathWarning[];
+};
+
+const evaluateCommitPathFence = (
+  request: CommitActRequest,
+  candidatePaths: readonly string[],
+  facts: CommitPathFenceFacts | undefined,
+): CommitPathFenceEvaluation => {
+  if (facts === undefined) return { softOverlaps: [], scopeFindings: [], warnings: [] };
+  const declared = new Set<string>();
+  for (const path of request.scope.paths) declared.add(normalizeRepoPath(path));
+  for (const path of facts.declared ?? []) declared.add(normalizeRepoPath(path));
+  for (const entry of facts.compiled ?? []) declared.add(normalizeRepoPath(entry.path));
+  const declaredPaths = [...declared].filter((path) => path.length > 0).sort(compareFenceText);
+
+  const candidates = candidatePaths.map((path) => {
+    const normalized = normalizeRepoPath(path);
+    const compiled = (facts.compiled ?? []).find((entry) =>
+      fencePathCovers(entry.path, normalized),
+    );
+    return { path: normalized, lockClass: compiled?.lockClass };
+  });
+
+  const hardMatches: { ref: string; path: string }[] = [];
+  const softByRef = new Map<string, Set<string>>();
+  for (const holder of facts.liveLocks ?? []) {
+    if (holder.ref === request.skeleton.ref) continue;
+    if (
+      facts.repository !== undefined &&
+      holder.repository !== undefined &&
+      holder.repository !== facts.repository
+    ) {
+      continue;
+    }
+    for (const candidate of candidates) {
+      const matching = holder.paths.filter((entry) => fencePathCovers(entry.path, candidate.path));
+      if (matching.length === 0) continue;
+      const hard =
+        matching.some((entry) => entry.lockClass === "hard") || candidate.lockClass === "hard";
+      if (hard) {
+        hardMatches.push({ ref: holder.ref, path: candidate.path });
+        continue;
+      }
+      const paths = softByRef.get(holder.ref) ?? new Set<string>();
+      paths.add(candidate.path);
+      softByRef.set(holder.ref, paths);
+    }
+  }
+  if (hardMatches.length > 0) {
+    return {
+      hardDetail: hardLockDetail(hardMatches),
+      softOverlaps: [],
+      scopeFindings: [],
+      warnings: [],
+    };
+  }
+
+  const softOverlaps = [...softByRef.entries()]
+    .sort(([left], [right]) => compareFenceText(left, right))
+    .map(([ref, paths]) => ({ ref, paths: [...paths].sort(compareFenceText) }));
+
+  const scopeFindings: CommitScopeFinding[] = [];
+  const warnings: CommitPathWarning[] = [];
+  for (const candidate of candidates) {
+    if (declaredPaths.some((entry) => entry === candidate.path)) continue;
+    if (declaredPaths.some((entry) => fencePathCovers(entry, candidate.path))) {
+      warnings.push({
+        kind: "change.paths.undeclared",
+        path: candidate.path,
+        detail: boundedFenceDetail(
+          `the commit touches ${candidate.path} inside the declared scope but not by exact name`,
+        ),
+      });
+      continue;
+    }
+    scopeFindings.push({
+      code: "change.paths.out-of-scope",
+      path: candidate.path,
+      detail: boundedFenceDetail(
+        `the commit touches ${candidate.path} outside every compiled declared path`,
+      ),
+    });
+  }
+  return { softOverlaps, scopeFindings, warnings };
+};
+
 /** Execute the single shared commit act. */
 export const runCommitAct = async (
   request: CommitActRequest,
@@ -410,6 +610,29 @@ export const runCommitAct = async (
     return {
       kind: "failure",
       code: "commit.staging-blocked-untracked",
+      excluded: excludedOf(staging, []),
+    };
+  }
+
+  // GH-439 PH-03 (AC-08): the path fence runs over candidate staging paths
+  // before any safety scan, staging or commit. A hard-locked candidate refuses
+  // with zero staged or committed work; soft overlap and scope findings ride
+  // the success outcome as additive non-gating metadata.
+  const candidatePaths = staging.include.map((entry) => entry.path);
+  const fenceFacts =
+    ports.readPathFence === undefined
+      ? undefined
+      : await ports.readPathFence({
+          changeRef: request.skeleton.ref,
+          candidatePaths,
+          declaredPaths: request.scope.paths,
+        });
+  const fence = evaluateCommitPathFence(request, candidatePaths, fenceFacts);
+  if (fence.hardDetail !== undefined) {
+    return {
+      kind: "failure",
+      code: "commit.path.hard-locked",
+      detail: fence.hardDetail,
       excluded: excludedOf(staging, []),
     };
   }
@@ -473,6 +696,9 @@ export const runCommitAct = async (
     tokenSpend: resolved.tokenSpend,
     failover: resolved.failover,
     safety: { completed: true, findings: findingClasses(safety.findings) },
+    ...(fence.softOverlaps.length === 0 ? {} : { softOverlaps: fence.softOverlaps }),
+    ...(fence.scopeFindings.length === 0 ? {} : { scopeFindings: fence.scopeFindings }),
+    ...(fence.warnings.length === 0 ? {} : { warnings: fence.warnings }),
   } as const;
 
   if (request.dryRun) {

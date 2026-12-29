@@ -359,6 +359,7 @@ const hostOs = { cpus, freemem, totalmem };
 const control = new Int32Array(workerData.control);
 const dataPort = workerData.dataPort;
 const intervalMs = workerData.intervalMs;
+const clockOffsetMs = typeof workerData.clockOffsetMs === "number" ? workerData.clockOffsetMs : 0;
 let timer = null;
 const clearTimer = () => {
   if (timer !== null) {
@@ -367,7 +368,9 @@ const clearTimer = () => {
   }
 };
 const core = createSamplingCore({
-  nowMs: () => Date.now(),
+  // Carry the caller's injected clock timebase into the worker so sample
+  // intervals align with the span timestamps the caller records.
+  nowMs: () => Date.now() + clockOffsetMs,
   readFacts: () => readHostWideFacts(hostOs),
   publish: (record) => {
     try {
@@ -492,6 +495,13 @@ export const createResourceSampler = (options: ResourceSamplerOptions): Resource
         }
         const channel = new MessageChannel();
         const controlBuffer = new SharedArrayBuffer(4);
+        let clockOffsetMs = 0;
+        try {
+          const injected = options.nowMs();
+          if (Number.isFinite(injected)) clockOffsetMs = injected - Date.now();
+        } catch {
+          clockOffsetMs = 0;
+        }
         const url = new URL(
           `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`,
         );
@@ -500,6 +510,7 @@ export const createResourceSampler = (options: ResourceSamplerOptions): Resource
             dataPort: channel.port1,
             intervalMs,
             control: controlBuffer,
+            clockOffsetMs,
           },
           transferList: [channel.port1],
         });

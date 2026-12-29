@@ -93,7 +93,7 @@ const HOME = "/home/synthetic";
 const REPO = "/repo";
 const HOST_STATE_ROOT = "/host-state";
 const ACCEPTANCE_PATH = "tests/acceptance/gh-396-credential-layers.acceptance.test.ts";
-const DEFAULT_ONLY_DIGEST = "f24b2143cbcdbb8f2a4566b1ac4c6378cca79d1c855fdacb9809b6fd091b244d";
+const DEFAULT_ONLY_DIGEST = "880b68fdade83935c6a3bc078a4e6502aeeeff7de8a48eb899b04c5e2491646b";
 
 const PATHS = {
   system: `/etc/xdg/${DIR}/config.yaml`,
@@ -894,13 +894,13 @@ describe("GH-396 AC-04 credential selection, audience, provenance and refusal", 
 });
 
 describe("GH-396 AC-07 default-only identity and additive catalog", () => {
-  test("the catalog adds credentials, bindings and integrations after resources for 165 keys with unchanged defaults", async () => {
+  test("the catalog adds credentials, bindings and integrations after resources for 169 keys with unchanged defaults", async () => {
     const core = await loadCore();
     const catalog = asRecord(core.PRODUCTION_CATALOG);
     const catalogPathsFn = expectFunction(core.catalogPaths);
     const paths = catalogPathsFn(catalog);
     expect(Array.isArray(paths)).toBe(true);
-    expect(Array.isArray(paths) ? paths.length : -1).toBe(165);
+    expect(Array.isArray(paths) ? paths.length : -1).toBe(169);
     expect(Object.keys(catalog).slice(-4)).toEqual([
       "resources",
       "credentials",
@@ -1157,7 +1157,7 @@ describe("GH-396 AC-12 acceptance-first ordering and guide/ADR/spec contract", (
     expect(adr15).toMatch(/batch/i);
   });
 
-  test("the six current-truth specs carry GH-396, 165 keys and the reconciled host-only credential model", () => {
+  test("the six current-truth specs carry GH-396, 169 keys and the reconciled host-only credential model", () => {
     const specs = [
       "doc/spec/features/feature-config-layer.md",
       "doc/spec/features/feature-adapter-ports.md",
@@ -1169,7 +1169,7 @@ describe("GH-396 AC-12 acceptance-first ordering and guide/ADR/spec contract", (
     for (const path of specs) {
       const text = repoText(path);
       expect(text).toContain("GH-396");
-      expect(text).toContain("165");
+      expect(text).toContain("169");
       expect(text).toMatch(/last_updated:\s*2026-12-29/);
       expect(text).toMatch(/related_changes:[^\n]*GH-396/);
     }
@@ -1188,7 +1188,7 @@ describe("GH-396 AC-12 acceptance-first ordering and guide/ADR/spec contract", (
     const vocabulary = repoText("doc/spec/features/feature-vocabulary-conformance.md");
     expect(vocabulary).toMatch(/product/i);
     const reference = repoText("doc/spec/features/feature-adapter-reference-behavior.md");
-    expect(reference).toMatch(/165 configuration keys|165 keys/);
+    expect(reference).toMatch(/169 configuration keys|169 keys/);
   });
 
   test("the five-package minor changeset declares the rollback body with testkit absent", () => {

@@ -624,6 +624,101 @@ Rollback reverts the change commits and restores the prior direct build scripts.
 });
 
 /**
+ * GH-439 TC-18 — the delivered changeset is a five-package minor addition on
+ * the irreversible `.changeset/**` surface with testkit absent, versions
+ * unchanged, a non-empty summary and the normal-revert rollback body.
+ */
+const GH439_CHANGESET = ".changeset/gh-439-path-conflict-verdict-and-locks-minor.md";
+
+const gh439ChangesetViolations = (text: string | undefined): string[] => {
+  if (text === undefined) return [`missing changeset: ${GH439_CHANGESET}`];
+  const parsed = parseChangeset(text);
+  if (parsed === null) return [`${GH439_CHANGESET}: changeset front matter is malformed`];
+  const violations: string[] = [];
+  const expected = expectedFrontMatter();
+  const declared = Object.keys(parsed.packages).sort();
+  const expectedNames = Object.keys(expected).sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expectedNames)) {
+    violations.push(
+      `${GH439_CHANGESET}: does not declare exactly the five fixed-group packages at minor (got ${declared.join(", ") || "none"})`,
+    );
+  }
+  if (Object.hasOwn(parsed.packages, "@delivery-os/testkit")) {
+    violations.push(`${GH439_CHANGESET}: @delivery-os/testkit must not be declared`);
+  }
+  for (const pkg of FIXED_PACKAGES) {
+    const bump = parsed.packages[pkg];
+    if (bump !== undefined && bump !== "minor") {
+      violations.push(`${GH439_CHANGESET}: ${pkg} is declared ${bump}, expected minor`);
+    }
+  }
+  const body = parsed.body.trim();
+  if (body.length === 0) {
+    violations.push(`${GH439_CHANGESET}: changeset body is empty`);
+    return violations;
+  }
+  const lower = body.toLowerCase();
+  if (!lower.includes("normal revert")) {
+    violations.push(`${GH439_CHANGESET}: body does not name the normal-revert rollback plan`);
+  }
+  const rollbackIndex = lower.indexOf("rollback");
+  if (rollbackIndex < 0) {
+    violations.push(`${GH439_CHANGESET}: changeset body has no rollback plan`);
+  } else if (body.slice(rollbackIndex + "rollback".length).trim().length < 20) {
+    violations.push(`${GH439_CHANGESET}: changeset rollback plan body is empty`);
+  }
+  return violations;
+};
+
+describe("GH-439 TC-18 the lock-class and conflict verdict changeset on the irreversible surface", () => {
+  test("the delivered changeset declares the five fixed packages at minor with testkit absent, versions unchanged and a rollback body", () => {
+    const changeset = existsSync(join(ROOT, GH439_CHANGESET))
+      ? readFileSync(join(ROOT, GH439_CHANGESET), "utf8")
+      : undefined;
+    expect(gh439ChangesetViolations(changeset)).toEqual([]);
+    const snapshot = readTree();
+    expect(addedFrom(snapshot)).toContain("gh-439-path-conflict-verdict-and-locks-minor.md");
+    expect(releaseViolations(snapshot, baseline)).toEqual([]);
+    expect(snapshot.versions).toEqual(baseline.fixedPackages);
+  });
+
+  test("mutation controls fail by name for missing file, patch bump, testkit, empty body and missing rollback", () => {
+    const valid = `---
+${fiveMinorLines()}
+---
+
+Declare the lock-class table and read-only contract conflicts verdict with a normal revert rollback plan restoring the prior behavior.
+`;
+    expect(gh439ChangesetViolations(undefined).join("\n")).toContain(
+      `missing changeset: ${GH439_CHANGESET}`,
+    );
+    expect(gh439ChangesetViolations(valid)).toEqual([]);
+    expect(
+      gh439ChangesetViolations(
+        valid.replace('"@delivery-os/cli": minor', '"@delivery-os/cli": patch'),
+      ).join("\n"),
+    ).toContain("@delivery-os/cli is declared patch, expected minor");
+    expect(
+      gh439ChangesetViolations(
+        valid.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("@delivery-os/testkit must not be declared");
+    expect(
+      gh439ChangesetViolations(valid.replace(/\n---\n[\s\S]*$/u, "\n---\n")).join("\n"),
+    ).toContain("changeset body is empty");
+    expect(
+      gh439ChangesetViolations(valid.replace(/normal revert/giu, "automated update")).join("\n"),
+    ).toContain("body does not name the normal-revert rollback plan");
+    expect(gh439ChangesetViolations(valid.replace(/rollback/giu, "recovery")).join("\n")).toContain(
+      "has no rollback plan",
+    );
+  });
+});
+
+/**
  * GH-417 PH-09 — the delivered changeset is a five-package minor addition on the
  * irreversible `.changeset/**` surface whose body names the delivered behaviour
  * and carries a normal-revert rollback plan, added only after the owner-confirmed

@@ -107,7 +107,8 @@ export const CONTRACT_BASELINE: ContractBaseline = {
     "headless-mode-limitation",
   ],
   harnessKinds: ["opencode", "claude-code"],
-  errorRowCount: 230,
+  // GH-439 adds the `commit.path.hard-locked` refusal row (230 -> 231).
+  errorRowCount: 231,
   tokens: [
     ["merged", "success"],
     ["blocked", "success"],
@@ -183,9 +184,11 @@ export const CONTRACT_BASELINE: ContractBaseline = {
   // source-key node, the eight per-style keys and the `jira.workflows` record).
   // GH-593 adds the `resources` branch node and its four leaves after
   // compaction; GH-546 adds the `archive` branch and its two leaves before
-  // compaction. GH-396 adds the additive host-only `credentials`, `bindings`
-  // and `integrations` record branches after resources.
-  configurationKeyCount: 165,
+  // compaction. GH-439 adds the `lockClasses` branch and its three leaves
+  // (`schemaVersion`, `hard`, `soft`) after surfaceMap. GH-396 adds the
+  // additive host-only `credentials`, `bindings` and `integrations` record
+  // branches after resources.
+  configurationKeyCount: 169,
   opencode: {
     supportedOperations: [
       "spawn",

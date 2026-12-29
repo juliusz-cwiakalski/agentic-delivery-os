@@ -1591,9 +1591,10 @@ describe("GH-666 TC-06 compatibility and NFR posture", () => {
     // RFIND-20 / TC-06: count git invocations through the injected git child
     // runner instead of a source-text regex. With W the worktrees registered in
     // the clone and b = 1 when a reuse resume is on a delivery branch (else 0),
-    // an existing-worktree reuse resume issues at most 6 + W + b and a
-    // missing-worktree recovery resume at most 7 + W, with no other spawned
-    // process outside the injected git seam.
+    // an existing-worktree reuse resume issues at most 6 + W + b + 2 (GH-439
+    // reads the merge-base lock-class table with one `merge-base` and one
+    // `show`) and a missing-worktree recovery resume at most 7 + W + 2, with no
+    // other spawned process outside the injected git seam.
     const registeredWorktreeCount = (repoDirectory: string): number =>
       execFileSync("git", ["-C", repoDirectory, "worktree", "list", "--porcelain"], {
         encoding: "utf8",
@@ -1695,7 +1696,7 @@ describe("GH-666 TC-06 compatibility and NFR posture", () => {
         expect(reuse.sessionSpawns.at(-1)?.cwd).toBe(placement.worktreePath);
         expect(reuse.provisioningSpawns).toHaveLength(0);
         expect(reuse.gitInvocations.length).toBeGreaterThan(0);
-        expect(reuse.gitInvocations.length).toBeLessThanOrEqual(6 + registered + onBranch);
+        expect(reuse.gitInvocations.length).toBeLessThanOrEqual(6 + registered + onBranch + 2);
         expect(reuse.gitInvocations.every((call) => call.file === "git")).toBe(true);
         expect(existsSync(join(placement.worktreePath, ".git"))).toBe(true);
       } finally {
@@ -1778,7 +1779,7 @@ describe("GH-666 TC-06 compatibility and NFR posture", () => {
         expect(recovery.sessionSpawns.at(-1)?.cwd).toBe(recordedPath);
         expect(recovery.provisioningSpawns).toHaveLength(0);
         expect(recovery.gitInvocations.length).toBeGreaterThan(0);
-        expect(recovery.gitInvocations.length).toBeLessThanOrEqual(7 + registered);
+        expect(recovery.gitInvocations.length).toBeLessThanOrEqual(7 + registered + 2);
         expect(recovery.gitInvocations.every((call) => call.file === "git")).toBe(true);
         expect(
           recovery.gitInvocations.some(

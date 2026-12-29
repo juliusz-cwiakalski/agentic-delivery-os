@@ -12,8 +12,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createContractCommandDefinition } from "../../packages/cli/src/commands/contract";
 import { runCli } from "../../packages/cli/src/index";
-import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 import {
   CHANGE_REF,
   CONTRACT_V1,
@@ -21,7 +21,7 @@ import {
   type Harness,
   writeForm,
 } from "../fixtures/contract/write/harness";
-import { createContractCommandDefinition } from "../../packages/cli/src/commands/contract";
+import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
 let harness: Harness | undefined;
 afterEach(() => {
@@ -215,5 +215,16 @@ describe("TC-CLI-001 every contract verb answers the shipped entrypoint with exi
     const idsHuman = await run(target, ["ids", CHANGE_REF], false);
     expect(idsHuman.exitCode).toBe(0);
     expect(idsHuman.human).toContain("AC-01");
+
+    // `conflicts`: the read-only verdict maps through runCli and renders.
+    const conflicts = await run(target, ["conflicts", CHANGE_REF, CHANGE_REF], true);
+    const conflictsData = dataOf(conflicts);
+    expect(conflictsData.arm).toBe("contract-conflicts");
+    expect(conflictsData.schemaVersion).toBe("delivery.contract-conflicts.v1");
+    expect(conflictsData.verdict).toBe("serialize");
+    expect(conflictsData.overlappingPaths).toEqual(["packages/core/src/index.ts"]);
+    const conflictsHuman = await run(target, ["conflicts", CHANGE_REF, CHANGE_REF], false);
+    expect(conflictsHuman.exitCode).toBe(0);
+    expect(conflictsHuman.human).toContain("contract conflicts serialize");
   });
 });

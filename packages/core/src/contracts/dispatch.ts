@@ -10,6 +10,12 @@
  * second token list.
  */
 
+import type {
+  ContractConflictClass,
+  ContractConflictLockClass,
+  ContractConflictReason,
+  ContractConflictVerdict,
+} from "./contract-conflicts.js";
 import type { DeliveryResultToken } from "./delivery-result.js";
 import type { ProviderObservationSummary } from "./provider.js";
 import type {
@@ -1151,13 +1157,27 @@ export const derivePushTiming = (events: PushTimingRecordedEvents): PushTiming =
   terminalCiToMerge: pushTimingDuration(events, "ciTerminalRecordedAt", "mergeRecordedAt"),
 });
 
-/** The `push <ref>` command's success data (DM-5, §8.1): declared keys plus additive GH-659 fields. */
+/** One additive same-repository conflict verdict on the push answer (GH-439 AC-07). */
+export type PushConflictEntry = {
+  readonly ref: string;
+  readonly refs: readonly string[];
+  readonly verdict: ContractConflictVerdict;
+  readonly conflictClass: ContractConflictClass;
+  readonly lockClass: ContractConflictLockClass;
+  readonly overlappingPaths: readonly string[];
+  readonly reason: ContractConflictReason;
+  readonly order: readonly string[];
+};
+
+/** The `push <ref>` command's success data (DM-5, §8.1): declared keys plus additive GH-659 and GH-439 fields. */
 export type PushCommandData = {
   readonly ref: string;
   readonly repository: string;
   readonly lanePush: PushLanePushFact;
   readonly prOutcome?: PushPrOutcome;
   readonly timing?: PushTiming;
+  /** Additive same-repository conflict verdicts recomputed before PR (GH-439); absent adds nothing. */
+  readonly conflicts?: readonly PushConflictEntry[];
 };
 
 /* ------------------------------------------------------------------------- */

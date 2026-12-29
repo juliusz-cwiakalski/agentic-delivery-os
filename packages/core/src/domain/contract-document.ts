@@ -27,6 +27,7 @@ import {
   CONTRACT_MAX_BYTES,
   CONTRACT_MAX_NOTES,
   CONTRACT_MILESTONE_NONE,
+  CONTRACT_PATH_LOCK_VALUES,
   CONTRACT_REQUIRED_HEADER_KEYS,
   CONTRACT_SCHEMA_ID,
   CONTRACT_SECTIONS,
@@ -58,6 +59,7 @@ import {
   type ContractOpenQuestion,
   type ContractParseResult,
   type ContractPath,
+  type ContractPathLock,
   type ContractProofObligation,
   type ContractProofTest,
   type ContractRemovedFlag,
@@ -307,7 +309,7 @@ const createValidator = (): ValidatorMethod => {
         result.push({ path, access: CONTRACT_DEFAULT_ACCESS, edit: CONTRACT_DEFAULT_EDIT });
         continue;
       }
-      const record = object(item, itemField, ["path"], ["access", "edit"]);
+      const record = object(item, itemField, ["path"], ["access", "edit", "lock", "lockReason"]);
       if (record === undefined) return undefined;
       const path = line(record.path, `${itemField}.path`);
       if (path === undefined) return undefined;
@@ -332,7 +334,39 @@ const createValidator = (): ValidatorMethod => {
         }
         edit = declared;
       }
-      result.push({ path, access, edit });
+      let lock: ContractPathLock | undefined;
+      if ("lock" in record) {
+        const declared = oneOf(record.lock, `${itemField}.lock`, CONTRACT_PATH_LOCK_VALUES);
+        if (declared === undefined) return undefined;
+        lock = declared;
+      }
+      let lockReason: string | undefined;
+      if ("lockReason" in record) {
+        const raw = record.lockReason;
+        if (
+          typeof raw !== "string" ||
+          raw.length === 0 ||
+          raw.includes("\n") ||
+          raw.includes("\r") ||
+          raw.trim().length === 0
+        ) {
+          return fail(`${itemField}.lockReason`, "expected a non-empty single-line reason");
+        }
+        lockReason = raw;
+      }
+      if (lock !== undefined && lockReason === undefined) {
+        return fail(`${itemField}.lockReason`, "a lock escalation requires a non-empty lockReason");
+      }
+      if (lock === undefined && lockReason !== undefined) {
+        return fail(`${itemField}.lockReason`, "lockReason requires lock: hard");
+      }
+      result.push({
+        path,
+        access,
+        edit,
+        ...(lock === undefined ? {} : { lock }),
+        ...(lockReason === undefined ? {} : { lockReason }),
+      });
     }
     return result;
   };
@@ -455,11 +489,22 @@ const createValidator = (): ValidatorMethod => {
   };
 };
 
-const parsePath = (record: Record<string, unknown>): ContractPath => ({
-  path: String(record.path),
-  access: record.access as ContractAccess,
-  edit: record.edit as ContractEdit,
-});
+const parsePath = (record: Record<string, unknown>): ContractPath => {
+  const lock = record.lock === "hard" ? "hard" : undefined;
+  const lockReason =
+    lock !== undefined &&
+    typeof record.lockReason === "string" &&
+    record.lockReason.trim().length > 0
+      ? record.lockReason
+      : undefined;
+  return {
+    path: String(record.path),
+    access: record.access as ContractAccess,
+    edit: record.edit as ContractEdit,
+    ...(lock === undefined ? {} : { lock }),
+    ...(lockReason === undefined ? {} : { lockReason }),
+  };
+};
 
 /**
  * Validate the milestone header against the injected tracker/pm-notes expectation.
@@ -1440,6 +1485,8 @@ const emitPathLine = (entry: ContractPath): string => {
   const extras: string[] = [];
   if (entry.access !== CONTRACT_DEFAULT_ACCESS) extras.push(`access: ${quote(entry.access)}`);
   if (entry.edit !== CONTRACT_DEFAULT_EDIT) extras.push(`edit: ${quote(entry.edit)}`);
+  if (entry.lock !== undefined) extras.push(`lock: ${quote(entry.lock)}`);
+  if (entry.lockReason !== undefined) extras.push(`lockReason: ${quote(entry.lockReason)}`);
   if (extras.length === 0) return `- ${quote(entry.path)}`;
   return `- {path: ${quote(entry.path)}, ${extras.join(", ")}}`;
 };
@@ -1728,7 +1775,9 @@ const samePaths = (left: readonly ContractPath[], right: readonly ContractPath[]
     (entry, index) =>
       entry.path === right[index]?.path &&
       entry.access === right[index]?.access &&
-      entry.edit === right[index]?.edit,
+      entry.edit === right[index]?.edit &&
+      entry.lock === right[index]?.lock &&
+      entry.lockReason === right[index]?.lockReason,
   );
 
 /** Read the effective executor of a phase: absent reads `coder` (AC-F1-11). */

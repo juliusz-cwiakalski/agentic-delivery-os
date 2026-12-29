@@ -246,7 +246,12 @@ import {
   bundleReadReport,
   CHANGE_SECRET_PATTERNS,
   type ChangeRegisterGrammarValue,
+  type CompiledContractScope,
   type ContextBundleTicket,
+  type ContractConflictClass,
+  type ContractConflictLockClass,
+  type ContractConflictReason,
+  type ContractConflictVerdict,
   type CoordinatorSettings,
   type CoverageFileFact,
   changeFolderRecoveryGuidance,
@@ -256,6 +261,7 @@ import {
   classifyReviewSeatRound,
   classifyVerifyDocument,
   compareSeatBinding,
+  compileContractScope,
   composeMessage,
   computeDeliveryOrder,
   computeSpendReport,
@@ -302,6 +308,7 @@ import {
   emptyHandoverGate,
   emptyOpenItemsDocument,
   encodeStateServiceFrame,
+  evaluateContractConflict,
   evaluateCoordinatorRestartAdmission,
   evaluateHarnessModeAvailability,
   evaluateHeadCi,
@@ -365,6 +372,7 @@ import {
   LINT_CHANGE_GATE_SET,
   type LintChangeOutcome,
   type LintChangeRuntime,
+  type LockClassesRead,
   type LoopDelay,
   type LoopLogSink,
   type LoopSessionFacts,
@@ -419,6 +427,7 @@ import {
   parseHostIndexDocument,
   parseInstallRecord,
   parseLcovCoverage,
+  parseLockClasses,
   parseMutationFaultSet,
   parseOpenItemsValue,
   parsePlanMembers,
@@ -7152,6 +7161,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       nowMs,
       newFenceToken,
       readChangeFolder,
+      // GH-439 PH-03 (AC-08): the commit path fence reads the committing
+      // change's compiled contract scope and the same-repository live lanes'
+      // compiled scopes against the merge-base lock class table before staging.
+      readPathFence: (input) => commitPathFenceFor(input),
       // GH-436 F-8: the shipped `commit --from-phase` reads the stored phase's
       // title and criteria from the contract and its confirmed handover entry,
       // so the derived message is served through the production composition and
@@ -8263,12 +8276,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ...(map === undefined ? {} : { protected: [...map.protected] }),
             ...(map === undefined ? {} : { contract: [...(map.flags.contract ?? [])] }),
           };
+          const lockClassesRead = await readLockClassesAtBase();
+          const repository = resolveProductionRepository(undefined, { persist: false });
+          const lockClasses =
+            lockClassesRead.status === "read" ? lockClassesRead.base.table : undefined;
           const entries = refs.map((ref) => {
-            const read = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, ref);
+            const read = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, ref, {
+              lockClassesRead,
+              ...(repository === undefined ? {} : { repository }),
+            });
             const stored = contractRead(ref);
             const contractFlags = contractConflictFlagsOf(
               stored.ok ? stored.document.flags.active : [],
             );
+            const storedWriteAt = storedContractWriteAt(ref);
             if (read.status === "unreadable") {
               return { ref, declaration: "unreadable" as const, scope: {}, contractFlags };
             }
@@ -8278,6 +8299,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               declaration: paths.length === 0 ? ("missing" as const) : ("declared" as const),
               scope: read.scope,
               contractFlags,
+              compiledScope: read.compiled,
+              ...(repository === undefined ? {} : { repository }),
+              ...(storedWriteAt === undefined ? {} : { storedWriteAt }),
             };
           });
           return {
@@ -8287,6 +8311,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               laneCap: resolved.lane.maxConcurrentLanes,
               patterns,
               surfaceMap: map === undefined ? "unreadable" : "read",
+              ...(lockClasses === undefined ? {} : { lockClasses }),
+              ...(repository === undefined ? {} : { repository }),
             }),
           };
         },
@@ -13563,7 +13589,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * unreadable (RFIND-09): a read failure never establishes the "no durable
      * record" provisioning-pending fact.
      */
-    const liveDeclaredScopeOf = (ref: string, acquiredAt: string | undefined) => {
+    const liveDeclaredScopeOf = (
+      ref: string,
+      acquiredAt: string | undefined,
+      scopeOptions: {
+        readonly lockClassesRead?: LockClassesRead;
+        readonly repository?: string;
+      } = {},
+    ) => {
       const fact = durableLaneFactOf(ref);
       if (!fact.ok) return { ref, status: "unreadable" as const };
       return readLiveDeclaredScope({
@@ -13573,6 +13606,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         fs: notesFs,
         ...(acquiredAt === undefined ? {} : { acquiredAt }),
         ...(fact.recordedAt === undefined ? {} : { recordedAt: fact.recordedAt }),
+        ...(scopeOptions.lockClassesRead === undefined
+          ? {}
+          : { lockClassesRead: scopeOptions.lockClassesRead }),
+        ...(scopeOptions.repository === undefined ? {} : { repository: scopeOptions.repository }),
       });
     };
     /**
@@ -13582,17 +13619,31 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * still holds as provisioning pending (GH-686), re-resolving each
      * claim-fence round until readable.
      */
-    const resolveLiveDeclaredScopes = (refs: readonly string[]) => {
+    const resolveLiveDeclaredScopes = (
+      refs: readonly string[],
+      scopeOptions: {
+        readonly lockClassesRead?: LockClassesRead;
+        readonly repository?: string;
+      } = {},
+    ) => {
       const activeRead = readActiveLeases(store, nowMs());
-      const acquiredAtOf = (ref: string): string | undefined => {
+      const leaseOf = (ref: string) => {
         if (!activeRead.ok) return undefined;
-        const lease = activeRead.active.find(
+        return activeRead.active.find(
           (candidate) =>
             candidate.ref === ref && !isLeaseStale(candidate.heartbeatAgeMs, candidate.ttlMs),
         );
-        return lease?.acquiredAt;
       };
-      return refs.map((ref) => liveDeclaredScopeOf(ref, acquiredAtOf(ref)));
+      return refs.map((ref) => {
+        const lease = leaseOf(ref);
+        const repository = lease?.repository ?? scopeOptions.repository;
+        return liveDeclaredScopeOf(ref, lease?.acquiredAt, {
+          ...(scopeOptions.lockClassesRead === undefined
+            ? {}
+            : { lockClassesRead: scopeOptions.lockClassesRead }),
+          ...(repository === undefined ? {} : { repository }),
+        });
+      });
     };
     /**
      * The admission declared-scope facts (GH-472 AC-03, DEC-05/PROOF-03).
@@ -13607,11 +13658,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * scope keeps the delivered numeric-cap admission rather than admitting on
      * a scope nobody could read.
      */
-    const laneDeclaredScope = (
+    const laneDeclaredScope = async (
       repository: string,
       requestingRef: string,
       resume: boolean,
-    ):
+      lockClassesRead?: LockClassesRead,
+    ): Promise<
       | {
           readonly ok: true;
           readonly snapshot?: QueueDeclaredScope;
@@ -13623,7 +13675,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           readonly kind: "queue";
           readonly code: "queue.lease-conflict";
           readonly detail: string;
-        } => {
+        }
+    > => {
       const activeRead = resume
         ? readActiveLeases(store, nowMs(), { resuming: { repository, ref: requestingRef } })
         : readActiveLeases(store, nowMs());
@@ -13635,7 +13688,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         (lease) =>
           lease.repository === repository && !isLeaseStale(lease.heartbeatAgeMs, lease.ttlMs),
       );
-      const requested = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, requestingRef);
+      const requested = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, requestingRef, {
+        ...(lockClassesRead === undefined ? {} : { lockClassesRead }),
+        repository,
+      });
       if (requested.status === "unreadable") {
         if (!resume) return { ok: true, requestingScopeUnreadable: true };
         if (requested.rootAbsent === true) return { ok: true, requestingScopeUnreadable: false };
@@ -13655,11 +13711,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         requestingScopeUnreadable: false,
         snapshot: {
           requestedScope: requested.scope,
+          requestedCompiled: requested.compiled,
+          requestedRepository: repository,
           // GH-686: a live lane with no durable record yet, or a newly claimed
           // re-provisioning lease whose recorded worktree is absent, resolves
           // provisioning pending; a genuinely unreadable existing lane fails
           // closed. An in-checkout lane reads the invoking checkout (RFIND-22).
-          live: live.map((lease) => liveDeclaredScopeOf(lease.ref, lease.acquiredAt)),
+          live: live.map((lease) =>
+            liveDeclaredScopeOf(lease.ref, lease.acquiredAt, {
+              ...(lockClassesRead === undefined ? {} : { lockClassesRead }),
+              repository: lease.repository ?? repository,
+            }),
+          ),
         },
       };
     };
@@ -13893,9 +13956,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const ttlMs = leaseTtlMs;
         const isRetryableStateCode = (code: string): boolean =>
           code === "state.store.torn" || code === "state.lock.busy";
+        const lockClassesRead = await readLockClassesAtBase();
         let waitedMs = 0;
         for (;;) {
-          const scopeResult = laneDeclaredScope(repository, ref, resume);
+          const scopeResult = await laneDeclaredScope(repository, ref, resume, lockClassesRead);
           if (!scopeResult.ok) {
             if (scopeResult.kind === "queue") {
               return {
@@ -13944,7 +14008,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             },
             ...(scopeResult.snapshot === undefined ? {} : { declaredScope: scopeResult.snapshot }),
             ...(scopeResult.requestingScopeUnreadable ? { requestingScopeUnreadable: true } : {}),
-            resolveDeclaredScopes: (refs) => resolveLiveDeclaredScopes(refs),
+            resolveDeclaredScopes: (refs) =>
+              resolveLiveDeclaredScopes(refs, { lockClassesRead, repository }),
             sessionActivityRead: sessionActivityReadFor(settings),
             supportsSessionIntrospection: supportsSessionIntrospectionFor(),
           });
@@ -16121,6 +16186,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               return { ok: appended.ok };
             },
             nowIso,
+            readConflicts: async (ref) => {
+              try {
+                return await sameRepositoryConflictEntriesFor(ref);
+              } catch {
+                return [];
+              }
+            },
           },
           { ref: changeRef },
         );
@@ -17003,6 +17075,57 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return { ok: true, map: map.map, source: "merge-base" };
     };
     /**
+     * The lock-class table read at the merge base (GH-439 PH-02; DEC-01): the
+     * committed `.jaiship/config.yaml` at the merge base, never the working
+     * tree, so a change cannot widen the locks that classify it. An absent
+     * branch is a readable revision without a table; an unresolvable base, an
+     * absent declaration, an unparseable declaration or an invalid table is
+     * reported unreadable and resolves every declared path hard.
+     */
+    const readLockClassesAtBase = async (): Promise<LockClassesRead> => {
+      const mergeBase = await mergeBaseOf();
+      if (mergeBase === undefined) {
+        return {
+          status: "unreadable",
+          detail: "the merge base is unreadable; every declared path resolves hard",
+        };
+      }
+      let text: string | undefined;
+      try {
+        text = await gitBranches.readCommittedBlobAt({
+          ref: mergeBase,
+          path: COMMAND_POLICY_DECLARATION_PATH,
+          maxBytes: 256 * 1024,
+        });
+      } catch {
+        text = undefined;
+      }
+      if (text === undefined) {
+        return {
+          status: "unreadable",
+          detail: `no ${COMMAND_POLICY_DECLARATION_PATH} is readable at the merge base ${mergeBase}`,
+        };
+      }
+      const parsed = parseConfigYaml(text, "repository-committed", mergeBase);
+      if (!parsed.ok) {
+        return {
+          status: "unreadable",
+          detail: `${COMMAND_POLICY_DECLARATION_PATH} at the merge base ${mergeBase} does not parse`,
+        };
+      }
+      const declared = parsed.facts.values.lockClasses;
+      if (declared === undefined) return { status: "read", base: { ref: mergeBase } };
+      const lock = parseLockClasses(declared);
+      if (!lock.ok) {
+        const first = lock.failures[0];
+        return {
+          status: "unreadable",
+          detail: `the lock-class table at the merge base ${mergeBase} is invalid: ${first?.field ?? "lockClasses"} ${first?.detail ?? "is invalid"}`,
+        };
+      }
+      return { status: "read", base: { ref: mergeBase, table: lock.lockClasses } };
+    };
+    /**
      * One committed surface-map revision for the lint's map rules (GH-437
      * AC-04, AC-05): the declaration at `ref` through the delivered git read,
      * never the working tree. A ref that declares no `surfaceMap` branch is a
@@ -17230,6 +17353,198 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       } finally {
         rmSync(directory, { recursive: true, force: true });
       }
+    };
+    /** The first stored contract write instant for deterministic conflict order (DEC-04). */
+    const storedContractWriteAt = (ref: string): string | undefined => {
+      const located = contractStore.resolve(ref);
+      if (!located.ok) return undefined;
+      const event = readContractEvents(located.folder).find(
+        (candidate) => candidate.kind === "contract.written",
+      );
+      return event?.occurredAt;
+    };
+    type ProductionConflictEntry = {
+      readonly ref: string;
+      readonly refs: readonly string[];
+      readonly verdict: ContractConflictVerdict;
+      readonly conflictClass: ContractConflictClass;
+      readonly lockClass: ContractConflictLockClass;
+      readonly overlappingPaths: readonly string[];
+      readonly reason: ContractConflictReason;
+      readonly order: readonly string[];
+    };
+    /**
+     * GH-439 AC-06, AC-07: recompute same-repository conflict verdicts concerning
+     * one change from current stored contracts against live lanes and queue-ready
+     * changes. Read-only: no state, event or contract write; another-repository
+     * lane or entry is excluded, and a pair without an overlap is omitted.
+     */
+    const sameRepositoryConflictEntriesFor = async (
+      changeRef: string,
+    ): Promise<readonly ProductionConflictEntry[]> => {
+      const currentRead = contractRead(changeRef);
+      if (!currentRead.ok) return [];
+      const repository = resolveProductionRepository(undefined, { persist: false });
+      const lockClassesRead = await readLockClassesAtBase();
+      const lockClasses =
+        lockClassesRead.status === "read" ? lockClassesRead.base.table : undefined;
+      const currentStoredAt = storedContractWriteAt(changeRef);
+      const currentScope: CompiledContractScope = compileContractScope({
+        ref: changeRef,
+        revision: currentRead.document.revision,
+        work: currentRead.document.work,
+        ...(lockClasses === undefined ? {} : { lockClasses }),
+        ...(repository === undefined ? {} : { repository }),
+        ...(currentStoredAt === undefined ? {} : { storedWriteAt: currentStoredAt }),
+      });
+      const candidates = new Map<string, string | undefined>();
+      const addCandidate = (ref: string, candidateRepository: string | undefined): void => {
+        if (ref === changeRef || candidates.has(ref)) return;
+        candidates.set(ref, candidateRepository);
+      };
+      const active = readActiveLeases(store, nowMs());
+      if (active.ok) {
+        for (const lease of active.active) {
+          if (lease.heartbeatAgeMs > lease.ttlMs) continue;
+          addCandidate(lease.ref, lease.repository);
+        }
+      }
+      const queueEntries = readQueueEntries(store);
+      if (queueEntries.ok) {
+        for (const entry of queueEntries.latest) addCandidate(entry.ref, entry.repository);
+      }
+      const orderedCandidates = [...candidates.entries()].sort((left, right) =>
+        left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0,
+      );
+      const conflicts: ProductionConflictEntry[] = [];
+      for (const [otherRef, recordedRepository] of orderedCandidates) {
+        if (
+          repository !== undefined &&
+          recordedRepository !== undefined &&
+          recordedRepository !== repository
+        ) {
+          continue;
+        }
+        const otherRead = contractRead(otherRef);
+        if (!otherRead.ok) continue;
+        const otherRepository = recordedRepository ?? repository;
+        const otherStoredAt = storedContractWriteAt(otherRef);
+        const otherScope = compileContractScope({
+          ref: otherRef,
+          revision: otherRead.document.revision,
+          work: otherRead.document.work,
+          ...(lockClasses === undefined ? {} : { lockClasses }),
+          ...(otherRepository === undefined ? {} : { repository: otherRepository }),
+          ...(otherStoredAt === undefined ? {} : { storedWriteAt: otherStoredAt }),
+        });
+        const payload = evaluateContractConflict(currentScope, otherScope);
+        if (payload.reason === "different-repository" || payload.reason === "no-overlap") {
+          continue;
+        }
+        const refs = changeRef < otherRef ? [changeRef, otherRef] : [otherRef, changeRef];
+        conflicts.push({
+          ref: otherRef,
+          refs,
+          verdict: payload.verdict,
+          conflictClass: payload.conflictClass,
+          lockClass: payload.lockClass,
+          overlappingPaths: payload.overlappingPaths,
+          reason: payload.reason,
+          order: payload.order,
+        });
+      }
+      return conflicts;
+    };
+    /**
+     * GH-439 PH-03 (AC-08, DEC-07): read the committing change's compiled
+     * scope and every same-repository live lane's compiled paths for the commit
+     * path fence, excluding the change's own lane and other repositories. The
+     * read is read-only: no state, event or contract write.
+     */
+    const commitPathFenceFor = async (input: {
+      readonly changeRef: string;
+      readonly candidatePaths: readonly string[];
+      readonly declaredPaths: readonly string[];
+    }) => {
+      const { changeRef, declaredPaths } = input;
+      const repository = resolveProductionRepository(undefined, { persist: false });
+      const lockClassesRead = await readLockClassesAtBase();
+      const lockClasses =
+        lockClassesRead.status === "read" ? lockClassesRead.base.table : undefined;
+      const currentRead = contractRead(changeRef);
+      let compiled:
+        | readonly {
+            readonly path: string;
+            readonly access: "read" | "write";
+            readonly lockClass: "hard" | "soft";
+          }[]
+        | undefined;
+      if (currentRead.ok) {
+        const scope = compileContractScope({
+          ref: changeRef,
+          revision: currentRead.document.revision,
+          work: currentRead.document.work,
+          ...(lockClasses === undefined ? {} : { lockClasses }),
+          ...(repository === undefined ? {} : { repository }),
+        });
+        compiled = scope.paths.map((entry) => ({
+          path: entry.path,
+          access: entry.access === "write" ? "write" : "read",
+          lockClass: entry.lockClass === "soft" ? "soft" : "hard",
+        }));
+      }
+      const liveLocks: {
+        readonly ref: string;
+        readonly repository?: string;
+        readonly paths: readonly {
+          readonly path: string;
+          readonly access: "read" | "write";
+          readonly lockClass: "hard" | "soft";
+        }[];
+      }[] = [];
+      const activeRead = readActiveLeases(store, nowMs());
+      if (activeRead.ok) {
+        for (const lease of activeRead.active) {
+          if (lease.ref === changeRef) continue;
+          if (lease.heartbeatAgeMs > lease.ttlMs) continue;
+          if (
+            repository !== undefined &&
+            lease.repository !== undefined &&
+            lease.repository !== repository
+          ) {
+            continue;
+          }
+          const leaseRepository = lease.repository ?? repository;
+          const resolved = liveDeclaredScopeOf(lease.ref, lease.acquiredAt, {
+            lockClassesRead,
+            ...(leaseRepository === undefined ? {} : { repository: leaseRepository }),
+          });
+          let paths = resolved.status === "resolved" ? resolved.compiled?.paths : undefined;
+          if (paths === undefined) {
+            const read = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, lease.ref, {
+              lockClassesRead,
+              ...(leaseRepository === undefined ? {} : { repository: leaseRepository }),
+            });
+            if (read.status === "resolved") paths = read.compiled?.paths;
+          }
+          if (paths === undefined || paths.length === 0) continue;
+          liveLocks.push({
+            ref: lease.ref,
+            ...(leaseRepository === undefined ? {} : { repository: leaseRepository }),
+            paths: paths.map((entry) => ({
+              path: entry.path,
+              access: entry.access === "write" ? "write" : "read",
+              lockClass: entry.lockClass === "soft" ? "soft" : "hard",
+            })),
+          });
+        }
+      }
+      return {
+        ...(repository === undefined ? {} : { repository }),
+        ...(compiled === undefined ? {} : { compiled }),
+        declared: declaredPaths,
+        liveLocks,
+      };
     };
     const contractRuntime: import("./commands/contract.js").ContractCommandRuntime = {
       readFile: (path) => {
@@ -17464,6 +17779,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         } catch {
           return false;
         }
+      },
+      // GH-439 PH-02 (AC-03, AC-04; DEC-03, DEC-04): both stored contracts are
+      // read under one invocation repository identity and the merge-base lock
+      // table; an unresolved identity compares conservatively as same.
+      conflictContext: async () => {
+        const repository = resolveProductionRepository(undefined, { persist: false });
+        return {
+          lockClasses: await readLockClassesAtBase(),
+          ...(repository === undefined ? {} : { repository }),
+          storedWriteAt: storedContractWriteAt,
+        };
       },
       // GH-437 PH-02 (AC-02, AC-15; DEC-03, DEC-04): the proposal's injected
       // sources. The map and the review diff are read at the merge base; the
@@ -17969,6 +18295,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       state: (ref) => foldedStateOf(ref),
       ownerAddOns: (ref) => ownerAddOnReportOf(ref),
       readReviewSeats: (changeRef: string) => reviewSeatReaderFor(changeRef),
+      readConflicts: async (ref) => {
+        try {
+          return await sameRepositoryConflictEntriesFor(ref);
+        } catch {
+          return [];
+        }
+      },
       // GH-436 DEC-17, AC-32: the brief reports the fetch rate per role and
       // phase and the served-read amplification from the host-local store. Both
       // are reported signals against their targets, never a gate; a missing or
