@@ -53,6 +53,7 @@ import {
 } from "../../packages/core/src/domain/capsule";
 import { decideCommandPolicy } from "../../packages/core/src/domain/command-policy";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
+import { resolveMutationObligation } from "../../packages/core/src/domain/obligation-mutate";
 
 const TMP = join(process.cwd(), "tmp", "tmpdir");
 const REF = "GH-999";
@@ -550,6 +551,15 @@ describe("TC-06 mutation and removal run in a copy and record leg mutant evidenc
   }, 30_000);
 
   test("a command-less method test proof runs its resolved command under --removal and keeps its own declared test path", async () => {
+    const resolved = resolveMutationObligation(documentOf(), "PROOF-02");
+    expect(resolved.ok).toBe(true);
+    if (resolved.ok) {
+      expect(resolved.command).toEqual({
+        argv: ["bun", "test", "src/value.test.ts"],
+        cwd: ".",
+        origin: "tool",
+      });
+    }
     const facts = scratch();
     try {
       const sourceBefore = readFileSync(join(facts.repo, "src", "value.ts"), "utf8");
