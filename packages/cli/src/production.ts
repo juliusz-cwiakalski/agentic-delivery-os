@@ -18697,17 +18697,22 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return changed.length > 0;
       })();
       // `noFurtherRound`: `review rounds allowed` refuses the round after the
-      // latest recorded verdict. No verdict is unknown, never "no further round".
+      // latest recorded verdict. Only reviewer-seat findings (raisedBy
+      // reviewer) earn the reviewer's next round, so a closed pre-code-reader
+      // material finding never earns it. No verdict is unknown, never "no
+      // further round".
       const noFurtherRound = ((): boolean | undefined => {
         if (latestReviewRound === undefined) return undefined;
         const answer = reviewRoundsAllowed({
           reader: "reviewer",
           round: latestReviewRound.round + 1,
-          findings: foldedFindings.map((finding) => ({
-            ...(finding.materiality === undefined ? {} : { materiality: finding.materiality }),
-            ...(finding.category === undefined ? {} : { category: finding.category }),
-            ...(finding.round === undefined ? {} : { round: finding.round }),
-          })),
+          findings: foldedFindings
+            .filter((finding) => finding.raisedBy === "reviewer")
+            .map((finding) => ({
+              ...(finding.materiality === undefined ? {} : { materiality: finding.materiality }),
+              ...(finding.category === undefined ? {} : { category: finding.category }),
+              ...(finding.round === undefined ? {} : { round: finding.round }),
+            })),
           largeChange: isLargeChange(document),
         });
         return !answer.allowed;
