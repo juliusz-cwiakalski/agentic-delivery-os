@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-439"
-revision: 11
+revision: 12
 generatedBy: "contract set@0.1.0"
 title: "Paths: the conflict verdict and the locks (structured change artifacts, T6)"
 kind: "feature"
@@ -23,6 +23,7 @@ goal:
     - "doc/spec/features/feature-commit-primitive.md"
     - "doc/spec/features/feature-dispatch-engine.md"
     - "doc/spec/nonfunctional.md"
+    - "doc/quality/test-specs/test-spec-dispatch-engine.md"
     - "doc/spec/features/feature-queue-ready.md"
     - "doc/spec/features/feature-delivery-order.md"
     - "doc/spec/features/feature-brief.md"
@@ -33,6 +34,7 @@ goal:
     - "doc/spec/features/feature-metrics.md"
     - "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md"
     - "doc/guides/change-lifecycle.md"
+    - "doc/guides/engine-first-operations.md"
     - "doc/planning/oss-tooling/delivery-master-plan.md"
     - "doc/planning/oss-tooling/cli-command-registry.md"
     - "doc/planning/oss-tooling/milestones/m6/commands/contract.md"
@@ -375,6 +377,7 @@ work:
         - "doc/spec/features/feature-commit-primitive.md"
         - "doc/spec/features/feature-dispatch-engine.md"
         - "doc/spec/nonfunctional.md"
+        - "doc/quality/test-specs/test-spec-dispatch-engine.md"
         - "doc/spec/features/feature-queue-ready.md"
         - "doc/spec/features/feature-delivery-order.md"
         - "doc/spec/features/feature-brief.md"
@@ -385,6 +388,7 @@ work:
         - "doc/spec/features/feature-metrics.md"
         - "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md"
         - "doc/guides/change-lifecycle.md"
+        - "doc/guides/engine-first-operations.md"
       steps:
         - id: "PH-04-S01"
           action: "Reconcile only current-truth `doc/spec/**` (incl. `feature-adapter-reference-behavior.md`) and `doc/guides/change-lifecycle.md` to delivered behavior: lock-class table (`delivery.lock-classes.v1`, hard>soft, default hard, merge-base read, all-hard fallback, frozen sets); contract `lock: hard`, required `lockReason`, no demotion; compiled scope, caller/consumer-supplied repository identity; same-repository verdict; hard-exclusive/soft admission; brief/push verdicts; commit fence (`commit.path.hard-locked`, non-gating soft overlap/undeclared warning, out-of-scope finding); add GH-439 to `links.related_changes`, keeping prior entries/markers; preserve pinned phrases, `last_updated` dates, live count/verb expressions (`230 identities`, `229 delivered rows`, `BASELINE_ROWS.length + 196`, `162 configuration keys`, `Seven verbs`) so `cmd-docs` passes; remain live pins until PH-05 moves docs and pins together; no other stale phrase; touch no tests, `.changeset` or `doc/planning/**`."
