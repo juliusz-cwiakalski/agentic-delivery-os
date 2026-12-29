@@ -580,12 +580,15 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
   const supervisorKind =
     composition.supervisorKind ??
     (platform === "linux" ? "systemd-user" : platform === "darwin" ? "launchd" : "windows-service");
-  const scope = daemonScopeDigest(composition.stateDirectory);
   // The value the `<environmentName>` binding names. It is the composition's own
   // state directory unless a repository-scoped policy passes the host root, so a
   // re-entered child resolves the same project state root the parent did.
   const stateDirectoryBinding =
     composition.stateDirectoryEnvironmentValue ?? composition.stateDirectory;
+  // GH-417 host-scoped service: the state service lock scope is the host root it
+  // serves (the same value the service-main host-scoped lock writes), so daemon
+  // composition recognises its own live service instead of a foreign root.
+  const scope = daemonScopeDigest(stateDirectoryBinding);
   // The unit's working directory: a project-scoped state root is derived from the
   // checkout, so the unit must run where the checkout identity resolves.
   const workingDirectory = composition.workingDirectory;
