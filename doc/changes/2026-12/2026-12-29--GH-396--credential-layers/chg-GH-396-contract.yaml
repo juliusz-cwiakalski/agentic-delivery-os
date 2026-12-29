@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-396"
-revision: 11
+revision: 12
 generatedBy: "contract path-sync@0.1.0"
 title: "Add host-only credential layers and bindings"
 kind: "feature"
@@ -282,16 +282,6 @@ work:
       goal: "As a coder-executor phase, add the credentials guide link in doc/documentation-handbook.md (outside the doc-syncer allowed surface), dispatch @decision-advisor to author doc/decisions/ADR-0016-credential-layers.md as Proposed noting the ticket's ADR-0015 citation mismatch, update decision index and register, register the credentials guide in the forbidden-literals registry, update doc-conformance, identity-docs, decision-record and reference-behavior pins, add the five-package minor changeset, and run final doc guards, changeset, inventories, consumer check, typecheck, boundaries, format, ts-test and ts-aggregate verification after PH-04 docs land with the acceptance carrier green; never edit the declared acceptance test path."
       criteria: ["AC-09", "AC-10", "AC-11", "AC-12"]
       paths:
-        - {path: "doc/decisions/ADR-0016-credential-layers.md", edit: "add"}
-        - "doc/decisions/00-index.md"
-        - "doc/decisions/00-register.md"
-        - "doc/documentation-handbook.md"
-        - {path: ".changeset/gh-396-credential-layers-minor.md", edit: "add"}
-        - "scripts/checks/forbidden-literals.registry.json"
-        - "tests/checks/doc-conformance.test.ts"
-        - "tests/checks/identity-docs.test.ts"
-        - "tests/checks/decision-record.test.ts"
-        - "tests/structure/reference-behavior.test.ts"
         - {path: "tests/checks/forbidden-literals.test.ts", access: "read"}
         - {path: "tests/checks/vocabulary-prose.test.ts", access: "read"}
         - {path: "tests/structure/changeset-additivity.test.ts", access: "read"}
