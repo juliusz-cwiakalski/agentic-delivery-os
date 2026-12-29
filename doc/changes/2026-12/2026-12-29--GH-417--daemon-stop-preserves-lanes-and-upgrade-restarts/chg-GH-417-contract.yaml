@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-417"
-revision: 14
+revision: 15
 generatedBy: "contract path-sync@0.1.0"
 title: "M4-S46: A stop or restart of the daemon leaves in-flight lanes running, and an upgrade starts the daemon again (M4)"
 kind: "fix"
@@ -483,7 +483,7 @@ work:
         - "tests/checks/engine-first-doc-reconciliation.test.ts"
         - "tests/checks/identity-docs.test.ts"
         - "tests/checks/install-conformance-mutants.test.ts"
-        - "tests/checks/error-table-sync.test.ts"
+        - {path: "tests/checks/error-table-sync.test.ts", access: "read"}
         - "tests/checks/contract-error-table.test.ts"
         - "tests/checks/state-shard-spec-current-truth.test.ts"
         - "tests/checks/t5-current-truth.test.ts"
