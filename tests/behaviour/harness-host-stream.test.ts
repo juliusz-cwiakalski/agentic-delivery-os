@@ -6,7 +6,15 @@
  * only harness suite allowed `process.execPath` (test plan TC-OCS-071).
  */
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+} from "node:fs";
 import { join } from "node:path";
 import {
   createHostSpawnRunner,
@@ -239,6 +247,127 @@ describe("TC-OCS-052 host streaming starter", () => {
     expect(source).toContain("16 * 1024 * 1024");
     expect(source).toContain("output truncated");
   });
+});
+
+/**
+ * TC-12 (GH-417 AC-12) — file-backed lane output writes directly into
+ * lane-owned files inherited as child descriptors, creates no parent output
+ * pipe, tails lines from the files under the output bounds, and keeps the
+ * child writing after the parent stream closes.
+ */
+describe("GH-417 file-backed lane output", () => {
+  test("inherits lane-owned files as child stdio with no parent pipe and tails lines from them", async () => {
+    await withRoot(async (root) => {
+      const stdoutPath = join(root, "lane.stdout.log");
+      const stderrPath = join(root, "lane.stderr.log");
+      const script = [
+        'process.stdout.write(JSON.stringify({ type: "step_start", line: "first" }) + "\\n");',
+        'process.stderr.write("stderr-first\\n");',
+        'setTimeout(() => { process.stdout.write(JSON.stringify({ type: "step_finish", line: "second" }) + "\\n"); }, 120);',
+        "setTimeout(() => { process.exit(0); }, 260);",
+      ].join("\n");
+      const starter = createHostSpawnStarter();
+      const stream = starter(process.execPath, ["-e", script], {
+        cwd: root,
+        env: {},
+        handleTimeoutMs: 5_000,
+        stdoutPath,
+        stderrPath,
+      });
+      const iterator = stream.lines[Symbol.asyncIterator]();
+      const first = await iterator.next();
+      expect(first.done).toBe(false);
+      expect(String(first.value)).toContain('"line":"first"');
+      if (process.platform === "linux" && stream.pid !== undefined) {
+        const fd1 = readlinkSync(`/proc/${String(stream.pid)}/fd/1`);
+        const fd2 = readlinkSync(`/proc/${String(stream.pid)}/fd/2`);
+        expect(fd1).not.toStartWith("pipe:");
+        expect(fd1).toEndWith("lane.stdout.log");
+        expect(fd2).not.toStartWith("pipe:");
+        expect(fd2).toEndWith("lane.stderr.log");
+      }
+      const rest: string[] = [];
+      for (;;) {
+        const next = await iterator.next();
+        if (next.done) break;
+        rest.push(next.value);
+      }
+      const result = await stream.completion;
+      expect(result.status, spawnDiagnostic(result)).toBe(0);
+      expect(result.timedOut).toBe(false);
+      expect(rest.join("\n")).toContain('"line":"second"');
+      expect(result.stdout).toContain('"line":"first"');
+      expect(result.stdout).toContain('"line":"second"');
+      expect(existsSync(stdoutPath)).toBe(true);
+      expect(existsSync(stderrPath)).toBe(true);
+      const stdoutText = readFileSync(stdoutPath, "utf8");
+      const stderrText = readFileSync(stderrPath, "utf8");
+      expect(stdoutText).toContain('"line":"first"');
+      expect(stdoutText).toContain('"line":"second"');
+      expect(stderrText).toContain("stderr-first");
+      expect(result.stderr).toContain("stderr-first");
+    });
+  }, 30_000);
+
+  test("bounded output still applies to file-backed stdout", async () => {
+    await withRoot(async (root) => {
+      const stdoutPath = join(root, "oversized.stdout.log");
+      const stderrPath = join(root, "oversized.stderr.log");
+      const bytes = 16 * 1024 * 1024 + 4_096;
+      const script = [
+        `const chunk = "z".repeat(1024 * 1024);`,
+        `for (let written = 0; written < ${String(bytes)}; written += chunk.length) process.stdout.write(chunk);`,
+        "process.exit(0);",
+      ].join("\n");
+      const starter = createHostSpawnStarter();
+      const stream = starter(process.execPath, ["-e", script], {
+        cwd: root,
+        env: {},
+        handleTimeoutMs: 20_000,
+        stdoutPath,
+        stderrPath,
+      });
+      const result = await stream.completion;
+      expect(result.status, spawnDiagnostic(result)).toBe(0);
+      expect(result.timedOut).toBe(false);
+      expect(result.stdout).toEndWith("[output truncated]");
+      expect(result.stdout.length).toBeLessThanOrEqual(16 * 1024 * 1024 + 64);
+      expect(readFileSync(stdoutPath, "utf8").length).toBeGreaterThanOrEqual(bytes);
+    });
+  }, 30_000);
+
+  test("a lane child keeps writing to its files after the parent stream closes", async () => {
+    await withRoot(async (root) => {
+      const stdoutPath = join(root, "survivor.stdout.log");
+      const stderrPath = join(root, "survivor.stderr.log");
+      const script = [
+        'process.stdout.write(JSON.stringify({ line: "before-close" }) + "\\n");',
+        'setTimeout(() => { process.stdout.write(JSON.stringify({ line: "after-close" }) + "\\n"); process.stderr.write("stderr-after-close\\n"); }, 180);',
+        "setTimeout(() => { process.exit(0); }, 320);",
+      ].join("\n");
+      const starter = createHostSpawnStarter();
+      const stream = starter(process.execPath, ["-e", script], {
+        cwd: root,
+        env: {},
+        handleTimeoutMs: 5_000,
+        stdoutPath,
+        stderrPath,
+      });
+      const iterator = stream.lines[Symbol.asyncIterator]();
+      const first = await iterator.next();
+      expect(first.done).toBe(false);
+      expect(String(first.value)).toContain("before-close");
+      if (typeof iterator.return === "function") await iterator.return();
+      const result = await stream.completion;
+      expect(result.status, spawnDiagnostic(result)).toBe(0);
+      expect(result.timedOut).toBe(false);
+      const stdoutText = readFileSync(stdoutPath, "utf8");
+      const stderrText = readFileSync(stderrPath, "utf8");
+      expect(stdoutText).toContain("before-close");
+      expect(stdoutText).toContain("after-close");
+      expect(stderrText).toContain("stderr-after-close");
+    });
+  }, 30_000);
 });
 
 /**

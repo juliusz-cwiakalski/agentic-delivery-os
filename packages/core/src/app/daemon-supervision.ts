@@ -102,6 +102,15 @@ export type SupervisionPorts = {
   ) => boolean;
   readonly nowIso: () => string;
   /**
+   * GH-417 AC-09: the launcher identity source recorded on each launched lane.
+   * Absent keeps pre-change lane records without an execution identity.
+   */
+  readonly launchIdentity?: {
+    readonly newLaunchToken?: () => string;
+    readonly root?: string;
+    readonly processStartTimeMs?: (pid: number) => number | undefined;
+  };
+  /**
    * The delivered restart-admission/economics seam for a corroborated stall.
    * Absent means the cycle reports `restart-admission-unavailable` instead of
    * silently marking the lane failed.
@@ -283,6 +292,23 @@ export const runSupervisionCycle = async (input: SupervisionInput): Promise<Supe
   }
   const previous = latestLaneFor(input.store, action.ref);
   const nowIso = input.ports.nowIso();
+  const spawnOrdinal = nextSpawnOrdinal(previous);
+  const launchIdentityPort = input.ports.launchIdentity;
+  const startMs =
+    started.processId === undefined
+      ? undefined
+      : launchIdentityPort?.processStartTimeMs?.(started.processId);
+  const executionIdentity: DaemonLaneRecord["executionIdentity"] =
+    launchIdentityPort === undefined
+      ? undefined
+      : {
+          launchToken:
+            launchIdentityPort.newLaunchToken?.() ??
+            `launch-${action.ref}-${String(spawnOrdinal)}-${nowIso}`,
+          ...(started.processId === undefined ? {} : { processGroupId: started.processId }),
+          ...(startMs === undefined ? {} : { leaderProcessStartMs: startMs }),
+          ...(launchIdentityPort.root === undefined ? {} : { root: launchIdentityPort.root }),
+        };
   const delivering = shapeDaemonLane({
     ref: action.ref,
     state: "delivering",
@@ -290,13 +316,14 @@ export const runSupervisionCycle = async (input: SupervisionInput): Promise<Supe
     sessionId: started.sessionId,
     ...(started.processId === undefined ? {} : { processId: started.processId }),
     ...(previous?.ledgerPosition === undefined ? {} : { ledgerPosition: previous.ledgerPosition }),
-    spawnOrdinal: nextSpawnOrdinal(previous),
+    spawnOrdinal,
     ...(previous?.resumeIntent === undefined ? {} : { resumeIntent: previous.resumeIntent }),
     ...(previous?.providerProfile !== undefined
       ? { providerProfile: previous.providerProfile }
       : nominatedProfile === undefined
         ? {}
         : { providerProfile: nominatedProfile }),
+    ...(executionIdentity === undefined ? {} : { executionIdentity }),
     recordedAt: nowIso,
   });
   const recorded = appendDaemonLane(input.store, input.fenceToken, delivering);

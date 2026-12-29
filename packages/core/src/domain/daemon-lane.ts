@@ -49,6 +49,8 @@ export type LaneShapingInput = {
   readonly resumeIntent?: DaemonResumeIntent;
   /** The nominated provider profile (GH-294 DM-2); absent keeps the delivered shape. */
   readonly providerProfile?: string;
+  /** The optional launch identity (GH-417 AC-09); preserved through later records. */
+  readonly executionIdentity?: DaemonLaneRecord["executionIdentity"];
   readonly recordedAt: string;
 };
 
@@ -73,6 +75,7 @@ export const shapeDaemonLane = (input: LaneShapingInput): DaemonLaneRecord => ({
   ...(input.classification === undefined ? {} : { classification: input.classification }),
   ...(input.resumeIntent === undefined ? {} : { resumeIntent: input.resumeIntent }),
   ...(input.providerProfile === undefined ? {} : { providerProfile: input.providerProfile }),
+  ...(input.executionIdentity === undefined ? {} : { executionIdentity: input.executionIdentity }),
   recordedAt: input.recordedAt,
 });
 

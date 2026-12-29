@@ -109,6 +109,20 @@ export const renderInstallStatus = (payload: Record<string, unknown>): string =>
   return `${lines.join("\n")}\n`;
 };
 
+/** The daemon disposition line, with the exact supervised and unsupervised phrases. */
+const daemonOutcomeLine = (outcome: InstallOutcome): string => {
+  if (outcome.daemon === "drained-and-started-again") {
+    const instance = outcome.daemonInstance;
+    return instance === undefined
+      ? "daemon: drained and started again"
+      : `daemon: drained and started again with instance ${instance.instanceId} (pid ${String(instance.pid)})`;
+  }
+  if (outcome.daemon === "stopped-not-supervised") {
+    return `daemon: stopped, not managed by a supervisor; start it with ${outcome.daemonStartCommand ?? "jaiship daemon start"}`;
+  }
+  return `daemon: ${outcome.daemon}`;
+};
+
 /** Render one completed lifecycle outcome. */
 export const renderInstallOutcome = (outcome: InstallOutcome): string => {
   const lines = [
@@ -133,7 +147,7 @@ export const renderInstallOutcome = (outcome: InstallOutcome): string => {
               : `${outcome.reconciliation.previous.commit}`
           })`,
         ]),
-    `daemon: ${outcome.daemon}`,
+    daemonOutcomeLine(outcome),
     ...(outcome.definitions === undefined ? [] : definitionsOutcomeLine(outcome.definitions)),
     ...outcome.advisories,
     ...(outcome.pathBlock === undefined

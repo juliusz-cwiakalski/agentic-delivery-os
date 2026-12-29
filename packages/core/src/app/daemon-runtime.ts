@@ -165,7 +165,7 @@ const laneCounts = (lanes: readonly DaemonLaneRecord[]): DaemonLaneCounts => {
   for (const lane of latest.values()) {
     if (lane.state === "delivering") counts.delivering += 1;
     else if (lane.state === "failed") counts.failed += 1;
-    else if (lane.state === "detached") counts.parked += 1;
+    else if (lane.state === "detached" || lane.state === "parked") counts.parked += 1;
     else counts.idle += 1;
   }
   return counts;

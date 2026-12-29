@@ -5,18 +5,29 @@
  */
 import { describe, expect, test } from "bun:test";
 import {
+  appendCommandReceipt,
   appendOutboxEffect,
   beginCommitEffect,
+  claimQueueLease,
+  declareQueueEntry,
   detectDaemonEffects,
+  queueLaneLeaseRecordKey,
   readCommandReceipts,
   readOutboxEffects,
+  readQueueLeases,
   recordRedriveRequest,
   recoverCommitEffect,
+  releaseQueueLease,
 } from "../../packages/core/src/app/index";
+import { drainOutboxOnce, storeShardPort } from "../../packages/core/src/app/outbox-drainer";
+import { asyncIntentOf } from "../../packages/core/src/app/outbox";
 import {
+  COMMAND_RECEIPT_SCHEMA,
   type CommitLogPort,
   OUTBOX_EFFECT_PAYLOAD_SCHEMA,
   type OutboxEffectRecord,
+  QUEUE_LEASE_RECORD_KIND,
+  QUEUE_LEASE_SCHEMA,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
 import {
@@ -383,6 +394,289 @@ describe("GH-238 external effects", () => {
       });
       expect(appended.ok && appended.record.attempt).toBe(0);
       expect(readOutboxEffects(store).ok).toBe(true);
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+describe("GH-417 TC-11 external-operation capacity releases only on effect-owner provider evidence", () => {
+  const REPO = "github.com/acme/effects";
+  const TTL = 90_000;
+  const nowMs = Date.parse(NOW);
+  const staleMs = nowMs + TTL + 1_000;
+  const staleIso = new Date(staleMs).toISOString();
+
+  const declareRef = (store: StateStorePort, ref: string): void => {
+    const declared = declareQueueEntry(store, {
+      ref,
+      repository: REPO,
+      repositoryRoot: "/work/widgets",
+      priority: 1,
+      recordedAt: NOW,
+      fenceToken: `seed-entry-${ref}`,
+    });
+    expect(declared.ok).toBe(true);
+  };
+
+  const seedExternalLease = (store: StateStorePort, ref: string, effectId: string): void => {
+    const acquired = store.acquireFence(`seed-external-${ref}`);
+    expect(acquired.ok).toBe(true);
+    if (!acquired.ok) return;
+    const record = {
+      schema: QUEUE_LEASE_SCHEMA,
+      leaseId: `${REPO}#dispatch@${NOW}`,
+      scope: "worktree" as const,
+      repository: REPO,
+      holder: "dispatch",
+      ref,
+      runner: "dispatch",
+      weightClass: "standard" as const,
+      operation: "acquired" as const,
+      acquiredAt: NOW,
+      heartbeatAt: NOW,
+      ttlMs: TTL,
+      recordedAt: NOW,
+      capacityBasis: "external-operation" as const,
+      effectId,
+    };
+    const appended = store.append(acquired.value.handle, {
+      kind: QUEUE_LEASE_RECORD_KIND,
+      recordKey: queueLaneLeaseRecordKey(REPO, ref),
+      payload: record as never,
+    });
+    expect(appended.ok).toBe(true);
+    store.releaseFence(acquired.value.handle);
+  };
+
+  const claimOther = (store: StateStorePort, fenceToken: string) =>
+    claimQueueLease(store, {
+      ref: "GH-201",
+      holder: "dispatch",
+      runner: "dispatch",
+      weightClass: "standard",
+      nowIso: staleIso,
+      nowMs: staleMs,
+      fenceToken,
+      noRenewal: true,
+      lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+    });
+
+  const appendReceipt = (
+    store: StateStorePort,
+    input: {
+      readonly effectId: string;
+      readonly status: "applied" | "failed" | "unknown" | "already-applied";
+      readonly evidence: readonly { readonly key: string; readonly value: string }[];
+      readonly attempt: number;
+    },
+  ) => {
+    const appended = appendCommandReceipt(store, `receipt-${input.effectId}-${input.attempt}`, {
+      schema: COMMAND_RECEIPT_SCHEMA,
+      effectId: input.effectId,
+      attempt: input.attempt,
+      queryVerdict: "found",
+      status: input.status,
+      evidence: input.evidence,
+      recordedAt: NOW,
+    });
+    expect(appended.ok).toBe(true);
+    return appended;
+  };
+
+  for (const terminalStatus of ["applied", "failed"] as const) {
+    test(`a terminal ${terminalStatus} CommandReceiptRecord with provider evidence releases the linked external lease`, () => {
+      const { root, store } = storeFixture();
+      try {
+        declareRef(store, "GH-200");
+        declareRef(store, "GH-201");
+        const effectId = `effect-gh417-${terminalStatus}`;
+        seedExternalLease(store, "GH-200", effectId);
+
+        const blocked = claimOther(store, "claim-blocked");
+        expect(blocked.ok).toBe(false);
+        if (!blocked.ok) {
+          expect(blocked.code).toBe("queue.lease-conflict");
+          expect(blocked.detail).toContain("lane-cap");
+        }
+
+        appendReceipt(store, {
+          effectId,
+          status: "unknown",
+          evidence: [{ key: "provider", value: "pending" }],
+          attempt: 1,
+        });
+        appendReceipt(store, { effectId, status: terminalStatus, evidence: [], attempt: 2 });
+        appendReceipt(store, {
+          effectId,
+          status: "already-applied",
+          evidence: [{ key: "provider", value: "ok" }],
+          attempt: 3,
+        });
+        appendReceipt(store, {
+          effectId: "effect-gh417-other",
+          status: terminalStatus,
+          evidence: [{ key: "provider", value: "ok" }],
+          attempt: 4,
+        });
+        const stillBlocked = claimOther(store, "claim-still-blocked");
+        expect(stillBlocked.ok).toBe(false);
+        if (!stillBlocked.ok) expect(stillBlocked.code).toBe("queue.lease-conflict");
+        const before = readQueueLeases(store);
+        expect(before.ok).toBe(true);
+        if (before.ok) {
+          expect(
+            before.records.some(
+              (record) =>
+                record.ref === "GH-200" &&
+                record.releaseEvidence !== undefined &&
+                record.releaseEvidence.length > 0,
+            ),
+          ).toBe(false);
+        }
+
+        appendReceipt(store, {
+          effectId,
+          status: terminalStatus,
+          evidence: [{ key: "provider", value: "ok" }],
+          attempt: 5,
+        });
+        const leases = readQueueLeases(store);
+        expect(leases.ok).toBe(true);
+        if (leases.ok) {
+          const release = leases.records.filter((record) => record.ref === "GH-200").at(-1);
+          expect(release?.operation).toBe("released");
+          expect(release?.capacityBasis).toBe("external-operation");
+          expect(release?.effectId).toBe(effectId);
+          expect(release?.releaseEvidence?.[0]).toEqual({
+            kind: "provider-evidence",
+            recordedAt: NOW,
+            effectId,
+            evidence: [{ key: "provider", value: "ok" }],
+          });
+        }
+        const admitted = claimOther(store, "claim-admitted");
+        expect(admitted.ok).toBe(true);
+      } finally {
+        removeRoot(root);
+      }
+    });
+  }
+
+  test("timeout, lane finish, process absence, empty evidence and another effectId keep external capacity quarantined", () => {
+    const { root, store } = storeFixture();
+    try {
+      declareRef(store, "GH-200");
+      declareRef(store, "GH-201");
+      const effectId = "effect-gh417-negative";
+      seedExternalLease(store, "GH-200", effectId);
+
+      // Process release paths never release external-operation capacity.
+      const laneFinish = releaseQueueLease(store, {
+        ref: "GH-200",
+        nowIso: staleIso,
+        nowMs: staleMs,
+        fenceToken: "release-lane-finish",
+      });
+      expect(laneFinish.ok).toBe(false);
+      const processAbsence = releaseQueueLease(store, {
+        ref: "GH-200",
+        nowIso: staleIso,
+        nowMs: staleMs,
+        fenceToken: "release-process-absence",
+        releaseEvidence: { kind: "kernel-identity-absent", detail: "process group absent" },
+      });
+      expect(processAbsence.ok).toBe(false);
+      appendReceipt(store, {
+        effectId,
+        status: "applied",
+        evidence: [],
+        attempt: 1,
+      });
+      appendReceipt(store, {
+        effectId: "effect-gh417-other",
+        status: "applied",
+        evidence: [{ key: "provider", value: "ok" }],
+        attempt: 2,
+      });
+
+      const blocked = claimOther(store, "claim-negative");
+      expect(blocked.ok).toBe(false);
+      if (!blocked.ok) {
+        expect(blocked.code).toBe("queue.lease-conflict");
+        expect(blocked.detail).toContain("lane-cap");
+      }
+      const leases = readQueueLeases(store);
+      expect(leases.ok).toBe(true);
+      if (leases.ok) {
+        expect(
+          leases.records.some(
+            (record) =>
+              record.ref === "GH-200" &&
+              record.releaseEvidence !== undefined &&
+              record.releaseEvidence.length > 0,
+          ),
+        ).toBe(false);
+      }
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("the outbox drainer records the terminal receipt that releases the linked external lease", async () => {
+    const { root, store } = storeFixture();
+    try {
+      declareRef(store, "GH-200");
+      declareRef(store, "GH-201");
+      const effectId = "effect-gh417-outbox";
+      seedExternalLease(store, "GH-200", effectId);
+      const blocked = claimOther(store, "claim-outbox-blocked");
+      expect(blocked.ok).toBe(false);
+
+      let tokenOrdinal = 0;
+      const nextToken = () => {
+        tokenOrdinal += 1;
+        return `outbox-fence-${String(tokenOrdinal)}`;
+      };
+      const shardKey = "GH-200";
+      const shard = storeShardPort(store, shardKey, nextToken);
+      const intent = asyncIntentOf({
+        effectClass: "notification",
+        effectId,
+        ref: shardKey,
+        target: "notification:gh417",
+        identity: "gh417-outbox",
+        recordedAt: NOW,
+        content: {},
+      });
+      expect(shard.append(intent)).toBe(true);
+      const drained = await drainOutboxOnce({
+        shard,
+        shardKey,
+        consumer: {
+          apply: async () => ({
+            status: "applied" as const,
+            evidence: [{ key: "provider", value: "ok" }],
+          }),
+        },
+        nowMs: () => nowMs,
+        newFenceToken: nextToken,
+      });
+      expect(drained.applied).toBe(1);
+
+      const leases = readQueueLeases(store);
+      expect(leases.ok).toBe(true);
+      if (leases.ok) {
+        const release = leases.records.filter((record) => record.ref === "GH-200").at(-1);
+        expect(release?.operation).toBe("released");
+        expect(release?.releaseEvidence?.[0]).toMatchObject({
+          kind: "provider-evidence",
+          effectId,
+          evidence: [{ key: "provider", value: "ok" }],
+        });
+      }
+      const admitted = claimOther(store, "claim-outbox-admitted");
+      expect(admitted.ok).toBe(true);
     } finally {
       removeRoot(root);
     }

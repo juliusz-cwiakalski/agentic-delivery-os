@@ -371,6 +371,229 @@ export const buildServiceBackend = (input: {
   };
 };
 
+/** One canonical root's initial records and change shards for the multi-root helper. */
+export type MultiRootServiceRoot = {
+  readonly root: string;
+  readonly records?: readonly StateRecord[];
+  readonly shardRecords?: Readonly<Record<string, readonly StateRecord[]>>;
+};
+
+export type MultiRootServiceBackend = {
+  readonly edge: StateServiceEdgePort;
+  readonly server: StateServiceServer;
+  readonly primaryRoot: string;
+  readonly engines: ReadonlyMap<string, StateServiceEngine>;
+  readonly shardEngines: ReadonlyMap<string, StateServiceEngine>;
+  readonly shardLoads: readonly { readonly root: string; readonly shard: string }[];
+  readonly ledgerPathOf: (root: string) => string;
+  readonly shardLedgerPathOf: (root: string, shard: string) => string;
+  readonly snapshotPathOf: (root: string) => string;
+};
+
+/**
+ * Build one host-scoped in-process service over several canonical roots
+ * (GH-417 AC-08/AC-19): each root owns its engine, group ledger, shard map and
+ * snapshots, while one server, one hello advertisement and one edge serve all.
+ */
+export const buildMultiRootServiceBackend = (input: {
+  readonly edge: StateServiceEdgePort;
+  readonly primaryRoot: string;
+  readonly roots: readonly MultiRootServiceRoot[];
+  readonly initialRoots?: readonly string[];
+  readonly workspaceId?: string;
+  readonly buildId?: string;
+  readonly listRoots?: () => readonly string[];
+  readonly admitRoot?: (root: string) => boolean;
+}): MultiRootServiceBackend => {
+  const workspaceId = input.workspaceId ?? "default";
+  const specs = new Map(input.roots.map((spec) => [spec.root, spec] as const));
+  const engines = new Map<string, StateServiceEngine>();
+  const writers = new Map<string, ReturnType<typeof createStateServiceGroupCommitWriter>>();
+  const shardEngines = new Map<string, StateServiceEngine>();
+  const shardWriters = new Map<string, ReturnType<typeof createStateServiceGroupCommitWriter>>();
+  const shardLoads: { readonly root: string; readonly shard: string }[] = [];
+  const keyOf = (root: string, shard: string): string => `${root}\u0000${shard}`;
+  const ledgerPathOf = (root: string): string => ledgerPathFor(root, workspaceId);
+  const snapshotPathOf = (root: string): string => snapshotPathFor(root, workspaceId);
+  const shardLedgerPathOf = (root: string, shard: string): string =>
+    ledgerPathFor(`${root}/changes/${shard}`, workspaceId);
+  const shardSnapshotPathOf = (root: string, shard: string): string =>
+    snapshotPathFor(`${root}/changes/${shard}`, workspaceId);
+  const telemetryPath = telemetryPathFor(input.primaryRoot, workspaceId);
+  const auditPath = auditPathFor(input.primaryRoot, workspaceId);
+
+  const engineOf = (root: string): StateServiceEngine | undefined => {
+    const existing = engines.get(root);
+    if (existing !== undefined) return existing;
+    const spec = specs.get(root);
+    if (spec === undefined) return undefined;
+    const engine = createStateServiceEngine(
+      spec.records === undefined ? {} : { records: spec.records },
+    );
+    engines.set(root, engine);
+    writers.set(root, createStateServiceGroupCommitWriter(input.edge, engine));
+    return engine;
+  };
+
+  const server = createStateServiceServer({
+    buildId: input.buildId ?? "test-build",
+    primaryRoot: input.primaryRoot,
+    servedRoots: input.initialRoots ?? input.roots.map((spec) => spec.root),
+    ...(input.listRoots === undefined ? {} : { listRoots: input.listRoots }),
+    admitRoot: input.admitRoot ?? ((root: string) => specs.has(root)),
+    servedShards: (root) => ["group", ...Object.keys(specs.get(root)?.shardRecords ?? {}).sort()],
+    now: input.edge.now,
+    foldOutboxLag,
+    load: (root) => {
+      const engine = engineOf(root);
+      return engine === undefined
+        ? { ok: false, error: { reason: "service-unavailable", detail: "unknown root" } }
+        : { ok: true, value: engine };
+    },
+    loadShard: (root, shard) => {
+      const key = keyOf(root, shard);
+      const existing = shardEngines.get(key);
+      if (existing !== undefined) return { ok: true, value: existing };
+      if (!specs.has(root)) {
+        return { ok: false, error: { reason: "service-unavailable", detail: "unknown root" } };
+      }
+      shardLoads.push({ root, shard });
+      const records = specs.get(root)?.shardRecords?.[shard] ?? [];
+      const shardEngine = createStateServiceEngine({ records, byteOffset: 0 });
+      shardEngines.set(key, shardEngine);
+      return { ok: true, value: shardEngine };
+    },
+    commit: (root, engine, requests) => {
+      const writer = writers.get(root) ?? createStateServiceGroupCommitWriter(input.edge, engine);
+      writers.set(root, writer);
+      const committed = writer.appendBatch({ path: ledgerPathOf(root) }, requests);
+      return committed.ok
+        ? {
+            ok: true,
+            value: {
+              outcomes: committed.value.outcomes,
+              records: committed.value.records.length,
+              fsyncLatencyMs: committed.value.fsyncLatencyMs,
+            },
+          }
+        : { ok: false, error: { reason: "service-unavailable", detail: committed.detail } };
+    },
+    commitShard: (root, shard, shardEngine, requests) => {
+      const key = keyOf(root, shard);
+      const shardWriter =
+        shardWriters.get(key) ?? createStateServiceGroupCommitWriter(input.edge, shardEngine);
+      shardWriters.set(key, shardWriter);
+      const committed = shardWriter.appendBatch({ path: shardLedgerPathOf(root, shard) }, requests);
+      return committed.ok
+        ? {
+            ok: true,
+            value: {
+              outcomes: committed.value.outcomes,
+              records: committed.value.records.length,
+              fsyncLatencyMs: committed.value.fsyncLatencyMs,
+            },
+          }
+        : { ok: false, error: { reason: "service-unavailable", detail: committed.detail } };
+    },
+    admin: (root, request) => {
+      if (request.operation === "fence") {
+        return { ok: true, value: { held: false, stale: false } };
+      }
+      if (request.operation === "replaceDocument") {
+        const engine = engines.get(root);
+        if (engine === undefined) {
+          return {
+            ok: false,
+            error: { reason: "service-unavailable", detail: "unknown root" },
+          };
+        }
+        return {
+          ok: true,
+          value: {
+            name: request.document.name,
+            path: `${root}/documents.${encodeURIComponent(workspaceId)}/${request.document.name}`,
+            sequence: engine.currentSeq(),
+          },
+        };
+      }
+      return {
+        ok: false,
+        error: { reason: "service-unavailable", detail: "admin not composed by the harness" },
+      };
+    },
+    adminShard: (root, shard, request) => {
+      if (request.operation !== "verify" && request.operation !== "checkIntegrity") {
+        return {
+          ok: false,
+          error: { reason: "service-unavailable", detail: "admin not composed by the harness" },
+        };
+      }
+      const names =
+        shard === "all"
+          ? ["group", ...Object.keys(specs.get(root)?.shardRecords ?? {}).sort()]
+          : [shard];
+      const entries = names.map((name) => {
+        const shardEngine =
+          name === "group" ? engines.get(root) : shardEngines.get(keyOf(root, name));
+        return {
+          shard: name,
+          base: 1,
+          records: shardEngine?.recordCount() ?? 0,
+          segments: 0,
+        };
+      });
+      const records = entries.reduce((total, entry) => total + entry.records, 0);
+      return {
+        ok: true,
+        value: {
+          status: "verified",
+          store: root,
+          records,
+          verifiedEmpty: records === 0,
+          entries,
+        },
+      };
+    },
+    status: (root, shardEngine) => ({
+      root,
+      seq: shardEngine.currentSeq(),
+      byteOffset: shardEngine.currentByteOffset(),
+      lastChecksum: shardEngine.currentChecksum(),
+      records: shardEngine.recordCount(),
+    }),
+    snapshot: (root, engine) =>
+      input.edge.writeSnapshotAtomically(
+        snapshotPathOf(root),
+        encodeStateServiceSnapshot(engine.snapshot()),
+      ),
+    snapshotShard: (root, shard, shardEngine) =>
+      input.edge.writeSnapshotAtomically(
+        shardSnapshotPathOf(root, shard),
+        encodeStateServiceSnapshot(shardEngine.snapshot()),
+      ),
+    statusShard: (root, _shard, shardEngine) => ({
+      root,
+      seq: shardEngine.currentSeq(),
+      byteOffset: shardEngine.currentByteOffset(),
+      lastChecksum: shardEngine.currentChecksum(),
+      records: shardEngine.recordCount(),
+    }),
+    recordTelemetry: (snapshot) => input.edge.appendLine(telemetryPath, JSON.stringify(snapshot)),
+    audit: (entry) => input.edge.appendLine(auditPath, JSON.stringify(entry)),
+  });
+  return {
+    edge: input.edge,
+    server,
+    primaryRoot: input.primaryRoot,
+    engines,
+    shardEngines,
+    shardLoads,
+    ledgerPathOf,
+    shardLedgerPathOf,
+    snapshotPathOf,
+  };
+};
+
 const stubConnection = (id: string): StateServiceConnectionPort => ({
   id,
   write: () => undefined,

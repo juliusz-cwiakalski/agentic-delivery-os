@@ -37,6 +37,7 @@ import {
 import {
   appendHeartbeat,
   appendInstance,
+  appendLane,
   MOUNT_NOW,
   scopeOf,
 } from "../fixtures/daemon/mount-states";
@@ -211,6 +212,44 @@ describe("TC-DAEMON-060 plain status reports the durable projection", () => {
       } finally {
         harness.dispose();
       }
+    }
+  }, 30_000);
+
+  test("a lane recorded detached by a completed drain stop is listed as lane=<ref>:detached", async () => {
+    const harness = createMountHarness({ label: "status-060-detached" });
+    try {
+      appendInstance(harness.store, { pid: 4321, scope: scopeOf(harness.stateDirectory) });
+      appendInstance(harness.store, {
+        operation: "released",
+        releaseReason: "drain",
+        recordedAt: "2026-11-11T10:00:30Z",
+        heartbeatAt: "2026-11-11T10:00:30Z",
+      });
+      appendLane(harness.store, {
+        ref: "GH-417",
+        state: "detached",
+        detachedAt: "2026-11-11T10:00:30Z",
+        recordedAt: "2026-11-11T10:00:30Z",
+      });
+      const probe = createProbeTransport({ reachable: false });
+      const runtime = createDaemonCommandRuntime(
+        mountComposition(harness, {
+          store: openMountStore(harness.stateDirectory),
+          clock: createMountClock(),
+          transport: probe.transport,
+        }),
+      );
+      const status = await invokeHandler(runtime, ["status"]);
+      expect(isFailure(status)).toBe(false);
+      if (isFailure(status)) return;
+      const data = status.data as StatusData;
+      expect(data.lanes).toMatchObject([{ ref: "GH-417", state: "detached" }]);
+      const rendered = renderDaemonStatusHuman(
+        status.data as Parameters<typeof renderDaemonStatusHuman>[0],
+      );
+      expect(rendered).toContain("lane=GH-417:detached");
+    } finally {
+      harness.dispose();
     }
   }, 30_000);
 

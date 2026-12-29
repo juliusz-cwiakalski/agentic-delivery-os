@@ -47,7 +47,7 @@
     {
       "path": "tests/acceptance/resident-state-service-lifecycle.acceptance.test.ts",
       "class": "file-only",
-      "reason": "raw store operation salvage; uses raw layout helper ledgerBytes; uses raw layout helper ledgerPath; uses raw layout helper ledgerText"
+      "reason": "raw store operation quarantined; raw store operation salvage; raw store operation stillQuarantined; uses raw layout helper ledgerBytes; uses raw layout helper ledgerPath; uses raw layout helper ledgerText"
     },
     {
       "path": "tests/acceptance/state-service-client-reply-flush.acceptance.test.ts",
