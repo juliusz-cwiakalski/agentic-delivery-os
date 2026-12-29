@@ -20,10 +20,7 @@ import {
   STATE_SCHEMA_VERSION,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
-import {
-  type CommitPathFenceFacts,
-  runCommitAct,
-} from "../../packages/core/src/domain/commit-act";
+import { type CommitPathFenceFacts, runCommitAct } from "../../packages/core/src/domain/commit-act";
 import {
   createNodeStateEdge,
   createSingleStateStore,
@@ -520,7 +517,6 @@ describe("GH-543 commit act timing and deferred telemetry", () => {
     }
   }, 30_000);
 });
-
 
 /* GH-439 PH-03 — the commit path fence (AC-08, PROOF-14, TC-14). */
 describe("GH-439 commit act path fence", () => {

@@ -487,8 +487,9 @@ const fencePathCovers = (declared: string, target: string): boolean => {
 const hardLockDetail = (matches: readonly { ref: string; path: string }[]): string => {
   const unique = [
     ...new Map(matches.map((entry) => [`${entry.ref}\u0000${entry.path}`, entry])).values(),
-  ].sort((left, right) =>
-    compareFenceText(left.ref, right.ref) || compareFenceText(left.path, right.path),
+  ].sort(
+    (left, right) =>
+      compareFenceText(left.ref, right.ref) || compareFenceText(left.path, right.path),
   );
   const shown = unique
     .slice(0, HARD_LOCK_MAX_ENTRIES)
@@ -539,9 +540,7 @@ const evaluateCommitPathFence = (
       continue;
     }
     for (const candidate of candidates) {
-      const matching = holder.paths.filter((entry) =>
-        fencePathCovers(entry.path, candidate.path),
-      );
+      const matching = holder.paths.filter((entry) => fencePathCovers(entry.path, candidate.path));
       if (matching.length === 0) continue;
       const hard =
         matching.some((entry) => entry.lockClass === "hard") || candidate.lockClass === "hard";
@@ -555,7 +554,12 @@ const evaluateCommitPathFence = (
     }
   }
   if (hardMatches.length > 0) {
-    return { hardDetail: hardLockDetail(hardMatches), softOverlaps: [], scopeFindings: [], warnings: [] };
+    return {
+      hardDetail: hardLockDetail(hardMatches),
+      softOverlaps: [],
+      scopeFindings: [],
+      warnings: [],
+    };
   }
 
   const softOverlaps = [...softByRef.entries()]

@@ -4402,7 +4402,11 @@ const GH526_PAGES = [
 const GH526_ROWS: readonly Gh526Row[] = [
   {
     page: "doc/spec/features/feature-contract.md",
-    stale: ["Six verbs and no interactive mode", "Seven verbs", "The section-rights table, the four write verbs"],
+    stale: [
+      "Six verbs and no interactive mode",
+      "Seven verbs",
+      "The section-rights table, the four write verbs",
+    ],
     required: [
       "The write-time invariant gate",
       "Eight verbs",
@@ -15431,7 +15435,12 @@ const GH546_PAGE_ROWS: readonly Gh546PageRow[] = [
       "`archive`, and `compaction` branches",
       "A wrong type or an unknown key under `archive` is refused `config.value.invalid`",
     ],
-    stale: ["135 configuration keys", "143 configuration keys", "154 configuration keys", "162 configuration keys"],
+    stale: [
+      "135 configuration keys",
+      "143 configuration keys",
+      "154 configuration keys",
+      "162 configuration keys",
+    ],
   },
   {
     page: "doc/spec/features/feature-commit-primitive.md",
@@ -22848,7 +22857,8 @@ export const gh439DocViolations = (
   }
   if (master !== undefined) {
     const normalized = flatDocText(master);
-    if (GH439_FROZEN_HARD.length !== 30) failures.push("the frozen hard set is not thirty patterns");
+    if (GH439_FROZEN_HARD.length !== 30)
+      failures.push("the frozen hard set is not thirty patterns");
     if (GH439_FROZEN_SOFT.length !== 15) failures.push("the frozen soft set is not fifteen paths");
     for (const pattern of GH439_FROZEN_HARD) {
       if (!normalized.includes(flatDocText(`\`${pattern}\``))) {

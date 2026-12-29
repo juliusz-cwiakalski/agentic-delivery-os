@@ -17308,11 +17308,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       const lockClasses =
         lockClassesRead.status === "read" ? lockClassesRead.base.table : undefined;
       const currentRead = contractRead(changeRef);
-      let compiled: readonly {
-        readonly path: string;
-        readonly access: "read" | "write";
-        readonly lockClass: "hard" | "soft";
-      }[] | undefined;
+      let compiled:
+        | readonly {
+            readonly path: string;
+            readonly access: "read" | "write";
+            readonly lockClass: "hard" | "soft";
+          }[]
+        | undefined;
       if (currentRead.ok) {
         const scope = compileContractScope({
           ref: changeRef,

@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-439"
-revision: 9
+revision: 10
 generatedBy: "contract path-sync@0.1.0"
 title: "Paths: the conflict verdict and the locks (structured change artifacts, T6)"
 kind: "feature"
@@ -442,6 +442,13 @@ work:
         - "tests/behaviour/commit-act.test.ts"
         - "tests/behaviour/commit-command.test.ts"
         - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "tests/behaviour/contract-scope-bridge.test.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/structure/cross-repository-contract.test.ts"
+        - "tests/structure/supervision-error-family.test.ts"
+        - "tests/fixtures/dispatch/operator/contract-baseline.ts"
+        - "tests/conformance/dispatch/dispatch-parity-no-shell.test.ts"
+        - "tests/behaviour/dispatch-worktree-lifecycle.test.ts"
       steps:
         - id: "PH-05-S01"
           action: "Move the deferred doc pins with current-truth docs and doc-coupled error suites: update every PH-04 current-truth page plus `feature-cli-entrypoint.md` (including config, adapter-reference and CLI entrypoint pages) to error counts 231 identities, 230 delivered rows, 79 allowlisted, `BASELINE_ROWS.length + 197`, six commit rows with the documented `commit.path.hard-locked` row and every five-to-six commit identity phrase, configuration keys 162 -> 166, `Seven verbs` -> `Eight verbs` in `feature-contract.md`, and the CLI entrypoint contract subcommand table adding `conflicts`; update frontmatter `last_updated` dates with the doc-conformance date rows, configuration, error-table, re-pinned behavior-row, verb and CLI entrypoint table pins, and `tests/structure/reference-behavior.test.ts` 162 -> 166; move the seven doc-coupled error pin suites with the docs; preserve every other required phrase, marker and related_changes entry."

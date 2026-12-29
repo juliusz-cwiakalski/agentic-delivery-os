@@ -1358,7 +1358,6 @@ describe("GH-593 reference behavior resource-accounting pins", () => {
   });
 });
 
-
 /**
  * GH-439 TC-19 — the configuration-key pins move 162 -> 166 together with the
  * config-layer and adapter-reference pages.

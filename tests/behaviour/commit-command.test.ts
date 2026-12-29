@@ -4,14 +4,7 @@
  * state ledger, not only the envelope.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import {
-  copyFileSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { BrandIdentity, StateStorePort } from "../../packages/core/src/contracts/index";
 import { claimQueueLease, declareQueueEntry } from "../../packages/core/src/app/index";
@@ -403,7 +396,6 @@ describe("AC-09 the standalone subject is never a path and falls back in order",
   }, 30_000);
 });
 
-
 /* ------------------------------------------------------------------------- */
 /* GH-439 AC-08 — the commit fence through the shipped production seam.       */
 /* ------------------------------------------------------------------------- */
@@ -444,8 +436,7 @@ afterEach(() => {
   }
 });
 
-const fenceFolder = (ref: string): string =>
-  `doc/changes/2026-12/2026-12-08--${ref}--fence-probe`;
+const fenceFolder = (ref: string): string => `doc/changes/2026-12/2026-12-08--${ref}--fence-probe`;
 
 const fenceContract = (ref: string, paths: readonly string[]): string =>
   [

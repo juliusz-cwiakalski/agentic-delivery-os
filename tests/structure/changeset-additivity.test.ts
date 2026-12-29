@@ -694,9 +694,9 @@ Declare the lock-class table and read-only contract conflicts verdict with a nor
     );
     expect(gh439ChangesetViolations(valid)).toEqual([]);
     expect(
-      gh439ChangesetViolations(valid.replace('"@delivery-os/cli": minor', '"@delivery-os/cli": patch')).join(
-        "\n",
-      ),
+      gh439ChangesetViolations(
+        valid.replace('"@delivery-os/cli": minor', '"@delivery-os/cli": patch'),
+      ).join("\n"),
     ).toContain("@delivery-os/cli is declared patch, expected minor");
     expect(
       gh439ChangesetViolations(
@@ -712,8 +712,8 @@ Declare the lock-class table and read-only contract conflicts verdict with a nor
     expect(
       gh439ChangesetViolations(valid.replace(/normal revert/giu, "automated update")).join("\n"),
     ).toContain("body does not name the normal-revert rollback plan");
-    expect(
-      gh439ChangesetViolations(valid.replace(/rollback/giu, "recovery")).join("\n"),
-    ).toContain("has no rollback plan");
+    expect(gh439ChangesetViolations(valid.replace(/rollback/giu, "recovery")).join("\n")).toContain(
+      "has no rollback plan",
+    );
   });
 });

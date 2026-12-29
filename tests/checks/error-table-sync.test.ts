@@ -2374,7 +2374,6 @@ describe("GH-617 detail.underlying and failure telemetry stay synchronized with 
   }, 30_000);
 });
 
-
 /**
  * GH-439 TC-15 — the commit path-fence row and the moved error-table pins:
  * 231 entries, 230 delivered rows, six commit rows including
