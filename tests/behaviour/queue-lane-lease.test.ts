@@ -240,3 +240,112 @@ describe("GH-412 the duplicate-acquisition detector is per lane", () => {
     if (active.ok) expect(active.active).toHaveLength(2);
   });
 });
+
+describe("GH-417 TC-10 process capacity releases only on allowed evidence", () => {
+  const staleMs = NOW_MS + TTL + 1_000;
+  const staleIso = new Date(staleMs).toISOString();
+
+  test("a lease past TTL stays counted as quarantined capacity and blocks lane-cap until released", () => {
+    const fixture = makeAuditStore("gh417-tc10-quarantine");
+    seedEntry(fixture.store, "GH-100");
+    seedEntry(fixture.store, "GH-101");
+    expect(claimLane(fixture.store, "GH-100", { cap: 1 }).ok).toBe(true);
+    const blocked = claimLane(fixture.store, "GH-101", {
+      cap: 1,
+      nowIso: staleIso,
+      nowMs: staleMs,
+    });
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) {
+      expect(blocked.code).toBe("queue.lease-conflict");
+      expect(blocked.detail).toContain("; lane-cap");
+    }
+    const released = releaseQueueLease(fixture.store, {
+      ref: "GH-100",
+      nowIso: staleIso,
+      nowMs: staleMs,
+      fenceToken: "release-gh417-quarantine",
+    });
+    expect(released.ok).toBe(true);
+    const leases = readQueueLeases(fixture.store);
+    expect(leases.ok).toBe(true);
+    if (leases.ok) {
+      const release = leases.records.filter((record) => record.ref === "GH-100").at(-1);
+      expect(release?.operation).toBe("released");
+      expect(release?.releaseEvidence?.[0]?.kind).toBe("confirmed-finish");
+    }
+    const admitted = claimLane(fixture.store, "GH-101", {
+      cap: 1,
+      nowIso: staleIso,
+      nowMs: staleMs,
+    });
+    expect(admitted.ok).toBe(true);
+  });
+
+  test("each allowed process release evidence kind releases the slot and records its evidence", () => {
+    for (const kind of [
+      "confirmed-finish",
+      "kernel-identity-absent",
+      "service-manager-report",
+    ] as const) {
+      const fixture = makeAuditStore(`gh417-tc10-${kind}`);
+      seedEntry(fixture.store, "GH-100");
+      seedEntry(fixture.store, "GH-101");
+      expect(claimLane(fixture.store, "GH-100", { cap: 1 }).ok).toBe(true);
+      const released = releaseQueueLease(fixture.store, {
+        ref: "GH-100",
+        nowIso: staleIso,
+        nowMs: staleMs,
+        fenceToken: `release-gh417-${kind}`,
+        releaseEvidence: { kind, detail: `evidence-${kind}` },
+      });
+      expect(released.ok).toBe(true);
+      if (released.ok) expect(released.value.result).toBe("released");
+      const leases = readQueueLeases(fixture.store);
+      expect(leases.ok).toBe(true);
+      if (leases.ok) {
+        const release = leases.records.filter((record) => record.ref === "GH-100").at(-1);
+        expect(release?.releaseEvidence).toEqual([
+          { kind, recordedAt: staleIso, detail: `evidence-${kind}` },
+        ]);
+      }
+      const admitted = claimLane(fixture.store, "GH-101", {
+        cap: 1,
+        nowIso: staleIso,
+        nowMs: staleMs,
+      });
+      expect(admitted.ok).toBe(true);
+    }
+  });
+
+  test("a stale same-ref lease under another holder refuses the stale-timeout takeover", () => {
+    const fixture = makeAuditStore("gh417-tc10-stale-other-holder");
+    seedEntry(fixture.store, "GH-100");
+    expect(claimLane(fixture.store, "GH-100", { cap: 2 }).ok).toBe(true);
+    const refused = claimQueueLease(fixture.store, {
+      ref: "GH-100",
+      holder: "lane-other",
+      runner: "dispatch",
+      weightClass: "standard",
+      nowIso: staleIso,
+      nowMs: staleMs,
+      fenceToken: "claim-gh417-stale-other",
+      noRenewal: true,
+      lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) {
+      expect(refused.code).toBe("queue.lease-conflict");
+      expect(refused.detail).toContain("stale-lease");
+      expect(refused.detail).toContain("capacity-quarantined");
+    }
+    const leases = readQueueLeases(fixture.store);
+    expect(leases.ok).toBe(true);
+    if (leases.ok) {
+      const latest = leases.records.filter((record) => record.ref === "GH-100").at(-1);
+      expect(latest?.operation).toBe("acquired");
+      expect(latest?.holder).toBe("dispatch");
+      expect(leases.records.some((record) => record.operation === "taken-over")).toBe(false);
+    }
+  });
+});

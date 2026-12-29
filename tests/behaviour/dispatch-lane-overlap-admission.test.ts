@@ -1536,7 +1536,7 @@ describe("GH-611 TC-07 dead-session, unknown, no-capability and two-TTL stale le
     }
   }, 30_000);
 
-  test("an idle session under another holder takes the taken-over arm with incident evidence", async () => {
+  test("an idle session under another holder refuses the quarantined stale lease without takeover", async () => {
     const fixture = makeAuditStore("gh611-tc07-idle-other");
     try {
       const ref = "GH-351";
@@ -1551,15 +1551,20 @@ describe("GH-611 TC-07 dead-session, unknown, no-capability and two-TTL stale le
         sessionActivityRead: idleTranscriptRead,
         supportsSessionIntrospection: () => true,
       } as Parameters<typeof claimDispatchLease>[1]);
-      expect(outcome.ok).toBe(true);
+      expect(outcome.ok).toBe(false);
+      if (!outcome.ok) {
+        expect(outcome.code).toBe("queue.lease-conflict");
+        expect(outcome.summary).toContain("stale-lease");
+        expect(outcome.summary).toContain("capacity-quarantined");
+      }
       const lease = lastLease(fixture.store);
-      expect(lease?.operation).toBe("taken-over");
-      expect(lease?.holder).toBe("dispatch");
+      expect(lease?.operation).toBe("acquired");
+      expect(lease?.holder).toBe("lane-other");
       const incidents = readQueueIncidents(fixture.store);
       expect(incidents.ok).toBe(true);
       if (incidents.ok) {
         expect(incidents.records.some((incident) => incident.type === "lease-stale-takeover")).toBe(
-          true,
+          false,
         );
       }
     } finally {
@@ -1620,9 +1625,14 @@ describe("GH-611 TC-07 dead-session, unknown, no-capability and two-TTL stale le
         },
         supportsSessionIntrospection: () => false,
       } as Parameters<typeof claimDispatchLease>[1]);
-      expect(outcome.ok).toBe(true);
+      expect(outcome.ok).toBe(false);
+      if (!outcome.ok) {
+        expect(outcome.code).toBe("queue.lease-conflict");
+        expect(outcome.summary).toContain("capacity-quarantined");
+      }
       expect(reads).toBe(0);
-      expect(lastLease(fixture.store)?.operation).toBe("taken-over");
+      expect(lastLease(fixture.store)?.operation).toBe("acquired");
+      expect(lastLease(fixture.store)?.holder).toBe("lane-other");
     } finally {
       removeRoot(fixture.root);
     }
@@ -1645,10 +1655,14 @@ describe("GH-611 TC-07 dead-session, unknown, no-capability and two-TTL stale le
           sessionActivityRead: workingTranscriptRead(reads),
           supportsSessionIntrospection: () => true,
         } as Parameters<typeof claimDispatchLease>[1]);
-        expect(outcome.ok).toBe(true);
+        expect(outcome.ok).toBe(holder === "dispatch");
+        if (!outcome.ok && holder !== "dispatch") {
+          expect(outcome.code).toBe("queue.lease-conflict");
+          expect(outcome.summary).toContain("capacity-quarantined");
+        }
         expect(reads).toHaveLength(1);
         expect(lastLease(fixture.store)?.operation).toBe(
-          holder === "dispatch" ? "renewed" : "taken-over",
+          holder === "dispatch" ? "renewed" : "acquired",
         );
       } finally {
         removeRoot(fixture.root);

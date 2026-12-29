@@ -23,7 +23,12 @@ import {
 } from "../../packages/adapters/src/daemon/index";
 import { createDaemonCommandDefinition } from "../../packages/cli/src/commands/daemon";
 import { createDaemonCommandRuntime } from "../../packages/cli/src/daemon-compose";
-import { readDaemonHeartbeat, readDaemonInstance } from "../../packages/core/src/app/index";
+import {
+  appendDaemonLane,
+  readDaemonHeartbeat,
+  readDaemonInstance,
+  readDaemonLanes,
+} from "../../packages/core/src/app/index";
 import type {
   ControlConnection,
   ControlFrame,
@@ -34,6 +39,7 @@ import type {
 } from "../../packages/core/src/contracts/index";
 import {
   CONTROL_PROTOCOL_CURRENT,
+  DAEMON_LANE_PAYLOAD_SCHEMA,
   LOCAL_CALLER_PRINCIPAL,
   STATE_SCHEMA_VERSION,
 } from "../../packages/core/src/contracts/index";
@@ -189,6 +195,46 @@ describe("TC-DAEMON-030 a crashed daemon is restartable once the lock is proved 
       expect(receipt.instance.pid).toBe(222);
       expect(receipt.instance.instanceId).toBe(latest.instanceId);
       expect(JSON.stringify(receipt)).not.toContain(`"pid":111`);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("a restart parks an identified lane it cannot census or vouch for and preserves its execution identity", async () => {
+    const harness = createMountHarness({ label: "gh417-park-restart" });
+    try {
+      const seeded = appendDaemonLane(harness.store, "seed-gh417-lane", {
+        schema: DAEMON_LANE_PAYLOAD_SCHEMA,
+        ref: "GH-417",
+        state: "delivering",
+        sessionId: "session-gh417",
+        processId: process.pid,
+        spawnOrdinal: 1,
+        recordedAt: harness.clock.nowIso(),
+        executionIdentity: {
+          launchToken: "launch-GH-417",
+          processGroupId: process.pid,
+          leaderProcessStartMs: 1,
+          root: harness.stateDirectory,
+        },
+      });
+      expect(seeded.ok).toBe(true);
+      const started = await startInProcess(harness, 333);
+      expect(isSuccess(started)).toBe(true);
+      const lanes = readDaemonLanes(harness.store);
+      expect(lanes.ok).toBe(true);
+      if (!lanes.ok) return;
+      expect(lanes.latest).toMatchObject({
+        ref: "GH-417",
+        state: "parked",
+        executionIdentity: {
+          launchToken: "launch-GH-417",
+          processGroupId: process.pid,
+          leaderProcessStartMs: 1,
+          root: harness.stateDirectory,
+        },
+      });
+      expect(JSON.stringify(lanes.latest)).not.toContain('"state":"failed"');
     } finally {
       harness.dispose();
     }
