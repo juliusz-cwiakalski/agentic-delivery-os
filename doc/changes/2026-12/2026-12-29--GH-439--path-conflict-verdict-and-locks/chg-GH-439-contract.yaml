@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-439"
-revision: 2
+revision: 3
 generatedBy: "contract revise@0.1.0"
 title: "Paths: the conflict verdict and the locks (structured change artifacts, T6)"
 kind: "feature"
@@ -375,8 +375,40 @@ work:
         required: false
         nextInputs: []
     - id: "PH-04"
-      title: "Reconcile specs, docs and release boundary"
-      goal: "Current-truth specs, guide, command pages, command registry, master-plan sections 7 and 8 and doc-conformance/help pins reconcile the delivered lock table, escalation, compiled scope, same-repository verdict, hard-exclusive admission, brief/push disclosure, commit fence and moved counts; the five-package minor changeset with rollback body lands on irreversible `.changeset/**`; typecheck, boundaries and the aggregate ts-aggregate gate pass with the flags satisfied; release and spec reconciliation obligations are declared in this final phase."
+      title: "Reconcile current-truth specification docs"
+      goal: "The doc-syncer phase reconciles only the doc-syncer-allowed current-truth specs and lifecycle guide with the delivered behavior while keeping every pinned phrase, count expression, distribution marker and frontmatter last_updated date unchanged so cmd-docs passes before the coder updates the pin tables; no planning page, test or changeset file is touched."
+      criteria: ["AC-10"]
+      paths:
+        - "doc/spec/features/feature-contract.md"
+        - "doc/spec/features/feature-change-write-transaction.md"
+        - "doc/spec/features/feature-commit-primitive.md"
+        - "doc/spec/features/feature-dispatch-engine.md"
+        - "doc/spec/features/feature-queue-ready.md"
+        - "doc/spec/features/feature-delivery-order.md"
+        - "doc/spec/features/feature-brief.md"
+        - "doc/spec/features/feature-config-layer.md"
+        - "doc/spec/features/feature-result-contract.md"
+        - "doc/spec/features/feature-ceremony-runner.md"
+        - "doc/spec/features/feature-install-lifecycle.md"
+        - "doc/spec/features/feature-metrics.md"
+        - "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md"
+        - "doc/guides/change-lifecycle.md"
+      steps:
+        - id: "PH-04-S01"
+          action: "Reconcile only `doc/spec/**` and `doc/guides/change-lifecycle.md` to current-truth behavior: state the lock-class table (`delivery.lock-classes.v1`, hard over soft, default hard, merge-base read, all-hard fallback, master-plan section 7 table), contract `lock: hard` + required `lockReason` escalation with no demotion, compiled scope with repository identity, same-repository verdict and cross-repository no-conflict rule, hard-exclusive admission and soft admission, brief and push verdicts, commit fence (`commit.path.hard-locked` typed refusal, soft overlap non-gating, out-of-scope finding, undeclared never-gating warning), and the moved error-table and configuration contracts; add GH-439 to `links.related_changes` where supported preserving prior entries and distribution markers; keep every phrase pinned by the live `tests/checks/doc-conformance.test.ts` (including pinned count expressions such as `230 identities`, `229 delivered rows`, `BASELINE_ROWS.length + 196`, `162 configuration keys`, `Seven verbs`, and every required phrase) and every pinned frontmatter `last_updated` date unchanged in this phase so `cmd-docs` passes before the coder updates the pin tables; introduce no stale phrase; touch no tests, `.changeset` or `doc/planning/**` file."
+          verify: [{cite: "cmd-docs"}, {cite: "cmd-typecheck"}]
+        - id: "PH-04-S02"
+          action: "Validate the doc-syncer reconciliation by running `cmd-docs` (`doc-conformance` + `help-guide-coverage`) and `cmd-typecheck` over the updated current-truth specs and guide, confirming every prior pinned phrase, distribution marker and frontmatter `last_updated` value remains intact, no `doc/planning/**`, test or `.changeset` file was touched, and the doc-syncer surface stayed within `doc/spec/**` and `doc/guides/change-lifecycle.md` before handing over to the coder phase."
+          verify: [{cite: "cmd-docs"}, {cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-docs"}, {cite: "cmd-typecheck"}]
+      dependsOn: ["PH-01", "PH-02", "PH-03"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
+    - id: "PH-05"
+      title: "Reconcile planning docs, pins and release boundary"
+      goal: "The coder phase reconciles the planning pages, command reference pages, command registry, master plan sections 7 and 8, doc-conformance and help-guide pins, frontmatter dates and deferred pinned count expressions, adds the five-package minor changeset with its rollback body on the irreversible surface, and passes typecheck, boundaries and the aggregate ts-aggregate gate with every declared path owned."
       criteria: ["AC-10"]
       paths:
         - "doc/spec/features/feature-contract.md"
@@ -405,8 +437,8 @@ work:
         - "tests/checks/help-guide-coverage.test.ts"
         - "tests/structure/changeset-additivity.test.ts"
       steps:
-        - id: "PH-04-S01"
-          action: "Reconcile the declared current-truth specs, guide and command pages per PROOF-18/PROOF-19: state the lock-class table (delivery.lock-classes.v1, hard over soft, default hard, merge-base read, all-hard fallback, master-plan section 7 table), contract `lock: hard` + required `lockReason` escalation with no demotion, compiled scope with repository identity, same-repository verdict and cross-repository no-conflict rule, hard-exclusive admission and soft admission, brief and push verdicts, commit fence (`commit.path.hard-locked` typed refusal, soft overlap non-gating, out-of-scope finding, undeclared never-gating warning), and moved error-table counts 231/230/79/+197 and six commit rows and configuration key count 166; update the M6 contract page grammar/help to include `contract conflicts <ref> <ref>` and its updated verb count, the command registry to mark it delivered, the M1 brief/queue/commit and M4 push pages, the guide and master-plan sections 7/8, preserving prior required phrases, distribution markers and table structure; update doc-conformance and help-guide coverage pins including the contract verb count and a `contract conflicts` target."
+        - id: "PH-05-S01"
+          action: "Update the planning pages and pin tables together: reconcile `doc/planning/oss-tooling/delivery-master-plan.md` sections 7 and 8, `doc/planning/oss-tooling/cli-command-registry.md` (mark `contract conflicts` delivered), `doc/planning/oss-tooling/milestones/m6/commands/contract.md` (add `contract conflicts <ref> <ref>` and its updated verb count and `--help`/`--version`), `doc/planning/oss-tooling/milestones/m1/commands/brief.md`, `queue.md` and `commit.md` and `doc/planning/oss-tooling/milestones/m4/commands/push.md`; update `tests/checks/doc-conformance.test.ts` (including the contract verb-count pin `Seven verbs` -> `Eight verbs`, the current-truth required and stale phrase tables, error-table counts 231/230/79/+197 and six commit rows and configuration key count 166) and `tests/checks/help-guide-coverage.test.ts` (`contract conflicts <ref> <ref>` family help and M6 page coverage); and update the frontmatter `last_updated` dates and all deferred doc-conformance-pinned count and verb expressions in the fourteen current-truth docs reconciled in PH-04 together with their pins so `cmd-docs` passes after the change, preserving prior distribution markers, related_changes entries and every other required phrase."
           paths:
             - "doc/spec/features/feature-contract.md"
             - "doc/spec/features/feature-change-write-transaction.md"
@@ -432,20 +464,17 @@ work:
             - "tests/checks/doc-conformance.test.ts"
             - "tests/checks/help-guide-coverage.test.ts"
           verify: [{cite: "cmd-docs"}, {cite: "cmd-typecheck"}]
-        - id: "PH-04-S02"
-          action: "Add `.changeset/gh-439-path-conflict-verdict-and-locks-minor.md` per PROOF-20 declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent, a non-empty summary and an explicit normal-revert rollback paragraph (no schema, state, data or migration change; package versions untouched); retain owner sign-off on the irreversible surface; then run release verification: cmd-docs, cmd-changeset, cmd-typecheck, cmd-boundaries and the aggregate ts-aggregate gate, confirm the declared docs/specs/pins reconcile and no file outside declared paths changed, and record the release and spec-reconciliation evidence."
+        - id: "PH-05-S02"
+          action: "Add `.changeset/gh-439-path-conflict-verdict-and-locks-minor.md` declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent, a non-empty summary and the normal-revert rollback body, update `tests/structure/changeset-additivity.test.ts` to cover it, retain owner sign-off on the irreversible surface, then run final release and spec reconciliation verification: `cmd-docs`, `cmd-changeset`, `cmd-typecheck`, `cmd-boundaries` and the aggregate `ts-aggregate` gate, confirm every declared current-truth page, pin and inventory matches the delivered tree and no file outside the declared paths changed."
           paths:
             - {path: ".changeset/gh-439-path-conflict-verdict-and-locks-minor.md", edit: "add"}
             - "tests/structure/changeset-additivity.test.ts"
-            - "tests/checks/doc-conformance.test.ts"
-            - "tests/checks/help-guide-coverage.test.ts"
-          verify: [{cite: "cmd-docs"}, {cite: "cmd-changeset"}, {cite: "cmd-boundaries"}, {gate: "ts-aggregate"}]
-      verify: [{cite: "cmd-docs"}, {cite: "cmd-changeset"}, {cite: "cmd-boundaries"}, {gate: "ts-aggregate"}]
-      dependsOn: ["PH-01", "PH-02", "PH-03"]
+          verify: [{cite: "cmd-docs"}, {cite: "cmd-changeset"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}, {gate: "ts-aggregate"}]
+      verify: [{cite: "cmd-docs"}, {cite: "cmd-changeset"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}, {gate: "ts-aggregate"}]
+      dependsOn: ["PH-01", "PH-02", "PH-03", "PH-04"]
       handover:
         required: false
         nextInputs: []
-      executor: "doc-syncer"
   commands:
     - {name: "cmd-lock-table", spec: {argv: ["bun", "test", "tests/behaviour/config-schema.test.ts", "tests/behaviour/surface-map-merge-base.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-config-pins", spec: {argv: ["bun", "test", "tests/structure/config-contract.test.ts", "tests/checks/dispatch-contract-invariance.test.ts", "tests/structure/provider-policy-adoption-reference.test.ts", "tests/structure/harness-seat-binding-config.test.ts", "tests/acceptance/engine-owned-landing.acceptance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}, timeoutMs: 600000}}
