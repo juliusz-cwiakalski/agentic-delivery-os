@@ -85,3 +85,13 @@ notes:
       tmp/tmpdir/ph03-*.log. Next: PH-04-S01.
     type: delivery
     date: "2026-12-29"
+  - text: >-
+      Plan phase PH-04 complete (Expose explain, status and board evidence):
+      step landings PH-04-S01 92b414891 and PH-04-S02 efef7e108; phase commit
+      64bbd8afe (AC-11, AC-12, AC-13). Verify: cmd-provider-cli 14 pass/0 fail;
+      cmd-status 8 pass/0 fail; cmd-board 14 pass/0 fail; cmd-pins 598
+      pass/0 fail (39 files); pnpm typecheck pass; logs
+      tmp/tmpdir/cmd-provider-cli.log, cmd-status.log, cmd-board.log,
+      cmd-pins.log, p04-s02-typecheck.out. Next: PH-05-S01.
+    type: delivery
+    date: "2026-12-29"
