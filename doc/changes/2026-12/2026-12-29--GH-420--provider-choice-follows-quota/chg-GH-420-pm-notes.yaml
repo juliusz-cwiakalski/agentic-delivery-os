@@ -53,3 +53,24 @@ notes:
       typecheck.log. Next: PH-02-S01.
     type: delivery
     date: "2026-12-29"
+  - text: >-
+      Plan phase PH-02 complete (Record quota observations and refresh policy):
+      step landings PH-02-S01 b3df8a4e4 and PH-02-S02 ce294bfd9; phase commit
+      a7ed1b658 (AC-02, AC-04). Verify: cmd-freshness 20 pass/0 fail;
+      cmd-deepseek 39 pass/0 fail; cmd-pins 595 pass/0 fail (39 files);
+      pnpm typecheck exit 0; logs tmp/tmpdir/. TDR-0102 authored by
+      @decision-advisor (Proposed) with 00-index/00-register rows. Retro:
+      contract revisions 10-14 (path-syncs adc6ea711, 29225c4b0, bd866d751,
+      0b2db6c23; set f079228fd) were needed because PH-02-S01 action exceeded
+      the 1200-char step-done commit body cap and extra paths were synced; the
+      coder ran those contract writes while PH-02 worktree edits were
+      uncommitted, so the commit primitive swept source/test changes into the
+      contract path-sync commits, leaving step commits b3df8a4e4 and ce294bfd9
+      carrying only events.jsonl (content present and verify green; attribution
+      untidy). Installed jaiship binary rejects PH-01 config keys
+      (config.key.unknown on workflow next), so lifecycle commands run through
+      the lane build (./dist/jaiship build 335ba03 or bun
+      packages/cli/bin/jaiship.ts); lane binary rebuilt from worktree by
+      @runner (log tmp/tmpdir/build-binary.log). Next: PH-03-S01.
+    type: delivery
+    date: "2026-12-29"
