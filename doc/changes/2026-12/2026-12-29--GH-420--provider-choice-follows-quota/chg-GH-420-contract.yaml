@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-420"
-revision: 25
+revision: 26
 generatedBy: "contract path-sync@0.1.0"
 title: "Provider choice follows quota: admission reads a fresh observation and parks an entry with headroom"
 kind: "feature"
@@ -376,13 +376,9 @@ work:
       criteria: ["AC-14"]
       paths:
         - "packages/core/src/app/daemon-runtime.ts"
-        - "packages/core/src/app/daemon-supervision.ts"
         - "packages/cli/src/daemon-compose.ts"
         - "packages/cli/src/production.ts"
         - "tests/behaviour/daemon-lane-supervision.test.ts"
-        - "tests/fixtures/ports/v1-contract-inventory.json"
-        - "tests/structure/port-contract-inventory.test.ts"
-        - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-05-S01"
           action: "Add optional providerObservation callback to DaemonRuntimePorts and invoke it on the existing heartbeat-cycle cadence in daemon-runtime.ts; compose it in daemon-compose.ts via the shared refresh seam over preference-chain providers with maxAgeSeconds freshness; extend daemon-lane-supervision tests for scheduled invocation, fresh skip, stale fetch/persist, chain filtering, absent-duty unchanged behavior and no new cadence key; run pins."
