@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-721"
 revision: 6
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Refresh stale watch observations at review round-start and pass declared provider credentials into the lane harness environment"
 kind: "fix"
 changeType: "fix"
@@ -284,7 +284,7 @@ work:
     - {path: "tests/structure/merge-classification-conformance.test.ts", reason: "Existing reference to MergeCompositionEmittableFamily (packages/cli/src/production.ts); this change preserves that exported identifier and contract and changes only review round-start observation refresh, the reviewer-seat refusal summary, provider credential harness environment pass-through, tests, current-truth documentation and release metadata, so this file needs no edit."}
     - {path: "doc/spec/features/feature-monorepo-scaffold-toolchain.md", reason: "Existing reference to RuntimeAdapters, RuntimeClock, RuntimeConfig, RuntimeStore (packages/core/src/index.ts); this change only re-exports the new providerCredentialEnvironmentEntries helper through the core barrel and preserves these Runtime placeholder types and every exported contract, so this file needs no edit."}
 flags:
-  active: ["thin-coverage"]
+  active: ["thin-coverage", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "Production review round-start now performs live quota fetch, credential read and state write when a chain provider observation is stale or absent, changing the delivered pure round-start behavior.", mitigation: "Refresh only through the delivered shared refresh seam in the production composition; keep selectProfile and the probe synchronous and read-only; fresh observations reuse with zero fetch and zero write; assert both stale and fresh paths in tests and preserve the exact spec sentence that the resolution performs no live quota fetch, no watch transport call, no credential read and no state write."}
