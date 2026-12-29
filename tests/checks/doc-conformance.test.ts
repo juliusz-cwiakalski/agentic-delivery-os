@@ -20,7 +20,7 @@ setDefaultTimeout(120_000);
 const ROOT = process.cwd();
 const SPEC = "doc/changes/2026-11/2026-11-07--GH-242--agent-integration/chg-GH-242-spec.md";
 
-/** The sixteen spec and guide pages GH-439 reconciles carry 2026-12-29. */
+/** The GH-439 reconciled pages (sixteen spec/guide pages and the M4 push page) carry 2026-12-29. */
 const GH439_RECONCILED_DATE = "2026-12-29";
 const GH439_RECONCILED_PAGES = new Set([
   "doc/spec/features/feature-contract.md",
@@ -39,6 +39,7 @@ const GH439_RECONCILED_PAGES = new Set([
   "doc/spec/features/feature-metrics.md",
   "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md",
   "doc/guides/change-lifecycle.md",
+  "doc/planning/oss-tooling/milestones/m4/commands/push.md",
 ]);
 const expectedReconciledDate = (page: string, fallback: string): string =>
   GH439_RECONCILED_PAGES.has(page) ? GH439_RECONCILED_DATE : fallback;
@@ -22543,5 +22544,380 @@ describe("GH-664 TC-08 the four specs carry the delivered outcome, related_chang
       );
       expect(gh664DocViolations(pageText, "revert").length).toBeGreaterThan(0);
     }
+  });
+});
+
+/**
+ * GH-439 TC-16 — the reconciled specs, guide, planning pages and registry state
+ * the delivered lock-class table, escalation, compiled scope, same-repository
+ * verdict, hard-exclusive admission, brief/push disclosure, commit fence,
+ * out-of-scope/undeclared rules, moved counts and master-plan corrections with
+ * no stale undelivered claim.
+ */
+type Gh439DocRow = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH439_DOC_ROWS: readonly Gh439DocRow[] = [
+  {
+    page: "doc/spec/features/feature-contract.md",
+    required: [
+      "`delivery.contract-conflicts.v1`",
+      "`parallel|serialize|order`",
+      "`disjoint|read-only-overlap|write-overlap|test-overlap|generated-or-lockfile`",
+      "Every contract path accepts the optional additive `lock` and `lockReason` fields",
+      "can never demote a hard path to soft",
+      "Eight verbs",
+      "compiled scopes",
+      "single current invocation repository identity",
+      "argument order never changes the result",
+      "Comparison is same-repository only",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-adapter-reference-behavior.md",
+    required: [
+      "**Path lock-class table.**",
+      "`delivery.lock-classes.v1`",
+      "read at the merge base, never the working tree",
+      "can never demote a hard path to soft",
+      "compiled scope carries the effective lock class and a caller-supplied repository identity",
+      "166 configuration keys",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-cli-entrypoint.md",
+    required: [
+      "| `contract` | `set`, `add`, `revise`, `path-sync`, `classify`, `conflicts`, `show`, `ids` |",
+      "`contract set`, `add`, `revise`, `path-sync`, `classify`, `conflicts`, `show` and `ids` reach their handler",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-queue-ready.md",
+    required: [
+      "hard-locked overlapping path refuses `queue.lease-conflict`",
+      "soft overlap is admitted and reported non-gating in `softOverlaps`",
+      "a lane recorded in another repository contributes no lock",
+      "merge-base `lockClasses` table",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    required: [
+      "hard-locked by a same-repository live lane refuses `queue.lease-conflict`",
+      "reported non-gating on the claim outcome (`softOverlaps`)",
+      "`conflictVerdict`, `conflictClass`, `lockClass`, `conflictReason` and `order`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-delivery-order.md",
+    required: [
+      "`conflictVerdict`, `conflictClass`, `lockClass`, `conflictReason` and `order`",
+      "Only a hard-locked overlapping path serializes and refuses at admission",
+      "a soft overlap is admitted and reported non-gating",
+      "a live lane recorded in another repository contributes no lock",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-brief.md",
+    required: [
+      "additive optional `conflicts` list",
+      "`conflicts:` block",
+      "same-repository conflict read",
+      "writes no state, event or contract",
+      "`verdict` (`parallel|serialize|order`)",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "166 configuration keys",
+      "`delivery.lock-classes.v1`",
+      "thirty patterns",
+      "fifteen soft shared-file paths",
+      "non-empty `lockReason`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-result-contract.md",
+    required: [
+      "231 machine identities",
+      "entry count minus the single `spend` row — is 230",
+      "closed two-segment allowlist is 79",
+      "`BASELINE_ROWS.length + 197`",
+      "`commit.path.hard-locked`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-commit-primitive.md",
+    required: [
+      "Six rows sit under the `commit` domain kind",
+      "`commit.path.hard-locked`",
+      "zero staged files and no commit created",
+      "`softOverlaps`",
+      "`change.paths.out-of-scope` scope finding",
+      "`change.paths.undeclared` warning that never gates",
+      "six `commit.*` error identities",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-change-write-transaction.md",
+    required: [
+      "`commit.path.hard-locked`",
+      "zero staged or committed work",
+      "`change.paths.out-of-scope` scope finding",
+      "`change.paths.undeclared` warning",
+    ],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    required: [
+      "`delivery.lock-classes.v1`",
+      "thirty patterns",
+      "fifteen soft shared-file paths",
+      "`lock: hard`",
+      "never demoted",
+      "single current invocation repository identity",
+      "recomputed before pull-request creation with no state writes",
+      "`commit.path.hard-locked`",
+      "`change.paths.out-of-scope` scope finding",
+      "`change.paths.undeclared` warning",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
+    required: [
+      "jaiship contract conflicts <ref> <ref>",
+      "Eight verbs",
+      "## Write-time invariant gate",
+      "## Owner gates",
+      "--help",
+      "--version",
+      "delivery.contract-conflicts.v1",
+      "lockReason",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/brief.md",
+    required: [
+      "`brief change <ref>` carries `conflicts[]`",
+      "`verdict` (`parallel|serialize|order`)",
+      "`conflicts:` block",
+      "writes no state, event or contract",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/queue.md",
+    required: [
+      "same-repository hard-locked overlap refuses `queue.lease-conflict`",
+      "soft overlap is admitted and reported non-gating in the claim outcome's `softOverlaps`",
+      "another repository contributes no lock",
+      "`conflictVerdict`, `conflictClass`, `lockClass`, `conflictReason` and `order`",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/commit.md",
+    required: [
+      "`commit.path.hard-locked`",
+      "zero staged files, no commit created",
+      "`softOverlaps`",
+      "`change.paths.out-of-scope` scope finding",
+      "`change.paths.undeclared` warning",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m4/commands/push.md",
+    required: [
+      "Same-repository conflict verdicts",
+      "Before pull-request creation",
+      "`conflicts` list",
+      "writes no state, event or contract",
+      "a hard overlap is `serialize` with its deterministic order",
+      "a soft overlap is disclosed non-gating",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/cli-command-registry.md",
+    required: [
+      "`contract conflicts` is delivered by GH-439",
+      "`conflicts <ref> <ref>` is the read-only same-repository conflict verdict",
+      "GH-439 delivers `conflicts <ref> <ref>`",
+      "GH-439 adds the additive same-repository conflict verdicts",
+      "GH-439 adds the same-repository path fence",
+      "GH-439 adds same-repository hard/soft lock admission",
+      "GH-439 adds the recomputed same-repository conflict verdicts",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/delivery-master-plan.md",
+    required: [
+      "**Which verdict stands: the delivered lock-class table.**",
+      "**30 hard lifecycle-core patterns:**",
+      "**15 soft shared-file paths:**",
+      "A hard lock is exclusive at queue and dispatch admission and in the commit fence",
+      "`jaiship contract conflicts <ref> <ref>` is delivered and read-only",
+      "| GH-439 | It is A1 of line A and has landed",
+    ],
+  },
+];
+
+const GH439_FROZEN_HARD = [
+  "packages/cli/src/commands/contract.ts",
+  "packages/cli/src/commands/state.ts",
+  "packages/cli/src/commands/state-service.ts",
+  "packages/cli/src/commands/workflow.ts",
+  "packages/cli/src/commands/step.ts",
+  "packages/cli/src/commands/brief.ts",
+  "packages/cli/src/commands/blockers.ts",
+  "packages/cli/src/commands/decisions.ts",
+  "packages/core/src/domain/contract-*.ts",
+  "packages/core/src/domain/state-apply.ts",
+  "packages/core/src/domain/blockers.ts",
+  "packages/core/src/domain/brief.ts",
+  "packages/core/src/domain/change-brief.ts",
+  "packages/core/src/domain/workflow-state.ts",
+  "packages/core/src/domain/step-state.ts",
+  "packages/core/src/domain/change-write-transaction.ts",
+  "packages/core/src/domain/change-lock.ts",
+  "packages/core/src/domain/change-generation.ts",
+  "packages/core/src/domain/change-open-items.ts",
+  "packages/core/src/domain/contract-write.ts",
+  "packages/core/src/state/index.ts",
+  "packages/core/src/state/ledger.ts",
+  "packages/core/src/state/shard/**",
+  "packages/core/src/state/driver/**",
+  "packages/core/src/state/service/**",
+  ".opencode/agents/pm.md",
+  ".opencode/agents/coder.md",
+  ".opencode/agents/reviewer.md",
+  ".opencode/agents/contract-author.md",
+  "doc/guides/change-lifecycle.md",
+] as const;
+
+const GH439_FROZEN_SOFT = [
+  "packages/cli/src/production.ts",
+  "tests/checks/doc-conformance.test.ts",
+  "tests/structure/content-inventory.test.ts",
+  "tests/fixtures/ports/v1-contract-inventory.json",
+  "packages/core/src/contracts/index.ts",
+  "packages/core/src/index.ts",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-workflow-family.md",
+  "tests/fixtures/dispatch/operator/contract-baseline.ts",
+  "packages/core/src/domain/index.ts",
+  "packages/cli/src/help.ts",
+  "doc/spec/features/feature-config-layer.md",
+  "packages/core/src/config/catalog.ts",
+  "doc/spec/features/feature-dispatch-engine.md",
+  "tests/structure/inventory.json",
+] as const;
+
+const GH439_STALE_UNDELIVERED = [
+  "`contract conflicts` is T6 and not delivered",
+  "contract conflicts is not delivered",
+  "`contract conflicts` is not delivered",
+  "When GH-439 has landed",
+  "holds until GH-439 lands",
+] as const;
+
+export const gh439DocViolations = (
+  pageText: (page: string) => string | undefined,
+  rows: readonly Gh439DocRow[] = GH439_DOC_ROWS,
+): string[] => {
+  const failures: string[] = [];
+  const master = pageText("doc/planning/oss-tooling/delivery-master-plan.md");
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const stale of GH439_STALE_UNDELIVERED) {
+      if (normalized.includes(flatDocText(stale))) {
+        failures.push(`${row.page}: stale undelivered phrase present: ${stale}`);
+      }
+    }
+  }
+  if (master !== undefined) {
+    const normalized = flatDocText(master);
+    if (GH439_FROZEN_HARD.length !== 30) failures.push("the frozen hard set is not thirty patterns");
+    if (GH439_FROZEN_SOFT.length !== 15) failures.push("the frozen soft set is not fifteen paths");
+    for (const pattern of GH439_FROZEN_HARD) {
+      if (!normalized.includes(flatDocText(`\`${pattern}\``))) {
+        failures.push(
+          `doc/planning/oss-tooling/delivery-master-plan.md: missing frozen hard pattern: ${pattern}`,
+        );
+      }
+    }
+    for (const path of GH439_FROZEN_SOFT) {
+      if (!normalized.includes(flatDocText(`\`${path}\``))) {
+        failures.push(
+          `doc/planning/oss-tooling/delivery-master-plan.md: missing frozen soft path: ${path}`,
+        );
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-439 TC-16 the reconciled pages state the delivered locks, verdict, fence and moved counts", () => {
+  const pageText = (page: string): string | undefined =>
+    existsSync(join(ROOT, page)) ? read(page) : undefined;
+
+  test("every declared page states the delivered behavior and no page claims contract conflicts is undelivered", () => {
+    expect(gh439DocViolations(pageText)).toEqual([]);
+  });
+
+  test("the master plan carries the exact frozen hard and soft sets and section 8 row", () => {
+    const master = pageText("doc/planning/oss-tooling/delivery-master-plan.md") ?? "";
+    const normalized = flatDocText(master);
+    expect(normalized).toContain(flatDocText("**30 hard lifecycle-core patterns:**"));
+    expect(normalized).toContain(flatDocText("**15 soft shared-file paths:**"));
+    for (const pattern of GH439_FROZEN_HARD) {
+      expect(normalized).toContain(flatDocText(`\`${pattern}\``));
+    }
+    for (const path of GH439_FROZEN_SOFT) {
+      expect(normalized).toContain(flatDocText(`\`${path}\``));
+    }
+    expect(normalized).toContain(
+      flatDocText(
+        "| GH-439 | It is A1 of line A and has landed (its body says A10, after T5). Its lock-class table encodes section 7: the thirty lifecycle-core patterns are `hard` and the fifteen shared-file paths are `soft`, and `contract conflicts <ref> <ref>` is delivered |",
+      ),
+    );
+  });
+
+  test("mutation controls fail by name for a missing phrase, stale undelivered claim and dropped frozen pattern", () => {
+    const original = read("doc/spec/features/feature-contract.md");
+    const removed = (page: string): string | undefined =>
+      page === "doc/spec/features/feature-contract.md"
+        ? withoutPhrase(original, "Eight verbs")
+        : pageText(page);
+    expect(gh439DocViolations(removed).join("\n")).toContain(
+      "missing required phrase: Eight verbs",
+    );
+
+    const stale = (page: string): string | undefined =>
+      page === "doc/planning/oss-tooling/cli-command-registry.md"
+        ? `${pageText(page) ?? ""}\n\`contract conflicts\` is T6 and not delivered\n`
+        : pageText(page);
+    expect(gh439DocViolations(stale).join("\n")).toContain(
+      "stale undelivered phrase present: `contract conflicts` is T6 and not delivered",
+    );
+
+    const dropped = (page: string): string | undefined =>
+      page === "doc/planning/oss-tooling/delivery-master-plan.md"
+        ? (pageText(page) ?? "").split("`.opencode/agents/pm.md`").join("REMOVED")
+        : pageText(page);
+    expect(gh439DocViolations(dropped).join("\n")).toContain(
+      "missing frozen hard pattern: .opencode/agents/pm.md",
+    );
   });
 });
