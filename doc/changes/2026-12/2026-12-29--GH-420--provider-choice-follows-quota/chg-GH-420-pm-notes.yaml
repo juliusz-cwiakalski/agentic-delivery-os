@@ -256,3 +256,38 @@ notes:
       message pr, push, sync --check).
     type: blocker
     date: "2026-12-29"
+  - text: >-
+      Owner gates cleared under user-delegated autonomous authority: protected-path
+      (refs 1, 4) and irreversible (refs 2, 3) signed; open-items revision 10
+      blockers [] questions []; brief shows all five flags met. Gates state:
+      candidate obligations refreshed at head 787c6b652 17/17 PASS (691 tests,
+      events seq 235-251). Quality-gates battery `./dist/jaiship verify gates
+      GH-420 --quality-gates` ran 1185s: fail 0/8 (outcome seq 252; lint,
+      format:check, typecheck, changeset-precheck steps passed; pnpm test
+      failed 16 of 18311 tests across 13 files). @fixer triage: 10 GH-420
+      regressions fixed, 2 flaky latency tests passed alone
+      (contract-production-composition GH-543, gate-wiring-invariants GH-593).
+      Fixes (commit f5de635f0 via --from-phase PH-06 to avoid a fabricated
+      GH-601 subject): GH-601 fixture-distribution mirror
+      doc/changes/2026-12/2026-12-20--GH-601--sqlite-record-load-measurements/
+      fixture-generator.ts + test updated to provider.observation/65 kinds;
+      tests/behaviour/seat-binding-admission.test.ts creds/transport injection;
+      state-service-spec-current-truth 64 base/65 delivered tokens;
+      merge-coordinator-boundary + merge-landing-retirement scan excludes
+      provider refresher; status-seats goldens additive providerProfile;
+      contract-roster-pins 3-profile title; dispatch-contract providerObservation
+      field; store-test-classification 412->414 + json list;
+      provider-profile-hermetic census 4->5. Lint change still pass. Retro:
+      cmd-pins (39 declared files) and per-phase verify commands missed
+      aggregate-only base-green pins (GH-601 fixture mirror, dispatch-contract,
+      status goldens, store-test-classification, hermetic census, roster pins,
+      state-shard truth, scan false positives, seat-binding injection); the
+      aggregate battery is the first place they surfaced, costing a full 20-min
+      battery cycle plus fix cycle. Preventive: contract cmd-pins or phase verify
+      should include the aggregate-sensitive pins that assert routed-kind counts,
+      record field sets, status/board goldens, store-test classification and
+      hermetic construction census, or run targeted aggregate test discovery
+      before gates. Next: refresh candidate obligations at new head f5de635f0
+      and re-run quality-gates battery.
+    type: retro
+    date: "2026-12-29"
