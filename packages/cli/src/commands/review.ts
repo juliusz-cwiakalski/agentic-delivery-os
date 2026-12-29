@@ -943,7 +943,9 @@ const reviewRoundsAnswerOf = (
   // findings, so a closed pre-code-reader material finding never earns it.
   // Pre-code-reader queries keep their existing finding scope.
   const scoped =
-    reader === "reviewer" ? findings.filter((finding) => finding.raisedBy === "reviewer") : findings;
+    reader === "reviewer"
+      ? findings.filter((finding) => finding.raisedBy === "reviewer")
+      : findings;
   return reviewRoundsAllowed({
     reader: reader as never,
     round,
