@@ -1134,7 +1134,9 @@ export const composeProductionStateStore = (
   const lockRecord = availability.record;
   const serviceLockLive = availability.live && lockRecord !== undefined;
   const identified = availability.identified === true;
-  const ownScope = daemonScopeDigest(facts.identity.stateDirectory);
+  // GH-417 AC-08: the host-scoped service lock names the host root; every
+  // canonical project root under it is served by that one service.
+  const ownScope = daemonScopeDigest(facts.hostRoot);
   const servedRootOf = (record: NonNullable<typeof lockRecord>): "own" | "foreign" | "unknown" =>
     record.scope === undefined ? "unknown" : record.scope === ownScope ? "own" : "foreign";
   const servedRootPhrase = (root: "own" | "foreign" | "unknown"): string =>
@@ -1159,8 +1161,10 @@ export const composeProductionStateStore = (
     buildId: facts.buildId,
   };
   const unidentified = serviceLockLive && !identified;
+  // While the host service is live, every canonical root composes onto it; no
+  // root takes the file path or a foreign-root refusal (GH-417 AC-08).
   const serviceTransport =
-    serviceLockLive && identified && !facts.noService && lockServedRoot !== "foreign"
+    serviceLockLive && identified && !facts.noService
       ? (() => {
           try {
             return (
@@ -6230,7 +6234,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         frame: "request",
         requestId: 2,
         operation: "status",
-      });
+        shard: { root: stateDirectory, shard: "group" },
+      } as never);
       if (!hello.ok || !request.ok) return { ok: false };
       const frames = await new Promise<readonly Uint8Array[] | undefined>((resolve) => {
         const transport = createNodeServiceTransport({
