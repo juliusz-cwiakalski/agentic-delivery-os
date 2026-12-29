@@ -427,6 +427,7 @@ type Probe = {
   readonly stateRoot: string;
   readonly program: CommandProgram;
   readonly verifyProgram: CommandProgram;
+  readonly reviewProgram: CommandProgram;
   readonly brand: BrandIdentity;
 };
 
@@ -562,6 +563,7 @@ const buildProbe = async (
   });
   const program = await composer(brand, { command: "workflow", groupScoped: false });
   const verifyProgram = await composer(brand, { command: "verify", groupScoped: false });
+  const reviewProgram = await composer(brand, { command: "review", groupScoped: false });
   root = repo;
   return {
     root: repo,
@@ -569,6 +571,7 @@ const buildProbe = async (
     stateRoot,
     program: program as CommandProgram,
     verifyProgram: verifyProgram as CommandProgram,
+    reviewProgram: reviewProgram as CommandProgram,
     brand,
   };
 };
@@ -676,6 +679,9 @@ const runWith = async (
 
 const run = (probe: Probe, argv: readonly string[]): Promise<Run> =>
   runWith(probe.program, probe, argv);
+
+const runReview = (probe: Probe, argv: readonly string[]): Promise<Run> =>
+  runWith(probe.reviewProgram, probe, argv);
 
 const dataOf = (outcome: Run): Record<string, unknown> =>
   (outcome.envelope?.data ?? {}) as Record<string, unknown>;
@@ -2764,6 +2770,81 @@ describe("GH-704 the workflow review guard reads only reviewer-seat verdicts", (
     expect(reviewerData.completed).toBeUndefined();
     expect(reviewerData.state).toBe("review");
     expect(eventsOf(reviewerProbe.root, reviewerRef).length).toBe(reviewerBefore);
+  }, 30_000);
+
+  test("TC-05 review rounds allowed --reader reviewer scopes earned-round findings to the reviewer seat on a large change", async () => {
+    const ref = "GH-976";
+    const preCodeProbe = await buildProbe([ref], (repo) => {
+      seedChange(
+        repo,
+        ref,
+        largeReviewStateEvents(ref, [
+          reviewFinding(ref, 10, { id: "RFIND-01", raisedBy: "pre-code-reader" }),
+        ]),
+        { lint: "pass", flags: ["thin-coverage", "irreversible"] },
+      );
+    });
+
+    const refused = await runReview(preCodeProbe, [
+      "review",
+      "rounds",
+      "allowed",
+      ref,
+      "--reader",
+      "reviewer",
+      "--round",
+      "2",
+    ]);
+    expect(refused.exitCode).toBe(0);
+    const refusedData = dataOf(refused);
+    expect(refusedData.allowed).toBe(false);
+    expect(refusedData.materialFindings).toBe(0);
+    expect(refusedData.recorded).toBe(false);
+    expect(String(refusedData.reason)).toContain("not earned");
+
+    const preCode = await runReview(preCodeProbe, [
+      "review",
+      "rounds",
+      "allowed",
+      ref,
+      "--reader",
+      "pre-code-reader",
+      "--round",
+      "2",
+    ]);
+    expect(preCode.exitCode).toBe(0);
+    const preCodeData = dataOf(preCode);
+    expect(preCodeData.allowed).toBe(true);
+    expect(preCodeData.materialFindings).toBe(1);
+
+    const reviewerRef = "GH-977";
+    const reviewerProbe = await buildProbe([reviewerRef], (repo) => {
+      seedChange(
+        repo,
+        reviewerRef,
+        largeReviewStateEvents(reviewerRef, [
+          reviewFinding(reviewerRef, 10, { id: "RFIND-01", raisedBy: "reviewer" }),
+        ]),
+        { lint: "pass", flags: ["thin-coverage", "irreversible"] },
+      );
+    });
+
+    const allowed = await runReview(reviewerProbe, [
+      "review",
+      "rounds",
+      "allowed",
+      reviewerRef,
+      "--reader",
+      "reviewer",
+      "--round",
+      "2",
+    ]);
+    expect(allowed.exitCode).toBe(0);
+    const allowedData = dataOf(allowed);
+    expect(allowedData.allowed).toBe(true);
+    expect(allowedData.materialFindings).toBe(1);
+    expect(allowedData.recorded).toBe(false);
+    expect(String(allowedData.reason)).toContain("earned");
   }, 30_000);
 
   test("TC-03 a later pre-code-reader pass does not mask an earlier reviewer-seat fail", async () => {
