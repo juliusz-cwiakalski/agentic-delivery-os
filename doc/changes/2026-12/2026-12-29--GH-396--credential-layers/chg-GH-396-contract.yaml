@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-396"
-revision: 4
-generatedBy: "contract revise@0.1.0"
+revision: 5
+generatedBy: "contract set@0.1.0"
 title: "Add host-only credential layers and bindings"
 kind: "feature"
 changeType: "feat"
@@ -203,7 +203,7 @@ work:
         - id: "PH-02-S04"
           action: "Run the named contract consumer check over the live config, contract, inventory, reference-behavior and default-position suites and verify no source path outside the declared phase set changed and the declared acceptance path stayed untouched."
           verify: [{cite: "cmd-consumer-check"}]
-      verify: [{cite: "cmd-characterization-baseline"}, {cite: "cmd-consumer-check"}, {cite: "cmd-config-schema"}, {cite: "cmd-config-resolver"}, {cite: "cmd-contract-inventory"}, {cite: "cmd-content-inventory"}, {cite: "cmd-typecheck"}, {gate: "ts-format"}]
+      verify: [{cite: "cmd-characterization-baseline"}, {cite: "cmd-consumer-check"}, {cite: "cmd-config-schema"}, {cite: "cmd-config-resolver"}, {cite: "cmd-contract-inventory"}, {cite: "cmd-content-inventory"}, {cite: "cmd-typecheck"}, {gate: "ts-format"}, {cite: "cmd-engine-owned-acceptance"}, {cite: "cmd-operator-contract-invariance"}]
       dependsOn: ["PH-01"]
       handover:
         required: false
@@ -308,6 +308,8 @@ work:
     - {name: "cmd-doc-guards", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts", "tests/checks/identity-docs.test.ts", "tests/checks/forbidden-literals.test.ts", "tests/checks/vocabulary-prose.test.ts", "tests/checks/decision-record.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-boundaries", spec: {argv: ["pnpm", "check:boundaries"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-engine-owned-acceptance", spec: {argv: ["bun", "test", "tests/acceptance/engine-owned-landing.acceptance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-operator-contract-invariance", spec: {argv: ["bun", "test", "tests/checks/operator-contract-invariance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
   impactAnswers:
     - {path: "tests/behaviour/credential-strategies-remedies.test.ts", reason: "Existing path references pre-existing exported identifiers that GH-396 keeps backward-compatible while adding host-layer credential profiles, bindings and integration coordinates; this change does not modify this path and relies on the named config, contract, inventory, doc-conformance or allowlist proofs for its unaffected behavior."}
     - {path: "tests/fixtures/secret-boundary/allowlist.ts", reason: "Existing path references pre-existing exported identifiers that GH-396 keeps backward-compatible while adding host-layer credential profiles, bindings and integration coordinates; this change does not modify this path and relies on the named config, contract, inventory, doc-conformance or allowlist proofs for its unaffected behavior."}
