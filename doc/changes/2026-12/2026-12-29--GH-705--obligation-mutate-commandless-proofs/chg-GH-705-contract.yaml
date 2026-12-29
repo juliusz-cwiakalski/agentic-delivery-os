@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-705"
 revision: 1
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Align obligation mutate command resolution with obligation run"
 kind: "fix"
 changeType: "fix"
@@ -149,7 +149,7 @@ work:
     - {path: "tests/behaviour/verify-gates-persistence.test.ts", reason: "Consumes obligationEnvironmentFingerprint from obligation-run.ts in persistence fixtures; the change leaves the fingerprint function and persisted evidence shape unchanged, so the test is not modified and stays green."}
     - {path: "tests/acceptance/gh-657-quality-gates-admission.acceptance.test.ts", reason: "Acceptance suite consumes obligationEnvironmentFingerprint from obligation-run.ts for quality-gates admission fixtures; the change leaves the fingerprint and admission behavior unchanged, so the acceptance test is not modified and stays green."}
 flags:
-  active: []
+  active: ["contract", "thin-coverage"]
   removed: []
   risks: []
 notes:
