@@ -27,7 +27,9 @@ import {
   COMMAND_TIMEOUT_MAX_MS,
   constructArgv,
   matchCommandDeclaration,
+  profileSuppliesHostSlot,
   remedyText,
+  validateHostSlot,
 } from "./allowlist.js";
 
 /** An injected environment record; production passes the process environment. */
@@ -123,6 +125,8 @@ export type CommandSourceInput = {
   readonly runChild: ChildRunner;
   readonly parentEnvironment: CredentialEnvironment;
   readonly registerSecret: (value: string) => void;
+  /** The binding-supplied host from integrations.<kind>.host, when declared. */
+  readonly host?: string;
 };
 
 const failure = (
@@ -168,11 +172,24 @@ export const resolveCommandSource = (
   input: CommandSourceInput,
 ): CredentialResolution => {
   const source = `command:${sourceKey.program}`;
+  if (profileSuppliesHostSlot(sourceKey.args)) {
+    return failure(source, "source-not-supported", remedyText("source-not-supported", "command"));
+  }
   const match = matchCommandDeclaration(sourceKey);
   if (!match.ok) {
     return failure(source, "source-not-supported", remedyText("source-not-supported", "command"));
   }
   const entry: AllowlistEntry = match.entry;
+  if (input.host !== undefined) {
+    const host = validateHostSlot(input.host);
+    if (!host.ok) {
+      return failure(
+        source,
+        "source-not-supported",
+        remedyText("source-not-supported", "command", entry),
+      );
+    }
+  }
   const resolveTarget = programTargetResolvable(sourceKey.program);
   if (!resolveTarget) {
     return failure(
@@ -187,7 +204,7 @@ export const resolveCommandSource = (
     // The child runner's argv carries the allowlisted program first: the
     // production runner executes argv[0] directly, so the executed file is
     // exactly the declared program, never an argument reinterpreted as one.
-    argv: [sourceKey.program, ...constructArgv(entry, match.parsed)],
+    argv: [sourceKey.program, ...constructArgv(entry, match.parsed, input.host)],
     environment: reducedChildEnvironment(input.parentEnvironment),
     timeoutMs,
     stdoutMaxBytes: COMMAND_STDOUT_MAX_BYTES,

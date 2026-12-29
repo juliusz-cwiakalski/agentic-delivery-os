@@ -63,6 +63,25 @@ export const validateIntegrationIdSlot = (value: string): SlotValidation => {
   return { ok: true };
 };
 
+/** The fixed refusal when a command profile supplies the binding-owned host slot. */
+export const PROFILE_HOSTNAME_REFUSAL =
+  "a command profile may not declare --hostname or --hostname=...; the host slot is binding-supplied from integrations.<kind>.host" as const;
+
+/** True when a command declaration supplies `--hostname` or `--hostname=...`. */
+export const profileSuppliesHostSlot = (args: readonly string[]): boolean =>
+  args.some((arg) => arg === "--hostname" || arg.startsWith("--hostname="));
+
+/** Validate a committed `integrations.<kind>.host` coordinate and its host grammar. */
+export const validateHostCoordinate = (coordinate: string, host: string): SlotValidation => {
+  if (!/^integrations\.[a-z0-9][a-z0-9_-]*\.host$/.test(coordinate)) {
+    return {
+      ok: false,
+      detail: `the coordinate ${coordinate} is not an integrations.<kind>.host coordinate`,
+    };
+  }
+  return validateHostSlot(host);
+};
+
 /** The slot grammars an allowlist entry closes by pattern. */
 export type AllowlistSlotGrammar = "host" | "integration-id";
 
@@ -79,13 +98,12 @@ export type AllowlistEntry = {
   /** The required trailing positional slot (harness export only). */
   readonly positionalSlot?: AllowlistSlotGrammar;
   /**
-   * The binding-supplied slot exception (C-10 as amended by ADR-0015), stated
-   * inertly: no binding and no credentials catalog branch exists in this
-   * change, so the exception accepts no input and no committed host coordinate
-   * can flow into a slot (NG-8, DEC-13). The exception activates only through
-   * a reviewed binding change, never through configuration.
+   * The active binding-supplied host slot (GH-396 AC-08): the host value is
+   * supplied only from the committed integrations.<kind>.host coordinate,
+   * never from a profile declaration. Narrowed to the host slot and pinned
+   * active in the tripwire snapshot.
    */
-  readonly bindingSuppliedSlot?: { readonly slot: AllowlistSlotGrammar; readonly active: false };
+  readonly bindingSuppliedSlot?: { readonly slot: "host"; readonly active: true };
   /** Whether this entry's non-zero-exit remedy cell is the host-aware text. */
   readonly hostAwareRefusal: boolean;
 };
@@ -99,8 +117,7 @@ export const COMMAND_ALLOWLIST: readonly AllowlistEntry[] = [
   {
     program: "gh",
     prefix: ["auth", "token"],
-    valueFlag: { name: "--hostname", slot: "host" },
-    bindingSuppliedSlot: { slot: "host", active: false },
+    bindingSuppliedSlot: { slot: "host", active: true },
     hostAwareRefusal: true,
   },
   {
@@ -139,6 +156,7 @@ const parseTail = (entry: AllowlistEntry, tail: readonly string[]): ParsedParame
     booleanFlag?: boolean;
     positional?: string;
   } = {};
+  if (profileSuppliesHostSlot(tail)) return PROFILE_HOSTNAME_REFUSAL;
   let index = 0;
   while (index < tail.length) {
     const token = tail[index];
@@ -228,10 +246,16 @@ export const matchCommandDeclaration = (sourceKey: CredentialSourceKey): Declara
 export const constructArgv = (
   entry: AllowlistEntry,
   parsed: ParsedParameters,
+  host?: string,
 ): readonly string[] => {
   const argv: string[] = [...entry.prefix];
   if (parsed.flagValue !== undefined && entry.valueFlag !== undefined) {
     argv.push(entry.valueFlag.name, parsed.flagValue);
+  }
+  if (entry.bindingSuppliedSlot?.active === true && host !== undefined) {
+    const slot = validateHostSlot(host);
+    if (!slot.ok) throw new Error(`the host slot: ${slot.detail}`);
+    argv.push("--hostname", host);
   }
   if (parsed.booleanFlag === true && entry.booleanFlag !== undefined) {
     argv.push(entry.booleanFlag.name);

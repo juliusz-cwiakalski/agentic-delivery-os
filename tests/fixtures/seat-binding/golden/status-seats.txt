@@ -26,13 +26,13 @@ seat agent=decision-advisor name=decision-advisor model=zai-coding-plan/glm-5.4 
 seat agent=decision-critic name=decision-critic model=zai-coding-plan/glm-5.4 variable=OC_JAISHIP_AGENT_DECISION_CRITIC_MODEL
 seat agent=designer name=designer model=zai-coding-plan/glm-5.4 variable=OC_JAISHIP_AGENT_DESIGNER_MODEL
 seat agent=doc-syncer name=doc-syncer model=deepseek/deepseek-flash variable=OC_JAISHIP_AGENT_DOC_SYNCER_MODEL
-seat agent=editor name=editor model=zai-coding-plan/glm-5.3-flash variable=OC_JAISHIP_AGENT_EDITOR_MODEL
+seat agent=editor name=editor model=deepseek/deepseek-flash variable=OC_JAISHIP_AGENT_EDITOR_MODEL
 seat agent=external-researcher name=external-researcher model=deepseek/deepseek-flash variable=OC_JAISHIP_AGENT_EXTERNAL_RESEARCHER_MODEL
 seat agent=fixer name=fixer model=deepseek/deepseek-flash variable=OC_JAISHIP_AGENT_FIXER_MODEL
 seat agent=image-generator name=image-generator model=deepseek/deepseek-flash variable=OC_JAISHIP_AGENT_IMAGE_GENERATOR_MODEL
 seat agent=image-reviewer name=image-reviewer model=zai-coding-plan/glm-5.4 variable=OC_JAISHIP_AGENT_IMAGE_REVIEWER_MODEL
 seat agent=meeting-organizer name=meeting-organizer model=deepseek/deepseek-flash variable=OC_JAISHIP_AGENT_MEETING_ORGANIZER_MODEL
-seat agent=pm name=pm model=zai-coding-plan/glm-5.3-flash variable=OC_JAISHIP_AGENT_PM_MODEL
+seat agent=pm name=pm model=deepseek/deepseek-flash variable=OC_JAISHIP_AGENT_PM_MODEL
 seat agent=pr-manager name=pr-manager model=deepseek/deepseek-flash variable=OC_JAISHIP_AGENT_PR_MANAGER_MODEL
 seat agent=readiness-reviewer name=readiness-reviewer model=zai-coding-plan/glm-5.4 variable=OC_JAISHIP_AGENT_READINESS_REVIEWER_MODEL
 seat agent=review-feedback-applier name=review-feedback-applier model=deepseek/deepseek-flash variable=OC_JAISHIP_AGENT_REVIEW_FEEDBACK_APPLIER_MODEL

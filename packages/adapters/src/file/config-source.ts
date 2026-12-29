@@ -14,7 +14,11 @@ import type {
   LaneWorktreeConfigOverlayRefusalReason,
   VerifyCommittedConfigDocumentRead,
 } from "@delivery-os/core/contracts";
-import { LANE_WORKTREE_CONFIG_OVERLAY_ALLOWLIST } from "@delivery-os/core/contracts";
+import {
+  LANE_WORKTREE_CONFIG_OVERLAY_ALLOWLIST,
+  validateCredentialIntegrations,
+  validateCredentialPlacement,
+} from "@delivery-os/core/contracts";
 import { stringify } from "yaml";
 import { parseConfigYaml } from "./yaml-parser.js";
 
@@ -139,6 +143,33 @@ export const acquireFileConfig = (input: FileAcquisitionInput): ConfigAcquisitio
       const text = input.fs.readText(file);
       const parsed = parseConfigYaml(text, layer, file);
       if (!parsed.ok) return parsed.error;
+      const placement = validateCredentialPlacement({ layer, values: parsed.facts.values });
+      if (!placement.ok) {
+        return {
+          kind: "config",
+          code: "config.value.invalid",
+          layer,
+          file,
+          key: placement.key,
+          message: placement.message,
+        };
+      }
+      if (layer === "repository-committed") {
+        const rawIntegrations = parsed.facts.values.integrations;
+        if (rawIntegrations !== undefined) {
+          const integrations = validateCredentialIntegrations(rawIntegrations);
+          if (!integrations.ok) {
+            return {
+              kind: "config",
+              code: "config.value.invalid",
+              layer,
+              file,
+              key: integrations.key,
+              message: integrations.message,
+            };
+          }
+        }
+      }
       sink.push(parsed.facts);
       return undefined;
     } catch {

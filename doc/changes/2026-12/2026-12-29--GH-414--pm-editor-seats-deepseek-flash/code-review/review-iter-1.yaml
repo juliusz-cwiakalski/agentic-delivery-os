@@ -1,0 +1,117 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-414
+branch: chore/GH-414/pm-editor-seats-deepseek-flash
+status: PASS
+summary: "The delivered diff matches the ticket and the contract at revision 9: .jaiship/config.yaml changes only the delivery pm and editor seat models (zai-coding-plan/glm-5.3-flash -> deepseek/deepseek-flash) with pacingClass, capability, the other 22 delivery seats and the whole paid profile byte-identical to main-tools 33b0f939e; every seat-model pin, golden, roster inventory, mutation literal and per-model count is recomputed from the table (delivery 10 glm-5.4 / 14 deepseek-flash, 13 judgment / 11 execution, two distinct models; paid 24 deepseek-flash) with no assertion skipped, deleted or weakened; the five-package minor changeset carries the paid-provider and whole-table-override consequences and a rollback paragraph; no production code, schema, state, doc/spec or guide file and no new test file changed. All eleven test-method proofs PASS on the candidate through recorded obligation runs, the twelve cited suites pass locally, the non-test ts-aggregate gates pass locally and the recorded aggregate log shows 18235 pass / 0 fail. No material finding stands; seven non-material findings are recorded (RFIND-08..14), six of them pre-existing tool or test defects outside this change. The irreversible owner gate (open-items ref 2) is still unsigned and the post-merge operator override removal and live read remain owner evidence by contract (OQ-01, PROOF-13)."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 5
+  info: 2
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    rfind: RFIND-08
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/core/src/domain/workflow-state.ts:489"
+    message: "`jaiship workflow next GH-414`, run from the reviewer seat to name the first step without a landing, recorded review complete (events seq 72, commit 1dcf85d87) with no reviewer-seat verdict recorded; the review exit guard facts diffComplete and noFurtherRound were met by the settled pre-code findings and the pre-code-reader pass. The PM reopened review with VFACT-02 (2e825cd7a); GH-704 tracks the defect."
+    suggestion: "Scope the review completion to a reviewer-seat verdict on the current candidate (GH-704); until it lands the reviewer reads step-done evidence from events.jsonl and never runs `workflow next`."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-09
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/core/src/domain/obligation-mutate.ts:226"
+    message: "`jaiship obligation mutate GH-414 --id PROOF-01 --removal --role reviewer` (also PROOF-06/07/12 and the default fault set) refused \"the obligation cites no command; a mutation needs one to run\" for every test-method proof, the gate proofs PROOF-11/14 refused as non-policy vectors and the base acceptance leg matched no obligation, so no mutation or removal leg could be recorded for this change (GH-705)."
+    suggestion: "Let `obligation mutate` run the proof's test-derived command the way `obligation run` does (GH-705); until then the review records the refusal as the evidence of an unattempted mutation."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-10
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/cli/src/commands/plan.ts:142"
+    message: "`jaiship plan diff GH-414` refused input.value.rejected \"repository diff for GH-414 could not be read\"; the plan scope was audited against the read-only git diff instead, where all 14 changed paths outside doc/changes are declared in PH-01 or PH-02."
+    suggestion: "File a ticket for the plan diff reader; the git diff audit stands as the scope evidence."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-11
+    severity: low
+    confidence: high
+    category: process
+    location: "tests/gate/gate-wiring-invariants.test.ts:2710"
+    message: "Pre-existing flake outside this change: GH-593 TC-17 failed once in the first PH-02 ts-test run (tmp/tmpdir/ph02-ts-test.log: 18234 pass / 1 fail, expect(offOutcome.exitCode).toBe(0) received 1) and passed in the aggregate run (18235 pass / 0 fail); the PH-02 pm-notes entries record only the passing run."
+    suggestion: "File a flake ticket for the fast-tier perf budget test and record a failed first run beside its passing retry in the phase evidence."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-12
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/core/src/config/resolver.ts:182"
+    message: "`provider profile resolve --agent pm --for-spawn --json` refuses config.environment.unmapped while the documented JAISHIP_STATE_FENCE_WAIT_MS ask is exported; with it unset the live read on this checkout (no operator-local ~/.jaiship/config.yaml) returned profile delivery with OC_JAISHIP_AGENT_PM_MODEL and OC_JAISHIP_AGENT_EDITOR_MODEL = deepseek/deepseek-flash and 24 entries 10 glm-5.4 / 14 deepseek-flash."
+    suggestion: "Map or exclude the fence-wait variable in the environment layer; file a ticket."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-13
+    severity: info
+    confidence: high
+    category: code
+    location: "tests/behaviour/provider-profile-edge-wiring.test.ts:211"
+    message: "The edge-wiring harness switched its neutral workingName \"synthetic\" and /repo/.synthetic/config.yaml to the product name \"jaiship\" (lines 211, 219, 223) so the env record carries OC_JAISHIP_AGENT_*; the PH-01-S03 action and the seat-policy note do not mention this harness-wide switch that governs all 19 tests in the file."
+    suggestion: "Derive the expected variable names from program.brand to keep the harness name-neutral, or name the switch in the step text; consistent with sibling tests and forbidden-literals reports 0 violations."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    rfind: RFIND-14
+    severity: info
+    confidence: high
+    category: process
+    location: "doc/changes/2026-12/2026-12-29--GH-414--pm-editor-seats-deepseek-flash/events.jsonl:50"
+    message: "Content-free coder commit subjects on the branch (\"chore(commit): add\" 000dd4bbe, \"chore(commit): update\" ade2375d2, \"chore(commit): in .jaiship/config.yaml\" a61968e7a) describe no change; `bash scripts/lint-commit-range.sh --base main-tools` PASSes (59 commits, 0 offending)."
+    suggestion: "Name the change in the commit subject; history readability only."
+    suppressed: false
+    published_url: null
+    published_at: null
+evidence:
+  candidate: "7774238499e870d20cb15a90eecea9dd9e442e73"
+  reviewed_head: "2e825cd7aa18c345ae532c1816eb2f252d8f9300"
+  merge_base: "33b0f939e189c698559008923365b0fe3a93e46f"
+  contract_revision: 9
+  bundle: "sha256:85a9159cd48e77b98c0d608a59adf70cbbb4bce40a5d433eabd45eb93bbeec64"
+  seat_table: "python3 over .jaiship/config.yaml: delivery 24 seats = 14 deepseek/deepseek-flash + 10 zai-coding-plan/glm-5.4, 13 judgment / 11 execution, pm judgment text-only and editor execution text-only; paid 24 deepseek/deepseek-flash; document identical to main-tools apart from the two delivery seat models."
+  stale_pins: "`git grep glm-5.3-flash -- ':!doc/changes'`: only the changeset \"from\" sentence, the frozen GH-389 planning example (DEC-03), three negative assertions in provider-profile-edge-wiring.test.ts and the synthetic mutation literal at ci-checks.test.ts:1172 (DEC-02); no .skip/.todo/.only in the changed test files."
+  obligation_runs: "`jaiship obligation run GH-414 --leg candidate --id PROOF-nn` on candidate 1dcf85d87 tree 9fd3e510: PROOF-01 38/38, PROOF-02 52/52, PROOF-03 8/8, PROOF-04 5/5, PROOF-05 5/5, PROOF-06 19/19, PROOF-07 16/16, PROOF-08 32/32, PROOF-09 12/12, PROOF-10 8/8, PROOF-12 7/7 — all PASS, 0 failed, 0 skipped (gate.run seq 73-83). PROOF-11 and PROOF-14 refused as gate slots; PROOF-13 is the manual read of DEC-04, OQ-01, the consequences-and-operator-action note and the changeset body (all state both consequences and the rollback)."
+  local_suites: "The twelve cited suites run with TMPDIR=$PWD/tmp/tmpdir: provider-policy-adoption 38, policy-reference 52, dispatch-status-seats 8, contract-seat-inheritance 5, contract-roster-pins 5, seat-binding-set 16, seat-binding-pivot 32, provider-profile-edge-wiring 19, harness-seat-binding-invariant 12, seat-binding-evidence-bounds 8, pm-seat-permissions 27, privacy-release 7 — each exit 0, 0 fail."
+  aggregate: "Locally green: pnpm lint, format:check, typecheck, changeset-precheck, check:boundaries, check:forbidden-literals (0 violations), check:memory, harness-seat-binding (0 findings over 24 roster agents), allowlist-tripwire, new-code-naming, vocabulary-prose, prompt-conformance, test-doc-distribution; the recorded tmp/tmpdir/ph02-ts-aggregate.log shows pnpm check exit 0 with 18235 pass / 0 fail."
+  live_read: "`env -u JAISHIP_STATE_FENCE_WAIT_MS jaiship provider profile resolve --agent pm --for-spawn --json` on this checkout with no operator-local ~/.jaiship/config.yaml: exit 0, outcome selected, profile delivery, 24 entries (10 zai-coding-plan/glm-5.4, 14 deepseek/deepseek-flash); the reference-worker post-merge read stays owner evidence (OQ-01)."
+  plan: "`jaiship plan validate GH-414` valid tier=full readyForDevelopment=true; step.done for PH-01-S01..S03 and PH-02-S01..S02 (events seq 50, 62, 63, 64, 68); pm-notes delivery entries name both phase commits (6196379c6, 8d152f424) and their test results; `jaiship plan diff` refused (RFIND-10) so scope was audited against `git diff main-tools...HEAD`: 14 paths outside doc/changes, all declared, none outside."
+  mutation: "refused for every proof (RFIND-09); no mutation or removal leg recorded."
+  owner_gates: "flags active protected-path and irreversible; open-items question ref 1 (protected-path) signed by the PM, ref 2 (irreversible requires sign-off) still open for the owner; not cleared by the reviewer."
+reviewed_at: "2026-12-29T10:29:44Z"
+next_step: PROCEED

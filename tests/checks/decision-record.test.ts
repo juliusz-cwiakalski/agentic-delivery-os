@@ -347,3 +347,75 @@ describe("TC-GH555-001 TDR-0100 records the shared background service selection"
     expect(row ?? "").toContain("(TDR-0042-opencode-integration-mode.md)");
   });
 });
+
+/**
+ * GH-396 TC-16 — ADR-0016 records the host-only credential-layer model as
+ * Proposed with index and register rows, noting the ticket's draft ADR-0015
+ * citation mismatch while ADR-0015 stays the unedited batch-landing-policy.
+ */
+const ADR_0016 = "doc/decisions/ADR-0016-credential-layers.md";
+const ADR_0015 = "doc/decisions/ADR-0015-batch-landing-policy.md";
+
+describe("GH-396 TC-16 ADR-0016 credential layers", () => {
+  test("the record is Proposed with required frontmatter and ADR-0015 stays unedited", () => {
+    expect(existsSync(join(ROOT, ADR_0016)), `${ADR_0016} must exist`).toBe(true);
+    const record = read(ADR_0016);
+    expect(record).toContain("id: ADR-0016");
+    expect(record).toContain("decision_type: adr");
+    expect(record).toContain("status: Proposed");
+    expect(record).toContain("decision_date: null");
+    expect(record).toContain("created: 2026-12-29");
+    expect(record).toContain("last_updated: 2026-12-29");
+    const adr15 = read(ADR_0015);
+    expect(adr15).toMatch(/batch/iu);
+    expect(adr15).not.toContain("ADR-0016");
+  });
+
+  test("the record states the host-only placement, additive branches, selection, origin and host slot", () => {
+    const lower = read(ADR_0016).toLowerCase();
+    for (const phrase of [
+      "host-only",
+      "every-layer placement",
+      "no project-local credential layer",
+      "credentials.",
+      "bindings.",
+      "integrations.",
+      "165",
+      "binding=host",
+      "binding-supplied",
+      "host slot",
+      "declared product key",
+      "profile-missing",
+      "origin",
+    ]) {
+      expect({ phrase, present: lower.includes(phrase) }).toEqual({ phrase, present: true });
+    }
+  });
+
+  test("the record notes the ticket's draft ADR-0015 citation mismatch", () => {
+    const record = read(ADR_0016);
+    expect(record).toContain("ADR-0015");
+    expect(record).toContain("batch-landing-policy");
+    expect(record.toLowerCase()).toMatch(/mismatch|does not exist|citation/);
+  });
+
+  test("the index and register carry Proposed ADR-0016 rows dated 2026-12-29 preserving ADR-0015", () => {
+    const index = read(INDEX);
+    const indexRow = index.split("\n").find((line) => line.includes("ADR-0016"));
+    expect(indexRow, "ADR-0016 needs an index row").toBeDefined();
+    expect(indexRow ?? "").toContain("(ADR-0016-credential-layers.md)");
+    expect(indexRow ?? "").toContain("Proposed");
+    expect(indexRow ?? "").toContain("2026-12-29");
+    expect(index).toContain("ADR-0015-batch-landing-policy.md");
+
+    const register = read(REGISTER);
+    const row = register
+      .split("\n")
+      .find((line) => line.includes("(ADR-0016-credential-layers.md)"));
+    expect(row, "ADR-0016 needs a register row").toBeDefined();
+    expect(row ?? "").toContain("Proposed");
+    expect(row ?? "").toContain("ADR-0016");
+    expect(register).toMatch(/^last_updated:\s*2026-12-29\s*$/mu);
+    expect(register).toContain("ADR-0014-credential-strategies-store-ownership.md");
+  });
+});

@@ -1,0 +1,29 @@
+# GH-396 readiness round 1 (pre-code-reader) — recorded through
+# `jaiship review finding add-batch GH-396 --round 1 --reader pre-code-reader`.
+# One entry per root cause. Evidence for every clause is in readiness-iter-1.md.
+findings:
+  - category: contract
+    materiality: material
+    path: doc/changes/2026-12/2026-12-29--GH-396--credential-layers/chg-GH-396-contract.yaml
+    line: 90
+    cites: [DEC-01, DEC-06, AC-01, AC-06, PROOF-01, PROOF-04, PROOF-07, PH-03-S02]
+    summary: "Host-only credential placement is stated but enforced and proven only for repository-local configuration: ticket comment MODEL CHANGE (2026-11-23T22:20Z) puts profiles, target sets, audiences and bindings in the host layer <hostStateRoot>/credentials/config.yaml only and leaves the committed manifest only integrations.<kind>.host/.credential, yet DEC-06/AC-06/PH-03-S02 refuse credential declarations only in repository-local acquisition, while the production catalog adds credentials and bindings as generic top-level branches (DEC-02/PH-02-S03) with no refusal for repository-committed (.jaiship/config.yaml), user-global or system layers. No proof predicate tests refusal there: PROOF-01 names only project-local refusal and 'product manifest carrying only integrations', PROOF-04/TC-02 omit committed/user-global placement, PROOF-07/TC-06 are repository-local only. A committed or user-global config declaring credentials.<integration>.profiles.<role> or bindings.<productKey>.<integration> validates and can reach selection while all proofs pass. Fix: define the placement rule for every layer in the pure placement validator and config source (credentials and bindings accepted only from the host credentials file; integrations only from the repository-committed manifest; keep legacy committed provider.credentials accepted), add steps, and add proof/TC assertions for a committed/user-global credentials/bindings refusal."
+  - category: contract
+    materiality: material
+    path: doc/changes/2026-12/2026-12-29--GH-396--credential-layers/chg-GH-396-contract.yaml
+    line: 198
+    cites: [PH-02-S02, PH-02]
+    summary: "PH-02-S02 step action renders a step.done commit body over the 1200-character cap, so `step done GH-396 PH-02-S02` is refused commit.commitlint-failed and delivery stalls at PH-02-S02: the action is 1099 characters and the step.done.v1 template (packages/core/src/messages/registry.ts:219-239) puts the whole action in the body plus the three verify evidence lines (`- cmd-contract-inventory: pass`, `- cmd-content-inventory: pass`, `- cmd-config-schema: pass`) and the trailers (Refs: GH-396, Step: PH-02-S02, Phase: PH-02, Role: coder, Generated-by: jaiship/0.0.0+templates/1); by packages/core/src/domain/commit-message.ts:128-130 and packages/core/src/contracts/commit.ts:101 (COMMIT_MAX_BODY_CHARS 1200) the rendered body is 1281 characters (1098 action paragraph + 86 evidence + 93 trailers + 4 separator newlines) and is refused; this is the same cap published as GH-582 RFIND-09 and lint/preflight measure no step action. Fix: shorten PH-02-S02 action to about 1000 characters or fewer and move detail into the phase goal; re-render before the next round."
+  - category: contract
+    materiality: material
+    path: doc/changes/2026-12/2026-12-29--GH-396--credential-layers/chg-GH-396-contract.yaml
+    line: 293
+    cites: [PH-04, PH-04-S02, PH-04-S03, PH-04-S04, API-3, AC-11]
+    summary: "PH-04 is declared executor doc-syncer but bundles artifacts outside the doc-syncer role surface and an @decision-advisor authoring step doc-syncer cannot dispatch: paths include .changeset/gh-396-credential-layers-minor.md (line 256) and tests/checks/doc-conformance.test.ts, identity-docs.test.ts, decision-record.test.ts, tests/structure/reference-behavior.test.ts (lines 268-271), while .opencode/agents/doc-syncer.md:69-79 limits the allowed surface to doc/** (no .changeset or tests) and :125-129 grants only glob/read/write/edit with no subagent delegation; PH-04-S02 (line 280) requires ADR-0016 authored as Proposed 'through @decision-advisor' and the ticket requires ADR authoring through @decision-advisor, but precedent puts decision dispatch in a coder/orchestrator phase (GH-555 PH-01; .opencode/agents/coder.md:72,194) and previous changesets in coder phases (GH-582 PH-04, GH-594 PH-05). Following the role rule, doc-syncer cannot create the changeset or dispatch @decision-advisor, so PH-04 stalls or the ticket rule is broken. Fix: split PH-04 so doc-syncer touches only docs/spec/indexes; move the ADR-0016 @decision-advisor dispatch, .changeset add and test pin updates to a coder-executor phase (or have the PM dispatch them), and declare their paths there."
+  - category: contract
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-29--GH-396--credential-layers/chg-GH-396-contract.yaml
+    line: 45
+    cites: [AC-01, AC-06, DEC-01, VFACT-10]
+    nonMaterialReason: "AC-06, DEC-01 and VFACT-10 already state the legacy committed carve-out explicitly; it becomes material only if an acceptance test or implementer reads AC-01 alone and refuses committed provider.credentials, contradicting VFACT-10 and the repository's own .jaiship/config.yaml."
+    summary: "AC-01 says the committed product manifest holds only integrations.<kind>.host and integrations.<kind>.credential, while AC-06, DEC-01 and VFACT-10 keep committed .jaiship/config.yaml provider.credentials (zai/deepseek) and legacy github.credential/jira.credential accepted; clarify AC-01 to name the legacy committed credential references as the explicit carve-out."

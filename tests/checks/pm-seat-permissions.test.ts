@@ -408,12 +408,14 @@ describe("GH-481 AC-03 the seat is identical under every supported profile", () 
   test("the shells are identical while the profile seats bind different models", () => {
     const profiles = providerProfiles();
     const declaration = declaredShellRules().map(key);
-    const models: string[] = [];
+    const bootstrapperModels: string[] = [];
     for (const [name, profile] of Object.entries(profiles)) {
       const seats = (profile as { seats?: Record<string, { model?: string }> }).seats;
       const pm = seats?.pm;
       expect(pm?.model, name).toBeDefined();
-      models.push(pm?.model ?? "");
+      const bootstrapper = seats?.bootstrapper;
+      expect(bootstrapper?.model, name).toBeDefined();
+      bootstrapperModels.push(bootstrapper?.model ?? "");
       // A profile layer that carried an agent.pm tools or permissions policy would
       // be the widening this test forbids; the composition then still resolves the
       // one declaration.
@@ -421,8 +423,9 @@ describe("GH-481 AC-03 the seat is identical under every supported profile", () 
       expect(declaredShellRules().map(key), name).toEqual(declaration);
     }
     expect(pmPolicyPathsIn(localOverlay())).toEqual([]);
-    // The comparison is not vacuous: the profiles really bind different pm models.
-    expect(new Set(models).size).toBeGreaterThan(1);
+    // The comparison is not vacuous: the profiles really bind different bootstrapper
+    // models (delivery zai-coding-plan/glm-5.4 versus paid deepseek/deepseek-flash).
+    expect(new Set(bootstrapperModels).size).toBeGreaterThan(1);
     expect(declaration.length).toBeGreaterThan(0);
   });
 });
