@@ -334,7 +334,7 @@ work:
     - {path: "doc/spec/features/feature-monorepo-scaffold-toolchain.md", reason: "Existing path references pre-existing exported identifiers that GH-396 keeps backward-compatible while adding host-layer credential profiles, bindings and integration coordinates; this change does not modify this path and relies on the named config, contract, inventory, doc-conformance or allowlist proofs for its unaffected behavior."}
     - {path: "tests/behaviour/providers/provider-capabilities.test.ts", reason: "Existing path references pre-existing exported identifiers that GH-396 keeps backward-compatible while adding host-layer credential profiles, bindings and integration coordinates; this change does not modify this path and relies on the named config, contract, inventory, doc-conformance or allowlist proofs for its unaffected behavior."}
 flags:
-  active: ["contract", "thin-coverage", "first-of-a-kind"]
+  active: ["contract", "thin-coverage", "first-of-a-kind", "security", "irreversible"]
   removed: []
   risks: []
 notes:
