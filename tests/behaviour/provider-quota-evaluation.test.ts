@@ -450,7 +450,6 @@ describe("GH-420 TC-09 headroom, projection and relaxation", () => {
     }
   });
 
-
   test("history-derived samples reach will-expire without an injected projectionSamples map", () => {
     const root = makeTempRoot("gh420-history-expire");
     try {
@@ -512,9 +511,7 @@ describe("GH-420 TC-09 headroom, projection and relaxation", () => {
       expect(projection?.burnRate).toBeCloseTo(1 / 1800, 10);
       expect(projection?.projectedAtReset).toBeCloseTo(14, 6);
       expect(projection?.verdict).toBe("will-expire");
-      expect(projection?.reason).toContain(
-        "headroom relaxed to exhaustion threshold 100",
-      );
+      expect(projection?.reason).toContain("headroom relaxed to exhaustion threshold 100");
       const evaluation = evaluateQuotaSnapshot({ limits: latest.limits }, 100, NOW, {
         headroomPercent: 80,
         expirePercent: 50,

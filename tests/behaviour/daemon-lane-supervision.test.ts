@@ -960,8 +960,7 @@ describe("GH-420 resident-daemon provider observation duty", () => {
       });
       const runtime = createDaemonRuntime({
         ...daemon.basePorts,
-        providerObservation: async () =>
-          daemonRefresher.refresh({ profiles, credentials }),
+        providerObservation: async () => daemonRefresher.refresh({ profiles, credentials }),
       });
       const started = await runtime.start();
       expect(started.ok).toBe(true);
@@ -1058,7 +1057,9 @@ describe("GH-420 resident-daemon provider observation duty", () => {
             readonly value?: ProviderObservationRefreshOutcome;
           })
         : undefined;
-      expect(daemonTickOutcome?.value?.entries.find((entry) => entry.providerName === "cp")).toMatchObject({
+      expect(
+        daemonTickOutcome?.value?.entries.find((entry) => entry.providerName === "cp"),
+      ).toMatchObject({
         fetched: true,
         skippedFresh: false,
         observation: { condition: "quota-headroom" },

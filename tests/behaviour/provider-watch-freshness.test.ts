@@ -1000,9 +1000,7 @@ describe("GH-420 TC-02 validity-aware observation reuse and recovery", () => {
         send: async (request) => ({
           status: 200,
           bodyText:
-            request.endpoint === CP_ENDPOINT
-              ? codingBodyFor(cpPercentage, cpReset)
-              : dsBody,
+            request.endpoint === CP_ENDPOINT ? codingBodyFor(cpPercentage, cpReset) : dsBody,
         }),
       });
       const input = { profiles: chainObservationProfiles(), credentials: observationCredentials };

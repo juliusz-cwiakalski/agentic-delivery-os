@@ -1239,7 +1239,9 @@ describe("GH-420 TC-08 will-exhaust projection and seat nomination", () => {
       const profiles = admissionProfiles(PROJECTION_POLICY);
       const runtime = {
         clock: { nowMs: () => now },
-        credentialPort: { resolve: () => ({ ok: true as const, material: { value: "CANARY-PROJ" } }) },
+        credentialPort: {
+          resolve: () => ({ ok: true as const, material: { value: "CANARY-PROJ" } }),
+        },
         transport,
         mappings: createProviderWatchMappings(),
         stateStore: state.store,

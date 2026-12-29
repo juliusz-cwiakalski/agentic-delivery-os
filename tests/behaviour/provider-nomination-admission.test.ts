@@ -1457,9 +1457,7 @@ describe("GH-420 TC-03 stale/absent refresh before nominate and fail-closed resp
               }
             : {
                 status: 200,
-                bodyText: codingPlanBody([
-                  { percentage: 10, resetEpochMs: GH420_NOW + 3_600_000 },
-                ]),
+                bodyText: codingPlanBody([{ percentage: 10, resetEpochMs: GH420_NOW + 3_600_000 }]),
               },
         calls,
       };
