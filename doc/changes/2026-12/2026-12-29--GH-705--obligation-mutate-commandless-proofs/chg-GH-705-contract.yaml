@@ -149,7 +149,7 @@ work:
     - {path: "tests/behaviour/verify-gates-persistence.test.ts", reason: "Consumes obligationEnvironmentFingerprint from obligation-run.ts in persistence fixtures; the change leaves the fingerprint function and persisted evidence shape unchanged, so the test is not modified and stays green."}
     - {path: "tests/acceptance/gh-657-quality-gates-admission.acceptance.test.ts", reason: "Acceptance suite consumes obligationEnvironmentFingerprint from obligation-run.ts for quality-gates admission fixtures; the change leaves the fingerprint and admission behavior unchanged, so the acceptance test is not modified and stays green."}
 flags:
-  active: ["contract", "thin-coverage"]
+  active: ["contract", "thin-coverage", "irreversible"]
   removed: []
   risks: []
 notes:
