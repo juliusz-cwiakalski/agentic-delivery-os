@@ -82,6 +82,13 @@
       "reason": "Archival plan artifact quoting real owner paths as planning inputs; NG-3 excludes retroactive remediation."
     },
     {
+      "id": "gh-396-readiness-iteration-2",
+      "kind": "file",
+      "path": "doc/changes/2026-12/2026-12-29--GH-396--credential-layers/readiness-review/readiness-iter-2.md",
+      "rules": ["private.absolute-user-path"],
+      "reason": "The GH-396 readiness review record quotes the verified owner worktree path as evidence; the review artifact is written by the readiness identity and read-only to this delivery phase."
+    },
+    {
       "id": "gh-184-readiness-iteration-1",
       "kind": "file",
       "path": "doc/changes/2026-10/2026-10-31--GH-184--privacy-and-no-cloud-guards/readiness-review/readiness-iter-1.md",
