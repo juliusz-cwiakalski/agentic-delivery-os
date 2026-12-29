@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-396"
-revision: 15
+revision: 16
 generatedBy: "contract path-sync@0.1.0"
 title: "Add host-only credential layers and bindings"
 kind: "feature"
@@ -308,6 +308,8 @@ work:
         - "scripts/checks/privacy-literals.registry.json"
         - "scripts/checks/new-code-naming.baseline.json"
         - "tests/fixtures/privacy-literals/registry.ts"
+        - "packages/core/src/contracts/credential-layers.ts"
+        - "tests/structure/inventory.json"
       steps:
         - id: "PH-05-S01"
           action: "Dispatch @decision-advisor from this coder phase to author doc/decisions/ADR-0016-credential-layers.md as Proposed recording host-only credential layers, every-layer placement, additive branches, selection/origin model, binding-supplied host slot and the ticket's ADR-0015 citation mismatch; update doc/decisions/00-index.md and doc/decisions/00-register.md with ADR-0016 Proposed rows preserving ADR-0015."
