@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-713"
-revision: 2
+revision: 3
 generatedBy: "contract revise@0.1.0"
 title: "Record the second amendment of 2026-12-29 to the delivery master plan: the service runs the loop"
 kind: "docs"
@@ -80,7 +80,7 @@ work:
         - {path: "doc/changes/2026-12/2026-12-29--GH-713--service-runs-the-loop-amendment/expected-delivery-master-plan.md", edit: "add"}
       steps:
         - id: "PH-01-S01"
-          action: "Append the GH-713 amendment to section 11 after the GH-703 2026-12-29 entry per DEC-02 and overwrite expected-delivery-master-plan.md in the change folder with the edited plan (the snapshot is seeded from the base plan so cmd-04 is green before delivery)."
+          action: "Append the GH-713 amendment to section 11 after the preceding 2026-12-29 entry per DEC-02 and overwrite expected-delivery-master-plan.md in the change folder with the edited plan (the snapshot is seeded from the base plan so cmd-04 is green before delivery)."
           verify: [{cite: "cmd-07"}, {cite: "cmd-08"}]
         - id: "PH-01-S02"
           action: "Run the forbidden-literals, privacy-literals, planning-truth and doc-conformance test suites; if a check refuses a line make the least edit and disclose it."
