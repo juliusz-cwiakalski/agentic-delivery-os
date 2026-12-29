@@ -1632,8 +1632,8 @@ describe("AC-07 data/security — daemon build replacement, slow and failing fir
       expect(replaced.lock.buildId).toBe(DAEMON_BUILD_ID);
       expect(replaced.lock.pid).not.toBe(oldLock.pid);
       expect(replaced.lock.token).not.toBe(oldLock.token);
-      expect(oldLock.scope).toBe(daemonScopeDigest(ws.stateRoot));
-      expect((replaced.lock as LockRecordView).scope).toBe(daemonScopeDigest(ws.stateRoot));
+      expect(oldLock.scope).toBe(daemonScopeDigest(ws.hostRoot));
+      expect((replaced.lock as LockRecordView).scope).toBe(daemonScopeDigest(ws.hostRoot));
       const { marker } = expectMarkerBackup(
         ws,
         digest,
@@ -1744,7 +1744,7 @@ describe("AC-07 data/security — daemon build replacement, slow and failing fir
         pid: silent.pid,
         processStartMs: processStartMsOf(silent.pid),
         buildId: DAEMON_BUILD_ID,
-        scope: daemonScopeDigest(ws.stateRoot),
+        scope: daemonScopeDigest(ws.hostRoot),
         acquiredAtMs: Date.now(),
       });
       const originalLock = readFileSync(lockPathOf(ws), "utf8");
@@ -1831,7 +1831,12 @@ describe("AC-07 security/data — drain and immediate daemon stops stop the stat
           ? latestInstance.payload.operation
           : undefined;
         expect(operation).toBe(mode === "drain" ? "released" : "immediate-stop");
-        expect(stopRun.stdout).not.toContain(laneRef);
+        if (mode === "drain") {
+          expect(stopRun.stdout).toContain(laneRef);
+          expect(dataOf(stopRun.envelope ?? {}).detachedLanes).toContain(laneRef);
+        } else {
+          expect(stopRun.stdout).not.toContain(laneRef);
+        }
       } finally {
         const pid = readLockFile(ws.hostRoot)?.pid;
         if (pid !== undefined) killPid(pid, "SIGTERM");
@@ -2401,7 +2406,7 @@ describe("AC-07 security — readiness probe needs no bun or node on PATH and ow
       const ready = await waitForServiceReady(ws, 5_000);
       const lock = ready.lock as LockRecordView;
       expect(lock.buildId).toBe(DAEMON_BUILD_ID);
-      expect(lock.scope).toBe(daemonScopeDigest(ws.stateRoot));
+      expect(lock.scope).toBe(daemonScopeDigest(ws.hostRoot));
       expect(lock.processStartMs).toBe(processStartMsOf(lock.pid));
       const statusReply = queryService(ws, { operation: "status" });
       expect(statusReply?.operation).toBe("status");
@@ -2752,7 +2757,7 @@ describe("AC-07 security — lock scope ownership, start-time identity and stop 
         if (trap.pid === undefined) throw new Error("fixture: holder process spawn failed");
         const scope =
           entry.scope === "foreign"
-            ? daemonScopeDigest(join(ws.base, "other-project-root"))
+            ? daemonScopeDigest(join(ws.base, "other-host-root"))
             : undefined;
         writeLockRecord(ws, {
           token: `holder-${entry.label}`,
@@ -2800,7 +2805,7 @@ describe("AC-07 security — lock scope ownership, start-time identity and stop 
         pid: trap.pid,
         processStartMs: actualStart + 456_789,
         buildId: DAEMON_BUILD_ID,
-        scope: daemonScopeDigest(ws.stateRoot),
+        scope: daemonScopeDigest(ws.hostRoot),
       };
       writeLockRecord(ws, staleRecord);
       const lockBefore = readFileSync(lockPathOf(ws));
@@ -2829,7 +2834,7 @@ describe("AC-07 security — lock scope ownership, start-time identity and stop 
         expect(directService.lock.pid).not.toBe(trap.pid);
         expect(directService.lock.token).not.toBe(staleRecord.token);
         expect(directService.lock.buildId).toBe(DAEMON_BUILD_ID);
-        expect((directService.lock as LockRecordView).scope).toBe(daemonScopeDigest(ws.stateRoot));
+        expect((directService.lock as LockRecordView).scope).toBe(daemonScopeDigest(ws.hostRoot));
         expect(directService.lock.processStartMs).toBe(processStartMsOf(directService.lock.pid));
         expect(isAlive(trap.pid)).toBe(true);
       } finally {
@@ -2851,7 +2856,7 @@ describe("AC-07 security — lock scope ownership, start-time identity and stop 
       expect(afterStart.pid).not.toBe(trap.pid);
       expect(afterStart.token).not.toBe(staleRecord.token);
       expect(afterStart.buildId).toBe(DAEMON_BUILD_ID);
-      expect((afterStart as LockRecordView).scope).toBe(daemonScopeDigest(ws.stateRoot));
+      expect((afterStart as LockRecordView).scope).toBe(daemonScopeDigest(ws.hostRoot));
       expect(afterStart.processStartMs).toBe(processStartMsOf(afterStart.pid));
       expect(isAlive(trap.pid)).toBe(true);
       const records = socketRecords(ws);
@@ -2876,7 +2881,7 @@ describe("AC-07 security — lock scope ownership, start-time identity and stop 
         pid: silent.pid,
         processStartMs: processStartMsOf(silent.pid),
         buildId: DAEMON_BUILD_ID,
-        scope: daemonScopeDigest(ws.stateRoot),
+        scope: daemonScopeDigest(ws.hostRoot),
       });
       const lockBefore = readFileSync(lockPathOf(ws));
 
@@ -2914,7 +2919,7 @@ describe("AC-07 security — lock scope ownership, start-time identity and stop 
         pid: trap.pid,
         processStartMs: processStartMsOf(trap.pid),
         buildId: DAEMON_BUILD_ID,
-        scope: daemonScopeDigest(ws.stateRoot),
+        scope: daemonScopeDigest(ws.hostRoot),
       });
       const lockBefore = readFileSync(lockPathOf(ws));
       const signalCalls: { readonly pid: number; readonly signal: string }[] = [];
@@ -2983,7 +2988,7 @@ describe("AC-07 security — lock scope ownership, start-time identity and stop 
         expect(adoptedLock).toBeDefined();
         if (adoptedLock === undefined) throw new Error("fixture: live lock missing");
         expect(adoptedLock.buildId).toBe(DAEMON_BUILD_ID);
-        expect(adoptedLock.scope).toBe(daemonScopeDigest(ws.stateRoot));
+        expect(adoptedLock.scope).toBe(daemonScopeDigest(ws.hostRoot));
         expect(adoptedLock.processStartMs).toBe(processStartMsOf(adoptedLock.pid));
 
         const started = await daemonStart(ws);
@@ -2993,7 +2998,7 @@ describe("AC-07 security — lock scope ownership, start-time identity and stop 
         expect(after?.pid).toBe(adoptedLock.pid);
         expect(after?.token).toBe(adoptedLock.token);
         expect(after?.buildId).toBe(DAEMON_BUILD_ID);
-        expect(after?.scope).toBe(daemonScopeDigest(ws.stateRoot));
+        expect(after?.scope).toBe(daemonScopeDigest(ws.hostRoot));
         expect(after?.processStartMs).toBe(processStartMsOf(adoptedLock.pid));
       } finally {
         await service.stop();
@@ -3052,7 +3057,7 @@ describe("AC-07 security — lock scope ownership, start-time identity and stop 
         pid: trap.pid,
         processStartMs: processStartMsOf(trap.pid),
         buildId: liveLock.buildId,
-        scope: daemonScopeDigest(ws.stateRoot),
+        scope: daemonScopeDigest(ws.hostRoot),
         acquiredAtMs: liveLock.acquiredAtMs,
       });
 
@@ -3083,35 +3088,53 @@ describe("AC-07 security — lock scope ownership, start-time identity and stop 
 });
 
 describe("AC-07 security/data — foreign-root arbitration, per-root running and two-root lifecycle", () => {
-  test("a second project root under the same host root takes the file path behind the absent-service warning with zero socket frames while the first root is served and untouched", async () => {
+  test("a second project root under the same host root is served by the one live host state service with no file fallback, second lock or socket", async () => {
     const shared = makeSharedHostWorkspace("two-root");
     try {
       const wsA = shared.wsA;
       const wsB = shared.wsB;
       const recordsA = [1, 2].map((ordinal) => queueEntryRecord(ordinal));
       seedLedger(wsA, recordsA);
+      seedLedger(wsB, [queueEntryRecord(1)]);
       const service = await startProductionService(wsA);
       try {
         const readyA = await waitForServiceReady(wsA, 3_000);
-        expect((readyA.lock as LockRecordView).scope).toBe(daemonScopeDigest(wsA.stateRoot));
+        expect((readyA.lock as LockRecordView).scope).toBe(daemonScopeDigest(shared.hostRoot));
         const lockABefore = readFileSync(lockPathOf(wsA));
         const servicePid = readyA.lock.pid;
 
         const migratedB = await runJson(wsB, ["state", "service", "migrate"]);
         expect(migratedB.run.exitCode, `${migratedB.run.stdout}\n${migratedB.run.stderr}`).toBe(0);
 
-        const exchangeCountB = { value: 0 };
-        const offlineCalledB = { value: false };
-        const decisionB = composeDecisionFor(wsB, {
-          exchangeCount: exchangeCountB,
-          offlineCalled: offlineCalledB,
+        const framesB = exchangeServiceFrames(wsB, {
+          operation: "status",
+          shard: { root: wsB.stateRoot, shard: "group" },
         });
-        expect(decisionB.decision).toEqual({ kind: "file", warning: ABSENT_SERVICE_WARNING });
-        expect(exchangeCountB.value).toBe(0);
-        expect(offlineCalledB.value).toBe(true);
+        expect(helloReplyRoots(framesB)).toContain(wsB.stateRoot);
+
+        const bDaemon = await daemonStart(wsB);
+        wsB.trackPid(daemonStartPid(bDaemon) ?? 0);
+        expect(bDaemon.exitCode, `${bDaemon.stdout}\n${bDaemon.stderr}`).toBe(0);
+        await waitUntil(
+          () => (existsSync(daemonLockPathOf(wsB)) ? true : undefined),
+          5_000,
+          "the second-root daemon lock",
+        );
+        expect(readLockFile(shared.hostRoot)?.pid).toBe(servicePid);
+        expect(readFileSync(lockPathOf(wsA)).equals(lockABefore)).toBe(true);
+        expect(
+          findNamedEntries(shared.hostRoot, ["state-service.lock", "state-service.sock"]),
+        ).toHaveLength(2);
+        expect(
+          findNamedEntries(wsA.stateRoot, ["state-service.lock", "state-service.sock"]),
+        ).toEqual([]);
+        expect(
+          findNamedEntries(wsB.stateRoot, ["state-service.lock", "state-service.sock"]),
+        ).toEqual([]);
 
         const bRead = await runJson(wsB, ["queue", "list"]);
         expect(bRead.run.exitCode, `${bRead.run.stdout}\n${bRead.run.stderr}`).toBe(0);
+        expect(`${bRead.run.stdout}\n${bRead.run.stderr}`).not.toContain(ABSENT_SERVICE_WARNING);
         expect(`${bRead.run.stdout}\n${bRead.run.stderr}`).not.toContain(
           "state.service.unavailable",
         );
@@ -3121,13 +3144,14 @@ describe("AC-07 security/data — foreign-root arbitration, per-root running and
           : "";
         const bAppend = await runJson(wsB, ["queue", "add", "GH-900"]);
         expect(bAppend.run.exitCode, `${bAppend.run.stdout}\n${bAppend.run.stderr}`).toBe(0);
-        expect(bAppend.run.stderr).toContain(ABSENT_SERVICE_WARNING);
+        expect(bAppend.run.stderr).not.toContain(ABSENT_SERVICE_WARNING);
         expect(`${bAppend.run.stdout}\n${bAppend.run.stderr}`).not.toContain(
           "state.service.unavailable",
         );
         const ledgerBAfter = readFileSync(ledgerPathOf(wsB), "utf8");
         expect(ledgerBAfter.length).toBeGreaterThan(ledgerBBefore.length);
         expect(ledgerBAfter).toContain("GH-900");
+        expect(readFileSync(ledgerPathOf(wsA), "utf8")).not.toContain("GH-900");
 
         const aRead = await runJson(wsA, ["queue", "list"]);
         expect(aRead.run.exitCode, `${aRead.run.stdout}\n${aRead.run.stderr}`).toBe(0);
@@ -3136,10 +3160,10 @@ describe("AC-07 security/data — foreign-root arbitration, per-root running and
         const bStatus = await runJson(wsB, ["state", "service", "status"]);
         expect(bStatus.run.exitCode, `${bStatus.run.stdout}\n${bStatus.run.stderr}`).toBe(0);
         const bStatusData = dataOf(bStatus.envelope);
-        expect(bStatusData.running).toBe(false);
-        expect(bStatusData.pid).toBeUndefined();
+        expect(bStatusData.running).toBe(true);
+        expect(Number(bStatusData.pid)).toBe(servicePid);
         expect(isObject(bStatusData.service) ? bStatusData.service.state : undefined).toBe(
-          "not-running",
+          "running",
         );
         expect(isObject(bStatusData.shard) ? bStatusData.shard.state : undefined).toBe("migrated");
 
@@ -3147,45 +3171,32 @@ describe("AC-07 security/data — foreign-root arbitration, per-root running and
         expect(bInstall.run.exitCode, `${bInstall.run.stdout}\n${bInstall.run.stderr}`).toBe(0);
         const bInstallData = dataOf(bInstall.envelope);
         expect(isObject(bInstallData.service) ? bInstallData.service.state : undefined).toBe(
-          "not-running",
+          "running",
         );
-        expect(
-          isObject(bInstallData.service) ? bInstallData.service.pid : "absent",
-        ).toBeUndefined();
+        expect(Number(isObject(bInstallData.service) ? bInstallData.service.pid : undefined)).toBe(
+          servicePid,
+        );
         expect(isObject(bInstallData.shard) ? bInstallData.shard.state : undefined).toBe(
           "migrated",
         );
 
         const bDoctor = await runProductionDoctor(wsB);
-        expect(bDoctor.state.verdict).toBe("fail");
-        expect(bDoctor.state.detail).toContain("service not-running");
+        expect(bDoctor.state.verdict).toBe("ok");
+        expect(bDoctor.state.detail).toContain("service running");
         expect(bDoctor.state.detail).toContain("shard migrated");
-        expect((bDoctor.state.fixHint ?? "").toLowerCase()).toMatch(/state service start|daemon/u);
         expect(bDoctor.state.evidence.reasons).toContain("observed");
         for (const reason of bDoctor.state.evidence.reasons) {
           expect(DOCTOR_EVIDENCE_REASONS as readonly string[]).toContain(reason);
         }
-
-        const bDaemon = await daemonStart(wsB);
-        wsB.trackPid(daemonStartPid(bDaemon) ?? 0);
-        expect(bDaemon.exitCode, `${bDaemon.stdout}\n${bDaemon.stderr}`).not.toBe(0);
-        expect(errorOf(bDaemon.envelope ?? {}).code).toBe("state.lock.busy");
-        const bDaemonOutput = `${bDaemon.stdout}\n${bDaemon.stderr}`;
-        expect(bDaemonOutput).toContain(String(servicePid));
-        expect(bDaemonOutput.toLowerCase()).toContain("retry");
-        expect(bDaemonOutput.toLowerCase()).toContain("state service stop");
-        expect(isAlive(servicePid)).toBe(true);
-        expect(readFileSync(lockPathOf(wsA)).equals(lockABefore)).toBe(true);
-        expect(existsSync(daemonLockPathOf(wsB))).toBe(false);
       } finally {
         await service.stop();
       }
     } finally {
       shared.dispose();
     }
-  }, 30_000);
+  }, 60_000);
 
-  test("silent-lock arbitration: own-root unreachable stays refused state.service.unavailable, foreign scope lets the second root use the file path with zero frames, root-unknown stays refused and --no-service keeps the disabled wording", async () => {
+  test("host-scope arbitration: a live unreachable host lock refuses state.service.unavailable on every root under the host for own-host, foreign-host and scope-less locks while an absent lock and --no-service keep their file-path warnings", async () => {
     const shared = makeSharedHostWorkspace("scope-arbitration");
     try {
       const wsA = shared.wsA;
@@ -3194,45 +3205,43 @@ describe("AC-07 security/data — foreign-root arbitration, per-root running and
       seedLedger(wsB, [queueEntryRecord(1)]);
       const trap = spawnSilentProcess(wsA);
       if (trap.pid === undefined) throw new Error("fixture: silent holder spawn failed");
-      const ownDigest = daemonScopeDigest(wsA.stateRoot);
+      const hostDigest = daemonScopeDigest(shared.hostRoot);
+      const expectUnavailableForBoth = async (label: string): Promise<void> => {
+        for (const ws of [wsA, wsB]) {
+          const exchangeCount = { value: 0 };
+          const offlineCalled = { value: false };
+          const decision = composeDecisionFor(ws, {
+            exchangeCount,
+            offlineCalled,
+          });
+          expect(decision.decision, `${label}: composition decision`).toEqual({
+            kind: "unavailable",
+            code: "state.service.unavailable",
+          });
+          expect(offlineCalled.value, `${label}: offline file path`).toBe(false);
+          const cli = await runJson(ws, ["queue", "list"]);
+          expect(cli.run.exitCode, `${label}: ${cli.run.stdout}\n${cli.run.stderr}`).not.toBe(0);
+          expect(errorOf(cli.envelope ?? {}).code, label).toBe("state.service.unavailable");
+        }
+      };
 
       writeLockRecord(wsA, {
         token: "own-silent",
         pid: trap.pid,
         processStartMs: processStartMsOf(trap.pid),
         buildId: DAEMON_BUILD_ID,
-        scope: ownDigest,
+        scope: hostDigest,
       });
-      const ownExchange = { value: 0 };
-      const ownOffline = { value: false };
-      const ownDecision = composeDecisionFor(wsA, {
-        exchangeCount: ownExchange,
-        offlineCalled: ownOffline,
-      });
-      expect(ownDecision.decision).toEqual({
-        kind: "unavailable",
-        code: "state.service.unavailable",
-      });
-      const ownCli = await runJson(wsA, ["queue", "list"]);
-      expect(ownCli.run.exitCode, `${ownCli.run.stdout}\n${ownCli.run.stderr}`).not.toBe(0);
-      expect(errorOf(ownCli.envelope ?? {}).code).toBe("state.service.unavailable");
+      await expectUnavailableForBoth("own-host scope");
 
-      const foreignExchange = { value: 0 };
-      const foreignOffline = { value: false };
-      const foreignDecision = composeDecisionFor(wsB, {
-        exchangeCount: foreignExchange,
-        offlineCalled: foreignOffline,
+      writeLockRecord(wsA, {
+        token: "foreign-silent",
+        pid: trap.pid,
+        processStartMs: processStartMsOf(trap.pid),
+        buildId: DAEMON_BUILD_ID,
+        scope: daemonScopeDigest(join(shared.base, "other-host-root")),
       });
-      expect(foreignDecision.decision).toEqual({ kind: "file", warning: ABSENT_SERVICE_WARNING });
-      expect(foreignExchange.value).toBe(0);
-      expect(foreignOffline.value).toBe(true);
-      const foreignCli = await runJson(wsB, ["queue", "list"]);
-      expect(foreignCli.run.exitCode, `${foreignCli.run.stdout}\n${foreignCli.run.stderr}`).toBe(0);
-      expect(`${foreignCli.run.stdout}\n${foreignCli.run.stderr}`).not.toContain(
-        "state.service.unavailable",
-      );
-      const stillRefused = await runJson(wsA, ["queue", "list"]);
-      expect(errorOf(stillRefused.envelope ?? {}).code).toBe("state.service.unavailable");
+      await expectUnavailableForBoth("foreign-host scope");
 
       writeLockRecord(wsA, {
         token: "unknown-silent",
@@ -3240,22 +3249,7 @@ describe("AC-07 security/data — foreign-root arbitration, per-root running and
         processStartMs: processStartMsOf(trap.pid),
         buildId: DAEMON_BUILD_ID,
       });
-      const unknownExchange = { value: 0 };
-      const unknownOffline = { value: false };
-      const unknownDecision = composeDecisionFor(wsB, {
-        exchangeCount: unknownExchange,
-        offlineCalled: unknownOffline,
-      });
-      expect(unknownDecision.decision).toEqual({
-        kind: "unavailable",
-        code: "state.service.unavailable",
-      });
-      const unknownCli = await runJson(wsB, ["queue", "list"]);
-      expect(
-        unknownCli.run.exitCode,
-        `${unknownCli.run.stdout}\n${unknownCli.run.stderr}`,
-      ).not.toBe(0);
-      expect(errorOf(unknownCli.envelope ?? {}).code).toBe("state.service.unavailable");
+      await expectUnavailableForBoth("scope-less lock");
 
       rmSync(lockPathOf(wsA), { force: true });
       const absentExchange = { value: 0 };
@@ -3317,7 +3311,7 @@ describe("AC-07/AC-09 security/data — round-two daemon store binding and PATH-
           );
         }
         expect(ready.lock.buildId).toBe(DAEMON_BUILD_ID);
-        expect((ready.lock as LockRecordView).scope).toBe(daemonScopeDigest(ws.stateRoot));
+        expect((ready.lock as LockRecordView).scope).toBe(daemonScopeDigest(ws.hostRoot));
         const order = await waitUntil(
           () => {
             if (!existsSync(orderWrapper.logPath)) return undefined;
@@ -3433,8 +3427,8 @@ describe("AC-07/AC-09 security/data — round-two daemon store binding and PATH-
         if (trap.pid === undefined) throw new Error("fixture: holder process spawn failed");
         const scope =
           entry.scope === "foreign"
-            ? daemonScopeDigest(join(ws.base, "foreign-project-root"))
-            : daemonScopeDigest(ws.stateRoot);
+            ? daemonScopeDigest(join(ws.base, "foreign-host-root"))
+            : daemonScopeDigest(ws.hostRoot);
         writeLockRecord(ws, {
           token: `failed-ensure-${entry.label}`,
           pid: trap.pid,

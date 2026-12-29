@@ -607,7 +607,7 @@ describe("AC-05 data — live-service queue commands over a large queue read fra
         processStartMs: liveStartMs,
         buildId: "test-client",
         acquiredAtMs: 1,
-        scope: daemonScopeDigest(stateRoot),
+        scope: daemonScopeDigest(hostRoot),
       })}\n`,
     );
     const child = await startChild({
