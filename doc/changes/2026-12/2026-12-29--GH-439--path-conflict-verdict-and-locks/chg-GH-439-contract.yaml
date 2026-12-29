@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-439"
-revision: 12
+revision: 13
 generatedBy: "contract set@0.1.0"
 title: "Paths: the conflict verdict and the locks (structured change artifacts, T6)"
 kind: "feature"
@@ -703,6 +703,7 @@ work:
     - {path: "tests/behaviour/state-fence.test.ts", reason: "Existing file references pre-existing exported identifiers that GH-439 keeps backward-compatible while adding lock-class conflict verdicts, same-repository compiled scopes and the commit path fence; this change does not modify this file. (references messageText; from packages/core/src/domain/commit-act.ts)"}
     - {path: "doc/spec/features/feature-monorepo-scaffold-toolchain.md", reason: "Existing file references pre-existing exported identifiers that GH-439 keeps backward-compatible while adding lock-class conflict verdicts, same-repository compiled scopes and the commit path fence; this change does not modify this file. (references RuntimeAdapters; from packages/core/src/index.ts)"}
     - {path: "doc/planning/oss-tooling/milestones/m4/commands/install.md", reason: "Existing install command page references install.status.v1; GH-439 changes lock classes, conflict verdicts, admission, brief/push and the commit fence, not install status behavior or this page, so the page stays true and is not edited."}
+    - {path: "tests/behaviour/resource-accounting-host-facts.test.ts", reason: "Existing test consumes createNodeResourceHostFactsReader from the declared packages/adapters/src/host/resource-sampler.ts and is not edited by GH-439; the gates fix keeps its contract intact, so the path is answered and not declared in Work."}
 flags:
   active: ["contract", "thin-coverage", "first-of-a-kind", "environment-bound", "protected-path", "irreversible"]
   removed: []
