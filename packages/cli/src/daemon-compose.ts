@@ -95,6 +95,8 @@ import {
 import {
   appendBlockerQuestion,
   appendEconomicsRestartEvent,
+  createNodeStateEdge,
+  createStateStore,
   ensureEconomicsExhaustionRecord,
   readBlockerLedger,
   readEconomicsRecords,
@@ -1539,20 +1541,71 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
       // lanes it recorded detached, within the bounded stop timeout. Only
       // durable evidence counts: a timeout is a typed failure and signals no
       // lane, releases no capacity and claims no detach it did not read.
+      //
+      // The daemon stops the resident state service after it appends the
+      // release, so a socket-backed store can become unavailable mid-wait even
+      // though the terminal records are durable. Read through a fresh offline
+      // JSONL store over the same identity when the primary read fails, so the
+      // stop observes durable evidence instead of timing out on a dead socket.
+      let offlineEvidenceStore: StateStorePort | undefined;
+      let offlineEvidenceOpened = false;
+      const offlineEvidence = (): StateStorePort | undefined => {
+        if (offlineEvidenceOpened) return offlineEvidenceStore;
+        offlineEvidenceOpened = true;
+        try {
+          offlineEvidenceStore = createStateStore(composition.store.identity, {
+            driver: "jsonl",
+            edge: createNodeStateEdge(),
+          });
+        } catch {
+          offlineEvidenceStore = undefined;
+        }
+        return offlineEvidenceStore;
+      };
+      const readStopInstance = () => {
+        try {
+          const current = readDaemonInstance(composition.store);
+          if (current.ok) return current;
+        } catch {
+          // Fall through to the durable offline read below.
+        }
+        const offline = offlineEvidence();
+        if (offline === undefined) return undefined;
+        try {
+          return readDaemonInstance(offline);
+        } catch {
+          return undefined;
+        }
+      };
+      const readStopLanes = () => {
+        try {
+          const current = readDaemonLanes(composition.store);
+          if (current.ok) return current;
+        } catch {
+          // Fall through to the durable offline read below.
+        }
+        const offline = offlineEvidence();
+        if (offline === undefined) return undefined;
+        try {
+          return readDaemonLanes(offline);
+        } catch {
+          return undefined;
+        }
+      };
       const releaseDeadline = clock.nowMs() + SERVICE_STOP_TIMEOUT_MS;
       const stopEvidenceVisible = ():
         | { readonly released: DaemonInstanceRecord; readonly detachedLanes: readonly string[] }
         | undefined => {
-        const current = readDaemonInstance(composition.store);
-        if (!current.ok || current.latest === undefined) return undefined;
+        const current = readStopInstance();
+        if (current === undefined || !current.ok || current.latest === undefined) return undefined;
         const released = current.latest;
         if (released.instanceId !== latest.instanceId) return undefined;
         if (released.operation !== "released" && released.operation !== "immediate-stop") {
           return undefined;
         }
         if (mode !== "drain") return { released, detachedLanes: [] };
-        const lanesNow = readDaemonLanes(composition.store);
-        if (!lanesNow.ok) return undefined;
+        const lanesNow = readStopLanes();
+        if (lanesNow === undefined || !lanesNow.ok) return undefined;
         const latestByRef = new Map<string, DaemonLaneRecord>();
         for (const lane of lanesNow.records) latestByRef.set(lane.ref, lane);
         if (!deliveringBefore.every((ref) => latestByRef.get(ref)?.state === "detached")) {
