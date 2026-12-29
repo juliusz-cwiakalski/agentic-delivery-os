@@ -14,7 +14,6 @@
  */
 import { CLONE_KEY_PATTERN, isDeclaredProductKey } from "./projects.js";
 
-
 /**
  * How a declared reference names its source key.
  *
@@ -277,6 +276,16 @@ export type DeclaredProductKeyFailure = {
     | "declared-product-key.clone-identity";
   readonly key: string;
   readonly message: string;
+  /** Mirrors the failure under `error` for the uniform failure-envelope reader. */
+  readonly error: {
+    readonly kind: "config";
+    readonly code:
+      | "declared-product-key.invalid"
+      | "declared-product-key.duplicate"
+      | "declared-product-key.clone-identity";
+    readonly key: string;
+    readonly message: string;
+  };
 };
 export type DeclaredProductKeyValidation = { readonly ok: true } | DeclaredProductKeyFailure;
 
@@ -834,24 +843,29 @@ export const duplicateBindingRefusal = (
 export const validateDeclaredProductKeys = (
   products: readonly DeclaredProductReference[],
 ): DeclaredProductKeyValidation => {
+  const declaredFailure = (
+    code: DeclaredProductKeyFailure["code"],
+    key: string,
+    message: string,
+  ): DeclaredProductKeyFailure => ({
+    ok: false,
+    code,
+    key,
+    message,
+    error: { kind: "config", code, key, message },
+  });
   if (!Array.isArray(products)) {
-    return {
-      ok: false,
-      code: "declared-product-key.invalid",
-      key: "",
-      message: "declared products must be a list",
-    };
+    return declaredFailure("declared-product-key.invalid", "", "declared products must be a list");
   }
   const seen = new Map<string, string>();
   for (const item of products) {
     if (!isRecord(item) || !isNonEmptyString(item.productKey) || !isNonEmptyString(item.product)) {
       const key = isRecord(item) && typeof item.productKey === "string" ? item.productKey : "";
-      return {
-        ok: false,
-        code: "declared-product-key.invalid",
+      return declaredFailure(
+        "declared-product-key.invalid",
         key,
-        message: "each declared product requires a non-empty productKey and product name",
-      };
+        "each declared product requires a non-empty productKey and product name",
+      );
     }
     const key = item.productKey;
     const product = item.product;
@@ -860,21 +874,15 @@ export const validateDeclaredProductKeys = (
       const code = CLONE_KEY_PATTERN.test(key)
         ? "declared-product-key.clone-identity"
         : "declared-product-key.invalid";
-      return {
-        ok: false,
-        code,
-        key,
-        message: `declared product key "${key}" ${detail}`,
-      };
+      return declaredFailure(code, key, `declared product key "${key}" ${detail}`);
     }
     const existing = seen.get(key);
     if (existing !== undefined) {
-      return {
-        ok: false,
-        code: "declared-product-key.duplicate",
+      return declaredFailure(
+        "declared-product-key.duplicate",
         key,
-        message: `declared product key "${key}" is declared by both ${existing} and ${product}`,
-      };
+        `declared product key "${key}" is declared by both ${existing} and ${product}`,
+      );
     }
     seen.set(key, product);
   }

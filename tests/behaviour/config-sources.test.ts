@@ -1463,9 +1463,7 @@ describe("GH-396 every-layer credential placement refusal", () => {
     overrides: Partial<FileAcquisitionInput> = {},
   ): void => {
     const fs = testFs(files);
-    const result = acquireFileConfig(
-      input({ enableProjectLocalConfig: true, fs, ...overrides }),
-    );
+    const result = acquireFileConfig(input({ enableProjectLocalConfig: true, fs, ...overrides }));
     expect(result.ok, expectedKey).toBe(false);
     if (result.ok) return;
     expect(result.error.code).toBe("config.value.invalid");

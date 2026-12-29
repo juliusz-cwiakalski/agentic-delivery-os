@@ -256,10 +256,10 @@ export {
 export {
   type BranchCommitPatch,
   createSecretScanner,
-  scanBranchCommitPatches,
   SECRET_CONTENT_PATTERNS,
   SECRET_FILENAME_PATTERNS,
   type SecretScannerOptions,
+  scanBranchCommitPatches,
 } from "./secret-scan.js";
 export {
   isStoreArtifactName,
