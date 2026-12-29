@@ -38,6 +38,7 @@ import {
   readProviderLedger,
   readProviderObservation,
   readProviderObservations,
+  readProviderParkViews,
 } from "../../packages/core/src/provider/index";
 import { createDaemonLockPort } from "../../packages/core/src/state/index";
 import { makeFacts } from "../fixtures/queue/schedule/harness";
@@ -783,6 +784,285 @@ describe("GH-420 resident-daemon provider observation duty", () => {
           skippedFresh: entry.skippedFresh,
         })),
       );
+      await runtime.stop("immediate");
+    } finally {
+      removeRoot(daemon.root);
+      removeRoot(admission.root);
+    }
+  });
+
+  test("a daemon tick re-probes an outage observation past the 300s park TTL and recovers", async () => {
+    const { root, store, basePorts, clock } = observationDaemonFixture();
+    try {
+      const calls: string[] = [];
+      let down = true;
+      const healthyBodies = daemonObservationBodies();
+      const transport: QuotaTransport = {
+        send: async (request) => {
+          calls.push(request.endpoint);
+          if (down) throw new Error("provider down");
+          const body = healthyBodies[request.endpoint];
+          return body === undefined
+            ? { status: 404, bodyText: "{}" }
+            : { status: 200, bodyText: body };
+        },
+      };
+      const refresher = createProviderObservationRefresher({
+        clock: { nowMs: clock.nowMs },
+        credentialPort: daemonObservationCredentialPort,
+        transport,
+        mappings: createProviderWatchMappings(),
+        stateStore: store,
+        newFenceToken: basePorts.newFenceToken,
+      });
+      const runtime = createDaemonRuntime({
+        ...basePorts,
+        providerObservation: async () =>
+          refresher.refresh({
+            profiles: daemonObservationProfiles(),
+            credentials: daemonObservationCredentials,
+          }),
+      });
+      const started = await runtime.start();
+      expect(started.ok).toBe(true);
+
+      clock.advance(basePorts.settings.heartbeatCycleMs);
+      const outageTick = await runtime.tick();
+      expect(outageTick.ok).toBe(true);
+      expect(calls).toEqual([DS_OBSERVATION_ENDPOINT, CP_OBSERVATION_ENDPOINT]);
+      const dsOutage = readProviderObservation(store, "ds");
+      const cpOutage = readProviderObservation(store, "cp");
+      expect(dsOutage.ok && dsOutage.value?.condition).toBe("provider-outage");
+      expect(cpOutage.ok && cpOutage.value?.condition).toBe("provider-outage");
+
+      // 300s after the outage: age 300 < maxAgeSeconds 900 but at the park TTL.
+      down = false;
+      clock.advance(300_000);
+      const recoveredTick = await runtime.tick();
+      expect(recoveredTick.ok).toBe(true);
+      expect(calls).toHaveLength(4);
+      const dsRecovered = readProviderObservation(store, "ds");
+      const cpRecovered = readProviderObservation(store, "cp");
+      expect(dsRecovered.ok && dsRecovered.value).toMatchObject({
+        condition: "clear",
+        observedAtMs: DAEMON_OBSERVATION_NOW_MS + 360_000,
+      });
+      expect(cpRecovered.ok && cpRecovered.value).toMatchObject({
+        condition: "quota-headroom",
+        observedAtMs: DAEMON_OBSERVATION_NOW_MS + 360_000,
+      });
+      const activeViews = readProviderParkViews(store, clock.nowMs());
+      expect(activeViews.ok).toBe(true);
+      if (activeViews.ok) {
+        expect(activeViews.value.some((view) => view.subjectName === "ds")).toBe(false);
+        expect(activeViews.value.find((view) => view.subjectName === "cp")).toMatchObject({
+          state: "active",
+          cause: "quota-headroom",
+        });
+      }
+      await runtime.stop("immediate");
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("daemon and admission derive identical will-exhaust parks from history with no injection", async () => {
+    const daemon = observationDaemonFixture();
+    const admission = observationDaemonFixture();
+    try {
+      const T0 = DAEMON_OBSERVATION_NOW_MS + 60_000;
+      const RESET = T0 + 3_600_000;
+      const profiles: ProviderProfileConfiguration = {
+        tiers: {},
+        profiles: {
+          base: {
+            name: "base",
+            tier: "regular",
+            providers: ["cp"],
+            seats: {},
+            agentOverrides: {},
+            effectivePeakPolicy: {
+              mode: "disabled",
+              enabled: false,
+              projectionRules: {
+                windows: [
+                  {
+                    timezone: "UTC",
+                    startSecondsOfDay: 0,
+                    endSecondsOfDay: 86399,
+                    multiplier: 3,
+                    bufferBeforeSeconds: 0,
+                    bufferAfterSeconds: 0,
+                  },
+                ],
+                graceSecondsDefault: 0,
+                graceSecondsMax: 0,
+              },
+            },
+          },
+        },
+        preferenceChain: { base: "base", fallbacks: [], order: ["base"] },
+        watch: {
+          cp: {
+            mapping: "coding-plan-windows",
+            endpoint: CP_OBSERVATION_ENDPOINT,
+            credentialRef: "cp",
+            thresholdPercent: 100,
+            headroomPercent: 80,
+            expirePercent: 50,
+            burnWindowSeconds: 3600,
+            maxAgeSeconds: 900,
+          },
+        },
+      };
+      const credentials: ProviderConfiguration["credentials"] = {
+        cp: { sourceKey: { style: "literal", name: "CP_KEY" } },
+      };
+      const bodyFor = (percentage: number): string =>
+        JSON.stringify({
+          code: 200,
+          success: true,
+          data: {
+            limits: [
+              {
+                type: "TOKENS_LIMIT",
+                unit: "tokens",
+                number: 1000,
+                percentage,
+                nextResetTime: RESET,
+              },
+            ],
+          },
+        });
+      let daemonPercentage = 34;
+      let admissionPercentage = 34;
+      const daemonCalls: string[] = [];
+      const admissionCalls: string[] = [];
+      const daemonTransport: QuotaTransport = {
+        send: async (request) => {
+          daemonCalls.push(request.endpoint);
+          return { status: 200, bodyText: bodyFor(daemonPercentage) };
+        },
+      };
+      const admissionTransport: QuotaTransport = {
+        send: async (request) => {
+          admissionCalls.push(request.endpoint);
+          return { status: 200, bodyText: bodyFor(admissionPercentage) };
+        },
+      };
+      const daemonRefresher = createProviderObservationRefresher({
+        clock: { nowMs: daemon.clock.nowMs },
+        credentialPort: daemonObservationCredentialPort,
+        transport: daemonTransport,
+        mappings: createProviderWatchMappings(),
+        stateStore: daemon.store,
+        newFenceToken: daemon.basePorts.newFenceToken,
+      });
+      const runtime = createDaemonRuntime({
+        ...daemon.basePorts,
+        providerObservation: async () =>
+          daemonRefresher.refresh({ profiles, credentials }),
+      });
+      const started = await runtime.start();
+      expect(started.ok).toBe(true);
+
+      daemon.clock.advance(daemon.basePorts.settings.heartbeatCycleMs);
+      admission.clock.advance(admission.basePorts.settings.heartbeatCycleMs);
+      const firstDaemonTick = await runtime.tick();
+      expect(firstDaemonTick.ok).toBe(true);
+      const firstAdmission = await evaluateProviderAdmissionObservations(
+        {
+          clock: { nowMs: admission.clock.nowMs },
+          credentialPort: daemonObservationCredentialPort,
+          transport: admissionTransport,
+          mappings: createProviderWatchMappings(),
+          stateStore: admission.store,
+          newFenceToken: admission.basePorts.newFenceToken,
+        },
+        { profiles, credentials },
+      );
+      expect(firstAdmission.ok).toBe(true);
+      if (!firstAdmission.ok) return;
+      expect(daemonCalls).toEqual([CP_OBSERVATION_ENDPOINT]);
+      expect(admissionCalls).toEqual([CP_OBSERVATION_ENDPOINT]);
+      const firstDaemonObservation = readProviderObservation(daemon.store, "cp");
+      const firstAdmissionObservation = readProviderObservation(admission.store, "cp");
+      expect(firstDaemonObservation.ok && firstDaemonObservation.value).toMatchObject({
+        condition: "clear",
+        observedAtMs: T0,
+      });
+      expect(firstAdmissionObservation.ok && firstAdmissionObservation.value).toMatchObject({
+        condition: "clear",
+        observedAtMs: T0,
+      });
+
+      // 900s later the first observation is stale; 40% with the same reset and
+      // 3x window projects will-exhaust from the recorded 34% sample.
+      daemonPercentage = 40;
+      admissionPercentage = 40;
+      daemon.clock.advance(900_000);
+      admission.clock.advance(900_000);
+      const secondDaemonTick = await runtime.tick();
+      expect(secondDaemonTick.ok).toBe(true);
+      const secondAdmission = await evaluateProviderAdmissionObservations(
+        {
+          clock: { nowMs: admission.clock.nowMs },
+          credentialPort: daemonObservationCredentialPort,
+          transport: admissionTransport,
+          mappings: createProviderWatchMappings(),
+          stateStore: admission.store,
+          newFenceToken: admission.basePorts.newFenceToken,
+        },
+        { profiles, credentials },
+      );
+      expect(secondAdmission.ok).toBe(true);
+      if (!secondAdmission.ok) return;
+      expect(daemonCalls).toEqual([CP_OBSERVATION_ENDPOINT, CP_OBSERVATION_ENDPOINT]);
+      expect(admissionCalls).toEqual([CP_OBSERVATION_ENDPOINT, CP_OBSERVATION_ENDPOINT]);
+
+      const daemonObservation = readProviderObservation(daemon.store, "cp");
+      const admissionObservation = readProviderObservation(admission.store, "cp");
+      expect(daemonObservation.ok && daemonObservation.value).toMatchObject({
+        condition: "quota-headroom",
+        observedAtMs: T0 + 900_000,
+      });
+      expect(admissionObservation.ok && admissionObservation.value).toMatchObject({
+        condition: "quota-headroom",
+        observedAtMs: T0 + 900_000,
+      });
+      if (daemonObservation.ok && admissionObservation.ok) {
+        expect(daemonObservation.value).toEqual(admissionObservation.value);
+      }
+      const daemonEntry = secondAdmission.value.entries.find(
+        (entry) => entry.providerName === "cp",
+      );
+      expect(daemonEntry?.pathEvidence).toMatchObject({
+        projectionVerdict: "will-exhaust",
+        limitPercentage: "40",
+        resetEpochMs: String(RESET),
+      });
+      const daemonParks = activeProviderParks(daemon.store);
+      const admissionParks = activeProviderParks(admission.store);
+      expect(daemonParks).toEqual(admissionParks);
+      expect(daemonParks).toEqual([
+        expect.objectContaining({
+          name: "provider:cp",
+          cause: "quota-headroom",
+          conditions: ["quota-headroom"],
+          expiresAtMs: RESET,
+        }),
+      ]);
+      const daemonTickOutcome = secondDaemonTick.ok
+        ? (secondDaemonTick.providerObservation as {
+            readonly ok: boolean;
+            readonly value?: ProviderObservationRefreshOutcome;
+          })
+        : undefined;
+      expect(daemonTickOutcome?.value?.entries.find((entry) => entry.providerName === "cp")).toMatchObject({
+        fetched: true,
+        skippedFresh: false,
+        observation: { condition: "quota-headroom" },
+      });
       await runtime.stop("immediate");
     } finally {
       removeRoot(daemon.root);
