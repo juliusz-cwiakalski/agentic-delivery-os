@@ -46,8 +46,10 @@ import {
   persistProviderResolution,
   providerObservationRecordKey,
   providerParkName,
+  providerProjectionSamplesFromHistory,
   readProviderLedger,
   readProviderObservation,
+  readProviderObservationHistory,
 } from "./parks.js";
 import { effectiveProjectionRulesOf, integrateProjectionMultiplierSeconds } from "./peak-rules.js";
 
@@ -497,6 +499,65 @@ export const isWatchObservationStale = (input: {
 }): boolean => input.ageSeconds >= input.maxAgeSeconds;
 
 /**
+ * Validity-aware reuse predicate for a persisted provider observation (GH-420
+ * API-04, DEC-05): a record is reusable only while ageSeconds < maxAgeSeconds
+ * AND its condition is still valid — clear/floor failures reuse to maxAge,
+ * provider-outage reuses to the 300s park TTL, credential failures to the 900s
+ * park TTL, and a parked quota token-limit only before its governing reset
+ * (reset_missing is never reusable).
+ */
+export const isProviderObservationReusable = (input: {
+  readonly record: ProviderObservationRecord;
+  readonly nowMs: number;
+  readonly maxAgeSeconds?: number;
+  readonly headroomPercent?: number;
+  readonly thresholdPercent?: number;
+}): boolean => {
+  const maxAgeSeconds = input.maxAgeSeconds ?? PROVIDER_WATCH_DEFAULT_MAX_AGE_SECONDS;
+  const ageSeconds = watchObservationAgeSeconds({
+    nowMs: input.nowMs,
+    observedAtMs: input.record.observedAtMs,
+  });
+  if (isWatchObservationStale({ ageSeconds, maxAgeSeconds })) return false;
+  const record = input.record;
+  if (record.condition === "clear") return true;
+  const failureClass = record.failureClass ?? "";
+  const floorFailure =
+    failureClass.startsWith("below-floor") ||
+    failureClass.startsWith("account-unavailable") ||
+    (record.condition === "quota-exhausted" &&
+      record.balance !== undefined &&
+      record.floor !== undefined);
+  if (floorFailure) return true;
+  if (record.condition === "provider-outage") {
+    return ageSeconds < PROVIDER_QUOTA_DEFAULTS.outageParkTtlSeconds;
+  }
+  if (record.condition === "credential-missing" || record.condition === "credential-rejected") {
+    return ageSeconds < PROVIDER_QUOTA_DEFAULTS.credentialParkTtlSeconds;
+  }
+  if (record.condition === "quota-headroom" || record.condition === "quota-exhausted") {
+    if (record.failureClass === "reset_missing") return false;
+    const tokenLimits = record.limits.filter((limit) => limit.type === "TOKENS_LIMIT");
+    if (tokenLimits.length === 0) return false;
+    const headroomPercent = input.headroomPercent ?? PROVIDER_WATCH_DEFAULT_HEADROOM_PERCENT;
+    const thresholdPercent = input.thresholdPercent ?? PROVIDER_QUOTA_DEFAULTS.thresholdPercent;
+    const crossed =
+      record.condition === "quota-headroom"
+        ? tokenLimits.filter((limit) => limit.percentage >= headroomPercent)
+        : tokenLimits.filter((limit) => limit.percentage >= thresholdPercent);
+    const pool = crossed.length > 0 ? crossed : tokenLimits;
+    const resets = pool
+      .map((limit) => limit.resetEpochMs)
+      .filter((reset): reset is number => reset !== undefined && Number.isFinite(reset));
+    if (resets.length === 0) return false;
+    return record.condition === "quota-headroom"
+      ? Math.max(...resets) > input.nowMs
+      : Math.min(...resets) > input.nowMs;
+  }
+  return false;
+};
+
+/**
  * The evidence-bounded park rule (GH-350 F-7, AC-F7-3): a park derived from an
  * observation expires no later than `observedAt + maxAgeSeconds * 1000`, and
  * when that instant is not strictly in the future no park is created at all.
@@ -702,6 +763,7 @@ export type ProviderObservationRefreshRuntime = {
 export type ProviderObservationRefreshInput = {
   readonly profiles: ProviderProfileConfiguration;
   readonly credentials: ProviderConfiguration["credentials"];
+  readonly zoneFacts?: (zone: string) => ProviderZoneFacts | undefined;
 };
 
 export type ProviderObservationRefreshEntry = {
@@ -738,6 +800,19 @@ const chainProviderNames = (profiles: ProviderProfileConfiguration): readonly st
     }
   }
   return names;
+};
+
+const profileForChainProvider = (
+  profiles: ProviderProfileConfiguration,
+  providerName: string,
+): ProviderProfileConfiguration["profiles"][string] | undefined => {
+  for (const profileName of profiles.preferenceChain?.order ?? []) {
+    const profile = profiles.profiles[profileName];
+    if (profile?.providers.includes(providerName) === true) return profile;
+  }
+  return Object.values(profiles.profiles).find((profile) =>
+    profile.providers.includes(providerName),
+  );
 };
 
 const failureParkForObservation = (
@@ -796,6 +871,9 @@ export const refreshProviderObservations = async (
   const entries: ProviderObservationRefreshEntry[] = [];
   const parks: ProviderParkRecord[] = [];
   const announcements: ProviderAnnouncementRecord[] = [];
+  const historyRead = readProviderObservationHistory(runtime.stateStore);
+  if (!historyRead.ok) return historyRead;
+  const history = historyRead.value;
   let fenceCounter = 0;
   const nextFenceToken = (): string => {
     if (runtime.newFenceToken !== undefined) return runtime.newFenceToken();
@@ -810,11 +888,14 @@ export const refreshProviderObservations = async (
     const latest = readProviderObservation(runtime.stateStore, providerName);
     if (!latest.ok) return latest;
     if (latest.value !== undefined) {
-      const ageSeconds = watchObservationAgeSeconds({
+      const reusable = isProviderObservationReusable({
+        record: latest.value,
         nowMs,
-        observedAtMs: latest.value.observedAtMs,
+        maxAgeSeconds,
+        headroomPercent: target.headroomPercent ?? PROVIDER_WATCH_DEFAULT_HEADROOM_PERCENT,
+        thresholdPercent: target.thresholdPercent ?? PROVIDER_QUOTA_DEFAULTS.thresholdPercent,
       });
-      if (!isWatchObservationStale({ ageSeconds, maxAgeSeconds })) {
+      if (reusable) {
         entries.push({
           providerName,
           observation: latest.value,
@@ -931,15 +1012,32 @@ export const refreshProviderObservations = async (
             }
           } else {
             const snapshot = normalization.snapshot;
+            const burnWindowSeconds =
+              target.burnWindowSeconds ?? PROVIDER_WATCH_DEFAULT_BURN_WINDOW_SECONDS;
+            const profile = profileForChainProvider(input.profiles, providerName);
+            const projectionRules =
+              profile === undefined
+                ? undefined
+                : profile.effectivePeakPolicy !== undefined
+                  ? effectiveProjectionRulesOf(profile.effectivePeakPolicy)
+                  : profile.peakWindows;
+            const samples = providerProjectionSamplesFromHistory({
+              history,
+              providerName,
+              nowMs,
+              burnWindowSeconds,
+            });
             const evaluation = evaluateQuotaSnapshot(
               snapshot,
-              target.thresholdPercent ?? 100,
+              target.thresholdPercent ?? PROVIDER_QUOTA_DEFAULTS.thresholdPercent,
               nowMs,
               {
                 headroomPercent: target.headroomPercent ?? PROVIDER_WATCH_DEFAULT_HEADROOM_PERCENT,
                 expirePercent: target.expirePercent ?? PROVIDER_WATCH_DEFAULT_EXPIRE_PERCENT,
-                burnWindowSeconds:
-                  target.burnWindowSeconds ?? PROVIDER_WATCH_DEFAULT_BURN_WINDOW_SECONDS,
+                burnWindowSeconds,
+                samples,
+                ...(projectionRules === undefined ? {} : { projectionRules }),
+                ...(input.zoneFacts === undefined ? {} : { zoneFacts: input.zoneFacts }),
               },
             );
             if (evaluation.status === "clear") {

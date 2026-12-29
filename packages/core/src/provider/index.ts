@@ -112,10 +112,13 @@ export {
   providerObservationRecordKey,
   providerParkName,
   providerParksProjection,
+  providerProjectionSamplesFromHistory,
   readProviderLedger,
   readProviderObservation,
+  readProviderObservationHistory,
   readProviderObservations,
   readProviderParkViews,
+  type ProviderObservationProjectionSample,
 } from "./parks.js";
 export {
   bindZoneFacts,
@@ -212,6 +215,7 @@ export {
   createProviderWatchStatus,
   evaluateQuotaResponse,
   evaluateQuotaSnapshot,
+  isProviderObservationReusable,
   isWatchObservationStale,
   normalizeQuotaEnvelopeResult,
   PROVIDER_WATCH_DEFAULT_BURN_WINDOW_SECONDS,

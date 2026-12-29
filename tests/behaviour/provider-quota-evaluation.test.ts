@@ -24,6 +24,13 @@ import { createProviderEngine } from "../../packages/core/src/provider/engine";
 import { runProviderLoop } from "../../packages/core/src/provider/loop";
 import { integrateProjectionMultiplierSeconds } from "../../packages/core/src/provider/peak-rules";
 import {
+  createProviderObservationRecord,
+  persistProviderObservation,
+  providerProjectionSamplesFromHistory,
+  readProviderObservationHistory,
+} from "../../packages/core/src/provider/index";
+import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
+import {
   evaluateQuotaResponse,
   evaluateQuotaSnapshot,
   projectQuotaLimits,
@@ -440,6 +447,179 @@ describe("GH-420 TC-09 headroom, projection and relaxation", () => {
       expect(parked.evidence.conditionKinds).toEqual(["quota-headroom"]);
       expect(parked.evidence.limitType).toBe("TOKENS_LIMIT");
       expect(parked.evidence.limitPercentage).toBe(15);
+    }
+  });
+
+
+  test("history-derived samples reach will-expire without an injected projectionSamples map", () => {
+    const root = makeTempRoot("gh420-history-expire");
+    try {
+      const { store } = openStore(makeIdentity(root));
+      const reset = NOW + 7_200_000;
+      const earlier = createProviderObservationRecord({
+        providerName: "cp",
+        observedAtMs: NOW - 1_800_000,
+        source: "history earlier",
+        condition: "clear",
+        limits: [limit(9, reset)],
+      });
+      const latest = createProviderObservationRecord({
+        providerName: "cp",
+        observedAtMs: NOW,
+        source: "history latest",
+        condition: "clear",
+        limits: [limit(10, reset)],
+      });
+      expect(
+        persistProviderObservation({
+          store,
+          fenceToken: "gh420-history-expire-1",
+          record: earlier,
+        }).ok,
+      ).toBe(true);
+      expect(
+        persistProviderObservation({
+          store,
+          fenceToken: "gh420-history-expire-2",
+          record: latest,
+        }).ok,
+      ).toBe(true);
+      const historyRead = readProviderObservationHistory(store);
+      expect(historyRead.ok).toBe(true);
+      if (!historyRead.ok) return;
+      expect(historyRead.value).toHaveLength(2);
+      const samples = providerProjectionSamplesFromHistory({
+        history: historyRead.value,
+        providerName: "cp",
+        evaluated: latest,
+        nowMs: NOW,
+        burnWindowSeconds: 3600,
+      });
+      expect(samples).toHaveLength(1);
+      expect(samples[0]).toMatchObject({
+        observedAtMs: NOW - 1_800_000,
+        limits: [{ type: "TOKENS_LIMIT", percentage: 9, resetEpochMs: reset }],
+      });
+      const projection = projectQuotaLimits({
+        observation: { limits: latest.limits },
+        samples,
+        nowMs: NOW,
+        headroomPercent: 80,
+        expirePercent: 50,
+        burnWindowSeconds: 3600,
+      })[0];
+      expect(projection?.retainedSampleCount).toBe(2);
+      expect(projection?.burnRate).toBeCloseTo(1 / 1800, 10);
+      expect(projection?.projectedAtReset).toBeCloseTo(14, 6);
+      expect(projection?.verdict).toBe("will-expire");
+      expect(projection?.reason).toContain(
+        "headroom relaxed to exhaustion threshold 100",
+      );
+      const evaluation = evaluateQuotaSnapshot({ limits: latest.limits }, 100, NOW, {
+        headroomPercent: 80,
+        expirePercent: 50,
+        burnWindowSeconds: 3600,
+        samples,
+      });
+      expect(evaluation.status).toBe("clear");
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("history-derived samples integrate the effective peak multiplier schedule", () => {
+    const root = makeTempRoot("gh420-history-peak");
+    try {
+      const { store } = openStore(makeIdentity(root));
+      const nowMs = Date.UTC(2026, 0, 1, 0, 0, 0);
+      const resetMs = Date.UTC(2026, 0, 1, 2, 0, 0);
+      const disabledPolicy: EffectivePeakPolicy = {
+        mode: "disabled",
+        enabled: false,
+        projectionRules: rulesOf([
+          ruleWindow(3600, 14400, 2, {
+            bufferBeforeSeconds: 1800,
+            bufferAfterSeconds: 300,
+            days: ["mon", "tue", "wed", "thu", "fri"],
+          }),
+        ]),
+      };
+      const earlier = createProviderObservationRecord({
+        providerName: "cp",
+        observedAtMs: nowMs - 900_000,
+        source: "history earlier",
+        condition: "clear",
+        limits: [limit(10, resetMs)],
+      });
+      const latest = createProviderObservationRecord({
+        providerName: "cp",
+        observedAtMs: nowMs,
+        source: "history latest",
+        condition: "clear",
+        limits: [limit(15, resetMs)],
+      });
+      expect(
+        persistProviderObservation({
+          store,
+          fenceToken: "gh420-history-peak-1",
+          record: earlier,
+        }).ok,
+      ).toBe(true);
+      expect(
+        persistProviderObservation({
+          store,
+          fenceToken: "gh420-history-peak-2",
+          record: latest,
+        }).ok,
+      ).toBe(true);
+      const historyRead = readProviderObservationHistory(store);
+      expect(historyRead.ok).toBe(true);
+      if (!historyRead.ok) return;
+      const samples = providerProjectionSamplesFromHistory({
+        history: historyRead.value,
+        providerName: "cp",
+        evaluated: latest,
+        nowMs,
+        burnWindowSeconds: 3600,
+      });
+      expect(samples).toHaveLength(1);
+      const plain = projectQuotaLimits({
+        observation: { limits: latest.limits },
+        samples,
+        nowMs,
+        headroomPercent: 80,
+        expirePercent: 50,
+        burnWindowSeconds: 3600,
+      })[0];
+      expect(plain?.projectedAtReset).toBeCloseTo(15 + (5 / 900) * 7_200, 6);
+      expect(plain?.verdict).toBe("clear");
+      const projected = projectQuotaLimits({
+        observation: { limits: latest.limits },
+        samples,
+        nowMs,
+        headroomPercent: 80,
+        expirePercent: 50,
+        burnWindowSeconds: 3600,
+        projectionPolicy: disabledPolicy,
+      })[0];
+      // 00:00-00:30 at 1x plus 00:30-02:00 at 2x = 12,600 weighted seconds.
+      expect(projected?.projectedAtReset).toBeCloseTo(15 + (5 / 900) * 12_600, 6);
+      expect(projected?.verdict).toBe("will-exhaust");
+      const parked = evaluateQuotaSnapshot({ limits: latest.limits }, 100, nowMs, {
+        headroomPercent: 80,
+        expirePercent: 50,
+        burnWindowSeconds: 3600,
+        samples,
+        projectionPolicy: disabledPolicy,
+      });
+      expect(parked.status).toBe("parked");
+      if (parked.status === "parked") {
+        expect(parked.evidence.conditionKinds).toEqual(["quota-headroom"]);
+        expect(parked.evidence.resetEpochMs).toBe(resetMs);
+        expect(parked.evidence.limitPercentage).toBe(15);
+      }
+    } finally {
+      removeRoot(root);
     }
   });
 

@@ -579,6 +579,82 @@ export const readProviderObservations = (
   return { ok: true, value: ordered };
 };
 
+/** Read every persisted provider observation record in observation-time order (GH-420). */
+export const readProviderObservationHistory = (
+  store: StateStorePort,
+): StateResult<readonly ProviderObservationRecord[]> => {
+  const records = store.readRecords(PROVIDER_OBSERVATION_RECORD_KEY_PREFIX);
+  if (!records.ok) return records;
+  const history: ProviderObservationRecord[] = [];
+  for (const record of records.value.records) {
+    if (record.kind !== "provider.observation") continue;
+    if (!record.key.startsWith(PROVIDER_OBSERVATION_RECORD_KEY_PREFIX)) continue;
+    const parsed = observationFromJson(record.payload);
+    if (parsed === undefined) return stateFailure("state.store.torn", record.key);
+    history.push(parsed);
+  }
+  history.sort((left, right) =>
+    left.providerName === right.providerName
+      ? left.observedAtMs - right.observedAtMs
+      : left.providerName < right.providerName
+        ? -1
+        : 1,
+  );
+  return { ok: true, value: history };
+};
+
+/** One projection sample derived from a persisted provider observation (GH-420). */
+export type ProviderObservationProjectionSample = {
+  readonly observedAtMs: number;
+  readonly limits: readonly QuotaLimit[];
+};
+
+const sameObservationRecord = (
+  left: ProviderObservationRecord,
+  right: ProviderObservationRecord,
+): boolean =>
+  left.providerName === right.providerName &&
+  left.observedAtMs === right.observedAtMs &&
+  left.source === right.source &&
+  left.condition === right.condition &&
+  left.failureClass === right.failureClass &&
+  left.balance === right.balance &&
+  left.basis === right.basis &&
+  left.floor === right.floor &&
+  left.limits.length === right.limits.length &&
+  left.limits.every((limit, index) => {
+    const other = right.limits[index];
+    return (
+      other !== undefined &&
+      limit.type === other.type &&
+      limit.percentage === other.percentage &&
+      limit.resetEpochMs === other.resetEpochMs
+    );
+  });
+
+/**
+ * Derive projection samples for one provider from persisted observation history
+ * (GH-420, DEC-03): only records within burnWindowSeconds before nowMs and never
+ * the observation being evaluated.
+ */
+export const providerProjectionSamplesFromHistory = (input: {
+  readonly history: readonly ProviderObservationRecord[];
+  readonly providerName: string;
+  readonly evaluated?: ProviderObservationRecord;
+  readonly nowMs: number;
+  readonly burnWindowSeconds: number;
+}): readonly ProviderObservationProjectionSample[] => {
+  const windowStartMs = input.nowMs - input.burnWindowSeconds * 1_000;
+  return input.history
+    .filter((record) => record.providerName === input.providerName)
+    .filter(
+      (record) =>
+        input.evaluated === undefined || !sameObservationRecord(record, input.evaluated),
+    )
+    .filter((record) => record.observedAtMs >= windowStartMs && record.observedAtMs < input.nowMs)
+    .map((record) => ({ observedAtMs: record.observedAtMs, limits: record.limits }));
+};
+
 export type PersistProviderObservationInput = {
   readonly store: StateStorePort;
   readonly fenceToken: string;

@@ -15,8 +15,10 @@ import { createProviderWatchMappings } from "../../packages/adapters/src/provide
 import { resolveConfig } from "../../packages/core/src/config/index";
 import type {
   CredentialPort,
+  EffectivePeakPolicy,
   ProviderConfiguration,
   ProviderProfileConfiguration,
+  ProviderProfilePeakRules,
   ProviderWatchTarget,
   QuotaTransport,
   QuotaTransportResult,
@@ -39,6 +41,7 @@ import {
   readProviderLedger,
   readProviderObservation,
   readProviderObservations,
+  readProviderParkViews,
   refreshProviderObservations,
   type ProviderObservationRefreshEntry,
   type ProviderObservationRefreshRuntime,
@@ -875,6 +878,297 @@ describe("TC-OBS-004 provider watch status stays read-only over a populated obse
       }
       expect(snapshot()).toBe(before);
       expect(createProviderWatchStatus.length).toBe(1);
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- *
+ * GH-420 TC-02 — validity-aware reuse and recovery (outage TTL, passed reset,
+ * history-derived will-exhaust without injected samples).
+ * ------------------------------------------------------------------------- */
+
+const codingBodyFor = (percentage: number, resetEpochMs: number): string =>
+  JSON.stringify({
+    code: 200,
+    success: true,
+    data: {
+      limits: [
+        {
+          type: "TOKENS_LIMIT",
+          unit: "tokens",
+          number: 1000,
+          percentage,
+          nextResetTime: resetEpochMs,
+        },
+      ],
+    },
+  });
+
+describe("GH-420 TC-02 validity-aware observation reuse and recovery", () => {
+  test("provider-outage is reused until the 300s park TTL, then re-probes and recovers clear", async () => {
+    const root = makeTempRoot("gh420-outage-ttl");
+    try {
+      const { store } = openStore(makeIdentity(root));
+      const calls: string[] = [];
+      const clock = { now: NOW };
+      let healthy = false;
+      const bodyByEndpoint = observationBodies();
+      const runtime = runtimeFor({
+        store,
+        now: () => clock.now,
+        calls,
+        send: async (request) => {
+          if (!healthy) throw new Error("provider down");
+          return {
+            status: 200,
+            bodyText:
+              request.endpoint === CP_ENDPOINT
+                ? codingBodyFor(10, clock.now + 3_600_000)
+                : (bodyByEndpoint[request.endpoint] ?? "{}"),
+          };
+        },
+      });
+      const input = { profiles: chainObservationProfiles(), credentials: observationCredentials };
+
+      const first = await refreshProviderObservations(runtime, input);
+      expect(first.ok).toBe(true);
+      if (!first.ok) return;
+      expect(calls).toHaveLength(2);
+      expect(entryOf(first.value.entries, "ds").observation).toMatchObject({
+        condition: "provider-outage",
+        observedAtMs: NOW,
+      });
+      expect(entryOf(first.value.entries, "cp").observation.condition).toBe("provider-outage");
+
+      // 299s < 300s park TTL: reuse both outage records with zero fetch.
+      clock.now = NOW + 299_000;
+      healthy = true;
+      const withinTtl = await refreshProviderObservations(runtime, input);
+      expect(withinTtl.ok).toBe(true);
+      if (!withinTtl.ok) return;
+      expect(calls).toHaveLength(2);
+      expect(entryOf(withinTtl.value.entries, "ds")).toMatchObject({
+        fetched: false,
+        skippedFresh: true,
+        observation: { condition: "provider-outage" },
+      });
+      expect(entryOf(withinTtl.value.entries, "cp").skippedFresh).toBe(true);
+
+      // 300s >= 300s park TTL (age < maxAgeSeconds 900): re-probe once and recover clear.
+      clock.now = NOW + 300_000;
+      const recovered = await refreshProviderObservations(runtime, input);
+      expect(recovered.ok).toBe(true);
+      if (!recovered.ok) return;
+      expect(calls).toHaveLength(4);
+      expect(entryOf(recovered.value.entries, "ds")).toMatchObject({
+        fetched: true,
+        skippedFresh: false,
+        observation: { condition: "clear", observedAtMs: NOW + 300_000 },
+      });
+      expect(entryOf(recovered.value.entries, "cp")).toMatchObject({
+        fetched: true,
+        skippedFresh: false,
+        observation: { condition: "clear", observedAtMs: NOW + 300_000 },
+      });
+      const activeViews = readProviderParkViews(store, clock.now);
+      expect(activeViews.ok).toBe(true);
+      if (activeViews.ok) {
+        expect(activeViews.value.some((view) => view.subjectName === "ds")).toBe(false);
+        expect(activeViews.value.some((view) => view.subjectName === "cp")).toBe(false);
+      }
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("a quota-headroom record re-probes at/after its governing reset while age < maxAgeSeconds", async () => {
+    const root = makeTempRoot("gh420-passed-reset");
+    try {
+      const { store } = openStore(makeIdentity(root));
+      const calls: string[] = [];
+      const clock = { now: NOW };
+      const reset = NOW + 60_000;
+      let cpPercentage = 85;
+      let cpReset = reset;
+      const dsBody = observationBodies()[DS_ENDPOINT] ?? "{}";
+      const runtime = runtimeFor({
+        store,
+        now: () => clock.now,
+        calls,
+        send: async (request) => ({
+          status: 200,
+          bodyText:
+            request.endpoint === CP_ENDPOINT
+              ? codingBodyFor(cpPercentage, cpReset)
+              : dsBody,
+        }),
+      });
+      const input = { profiles: chainObservationProfiles(), credentials: observationCredentials };
+
+      const first = await refreshProviderObservations(runtime, input);
+      expect(first.ok).toBe(true);
+      if (!first.ok) return;
+      expect(calls).toHaveLength(2);
+      expect(entryOf(first.value.entries, "cp").observation).toMatchObject({
+        condition: "quota-headroom",
+        observedAtMs: NOW,
+      });
+      const parked = readProviderParkViews(store, NOW);
+      expect(parked.ok).toBe(true);
+      if (parked.ok) {
+        expect(parked.value.find((view) => view.subjectName === "cp")).toMatchObject({
+          state: "active",
+          cause: "quota-headroom",
+        });
+      }
+
+      // Before reset, age 30s: reusable, zero fetch.
+      clock.now = NOW + 30_000;
+      const beforeReset = await refreshProviderObservations(runtime, input);
+      expect(beforeReset.ok).toBe(true);
+      if (!beforeReset.ok) return;
+      expect(calls).toHaveLength(2);
+      expect(entryOf(beforeReset.value.entries, "cp")).toMatchObject({
+        fetched: false,
+        skippedFresh: true,
+        observation: { condition: "quota-headroom" },
+      });
+
+      // At reset, age 60s < maxAgeSeconds 900: not reusable, re-probe once and clear.
+      clock.now = NOW + 60_000;
+      cpPercentage = 10;
+      cpReset = clock.now + 3_600_000;
+      const recovered = await refreshProviderObservations(runtime, input);
+      expect(recovered.ok).toBe(true);
+      if (!recovered.ok) return;
+      expect(calls).toHaveLength(3);
+      expect(calls.filter((endpoint) => endpoint === CP_ENDPOINT)).toHaveLength(2);
+      expect(calls.filter((endpoint) => endpoint === DS_ENDPOINT)).toHaveLength(1);
+      expect(entryOf(recovered.value.entries, "ds").skippedFresh).toBe(true);
+      expect(entryOf(recovered.value.entries, "cp")).toMatchObject({
+        fetched: true,
+        skippedFresh: false,
+        observation: { condition: "clear", observedAtMs: NOW + 60_000 },
+      });
+      const recoveredViews = readProviderParkViews(store, clock.now, { all: true });
+      expect(recoveredViews.ok).toBe(true);
+      if (recoveredViews.ok) {
+        const cpView = recoveredViews.value.find((view) => view.subjectName === "cp");
+        expect(cpView?.state).not.toBe("active");
+      }
+      const activeViews = readProviderParkViews(store, clock.now);
+      expect(activeViews.ok).toBe(true);
+      if (activeViews.ok) {
+        expect(activeViews.value.some((view) => view.subjectName === "cp")).toBe(false);
+      }
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("two sequential refreshes derive will-exhaust history samples with no injected samples", async () => {
+    const root = makeTempRoot("gh420-refresh-history");
+    try {
+      const { store } = openStore(makeIdentity(root));
+      const T = Date.UTC(2026, 0, 1, 2, 0, 0);
+      const reset = T + 3_600_000;
+      const x2Rules: ProviderProfilePeakRules = {
+        windows: [
+          {
+            timezone: "UTC",
+            startSecondsOfDay: 3600,
+            endSecondsOfDay: 14400,
+            multiplier: 2,
+            bufferBeforeSeconds: 0,
+            bufferAfterSeconds: 0,
+          },
+        ],
+        graceSecondsDefault: 0,
+        graceSecondsMax: 0,
+      };
+      const peakPolicy: EffectivePeakPolicy = {
+        mode: "disabled",
+        enabled: false,
+        projectionRules: x2Rules,
+      };
+      const profiles: ProviderProfileConfiguration = {
+        tiers: {},
+        profiles: {
+          base: {
+            name: "base",
+            tier: "regular",
+            providers: ["cp"],
+            seats: {},
+            agentOverrides: {},
+            effectivePeakPolicy: peakPolicy,
+          },
+        },
+        preferenceChain: { base: "base", fallbacks: [], order: ["base"] },
+        watch: {
+          cp: {
+            mapping: "coding-plan-windows",
+            endpoint: CP_ENDPOINT,
+            credentialRef: "cp",
+            thresholdPercent: 100,
+            headroomPercent: 80,
+            expirePercent: 50,
+            burnWindowSeconds: 3600,
+            maxAgeSeconds: 900,
+          },
+        },
+      };
+      const calls: string[] = [];
+      const clock = { now: T - 1_000_000 };
+      let cpPercentage = 34;
+      const runtime = runtimeFor({
+        store,
+        now: () => clock.now,
+        calls,
+        send: async () => ({ status: 200, bodyText: codingBodyFor(cpPercentage, reset) }),
+      });
+      const input = { profiles, credentials: observationCredentials };
+
+      const first = await refreshProviderObservations(runtime, input);
+      expect(first.ok).toBe(true);
+      if (!first.ok) return;
+      expect(entryOf(first.value.entries, "cp")).toMatchObject({
+        fetched: true,
+        observation: { condition: "clear", observedAtMs: T - 1_000_000 },
+      });
+      expect(calls).toEqual([CP_ENDPOINT]);
+
+      cpPercentage = 40;
+      clock.now = T;
+      const second = await refreshProviderObservations(runtime, input);
+      expect(second.ok).toBe(true);
+      if (!second.ok) return;
+      expect(calls).toEqual([CP_ENDPOINT, CP_ENDPOINT]);
+      const entry = entryOf(second.value.entries, "cp");
+      expect(entry).toMatchObject({
+        fetched: true,
+        skippedFresh: false,
+        observation: { condition: "quota-headroom", observedAtMs: T },
+      });
+      expect(entry.observation.limits).toEqual([
+        { type: "TOKENS_LIMIT", percentage: 40, resetEpochMs: reset },
+      ]);
+      const views = readProviderParkViews(store, T);
+      expect(views.ok).toBe(true);
+      if (views.ok) {
+        const view = views.value.find((candidate) => candidate.subjectName === "cp");
+        expect(view).toMatchObject({
+          state: "active",
+          cause: "quota-headroom",
+          expiresAt: new Date(reset).toISOString(),
+        });
+        expect(view?.evidence).toMatchObject({
+          limitType: "TOKENS_LIMIT",
+          limitPercentage: 40,
+          resetEpochMs: reset,
+        });
+      }
     } finally {
       removeRoot(root);
     }
