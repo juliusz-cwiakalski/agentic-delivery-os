@@ -67,3 +67,9 @@ notes:
   - text: "Range lint gate (gates state, base main-tools, merge-base 33b0f939e189c698559008923365b0fe3a93e46f, head d70bc5f0ba806ece959fdf8d0b3364cd5ed86f87): VERDICT PASS — outcome PASS, 104 commits in range, 0 offending commits, mode none (0 distinct rules hit); commitlint binary node_modules/.bin/commitlint origin repository-local (ref refs/remotes/origin/main-tools). Next: delegate @runner to run jaiship verify gates GH-439 --quality-gates."
     type: info
     date: "2026-12-29"
+  - text: "Gates battery attempt 1 (quality-gates, contract rev 12, HEAD 0b961763a): ran after refreshing candidate-leg proofs PROOF-01..20 and PROOF-22 all PASS (PROOF-21 refused change.ref.unresolved accepted RFIND-18). Result FAIL 0/8 after 19m56s: pnpm lint, pnpm format:check, pnpm typecheck, changeset-precheck pass; pnpm test failed 1 of 18295 tests — retired-surface mutation battery > fault 1 re-adds a live phase caller to a production-composed test fixture in tests/checks/ci-checks.test.ts; downstream steps marked fail by aggregate red. Log tmp/run-logs-runner/2026-12-29/165433-gh439-quality-gates.log. Delegating reproduction/fix to @fixer and adding this retro entry per gates step; no inference of mergeability."
+    type: info
+    date: "2026-12-29"
+  - text: "Retro: gates battery took ~20 minutes and failed on one ci-checks mutation-battery case after earlier ts-aggregate passed; proof obligations were stale before gates because review/delivery commits changed candidate and tree, requiring a full 21-proof refresh before the gate run. Prevent recurrence: refresh candidate obligations once after the last commit before gates, and keep long gate batteries from racing other worktree writers."
+    type: retro
+    date: "2026-12-29"
