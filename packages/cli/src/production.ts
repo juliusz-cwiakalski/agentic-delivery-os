@@ -6235,7 +6235,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         requestId: 2,
         operation: "status",
         shard: { root: stateDirectory, shard: "group" },
-      } as never);
+      });
       if (!hello.ok || !request.ok) return { ok: false };
       const frames = await new Promise<readonly Uint8Array[] | undefined>((resolve) => {
         const transport = createNodeServiceTransport({
