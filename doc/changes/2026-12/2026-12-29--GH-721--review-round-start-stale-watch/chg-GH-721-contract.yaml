@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-721"
-revision: 3
-generatedBy: "contract classify@0.1.0"
+revision: 4
+generatedBy: "contract revise@0.1.0"
 title: "Refresh stale watch observations at review round-start and pass declared provider credentials into the lane harness environment"
 kind: "fix"
 changeType: "fix"
@@ -198,12 +198,12 @@ work:
         - "doc/spec/features/feature-config-layer.md"
       steps:
         - id: "PH-04-S01"
-          action: "Reconcile doc/spec/features/feature-provider-profiles.md: state that production review round-start refreshes stale or absent chain provider observations through the shared refresh seam before invoking the synchronous recorded-unavailability probe and pure selection, while keeping the exact sentence 'the resolution performs no live quota fetch, no watch transport call, no credential read and no state write.'; state that the reviewer-seat refusal summary reports each recorded-unavailable provider's condition and detail so watch-stale with age and maxAge is distinct from credential-missing; state that declared resolvable provider credentials are derived into harness environment credential entries; preserve all GH-420 watch-stale and observation-ledger phrases and the live zero-age read statement."
+          action: "Reconcile doc/spec/features/feature-provider-profiles.md: state that production review round-start refreshes stale or absent chain provider observations through the shared refresh seam before invoking the synchronous recorded-unavailability probe and pure selection, while keeping the exact sentence 'the resolution performs no live quota fetch, no watch transport call, no credential read and no state write.'; state that the reviewer-seat refusal summary reports each recorded-unavailable provider's condition and detail so watch-stale with age and maxAge is distinct from credential-missing; state that declared resolvable provider credentials are derived into harness environment credential entries; preserve all delivered observation-ledger and watch-stale phrases and the live zero-age read statement."
           paths:
             - "doc/spec/features/feature-provider-profiles.md"
           verify: [{cite: "cmd-docs"}]
         - id: "PH-04-S02"
-          action: "Reconcile doc/spec/features/feature-local-code-review.md with the pre-resolution refresh wording while preserving every GH-599 round-start sentence; reconcile doc/spec/features/feature-harness-adapters.md and doc/spec/features/feature-config-layer.md to state that harnessEnvironmentEntries appends credential entries for declared literal and environment-prefixed provider credentials that resolve through the credential port, while preserving the shipped five-entry default, fail-closed behavior and every GH-541 pinned phrase."
+          action: "Reconcile doc/spec/features/feature-local-code-review.md with the pre-resolution refresh wording while preserving every delivered round-start seat-resolution sentence; reconcile doc/spec/features/feature-harness-adapters.md and doc/spec/features/feature-config-layer.md to state that harnessEnvironmentEntries appends credential entries for declared literal and environment-prefixed provider credentials that resolve through the credential port, while preserving the shipped five-entry default, fail-closed behavior and every delivered harness bootstrap credential pinned phrase."
           paths:
             - "doc/spec/features/feature-local-code-review.md"
             - "doc/spec/features/feature-harness-adapters.md"
@@ -224,7 +224,7 @@ work:
         - {path: ".changeset/gh-721-review-round-start-stale-watch-minor.md", edit: "add"}
       steps:
         - id: "PH-05-S01"
-          action: "Extend tests/checks/doc-conformance.test.ts with this change's documentation pin asserting the new review round-start refresh-before-resolution, watch-stale age/maxAge distinctness and provider credential harness pass-through statements across the four reconciled feature specs, preserving all existing GH-420, GH-541 and GH-599 pinned phrases and stale-phrase checks."
+          action: "Extend tests/checks/doc-conformance.test.ts with this change's documentation pin asserting the new review round-start refresh-before-resolution, watch-stale age/maxAge distinctness and provider credential harness pass-through statements across the four reconciled feature specs, preserving all existing observation-ledger, harness bootstrap credential and round-start seat-resolution pinned phrases and stale-phrase checks."
           paths:
             - "tests/checks/doc-conformance.test.ts"
           verify: [{cite: "cmd-docs"}, {cite: "cmd-typecheck"}]
