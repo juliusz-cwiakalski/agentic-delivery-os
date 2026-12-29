@@ -51,6 +51,15 @@ describe("TC-EVT-073 state additivity", () => {
     );
   });
 
+  test("GH-420 the provider observation schema and key prefix are additive and declared", () => {
+    expect(currentConstants()["provider.ts:PROVIDER_OBSERVATION_SCHEMA_ID"]).toBe(
+      "delivery.provider.observation.v1",
+    );
+    expect(currentConstants()["provider.ts:PROVIDER_OBSERVATION_RECORD_KEY_PREFIX"]).toBe(
+      "provider.observations:",
+    );
+  });
+
   test("no migration, backfill, or seed module exists in the state tier", () => {
     const files = readdirSync(join(ROOT, "packages/core/src/state"));
     expect(files.filter((file) => /migrat|backfill|seed/iu.test(file))).toEqual([]);

@@ -9,22 +9,29 @@
  * schema-version bump.
  */
 import {
-  type ProfileEvent,
-  type ProfileSelectionResult,
-  type ProfileTargetRecord,
-  type ProfileTargetReason,
   PROFILE_TARGET_RECORD_KEY,
   PROFILE_TARGET_SCHEMA_ID,
+  type ProfileEvent,
+  type ProfileSelectionResult,
+  type ProfileTargetReason,
+  type ProfileTargetRecord,
   type ProviderProfileConfiguration,
   type StateJsonValue,
   type StateResult,
   type StateStorePort,
 } from "#contracts";
+import {
+  normaliseProviderPathEvidence,
+  type ProviderAdmissionPathEvidence,
+  providerPathEvidenceOfBlocker,
+} from "./engine.js";
 import { formatUtcIso } from "./parks.js";
 import { createProfileEvent, projectProfileEvidence } from "./profile.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+export type ProfilePathEvidenceFact = string | number;
 
 export type ProfileTargetRecordInput = {
   readonly targetProfile: string;
@@ -32,29 +39,92 @@ export type ProfileTargetRecordInput = {
   readonly previousProfile?: string;
   readonly revertCondition?: string;
   readonly providerName?: string;
+  readonly limitType?: ProfilePathEvidenceFact;
+  readonly limitPercentage?: ProfilePathEvidenceFact;
+  readonly resetEpochMs?: ProfilePathEvidenceFact;
+  readonly projectionVerdict?: string;
+  readonly floor?: ProfilePathEvidenceFact;
+  readonly balance?: ProfilePathEvidenceFact;
+  readonly failureClass?: string;
   readonly nowMs: number;
 };
 
+const pathOnly = (
+  facts: ProviderAdmissionPathEvidence | undefined,
+): ProviderAdmissionPathEvidence => {
+  if (facts === undefined) return {};
+  const { providerName: _providerName, ...rest } = facts;
+  return rest;
+};
+
+const pathFactsFromBlockers = (
+  blockers: readonly { readonly blockers: readonly import("#contracts").ProfileBlocker[] }[],
+): ProviderAdmissionPathEvidence | undefined => {
+  for (const entry of blockers) {
+    for (const blocker of entry.blockers) {
+      const facts = providerPathEvidenceOfBlocker(blocker);
+      if (facts === undefined) continue;
+      const { providerName: _providerName, ...rest } = facts;
+      if (Object.keys(rest).length > 0) return facts;
+    }
+  }
+  return undefined;
+};
+
+const selectionPathFacts = (
+  selection: ProfileSelectionResult,
+): ProviderAdmissionPathEvidence | undefined => {
+  if (!selection.ok) return pathFactsFromBlockers(selection.eligibility);
+  return pathFactsFromBlockers(selection.decision.eligibility);
+};
+
+const inputPathFacts = (
+  input: ProfileLifecycleInput,
+): ProviderAdmissionPathEvidence | undefined => {
+  const facts = normaliseProviderPathEvidence(input as unknown as Record<string, unknown>);
+  if (facts === undefined) return undefined;
+  const { providerName: _providerName, ...rest } = facts;
+  return Object.keys(rest).length > 0 ? facts : undefined;
+};
+
+const floorSummaryWithFacts = (
+  base: string,
+  facts: ProviderAdmissionPathEvidence | undefined,
+): string => {
+  if (facts === undefined || (facts.floor === undefined && facts.balance === undefined))
+    return base;
+  const provider = facts.providerName ?? "provider";
+  const parts: string[] = [];
+  if (facts.balance !== undefined) parts.push(`observed balance ${facts.balance}`);
+  if (facts.floor !== undefined) parts.push(`declared floor ${facts.floor}`);
+  const failure = facts.failureClass === undefined ? "" : ` (${facts.failureClass})`;
+  return `provider ${provider} ${parts.join(" vs ")}${failure}; ${base}`;
+};
+
 /** Construct one target-profile record payload (EVT-4). */
-export const createProfileTargetRecord = (
-  input: ProfileTargetRecordInput,
-): ProfileTargetRecord => ({
-  schemaVersion: PROFILE_TARGET_SCHEMA_ID,
-  targetProfile: input.targetProfile,
-  reason: input.reason,
-  ...(input.previousProfile === undefined ? {} : { previousProfile: input.previousProfile }),
-  ...(input.revertCondition === undefined ? {} : { revertCondition: input.revertCondition }),
-  ...(input.providerName === undefined ? {} : { providerName: input.providerName }),
-  createdAt: formatUtcIso(input.nowMs),
-  createdAtMs: input.nowMs,
-  evidence: projectProfileEvidence({
-    profileName: input.targetProfile,
+export const createProfileTargetRecord = (input: ProfileTargetRecordInput): ProfileTargetRecord => {
+  const pathFacts = pathOnly(
+    normaliseProviderPathEvidence(input as unknown as Record<string, unknown>),
+  );
+  return {
+    schemaVersion: PROFILE_TARGET_SCHEMA_ID,
+    targetProfile: input.targetProfile,
     reason: input.reason,
     ...(input.previousProfile === undefined ? {} : { previousProfile: input.previousProfile }),
     ...(input.revertCondition === undefined ? {} : { revertCondition: input.revertCondition }),
     ...(input.providerName === undefined ? {} : { providerName: input.providerName }),
-  }),
-});
+    createdAt: formatUtcIso(input.nowMs),
+    createdAtMs: input.nowMs,
+    evidence: projectProfileEvidence({
+      profileName: input.targetProfile,
+      reason: input.reason,
+      ...(input.previousProfile === undefined ? {} : { previousProfile: input.previousProfile }),
+      ...(input.revertCondition === undefined ? {} : { revertCondition: input.revertCondition }),
+      ...(input.providerName === undefined ? {} : { providerName: input.providerName }),
+      ...pathFacts,
+    }),
+  };
+};
 
 const targetFromJson = (value: unknown): ProfileTargetRecord | undefined => {
   if (!isRecord(value)) return undefined;
@@ -170,6 +240,15 @@ export type ProfileLifecycleInput = {
   readonly persisted?: ProfileTargetRecord;
   readonly nowMs: number;
   readonly providerName?: string;
+  /** Optional headroom-limit path facts (limit/reset/verdict). */
+  readonly limitType?: ProfilePathEvidenceFact;
+  readonly limitPercentage?: ProfilePathEvidenceFact;
+  readonly resetEpochMs?: ProfilePathEvidenceFact;
+  readonly projectionVerdict?: string;
+  /** Optional below-floor path facts (floor/balance/failureClass). */
+  readonly floor?: ProfilePathEvidenceFact;
+  readonly balance?: ProfilePathEvidenceFact;
+  readonly failureClass?: string;
 };
 
 export type ProfileLifecycleOutcome = {
@@ -201,8 +280,30 @@ const dedupe = (events: readonly ProfileEvent[]): readonly ProfileEvent[] =>
  */
 export const evaluateProfileLifecycle = (input: ProfileLifecycleInput): ProfileLifecycleOutcome => {
   const selection = input.selection;
+  const explicitFacts = inputPathFacts(input);
   if (!selection.ok) {
-    return { selection, events: selection.events, append: false };
+    const facts = explicitFacts ?? selectionPathFacts(selection);
+    const fields = pathOnly(facts);
+    if (Object.keys(fields).length === 0) {
+      return { selection, events: selection.events, append: false };
+    }
+    const events = selection.events.map((event) =>
+      event.code === "profile.ineligible"
+        ? createProfileEvent({
+            code: event.code,
+            severity: event.severity,
+            createdAtMs: event.createdAtMs,
+            message: event.message,
+            evidence: {
+              ...event.evidence,
+              ...(facts?.providerName === undefined ? {} : { providerName: facts.providerName }),
+              ...fields,
+            },
+          })
+        : event,
+    );
+    const summary = floorSummaryWithFacts(selection.summary, facts);
+    return { selection: { ...selection, summary, events }, events, append: false };
   }
   const base = input.profiles.preferenceChain?.base;
   const selected = selection.decision.profile;
@@ -213,7 +314,19 @@ export const evaluateProfileLifecycle = (input: ProfileLifecycleInput): ProfileL
   if (base !== undefined && selected === base) {
     if (persistedTarget !== undefined && persistedTarget !== base) {
       const revertCondition = input.persisted?.revertCondition;
-      const recoveringProvider = providerName ?? input.persisted?.providerName;
+      const persistedFacts =
+        input.persisted === undefined
+          ? undefined
+          : normaliseProviderPathEvidence(
+              input.persisted.evidence as unknown as Record<string, unknown>,
+            );
+      const facts =
+        (persistedFacts !== undefined && Object.keys(pathOnly(persistedFacts)).length > 0
+          ? persistedFacts
+          : explicitFacts) ?? persistedFacts;
+      const fields = pathOnly(facts);
+      const recoveringProvider =
+        providerName ?? input.persisted?.providerName ?? facts?.providerName;
       events.push(
         createProfileEvent({
           code: "profile.reverted",
@@ -226,6 +339,7 @@ export const evaluateProfileLifecycle = (input: ProfileLifecycleInput): ProfileL
             reason: "revert",
             ...(recoveringProvider === undefined ? {} : { providerName: recoveringProvider }),
             ...(revertCondition === undefined ? {} : { revertCondition }),
+            ...fields,
           },
         }),
       );
@@ -235,6 +349,7 @@ export const evaluateProfileLifecycle = (input: ProfileLifecycleInput): ProfileL
         previousProfile: persistedTarget,
         ...(recoveringProvider === undefined ? {} : { providerName: recoveringProvider }),
         ...(revertCondition === undefined ? {} : { revertCondition }),
+        ...fields,
         nowMs: input.nowMs,
       });
       const deduped = dedupe(events);
@@ -255,6 +370,9 @@ export const evaluateProfileLifecycle = (input: ProfileLifecycleInput): ProfileL
   }
   const revertCondition = deriveRevertCondition(selection);
   const previous = persistedTarget ?? base ?? "none";
+  const facts = explicitFacts ?? selectionPathFacts(selection);
+  const fields = pathOnly(facts);
+  const eventProviderName = providerName ?? facts?.providerName;
   events.push(
     createProfileEvent({
       code: "profile.switched",
@@ -266,7 +384,8 @@ export const evaluateProfileLifecycle = (input: ProfileLifecycleInput): ProfileL
         newProfile: selected,
         reason: "switch",
         revertCondition,
-        ...(providerName === undefined ? {} : { providerName }),
+        ...(eventProviderName === undefined ? {} : { providerName: eventProviderName }),
+        ...fields,
       },
     }),
   );
@@ -275,7 +394,8 @@ export const evaluateProfileLifecycle = (input: ProfileLifecycleInput): ProfileL
     reason: "switch",
     previousProfile: previous,
     revertCondition,
-    ...(providerName === undefined ? {} : { providerName }),
+    ...(eventProviderName === undefined ? {} : { providerName: eventProviderName }),
+    ...fields,
     nowMs: input.nowMs,
   });
   const deduped = dedupe(events);

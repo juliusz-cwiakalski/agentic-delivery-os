@@ -29,7 +29,11 @@ import {
 } from "#contracts";
 import { formatUtcIso } from "./parks.js";
 import { normaliseZoneName, UTC_ZONE_FACTS } from "./peak.js";
-import { effectivePeakRulesOf, evaluateEffectivePeakWindow } from "./peak-rules.js";
+import {
+  effectivePeakRulesOf,
+  effectiveProjectionRulesOf,
+  evaluateEffectivePeakWindow,
+} from "./peak-rules.js";
 import { buildProfileEnvRecord } from "./profile-env-record.js";
 
 export type ProfileSelectionInput = {
@@ -53,6 +57,19 @@ const utcOnlyZoneFacts = (zone: string): ProviderZoneFacts | undefined =>
 const effectivePeakRulesFor = (profile: ProviderProfile): ProviderProfilePeakRules | undefined =>
   profile.effectivePeakPolicy !== undefined
     ? effectivePeakRulesOf(profile.effectivePeakPolicy)
+    : profile.peakWindows;
+
+/**
+ * The projection multiplier schedule a profile contributes (GH-420, DEC-03):
+ * the attached resolved policy's enabled rules or a disabled policy's retained
+ * projection schedule, else the legacy `peakWindows` fallback. Never enables
+ * admission gating.
+ */
+export const effectiveProjectionRulesFor = (
+  profile: ProviderProfile,
+): ProviderProfilePeakRules | undefined =>
+  profile.effectivePeakPolicy !== undefined
+    ? effectiveProjectionRulesOf(profile.effectivePeakPolicy)
     : profile.peakWindows;
 
 /**

@@ -5,21 +5,38 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { createProviderWatchMappings } from "../../packages/adapters/src/provider-quota/index";
 import { createResolvedProviderProbe } from "../../packages/cli/src/edge";
 import type {
+  EffectivePeakPolicy,
+  ProviderConfiguration,
   ProviderDescriptor,
   ProviderProfileConfiguration,
+  ProviderProfilePeakRules,
   ProviderWatchTarget,
+  QuotaProjectionSample,
+  QuotaTransport,
 } from "../../packages/core/src/contracts/index";
 import { resolveBinding } from "../../packages/core/src/domain/index";
 import {
   createProviderFactsProbe,
+  effectivePeakRulesOf,
+  effectiveProjectionRulesOf,
+  evaluateProviderAdmissionObservations,
   familyDiversityAllowed,
+  projectQuotaLimits,
+  providerProjectionSamplesFromHistory,
+  readProviderObservationHistory,
   resolveProfileForSpawn,
   scoreProfileTask,
   selectProfile,
 } from "../../packages/core/src/provider/index";
-import { createParkRecord, parkView } from "../../packages/core/src/provider/parks";
+import {
+  createParkRecord,
+  parkView,
+  readProviderParkViews,
+} from "../../packages/core/src/provider/parks";
+import { createDispatchState } from "../fixtures/dispatch/harness";
 import {
   available,
   capabilityChain,
@@ -27,8 +44,8 @@ import {
   descriptorChain,
   exhausted,
   mixedChain,
-  peak,
   noSupplierChain,
+  peak,
   profile,
   seat,
   substitutionChain,
@@ -969,5 +986,400 @@ describe("GH-382 TC-WDAY-037 a peak park still gates eligibility; no day branch 
     expect(code).not.toMatch(/\bdays\b/u);
     expect(code).not.toMatch(/\bweekday\b/u);
     expect(code).not.toContain("peak.js");
+  });
+});
+
+/* ------------------------------------------------------------------------- *
+ * GH-420 TC-08 — low-use burn projection treated as quota-headroom moves
+ * movable execution seats to the next eligible profile; capability/seat
+ * bindings stay enforced; the declared peak multiplier schedule (including a
+ * disabled policy's retained projection-only schedule) changes the projected
+ * figure and verdict.
+ * ------------------------------------------------------------------------- */
+
+describe("GH-420 TC-08 will-exhaust projection and seat nomination", () => {
+  const PROJ_NOW = Date.UTC(2026, 0, 1, 2, 0, 0);
+  const PROJ_RESET = PROJ_NOW + 3_600_000;
+  const WINDOW_RULES: ProviderProfilePeakRules = {
+    windows: [
+      {
+        timezone: "UTC",
+        startSecondsOfDay: 3600,
+        endSecondsOfDay: 14400,
+        multiplier: 2,
+        bufferBeforeSeconds: 0,
+        bufferAfterSeconds: 0,
+      },
+    ],
+    graceSecondsDefault: 0,
+    graceSecondsMax: 0,
+  };
+  const PROJECTION_POLICY: EffectivePeakPolicy = {
+    mode: "disabled",
+    enabled: false,
+    projectionRules: WINDOW_RULES,
+  };
+  const observationLimit = {
+    type: "TOKENS_LIMIT",
+    percentage: 40,
+    resetEpochMs: PROJ_RESET,
+  };
+  const samples: readonly QuotaProjectionSample[] = [
+    {
+      observedAtMs: PROJ_NOW - 600_000,
+      limits: [{ type: "TOKENS_LIMIT", percentage: 35, resetEpochMs: PROJ_RESET }],
+    },
+  ];
+  const projectionInput = {
+    observation: { limits: [observationLimit] },
+    samples,
+    nowMs: PROJ_NOW,
+    headroomPercent: 80,
+    expirePercent: 50,
+    burnWindowSeconds: 3600,
+  };
+
+  const admissionProfiles = (policy?: EffectivePeakPolicy): ProviderProfileConfiguration => ({
+    tiers: { regular: { name: "regular" }, fallback: { name: "fallback" } },
+    profiles: {
+      base: {
+        ...profile({
+          name: "base",
+          tier: "regular",
+          providers: ["low"],
+          seats: {
+            pm: seat("low/pm-model", "judgment", "vision-capable"),
+            coder: seat("low/coder-model", "execution", "text-only"),
+          },
+        }),
+        ...(policy === undefined ? {} : { effectivePeakPolicy: policy }),
+      },
+      alt: profile({
+        name: "alt",
+        tier: "fallback",
+        providers: ["high"],
+        seats: {
+          pm: seat("high/pm-model", "judgment", "text-only"),
+          coder: seat("high/coder-model", "execution", "text-only"),
+        },
+      }),
+    },
+    preferenceChain: { base: "base", fallbacks: ["alt"], order: ["base", "alt"] },
+    watch: {
+      low: {
+        mapping: "coding-plan-windows",
+        endpoint: "https://low.test/quota",
+        credentialRef: "low",
+        thresholdPercent: 100,
+        headroomPercent: 80,
+        expirePercent: 50,
+        burnWindowSeconds: 3600,
+        maxAgeSeconds: 900,
+      },
+    },
+  });
+  const entries: ProviderConfiguration["entries"] = {
+    low: { name: "low", class: "subscription", enabled: true },
+    high: { name: "high", class: "subscription", enabled: true },
+  };
+  const credentials: ProviderConfiguration["credentials"] = {
+    low: { sourceKey: { style: "literal", name: "LOW_KEY" } },
+  };
+  const lowBody = (): string =>
+    JSON.stringify({
+      code: 200,
+      msg: "ok",
+      success: true,
+      data: {
+        limits: [
+          {
+            type: "TOKENS_LIMIT",
+            unit: "tokens",
+            number: 1000,
+            percentage: 40,
+            nextResetTime: PROJ_RESET,
+          },
+        ],
+      },
+    });
+
+  test("the declared multiplier schedule changes the projected figure and verdict; disabled gating still projects", () => {
+    const plain = projectQuotaLimits(projectionInput);
+    const projected = projectQuotaLimits({
+      ...projectionInput,
+      projectionPolicy: PROJECTION_POLICY,
+    });
+    expect(plain[0]?.projectedAtReset).toBeCloseTo(70, 6);
+    expect(plain[0]?.verdict).toBe("clear");
+    expect(projected[0]?.projectedAtReset).toBeCloseTo(100, 6);
+    expect(projected[0]?.verdict).toBe("will-exhaust");
+    expect(effectiveProjectionRulesOf(PROJECTION_POLICY)).toEqual(WINDOW_RULES);
+    expect(effectivePeakRulesOf(PROJECTION_POLICY)).toBeUndefined();
+  });
+
+  test("will-exhaust parks low-use provider, selects the next profile's execution seats, and keeps capability constraints", async () => {
+    const state = createDispatchState("gh420-projection-selection");
+    try {
+      const calls: string[] = [];
+      const transport: QuotaTransport = {
+        send: async (request) => {
+          calls.push(request.endpoint);
+          return { status: 200, bodyText: lowBody() };
+        },
+      };
+      let fence = 0;
+      const profiles = admissionProfiles(PROJECTION_POLICY);
+      const evaluated = await evaluateProviderAdmissionObservations(
+        {
+          clock: { nowMs: () => PROJ_NOW },
+          credentialPort: { resolve: () => ({ ok: true, material: { value: "CANARY-PROJ" } }) },
+          transport,
+          mappings: createProviderWatchMappings(),
+          stateStore: state.store,
+          newFenceToken: () => `gh420-proj-${String(++fence)}`,
+          projectionSamples: { low: samples },
+        },
+        { profiles, credentials },
+      );
+      expect(evaluated.ok).toBe(true);
+      if (!evaluated.ok) return;
+      expect(calls).toEqual(["https://low.test/quota"]);
+      const lowEntry = evaluated.value.entries.find((entry) => entry.providerName === "low");
+      expect(lowEntry).toMatchObject({
+        fetched: true,
+        available: false,
+        condition: "quota-headroom",
+      });
+      expect(lowEntry?.pathEvidence).toMatchObject({
+        providerName: "low",
+        limitType: "TOKENS_LIMIT",
+        limitPercentage: "40",
+        resetEpochMs: String(PROJ_RESET),
+        projectionVerdict: "will-exhaust",
+      });
+      const active = readProviderParkViews(state.store, PROJ_NOW);
+      if (!active.ok) throw new Error("parks must read");
+      expect(active.value.find((view) => view.subjectName === "low")).toMatchObject({
+        cause: "quota-headroom",
+        conditions: ["quota-headroom"],
+        expiresAt: new Date(PROJ_RESET).toISOString(),
+      });
+
+      const probe = createResolvedProviderProbe(entries, PROJ_NOW, undefined, {
+        store: state.store,
+        ...(profiles.watch === undefined ? {} : { watch: profiles.watch }),
+      });
+      const selected = selectProfile({
+        profiles,
+        probe,
+        nowMs: PROJ_NOW,
+        agent: "coder",
+      });
+      expect(selected.ok).toBe(true);
+      if (!selected.ok) return;
+      expect(selected.decision.profile).toBe("alt");
+      expect(selected.decision.seatModels).toEqual({
+        pm: "high/pm-model",
+        coder: "high/coder-model",
+      });
+      expect(selected.decision.seatModels.coder).not.toContain("low/");
+
+      // A vision-required judgment seat is never moved onto an inadequate
+      // capable profile: the capability gate refuses instead.
+      const vision = selectProfile({
+        profiles,
+        probe,
+        nowMs: PROJ_NOW,
+        agent: "pm",
+        requireVision: true,
+      });
+      expect(vision.ok).toBe(false);
+      if (vision.ok) return;
+      const altVerdict = vision.eligibility.find((entry) => entry.profile === "alt");
+      expect(altVerdict?.verdict).toBe("ineligible");
+      expect(altVerdict?.blockers.some((blocker) => blocker.kind === "capability")).toBe(true);
+      expect(vision.code).toBe("provider.profile.unavailable");
+    } finally {
+      state.dispose();
+    }
+  });
+
+  test("two sequential admission refreshes derive will-exhaust history samples with no injected samples", async () => {
+    const state = createDispatchState("gh420-projection-history-sequence");
+    try {
+      const T = PROJ_NOW;
+      const firstTime = T - 1_000_000;
+      let now = firstTime;
+      let percentage = 34;
+      const calls: string[] = [];
+      const body = (value: number): string =>
+        JSON.stringify({
+          code: 200,
+          msg: "ok",
+          success: true,
+          data: {
+            limits: [
+              {
+                type: "TOKENS_LIMIT",
+                unit: "tokens",
+                number: 1000,
+                percentage: value,
+                nextResetTime: PROJ_RESET,
+              },
+            ],
+          },
+        });
+      const transport: QuotaTransport = {
+        send: async (request) => {
+          calls.push(request.endpoint);
+          return { status: 200, bodyText: body(percentage) };
+        },
+      };
+      let fence = 0;
+      const profiles = admissionProfiles(PROJECTION_POLICY);
+      const runtime = {
+        clock: { nowMs: () => now },
+        credentialPort: {
+          resolve: () => ({ ok: true as const, material: { value: "CANARY-PROJ" } }),
+        },
+        transport,
+        mappings: createProviderWatchMappings(),
+        stateStore: state.store,
+        newFenceToken: () => `gh420-history-${String(++fence)}`,
+      };
+      const input = { profiles, credentials };
+
+      const first = await evaluateProviderAdmissionObservations(runtime, input);
+      expect(first.ok).toBe(true);
+      if (!first.ok) return;
+      expect(calls).toEqual(["https://low.test/quota"]);
+      const firstLow = first.value.entries.find((entry) => entry.providerName === "low");
+      expect(firstLow).toMatchObject({
+        fetched: true,
+        skippedFresh: false,
+        available: true,
+        condition: "clear",
+        observation: { observedAtMs: firstTime },
+      });
+
+      percentage = 40;
+      now = T;
+      const second = await evaluateProviderAdmissionObservations(runtime, input);
+      expect(second.ok).toBe(true);
+      if (!second.ok) return;
+      expect(calls).toEqual(["https://low.test/quota", "https://low.test/quota"]);
+      const lowEntry = second.value.entries.find((entry) => entry.providerName === "low");
+      expect(lowEntry).toMatchObject({
+        fetched: true,
+        skippedFresh: false,
+        available: false,
+        condition: "quota-headroom",
+        observation: { observedAtMs: T, limits: [{ percentage: 40, resetEpochMs: PROJ_RESET }] },
+      });
+      expect(lowEntry?.pathEvidence).toMatchObject({
+        providerName: "low",
+        limitType: "TOKENS_LIMIT",
+        limitPercentage: "40",
+        resetEpochMs: String(PROJ_RESET),
+        projectionVerdict: "will-exhaust",
+      });
+
+      const historyRead = readProviderObservationHistory(state.store);
+      expect(historyRead.ok).toBe(true);
+      if (!historyRead.ok) return;
+      const latest = [...historyRead.value]
+        .filter((record) => record.providerName === "low")
+        .sort((left, right) => left.observedAtMs - right.observedAtMs)
+        .at(-1);
+      if (latest === undefined) throw new Error("latest observation missing");
+      const samples = providerProjectionSamplesFromHistory({
+        history: historyRead.value,
+        providerName: "low",
+        evaluated: latest,
+        nowMs: T,
+        burnWindowSeconds: 3600,
+      });
+      expect(samples).toHaveLength(1);
+      const projection = projectQuotaLimits({
+        observation: { limits: latest.limits },
+        samples,
+        nowMs: T,
+        headroomPercent: 80,
+        expirePercent: 50,
+        burnWindowSeconds: 3600,
+        projectionRules: effectiveProjectionRulesOf(PROJECTION_POLICY),
+      })[0];
+      expect(projection?.burnRate).toBeGreaterThan(0);
+      expect(projection?.burnRate).toBeCloseTo(0.006, 10);
+      expect(projection?.projectedAtReset).toBeGreaterThanOrEqual(80);
+      expect(projection?.projectedAtReset).toBeCloseTo(83.2, 6);
+      expect(projection?.verdict).toBe("will-exhaust");
+
+      const active = readProviderParkViews(state.store, T);
+      expect(active.ok).toBe(true);
+      if (!active.ok) return;
+      expect(active.value.find((view) => view.subjectName === "low")).toMatchObject({
+        state: "active",
+        cause: "quota-headroom",
+        conditions: ["quota-headroom"],
+        expiresAt: new Date(PROJ_RESET).toISOString(),
+      });
+
+      const probe = createResolvedProviderProbe(entries, T, undefined, {
+        store: state.store,
+        ...(profiles.watch === undefined ? {} : { watch: profiles.watch }),
+      });
+      const selected = selectProfile({ profiles, probe, nowMs: T, agent: "coder" });
+      expect(selected.ok).toBe(true);
+      if (!selected.ok) return;
+      expect(selected.decision.profile).toBe("alt");
+      expect(selected.decision.seatModels).toEqual({
+        pm: "high/pm-model",
+        coder: "high/coder-model",
+      });
+      expect(selected.decision.seatModels.coder).not.toContain("low/");
+    } finally {
+      state.dispose();
+    }
+  });
+
+  test("without a declared projection schedule the same samples stay clear and select the base profile", async () => {
+    const state = createDispatchState("gh420-projection-control");
+    try {
+      const calls: string[] = [];
+      const profiles = admissionProfiles();
+      const evaluated = await evaluateProviderAdmissionObservations(
+        {
+          clock: { nowMs: () => PROJ_NOW },
+          credentialPort: { resolve: () => ({ ok: true, material: { value: "CANARY-PROJ" } }) },
+          transport: {
+            send: async (request) => {
+              calls.push(request.endpoint);
+              return { status: 200, bodyText: lowBody() };
+            },
+          },
+          mappings: createProviderWatchMappings(),
+          stateStore: state.store,
+          newFenceToken: () => "gh420-proj-control",
+          projectionSamples: { low: samples },
+        },
+        { profiles, credentials },
+      );
+      expect(evaluated.ok).toBe(true);
+      if (!evaluated.ok) return;
+      const lowEntry = evaluated.value.entries.find((entry) => entry.providerName === "low");
+      expect(lowEntry).toMatchObject({ available: true, condition: "clear" });
+      const probe = createResolvedProviderProbe(entries, PROJ_NOW, undefined, {
+        store: state.store,
+        ...(profiles.watch === undefined ? {} : { watch: profiles.watch }),
+      });
+      const selected = selectProfile({ profiles, probe, nowMs: PROJ_NOW, agent: "coder" });
+      expect(selected.ok).toBe(true);
+      if (!selected.ok) return;
+      expect(selected.decision.profile).toBe("base");
+      expect(selected.decision.seatModels.coder).toBe("low/coder-model");
+    } finally {
+      state.dispose();
+    }
   });
 });

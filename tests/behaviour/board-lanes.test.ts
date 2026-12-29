@@ -6,6 +6,10 @@ import { describe, expect, test } from "bun:test";
 import { createBehindClosures } from "../../packages/cli/src/production-behind";
 import { newestDispatchLaneWorktreePaths } from "../../packages/core/src/app/dispatch-lane-view";
 import {
+  createProviderObservationRecord,
+  persistProviderObservation,
+} from "../../packages/core/src/provider/index";
+import {
   appendDispatchLane,
   appendDispatchLaneSync,
   readDispatchLaneSyncs,
@@ -206,6 +210,165 @@ describe("TC-SURFACES-002 the board lane rows carry the worktree path", () => {
     });
     expect(board.data.lanes[0]?.worktreePath).toBeUndefined();
     expect(board.data.lanes).toHaveLength(1);
+  }, 30_000);
+});
+
+const boardObservationSummary = {
+  providerName: "zai-coding-plan",
+  observedAtMs: Date.parse("2026-11-06T11:58:00Z"),
+  observedAt: "2026-11-06T11:58:00.000Z",
+  ageSeconds: 120,
+  maxAgeSeconds: 900,
+  condition: "clear" as const,
+  limits: [
+    { type: "TOKENS_LIMIT", percentage: 84, resetEpochMs: Date.parse("2026-11-06T18:00:00Z") },
+  ],
+  source: "watch-normalized",
+};
+
+describe("GH-420 board lane provider profile and observation evidence", () => {
+  test("a BoardLaneFact carrying providerProfile and providerObservation projects and renders bounded lines", async () => {
+    const board = createBoardHarness({
+      repositories: [
+        {
+          key: BOARD_REPOSITORY,
+          gates: [],
+          asks: [],
+          parks: [],
+          lanes: [
+            deliveringLane({
+              providerProfile: "delivery",
+              providerObservation: boardObservationSummary,
+            }),
+            failedLane(),
+          ],
+        },
+      ],
+    });
+    try {
+      const jsonRun = await board.run([], { json: true });
+      const lanes = boardLanes(jsonRun);
+      expect(lanes[0]?.providerProfile).toBe("delivery");
+      expect(lanes[0]?.providerObservation).toEqual(boardObservationSummary);
+      expect(Object.hasOwn(lanes[1] ?? {}, "providerProfile")).toBe(false);
+      expect(Object.hasOwn(lanes[1] ?? {}, "providerObservation")).toBe(false);
+      const humanRun = await board.run([], { json: false });
+      expect(humanRun.stdout).toContain("providerProfile=delivery");
+      expect(humanRun.stdout).toContain("provider=zai-coding-plan");
+      expect(humanRun.stdout).toContain("providerAge=120s/900s");
+      expect(humanRun.stdout).toContain("providerCondition=clear");
+      expect(humanRun.stdout).toContain(
+        `providerLimits=TOKENS_LIMIT:84%@${String(Date.parse("2026-11-06T18:00:00Z"))}`,
+      );
+      // The pre-change lane renders unchanged without provider cells.
+      const failedLines = humanRun.stdout.split("\n").filter((line) => line.includes("GH-3002"));
+      expect(failedLines).toHaveLength(1);
+      expect(failedLines[0]).not.toContain("providerProfile=");
+    } finally {
+      board.cleanup();
+    }
+  }, 30_000);
+
+  test("a pre-change lane projection stays byte-identical with no provider fields", () => {
+    const board = projectBoard({
+      audience: "owner",
+      scope: { kind: "workspace" },
+      selection: { repositories: [], refs: [] },
+      repositories: [
+        {
+          key: BOARD_REPOSITORY,
+          gates: [],
+          decisions: [],
+          asks: [],
+          actions: [],
+          parks: [],
+          lanes: [deliveringLane()],
+        },
+      ],
+      omittedRepositories: 0,
+      ownerHold: { active: false },
+      policy: OWNER_GATE_SLA_POLICY,
+      nowMs: 0,
+      nowIso: "2026-11-25T12:00:00.000Z",
+    });
+    expect(Object.hasOwn(board.data.lanes[0] ?? {}, "providerProfile")).toBe(false);
+    expect(Object.hasOwn(board.data.lanes[0] ?? {}, "providerObservation")).toBe(false);
+  }, 30_000);
+
+  test("the real board edge joins by ref from the newest lane record and latest observation ledger", async () => {
+    const harness = createSelectionHarness({
+      label: "gh420-board-provider",
+      repositories: [{ cloneKey: "beta" }],
+      invokingKey: "beta",
+    });
+    try {
+      const store = harness.storeFor("beta");
+      seedProject(store, "beta", BETA_BASE);
+      const newestLane = appendDispatchLane(store, `seed-lane-provider-beta`, {
+        ...laneAt("beta"),
+        providerProfile: "delivery",
+      });
+      expect(newestLane.ok).toBe(true);
+      const observations = [
+        createProviderObservationRecord({
+          providerName: "zai-coding-plan",
+          observedAtMs: Date.parse("2026-11-06T11:57:00Z"),
+          source: "watch-normalized",
+          condition: "quota-headroom",
+          limits: [
+            {
+              type: "TOKENS_LIMIT",
+              percentage: 95,
+              resetEpochMs: Date.parse("2026-11-06T18:00:00Z"),
+            },
+          ],
+        }),
+        createProviderObservationRecord({
+          providerName: "zai-coding-plan",
+          observedAtMs: Date.parse("2026-11-06T11:58:00Z"),
+          source: "watch-normalized",
+          condition: "clear",
+          limits: [
+            {
+              type: "TOKENS_LIMIT",
+              percentage: 84,
+              resetEpochMs: Date.parse("2026-11-06T18:00:00Z"),
+            },
+          ],
+        }),
+      ];
+      for (const [index, record] of observations.entries()) {
+        const persisted = persistProviderObservation({
+          store,
+          fenceToken: `seed-observation-${String(index)}`,
+          record,
+        });
+        expect(persisted.ok).toBe(true);
+      }
+      const run = await harness.run(["board", "--project", "beta"]);
+      expect(run.exitCode).toBe(0);
+      const lanes = run.data?.lanes as readonly Record<string, unknown>[] | undefined;
+      expect(lanes?.[0]?.ref).toBe(BEHIND_REF);
+      expect(lanes?.[0]?.providerProfile).toBe("delivery");
+      expect(lanes?.[0]?.providerObservation).toEqual({
+        providerName: "zai-coding-plan",
+        observedAtMs: Date.parse("2026-11-06T11:58:00Z"),
+        observedAt: "2026-11-06T11:58:00.000Z",
+        ageSeconds: 120,
+        maxAgeSeconds: 900,
+        condition: "clear",
+        limits: [
+          {
+            type: "TOKENS_LIMIT",
+            percentage: 84,
+            resetEpochMs: Date.parse("2026-11-06T18:00:00Z"),
+          },
+        ],
+        source: "watch-normalized",
+      });
+    } finally {
+      harness.dispose();
+    }
   }, 30_000);
 });
 

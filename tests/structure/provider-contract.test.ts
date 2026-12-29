@@ -126,10 +126,11 @@ describe("TC-PROV-001 contract surface", () => {
     }
   });
 
-  test("the condition tie order inserts budget-exhausted third", () => {
+  test("the condition tie order inserts quota-headroom third and budget-exhausted fourth", () => {
     expect([...PROVIDER_CONDITION_TIE_ORDER]).toEqual([
       "peak-window",
       "quota-exhausted",
+      "quota-headroom",
       "budget-exhausted",
       "provider-outage",
       "credential-missing",
@@ -162,9 +163,9 @@ describe("TC-PROV-001 contract surface", () => {
     expect(new Set(PROVIDER_MIGRATE_REFUSAL_REASONS).size).toBe(9);
   });
 
-  test("evidence allowlists are exactly fifteen and eighteen fields", () => {
-    expect(PARK_EVIDENCE_FIELDS).toHaveLength(15);
-    expect(ANNOUNCEMENT_EVIDENCE_FIELDS).toHaveLength(18);
+  test("evidence allowlists are exactly seventeen and twenty fields", () => {
+    expect(PARK_EVIDENCE_FIELDS).toHaveLength(17);
+    expect(ANNOUNCEMENT_EVIDENCE_FIELDS).toHaveLength(20);
     expect([...PARK_EVIDENCE_FIELDS]).toEqual(INVENTORY.evidence.park);
     expect([...ANNOUNCEMENT_EVIDENCE_FIELDS]).toEqual(INVENTORY.evidence.announcement);
   });
@@ -299,7 +300,7 @@ describe("GH-350 TC-ZONE-010 the provider tier holds no ambient zone read", () =
 });
 
 /* ------------------------------------------------------------------------- *
- * GH-377 — the eight-cause taxonomy proof.
+ * GH-377 — the nine-cause taxonomy proof (GH-420 adds quota-headroom).
  * ------------------------------------------------------------------------- */
 
 const taxonomyFailures = (
@@ -329,7 +330,7 @@ const taxonomyFailures = (
     }
   }
   const attributable = PARK_CAUSES.filter((cause) => taxonomy[cause]?.attributable === true);
-  if (attributable.length !== 6) {
+  if (attributable.length !== 7) {
     failures.push(`taxonomy: attributable count ${attributable.length}`);
   }
   if (taxonomy["chain-exhausted"]?.subject !== "chain") {
@@ -348,11 +349,11 @@ const taxonomyFailures = (
   return failures;
 };
 
-describe("GH-377 TC-PROFILE-080/083 the eight-cause table pins every cause and its subject", () => {
-  test("set equality, six attributable, two chain-level, and both budget scopes", () => {
+describe("GH-377 TC-PROFILE-080/083 the nine-cause table pins every cause and its subject", () => {
+  test("set equality, seven attributable, two chain-level, and both budget scopes", () => {
     expect(Object.keys(PARK_CAUSE_TAXONOMY).sort()).toEqual([...PARK_CAUSES].sort());
     expect(taxonomyFailures(PARK_CAUSE_TAXONOMY)).toEqual([]);
-    expect(PARK_CAUSES.filter((cause) => PARK_CAUSE_TAXONOMY[cause].attributable)).toHaveLength(6);
+    expect(PARK_CAUSES.filter((cause) => PARK_CAUSE_TAXONOMY[cause].attributable)).toHaveLength(7);
     expect(PARK_CAUSE_TAXONOMY["chain-exhausted"]?.subject).toBe("chain");
     expect(PARK_CAUSE_TAXONOMY["reevaluation-cap"]?.subject).toBe("provider-loop");
   });

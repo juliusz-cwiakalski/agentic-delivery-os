@@ -99,12 +99,12 @@ describe("TC-INV-001 the contract author and acceptance author exist and the ret
     expect(text).not.toMatch(/chg-<workItemRef>-(spec|plan)/);
   });
 
-  test("step 5: the roster arithmetic is 25 - 3 + 2 = 24 agent files and 24 seat rows per profile", () => {
+  test("step 5: the roster arithmetic is 25 - 3 + 2 = 24 agent files and 24 seat rows across three profiles", () => {
     expect(agents).toEqual([...inventory.agents]);
     expect(agents).toHaveLength(ROSTER_SIZE);
     const config = parseYaml(read(".jaiship/config.yaml")) as SeatConfig;
     const profiles = config.provider.profiles.profiles;
-    expect(Object.keys(profiles).sort()).toEqual(["delivery", "paid"]);
+    expect(Object.keys(profiles).sort()).toEqual(["delivery", "paid", "subscription"]);
     for (const [name, profile] of Object.entries(profiles)) {
       expect(Object.keys(profile.seats), name).toHaveLength(ROSTER_SIZE);
       expect(Object.keys(profile.seats).sort(), name).toEqual([...agents]);

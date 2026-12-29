@@ -14,6 +14,8 @@
     "budgetBasis",
     "budgetMeasured",
     "budgetCeiling",
-    "days"
+    "days",
+    "limitType",
+    "limitPercentage"
   ]
 }

@@ -65,7 +65,7 @@ describe("TC-24 the pre-code reader has a row and moves no seat", () => {
     expect(row?.[3]).toMatch(/bundle/i);
   });
 
-  test("the role adds no agent file and both profiles keep twenty-four seats", () => {
+  test("the role adds no agent file and all three profiles keep twenty-four seats", () => {
     const agents = agentStems();
     expect(agents).toHaveLength(SEATS);
     expect(agents).not.toContain("pre-code-reader");
@@ -73,7 +73,7 @@ describe("TC-24 the pre-code reader has a row and moves no seat", () => {
       readFileSync(join(ROOT, ".jaiship/config.yaml"), "utf8"),
     ) as SeatConfig;
     const profiles = config.provider.profiles.profiles;
-    expect(Object.keys(profiles).sort()).toEqual(["delivery", "paid"]);
+    expect(Object.keys(profiles).sort()).toEqual(["delivery", "paid", "subscription"]);
     for (const [name, profile] of Object.entries(profiles)) {
       expect(Object.keys(profile.seats), name).toHaveLength(SEATS);
       expect(Object.keys(profile.seats).sort(), name).toEqual([...agents]);

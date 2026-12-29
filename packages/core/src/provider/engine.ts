@@ -11,8 +11,10 @@ import type {
   CredentialFailureProjection,
   CredentialPort,
   CredentialReference,
+  ProfileBlocker,
   ProfileProbePort,
   ProfileProviderAvailability,
+  ProfileSelectionResult,
   ProviderAnnouncementRecord,
   ProviderChain,
   ProviderClock,
@@ -23,9 +25,12 @@ import type {
   ProviderDescriptor,
   ProviderEngineResult,
   ProviderErrorCode,
+  ProviderObservationCondition,
+  ProviderObservationRecord,
   ProviderParkEvidence,
   ProviderParkRecord,
   ProviderParkView,
+  ProviderProfile,
   ProviderProfileConfiguration,
   ProviderQuotaView,
   ProviderResolveResult,
@@ -58,12 +63,29 @@ import { combineProviderConditions } from "./conditions.js";
 import {
   createAnnouncementRecord,
   createParkRecord,
+  foldParks,
   persistProviderResolution,
+  providerParkName,
+  providerProjectionSamplesFromHistory,
+  readProviderLedger,
+  readProviderObservationHistory,
   readProviderParkViews,
 } from "./parks.js";
 import { evaluatePeakWindow, normaliseZoneName, UTC_ZONE_FACTS } from "./peak.js";
-import { selectProfile } from "./profile.js";
-import { evaluateQuotaResponse } from "./quota.js";
+import { effectiveProjectionRulesFor, selectProfile } from "./profile.js";
+import {
+  evaluateQuotaResponse,
+  evaluateQuotaSnapshot,
+  PROVIDER_WATCH_DEFAULT_BURN_WINDOW_SECONDS,
+  PROVIDER_WATCH_DEFAULT_EXPIRE_PERCENT,
+  PROVIDER_WATCH_DEFAULT_HEADROOM_PERCENT,
+  type ProviderObservationRefreshInput,
+  type ProviderObservationRefreshOutcome,
+  type ProviderObservationRefreshRuntime,
+  projectQuotaLimits,
+  type QuotaProjectionSample,
+  refreshProviderObservations,
+} from "./quota.js";
 import { selectProviderChain, validateProviderConfiguration } from "./validate.js";
 
 export type ProviderEngineDependencies = {
@@ -126,6 +148,121 @@ export const createProviderFactsProbe = (
       },
   );
 
+/** Structural path evidence carried on probe blockers and admission outcomes (GH-420). */
+export type ProviderAdmissionPathEvidence = {
+  readonly providerName?: string;
+  readonly limitType?: string;
+  readonly limitPercentage?: string;
+  readonly resetEpochMs?: string;
+  readonly projectionVerdict?: string;
+  readonly floor?: string;
+  readonly balance?: string;
+  readonly failureClass?: string;
+};
+
+const PROVIDER_PATH_EVIDENCE_KEY = "__providerPathEvidence";
+
+/** Canonical decimal/text evidence string, never unbounded or secret material. */
+export const providerEvidenceText = (value: unknown): string | undefined => {
+  if (typeof value === "string") return value.length === 0 ? undefined : value;
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return undefined;
+};
+
+/**
+ * Normalise path facts and enforce the two disjoint evidence paths (GH-420):
+ * the floor path carries floor/balance/failureClass only, the limit path
+ * carries limit/reset/projection only.
+ */
+export const normaliseProviderPathEvidence = (
+  record: Readonly<Record<string, unknown>>,
+): ProviderAdmissionPathEvidence | undefined => {
+  const providerName = providerEvidenceText(record.providerName);
+  const floor = providerEvidenceText(record.floor);
+  const balance = providerEvidenceText(record.balance);
+  const failureClass = providerEvidenceText(record.failureClass);
+  const limitType = providerEvidenceText(record.limitType);
+  const limitPercentage = providerEvidenceText(record.limitPercentage);
+  const resetEpochMs = providerEvidenceText(record.resetEpochMs);
+  const projectionVerdict = providerEvidenceText(record.projectionVerdict);
+  const floorPath =
+    floor !== undefined ||
+    balance !== undefined ||
+    (failureClass !== undefined &&
+      (failureClass.startsWith("below-floor") || failureClass.startsWith("account-unavailable")));
+  const limitPath =
+    limitType !== undefined ||
+    limitPercentage !== undefined ||
+    resetEpochMs !== undefined ||
+    projectionVerdict !== undefined;
+  const output: Record<string, string> = {};
+  if (providerName !== undefined) output.providerName = providerName;
+  if (floorPath) {
+    if (floor !== undefined) output.floor = floor;
+    if (balance !== undefined) output.balance = balance;
+    if (failureClass !== undefined) output.failureClass = failureClass;
+    return output as ProviderAdmissionPathEvidence;
+  }
+  if (limitPath) {
+    if (limitType !== undefined) output.limitType = limitType;
+    if (limitPercentage !== undefined) output.limitPercentage = limitPercentage;
+    if (resetEpochMs !== undefined) output.resetEpochMs = resetEpochMs;
+    if (projectionVerdict !== undefined) output.projectionVerdict = projectionVerdict;
+    return output as ProviderAdmissionPathEvidence;
+  }
+  if (failureClass !== undefined) {
+    output.failureClass = failureClass;
+    return output as ProviderAdmissionPathEvidence;
+  }
+  return providerName === undefined ? undefined : (output as ProviderAdmissionPathEvidence);
+};
+
+/** Read the non-enumerable path evidence attached to one probe blocker. */
+export const providerPathEvidenceOfBlocker = (
+  blocker: ProfileBlocker,
+): ProviderAdmissionPathEvidence | undefined => {
+  const raw = (blocker as unknown as Record<string, unknown>)[PROVIDER_PATH_EVIDENCE_KEY];
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return undefined;
+  return normaliseProviderPathEvidence(raw as Record<string, unknown>);
+};
+
+/** Construct one probe blocker carrying hidden structural path evidence. */
+export const withProviderPathEvidence = <T extends ProfileBlocker>(
+  blocker: T,
+  evidence: ProviderAdmissionPathEvidence,
+): T => {
+  Object.defineProperty(blocker, PROVIDER_PATH_EVIDENCE_KEY, {
+    value: evidence,
+    enumerable: false,
+    configurable: true,
+  });
+  return blocker;
+};
+
+const floorRefusalSummary = (
+  selection: Extract<ProfileSelectionResult, { ok: false }>,
+): string | undefined => {
+  for (const entry of selection.eligibility) {
+    for (const blocker of entry.blockers) {
+      const facts = providerPathEvidenceOfBlocker(blocker);
+      if (facts === undefined || (facts.floor === undefined && facts.balance === undefined))
+        continue;
+      const provider = facts.providerName ?? "provider";
+      const floorText = facts.floor === undefined ? undefined : `declared floor ${facts.floor}`;
+      const balanceText =
+        facts.balance === undefined ? undefined : `observed balance ${facts.balance}`;
+      const clause = [balanceText, floorText]
+        .filter((part): part is string => part !== undefined)
+        .join(" vs ");
+      const failure = facts.failureClass === undefined ? "" : ` (${facts.failureClass})`;
+      const prefix = `provider ${provider} ${clause}${failure}`;
+      if (selection.summary.startsWith(prefix)) return selection.summary;
+      return `${prefix}; ${selection.summary}`;
+    }
+  }
+  return undefined;
+};
+
 /** The input of the shared nomination predicate (GH-294 F-1, TDR-0028). */
 export type ProviderNominationInput = {
   readonly profiles: ProviderProfileConfiguration;
@@ -136,6 +273,8 @@ export type ProviderNominationInput = {
   readonly requireVision?: boolean;
   /** Optional injected zone facts for effective peak-policy evaluation. */
   readonly zoneFacts?: (zone: string) => ProviderZoneFacts | undefined;
+  /** Optional pre-computed selection (the admitting composition runs lifecycle once). */
+  readonly selection?: ProfileSelectionResult;
 };
 
 /** The closed refusal identities the nomination carries (TDR-0028 D2). */
@@ -174,15 +313,18 @@ export const nominateProviderProfile = (
         readonly eligibility?: readonly string[];
       };
     } => {
-  const selection = selectProfile({
-    profiles: input.profiles,
-    probe: input.probe,
-    nowMs: input.nowMs,
-    ...(input.agent === undefined ? {} : { agent: input.agent }),
-    ...(input.requireVision === undefined ? {} : { requireVision: input.requireVision }),
-    ...(input.zoneFacts === undefined ? {} : { zoneFacts: input.zoneFacts }),
-  });
+  const selection =
+    input.selection ??
+    selectProfile({
+      profiles: input.profiles,
+      probe: input.probe,
+      nowMs: input.nowMs,
+      ...(input.agent === undefined ? {} : { agent: input.agent }),
+      ...(input.requireVision === undefined ? {} : { requireVision: input.requireVision }),
+      ...(input.zoneFacts === undefined ? {} : { zoneFacts: input.zoneFacts }),
+    });
   if (selection.ok) return { ok: true, profile: selection.decision.profile };
+  const floorSummary = floorRefusalSummary(selection);
   if (!(NOMINATION_REFUSAL_CODES as readonly string[]).includes(selection.code)) {
     // The selection seam's refusal vocabulary is closed; reaching here means a
     // new selection identity was added without a nomination mapping — fail
@@ -193,7 +335,9 @@ export const nominateProviderProfile = (
     ok: false,
     refusal: {
       code: selection.code as (typeof NOMINATION_REFUSAL_CODES)[number],
-      ...(selection.summary === undefined ? {} : { summary: selection.summary }),
+      ...(floorSummary === undefined && selection.summary === undefined
+        ? {}
+        : { summary: floorSummary ?? selection.summary }),
       ...(selection.eligibility.length === 0
         ? {}
         : {
@@ -203,6 +347,426 @@ export const nominateProviderProfile = (
             ),
           }),
     },
+  };
+};
+
+export type ProviderAdmissionEvaluationRuntime = ProviderObservationRefreshRuntime & {
+  /** Optional per-provider observation history fed to the pure projection (GH-420). */
+  readonly projectionSamples?: Readonly<Record<string, readonly QuotaProjectionSample[]>>;
+};
+
+export type ProviderAdmissionEvaluationInput = ProviderObservationRefreshInput & {
+  readonly zoneFacts?: (zone: string) => ProviderZoneFacts | undefined;
+};
+
+export type ProviderAdmissionEntry = {
+  readonly providerName: string;
+  readonly observation: ProviderObservationRecord;
+  readonly fetched: boolean;
+  readonly skippedFresh: boolean;
+  readonly available: boolean;
+  readonly condition: ProviderObservationCondition;
+  readonly pathEvidence?: ProviderAdmissionPathEvidence;
+  readonly errorCode?: ProviderErrorCode;
+  readonly announcementCode?: AnnouncementCode;
+  readonly failureClass?: string;
+  readonly summary?: string;
+  readonly park?: ProviderParkRecord;
+};
+
+export type ProviderAdmissionOutcome = {
+  readonly entries: readonly ProviderAdmissionEntry[];
+  readonly parks: readonly ProviderParkRecord[];
+  readonly announcements: readonly ProviderAnnouncementRecord[];
+  readonly refreshed: ProviderObservationRefreshOutcome;
+};
+
+const admissionChainProviderNames = (profiles: ProviderProfileConfiguration): readonly string[] => {
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const profileName of profiles.preferenceChain?.order ?? []) {
+    const profile = profiles.profiles[profileName];
+    if (profile === undefined) continue;
+    for (const providerName of profile.providers) {
+      if (seen.has(providerName)) continue;
+      seen.add(providerName);
+      names.push(providerName);
+    }
+  }
+  return names;
+};
+
+const admissionProfileForProvider = (
+  profiles: ProviderProfileConfiguration,
+  providerName: string,
+): ProviderProfile | undefined => {
+  for (const profileName of profiles.preferenceChain?.order ?? []) {
+    const profile = profiles.profiles[profileName];
+    if (profile?.providers.includes(providerName) === true) return profile;
+  }
+  return Object.values(profiles.profiles).find((profile) =>
+    profile.providers.includes(providerName),
+  );
+};
+
+const admissionGoverningLimit = (
+  observation: ProviderObservationRecord,
+  condition: "quota-headroom" | "quota-exhausted",
+  thresholdPercent: number,
+  headroomPercent: number,
+  nowMs: number,
+):
+  | { readonly type: string; readonly percentage: number; readonly resetEpochMs?: number }
+  | undefined => {
+  const tokens = observation.limits.filter((limit) => limit.type === "TOKENS_LIMIT");
+  if (condition === "quota-exhausted") {
+    const exhausted = tokens.filter((limit) => limit.percentage >= thresholdPercent);
+    const future = exhausted
+      .map((limit) => limit.resetEpochMs)
+      .filter((reset): reset is number => reset !== undefined && reset > nowMs);
+    if (future.length > 0) {
+      const reset = Math.min(...future);
+      return exhausted.find((limit) => limit.resetEpochMs === reset) ?? exhausted[0];
+    }
+    return exhausted[0] ?? tokens[0];
+  }
+  const crossed = tokens.filter(
+    (limit) => limit.percentage >= headroomPercent && limit.percentage < thresholdPercent,
+  );
+  const future = crossed
+    .map((limit) => limit.resetEpochMs)
+    .filter((reset): reset is number => reset !== undefined && reset > nowMs);
+  if (future.length > 0) {
+    const reset = Math.max(...future);
+    return crossed.find((limit) => limit.resetEpochMs === reset) ?? crossed[0];
+  }
+  return crossed[0] ?? tokens[0];
+};
+
+const floorSummaryForObservation = (
+  providerName: string,
+  observation: ProviderObservationRecord,
+): string => {
+  const parts: string[] = [];
+  if (observation.balance !== undefined)
+    parts.push(`observed balance ${providerEvidenceText(observation.balance)}`);
+  if (observation.floor !== undefined)
+    parts.push(`declared floor ${providerEvidenceText(observation.floor)}`);
+  const failure = observation.failureClass === undefined ? "" : ` (${observation.failureClass})`;
+  return `provider ${providerName} ${parts.join(" vs ")}${failure}`;
+};
+
+type AdmissionObservationEvaluation = {
+  readonly available: boolean;
+  readonly condition: ProviderObservationCondition;
+  readonly pathEvidence?: ProviderAdmissionPathEvidence;
+  readonly errorCode?: ProviderErrorCode;
+  readonly announcementCode?: AnnouncementCode;
+  readonly failureClass?: string;
+  readonly summary?: string;
+  readonly park?: ProviderParkRecord;
+};
+
+const evaluateAdmissionObservation = (input: {
+  readonly providerName: string;
+  readonly observation: ProviderObservationRecord;
+  readonly profile: ProviderProfile | undefined;
+  readonly target: NonNullable<ProviderProfileConfiguration["watch"]>[string];
+  readonly nowMs: number;
+  readonly runtime: ProviderAdmissionEvaluationRuntime;
+  readonly history: readonly ProviderObservationRecord[];
+  readonly zoneFacts?: (zone: string) => ProviderZoneFacts | undefined;
+}): AdmissionObservationEvaluation => {
+  const { providerName, observation, profile, target, nowMs, runtime, history } = input;
+  const floorFailure =
+    observation.failureClass !== undefined &&
+    (observation.failureClass.startsWith("below-floor") ||
+      observation.failureClass.startsWith("account-unavailable"));
+  const floorEvidence =
+    observation.condition === "quota-exhausted" &&
+    observation.balance !== undefined &&
+    observation.floor !== undefined;
+  if (floorFailure || floorEvidence) {
+    const floorPathEvidence = normaliseProviderPathEvidence({
+      providerName,
+      ...(observation.floor === undefined ? {} : { floor: observation.floor }),
+      ...(observation.balance === undefined ? {} : { balance: observation.balance }),
+      ...(observation.failureClass === undefined ? {} : { failureClass: observation.failureClass }),
+    });
+    return {
+      available: false,
+      condition: observation.condition,
+      ...(floorPathEvidence === undefined ? {} : { pathEvidence: floorPathEvidence }),
+      errorCode: "provider.quota.exceeded",
+      announcementCode: "provider.quota.reset_missing",
+      ...(observation.failureClass === undefined ? {} : { failureClass: observation.failureClass }),
+      summary: floorSummaryForObservation(providerName, observation),
+    };
+  }
+  if (
+    observation.condition === "provider-outage" ||
+    observation.condition === "credential-missing" ||
+    observation.condition === "credential-rejected"
+  ) {
+    return {
+      available: false,
+      condition: observation.condition,
+      summary: observation.source,
+    };
+  }
+  const thresholdPercent = target.thresholdPercent ?? 100;
+  const headroomPercent = target.headroomPercent ?? PROVIDER_WATCH_DEFAULT_HEADROOM_PERCENT;
+  const expirePercent = target.expirePercent ?? PROVIDER_WATCH_DEFAULT_EXPIRE_PERCENT;
+  const burnWindowSeconds = target.burnWindowSeconds ?? PROVIDER_WATCH_DEFAULT_BURN_WINDOW_SECONDS;
+  const samples =
+    runtime.projectionSamples?.[providerName] ??
+    providerProjectionSamplesFromHistory({
+      history,
+      providerName,
+      evaluated: observation,
+      nowMs,
+      burnWindowSeconds,
+    });
+  const projectionRules = profile === undefined ? undefined : effectiveProjectionRulesFor(profile);
+  const policy = {
+    headroomPercent,
+    expirePercent,
+    burnWindowSeconds,
+    ...(samples === undefined ? {} : { samples }),
+    ...(projectionRules === undefined ? {} : { projectionRules }),
+    ...(input.zoneFacts === undefined ? {} : { zoneFacts: input.zoneFacts }),
+  };
+  const projectionInput = {
+    observation: { limits: observation.limits },
+    nowMs,
+    headroomPercent,
+    expirePercent,
+    burnWindowSeconds,
+    ...(samples === undefined ? {} : { samples }),
+    ...(projectionRules === undefined ? {} : { projectionRules }),
+    ...(input.zoneFacts === undefined ? {} : { zoneFacts: input.zoneFacts }),
+  };
+  const projections = projectQuotaLimits(projectionInput);
+  const evaluation = evaluateQuotaSnapshot(
+    { limits: observation.limits },
+    thresholdPercent,
+    nowMs,
+    policy,
+  );
+  if (evaluation.status === "parked") {
+    const condition: ProviderConditionKind = evaluation.evidence.conditionKinds?.includes(
+      "quota-headroom",
+    )
+      ? "quota-headroom"
+      : "quota-exhausted";
+    const governing = admissionGoverningLimit(
+      observation,
+      condition === "quota-headroom" ? "quota-headroom" : "quota-exhausted",
+      thresholdPercent,
+      headroomPercent,
+      nowMs,
+    );
+    const limitType = evaluation.evidence.limitType ?? governing?.type;
+    const limitPercentage = evaluation.evidence.limitPercentage ?? governing?.percentage;
+    const resetEpochMs = evaluation.evidence.resetEpochMs ?? governing?.resetEpochMs;
+    const projection =
+      projections.find(
+        (row) =>
+          (limitType === undefined || row.type === limitType) &&
+          (limitPercentage === undefined || row.percentage === limitPercentage),
+      ) ??
+      projections.find((row) => row.verdict === "will-exhaust") ??
+      projections[0];
+    const pathEvidence = normaliseProviderPathEvidence({
+      providerName,
+      ...(limitType === undefined ? {} : { limitType }),
+      ...(limitPercentage === undefined ? {} : { limitPercentage }),
+      ...(resetEpochMs === undefined ? {} : { resetEpochMs }),
+      ...(projection === undefined
+        ? { projectionVerdict: "will-exhaust" }
+        : { projectionVerdict: projection.verdict }),
+    });
+    const park = createParkRecord({
+      subjectKind: "provider",
+      subjectName: providerName,
+      cause: condition,
+      conditions: [condition],
+      createdAtMs: nowMs,
+      expiresAtMs: evaluation.expiresAtMs,
+      evidence: evaluation.evidence,
+    });
+    return {
+      available: false,
+      condition,
+      ...(pathEvidence === undefined ? {} : { pathEvidence }),
+      park,
+      summary: `${providerName}: ${condition} park until ${park.expiresAt}`,
+    };
+  }
+  if (evaluation.status === "failed") {
+    const condition: ProviderConditionKind = evaluation.evidence?.conditionKinds?.includes(
+      "quota-headroom",
+    )
+      ? "quota-headroom"
+      : "quota-exhausted";
+    const governing = admissionGoverningLimit(
+      observation,
+      condition === "quota-headroom" ? "quota-headroom" : "quota-exhausted",
+      thresholdPercent,
+      headroomPercent,
+      nowMs,
+    );
+    const limitType = evaluation.evidence?.limitType ?? governing?.type;
+    const limitPercentage = evaluation.evidence?.limitPercentage ?? governing?.percentage;
+    const pathEvidence = normaliseProviderPathEvidence({
+      providerName,
+      ...(limitType === undefined ? {} : { limitType }),
+      ...(limitPercentage === undefined ? {} : { limitPercentage }),
+    });
+    return {
+      available: false,
+      condition,
+      ...(pathEvidence === undefined ? {} : { pathEvidence }),
+      errorCode: evaluation.errorCode,
+      announcementCode: evaluation.announcementCode,
+      failureClass: evaluation.failureClass,
+      summary: `${providerName}: ${evaluation.errorCode} (${evaluation.announcementCode}/${evaluation.failureClass})`,
+    };
+  }
+  if (observation.condition !== "clear") {
+    // A persisted non-clear truth is never coerced to clear by an absent snapshot.
+    return {
+      available: false,
+      condition: observation.condition,
+      summary: observation.source,
+    };
+  }
+  return { available: true, condition: "clear" };
+};
+
+/**
+ * Shared async admission observation seam (GH-420 API-05): refresh the chain's
+ * watch targets, then evaluate every fresh observation for headroom, exhaustion,
+ * projection and floor, persisting quota-headroom parks (and clearing an
+ * obsolete quota park when a newer clear observation supersedes it).
+ */
+export const evaluateProviderAdmissionObservations = async (
+  runtime: ProviderAdmissionEvaluationRuntime,
+  input: ProviderAdmissionEvaluationInput,
+): Promise<StateResult<ProviderAdmissionOutcome>> => {
+  const nowMs = runtime.clock.nowMs();
+  const refreshed = await refreshProviderObservations(runtime, input);
+  if (!refreshed.ok) return refreshed;
+  const historyRead = readProviderObservationHistory(runtime.stateStore);
+  if (!historyRead.ok) return historyRead;
+  const history = historyRead.value;
+  const entries: ProviderAdmissionEntry[] = [];
+  const reflectedParks: ProviderParkRecord[] = [];
+  const reflectedAnnouncements: ProviderAnnouncementRecord[] = [];
+  let fenceCounter = 0;
+  const nextFenceToken = (): string => {
+    if (runtime.newFenceToken !== undefined) return runtime.newFenceToken();
+    fenceCounter += 1;
+    return `provider-admission-${nowMs}-${String(fenceCounter)}`;
+  };
+  for (const providerName of admissionChainProviderNames(input.profiles)) {
+    const target = input.profiles.watch?.[providerName];
+    const refreshedEntry = refreshed.value.entries.find(
+      (entry) => entry.providerName === providerName,
+    );
+    if (refreshedEntry === undefined) continue;
+    const observation = refreshedEntry.observation;
+    if (target === undefined) {
+      entries.push({
+        providerName,
+        observation,
+        fetched: refreshedEntry.fetched,
+        skippedFresh: refreshedEntry.skippedFresh,
+        available: observation.condition === "clear",
+        condition: observation.condition,
+        summary: observation.source,
+      });
+      continue;
+    }
+    const evaluated = evaluateAdmissionObservation({
+      providerName,
+      observation,
+      profile: admissionProfileForProvider(input.profiles, providerName),
+      target,
+      nowMs,
+      runtime,
+      history,
+      ...(input.zoneFacts === undefined ? {} : { zoneFacts: input.zoneFacts }),
+    });
+    if (evaluated.park !== undefined) {
+      const ledger = readProviderLedger(runtime.stateStore);
+      if (!ledger.ok) return ledger;
+      const ownParkName = providerParkName(providerName);
+      const otherActiveParks = foldParks(ledger.value.parks).filter(
+        (candidate) => candidate.state === "active" && candidate.name !== ownParkName,
+      );
+      const announcement = createParkAnnouncement(evaluated.park, nowMs);
+      const persisted = persistProviderResolution({
+        store: runtime.stateStore,
+        fenceToken: nextFenceToken(),
+        nowMs,
+        parks: [...otherActiveParks, evaluated.park],
+        announcements: [announcement],
+      });
+      if (!persisted.ok) return persisted;
+      for (const entry of persisted.value.newParks) reflectedParks.push(entry);
+      for (const entry of persisted.value.newAnnouncements) reflectedAnnouncements.push(entry);
+    } else if (evaluated.available) {
+      const ledger = readProviderLedger(runtime.stateStore);
+      if (!ledger.ok) return ledger;
+      const ownParkName = providerParkName(providerName);
+      const ownActive = foldParks(ledger.value.parks).find(
+        (candidate) =>
+          candidate.name === ownParkName &&
+          candidate.state === "active" &&
+          (candidate.cause === "quota-headroom" || candidate.cause === "quota-exhausted"),
+      );
+      if (ownActive !== undefined && observation.observedAtMs >= ownActive.createdAtMs) {
+        const otherActiveParks = foldParks(ledger.value.parks).filter(
+          (candidate) => candidate.state === "active" && candidate.name !== ownParkName,
+        );
+        const persisted = persistProviderResolution({
+          store: runtime.stateStore,
+          fenceToken: nextFenceToken(),
+          nowMs,
+          parks: otherActiveParks,
+          announcements: [],
+        });
+        if (!persisted.ok) return persisted;
+        for (const entry of persisted.value.newParks) reflectedParks.push(entry);
+        for (const entry of persisted.value.newAnnouncements) reflectedAnnouncements.push(entry);
+      }
+    }
+    entries.push({
+      providerName,
+      observation,
+      fetched: refreshedEntry.fetched,
+      skippedFresh: refreshedEntry.skippedFresh,
+      ...evaluated,
+    });
+  }
+  const seenParks = new Set<string>();
+  const parks = [...refreshed.value.parks, ...reflectedParks].filter((park) => {
+    if (seenParks.has(park.name)) return false;
+    seenParks.add(park.name);
+    return true;
+  });
+  const seenAnnouncements = new Set<string>();
+  const announcements = [...refreshed.value.announcements, ...reflectedAnnouncements].filter(
+    (announcement) => {
+      if (seenAnnouncements.has(announcement.identity)) return false;
+      seenAnnouncements.add(announcement.identity);
+      return true;
+    },
+  );
+  return {
+    ok: true,
+    value: { entries, parks, announcements, refreshed: refreshed.value },
   };
 };
 

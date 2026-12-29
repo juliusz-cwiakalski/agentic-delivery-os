@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The resident dispatch daemon: the start/stop/status/install family, composed unconditionally and mounted at the production entrypoint, with a signal-owned foreground lifetime, the composing pid recorded, a brand-derived install identity, and queue/lanes degradation derived from durable state, fence-style single-instance ownership, durable instance/heartbeat/lane/reconciliation/preemption records, control protocol v1 over stdio and unix with the published six-topic event taxonomy v2 (two snapshot topics, four event topics with every declared kind emitted including `queue.graph/remove` and the peak-pause kinds `stop`/`parked`/`resumed`/`park-edge`, the eight-field envelope, per-lane sequence, overflow-to-repoll carriage, and the unknown-topic refusal), state-mediated truth and the daemon-down one-shot surface, startup reconciliation with launcher execution identity and census-or-vouch survivor recognition plus parked unvouchable lanes and quarantined capacity, lane supervision through the composed lane-launch planner and lane executor seam with the conditional owner-hold and per-ref single-flight claim guarantees and lane-owned file-backed output, the supervision-supplied profile-window watch with bounded-grace in-flight peak parking, classification-routed window-end resume, and the composition-fact peak-enforcement read, the external-effect protocol with message-independent commit crash safety and effect-owner provider evidence for external-operation capacity release, safe-boundary preemption, bounded live watch, per-platform polling, the optional systemd user unit with `KillMode=process`, the cross-process detached-lane stop report and `daemon status` listing, the supervised post-install daemon restart, the daemon-path dispatch attempt record, and the host-scoped resident state service's async outbox drain with its per-loaded-shard loop, bounded in-flight, durable attempt count and backoff, dead-letter bound, per-shard lag and `state outbox` inspection and replay, one host lock, socket and logical database over isolated per-root ledgers serving every canonical root under the host root, its daemon-owned lifecycle on the daemon's own build, its marker-consistency migration verdict with extent-named verified backup, idempotent `ensure`, status guidance that names the fixing command, and the shared read-only verdict read by `install status` and the production-mounted `doctor`."
 links:
-  related_changes: ["GH-238", "GH-239", "GH-241", "GH-280", "GH-284", "GH-286", "GH-288", "GH-290", "GH-292", "GH-294", "GH-295", "GH-293", "GH-347", "GH-348", "GH-350", "GH-404", "GH-412", "GH-413", "GH-417", "GH-436", "GH-487", "GH-489", "GH-490", "GH-518", "GH-529", "GH-541", "GH-542", "GH-585", "GH-565", "GH-579", "GH-686"]
+  related_changes: ["GH-238", "GH-239", "GH-241", "GH-280", "GH-284", "GH-286", "GH-288", "GH-290", "GH-292", "GH-294", "GH-295", "GH-293", "GH-347", "GH-348", "GH-350", "GH-404", "GH-412", "GH-413", "GH-420", "GH-436", "GH-487", "GH-489", "GH-490", "GH-518", "GH-529", "GH-541", "GH-542", "GH-585", "GH-565", "GH-579", "GH-686", "GH-417"]
   related_decisions: ["TDR-0025", "TDR-0029", "TDR-0030", "TDR-0049", "ADR-0013", "TDR-0056", "TDR-0057", "TDR-0090", "TDR-0092", "TDR-0093", "TDR-0095"]
   contracts:
     - "packages/core/src/contracts/daemon.ts"
@@ -568,6 +568,11 @@ production daemon composition injects it and computes `mergeCodePath: "present"`
 when the landing pass is composed (`"absent"` when no landing pass is composed)
 without adding an import edge.
 
+The GH-420 provider-observation duty (`providerObservation` on the runtime
+ports) is likewise invoked from the heartbeat cycle beside `detectEffects` and
+the landing-pass duty, over the shared refresh seam and preference-chain profile
+providers; reuse is validity-aware (reusable only while `ageSeconds < maxAgeSeconds` AND condition valid: clear and floor failures to `maxAgeSeconds`, `provider-outage` below the 300s failure park TTL, credential failures below the 900s credential park TTL, and a parked quota token-limit only before its governing reset, with `reset_missing` stale), so a tick after the failure park TTL or a passed governing reset re-probes even while younger than `maxAgeSeconds`, and it derives history-derived projection samples from persisted `provider.observation` history with the profile's effective projection rules and no separate policy or injection; it fetches and persists exactly once when stale, persists only bounded `provider.observation` records and quota-headroom parks with no new cadence configuration key beyond `maxAgeSeconds`, and the read-only watch status path performs zero writes and no fetch.
+
 The injected landing-pass duty is a session-free trigger for the engine-owned
 landing pass under the typed `landing.engine-owned` flag (default false,
 shadow only). One bounded pass enumerates at most `STATUS_SOURCE_ITEM_LIMIT`
@@ -607,6 +612,11 @@ own ([Provider Peak Pausing](feature-peak-pausing.md)). A produced park is
 The dispatch engine composes the lane seam and proves the daemon-path attempt
 producer; the production composition mounts the daemon family without a lane
 composition, so supplying it remains resident-daemon production scope (GH-238).
+The provider-observation duty (GH-420) runs the shared refresh seam on the
+heartbeat cadence over preference-chain profile providers, persisting bounded
+`provider.observation` records and `quota-headroom` parks without introducing a
+new cadence key; it uses the same validity-aware reuse rule (failure park TTL and governing-reset re-probe) and history-derived projection samples with no production injection as admission, so daemon and admission decisions agree; read-only `provider watch status` remains untouched.
+
 The operator `supervise` battery reads the daemon's durable instance, heartbeat,
 lane, reconciliation, and preemption records and appends its stall parks and
 restart decisions through the delivered paths; that consumption adds no daemon

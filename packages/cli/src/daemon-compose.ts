@@ -50,6 +50,7 @@ import {
   type ControlEnvelopeEventData,
   type ControlTopic,
   type ControlTransport,
+  type CredentialPort,
   DAEMON_HEARTBEAT_STATES,
   DAEMON_MAX_FRAME_BYTES,
   DAEMON_MAX_STATUS_LANES,
@@ -83,7 +84,11 @@ import {
   type LaneHandle,
   type LaneLaunchRequest,
   LOCAL_CALLER_PRINCIPAL,
+  type ProviderConfiguration,
+  type ProviderProfileConfiguration,
+  type ProviderWatchMappingPort,
   QUEUE_MAX_ENTRIES,
+  type QuotaTransport,
   type Result,
   STATE_SERVICE_LOCK_NAME,
   type StateRecord,
@@ -92,6 +97,7 @@ import {
   type StateStorePort,
   type SupervisorPort,
 } from "@delivery-os/core/contracts";
+import { createProviderObservationRefresher } from "@delivery-os/core/provider";
 import {
   appendBlockerQuestion,
   appendEconomicsRestartEvent,
@@ -139,6 +145,18 @@ import type { StateServiceCommandRuntime } from "./commands/state-service.js";
 const SERVICE_START_TIMEOUT_MS = 5_000;
 const SERVICE_STOP_TIMEOUT_MS = 5_000;
 const SERVICE_POLL_MS = 50;
+
+type DaemonProviderObservationInput = {
+  readonly profiles: ProviderProfileConfiguration;
+  readonly credentials: ProviderConfiguration["credentials"];
+  readonly credentialPort: CredentialPort;
+  readonly transport: QuotaTransport;
+  readonly mappings: ProviderWatchMappingPort;
+};
+
+type DaemonProviderObservationComposition =
+  | (() => Promise<unknown> | unknown)
+  | { readonly resolve: () => DaemonProviderObservationInput | undefined };
 
 /** GH-417 API-2: the bounded wait for a fresh supervised daemon instance after start. */
 export const DAEMON_SUPERVISED_START_CONFIRM_TIMEOUT_MS = 5_000;
@@ -194,6 +212,12 @@ export type DaemonComposition = {
   readonly mergeCodePath?: "absent" | "present";
   /** The injected resident-daemon landing duty (GH-565 AC-13); absent keeps it uncomposed. */
   readonly landingPass?: () => Promise<unknown> | unknown;
+  /**
+   * The provider-observation duty (GH-420 AC-14): either a direct callback or
+   * the provider inputs composed through the shared refresh seam over the
+   * preference-chain providers with their declared maxAgeSeconds freshness.
+   */
+  readonly providerObservation?: DaemonProviderObservationComposition;
   readonly runtime?: ReturnType<typeof createDaemonRuntime>;
   /** The platform supervisor adapter; absent composes the real systemd adapter on Linux. */
   readonly supervisor?: SupervisorPort;
@@ -1088,6 +1112,27 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
           });
   const mergeCodePath: "absent" | "present" =
     composition.mergeCodePath ?? (composition.landingPass === undefined ? "absent" : "present");
+  const providerObservation = (() => {
+    const duty = composition.providerObservation;
+    if (duty === undefined) return undefined;
+    if (typeof duty === "function") return async () => await duty();
+    return async () => {
+      const resolved = duty.resolve();
+      if (resolved === undefined) return { ok: true as const, skipped: true as const };
+      const refresher = createProviderObservationRefresher({
+        clock: { nowMs: clock.nowMs },
+        credentialPort: resolved.credentialPort,
+        transport: resolved.transport,
+        mappings: resolved.mappings,
+        stateStore: composition.store,
+        newFenceToken: composition.newFenceToken,
+      });
+      return await refresher.refresh({
+        profiles: resolved.profiles,
+        credentials: resolved.credentials,
+      });
+    };
+  })();
   const runtime =
     composition.runtime ??
     createDaemonRuntime({
@@ -1162,6 +1207,7 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
       ...(composition.landingPass === undefined
         ? {}
         : { landingPass: async () => await composition.landingPass?.() }),
+      ...(providerObservation === undefined ? {} : { providerObservation }),
       ...(composition.buildId === undefined ? {} : { buildId: composition.buildId }),
       ...(stateServiceLifecycle === undefined ? {} : { stateService: stateServiceLifecycle }),
       openServer: async () => {

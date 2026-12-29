@@ -7,7 +7,7 @@ last_updated: 2026-12-29
 owners: ["engineering"]
 summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the managed worktree hierarchy, the three local-state scopes and `jaiship context scopes <ref>`, the lane containment carve-outs and default-root limits, and the declared residuals."
 links:
-  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-585", "GH-611", "GH-565", "GH-573", "GH-586", "GH-666", "GH-659", "GH-686", "GH-417"]
+  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-585", "GH-611", "GH-565", "GH-573", "GH-586", "GH-666", "GH-659", "GH-686", "GH-420", "GH-417"]
   related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089", "ADR-0015"]
 ---
 
@@ -840,9 +840,17 @@ exist:
 - **The `lanes` read is profile-blind**: `QueueLane` carries no `providerProfile`
   and the lanes projection shows none, so a `lanes list` reader cannot attribute a
   running lane to a provider profile. The surfaces that do carry the nomination are
-  the attempt history, the daemon and dispatch lane records, the `dispatch status`
-  park fact, `status.laneParks`, the board's `PARKED` section, and the
-  window-scoped spend evidence.
+  the attempt history, the daemon and dispatch lane records, `dispatch status` (the
+  lane's provider profile, the additive `providerObservation` summary, and the park
+  fact), `status.laneParks`, the board's `LANES` and `PARKED` sections, the
+  window-scoped spend evidence, and `provider explain`. The shared
+  provider-observation refresh behind those surfaces uses validity-aware reuse
+  (clear and floor failures to `maxAgeSeconds`, `provider-outage` below the 300s
+  failure park TTL, credential failures below the 900s credential park TTL, and a
+  parked quota token-limit only before its governing reset, with `reset_missing`
+  stale) and history-derived projection samples from persisted
+  `provider.observation` history with no production injection; `provider explain`
+  derives the same samples and stays read-only.
 - **A lane whose effective window opens after admission bills briefly before it
   parks.** Admission refuses when the profile's effective window is already open
   (`provider.profile.unavailable` with condition blocker `peak-window`), so an

@@ -1,0 +1,10 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-420"
+revision: 10
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-5f8e1b0f4ef76cfa7e00c3bb56321711"
+  outcome: "applied"
+blockers: []
+questions: []
+decisions: []

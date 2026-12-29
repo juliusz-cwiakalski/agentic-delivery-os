@@ -46,7 +46,9 @@ const compositionSites = (root: string): string[] => {
   for (const file of productSources(root)) {
     const lines = readFileSync(join(root, file), "utf8").split("\n");
     lines.forEach((line, index) => {
-      if (/\.(squashLand|refresh)\(/u.test(line)) findings.push(`${file}:${index + 1}`);
+      // The provider-observation refresher is not the merge seam's refresh capability.
+      if (/\.squashLand\(|(?<!refresher)\.refresh\(/u.test(line))
+        findings.push(`${file}:${index + 1}`);
     });
   }
   return findings;

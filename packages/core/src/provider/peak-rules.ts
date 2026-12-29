@@ -42,6 +42,7 @@ import {
   peakWindowEndInstantMs,
   peakWindowEndSeconds,
   peakWindowOpenSeconds,
+  UTC_ZONE_FACTS,
 } from "./peak.js";
 
 /** The classified configuration identity the rule validation reuses. */
@@ -312,7 +313,34 @@ export const resolveEffectivePeakPolicy = (
 ): EffectivePeakPolicyResult => {
   const prefix = `profiles.${input.name}`;
   if (input.peakPolicy?.enabled === false) {
-    return { ok: true, policy: { mode: "disabled", enabled: false } };
+    // GH-420 DEC-03: a disabled policy keeps gating off (`rules` stays absent)
+    // while a declared override or legacy `peakWindows` schedule is retained as
+    // projection-only rules; the declared schedule still validates fail-closed.
+    let projectionRules: ProviderProfilePeakRules | undefined;
+    if (input.peakPolicy.override !== undefined) {
+      if (input.peakWindows !== undefined) {
+        return effectiveFailure(
+          `${prefix}.peakPolicy`,
+          `${prefix}.peakPolicy cannot declare both override and peakWindows`,
+        );
+      }
+      const parsed = parseProfilePeakWindows(
+        input.peakPolicy.override,
+        `${prefix}.peakPolicy.override`,
+      );
+      if (!parsed.ok) return { ok: false, failure: parsed.failure };
+      projectionRules = parsed.rules;
+    } else if (input.peakWindows !== undefined) {
+      projectionRules = input.peakWindows;
+    }
+    return {
+      ok: true,
+      policy: {
+        mode: "disabled",
+        enabled: false,
+        ...(projectionRules === undefined ? {} : { projectionRules }),
+      },
+    };
   }
   if (input.peakPolicy?.override !== undefined) {
     const parsed = parseProfilePeakWindows(
@@ -385,6 +413,18 @@ export const effectivePeakRulesOf = (
 ): ProviderProfilePeakRules | undefined =>
   policy === undefined || !policy.enabled ? undefined : policy.rules;
 
+/**
+ * The projection multiplier schedule an effective policy contributes (GH-420,
+ * DEC-03): the enabled policy's effective rules, or a disabled policy's retained
+ * declared override/legacy schedule. Never enables admission gating.
+ */
+export const effectiveProjectionRulesOf = (
+  policy: EffectivePeakPolicy | undefined,
+): ProviderProfilePeakRules | undefined => {
+  if (policy === undefined) return undefined;
+  return policy.enabled ? policy.rules : policy.projectionRules;
+};
+
 /** Distinct declared zone names across an effective policy's enabled windows. */
 export const effectivePeakPolicyZoneNames = (
   policy: EffectivePeakPolicy | undefined,
@@ -432,4 +472,126 @@ export const evaluateEffectivePeakWindow = (
     bufferAfterSeconds: window.bufferAfterSeconds,
   });
   return { open: second >= open && second < end, windowEndMs };
+};
+
+/* ------------------------------------------------------------------------- *
+ * GH-420 — projection multiplier integral (DEC-03, API-03).
+ *
+ * Pure whole-second integral of the declared multiplier schedule over a
+ * half-open interval [fromMs, toMs): multiplier is 1 outside every declared
+ * effective window and the maximum declared multiplier when windows overlap.
+ * Effective window bounds are buffer-inclusive like `evaluateEffectivePeakWindow`.
+ * ------------------------------------------------------------------------- */
+
+const PROJECTION_SECONDS_PER_DAY = 86_400;
+const UTC_ONLY_PROJECTION_FACTS = (zone: string): ProviderZoneFacts | undefined =>
+  normaliseZoneName(zone) === "UTC" ? UTC_ZONE_FACTS : undefined;
+
+type ProjectionMultiplierInterval = {
+  readonly startMs: number;
+  readonly endMs: number;
+  readonly multiplier: number;
+};
+
+const projectionIntervalsForWindow = (
+  window: ProviderProfilePeakWindow,
+  facts: ProviderZoneFacts,
+  fromMs: number,
+  toMs: number,
+): ProjectionMultiplierInterval[] => {
+  const openSeconds = peakWindowOpenSeconds({
+    startSecondsOfDay: window.startSecondsOfDay,
+    bufferBeforeSeconds: window.bufferBeforeSeconds,
+  });
+  const endSeconds = peakWindowEndSeconds({
+    endSecondsOfDay: window.endSecondsOfDay,
+    bufferAfterSeconds: window.bufferAfterSeconds,
+  });
+  if (endSeconds <= openSeconds) return [];
+  const intervals: ProjectionMultiplierInterval[] = [];
+  let cursor = fromMs;
+  let offsetSeconds = facts.offsetSecondsAt(cursor);
+  for (let segment = 0; segment < 512 && cursor < toMs; segment += 1) {
+    const transition = facts.nextTransitionAtOrAfter(cursor + 1);
+    const segmentEnd =
+      transition !== undefined && transition > cursor && transition < toMs ? transition : toMs;
+    const localStartSeconds = Math.floor(cursor / 1_000) + offsetSeconds;
+    const localEndSeconds = Math.floor((segmentEnd - 1) / 1_000) + offsetSeconds;
+    const firstDay = Math.floor(localStartSeconds / PROJECTION_SECONDS_PER_DAY);
+    const lastDay = Math.floor(localEndSeconds / PROJECTION_SECONDS_PER_DAY);
+    for (let day = firstDay; day <= lastDay; day += 1) {
+      const weekdayIndex = (((day + 3) % 7) + 7) % 7;
+      const weekday = PROVIDER_PEAK_DAYS[weekdayIndex];
+      if (window.days !== undefined && (weekday === undefined || !window.days.includes(weekday))) {
+        continue;
+      }
+      const dayBaseSeconds = day * PROJECTION_SECONDS_PER_DAY;
+      const windowStartMs = (dayBaseSeconds + openSeconds - offsetSeconds) * 1_000;
+      const windowEndMs = (dayBaseSeconds + endSeconds - offsetSeconds) * 1_000;
+      const clippedStart = Math.max(windowStartMs, fromMs, cursor);
+      const clippedEnd = Math.min(windowEndMs, toMs, segmentEnd);
+      if (clippedEnd > clippedStart) {
+        intervals.push({
+          startMs: clippedStart,
+          endMs: clippedEnd,
+          multiplier: window.multiplier,
+        });
+      }
+    }
+    if (segmentEnd >= toMs) break;
+    cursor = segmentEnd;
+    offsetSeconds = facts.offsetSecondsAt(cursor);
+  }
+  return intervals;
+};
+
+/** Input to the pure projection multiplier integral (GH-420). */
+export type ProjectionMultiplierIntegralInput = {
+  readonly fromMs: number;
+  readonly toMs: number;
+  readonly rules?: ProviderProfilePeakRules;
+  readonly zoneFacts?: (zone: string) => ProviderZoneFacts | undefined;
+};
+
+/**
+ * Integrate the effective projection multiplier schedule over `[fromMs, toMs)`
+ * in seconds. Returns 0 for a non-positive interval, and the plain elapsed
+ * seconds (multiplier 1) when no schedule or no window applies.
+ */
+export const integrateProjectionMultiplierSeconds = (
+  input: ProjectionMultiplierIntegralInput,
+): number => {
+  const { fromMs, toMs } = input;
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) return 0;
+  const plainSeconds = (toMs - fromMs) / 1_000;
+  const windows = input.rules?.windows;
+  if (windows === undefined || windows.length === 0) return plainSeconds;
+  const resolveZoneFacts = input.zoneFacts ?? UTC_ONLY_PROJECTION_FACTS;
+  const intervals: ProjectionMultiplierInterval[] = [];
+  for (const window of windows) {
+    const facts = resolveZoneFacts(normaliseZoneName(window.timezone));
+    if (facts === undefined) continue;
+    intervals.push(...projectionIntervalsForWindow(window, facts, fromMs, toMs));
+  }
+  if (intervals.length === 0) return plainSeconds;
+  const points = new Set<number>([fromMs, toMs]);
+  for (const interval of intervals) {
+    if (interval.startMs > fromMs && interval.startMs < toMs) points.add(interval.startMs);
+    if (interval.endMs > fromMs && interval.endMs < toMs) points.add(interval.endMs);
+  }
+  const ordered = [...points].sort((left, right) => left - right);
+  let total = 0;
+  for (let index = 0; index < ordered.length - 1; index += 1) {
+    const start = ordered[index];
+    const end = ordered[index + 1];
+    if (start === undefined || end === undefined || end <= start) continue;
+    let multiplier = 1;
+    for (const interval of intervals) {
+      if (interval.startMs <= start && start < interval.endMs) {
+        if (interval.multiplier > multiplier) multiplier = interval.multiplier;
+      }
+    }
+    total += ((end - start) / 1_000) * multiplier;
+  }
+  return total;
 };

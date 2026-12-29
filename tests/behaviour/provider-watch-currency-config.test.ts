@@ -229,6 +229,9 @@ describe("TC-WCURR-003 the declared currency is threaded to the mapping port", (
     expect(declared.status).toBe("clear");
     if (declared.status === "clear") {
       expect(declared.snapshot.sourceSummary).toContain("3.00 EUR");
+      expect(declared.snapshot.balance).toBe(3);
+      expect(declared.snapshot.basis).toBe("EUR");
+      expect(declared.snapshot.floor).toBe(2);
     }
     const summed = createProviderWatchMappings().normalize({
       mapping: "deepseek-balance",
@@ -241,6 +244,9 @@ describe("TC-WCURR-003 the declared currency is threaded to the mapping port", (
     if (summed.status === "clear") {
       expect(summed.snapshot.sourceSummary).toContain("15.50");
       expect(summed.snapshot.sourceSummary).toContain("sum of 2 currencies");
+      expect(summed.snapshot.balance).toBe(15.5);
+      expect(summed.snapshot.basis).toBe("sum of 2 currencies");
+      expect(summed.snapshot.floor).toBe(2);
     }
   });
 

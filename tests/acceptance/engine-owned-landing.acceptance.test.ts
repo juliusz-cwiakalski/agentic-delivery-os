@@ -20,7 +20,7 @@
  * 3. Flag-off shadow record: one closed `merge.landing-decision` record with
  *    class, action, `applied: false`, `engineOwned: false` and verdict facts,
  *    no landing call/transaction/wake, repeat no-append, and the routed kind
- *    counts 64/16.
+ *    counts 65/16.
  * 4. Flag-on ready landing through the delivered merge transaction at the
  *    verified head naming the consumed verdict, with replay performing no
  *    second landing.
@@ -897,7 +897,7 @@ describe("AC-02 landing.engine-owned configuration policy", () => {
 // ---------------------------------------------------------------------------
 
 describe("AC-01/AC-03 command-level classification vectors and flag-off shadow record", () => {
-  test("flag-off records one closed ready shadow record with no landing or wake, a repeat appends nothing, and routed counts are 64/16", async () => {
+  test("flag-off records one closed ready shadow record with no landing or wake, a repeat appends nothing, and routed counts are 65/16", async () => {
     await withVerifyHarness("gh565-shadow-ready", {}, async (harness) => {
       const beforeLanding = harness.transportRequests.length;
       const run = await harness.run(["verify", "gates", REF, "--json"]);
@@ -980,7 +980,7 @@ describe("AC-01/AC-03 command-level classification vectors and flag-off shadow r
       expect(requireExport(root, ["RETRO_MAX_LANDING_SHADOWS"], "RETRO_MAX_LANDING_SHADOWS")).toBe(
         100,
       );
-      expect(requireExport(root, ["STATE_ROUTED_KIND_COUNT"], "STATE_ROUTED_KIND_COUNT")).toBe(64);
+      expect(requireExport(root, ["STATE_ROUTED_KIND_COUNT"], "STATE_ROUTED_KIND_COUNT")).toBe(65);
       const changeKinds = requireExport(
         root,
         ["STATE_CHANGE_SHARD_KINDS"],

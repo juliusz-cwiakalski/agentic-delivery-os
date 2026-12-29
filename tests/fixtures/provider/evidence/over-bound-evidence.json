@@ -9,5 +9,7 @@
   "credentialRefName": "x",
   "parkName": "x",
   "parkExpiresAt": "x",
-  "announcementCode": "x"
+  "announcementCode": "x",
+  "limitType": "TOKENS_LIMIT",
+  "limitPercentage": 85
 }

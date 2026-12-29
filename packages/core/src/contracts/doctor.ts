@@ -294,12 +294,15 @@ export const DOCTOR_CONDITION_CATALOG = [
 export type DoctorConditionId = (typeof DOCTOR_CONDITION_CATALOG)[number]["condition"];
 
 /**
- * The wiring-neutral provider park causes (DEC-6): reported as bounded detail
- * with a `provider quota` directive and never a verdict flip.
+ * The six wiring-neutral provider park causes (DEC-6, GH-420): peak-window,
+ * quota-exhausted, quota-headroom, provider-outage, chain-exhausted and
+ * reevaluation-cap. Each is reported as bounded detail with a `provider quota`
+ * directive and never flips the verdict.
  */
 export const DOCTOR_WIRING_NEUTRAL_CONDITIONS = [
   "peak-window",
   "quota-exhausted",
+  "quota-headroom",
   "provider-outage",
   "chain-exhausted",
   "reevaluation-cap",

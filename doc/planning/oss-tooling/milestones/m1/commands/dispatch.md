@@ -27,6 +27,31 @@ the bash stack.
 
 ## DESCRIPTION
 
+Admission (GH-420) refreshes provider observations through the shared refresh
+seam over preference-chain profile providers before nominating, reusing only
+observations valid under the validity-aware rule (age < maxAgeSeconds AND
+condition valid: clear and floor failures to maxAgeSeconds, provider-outage below
+the 300s failure park TTL, credential failures below the 900s credential park
+TTL, parked quota token-limit only before its governing reset, with reset_missing
+stale) so a failure past its park TTL or parked observation at or after its
+governing reset is re-probed even while younger; it derives history-derived
+projection samples from persisted `provider.observation` history with the
+profile's effective projection rules and no production injection, reuses a
+reusable observation with zero fetch and fails closed on outage, auth or malformed
+responses; `dispatch status` renders the nominated `providerProfile` beside an
+additive `providerObservation` summary (`providerName`, `observedAtMs`/`observedAt`,
+`ageSeconds`, `maxAgeSeconds`, `condition`, `limits` with reset evidence) joined
+from the lane record and `provider.observation` observation ledger, while
+pre-change records render source values unchanged. The existing credential preflight stays after nomination
+and before owner-hold and the lease claim, appending no record on refusal; the
+master-plan decision 54 change-artifact preflight re-run is already delivered in
+the workflow, CLI and review docs and is not reimplemented here. The committed
+three-profile policy includes the subscription-only profile and preference chain
+`[delivery, subscription, paid]`; `quota-headroom` parks, projection verdicts and
+the observation ledger are described in the provider and peak-pausing specs.
+GH-599 review role-launch seat resolution and running-lane re-resolution are out
+of scope.
+
 Spawns or resumes the lifecycle session for one change through the configured
 harness adapter, watches it with progress-based liveness, classifies the outcome
 through the shared classifier, and derives the result from artifact, tracker,

@@ -711,6 +711,9 @@ const providerCheck = (provider: DoctorProviderFacts, nowMs: number): DoctorChec
     );
   }
 
+  // Wiring-neutral park causes (all six: peak-window, quota-exhausted,
+  // quota-headroom, provider-outage, chain-exhausted, reevaluation-cap) stay
+  // bounded detail and never flip the verdict.
   const neutralParks = fold.active
     .filter((park) => (DOCTOR_WIRING_NEUTRAL_CONDITIONS as readonly string[]).includes(park.cause))
     .slice()

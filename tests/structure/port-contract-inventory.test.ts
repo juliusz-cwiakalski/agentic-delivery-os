@@ -147,6 +147,16 @@ describe("TC-PORT-001 v1 contract surface inventory", () => {
     expect(compareInventory(collectInventory(ROOT), expected)).toEqual([]);
   });
 
+  test("GH-420 observation vocabulary is in the inventory and re-exported by the barrel", () => {
+    const modules = collectInventory(ROOT);
+    expect(modules["provider.ts"]).toContain("PROVIDER_OBSERVATION_RECORD_KEY_PREFIX");
+    expect(modules["provider.ts"]).toContain("PROVIDER_OBSERVATION_SCHEMA_ID");
+    expect(modules["provider.ts"]).toContain("ProviderObservationRecord");
+    expect(modules["provider.ts"]).toContain("ProviderObservationSummary");
+    expect(modules["index.ts"]).toContain("PROVIDER_OBSERVATION_RECORD_KEY_PREFIX");
+    expect(modules["index.ts"]).toContain("ProviderObservationRecord");
+  });
+
   test("exactly the nine catalogue primitives are typed in ports.ts", () => {
     expect(expected.v1Primitives).toHaveLength(9);
     expect([...expected.v1Primitives].sort()).toEqual(

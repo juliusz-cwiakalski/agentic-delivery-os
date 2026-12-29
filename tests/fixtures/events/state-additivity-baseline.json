@@ -156,6 +156,8 @@
     "provider-profile.ts:PROFILE_TARGET_RECORD_KIND": "provider.profile-target",
     "provider-profile.ts:PROFILE_TARGET_SCHEMA_ID": "delivery.provider.profile-target.v1",
     "provider.ts:PROVIDER_ANNOUNCEMENT_SCHEMA_ID": "delivery.provider.announcement.v1",
+    "provider.ts:PROVIDER_OBSERVATION_RECORD_KEY_PREFIX": "provider.observations:",
+    "provider.ts:PROVIDER_OBSERVATION_SCHEMA_ID": "delivery.provider.observation.v1",
     "provider.ts:PROVIDER_PARKS_PROJECTION_SCHEMA_ID": "delivery.provider.parks.v1",
     "provider.ts:PROVIDER_PARK_SCHEMA_ID": "delivery.provider.park.v1",
     "queue.ts:QUEUE_DEPENDENCY_KEY_PREFIX": "queue.deps:",

@@ -1131,6 +1131,21 @@ export {
   type CoordinatorWakeTickResult,
   type CoordinatorWakeView,
 } from "./coordinator.js";
+export {
+  credentialDefaultsOrigin,
+  credentialFileOrigin,
+  credentialHostConfigPath,
+  credentialOriginLabel,
+  credentialProfileTargets,
+  duplicateBindingRefusal,
+  selectCredentialProfile,
+  validateCredentialBindings,
+  validateCredentialCredentials,
+  validateCredentialIntegrations,
+  validateCredentialPlacement,
+  validateCredentialProfile,
+  validateDeclaredProductKeys,
+} from "./credential-layers.js";
 export type {
   CredentialBindings,
   CredentialBindingsValidation,
@@ -1177,21 +1192,6 @@ export {
   HOST_CREDENTIAL_LAYER,
   HOST_CREDENTIALS_CONFIG_RELATIVE_PATH,
 } from "./credentials.js";
-export {
-  credentialDefaultsOrigin,
-  credentialFileOrigin,
-  credentialHostConfigPath,
-  credentialOriginLabel,
-  credentialProfileTargets,
-  duplicateBindingRefusal,
-  selectCredentialProfile,
-  validateCredentialBindings,
-  validateCredentialCredentials,
-  validateCredentialIntegrations,
-  validateCredentialPlacement,
-  validateCredentialProfile,
-  validateDeclaredProductKeys,
-} from "./credential-layers.js";
 export {
   type CallerPrincipalField,
   COMMAND_RECEIPT_KEY_PREFIX,
@@ -3124,6 +3124,8 @@ export {
   PROVIDER_MIGRATE_MAX_SOURCES,
   PROVIDER_MIGRATE_SOURCE_MAX_BYTES,
   PROVIDER_MIGRATE_SOURCE_MAX_LINES,
+  PROVIDER_OBSERVATION_RECORD_KEY_PREFIX,
+  PROVIDER_OBSERVATION_SCHEMA_ID,
   PROVIDER_PARK_RECORD_KEY,
   PROVIDER_PARK_SCHEMA_ID,
   PROVIDER_PARK_STATES,
@@ -3156,6 +3158,9 @@ export {
   type ProviderDescriptor,
   type ProviderEngineResult,
   type ProviderErrorCode,
+  type ProviderObservationCondition,
+  type ProviderObservationRecord,
+  type ProviderObservationSummary,
   type ProviderParkEvidence,
   type ProviderParkRecord,
   type ProviderParkState,

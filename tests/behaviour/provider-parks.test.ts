@@ -62,11 +62,11 @@ describe("TC-PROV-028 park shape and closed allowlist", () => {
     expect(record.schemaVersion).toBe("delivery.provider.park.v1");
   });
 
-  test("every evidence key belongs to the fifteen-field allowlist", () => {
+  test("every evidence key belongs to the seventeen-field allowlist", () => {
     for (const key of Object.keys(park().evidence)) {
       expect(allowlist.fields).toContain(key);
     }
-    expect(allowlist.fields).toHaveLength(15);
+    expect(allowlist.fields).toHaveLength(17);
   });
 });
 
@@ -580,15 +580,15 @@ describe("GH-350 TC-ZONE-009 window parks carry the effective declared zone", ()
       expect(announcement.evidence.timezone).toBe(zone);
       expect(Object.keys(announcement.evidence)).toContain("timezone");
     }
-    // The allowlist constant is 15; a peak park carries the eight delivered
+    // The allowlist constant is 17; a peak park carries the eight delivered
     // base fields plus `timezone` (nine) and the governing `days` (ten), never
-    // the five budget fields.
+    // the five budget fields or the two limit fields.
     const { PARK_EVIDENCE_FIELDS, ANNOUNCEMENT_EVIDENCE_FIELDS } = await import(
       "../../packages/core/src/contracts/index"
     );
-    expect(PARK_EVIDENCE_FIELDS).toHaveLength(15);
-    expect(ANNOUNCEMENT_EVIDENCE_FIELDS).toHaveLength(18);
-    expect(allowlist.fields).toHaveLength(15);
+    expect(PARK_EVIDENCE_FIELDS).toHaveLength(17);
+    expect(ANNOUNCEMENT_EVIDENCE_FIELDS).toHaveLength(20);
+    expect(allowlist.fields).toHaveLength(17);
   });
 });
 
@@ -771,8 +771,10 @@ describe("TC-WDAY-011 a weekday park carries the zone and the canonical day set"
     const serialized = JSON.stringify(projected);
     expect(Object.keys(projected).length).toBeLessThanOrEqual(20);
     expect(new TextEncoder().encode(serialized).length).toBeLessThanOrEqual(1024);
-    expect([...PARK_EVIDENCE_FIELDS]).toHaveLength(15);
+    expect([...PARK_EVIDENCE_FIELDS]).toHaveLength(17);
     expect([...PARK_EVIDENCE_FIELDS].indexOf("days")).toBe(14);
+    expect([...PARK_EVIDENCE_FIELDS].indexOf("limitType")).toBe(15);
+    expect([...PARK_EVIDENCE_FIELDS].indexOf("limitPercentage")).toBe(16);
   });
 
   test("the engine persists the park and the rendered parks list reads the canonical days", async () => {

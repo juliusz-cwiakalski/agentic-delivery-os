@@ -30,6 +30,7 @@ export const announcementCodeForCondition = (
     case "peak-window":
       return "provider.peak.parked";
     case "quota-exhausted":
+    case "quota-headroom":
       return "provider.quota.parked";
     case "budget-exhausted":
       return "provider.budget.parked";

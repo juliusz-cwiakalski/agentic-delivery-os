@@ -15,9 +15,9 @@ import type {
   LaneExecutorPort,
   LaneHandle,
   LaneObservation,
+  ProviderZoneFacts,
   QueueParkRecord,
   StateStorePort,
-  ProviderZoneFacts,
 } from "#contracts";
 import { classifyLaneProgress, nextSpawnOrdinal, shapeDaemonLane } from "../domain/daemon-lane.js";
 import { type PeakRulesLookup, runPeakResume, runPeakWatch } from "../domain/daemon-peak-pause.js";
@@ -39,7 +39,9 @@ export type SupervisionPorts = {
    * admission predicate, running before the lease claim and identical to the
    * one-shot path's refusal identities. Absent keeps the delivered behavior.
    */
-  readonly nominate?: (action: SupervisionAction) => DispatchNomination;
+  readonly nominate?: (
+    action: SupervisionAction,
+  ) => DispatchNomination | Promise<DispatchNomination>;
   /**
    * The profile-window watch ports (GH-294 F-3): the parked-peak read, the
    * parsed rule lookup, the cooperative stop seam, and the park append. The
@@ -260,7 +262,7 @@ export const runSupervisionCycle = async (input: SupervisionInput): Promise<Supe
   // no lease, lane, or attempt record, no event, no executor start.
   let nominatedProfile: string | undefined;
   if (input.ports.nominate !== undefined) {
-    const nominated = input.ports.nominate(action);
+    const nominated = await input.ports.nominate(action);
     if (!nominated.ok) {
       return {
         mode: "nomination-refused",
