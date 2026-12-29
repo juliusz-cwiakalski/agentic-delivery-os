@@ -42,6 +42,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   renameSync,
   rmSync,
   statSync,
@@ -52,6 +53,7 @@ import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { createNodeProcessPort } from "../../packages/adapters/src/daemon/process";
+import { createHostSpawnStarter } from "../../packages/adapters/src/host/index";
 import {
   createNodeServiceClientTransport,
   createNodeServiceEdge,
@@ -67,14 +69,33 @@ import {
   type StateServiceComposition,
 } from "../../packages/cli/src/service-main";
 import {
+  appendCommandReceipt,
+  appendDaemonLane,
+  claimQueueLease,
+  declareQueueEntry,
+  queueLaneLeaseRecordKey,
+  readDaemonLanes,
+  readQueueLeases,
+  reconcileDaemon,
+  releaseQueueLease,
+} from "../../packages/core/src/app/index";
+import {
   renderStateServiceUnit,
   stateServiceUnitName,
 } from "../../packages/core/src/app/state-service-supervisor";
 import { resolveBrandIdentity } from "../../packages/core/src/branding";
 import {
+  COMMAND_RECEIPT_SCHEMA,
   DAEMON_LANE_PAYLOAD_SCHEMA,
+  type DaemonRecoveryPort,
   DOCTOR_EVIDENCE_REASONS,
   type DoctorCheck,
+  type EconomicsExhaustionRecord,
+  type EconomicsRestartRecord,
+  ERROR_TABLE,
+  type HarnessSpawnStreamOptions,
+  QUEUE_LEASE_RECORD_KIND,
+  QUEUE_LEASE_SCHEMA,
   STATE_PROTOCOL_VERSION,
   STATE_SCHEMA_VERSION,
   STATE_SERVICE_MIGRATION_SCHEMA,
@@ -88,6 +109,7 @@ import {
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
 import { daemonScopeDigest } from "../../packages/core/src/domain/daemon-lock";
+import { renderSystemdUnit } from "../../packages/core/src/domain/daemon-supervisor";
 import { buildRecord, serializeRecord } from "../../packages/core/src/state/ledger";
 import {
   decodeStateServiceFrame,
@@ -102,6 +124,7 @@ import {
   productionStateRoot,
 } from "../fixtures/daemon/mount-harness";
 import { createRepository } from "../fixtures/projects/temp-repos";
+import { makeAuditStore, removeRoot } from "../fixtures/state/harness";
 
 setDefaultTimeout(180_000);
 
@@ -3686,6 +3709,612 @@ describe("AC-07/AC-04 data — reported read cost and digest identity", () => {
       expect(counts.readFromOffsets).toEqual([0]);
     } finally {
       ws.dispose();
+    }
+  }, 30_000);
+});
+
+/* ------------------------------ GH-417 acceptance ------------------------ */
+
+const GH417_REPO = "github.com/acme/widgets";
+const GH417_NOW_ISO = "2026-12-29T10:00:00Z";
+const GH417_NOW_MS = Date.parse(GH417_NOW_ISO);
+const GH417_TTL_MS = 90_000;
+
+const exchangeServiceFrames = (
+  ws: Workspace,
+  request: Record<string, unknown>,
+  timeoutMs = 1_500,
+): readonly StateServiceFrame[] => {
+  const transport = createNodeServiceClientTransport({
+    root: ws.hostRoot,
+    socketPath: socketPathOf(ws),
+    environment: { PATH: ws.environment.PATH ?? "/usr/bin:/bin" },
+    timeoutMs,
+  });
+  const frames = transport.exchange({
+    hello: helloFrame(),
+    request: requestFrame(request),
+  });
+  const decodedFrames: StateServiceFrame[] = [];
+  for (const frame of frames) {
+    const decoded = decodeStateServiceFrame(frame);
+    if (decoded.ok) decodedFrames.push(decoded.value);
+  }
+  return decodedFrames;
+};
+
+const helloReplyRoots = (frames: readonly StateServiceFrame[]): readonly string[] => {
+  for (const frame of frames) {
+    if (frame.frame !== "hello-reply") continue;
+    return frame.reply.shards.map((shard) => shard.root);
+  }
+  return [];
+};
+
+const findNamedEntries = (root: string, names: readonly string[]): string[] => {
+  if (!existsSync(root)) return [];
+  const found: string[] = [];
+  const walk = (directory: string): void => {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        walk(path);
+      } else if (names.includes(entry.name)) {
+        found.push(path);
+      }
+    }
+  };
+  walk(root);
+  return found;
+};
+
+const seedQueueEntryInStore = (store: StateStorePort, ref: string): void => {
+  const declared = declareQueueEntry(store, {
+    ref,
+    repository: GH417_REPO,
+    repositoryRoot: "/work/widgets",
+    priority: 1,
+    recordedAt: GH417_NOW_ISO,
+    fenceToken: `seed-${ref}`,
+  });
+  expect(declared.ok).toBe(true);
+};
+
+const claimLaneInStore = (
+  store: StateStorePort,
+  ref: string,
+  options: { readonly cap?: number; readonly nowIso?: string; readonly nowMs?: number } = {},
+) =>
+  claimQueueLease(store, {
+    ref,
+    holder: "dispatch",
+    runner: "dispatch",
+    weightClass: "standard",
+    nowIso: options.nowIso ?? GH417_NOW_ISO,
+    nowMs: options.nowMs ?? GH417_NOW_MS,
+    fenceToken: `claim-${ref}`,
+    noRenewal: true,
+    lane: {
+      maxConcurrentLanes: options.cap ?? 1,
+      minPaidBalancePerLane: 0,
+    },
+  });
+
+const gh417RecoveryPort = (): {
+  readonly port: DaemonRecoveryPort;
+  readonly restarts: Map<string, EconomicsRestartRecord[]>;
+} => {
+  const restarts = new Map<string, EconomicsRestartRecord[]>();
+  const port: DaemonRecoveryPort = {
+    readRestarts: (ref) => ({ ok: true, records: restarts.get(ref) ?? [] }),
+    appendRestart: (record) => {
+      const list = restarts.get(record.workItemRef) ?? [];
+      list.push(record);
+      restarts.set(record.workItemRef, list);
+      return { ok: true, appended: true, record };
+    },
+    ensureExhaustion: (record: EconomicsExhaustionRecord) => ({
+      ok: true,
+      appended: true,
+      record,
+    }),
+    raiseQuestion: ({ ref }) => ({ ok: true, questionId: `q-${ref}` }),
+  };
+  return { port, restarts };
+};
+
+const laneWithExecutionIdentity = (ref: string, root: string) => ({
+  schema: DAEMON_LANE_PAYLOAD_SCHEMA,
+  ref,
+  state: "delivering" as const,
+  sessionId: `session-${ref}`,
+  processId: process.pid,
+  spawnOrdinal: 1,
+  recordedAt: GH417_NOW_ISO,
+  executionIdentity: {
+    launchToken: `launch-${ref}`,
+    processGroupId: process.pid,
+    leaderProcessStartMs: 1,
+    leaderStartMs: 1,
+    processStartMs: 1,
+    root,
+  },
+});
+
+const appendExternalLease = (store: StateStorePort, ref: string, effectId: string): void => {
+  const acquired = store.acquireFence(`seed-lease-${ref}`);
+  expect(acquired.ok).toBe(true);
+  if (!acquired.ok) return;
+  const record = {
+    schema: QUEUE_LEASE_SCHEMA,
+    leaseId: `${GH417_REPO}#dispatch@${GH417_NOW_ISO}`,
+    scope: "worktree" as const,
+    repository: GH417_REPO,
+    holder: "dispatch",
+    ref,
+    runner: "dispatch",
+    weightClass: "standard" as const,
+    operation: "acquired" as const,
+    acquiredAt: GH417_NOW_ISO,
+    heartbeatAt: GH417_NOW_ISO,
+    ttlMs: GH417_TTL_MS,
+    recordedAt: GH417_NOW_ISO,
+    capacityBasis: "external-operation" as const,
+    effectId,
+  };
+  const appended = store.append(acquired.value.handle, {
+    kind: QUEUE_LEASE_RECORD_KIND,
+    recordKey: queueLaneLeaseRecordKey(GH417_REPO, ref),
+    payload: record,
+  });
+  expect(appended.ok).toBe(true);
+  store.releaseFence(acquired.value.handle);
+};
+
+const appendCommandReceiptRecord = (
+  store: StateStorePort,
+  input: {
+    readonly effectId: string;
+    readonly status: "applied" | "failed" | "unknown" | "already-applied";
+    readonly evidence: readonly { readonly key: string; readonly value: string }[];
+    readonly attempt: number;
+  },
+): void => {
+  const appended = appendCommandReceipt(store, `receipt-${input.effectId}-${input.attempt}`, {
+    schema: COMMAND_RECEIPT_SCHEMA,
+    effectId: input.effectId,
+    attempt: input.attempt,
+    queryVerdict: "found",
+    status: input.status,
+    evidence: input.evidence,
+    recordedAt: GH417_NOW_ISO,
+  });
+  expect(appended.ok).toBe(true);
+};
+
+describe("GH-417 AC-08 data — one host-scoped state service serves every canonical root", () => {
+  test("one host state service advertises and serves two roots and a lazily admitted third root under one host lock and socket with isolated ledgers and host-root scope", async () => {
+    const shared = makeSharedHostWorkspace("gh417-host-roots");
+    let service: Awaited<ReturnType<typeof startProductionService>> | undefined;
+    try {
+      const wsA = shared.wsA;
+      const wsB = shared.wsB;
+      seedLedger(wsA, [queueEntryRecord(1)]);
+      service = await startProductionService(wsA);
+      await waitForServiceReady(wsA, 5_000);
+
+      const repoC = createRepository(shared.base, "repo-c");
+      const stateRootC = productionStateRoot({
+        environment: wsA.environment,
+        cwd: repoC,
+        homeDirectory: shared.home,
+        brand: BRAND,
+      });
+      mkdirSync(stateRootC, { recursive: true, mode: 0o700 });
+      const wsC: Workspace = { ...wsA, stateRoot: stateRootC };
+
+      const initialFrames = exchangeServiceFrames(wsA, {
+        operation: "status",
+        shard: { root: wsB.stateRoot, shard: "group" },
+      });
+      const initialRoots = helloReplyRoots(initialFrames);
+      expect(initialRoots).toContain(wsA.stateRoot);
+      expect(initialRoots).toContain(wsB.stateRoot);
+
+      const ready = await waitForServiceReady(wsA, 5_000);
+      expect((ready.lock as LockRecordView).scope).toBe(daemonScopeDigest(shared.hostRoot));
+      expect(
+        findNamedEntries(shared.hostRoot, ["state-service.lock", "state-service.sock"]),
+      ).toHaveLength(2);
+      expect(findNamedEntries(wsA.stateRoot, ["state-service.lock", "state-service.sock"])).toEqual(
+        [],
+      );
+      expect(findNamedEntries(wsB.stateRoot, ["state-service.lock", "state-service.sock"])).toEqual(
+        [],
+      );
+      expect(findNamedEntries(stateRootC, ["state-service.lock", "state-service.sock"])).toEqual(
+        [],
+      );
+
+      const statusB = queryService(wsA, {
+        operation: "status",
+        shard: { root: wsB.stateRoot, shard: "group" },
+      });
+      expect(statusB?.operation).toBe("status");
+      expect(statusB?.body?.root).toBe(wsB.stateRoot);
+      const statusC = queryService(wsA, {
+        operation: "status",
+        shard: { root: stateRootC, shard: "group" },
+      });
+      expect(statusC?.operation).toBe("status");
+      expect(statusC?.body?.root).toBe(stateRootC);
+      const lazyFrames = exchangeServiceFrames(wsA, {
+        operation: "status",
+        shard: { root: wsA.stateRoot, shard: "group" },
+      });
+      expect(helloReplyRoots(lazyFrames)).toContain(stateRootC);
+
+      const appendB = queryService(wsA, {
+        operation: "append",
+        shard: { root: wsB.stateRoot, shard: "group" },
+        append: { kind: "park", recordKey: "gh417:isolated-b", payload: { marker: "root-b-only" } },
+      });
+      expect(appendB?.operation).toBe("append");
+      const appendC = queryService(wsA, {
+        operation: "append",
+        shard: { root: stateRootC, shard: "group" },
+        append: { kind: "park", recordKey: "gh417:isolated-c", payload: { marker: "root-c-only" } },
+      });
+      expect(appendC?.operation).toBe("append");
+
+      const ledgerA = existsSync(ledgerPathOf(wsA)) ? readFileSync(ledgerPathOf(wsA), "utf8") : "";
+      expect(readFileSync(ledgerPathOf(wsB), "utf8")).toContain("root-b-only");
+      expect(readFileSync(ledgerPathOf(wsC), "utf8")).toContain("root-c-only");
+      expect(ledgerA).not.toContain("root-b-only");
+      expect(ledgerA).not.toContain("root-c-only");
+    } finally {
+      if (service !== undefined) await service.stop();
+      shared.dispose();
+    }
+  }, 60_000);
+});
+
+describe("GH-417 AC-09 data — daemon drain/restart preserves lanes and survivor identity", () => {
+  test("the daemon unit renders KillMode=process with no unit dependency and a drain stop leaves a lane process tree alive and detached while a restart keeps one service owner", async () => {
+    const unit = renderSystemdUnit({
+      binary: "/usr/local/bin/jaiship",
+      stateDirectory: "/tmp/jaiship-state",
+      environmentName: STATE_DIR_ENV,
+      unit: "jaiship.service",
+    });
+    expect(unit).toContain("KillMode=process");
+    expect(unit).toContain("Type=simple");
+    expect(unit).toContain("ExecStart=/usr/local/bin/jaiship daemon start --foreground");
+    expect(unit).toContain("Restart=on-failure");
+    for (const dependency of ["PartOf=", "BindsTo=", "Requires="]) {
+      expect(unit).not.toContain(dependency);
+    }
+
+    const ws = makeWorkspace("gh417-daemon-lane");
+    try {
+      seedLedger(ws, [queueEntryRecord(1)]);
+      const started = await daemonStart(ws);
+      expect(started.exitCode, `${started.stdout}\n${started.stderr}`).toBe(0);
+      const daemonPid = daemonStartPid(started);
+      ws.trackPid(daemonPid ?? 0);
+      expect(daemonPid).toBeDefined();
+      await waitForServiceReady(ws, 5_000);
+
+      const laneProcess = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
+        cwd: ws.repo,
+        env: ws.environment,
+        stdio: "ignore",
+        detached: true,
+      });
+      ws.trackChild(laneProcess);
+      if (laneProcess.pid === undefined) throw new Error("fixture: lane-process spawn failed");
+      ws.trackPid(laneProcess.pid);
+
+      const laneRef = "GH-417";
+      const appended = queryService(ws, {
+        operation: "append",
+        append: {
+          kind: "daemon.lane",
+          recordKey: `daemon.lanes:${laneRef}`,
+          payload: laneRecordPayload(laneRef),
+        },
+      });
+      expect(appended?.operation).toBe("append");
+
+      const stopRun = await runBin(ws, ["--json", "daemon", "stop", "--mode", "drain"]);
+      expect(stopRun.exitCode, `${stopRun.stdout}\n${stopRun.stderr}`).toBe(0);
+      await waitForDaemonExit(daemonPid);
+      expect(isAlive(laneProcess.pid)).toBe(true);
+      expect(latestLaneRecord(ws, laneRef)?.state).toBe("detached");
+      await waitUntil(
+        () =>
+          readStateServiceLock(createNodeServiceEdge(), lockPathOf(ws)) === undefined
+            ? true
+            : undefined,
+        10_000,
+        "the state service lock release before restart",
+      );
+
+      const restarted = await daemonStart(ws);
+      expect(restarted.exitCode, `${restarted.stdout}\n${restarted.stderr}`).toBe(0);
+      const restartedPid = daemonStartPid(restarted);
+      ws.trackPid(restartedPid ?? 0);
+      expect(restartedPid).toBeDefined();
+      await waitForServiceReady(ws, 5_000);
+      expect(isAlive(laneProcess.pid)).toBe(true);
+      expect(
+        findNamedEntries(ws.hostRoot, ["state-service.lock", "state-service.sock"]),
+      ).toHaveLength(2);
+    } finally {
+      const pid = readLockFile(ws.hostRoot)?.pid;
+      if (pid !== undefined) killPid(pid, "SIGTERM");
+      ws.dispose();
+    }
+  }, 60_000);
+
+  test("restart reconciliation parks a lane the launcher cannot vouch for, keeps its execution identity, relaunches nothing and keeps its capacity quarantined", () => {
+    const fixture = makeAuditStore("gh417-park");
+    try {
+      const { store } = fixture;
+      const laneRef = "GH-417";
+      const seededLane = appendDaemonLane(
+        store,
+        `seed-${laneRef}`,
+        laneWithExecutionIdentity(laneRef, fixture.root),
+      );
+      expect(seededLane.ok).toBe(true);
+      seedQueueEntryInStore(store, laneRef);
+      seedQueueEntryInStore(store, "GH-418");
+      const held = claimLaneInStore(store, laneRef, { cap: 1 });
+      expect(held.ok).toBe(true);
+
+      const recovery = gh417RecoveryPort();
+      const reconciled = reconcileDaemon({
+        store,
+        fenceToken: "recon-gh417",
+        instanceId: "instance-gh417",
+        nowIso: GH417_NOW_ISO,
+        restartBound: 3,
+        reconcileMaxLanes: 200,
+        recover: recovery.port,
+      });
+      expect(reconciled.ok).toBe(true);
+      if (reconciled.ok) {
+        const decision = reconciled.decisions.find((entry) => entry.ref === laneRef);
+        expect(decision?.action).toBe("park");
+      }
+      const lanes = readDaemonLanes(store);
+      expect(lanes.ok).toBe(true);
+      if (lanes.ok) {
+        const latest: unknown = lanes.records.at(-1);
+        expect(isObject(latest) ? latest["state"] : undefined).toBe("parked");
+        expect(JSON.stringify(latest)).toContain(`launch-${laneRef}`);
+        expect(JSON.stringify(latest)).not.toContain('"state":"failed"');
+      }
+      expect((recovery.restarts.get(laneRef) ?? []).length).toBe(0);
+
+      const staleMs = GH417_NOW_MS + GH417_TTL_MS + 1_000;
+      const staleIso = new Date(staleMs).toISOString();
+      const next = claimLaneInStore(store, "GH-418", {
+        cap: 1,
+        nowIso: staleIso,
+        nowMs: staleMs,
+      });
+      expect(next.ok).toBe(false);
+      if (!next.ok) expect(next.code).toBe("queue.lease-conflict");
+    } finally {
+      removeRoot(fixture.root);
+    }
+  }, 30_000);
+});
+
+describe("GH-417 AC-10 data — process capacity releases only on allowed evidence", () => {
+  test("a lane lease past TTL stays counted as quarantined capacity for lane-cap admission and the conflict remedy no longer claims TTL releases capacity", () => {
+    const fixture = makeAuditStore("gh417-process-capacity");
+    try {
+      const { store } = fixture;
+      seedQueueEntryInStore(store, "GH-100");
+      seedQueueEntryInStore(store, "GH-101");
+      const first = claimLaneInStore(store, "GH-100", { cap: 1 });
+      expect(first.ok).toBe(true);
+      const staleMs = GH417_NOW_MS + GH417_TTL_MS + 1_000;
+      const staleIso = new Date(staleMs).toISOString();
+
+      const blocked = claimLaneInStore(store, "GH-101", {
+        cap: 1,
+        nowIso: staleIso,
+        nowMs: staleMs,
+      });
+      expect(blocked.ok).toBe(false);
+      if (!blocked.ok) {
+        expect(blocked.code).toBe("queue.lease-conflict");
+        expect(blocked.detail).toContain("lane-cap");
+      }
+      const leaseConflict = ERROR_TABLE.find((entry) => entry.code === "queue.lease-conflict");
+      expect(leaseConflict).toBeDefined();
+      const hint = leaseConflict?.remediationHint ?? "";
+      expect(hint).not.toMatch(/heartbeat age to reach the lease TTL|lease TTL, then retry/iu);
+      expect(hint).not.toMatch(/TTL[^.;]*retry/iu);
+
+      const released = releaseQueueLease(store, {
+        ref: "GH-100",
+        nowIso: staleIso,
+        nowMs: staleMs,
+        fenceToken: "release-gh100",
+      });
+      expect(released.ok).toBe(true);
+      const admitted = claimLaneInStore(store, "GH-101", {
+        cap: 1,
+        nowIso: staleIso,
+        nowMs: staleMs,
+      });
+      expect(admitted.ok).toBe(true);
+    } finally {
+      removeRoot(fixture.root);
+    }
+  }, 30_000);
+});
+
+describe("GH-417 AC-11 data — external-operation capacity releases only on effect-owner provider evidence", () => {
+  for (const terminalStatus of ["applied", "failed"] as const) {
+    test(`external-operation lease capacity stays quarantined until a terminal ${terminalStatus} CommandReceiptRecord carries provider evidence for the lease effectId`, () => {
+      const fixture = makeAuditStore(`gh417-external-${terminalStatus}`);
+      try {
+        const { store } = fixture;
+        const ref = "GH-200";
+        const otherRef = "GH-201";
+        const effectId = "effect-gh417-1";
+        const otherEffectId = "effect-gh417-other";
+        seedQueueEntryInStore(store, ref);
+        seedQueueEntryInStore(store, otherRef);
+        appendExternalLease(store, ref, effectId);
+        const staleMs = GH417_NOW_MS + GH417_TTL_MS + 1_000;
+        const staleIso = new Date(staleMs).toISOString();
+
+        const quarantined = claimLaneInStore(store, otherRef, {
+          cap: 1,
+          nowIso: staleIso,
+          nowMs: staleMs,
+        });
+        expect(quarantined.ok).toBe(false);
+        if (!quarantined.ok) {
+          expect(quarantined.code).toBe("queue.lease-conflict");
+          expect(quarantined.detail).toContain("lane-cap");
+        }
+
+        appendCommandReceiptRecord(store, {
+          effectId,
+          status: "unknown",
+          evidence: [{ key: "provider", value: "pending" }],
+          attempt: 1,
+        });
+        appendCommandReceiptRecord(store, {
+          effectId,
+          status: "applied",
+          evidence: [],
+          attempt: 2,
+        });
+        appendCommandReceiptRecord(store, {
+          effectId: otherEffectId,
+          status: terminalStatus,
+          evidence: [{ key: "provider", value: "ok" }],
+          attempt: 3,
+        });
+        const stillQuarantined = claimLaneInStore(store, otherRef, {
+          cap: 1,
+          nowIso: staleIso,
+          nowMs: staleMs,
+        });
+        expect(stillQuarantined.ok).toBe(false);
+        if (!stillQuarantined.ok) expect(stillQuarantined.code).toBe("queue.lease-conflict");
+        const beforeTerminal = readQueueLeases(store);
+        expect(beforeTerminal.ok).toBe(true);
+        if (beforeTerminal.ok) {
+          const leakedReleaseEvidence = beforeTerminal.records.some((record) => {
+            const raw: unknown = record;
+            if (!isObject(raw) || raw["ref"] !== ref) return false;
+            const evidence = raw["releaseEvidence"];
+            return Array.isArray(evidence) && evidence.length > 0;
+          });
+          expect(leakedReleaseEvidence).toBe(false);
+        }
+
+        appendCommandReceiptRecord(store, {
+          effectId,
+          status: terminalStatus,
+          evidence: [{ key: "provider", value: "ok" }],
+          attempt: 4,
+        });
+        const leases = readQueueLeases(store);
+        expect(leases.ok).toBe(true);
+        if (leases.ok) {
+          const hasReleaseEvidence = leases.records.some((record) => {
+            const raw: unknown = record;
+            if (!isObject(raw) || raw["ref"] !== ref) return false;
+            const evidence = raw["releaseEvidence"];
+            return Array.isArray(evidence) && evidence.length > 0;
+          });
+          expect(hasReleaseEvidence).toBe(true);
+        }
+        const admitted = claimLaneInStore(store, otherRef, {
+          cap: 1,
+          nowIso: staleIso,
+          nowMs: staleMs,
+        });
+        expect(admitted.ok).toBe(true);
+      } finally {
+        removeRoot(fixture.root);
+      }
+    }, 30_000);
+  }
+});
+
+describe("GH-417 AC-12 data — lane output is written directly to lane files with no service-held pipe", () => {
+  test("the host spawn starter opens lane-owned stdout and stderr files before spawn, passes their descriptors to the child and keeps writing after the consumer stops reading", async () => {
+    mkdirSync(BASE_DIR, { recursive: true });
+    const root = mkdtempSync(join(BASE_DIR, "gh417-output-"));
+    try {
+      const stdoutPath = join(root, "lane.stdout.log");
+      const stderrPath = join(root, "lane.stderr.log");
+      const script = [
+        'process.stdout.write(JSON.stringify({ line: "first" }) + "\\n");',
+        'process.stderr.write("stderr-first\\n");',
+        'setTimeout(() => { process.stdout.write(JSON.stringify({ line: "second" }) + "\\n"); }, 250);',
+        "setTimeout(() => { process.exit(0); }, 450);",
+      ].join("\n");
+      const starter = createHostSpawnStarter();
+      const baseOptions: HarnessSpawnStreamOptions = {
+        cwd: root,
+        env: {},
+        handleTimeoutMs: 5_000,
+      };
+      const options: HarnessSpawnStreamOptions = Object.assign({}, baseOptions, {
+        stdoutPath,
+        stderrPath,
+        stdoutFile: stdoutPath,
+        stderrFile: stderrPath,
+        stdoutFilePath: stdoutPath,
+        stderrFilePath: stderrPath,
+        outputFiles: { stdout: stdoutPath, stderr: stderrPath },
+      });
+      const stream = starter(process.execPath, ["-e", script], options);
+      const iterator = stream.lines[Symbol.asyncIterator]();
+      const first = await iterator.next();
+      expect(first.done).toBe(false);
+      expect(String(first.value)).toContain('"line":"first"');
+      if (typeof iterator.return === "function") await iterator.return();
+      let fd1Target: string | undefined;
+      let fd2Target: string | undefined;
+      if (process.platform === "linux" && stream.pid !== undefined) {
+        try {
+          fd1Target = readlinkSync(`/proc/${String(stream.pid)}/fd/1`);
+          fd2Target = readlinkSync(`/proc/${String(stream.pid)}/fd/2`);
+        } catch {
+          // the child may already have exited
+        }
+      }
+      const result = await stream.completion;
+      expect(result.status, JSON.stringify(result.stderr)).toBe(0);
+      expect(existsSync(stdoutPath)).toBe(true);
+      expect(existsSync(stderrPath)).toBe(true);
+      const stdoutText = existsSync(stdoutPath) ? readFileSync(stdoutPath, "utf8") : "";
+      const stderrText = existsSync(stderrPath) ? readFileSync(stderrPath, "utf8") : "";
+      expect(stdoutText).toContain('"line":"first"');
+      expect(stdoutText).toContain('"line":"second"');
+      expect(stderrText).toContain("stderr-first");
+      if (process.platform === "linux") {
+        expect(fd1Target ?? "").not.toStartWith("pipe:");
+        expect(fd1Target ?? "").toEndWith("lane.stdout.log");
+        expect(fd2Target ?? "").not.toStartWith("pipe:");
+        expect(fd2Target ?? "").toEndWith("lane.stderr.log");
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   }, 30_000);
 });

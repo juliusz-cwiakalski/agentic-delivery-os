@@ -26,6 +26,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -33,7 +34,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
@@ -42,7 +43,28 @@ import {
 } from "../../packages/adapters/src/service/index";
 import { type CommandProgram, runCli } from "../../packages/cli/src/index";
 import { createProductionComposer } from "../../packages/cli/src/production";
-import { STATE_PROTOCOL_VERSION } from "../../packages/core/src/contracts/index";
+import {
+  appendCommandReceipt,
+  appendDaemonLane,
+  claimQueueLease,
+  declareQueueEntry,
+  queueLaneLeaseRecordKey,
+  readDaemonLanes,
+  readQueueLeases,
+  reconcileDaemon,
+} from "../../packages/core/src/app/index";
+import { resolveBrandIdentity } from "../../packages/core/src/branding";
+import {
+  COMMAND_RECEIPT_SCHEMA,
+  DAEMON_LANE_PAYLOAD_SCHEMA,
+  type DaemonRecoveryPort,
+  type EconomicsExhaustionRecord,
+  type EconomicsRestartRecord,
+  QUEUE_LEASE_RECORD_KIND,
+  QUEUE_LEASE_SCHEMA,
+  STATE_PROTOCOL_VERSION,
+  type StateServiceFrame,
+} from "../../packages/core/src/contracts/index";
 import { daemonScopeDigest } from "../../packages/core/src/domain/daemon-lock";
 import {
   decodeStateServiceFrame,
@@ -50,6 +72,7 @@ import {
 } from "../../packages/core/src/state/service/index";
 import { productionStateRoot } from "../fixtures/daemon/mount-harness";
 import { createRepository } from "../fixtures/projects/temp-repos";
+import { makeAuditStore, removeRoot } from "../fixtures/state/harness";
 import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
 setDefaultTimeout(180_000);
@@ -687,6 +710,511 @@ describe("AC-05 data — live-service queue commands over a large queue read fra
     } finally {
       await child.dispose();
       rmSync(base, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
+
+/* ------------------------------ GH-417 acceptance ------------------------ */
+
+const GH417_REPO = "github.com/acme/widgets";
+const GH417_NOW_ISO = "2026-12-29T10:00:00Z";
+const GH417_NOW_MS = Date.parse(GH417_NOW_ISO);
+const GH417_TTL_MS = 90_000;
+const gh417ResolvedBrand = resolveBrandIdentity({ workingName: "jaiship" });
+if (!gh417ResolvedBrand.ok) throw new Error("fixture: jaiship brand did not resolve");
+const GH417_BRAND = gh417ResolvedBrand.value;
+const GH417_STATE_ENV = `${GH417_BRAND.environmentPrefix.replace(/_+$/u, "").toUpperCase()}_STATE_DIR`;
+const GH417_BIN = join(process.cwd(), "packages", "cli", "bin", "jaiship.ts");
+const GH417_SEED_COUNT = 90;
+const GH417_SEED_PAYLOAD = "y".repeat(8_000);
+
+const gh417Exchange = (
+  hostRoot: string,
+  socketPath: string,
+  request: Record<string, unknown>,
+  timeoutMs = 30_000,
+): readonly StateServiceFrame[] => {
+  const helloEncoded = encodeStateServiceFrame({
+    frame: "hello",
+    requestId: 1,
+    minVersion: STATE_PROTOCOL_VERSION,
+    maxVersion: STATE_PROTOCOL_VERSION,
+    client: { pid: 4242, processStartMs: 1, buildId: "gh417-accept" },
+  });
+  if (!helloEncoded.ok) throw new Error(helloEncoded.error.detail);
+  const requestEncoded = encodeStateServiceFrame({
+    frame: "request",
+    requestId: 2,
+    ...request,
+  } as never);
+  if (!requestEncoded.ok) throw new Error(requestEncoded.error.detail);
+  const transport = createNodeServiceClientTransport({
+    root: hostRoot,
+    socketPath,
+    environment: { PATH: "/usr/bin:/bin" },
+    timeoutMs,
+  });
+  const frames = transport.exchange({ hello: helloEncoded.value, request: requestEncoded.value });
+  const decodedFrames: StateServiceFrame[] = [];
+  for (const frame of frames) {
+    const decoded = decodeStateServiceFrame(frame);
+    if (decoded.ok) decodedFrames.push(decoded.value);
+  }
+  return decodedFrames;
+};
+
+const gh417FindNamedEntries = (root: string, names: readonly string[]): string[] => {
+  if (!existsSync(root)) return [];
+  const found: string[] = [];
+  const walk = (directory: string): void => {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        walk(path);
+      } else if (names.includes(entry.name)) {
+        found.push(path);
+      }
+    }
+  };
+  walk(root);
+  return found;
+};
+
+const gh417ClientSource = (): string => `import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+const transportModule = await import(${JSON.stringify(fileUrl("packages/adapters/src/service/index.ts"))});
+const serviceModule = await import(${JSON.stringify(fileUrl("packages/core/src/state/service/index.ts"))});
+const config = JSON.parse(readFileSync(process.argv[2], "utf8"));
+const encode = (frame) => {
+  const encoded = serviceModule.encodeStateServiceFrame(frame);
+  if (!encoded.ok) throw new Error(encoded.error.detail);
+  return encoded.value;
+};
+const hello = encode({ frame: "hello", requestId: 1, minVersion: "state.protocol.v1", maxVersion: "state.protocol.v1", client: { pid: 4242, processStartMs: 1, buildId: "gh417-client" } });
+const request = encode({ frame: "request", requestId: 2, shard: { root: config.root, shard: "group" }, operation: "readRecords", readRecords: { atSeq: config.atSeq, keyPrefix: "shard:" } });
+const transport = transportModule.createNodeServiceClientTransport({ root: config.hostRoot, socketPath: config.socketPath, environment: { PATH: "/usr/bin:/bin" }, timeoutMs: 30000 });
+try {
+  const frames = transport.exchange({ hello: hello, request: request });
+  if (frames.length !== 2) {
+    writeFileSync(config.resultPath, JSON.stringify({ ok: false, detail: "frame-count:" + frames.length }));
+    process.exit(2);
+  }
+  const response = frames[1];
+  const declared = new DataView(response.buffer, response.byteOffset, 4).getUint32(0, false);
+  if (declared !== response.length - 4) {
+    writeFileSync(config.resultPath, JSON.stringify({ ok: false, detail: "frame-boundary" }));
+    process.exit(3);
+  }
+  const decoded = serviceModule.decodeStateServiceFrame(response);
+  if (!decoded.ok || decoded.value.frame !== "response") {
+    writeFileSync(config.resultPath, JSON.stringify({ ok: false, detail: decoded.ok ? String(decoded.value.frame) : decoded.error.detail }));
+    process.exit(4);
+  }
+  const body = decoded.value.body;
+  const records = body && Array.isArray(body.records) ? body.records : [];
+  const lastIndex = records.length - 1;
+  const result = {
+    ok: true,
+    frameBytes: response.length,
+    recordCount: records.length,
+    firstKey: records.length > 0 ? records[0].key : null,
+    lastKey: lastIndex >= 0 ? records[lastIndex].key : null,
+    digest: createHash("sha256").update(response).digest("hex"),
+  };
+  writeFileSync(config.resultPath, JSON.stringify(result));
+} catch (error) {
+  writeFileSync(config.resultPath, JSON.stringify({ ok: false, detail: String(error) }));
+  process.exit(5);
+}
+`;
+
+describe("GH-417 AC-19 data — host service concurrency rehearsal", () => {
+  test("concurrent root-addressed clients on two roots plus a lazily admitted third root share one host service, lock and socket with byte-exact large replies, no cross-root write and a concurrent second start refused", async () => {
+    mkdirSync(TMP, { recursive: true });
+    const base = mkdtempSync(join(TMP, "gh417-accept-rehearsal-"));
+    const hostRoot = makeHostRoot(base);
+    const home = join(base, "home");
+    mkdirSync(home, { recursive: true, mode: 0o700 });
+    const repoA = createRepository(base, "repo-a");
+    const repoB = createRepository(base, "repo-b");
+    const environment: Record<string, string> = {
+      HOME: home,
+      PATH: `${dirname(process.execPath)}:${process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin"}`,
+      [GH417_STATE_ENV]: hostRoot,
+    };
+    const stateRootA = productionStateRoot({
+      environment,
+      cwd: repoA,
+      homeDirectory: home,
+      brand: GH417_BRAND,
+    });
+    const stateRootB = productionStateRoot({
+      environment,
+      cwd: repoB,
+      homeDirectory: home,
+      brand: GH417_BRAND,
+    });
+    mkdirSync(stateRootA, { recursive: true, mode: 0o700 });
+    mkdirSync(stateRootB, { recursive: true, mode: 0o700 });
+    const socketPath = join(hostRoot, "state-service.sock");
+    const lockPath = join(hostRoot, "state-service.lock");
+    const spawned: ReturnType<typeof Bun.spawn>[] = [];
+    const service = Bun.spawn(
+      [process.execPath, GH417_BIN, "--json", "state", "service", "start", "--foreground"],
+      { cwd: repoA, env: environment, stdout: "ignore", stderr: "ignore" },
+    );
+    spawned.push(service);
+    try {
+      let readyLock: Record<string, unknown> | undefined;
+      const deadline = Date.now() + 15_000;
+      for (;;) {
+        if (service.exitCode !== null) throw new Error("state service exited before ready");
+        if (existsSync(lockPath) && existsSync(socketPath)) {
+          try {
+            const frames = gh417Exchange(hostRoot, socketPath, {
+              operation: "status",
+              shard: { root: stateRootA, shard: "group" },
+            });
+            if (
+              frames.some((frame) => frame.frame === "response" && frame.operation === "status")
+            ) {
+              const parsed: unknown = JSON.parse(readFileSync(lockPath, "utf8"));
+              if (isObject(parsed)) {
+                readyLock = parsed;
+                break;
+              }
+            }
+          } catch {
+            // service still starting
+          }
+        }
+        if (Date.now() >= deadline) throw new Error("timed out waiting for the host state service");
+        await Bun.sleep(50);
+      }
+      expect(readyLock).toBeDefined();
+      if (readyLock === undefined) return;
+
+      const initialFrames = gh417Exchange(hostRoot, socketPath, { operation: "status" });
+      const initialHello = initialFrames.find((frame) => frame.frame === "hello-reply");
+      const initialRoots =
+        initialHello !== undefined && initialHello.frame === "hello-reply"
+          ? initialHello.reply.shards.map((shard) => shard.root)
+          : [];
+      expect(initialRoots).toContain(stateRootA);
+      expect(initialRoots).toContain(stateRootB);
+      expect(readyLock["scope"]).toBe(daemonScopeDigest(hostRoot));
+
+      const repoC = createRepository(base, "repo-c");
+      const stateRootC = productionStateRoot({
+        environment,
+        cwd: repoC,
+        homeDirectory: home,
+        brand: GH417_BRAND,
+      });
+      mkdirSync(stateRootC, { recursive: true, mode: 0o700 });
+      const afterLazy = gh417Exchange(hostRoot, socketPath, {
+        operation: "status",
+        shard: { root: stateRootC, shard: "group" },
+      });
+      expect(
+        afterLazy.some((frame) => frame.frame === "response" && frame.operation === "status"),
+      ).toBe(true);
+      const lazyHello = afterLazy.find((frame) => frame.frame === "hello-reply");
+      const lazyRoots =
+        lazyHello !== undefined && lazyHello.frame === "hello-reply"
+          ? lazyHello.reply.shards.map((shard) => shard.root)
+          : [];
+      expect(lazyRoots).toContain(stateRootC);
+
+      const seedRoot = (root: string): void => {
+        const requests = Array.from({ length: GH417_SEED_COUNT }, (_value, index) => ({
+          kind: "park",
+          recordKey: `shard:${String(index + 1)}`,
+          payload: { chunk: GH417_SEED_PAYLOAD },
+        }));
+        const frames = gh417Exchange(hostRoot, socketPath, {
+          shard: { root, shard: "group" },
+          operation: "appendBatch",
+          appendBatch: { requests },
+        });
+        const response = frames.find(
+          (frame) => frame.frame === "response" && frame.operation === "appendBatch",
+        );
+        expect(response, `appendBatch refused for root ${root}`).toBeDefined();
+        if (response === undefined || response.frame !== "response") return;
+        const body = response.body;
+        const outcomes = isObject(body) && Array.isArray(body["outcomes"]) ? body["outcomes"] : [];
+        expect(outcomes).toHaveLength(GH417_SEED_COUNT);
+      };
+      seedRoot(stateRootA);
+      seedRoot(stateRootB);
+      seedRoot(stateRootC);
+
+      const markers: readonly (readonly [string, string])[] = [
+        [stateRootA, "root-a-only"],
+        [stateRootB, "root-b-only"],
+        [stateRootC, "root-c-only"],
+      ];
+      for (const [root, marker] of markers) {
+        const frames = gh417Exchange(hostRoot, socketPath, {
+          shard: { root, shard: "group" },
+          operation: "append",
+          append: { kind: "park", recordKey: "gh417:marker", payload: { marker } },
+        });
+        expect(
+          frames.some((frame) => frame.frame === "response" && frame.operation === "append"),
+        ).toBe(true);
+      }
+
+      const clientScript = join(base, "gh417-client.ts");
+      writeFileSync(clientScript, gh417ClientSource());
+      const rootsToRead = [stateRootA, stateRootB, stateRootC];
+      const clientProcs = rootsToRead.map((root, index) => {
+        const resultPath = join(base, `client-${String(index)}.json`);
+        const configPath = join(base, `client-${String(index)}-config.json`);
+        writeFileSync(
+          configPath,
+          JSON.stringify({
+            hostRoot,
+            socketPath,
+            root,
+            atSeq: GH417_SEED_COUNT + 1,
+            resultPath,
+          }),
+        );
+        const proc = Bun.spawn([process.execPath, clientScript, configPath], {
+          cwd: process.cwd(),
+          stdout: "ignore",
+          stderr: "ignore",
+        });
+        spawned.push(proc);
+        return proc;
+      });
+      const secondStart = Bun.spawn(
+        [process.execPath, GH417_BIN, "--json", "state", "service", "start", "--foreground"],
+        { cwd: repoB, env: environment, stdout: "ignore", stderr: "ignore" },
+      );
+      spawned.push(secondStart);
+      const exits = await Promise.all([
+        ...clientProcs.map((proc) => proc.exited),
+        secondStart.exited,
+      ]);
+      for (const index of [0, 1, 2]) {
+        expect(exits[index], `client-${String(index)} exit`).toBe(0);
+      }
+      expect(exits[3]).not.toBe(0);
+      for (const index of [0, 1, 2]) {
+        const resultPath = join(base, `client-${String(index)}.json`);
+        const result: unknown = JSON.parse(readFileSync(resultPath, "utf8"));
+        expect(isObject(result) ? result["ok"] : undefined).toBe(true);
+        expect(isObject(result) ? result["recordCount"] : undefined).toBe(GH417_SEED_COUNT);
+        expect(Number(isObject(result) ? result["frameBytes"] : 0)).toBeGreaterThan(
+          LARGE_REPLY_FRAME_BYTES,
+        );
+        expect(typeof (isObject(result) ? result["digest"] : undefined)).toBe("string");
+      }
+
+      for (const [root, marker] of markers) {
+        const frames = gh417Exchange(hostRoot, socketPath, {
+          shard: { root, shard: "group" },
+          operation: "readRecords",
+          readRecords: { atSeq: GH417_SEED_COUNT + 1, keyPrefix: "gh417:" },
+        });
+        const response = frames.find(
+          (frame) => frame.frame === "response" && frame.operation === "readRecords",
+        );
+        expect(response).toBeDefined();
+        const text = JSON.stringify(response);
+        expect(text).toContain(marker);
+        for (const [, otherMarker] of markers) {
+          if (otherMarker === marker) continue;
+          expect(text).not.toContain(otherMarker);
+        }
+      }
+
+      const lockAfter: unknown = JSON.parse(readFileSync(lockPath, "utf8"));
+      expect(isObject(lockAfter) ? lockAfter["pid"] : undefined).toBe(readyLock["pid"]);
+      expect(isObject(lockAfter) ? lockAfter["token"] : undefined).toBe(readyLock["token"]);
+      const named = gh417FindNamedEntries(hostRoot, ["state-service.lock", "state-service.sock"]);
+      expect(named.sort()).toEqual([lockPath, socketPath].sort());
+    } finally {
+      for (const proc of spawned) {
+        try {
+          proc.kill();
+        } catch {
+          // already exited
+        }
+      }
+      for (const proc of spawned) {
+        try {
+          await proc.exited;
+        } catch {
+          // already exited
+        }
+      }
+      rmSync(base, { recursive: true, force: true });
+    }
+  }, 120_000);
+});
+
+describe("GH-417 AC-19 data — concurrent restart reconciliation and lane lease claim", () => {
+  test("a lease claim issued with restart reconciliation parks an unvouchable lane, preserves its identity and counts quarantined capacity until provider evidence", async () => {
+    const fixture = makeAuditStore("gh417-reconcile-rehearsal");
+    try {
+      const { store } = fixture;
+      const laneRef = "GH-417";
+      const otherRef = "GH-418";
+      const effectId = "effect-gh417-concurrent";
+      const seededLane = {
+        schema: DAEMON_LANE_PAYLOAD_SCHEMA,
+        ref: laneRef,
+        state: "delivering" as const,
+        sessionId: "session-gh417",
+        processId: process.pid,
+        spawnOrdinal: 1,
+        recordedAt: GH417_NOW_ISO,
+        executionIdentity: {
+          launchToken: `launch-${laneRef}`,
+          processGroupId: process.pid,
+          leaderProcessStartMs: 1,
+          leaderStartMs: 1,
+          processStartMs: 1,
+          root: fixture.root,
+        },
+      };
+      expect(appendDaemonLane(store, "seed-gh417", seededLane).ok).toBe(true);
+      for (const ref of [laneRef, otherRef]) {
+        const declared = declareQueueEntry(store, {
+          ref,
+          repository: GH417_REPO,
+          repositoryRoot: "/work/widgets",
+          priority: 1,
+          recordedAt: GH417_NOW_ISO,
+          fenceToken: `seed-${ref}`,
+        });
+        expect(declared.ok).toBe(true);
+      }
+      const acquired = store.acquireFence("seed-gh417-external-lease");
+      expect(acquired.ok).toBe(true);
+      if (acquired.ok) {
+        const leaseRecord = {
+          schema: QUEUE_LEASE_SCHEMA,
+          leaseId: `${GH417_REPO}#dispatch@${GH417_NOW_ISO}`,
+          scope: "worktree" as const,
+          repository: GH417_REPO,
+          holder: "dispatch",
+          ref: laneRef,
+          runner: "dispatch",
+          weightClass: "standard" as const,
+          operation: "acquired" as const,
+          acquiredAt: GH417_NOW_ISO,
+          heartbeatAt: GH417_NOW_ISO,
+          ttlMs: GH417_TTL_MS,
+          recordedAt: GH417_NOW_ISO,
+          capacityBasis: "external-operation" as const,
+          effectId,
+        };
+        const appended = store.append(acquired.value.handle, {
+          kind: QUEUE_LEASE_RECORD_KIND,
+          recordKey: queueLaneLeaseRecordKey(GH417_REPO, laneRef),
+          payload: leaseRecord,
+        });
+        expect(appended.ok).toBe(true);
+        store.releaseFence(acquired.value.handle);
+      }
+
+      const recovery: DaemonRecoveryPort = {
+        readRestarts: () => ({ ok: true, records: [] }),
+        appendRestart: (record: EconomicsRestartRecord) => ({
+          ok: true,
+          appended: true,
+          record,
+        }),
+        ensureExhaustion: (record: EconomicsExhaustionRecord) => ({
+          ok: true,
+          appended: true,
+          record,
+        }),
+        raiseQuestion: ({ ref }) => ({ ok: true, questionId: `q-${ref}` }),
+      };
+      const staleMs = GH417_NOW_MS + GH417_TTL_MS + 1_000;
+      const staleIso = new Date(staleMs).toISOString();
+      const [reconciled, claimed] = await Promise.all([
+        Promise.resolve().then(() =>
+          reconcileDaemon({
+            store,
+            fenceToken: "recon-gh417",
+            instanceId: "instance-gh417",
+            nowIso: GH417_NOW_ISO,
+            restartBound: 3,
+            reconcileMaxLanes: 200,
+            recover: recovery,
+          }),
+        ),
+        Promise.resolve().then(() =>
+          claimQueueLease(store, {
+            ref: otherRef,
+            holder: "dispatch",
+            runner: "dispatch",
+            weightClass: "standard",
+            nowIso: staleIso,
+            nowMs: staleMs,
+            fenceToken: "claim-gh418",
+            noRenewal: true,
+            lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+          }),
+        ),
+      ]);
+      expect(reconciled.ok).toBe(true);
+      if (reconciled.ok) {
+        const decision = reconciled.decisions.find((entry) => entry.ref === laneRef);
+        expect(decision?.action).toBe("park");
+      }
+      const lanes = readDaemonLanes(store);
+      expect(lanes.ok).toBe(true);
+      if (lanes.ok) {
+        const latest: unknown = lanes.records.at(-1);
+        expect(isObject(latest) ? latest["state"] : undefined).toBe("parked");
+        expect(JSON.stringify(latest)).toContain(`launch-${laneRef}`);
+      }
+      expect(claimed.ok).toBe(false);
+      if (!claimed.ok) expect(claimed.code).toBe("queue.lease-conflict");
+
+      const receipt = appendCommandReceipt(store, "receipt-gh417-concurrent", {
+        schema: COMMAND_RECEIPT_SCHEMA,
+        effectId,
+        attempt: 1,
+        queryVerdict: "found",
+        status: "applied",
+        evidence: [{ key: "provider", value: "ok" }],
+        recordedAt: GH417_NOW_ISO,
+      });
+      expect(receipt.ok).toBe(true);
+      const leases = readQueueLeases(store);
+      expect(leases.ok).toBe(true);
+      if (leases.ok) {
+        const releasedEvidence = leases.records.some((record) => {
+          const raw: unknown = record;
+          if (!isObject(raw) || raw["ref"] !== laneRef) return false;
+          const evidence = raw["releaseEvidence"];
+          return Array.isArray(evidence) && evidence.length > 0;
+        });
+        expect(releasedEvidence).toBe(true);
+      }
+      const admitted = claimQueueLease(store, {
+        ref: otherRef,
+        holder: "dispatch",
+        runner: "dispatch",
+        weightClass: "standard",
+        nowIso: staleIso,
+        nowMs: staleMs,
+        fenceToken: "claim-gh418-after-evidence",
+        noRenewal: true,
+        lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+      });
+      expect(admitted.ok).toBe(true);
+    } finally {
+      removeRoot(fixture.root);
     }
   }, 30_000);
 });
