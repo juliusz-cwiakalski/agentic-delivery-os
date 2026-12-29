@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-420"
-revision: 21
+revision: 22
 generatedBy: "contract path-sync@0.1.0"
 title: "Provider choice follows quota: admission reads a fresh observation and parks an entry with headroom"
 kind: "feature"
@@ -280,6 +280,8 @@ work:
         - "packages/core/src/contracts/provider-profile.ts"
         - "packages/core/src/contracts/index.ts"
         - "tests/behaviour/provider-quota-evaluation.test.ts"
+        - "doc/changes/2026-12/2026-12-20--GH-601--sqlite-record-load-measurements/fixture-distribution.test.ts"
+        - "doc/changes/2026-12/2026-12-20--GH-601--sqlite-record-load-measurements/fixture-generator.ts"
       steps:
         - id: "PH-02-S01"
           action: "Author TDR-0102 via @decision-advisor (Proposed; provider.observation group kind under provider.observations:, durability sync-committed-before-ack, 47 group/65 routed, 16 change-shard unchanged, 00-index/00-register rows); add provider.observation to STATE_GROUP_SHARD_KINDS and state-additivity baseline; implement bounded observation read/persist and async refresh seam over preference-chain providers (injected clock/credential/transport/mappings/store, freshness); extend DeepSeek normalization with sourceSummary/balance/basis/floor for clear/below-floor keeping below-floor:top-up and account-unavailable:top-up; update state-shard routing/scope 65/47/16, routed-kind 64 -> 65 in merge-production-composition and held-landing/engine-owned-landing acceptance tests, event-state-additivity and 17-field evidence/profile tests."
