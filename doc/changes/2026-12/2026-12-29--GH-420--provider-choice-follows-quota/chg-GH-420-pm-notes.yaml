@@ -350,3 +350,25 @@ notes:
       runs=26 (all 26 checks success, incl TS tests and aggregate check).
     type: info
     date: "2026-12-29"
+  - text: >-
+      Post-PR base sync to origin/main-tools 9bc874ea3 (GH-396 host-only
+      credential layers and bindings, PR #716): `jaiship sync GH-420` returned
+      conflicted on doc/decisions/00-register.md,
+      doc/spec/features/feature-config-layer.md,
+      tests/checks/doc-conformance.test.ts and
+      tests/structure/store-test-classification.test.ts (merge aborted, head
+      7bf6921d7); @coder merged origin/main-tools into the branch in e09a3888e
+      (parents 9bc874ea3 + 7bf6921d7) unioning GH-396 + GH-420 register rows
+      (ADR-0016 + TDR-0102, related_changes GH-396 + GH-420), both
+      config-layer doc sections with merged catalog count 165 keys (GH-420
+      watch fields inside dynamic record shape), both doc-conformance pin
+      blocks with count pin 162->165, and recomputed store classification
+      scanned 2004 / store-using 414 (base 2002 / 412, 414-entry list);
+      targeted suites 266 pass/0 fail + 220 pass/0 fail + 6 pass/0 fail,
+      typecheck pass, biome 0 errors. Re-sync outcome=up-to-date behind=false
+      baseHead 9bc874ea3 consumed=false recorded=true. Range lint PASS at head
+      e09a3888e (141 commits, 0 offending, base origin/main-tools merge-base
+      9bc874ea3). Next: refresh obligations + gate evidence on synced head,
+      push, CI read.
+    type: info
+    date: "2026-12-29"
