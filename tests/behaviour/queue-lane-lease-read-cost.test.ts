@@ -526,6 +526,7 @@ const seedLiveState = (fixture: RecordingFixture, count: number): void => {
     nowIso: OLD_ISO,
     nowMs: OLD_MS,
     fenceToken: token("seed-old-lease"),
+    lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
   });
   requireOk(oldLease);
 };

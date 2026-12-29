@@ -178,6 +178,12 @@ export const createStateServiceClient = (
   options: StateServiceClientOptions,
 ): StateServiceClient => {
   const { identity, transport, client } = options;
+  // Every request names the invoking root explicitly (GH-417 AC-08/AC-19);
+  // the host service serves every canonical root under the host root.
+  const rootSelector = (shard?: string): StateServiceShardTarget => ({
+    root: identity.stateDirectory,
+    ...(shard === undefined ? {} : { shard }),
+  });
   let nextId = 1;
   let pinnedSeq: number | undefined;
   let recordCount: number | undefined;
@@ -226,6 +232,7 @@ export const createStateServiceClient = (
       throw { code: "state.schema.mismatch", detail: "version-mismatch" };
     }
     for (const descriptor of helloReply.reply.shards) {
+      if (descriptor.root !== identity.stateDirectory) continue;
       if (typeof descriptor.shard === "string" && descriptor.shard.length > 0) {
         servedShardNames.add(descriptor.shard);
       }
@@ -282,7 +289,7 @@ export const createStateServiceClient = (
   const status = (shard?: string): StateServiceStatusSnapshot | undefined => {
     const result = query({
       operation: "status",
-      ...(shard === undefined ? {} : { shard: { root: identity.stateDirectory, shard } }),
+      shard: rootSelector(shard),
     });
     if (!result.ok) return undefined;
     const body = result.value as Partial<StateServiceStatusSnapshot>;
@@ -317,7 +324,7 @@ export const createStateServiceClient = (
     const result = query({
       operation: "fold",
       fold: { atSeq: pinned, fold },
-      ...(shard === undefined ? {} : { shard: { root: identity.stateDirectory, shard } }),
+      shard: rootSelector(shard),
     });
     if (!result.ok) return result;
     return { ok: true, value: result.value as unknown as StateServiceFoldOutcome };
@@ -354,7 +361,7 @@ export const createStateServiceClient = (
           limit: STATE_SERVICE_READ_RECORDS_PAGE_MAX_RECORDS,
           ...(cursor === undefined ? {} : { cursor }),
         },
-        ...(shard === undefined ? {} : { shard: { root: identity.stateDirectory, shard } }),
+        shard: rootSelector(shard),
       });
       if (!result.ok) return result;
       const body = result.value as unknown as StateServiceRecordsOutcome;
@@ -415,7 +422,7 @@ export const createStateServiceClient = (
       const result = query({
         operation: "read",
         read: { atSeq: snapshot.seq, keys: request.requiredKeys },
-        shard: { root: identity.stateDirectory, shard },
+        shard: rootSelector(shard),
       });
       if (!result.ok) {
         if (result.error.code !== "state.keys.missing") {
@@ -459,7 +466,7 @@ export const createStateServiceClient = (
     const result = query({
       operation: "read",
       read: { atSeq, keys: request.requiredKeys },
-      ...(shard === undefined ? {} : { shard: { root: identity.stateDirectory, shard } }),
+      shard: rootSelector(shard),
     });
     if (!result.ok) return result;
     const body = result.value as unknown as StateServiceReadOutcome;
@@ -535,7 +542,7 @@ export const createStateServiceClient = (
       {
         operation: "append",
         append: request,
-        ...(shard === undefined ? {} : { shard: { root: identity.stateDirectory, shard } }),
+        shard: rootSelector(shard),
       } as never,
       { retry: true },
     );
@@ -563,10 +570,9 @@ export const createStateServiceClient = (
       return unshardedRefusal();
     }
     const selected = new Set(shards.filter((shard): shard is string => shard !== undefined));
-    const selector =
-      selected.size === 1
-        ? { shard: { root: identity.stateDirectory, shard: [...selected][0] as string } }
-        : {};
+    const selector = {
+      shard: rootSelector(selected.size === 1 ? ([...selected][0] as string) : undefined),
+    };
     const result = query(
       { operation: "appendBatch", appendBatch: { requests }, ...selector } as never,
       { retry: true },
@@ -596,6 +602,7 @@ export const createStateServiceClient = (
     const result = query({
       operation: "replaceDocument",
       document: { root: identity.stateDirectory, name: request.name, content: request.content },
+      shard: rootSelector(),
     });
     if (!result.ok) return result;
     return { ok: true, value: result.value as unknown as StateDocumentReport };
@@ -605,7 +612,11 @@ export const createStateServiceClient = (
     // The service serialises writes; the client takes no file fence. One fence
     // status read proves the service is still reachable before a gating write.
     try {
-      const reply = call({ operation: "fence", fence: { root: identity.stateDirectory } });
+      const reply = call({
+        operation: "fence",
+        fence: { root: identity.stateDirectory },
+        shard: rootSelector(),
+      });
       if (reply.frame === "refusal") {
         return { ok: false, error: asFailure(identity, reply.refusal) };
       }
@@ -626,7 +637,11 @@ export const createStateServiceClient = (
   });
 
   const fenceStatus = (): StateFenceStatus => {
-    const result = query({ operation: "fence", fence: { root: identity.stateDirectory } });
+    const result = query({
+      operation: "fence",
+      fence: { root: identity.stateDirectory },
+      shard: rootSelector(),
+    });
     if (!result.ok) return { held: true, stale: false };
     const body = result.value as Partial<StateFenceStatus>;
     return {
@@ -640,6 +655,7 @@ export const createStateServiceClient = (
     const result = query({
       operation: "recoverFence",
       fence: { root: identity.stateDirectory, token },
+      shard: rootSelector(),
     });
     if (!result.ok) return result;
     return { ok: true, value: result.value as unknown as StateFenceRecoveryReport };
@@ -825,6 +841,7 @@ export const createStateServiceClient = (
     const result = query({
       operation: "readStoreArtifact",
       artifact: { root: identity.stateDirectory, name: request.name },
+      shard: rootSelector(),
     });
     if (!result.ok) return result;
     return { ok: true, value: result.value as unknown as StateStoreArtifact };
@@ -838,6 +855,7 @@ export const createStateServiceClient = (
     const result = query({
       operation: "ensureStoreArtifact",
       artifact: { root: identity.stateDirectory, name: request.name },
+      shard: rootSelector(),
     });
     if (!result.ok) return result;
     return { ok: true, value: result.value as unknown as StateStoreArtifact };
@@ -924,13 +942,15 @@ export type StateServiceStoreDecision =
   | { readonly kind: "unavailable"; readonly code: typeof STATE_SERVICE_UNAVAILABLE_CODE };
 
 /**
- * Decide which store the invoking composition uses.
+ * Decide which store the invoking composition uses (GH-417 AC-08).
  *
  * - `--no-service` forces the file path with one warning.
  * - No live lock uses the file path with one warning.
- * - A live lock with a reachable service uses the service.
- * - A live lock whose socket is unreachable is a declared refusal; it never
- *   falls back, because two writers must never exist on one root.
+ * - A live host service that answers for the invoking root uses the service,
+ *   regardless of which canonical root started it.
+ * - A live lock whose socket is unreachable (or whose holder cannot be
+ *   identified) is a declared refusal; it never falls back to the file path,
+ *   because no root may be served by two writers while the host service is live.
  */
 export const decideStateServiceComposition = (input: {
   readonly noService: boolean;
@@ -941,9 +961,6 @@ export const decideStateServiceComposition = (input: {
 }): StateServiceStoreDecision => {
   if (input.noService) return { kind: "file", warning: STATE_SERVICE_DISABLED_WARNING };
   if (!input.lockLive) return { kind: "file", warning: STATE_SERVICE_ABSENT_WARNING };
-  if (input.servedRoot === "foreign") {
-    return { kind: "file", warning: STATE_SERVICE_ABSENT_WARNING };
-  }
   if (input.servedRoot === "unknown") {
     return { kind: "unavailable", code: STATE_SERVICE_UNAVAILABLE_CODE };
   }

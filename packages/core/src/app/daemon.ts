@@ -15,6 +15,7 @@ import {
   DAEMON_LANE_KEY_PREFIX,
   DAEMON_LANE_PAYLOAD_SCHEMA,
   DAEMON_LANE_RECORD_KIND,
+  DAEMON_LANE_STATES,
   DAEMON_PREEMPTION_KEY_PREFIX,
   DAEMON_PREEMPTION_PAYLOAD_SCHEMA,
   DAEMON_PREEMPTION_RECORD_KIND,
@@ -87,12 +88,23 @@ const isHeartbeatRecord = (value: unknown): value is DaemonHeartbeatRecord =>
   typeof value.cursor === "number" &&
   isInstant(value.recordedAt);
 
+const isExecutionIdentity = (value: unknown): boolean =>
+  isRecord(value) &&
+  typeof value.launchToken === "string" &&
+  value.launchToken.length > 0 &&
+  (value.processGroupId === undefined || typeof value.processGroupId === "number") &&
+  (value.leaderProcessStartMs === undefined || typeof value.leaderProcessStartMs === "number") &&
+  (value.leaderStartMs === undefined || typeof value.leaderStartMs === "number") &&
+  (value.processStartMs === undefined || typeof value.processStartMs === "number") &&
+  (value.root === undefined || typeof value.root === "string");
+
 const isLaneRecord = (value: unknown): value is DaemonLaneRecord =>
   isRecord(value) &&
   value.schema === DAEMON_LANE_PAYLOAD_SCHEMA &&
   typeof value.ref === "string" &&
-  ["delivering", "detached", "completed", "failed", "preempted"].includes(String(value.state)) &&
+  (DAEMON_LANE_STATES as readonly string[]).includes(String(value.state)) &&
   typeof value.spawnOrdinal === "number" &&
+  (value.executionIdentity === undefined || isExecutionIdentity(value.executionIdentity)) &&
   isInstant(value.recordedAt);
 
 const isReconciliationRecord = (value: unknown): value is DaemonReconciliationRecord =>

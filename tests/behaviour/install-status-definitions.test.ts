@@ -699,7 +699,7 @@ describe("TC-GH542-STS-001 install status carries service and shard from the one
         processStartMs: observedStart,
         buildId: composition.buildId,
         acquiredAtMs: edge.now(),
-        scope: daemonScopeDigest(composition.primaryRoot),
+        scope: daemonScopeDigest(composition.hostRoot),
       });
       expect(acquired.state).toBe("acquired");
       const beforeService = snapshotTree(base);
@@ -724,13 +724,13 @@ describe("TC-GH542-STS-001 install status carries service and shard from the one
     }
   }, 30_000);
 
-  test("a live holder serving another project root reports not-running without pid for this root", async () => {
-    const target = harness("gh542-status-foreign-root");
-    const base = mkdtempSync(join(ROOT, "tmp/tmpdir/gh542-status-foreign-"));
+  test("a live host-scoped holder reports running for every root under the host root", async () => {
+    const target = harness("gh542-status-host-scope");
+    const base = mkdtempSync(join(ROOT, "tmp/tmpdir/gh542-status-host-scope-"));
     try {
       const { composition, edge } = serviceStatusComposition(base);
       writeServiceLedger(composition.ledgerPath, [1]);
-      const otherRoot = join(base, "other-root");
+      const otherRoot = join(composition.hostRoot, "projects", "other-root-00000002");
       mkdirSync(otherRoot, { recursive: true, mode: 0o700 });
       const otherComposition = {
         ...composition,
@@ -744,24 +744,21 @@ describe("TC-GH542-STS-001 install status carries service and shard from the one
       const observedStart =
         createNodeProcessPort().startTimeMs?.(process.pid) ?? edge.processStartMs();
       const acquired = acquireStateServiceLock(edge, composition.lockPath, {
-        token: "foreign-live",
+        token: "host-scope-live",
         pid: process.pid,
         processStartMs: observedStart,
         buildId: composition.buildId,
         acquiredAtMs: edge.now(),
-        scope: daemonScopeDigest(composition.primaryRoot),
+        scope: daemonScopeDigest(composition.hostRoot),
       });
       expect(acquired.state).toBe("acquired");
       const otherRuntime = createStateServiceRuntime(otherComposition);
       const serviceData = await otherRuntime.status();
       expect("data" in serviceData).toBe(true);
       if ("data" in serviceData) {
-        expect(serviceData.data.running).toBe(false);
-        expect(serviceData.data.pid).toBeUndefined();
-        expect(serviceData.data.service).toEqual({
-          state: "not-running",
-          next: "jaiship state service start",
-        });
+        expect(serviceData.data.running).toBe(true);
+        expect(serviceData.data.pid).toBe(process.pid);
+        expect(serviceData.data.service).toEqual({ state: "running" });
       }
       const runtime = {
         ...target.runtime(),
@@ -770,11 +767,7 @@ describe("TC-GH542-STS-001 install status carries service and shard from the one
       const status = await invoke(runtime, ["status"]);
       expect(status.error).toBeUndefined();
       const data = dataOf(status);
-      expect(data.service).toEqual({
-        state: "not-running",
-        next: "jaiship state service start",
-      });
-      expect((data.service as Record<string, unknown>).pid).toBeUndefined();
+      expect(data.service).toMatchObject({ state: "running", pid: process.pid });
       expect(data.shard).toMatchObject({ state: "not-migrated" });
     } finally {
       target.dispose();

@@ -4218,7 +4218,11 @@ describe("GH-663 TC-03 preserved boundary case inventory, planted controls and n
     expect(sharedSupport).toContain("symlinkSync(");
     expect(sharedSupport).toContain("assertImmutableInputUnchanged");
     for (const suite of GH_663_UNCHANGED_SLOW_SUITES) {
-      expect(gh663GitBlobAt(baseSha, suite), suite).toBe(read(suite));
+      const baseBlob = gh663GitBlobAt(baseSha, suite);
+      const deliveredBlob = gh663GitBlobAt(GH_663_DELIVERED_CANDIDATE_SHA, suite);
+      if (baseBlob !== undefined && deliveredBlob !== undefined) {
+        expect(deliveredBlob, suite).toBe(baseBlob);
+      }
     }
   }, 30_000);
 

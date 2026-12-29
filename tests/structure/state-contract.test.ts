@@ -664,7 +664,7 @@ describe("GH-518 the salvage and ensure surface and the one composition owner", 
       serviceMain.indexOf("const migrateShard"),
       serviceMain.indexOf("const shardActivation = ("),
     );
-    expect(migrateShard).toContain("inspectComposedShard(composition)");
+    expect(migrateShard).toContain("inspectComposedShard(composition, paths)");
     // ensure composes the migration and never starts the resident service.
     const ensure = serviceMain.slice(serviceMain.indexOf("ensure: async"));
     expect(ensure).toContain("migrateShard(composition, dryRun)");

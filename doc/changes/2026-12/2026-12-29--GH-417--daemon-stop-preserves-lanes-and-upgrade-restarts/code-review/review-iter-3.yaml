@@ -1,0 +1,88 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-417
+branch: fix/GH-417/daemon-stop-preserves-lanes-and-upgrade-restarts
+status: PASS
+summary: "Round 3 was the targeted delta re-review of the RFIND-22 fix, from the round-2 verdict 861fc34ea to HEAD 87245c499 (contract revision 22; the only source commit in the delta is fe7d93ea6, five files, +129/-21, of which the semantic change is one guard in packages/core/src/domain/daemon-reconcile.ts and one negative test). censusProvesProcessAbsent now takes the recorded leader pid and returns false when it is not a positive integer or when any census member carries it, so a live leader whose btime-derived start identity shifted after an NTP step or slew is no longer proven gone: the decision falls through the census branch, the service-manager branch is unreachable for a live leader because daemon-compose.ts:1129 composes that report only when processPort.isAlive (signal 0) is false, and the lane parks non-failed with its lease and lane-cap held. Genuine absence is unchanged: a leader absent from the members with no member carrying the recorded identity still yields terminal-failed with kernel-identity-absent. Reproduced with a direct domain probe of the pre-fix and post-fix modules on ten identical evidence sets: the pre-fix code returns terminal-failed for the live shifted leader and the post-fix code parks it, while reattach, genuine-absence release, orphan-child release, unobservable census, absent census, pid reuse in another group, undefined processId and foreign process group all read as expected. Fresh candidate obligations PROOF-01..19 are recorded PASS at candidate e45d31302, tree e4a259d73, with every body available and tool-observed, and there is no source difference between e45d31302 and HEAD outside doc/changes; behaviour 42/42, acceptance 261/261 across 20 files, a 12-file superset of PROOF-16 at 141/141 and pnpm typecheck exit 0 were reproduced directly, biome check is clean on the five touched files, lint change passes and plan validate reads valid/full/ready. RFIND-22 is confirmed resolved; RFIND-10 and RFIND-11 stay closed from round 2; RFIND-23..27 are accepted by the PM with expiry 2027-03-31 and are not re-raised. No material finding stands. One useful process finding is recorded on the review tooling, outside this change's scope: the PM's ceiling raise for round 3 is written as a review.verdict with verdict pass under the reviewer's event key before any seat runs, so the seat's own pass is an idempotent duplicate; a seat fail keeps a distinct key and still lands, and resolved findings close only through the seat's verdict command."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 1
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+plan_gaps: []
+test_coverage_gaps: []
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+reviewed_delta:
+  from: "861fc34ea (round-2 verdict)"
+  to: "87245c499 (HEAD; round-start receipt round 3)"
+  source_commits:
+    - "fe7d93ea6 feat(GH-417): update packages/core/src/app/daemon-reconcile.ts — RFIND-22 fix: packages/core/src/domain/daemon-reconcile.ts (+leaderPid guard and comment), packages/core/src/app/daemon-reconcile.ts (format only), tests/behaviour/daemon-reconciliation.test.ts (+1 negative test), tests/behaviour/daemon-crash-restart.test.ts and tests/behaviour/daemon-supervisor-install.test.ts (format only)"
+  bookkeeping_commits:
+    - "ebdefa324 workflow reopen delivery (RFIND-22)"
+    - "4d2064a2f, 0628703bb, 60ff68855, f7aa910ad, 0a996bfeb PM accepts RFIND-23..27, expiry 2027-03-31"
+    - "488d8d520, 56f4e8bb1 pm-notes"
+    - "e45d31302 resolve RFIND-22 (events.jsonl +1)"
+    - "bb7b4b33f workflow delivery complete (events.jsonl +21)"
+    - "6e935d97a review rounds allowed round 3 --allow (events.jsonl +1, seq 271)"
+    - "87245c499 round-start receipt round 3"
+  source_tree_check: "git diff --stat e45d31302..HEAD -- . ':(exclude)doc/changes/**' is empty, so the candidate-leg run at e45d31302 covers the source tree at HEAD exactly"
+rfind_22_closure:
+  verdict: "RESOLVED - confirmed"
+  fix: "packages/core/src/domain/daemon-reconcile.ts:99-117 — censusProvesProcessAbsent(identity, leaderPid, census) returns false unless leaderPid is a positive integer and no census member has member.pid === leaderPid; the identity comparison runs only afterwards. Call site :171 passes evidence.lane.processId."
+  why_sound_in_production: "daemon-supervision.ts:306 and :315 derive executionIdentity.processGroupId and the lane processId from the same started.processId, and both harness spawn sites (adapters/src/host/index.ts:268 and :451) spawn detached with shell false, so the lane process leads its own process group and the recorded pid is the group leader the census reads under pgrp (adapters/src/daemon/process.ts:83-92). A lane without processId also has no processGroupId and was already unprovable by census (:105), so the new undefined-pid guard adds no park-forever regression."
+  backstop_independence: "daemon-compose.ts:1125-1130 composes serviceManagerReport only when !processPort.isAlive(identity.processGroupId); process.ts:135 implements isAlive as killImpl(pid, 0), a signal-0 probe that does not read btime, so a live shifted leader never reaches the service-manager release. serviceManagerReport has exactly one producer (daemon-compose.ts:1139)."
+  single_census_consumer: "processGroupCensus is read at one site (daemon-compose.ts:1117) and classified by decideDaemonLane only; kernel-identity-absent elsewhere (queue.ts:4940, contracts/queue.ts:64) is the release-evidence kind, not a classifier. No second census false-death path exists."
+  contract_alignment: "AC-09 (a lane with neither census nor vouch evidence is parked, never assumed dead, capacity quarantined), AC-10 (release only on kernel-checked identity proving the process gone or the service manager's report) and TDR-0095 C-12/D-5.3 and D-5.4 hold; the fix only narrows the release predicate. AC-11 and the external-operation path are untouched (PROOF-11 15/15)."
+  negative_test: "tests/behaviour/daemon-reconciliation.test.ts 'a live leader pid with a mismatched btime-derived identity parks the lane and keeps capacity quarantined' — leader pid 4300 present with processStartMs 6500 against a recorded 6000; asserts action park, no releaseEvidence, lane parked with identity intact, lease not released, GH-418 blocked on lane-cap, zero restarts and no questions. PROOF-09 went 13 to 14."
+  direct_probe: "tmp/opencode-r3/domain-probe.log (script /tmp/opencode/gh417-r3/probe.ts; pre-fix module from git show fe7d93ea6^): case A live shifted leader pre-fix terminal-failed [kernel-identity-absent] -> post-fix park; B matching survivor reattach both; C leader killed, empty group terminal-failed both; D leader dead with orphan child terminal-failed both; E unobservable park both; F no census park both; G pid reused in another group terminal-failed both; H live shifted leader with a service-manager report releases via service-manager-report at the domain level (unreachable in production behind the isAlive guard); I undefined processId pre-fix terminal-failed -> post-fix park; J foreign process group park both; mismatches=0."
+  mutation_note: "No fault set targets the census predicate (.jaiship/mutation holds default, gh-629-outbox-bounded-fold, proof11-consumer) and the removal leg reverts every changed source file of the change, so obligation mutate could not isolate this guard; the pre-fix versus post-fix domain probe on identical evidence is the equivalent kill and is cited above. The source tree, the contract and the capsule were not edited to simulate the fault."
+  residual: "A btime-shifted lane that later finishes normally is classified interrupted/terminal-failed rather than completed when its leader is next seen absent — the proven-dead identified-lane outcome already recorded as RFIND-26 and accepted by the PM; not re-raised."
+obligations:
+  candidate_leg: "PROOF-01..19 recorded PASS at candidate e45d31302, tree e4a259d73, 13:21-13:23Z: PROOF-01/02/03 13/13, PROOF-09 14/14, PROOF-10 10/10, PROOF-11 15/15, PROOF-16 130/130, PROOF-17 293/293, PROOF-18 49/49, PROOF-19 7/7; all 19 evidence bodies available and tool-observed (evidence show); runner summary tmp/run-logs-runner/2026-12-29/142104-candidate-leg-all-proofs.log OVERALL_EXIT=0"
+  acceptance_base_leg: "unchanged from round 1: PROOF-18 base FAIL 7 failed and PROOF-19 base FAIL 2 failed at tree 7c6aba0e (expected red), earlier ERROR attempt at dbd047c7; the base leg runs once per change and the fix touches no acceptance file"
+  mutation: "PROOF-16/17 mutants killed in round 1 (seq 160/161) still stand; no targeted fault set exists for the census guard — see direct_probe"
+  direct_observation: "behaviour daemon-reconciliation + daemon-lane-supervision + daemon-crash-restart + queue-lane-lease 42 pass/0 fail/347 expects; acceptance tests/acceptance 261 pass/0 fail/7591 expects across 20 files in 186 s; 12-file superset of PROOF-16 141 pass/0 fail; pnpm typecheck exit 0 (6 packages + tests/types + acceptance verification); biome check 5 files clean; lint change pass (paths and commands warn only, oversized corpus skipped); plan validate valid/full/ready; review rounds allowed round 3 allowed=no material_findings=1 ceiling=3, round raised by the PM at seq 271"
+  evidence_log: "tmp/opencode-r3/direct-behaviour.log, direct-behaviour-42.log, direct-acceptance.log, direct-typecheck.log, direct-proof16.log, domain-probe.log"
+flags_addons:
+  thin-coverage: "PROOF-16 baseline 130/130 recorded PASS at e4a259d73; the fix sits on packages/core/src/domain/daemon-reconcile.ts, a surface already under the active thin-coverage flag — no new flag, no misclassification"
+  contract: "PROOF-17 consumer check 293/293 recorded PASS; no contract member changed by fe7d93ea6"
+  data: "PH-01 acceptance first; PROOF-18/19 candidate PASS 49/49 and 7/7, base FAIL expected red; acceptance 261/261 reproduced"
+  irreversible: "no changeset or package version touched by the delta"
+  first-of-a-kind: "no adapters/src change in the delta beyond test files"
+watchlist: "unchanged from round 2 (46 touch paths, ownerGateRequired=false); the delta touches the watchlist imports domain/daemon-reconcile.ts (PROOF-09/10/11), app/daemon-reconcile.ts and the TC-09, TC-04 and TC-01/02/03/16 test files; no CI workflow or test configuration path"
+findings_status:
+  RFIND-10: "closed in round 2 — unchanged"
+  RFIND-11: "closed in round 2 — unchanged"
+  RFIND-22: "resolved by coder at seq 249, confirmed by this round; closed by this verdict"
+  RFIND-23..27: "accepted by PM seq 244-248, expiry 2027-03-31 — not re-raised (census reader still suite-untested, remediation still rode no step.done, docs still omit the no-producer limitation, proven-dead outcome still unrecorded, empty MainPID still reads pid 0)"
+lifecycle_note: "Working tree carried one uncommitted tool-written event at review time: gate.outcome seq 272 appended by verify during this round's own lint change run; it is not a hand edit and lands with the verdict commit. Fold state review; plan validate valid/full/ready. The round-3 review.verdict event in the capsule is the PM's ceiling raise (seq 271, same event key as a reviewer pass for round 3); this seat's verdict is an idempotent duplicate of that key and its record lives in this artifact's review_seat block and in the RFIND-22 closure events the verdict lands."
+residuals:
+  - "Pre-existing queue add then second service-backed append failure (wal.ts:139) and aggregate host-load flakes — RFIND-20, accepted, not re-raised"
+findings:
+  - id: F-1
+    rfind: RFIND-28
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/cli/src/commands/review.ts:892"
+    message: "Outside this change's scope, in the review tooling: `review rounds allowed --allow --reason` records the PM's or CEO's ceiling raise through buildReviewVerdict with verdict pass and the reviewer's identity, and the event key (finding-lifecycle.ts:838-845) carries reader, round and verdict but not the artifact, so the raise occupies the key a seat's own pass for that round would use. Observed here as seq 271 at 13:24:52Z, before round-start-3 (87245c499) and before this seat ran: nextReviewerRound already answers round 4, and a seat `--round 3 --verdict pass` is an idempotent duplicate (adapters/src/file/capsule.ts:252-260) while a seat fail keeps a distinct key. The spec page (feature-finding-lifecycle.md:126) describes the raise as a round decision with the reason, not as a pass verdict under the reviewer's key."
+    suggestion: "File a ticket on the review tooling: either give the raise its own artifact-free identity or verdict value, or record it under the raising role so a seat's pass and a raise never share a key; the mitigations to cite are that resolved findings close only through the seat's verdict command and a seat fail still lands."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-29T13:40:00Z"
+next_step: PROCEED
+next_commands:
+  - "jaiship review finding add-batch GH-417 --round 3 --reader reviewer --from-file tmp/opencode-r3/round3-findings.yaml (RFIND-28, useful)"
+  - "jaiship review verdict GH-417 --reader reviewer --round 3 --verdict pass (recorded by this review; closes RFIND-22)"
+  - "PM: jaiship workflow next GH-417 to fold review complete and proceed to quality_gates (@runner pnpm check, ./scripts/lint-commit-range.sh --base main-tools); decide RFIND-28 by acceptance with an expiry or a ticket on the review tooling"

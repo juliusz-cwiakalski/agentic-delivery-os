@@ -28,10 +28,15 @@ const executor = (
     readonly available?: boolean;
     readonly observation?: LaneObservation;
     readonly start?: boolean;
+    readonly processId?: number;
   } = {},
 ): { port: LaneExecutorPort; calls: string[] } => {
   const calls: string[] = [];
-  const handle: LaneHandle = { sessionId: "session-a", harnessKind: "opencode" };
+  const handle: LaneHandle = {
+    sessionId: "session-a",
+    harnessKind: "opencode",
+    ...(options.processId === undefined ? {} : { processId: options.processId }),
+  };
   return {
     calls,
     port: {
@@ -93,6 +98,54 @@ describe("GH-238 lane supervision", () => {
       const lanes = readDaemonLanes(store);
       expect(lanes.ok).toBe(true);
       if (lanes.ok) expect(lanes.latest).toMatchObject({ ref: "GH-238", state: "delivering" });
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("a launched lane records its execution identity and preserves it through completion", async () => {
+    const { root, store } = isolation();
+    try {
+      const fake = executor({
+        processId: 9876,
+        observation: { observable: true, progress: "progressing", done: true },
+      });
+      const result = await runSupervisionCycle({
+        store,
+        fenceToken: "fence",
+        ports: {
+          executor: fake.port,
+          nextAction: () => action,
+          claim: () => ({ ok: true, leaseId: "lease-identity" }),
+          release: () => true,
+          nowIso: () => NOW,
+          launchIdentity: {
+            newLaunchToken: () => "launch-GH-238-test",
+            root: "/work/tree",
+            processStartTimeMs: (pid) => (pid === 9876 ? 1_234_567 : undefined),
+          },
+        },
+      });
+      expect(result.mode).toBe("completed");
+      const lanes = readDaemonLanes(store);
+      expect(lanes.ok).toBe(true);
+      if (!lanes.ok) return;
+      const expected = {
+        launchToken: "launch-GH-238-test",
+        processGroupId: 9876,
+        leaderProcessStartMs: 1_234_567,
+        root: "/work/tree",
+      };
+      expect(lanes.latest).toMatchObject({
+        ref: "GH-238",
+        state: "completed",
+        executionIdentity: expected,
+      });
+      expect(
+        lanes.records.every(
+          (record) => record.executionIdentity?.launchToken === expected.launchToken,
+        ),
+      ).toBe(true);
     } finally {
       removeRoot(root);
     }

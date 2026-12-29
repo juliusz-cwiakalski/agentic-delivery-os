@@ -6317,7 +6317,7 @@ describe("GH-571 TC-DOCREC-006 the current truth states the per-child-step provi
         "a retry path naming re-running `jaiship dispatch <ref>`",
         "The advice to raise `lane.provisioning-bound` is timedOut-gated: it appears only when the child's `ran.timedOut` is true and is omitted for a non-timeout exit failure.",
         "The lane lease is claimed before provisioning and is not renewed between claim and the first post-spawn wake",
-        "Operators must set `queue.lease-ttl` above that provisioning worst case",
+        "Operators should set `queue.lease-ttl` above that provisioning worst case",
         "A lease renewal after fresh provisioning is recorded as a proposed follow-up only, with no ticket created in this change; core dispatch lease behaviour is unchanged and `packages/core/src/app/dispatch.ts` stays unchanged.",
       ],
       [
@@ -8033,7 +8033,7 @@ const GH591_HEADER_PHRASES: readonly string[] = [
 ];
 
 const gh591ExpectedLastUpdated = (page: string): string =>
-  page === "doc/spec/nonfunctional.md" ? "2026-12-26" : "2026-12-19";
+  page === "doc/spec/nonfunctional.md" ? "2026-12-29" : "2026-12-19";
 
 const gh591FrontMatterViolations = (page: string, text: string): string[] => {
   const failures: string[] = [];
@@ -8419,11 +8419,13 @@ const GH611_CONFLICT_PAIRS = [
   },
   {
     condition: "repo-exclusive lease",
-    remedy: "wait for the operator or daemon holder to release or expire",
+    remedy:
+      "wait for the named holder to release the repository lease with confirmed-finish, kernel-identity-absent or service-manager-report evidence, or for the effect owner to record terminal applied or failed provider evidence for an external-operation lease (capacity stays quarantined until evidence)",
   },
   {
     condition: "lane cap",
-    remedy: "wait for a lane to end, raise lane.max-concurrent-lanes, or close out a merged lane",
+    remedy:
+      "wait for a lane to release with evidence, raise lane.max-concurrent-lanes, or close out a merged lane",
   },
 ] as const;
 
@@ -8460,12 +8462,12 @@ const GH611_DISPATCH_ROWS = [
 const GH611_SCHEDULING_PINS = [
   "the claim resolves a live lease absent from the pre-fence snapshot between fence holds inside one claim invocation and never reads files under the fence",
   "a renewal refused `state.lock.busy` retries one derived step (`queue.lease-ttl / 8`) after the refusal returns",
-  "a stale same-ref lease younger than two TTLs with a run in flight refuses `queue.single-flight` under either holder; otherwise the lease is renewed or taken over as delivered",
+  "a stale same-ref lease younger than two TTLs with a run in flight refuses `queue.single-flight` under either holder; otherwise the same holder's stale same-ref lease renews its identity and another holder's stale same-ref lease refuses quarantined capacity as above",
 ] as const;
 
 const GH611_SCHEDULING_ROWS = [
   "| dispatch family | a stale same-ref lease younger than two TTLs whose recorded session's run is in flight",
-  "| dispatch family | live lane count at or above the cap",
+  "| dispatch family | capacity count (every repository lease for other refs, live or stale/quarantined, until evidence releases it) at or above the cap, work item not live (claim composed without a live-scope reader), or a requesting ref whose own declared scope is unreadable",
 ] as const;
 
 const gh611Flat = (text: string): string => text.replace(/\s+/g, " ").trim();
@@ -8554,11 +8556,13 @@ describe("GH-611 TC-05 the guide rows and reconciled specs pin every condition, 
     const removedRemedy = gh611Violations({
       ...base,
       guideText: base.guideText.replace(
-        "wait for a lane to end, raise lane.max-concurrent-lanes, or close out a merged lane",
+        "wait for a lane to release with evidence, raise lane.max-concurrent-lanes, or close out a merged lane",
         "",
       ),
     });
-    expect(removedRemedy.join("\n")).toContain("lane cap: wait for a lane to end");
+    expect(removedRemedy.join("\n")).toContain(
+      "lane cap: wait for a lane to release with evidence",
+    );
     const removedDispatch = gh611Violations({
       ...base,
       dispatchText: base.dispatchText.replaceAll("claim-fence", "claim-WAIT"),
@@ -9725,7 +9729,7 @@ const GH615_FRONT_MATTER_PAGES = [
     lastUpdated: "2026-12-26",
     relatedDecisions: true,
   },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26", relatedDecisions: false },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-29", relatedDecisions: false },
 ] as const;
 
 const gh615DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
@@ -13827,7 +13831,7 @@ const GH639_FRONT_MATTER: readonly {
     lastUpdated: "2026-12-26",
     relatedDecisions: true,
   },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26", relatedDecisions: false },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-29", relatedDecisions: false },
   { page: "doc/guides/change-lifecycle.md", relatedDecisions: false },
 ];
 
@@ -14729,7 +14733,7 @@ const GH658_FRONT_MATTER: readonly {
   },
   {
     page: "doc/spec/features/feature-state-layer.md",
-    lastUpdated: "2026-12-26",
+    lastUpdated: "2026-12-29",
     keepsRelatedChanges: ["GH-586", "GH-614"],
     needsTdr0098: false,
   },
@@ -14892,12 +14896,12 @@ describe("GH-658 TC-08 the three specs state the durable run identity, ownership
       const original = pageText(row.page) ?? "";
       const staleDate = (target: string): string | undefined =>
         target === row.page
-          ? original.replace("last_updated: 2026-12-26", "last_updated: 2026-12-23")
+          ? original.replace(`last_updated: ${row.lastUpdated}`, "last_updated: 2026-12-23")
           : pageText(target);
       if (
         !gh658FrontMatterViolations(staleDate)
           .join("\n")
-          .includes(`${row.page}: last_updated is not 2026-12-26`)
+          .includes(`${row.page}: last_updated is not ${row.lastUpdated}`)
       ) {
         failures.push(`${row.page}: a stale last_updated was not detected`);
       }
@@ -16150,7 +16154,7 @@ const GH586_PAGES = [
 const GH586_ROWS: readonly Gh586Row[] = [
   {
     page: "doc/guides/engine-first-operations.md",
-    lastUpdated: "2026-12-26",
+    lastUpdated: "2026-12-29",
     required: [
       "**Closeout of a merged dirty lane.**",
       "`<state root>/closeout-lane-files/<ref>/`",
@@ -16229,7 +16233,7 @@ const GH586_ROWS: readonly Gh586Row[] = [
   },
   {
     page: "doc/spec/features/feature-state-layer.md",
-    lastUpdated: "2026-12-26",
+    lastUpdated: "2026-12-29",
     required: [
       "**Closeout lane-file destination:**",
       "`<state root>/closeout-lane-files/<workItemRef>/`",
@@ -16920,7 +16924,7 @@ const GH661_FRONT_MATTER: readonly {
   },
   { page: "doc/spec/features/feature-verify-gates.md", lastUpdated: "2026-12-26" },
   { page: "doc/spec/features/feature-peak-pausing.md", lastUpdated: "2026-12-26" },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26" },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-29" },
   {
     page: "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
     lastUpdated: "2026-12-26",
@@ -17935,7 +17939,7 @@ const GH665_FRONT_MATTER: readonly {
     lastUpdated: "2026-12-26",
   },
   { page: "doc/spec/features/feature-verify-gates.md", lastUpdated: "2026-12-26" },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26" },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-29" },
   { page: "doc/spec/features/feature-quality-gates-and-pr.md", lastUpdated: "2026-12-26" },
   { page: "doc/spec/features/feature-peak-pausing.md", lastUpdated: "2026-12-26" },
   { page: "doc/guides/change-lifecycle.md" },
@@ -18709,7 +18713,7 @@ const GH593_GLOBAL_STALE = [
 const GH593_ROWS: readonly Gh593Row[] = [
   {
     page: "doc/spec/features/feature-state-layer.md",
-    lastUpdated: "2026-12-26",
+    lastUpdated: "2026-12-29",
     required: [
       "Resource accounting is not a state record",
       "`<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`",
@@ -18869,7 +18873,7 @@ const GH593_ROWS: readonly Gh593Row[] = [
   },
   {
     page: "doc/spec/features/feature-harness-adapters.md",
-    lastUpdated: "2026-12-26",
+    lastUpdated: "2026-12-29",
     required: [
       "## 6a. Opt-in resource accounting worker spans",
       "delivery.resource.span.v1",
@@ -18897,6 +18901,7 @@ const GH593_ROWS: readonly Gh593Row[] = [
   },
   {
     page: "doc/spec/features/feature-session-lifecycle-economics.md",
+    lastUpdated: "2026-12-29",
     required: [
       "There is no CPU field in the shape, no CPU-derived value in the evaluation, and no CPU signal source.",
       "No CPU field exists in the signal shape, no adapter maps a CPU fact, and a CPU-only reading cannot classify a verdict.",
@@ -19269,7 +19274,7 @@ const GH663_FRONT_MATTER: readonly {
 }[] = [
   {
     page: "doc/spec/nonfunctional.md",
-    lastUpdated: "2026-12-26",
+    lastUpdated: "2026-12-29",
     distribution: "internal",
     keepsRelatedChanges: ["GH-591", "GH-615", "GH-639", "GH-661", "GH-665"],
     needsTdr0098: false,
@@ -20024,7 +20029,7 @@ const GH667_FRONT_MATTER: readonly {
   },
   {
     page: GH667_STATE_LAYER_PAGE,
-    lastUpdated: "2026-12-26",
+    lastUpdated: "2026-12-29",
     distribution: "internal",
     keepsRelatedChanges: ["GH-568", "GH-586"],
     needsTdr0098: false,
@@ -20503,6 +20508,16 @@ export const gh659Violations = (
   return failures;
 };
 
+const gh659ExpectedLastUpdated = (page: string): string =>
+  [
+    "doc/spec/features/feature-dispatch-engine.md",
+    "doc/spec/features/feature-autonomous-delivery.md",
+    "doc/spec/features/feature-scheduling-engine.md",
+    "doc/guides/engine-first-operations.md",
+  ].includes(page)
+    ? "2026-12-29"
+    : "2026-12-26";
+
 export const gh659FrontMatterViolations = (
   rows: readonly Gh659Row[],
   pageText: (page: string) => string | undefined,
@@ -20529,7 +20544,10 @@ export const gh659FrontMatterViolations = (
     if (String(parsed.ados_distribution) !== row.distribution) {
       failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
     }
-    const expectedLastUpdated = expectedReconciledDate(row.page, "2026-12-26");
+    const expectedLastUpdated = expectedReconciledDate(
+      row.page,
+      gh659ExpectedLastUpdated(row.page),
+    );
     if (String(parsed.last_updated) !== expectedLastUpdated) {
       failures.push(`${row.page}: last_updated is not ${expectedLastUpdated}`);
     }
@@ -20633,7 +20651,7 @@ describe("GH-659 TC-15 the ten reconciled pages and guide state the bounded PR-t
     for (const row of GH659_ROWS) {
       const page = row.page;
       const original = pageText(page) ?? "";
-      const expectedDate = expectedReconciledDate(page, "2026-12-26");
+      const expectedDate = expectedReconciledDate(page, gh659ExpectedLastUpdated(page));
       const staleDate = (target: string): string | undefined =>
         target === page
           ? original.replace(`last_updated: ${expectedDate}`, "last_updated: 2026-12-18")
@@ -21789,6 +21807,8 @@ export const gh566DocViolations = (
 
 const GH566_FRONT_MATTER_DATES: Readonly<Record<string, string>> = {
   "doc/spec/features/feature-config-layer.md": "2026-12-29",
+  "doc/spec/features/feature-harness-adapters.md": "2026-12-29",
+  "doc/spec/features/feature-doctor.md": "2026-12-29",
 };
 
 export const gh566FrontMatterViolations = (
@@ -22324,6 +22344,16 @@ export const gh555Violations = (
   return failures;
 };
 
+const gh555ExpectedLastUpdated = (page: string): string =>
+  [
+    "doc/spec/features/feature-config-layer.md",
+    "doc/spec/features/feature-harness-adapters.md",
+    "doc/spec/features/feature-dispatch-engine.md",
+    "doc/spec/features/feature-result-contract.md",
+  ].includes(page)
+    ? "2026-12-29"
+    : "2026-12-26";
+
 export const gh555FrontMatterViolations = (
   rows: readonly Gh555Row[],
   pageText: (page: string) => string | undefined,
@@ -22343,7 +22373,10 @@ export const gh555FrontMatterViolations = (
     if (String(parsed.ados_distribution) !== row.distribution) {
       failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
     }
-    const expectedLastUpdated = expectedReconciledDate(row.page, row.lastUpdated ?? "2026-12-26");
+    const expectedLastUpdated = expectedReconciledDate(
+      row.page,
+      row.lastUpdated ?? gh555ExpectedLastUpdated(row.page),
+    );
     if (String(parsed.last_updated) !== expectedLastUpdated) {
       failures.push(`${row.page}: last_updated is not ${expectedLastUpdated}`);
     }
@@ -22414,7 +22447,10 @@ describe("GH-555 the reconciled specs and glossary state the shared background s
           failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
         }
       }
-      const expectedDate = expectedReconciledDate(row.page, row.lastUpdated ?? "2026-12-26");
+      const expectedDate = expectedReconciledDate(
+        row.page,
+        row.lastUpdated ?? gh555ExpectedLastUpdated(row.page),
+      );
       const staleDate = (target: string): string | undefined =>
         target === row.page
           ? original.replace(`last_updated: ${expectedDate}`, "last_updated: 2026-12-20")

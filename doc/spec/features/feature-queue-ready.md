@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The read-only queue-ready ready-set command: the `queue ready` grammar and canonical-ref bounds, the six closed tri-state readiness conditions and their declared sources, the all-six-satisfied ready rule with named blocking conditions, provider-agnostic identity resolution and the numeric suffix bridge, close association and classification by the repository branch convention, deterministic class ranking, the six-group bounded reason vocabulary, the nine provider-derived output caps with the single `value-clamped` marker and deterministic byte-budget reduction, the bounded `delivery.queue-ready.v1` machine payload and human digest, the read-only and credential boundary posture, error-identity reuse, the dispatch claim's in-claim admission order — declared-path overlap admission from a pre-fence live-scope read with the fail-closed unreadable-scope rule, the retained numeric cap for a claim composed without a scope reader, the recorded-lane resume's live-scope re-resolution outside the fence with budget-alone retry of `state.store.torn` and `state.lock.busy` through the claim-fence delay until the queue lease TTL 90 000 ms is spent across lane resolution, pre-fence scope resolution and claim, overlap refusal naming the overlap, and tolerance of another lane's unreadable lease or declared-scope record while a refusal for the requesting lane's own unreadable record names its lane and bounded record key, and the per-requesting-ref sync budget skipped only for a recorded-lane resume while a fresh dispatch keeps the refusal — beside the unchanged sibling `queue claim` renewal and its `repo-exclusive` repository exclusivity, the GH-686 provisioning-lane admission arm (a provisioning live lane is a live lease whose ref has no durable `dispatch.lane` record and no durable `dispatch.lane-worktree` record yet, or a newly claimed live lease whose `acquiredAt` is later than the newest durable record's `recordedAt` and whose recorded worktree path is absent on disk; live-scope precedence lets the newest `dispatch.lane` record decide with a `worktreePath` reading that worktree and a pathless record reading the invoking checkout regardless of any `dispatch.lane-worktree` record, else the newest pre-session `dispatch.lane-worktree` record's `worktreePath`; the provisioning lane is re-resolved outside the fence through the bounded `claim-fence` wait within `queue.lease-ttl` 90 000 ms and refuses `; scope:unresolved; ref:<ref>; cause:retry-exhausted` at the bound while a genuinely unreadable existing lane still fails closed `scope:unreadable; ref:<ref>` (the absent-record arm requires a readable empty durable ledger: a failed or torn `dispatch.lane` ledger read, or a failed or torn `dispatch.lane-worktree` ledger read when no `dispatch.lane` record exists for the ref, is not an absent record and fails a fresh dispatch closed at once with `scope:unreadable; ref:<ref>` and zero `claim-fence` waits; a decisive `dispatch.lane` record is read alone so a failed or torn `dispatch.lane-worktree` ledger read never overrides it, and a resuming lane keeps its `queue.lease-conflict` overlap refusal on a readable decisive record while still tolerating another lane's genuinely unreadable or provisioning record)), and the fixture corpus plus opt-in live-smoke evidence model."
 links:
-  related_changes: ["GH-176", "GH-183", "GH-238", "GH-338", "GH-347", "GH-349", "GH-404", "GH-412", "GH-413", "GH-472", "GH-497", "GH-541", "GH-585", "GH-611", "GH-630", "GH-686", "GH-439"]
+  related_changes: ["GH-176", "GH-183", "GH-238", "GH-338", "GH-347", "GH-349", "GH-404", "GH-412", "GH-413", "GH-472", "GH-497", "GH-541", "GH-585", "GH-611", "GH-417", "GH-630", "GH-686", "GH-439"]
   related_decisions: ["ADR-0003", "ADR-0004", "ADR-0006", "ADR-0007", "ODR-0003", "TDR-0032", "TDR-0050", "TDR-0080"]
   contracts:
     - "packages/core/src/contracts/queue-ready.ts"
@@ -409,8 +409,10 @@ whose recorded session's run is in flight refuses `queue.single-flight` under
 either holder after the recorded session's published run state is read once
 outside the fence through the delivered session-introspection seam, bound to the
 fence entry it precedes (idle, unknown, a harness declaring no
-session-introspection, or a lease at least two TTLs old takes the delivered
-renewed or taken-over arm, never refused indefinitely); an overlapping live
+session-introspection, or a lease at least two TTLs old takes the own-holder
+renewed arm; another holder's stale same-ref lease is quarantined capacity and
+refuses `queue.lease-conflict` with `; stale-lease; capacity-quarantined`, never
+taken over on timeout); an overlapping live
 lane's declared paths, a live lane whose contract or plan cannot be read or does
 not validate, a live `repo-exclusive` lease (which refuses every lane), or an
 unresolved snapshot mismatch that outlives the lease-TTL re-resolution budget
@@ -420,15 +422,20 @@ refuses `queue.lease-conflict`, the bounded detail naming
 cause:retry-exhausted` (`cause:snapshot-fixed` for a fixed snapshot with no
 resolver) — while a disjoint scope is admitted independent of the numeric cap; a
 claim composed without a live-scope reader keeps the numeric-cap refusal at or
-above `lane.max-concurrent-lanes`, naming `lane-cap` at every cap (above cap `1`
+above `lane.max-concurrent-lanes` — counting every repository lease for other
+refs, live or stale/quarantined, until confirmed-finish,
+kernel-identity-absence, service-manager-report or external-operation provider
+evidence releases it — naming `lane-cap` at every cap (above cap `1`
 the bounded detail appends `cap:<n>; live:<n>`) and appending
 `requesting-scope:unreadable` when the requesting ref's own declared scope is
 unreadable; a declared budget that cannot fund the lane refuses
 `queue.budget-unmet`; the requesting ref's own consumed sync iteration refuses
 `queue.sync-budget-exhausted` on a fresh dispatch, never another live ref's (a
 recorded-lane resume skips only that refusal); otherwise the claim
-acquires the `worktree`-scope lane lease under `queue.leases:<repository>#<ref>`,
-or takes over a stale one with incident evidence. Under the GH-686 provisioning
+acquires the `worktree`-scope lane lease under `queue.leases:<repository>#<ref>`;
+a same-holder stale same-ref lease renews its identity while another holder's
+stale same-ref lease refuses quarantined capacity and is never taken over on
+timeout. Under the GH-686 provisioning
 arm, a provisioning live lane is a live lease whose ref has no durable
 `dispatch.lane` record and no durable `dispatch.lane-worktree` record yet, or a
 newly claimed live lease whose `acquiredAt` is later than the newest durable
@@ -534,4 +541,5 @@ per-pass capacity and the `repo-free` readiness condition above are different
 controls: in the scheduler's own readiness pass `repo-free` reports the
 repository's free lane slots — satisfied when the candidate holds one, or when the
 live lane count is below `lane.max-concurrent-lanes`; a live `repo-exclusive`
-lease fills every slot.
+lease fills every slot, while lane-cap admission counts every repository lease
+for other refs including stale/quarantined ones until evidence releases it.

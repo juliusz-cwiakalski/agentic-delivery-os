@@ -16,7 +16,7 @@ references:
   - "Delivery vehicle: #142"
   - "Related change: GH-146"
 links:
-  related_changes: ["GH-435", "GH-146", "GH-148", "GH-185", "PDEV-514", "PDEV-516", "GH-180", "GH-280", "GH-286", "GH-288", "GH-348", "GH-365", "GH-436", "GH-542", "GH-573"]
+  related_changes: ["GH-435", "GH-146", "GH-148", "GH-185", "PDEV-514", "PDEV-516", "GH-180", "GH-280", "GH-286", "GH-288", "GH-348", "GH-365", "GH-436", "GH-417", "GH-542", "GH-573"]
   decisions: ["TDR-0002", "TDR-0056", "TDR-0057", "TDR-0095", "ADR-0015"]
 ---
 
@@ -282,9 +282,11 @@ remains available and reports the hold; `status` carries it in its digest as
 in production as the forty-third prompt-required family with the
 complete `DoctorComposition`: its provider check stays `ok` while appending one
 non-failing annotation reason and a bounded detail, and its state check reports
-the per-root resident state service running fact and shard facts from one
-bounded read-only full-depth verdict read, naming `state service start` (or
-starting the daemon) and `state service migrate` when either is not ready. That
+the host-scoped resident state service running fact and shard facts from one
+bounded read-only full-depth verdict read (a live identified host service reports
+running for every canonical root under the host root), naming `state service
+start` (or starting the daemon) and `state service migrate` when either is not
+ready. That
 reported depth is two constant-time byte digests over bytes as read through one
 core FNV-1a digest, and a reported read over an 8 MiB migrated store completes
 within 1,000 ms (TDR-0095 D-2.2).
@@ -301,39 +303,51 @@ the install-to-daemon-restart chain is verified on the host by the answered
 CEO-owned PR-gate host verification action under delegated autonomous authority
 — a delegated CEO action at the PR gate, not a human wait. The artifact-changing
 `install` paths and `install migrate` refuse a live daemon unless `--stop-daemon`
-is given, stop it through the delivered stop path (which stops the resident
-state service cleanly only when its lock holder serves the daemon's own
-root; a foreign or unknown holder is left running and reported) and restart
-nothing; the daemon unit is restarted outside
-the CLI, and the daemon start takes the daemon lock, ensures the state service
-on the new build, binds its store to it and only then writes its first record,
-so the daemon's records cross the service's socket and no process writes a root
-offline beside a live service of that root (TDR-0095 C-10, D-1.9), with no manual
-start. The service lock's liveness is one identity rule for every reader — a
-record is live only when its pid is alive and the recorded process start time is
-the live process's own; any other record is stale and is replaced at the next
-acquire, is read as no live service on the file path and is never signalled —
-and where no start time can be observed the record reads live and unidentified
-with the manual remedy (confirm the holder with the host's process tools, stop
-it by its pid, or remove `<host root>/state-service.lock` once it is gone) while
-`state service stop` signals nothing and answers `noop`, and every composition
-and lifecycle refusal names the holder's pid and build, whether it serves this
-root, and the remedy. At a quiet window after the PR is ready, the CEO installs
-the PR-head candidate, confirms `state service status` reports `running=true` and
-`shards=migrated` without manual start, restarts the daemon unit on the new
-build and confirms the service runs on it, stops the daemon in `drain` and
-`immediate` modes with an in-flight lane confirming the service stops cleanly
-while the lane keeps running, observes the cross-root check with a daemon and
-its service live for one root (a read-only command in a second root
-answers on the file path behind the one warning line and not
-`state.service.unavailable`, the served root's command answers over the
-socket with no warning, the second root's `state service status` and `install
-status` report the service not running and its doctor reports
-`state.service-not-running` with its existing fix hint, and the second root's
-daemon start is refused with the named conflict while the first service is
-untouched), records the observed command output as PR/change evidence, and
-restores the prior install on failure. The PM keeps the action
-visible at the PR gate until the observed host evidence lands.
+is given, stop it through the delivered stop path — which records delivering
+lanes detached while leaving them running and stops the host-scoped resident
+state service cleanly only when its lock holder is that host root's host service
+(one pid-targeted `SIGTERM` to an identified holder; a holder that is not this
+host root's host service, or an unknown holder, is left running and reported) —
+and after a successful artifact-replacing swap that stopped a live daemon,
+`install` starts the daemon only through its recorded supervisor: the supervisor
+starts the unit, confirms active state through the installed service manager,
+waits for a fresh daemon instance and reports `drained and started again` with
+that instance id and pid; with no supervisor managing the stopped daemon,
+`install` starts nothing and reports `stopped, not managed by a supervisor` with
+the exact `jaiship daemon start` command. Both units render `KillMode=process`
+with no unit dependency so repeated stop/start cycles neither kill healthy
+children nor start a second owner. The fresh daemon start takes the daemon lock,
+ensures the host-scoped state service on the new build, binds its store to it
+and only then writes its first record, so the daemon's records cross the
+service's socket and no process writes a root offline beside a live service of
+that root (TDR-0095 C-10, D-1.9), with no manual start. The service lock's
+liveness is one identity rule for every reader — a record is live only when its
+pid is alive and the recorded process start time is the live process's own; any
+other record is stale and is replaced at the next acquire, is read as no live
+service on the file path and is never signalled — and where no start time can be
+observed the record reads live and unidentified with the manual remedy (confirm
+the holder with the host's process tools, stop it by its pid, or remove
+`<host root>/state-service.lock` once it is gone) while `state service stop`
+signals nothing and answers `noop`, and every composition and lifecycle refusal
+names the holder's pid and build, whether it is this host root's host service,
+and the remedy. At a quiet window after the PR is ready, the CEO installs the
+PR-head candidate, confirms `state service status` reports `running=true` and
+`shards=migrated` without manual start for every canonical repository and product
+root under the host root (one host-scoped service, lock and socket over isolated
+per-root ledgers, with lazy root admission, root-addressed clients and no
+foreign-root file fallback while live), confirms the supervised `install
+--stop-daemon` upgrade reports a drained-and-started-again fresh instance and an
+unsupervised stopped daemon reports `stopped-not-supervised` with `jaiship daemon
+start` while a dry-run reports `daemon: unchecked` with zero daemon reads or
+writes, stops the daemon in `drain` and `immediate` modes with an in-flight lane
+confirming the host state service stops cleanly while the lane keeps running
+(lane stdout/stderr are lane-owned files inherited as descriptors with no parent
+pipe, so the lane writes across the stop and restart; the cross-process stop
+reports `detached_lanes=<count>` and each `detached_lane=<ref>`, and `daemon
+status` lists `lane=<ref>:detached`), confirms repeated stop/restart cycles with
+manager-confirmed single ownership, records the observed command output as
+PR/change evidence, and restores the prior install on failure. The PM keeps the
+action visible at the PR gate until the observed host evidence lands.
 
 ### `ADOS_HOOK_ENV_V1` protocol and scope
 

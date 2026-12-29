@@ -8,6 +8,9 @@
  * The containerized-executor seam is the injected runner type, not this module.
  */
 import { spawn } from "node:child_process";
+import { closeSync, fstatSync, mkdirSync, openSync, readSync } from "node:fs";
+import { dirname } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import type { Writable } from "node:stream";
 import type {
   HarnessSpawnRunner,
@@ -23,6 +26,87 @@ const TRUNCATION_MARKER = "[output truncated]";
 const KILL_GRACE_MS = 100;
 const FORWARDED_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 type ForwardedSignal = (typeof FORWARDED_SIGNALS)[number];
+/** File-backed lane output tail cadence and bounded chunk read per tick. */
+const FILE_TAIL_INTERVAL_MS = 10;
+const FILE_READ_CHUNK_BYTES = 64 * 1024;
+const FILE_READ_CHUNKS_PER_TICK = 4;
+const LANE_OUTPUT_FILE_MODE = 0o600;
+
+/** Open one lane-owned output destination before spawn, creating its directory. */
+const openLaneOutputFile = (path: string): { readonly fd: number; readonly size: number } => {
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  const fd = openSync(path, "a", LANE_OUTPUT_FILE_MODE);
+  try {
+    return { fd, size: fstatSync(fd).size };
+  } catch (error) {
+    try {
+      closeSync(fd);
+    } catch {
+      // The descriptor close is best effort.
+    }
+    throw error;
+  }
+};
+
+type FileTail = {
+  readonly fd: number;
+  offset: number;
+  readonly decoder: StringDecoder;
+  readonly buffer: Buffer;
+  readonly onText: (text: string) => void;
+};
+
+const createFileTail = (
+  fd: number,
+  startOffset: number,
+  onText: (text: string) => void,
+): FileTail => ({
+  fd,
+  offset: startOffset,
+  decoder: new StringDecoder("utf8"),
+  buffer: Buffer.allocUnsafe(FILE_READ_CHUNK_BYTES),
+  onText,
+});
+
+/** Drain up to `maxChunks` bounded chunks from one file tail. */
+const drainFileTail = (tail: FileTail, maxChunks: number): void => {
+  for (let chunk = 0; chunk < maxChunks; chunk += 1) {
+    let bytesRead: number;
+    try {
+      bytesRead = readSync(tail.fd, tail.buffer, 0, tail.buffer.length, tail.offset);
+    } catch {
+      return;
+    }
+    if (bytesRead <= 0) return;
+    tail.offset += bytesRead;
+    const text = tail.decoder.write(tail.buffer.subarray(0, bytesRead));
+    if (text.length > 0) tail.onText(text);
+  }
+};
+
+/** Flush a tail to EOF and return any decoded trailing bytes. */
+const finishFileTail = (tail: FileTail): string => {
+  for (;;) {
+    let bytesRead: number;
+    try {
+      bytesRead = readSync(tail.fd, tail.buffer, 0, tail.buffer.length, tail.offset);
+    } catch {
+      break;
+    }
+    if (bytesRead <= 0) break;
+    tail.offset += bytesRead;
+    const text = tail.decoder.write(tail.buffer.subarray(0, bytesRead));
+    if (text.length > 0) tail.onText(text);
+  }
+  const trailing = tail.decoder.end();
+  if (trailing.length > 0) tail.onText(trailing);
+  try {
+    closeSync(tail.fd);
+  } catch {
+    // The descriptor close is best effort.
+  }
+  return trailing;
+};
 
 /**
  * The child-stdin listener is a benign observer. A child that exits before
@@ -315,16 +399,81 @@ const createLineChannel = (): LineChannel => {
  */
 export const createHostSpawnStarter = (): HarnessSpawnStarter => {
   return (file, args, options: HarnessSpawnStreamOptions): HarnessSpawnStream => {
-    const child = spawn(file, [...args], {
-      cwd: options.cwd,
-      env: { ...options.env },
-      // GH-347 API-5, TDR-0051 DC-2: the runtime leads its OWN process group, so
-      // the session's process tree can be signalled as a group and the caller's
-      // group is never at risk.
-      detached: true,
-      shell: false,
-      windowsHide: true,
-    });
+    const stdoutPath = options.stdoutPath;
+    const stderrPath = options.stderrPath;
+    let openedStdout: { readonly fd: number; readonly size: number } | undefined;
+    let openedStderr: { readonly fd: number; readonly size: number } | undefined;
+    let openFailure: string | undefined;
+    try {
+      if (stdoutPath !== undefined) openedStdout = openLaneOutputFile(stdoutPath);
+      if (stderrPath !== undefined) openedStderr = openLaneOutputFile(stderrPath);
+    } catch (error) {
+      openFailure = error instanceof Error ? error.message : "unknown error";
+      for (const opened of [openedStdout, openedStderr]) {
+        if (opened === undefined) continue;
+        try {
+          closeSync(opened.fd);
+        } catch {
+          // The descriptor close is best effort.
+        }
+      }
+      openedStdout = undefined;
+      openedStderr = undefined;
+    }
+    if (openFailure !== undefined) {
+      const failedChannel = createLineChannel();
+      failedChannel.end();
+      return {
+        lines: failedChannel.lines,
+        completion: Promise.resolve({
+          stdout: "",
+          stderr: `failed to open lane output file: ${openFailure}`,
+          status: 127,
+          timedOut: false,
+        }),
+        acquired: () => undefined,
+        kill: () => undefined,
+      };
+    }
+    const stdio: Array<"pipe" | number> = [
+      "pipe",
+      openedStdout === undefined ? "pipe" : openedStdout.fd,
+      openedStderr === undefined ? "pipe" : openedStderr.fd,
+    ];
+    let child: ReturnType<typeof spawn>;
+    try {
+      child = spawn(file, [...args], {
+        cwd: options.cwd,
+        env: { ...options.env },
+        // GH-347 API-5, TDR-0051 DC-2: the runtime leads its OWN process group, so
+        // the session's process tree can be signalled as a group and the caller's
+        // group is never at risk.
+        detached: true,
+        shell: false,
+        windowsHide: true,
+        stdio,
+      });
+    } catch (error) {
+      for (const opened of [openedStdout, openedStderr]) {
+        if (opened === undefined) continue;
+        try {
+          closeSync(opened.fd);
+        } catch {
+          // The descriptor close is best effort.
+        }
+      }
+      throw error;
+    }
+    // The child owns its inherited lane-output descriptors; the parent holds no
+    // write descriptor for the lane file and creates no output pipe.
+    for (const opened of [openedStdout, openedStderr]) {
+      if (opened === undefined) continue;
+      try {
+        closeSync(opened.fd);
+      } catch {
+        // The descriptor close is best effort.
+      }
+    }
     const channel = createLineChannel();
     let stdout = "";
     let stderr = "";
@@ -337,10 +486,22 @@ export const createHostSpawnStarter = (): HarnessSpawnStarter => {
     const completion = new Promise<HarnessSpawnRunnerResult>((resolve) => {
       resolveCompletion = resolve;
     });
+    let handleTimer: ReturnType<typeof setTimeout> | undefined;
+    let sessionTimer: ReturnType<typeof setTimeout> | undefined;
+    let tailTimer: ReturnType<typeof setInterval> | undefined;
+    let stdoutTail: FileTail | undefined;
+    let stderrTail: FileTail | undefined;
+
+    const stopTailTimer = (): void => {
+      if (tailTimer === undefined) return;
+      clearInterval(tailTimer);
+      tailTimer = undefined;
+    };
 
     const complete = (result: HarnessSpawnRunnerResult): void => {
       if (completed) return;
       completed = true;
+      stopTailTimer();
       if (handleTimer !== undefined) clearTimeout(handleTimer);
       if (sessionTimer !== undefined) clearTimeout(sessionTimer);
       resolveCompletion?.(result);
@@ -353,6 +514,33 @@ export const createHostSpawnStarter = (): HarnessSpawnStarter => {
         channel.push(lineBuffer.slice(0, boundary));
         lineBuffer = lineBuffer.slice(boundary + 1);
         boundary = lineBuffer.indexOf("\n");
+      }
+    };
+
+    const appendStdout = (chunk: string): void => {
+      if (stdout.length + chunk.length > MAX_OUTPUT_BYTES) {
+        truncated = true;
+        return;
+      }
+      stdout += chunk;
+    };
+
+    const appendStderr = (chunk: string): void => {
+      if (stderr.length >= MAX_OUTPUT_BYTES) return;
+      const remaining = MAX_OUTPUT_BYTES - stderr.length;
+      stderr += chunk.length > remaining ? chunk.slice(0, remaining) : chunk;
+    };
+
+    const openTail = (
+      path: string | undefined,
+      startOffset: number,
+      onText: (text: string) => void,
+    ): FileTail | undefined => {
+      if (path === undefined) return undefined;
+      try {
+        return createFileTail(openSync(path, "r"), startOffset, onText);
+      } catch {
+        return undefined;
       }
     };
 
@@ -380,25 +568,70 @@ export const createHostSpawnStarter = (): HarnessSpawnStarter => {
       grace.unref();
     };
 
-    child.stdout?.setEncoding("utf8");
-    child.stderr?.setEncoding("utf8");
-    child.stdout?.on("data", (chunk: string) => {
-      splitLines(chunk);
-      if (stdout.length + chunk.length > MAX_OUTPUT_BYTES) {
-        truncated = true;
-        return;
+    if (stdoutPath !== undefined) {
+      stdoutTail = openTail(stdoutPath, openedStdout?.size ?? 0, (text) => {
+        splitLines(text);
+        appendStdout(text);
+      });
+    } else {
+      child.stdout?.setEncoding("utf8");
+      child.stdout?.on("data", (chunk: string) => {
+        splitLines(chunk);
+        appendStdout(chunk);
+      });
+    }
+    if (stderrPath !== undefined) {
+      stderrTail = openTail(stderrPath, openedStderr?.size ?? 0, (text) => {
+        appendStderr(text);
+      });
+    } else {
+      child.stderr?.setEncoding("utf8");
+      child.stderr?.on("data", (chunk: string) => {
+        appendStderr(chunk);
+      });
+    }
+    if (stdoutTail !== undefined || stderrTail !== undefined) {
+      tailTimer = setInterval(() => {
+        if (stdoutTail !== undefined) drainFileTail(stdoutTail, FILE_READ_CHUNKS_PER_TICK);
+        if (stderrTail !== undefined) drainFileTail(stderrTail, FILE_READ_CHUNKS_PER_TICK);
+      }, FILE_TAIL_INTERVAL_MS);
+    }
+
+    const closeTails = (finish: boolean): void => {
+      stopTailTimer();
+      if (stdoutTail !== undefined) {
+        const tail = stdoutTail;
+        stdoutTail = undefined;
+        if (finish) finishFileTail(tail);
+        else {
+          try {
+            closeSync(tail.fd);
+          } catch {
+            // The descriptor close is best effort.
+          }
+        }
       }
-      stdout += chunk;
-    });
-    child.stderr?.on("data", (chunk: string) => {
-      if (stderr.length < MAX_OUTPUT_BYTES) stderr += chunk;
-    });
+      if (stderrTail !== undefined) {
+        const tail = stderrTail;
+        stderrTail = undefined;
+        if (finish) finishFileTail(tail);
+        else {
+          try {
+            closeSync(tail.fd);
+          } catch {
+            // The descriptor close is best effort.
+          }
+        }
+      }
+    };
 
     child.on("error", () => {
+      closeTails(false);
       channel.end();
       complete({ stdout, stderr, status: 127, timedOut });
     });
     child.on("close", (code) => {
+      closeTails(true);
       if (lineBuffer.length > 0) {
         channel.push(lineBuffer);
         lineBuffer = "";
@@ -413,7 +646,6 @@ export const createHostSpawnStarter = (): HarnessSpawnStarter => {
       });
     });
 
-    let handleTimer: ReturnType<typeof setTimeout> | undefined;
     if (options.handleTimeoutMs > 0) {
       handleTimer = setTimeout(() => {
         timedOut = true;
@@ -421,7 +653,6 @@ export const createHostSpawnStarter = (): HarnessSpawnStarter => {
       }, options.handleTimeoutMs);
       handleTimer.unref();
     }
-    let sessionTimer: ReturnType<typeof setTimeout> | undefined;
     const sessionBound = options.sessionTimeoutMs;
     if (sessionBound !== undefined && sessionBound > 0) {
       sessionTimer = setTimeout(() => {

@@ -636,9 +636,7 @@ const writeServiceLock = (
 ): void => {
   rmSync(composition.lockPath, { force: true });
   const scope =
-    record.scope === null
-      ? undefined
-      : (record.scope ?? daemonScopeDigest(composition.primaryRoot));
+    record.scope === null ? undefined : (record.scope ?? daemonScopeDigest(composition.hostRoot));
   const acquired = acquireStateServiceLock(createNodeServiceEdge(), composition.lockPath, {
     token: record.token,
     pid: record.pid,
@@ -888,7 +886,7 @@ describe("GH-542 daemon-owned state-service lifecycle", () => {
       expect(counted.statusCalls()).toBe(0);
       expect(counted.migrateCalls()).toBe(0);
       expect(serviceLockOf(serviceComposition)?.token).toBe("same-token");
-      expect(serviceLockOf(serviceComposition)?.scope).toBe(daemonScopeDigest(base.serviceRoot));
+      expect(serviceLockOf(serviceComposition)?.scope).toBe(daemonScopeDigest(base.hostRoot));
       const stopped = await runtime.stop({ mode: "immediate" });
       expect("data" in stopped).toBe(true);
       expect(processPort.signals).toEqual([{ pid: 5_002, signal: "SIGTERM" }]);

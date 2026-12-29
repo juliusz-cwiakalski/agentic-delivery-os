@@ -124,6 +124,11 @@ export const createInstallRuntime = (options: InstallRuntimeOptions): InstallRun
   daemon: options.daemon ?? {
     status: async () => ({ running: false }),
     stop: async () => ({ ok: true }),
+    startSupervised: async () => ({
+      ok: false,
+      code: "daemon.state-recovery-failed",
+      detail: "no supervisor is composed",
+    }),
   },
   priorNamespaceArtifacts: options.priorNamespaceArtifacts ?? [],
   ...(options.migration === undefined ? {} : { migration: options.migration }),

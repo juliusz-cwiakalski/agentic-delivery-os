@@ -52,6 +52,7 @@ const renderSystemdUnit = (input: {
     ...(input.workingDirectory === undefined ? [] : [`WorkingDirectory=${input.workingDirectory}`]),
     `Environment=${input.environmentName}=${input.stateDirectory}`,
     "Restart=on-failure",
+    "KillMode=process",
     "",
     "[Install]",
     "WantedBy=default.target",
@@ -251,6 +252,36 @@ export const createSupervisorAdapter = (options: SupervisorAdapterOptions): Supe
         }),
       };
     },
+    start: ({ unit }) => {
+      if (!supervisorSupported(options.platform)) {
+        return {
+          ok: false,
+          code: "daemon.supervisor-unsupported",
+          platform: options.platform,
+          detail: `no ${kind} adapter`,
+        };
+      }
+      const started = run("systemctl", ["--user", "start", unit]);
+      if (started.status !== 0) {
+        return {
+          ok: false,
+          code: "daemon.state-recovery-failed",
+          platform: options.platform,
+          detail: "systemctl-start-failed",
+        };
+      }
+      const active = run("systemctl", ["--user", "is-active", unit]);
+      const state = (active.stdout ?? "").trim();
+      if (active.status !== 0 || state !== "active") {
+        return {
+          ok: false,
+          code: "daemon.state-recovery-failed",
+          platform: options.platform,
+          detail: `systemctl-not-active:${state.length === 0 ? "unknown" : state}`,
+        };
+      }
+      return { ok: true, active: true, unit };
+    },
     uninstall: ({ unit }) => {
       const unitFile = unitPath(options);
       const marker = readMarker(options);
@@ -262,6 +293,39 @@ export const createSupervisorAdapter = (options: SupervisorAdapterOptions): Supe
       fs.remove(unitFile);
       fs.remove(markerPath(options));
       return { removed: true };
+    },
+    reportProcessGone: ({ unit }) => {
+      if (!supervisorSupported(options.platform)) {
+        return {
+          ok: false,
+          code: "daemon.supervisor-unsupported",
+          platform: options.platform,
+          detail: `no ${kind} adapter`,
+        };
+      }
+      const active = run("systemctl", ["--user", "is-active", unit]);
+      const state = (active.stdout ?? "").trim();
+      if (active.status === 0 && state === "active") {
+        return { ok: true, gone: false, detail: `unit-active:${state}` };
+      }
+      if (state !== "inactive" && state !== "failed") {
+        return {
+          ok: true,
+          gone: false,
+          detail: `unit-state:${state.length === 0 ? "unknown" : state}`,
+        };
+      }
+      const main = run("systemctl", ["--user", "show", "--property=MainPID", "--value", unit]);
+      const mainPidText = (main.stdout ?? "").trim();
+      const mainPid = Number(mainPidText);
+      if (main.status === 0 && Number.isFinite(mainPid) && mainPid === 0) {
+        return { ok: true, gone: true, detail: `unit-${state}:main-pid-0` };
+      }
+      return {
+        ok: true,
+        gone: false,
+        detail: `unit-${state}:main-pid-${mainPidText.length === 0 ? "unknown" : mainPidText}`,
+      };
     },
   };
 };
