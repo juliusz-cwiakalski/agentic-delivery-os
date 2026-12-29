@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-420"
-revision: 9
-generatedBy: "contract revise@0.1.0"
+revision: 10
+generatedBy: "contract path-sync@0.1.0"
 title: "Provider choice follows quota: admission reads a fresh observation and parks an entry with headroom"
 kind: "feature"
 changeType: "feat"
@@ -280,6 +280,7 @@ work:
         - "tests/behaviour/merge-production-composition.test.ts"
         - "tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts"
         - "tests/acceptance/engine-owned-landing.acceptance.test.ts"
+        - "packages/core/src/contracts/provider-profile.ts"
       steps:
         - id: "PH-02-S01"
           action: "Author doc/decisions/TDR-0102-provider-observation-record-routing-and-durability.md via @decision-advisor per DEC-04 (Proposed, TDR-0090 C-6 own decision, TDR-0092/TDR-0093 routing row and durability class, group-store kind provider.observation under provider.observations:, durability class sync-committed-before-ack, 47 group/65 routed with 64 base vocabulary + merge.landing-decision and 16 change-shard unchanged), add its row to doc/decisions/00-index.md and one binding row to doc/decisions/00-register.md; add provider.observation to STATE_GROUP_SHARD_KINDS (46 -> 47; PROVIDER_RECORD_KINDS already three in PH-01) and tests/fixtures/events/state-additivity-baseline.json; implement bounded observation record read/persist and refresh seam in existing provider modules using injected clock/credential/transport/mappings/store with freshness age/stale rules and per-chain-provider iteration; extend DeepSeek normalization failure result with sourceSummary and bounded balance/basis/floor for clear and below-floor while keeping below-floor failureClass below-floor:top-up and account-unavailable:top-up; update state-shard-routing/state-shard-scope-boundaries assertions to 65 routed/47 group/16 change-shard, update the routed-kind assertions in tests/behaviour/merge-production-composition.test.ts, tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts and tests/acceptance/engine-owned-landing.acceptance.test.ts from 64 to 65 (expected base red on the old 64 once STATE_ROUTED_KIND_COUNT becomes 65, green after the expected count is updated to 65), update event-state-additivity, provider-watch-evidence-privacy/evidence tests and profile-evidence-bounds fixtures for 17 fields."
