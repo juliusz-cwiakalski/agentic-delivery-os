@@ -177,7 +177,7 @@ work:
     - {path: "tests/structure/defect-f1-merge-refusal-containment.test.ts", reason: "Not affected: this change scopes only latestReviewRound in production.ts; MERGE_COMPOSITION_GATE_FAMILY and its behavior are unchanged."}
     - {path: "tests/structure/merge-classification-conformance.test.ts", reason: "Not affected: this change scopes only latestReviewRound in production.ts; MergeCompositionEmittableFamily and its behavior are unchanged."}
 flags:
-  active: ["thin-coverage"]
+  active: ["thin-coverage", "irreversible"]
   removed: []
   risks: []
 notes:
