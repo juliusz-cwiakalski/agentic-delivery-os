@@ -512,10 +512,7 @@ export const selectProfile = (
           `reviewer seat ${seatName} on provider ${parkedProviders.join(", ")} is recorded ` +
           `unavailable; ${baseMessage}`;
         for (const recorded of recordedDetails) {
-          enriched = truncateToUtf8Bytes(
-            `${enriched}; ${recorded}`,
-            PROFILE_EVIDENCE_MAX_BYTES,
-          );
+          enriched = truncateToUtf8Bytes(`${enriched}; ${recorded}`, PROFILE_EVIDENCE_MAX_BYTES);
         }
         summary = truncateToUtf8Bytes(enriched, PROFILE_EVIDENCE_MAX_BYTES);
       }
