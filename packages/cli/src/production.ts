@@ -356,6 +356,7 @@ import {
   LINT_CHANGE_GATE_SET,
   type LintChangeOutcome,
   type LintChangeRuntime,
+  type LockClassesRead,
   type LoopDelay,
   type LoopLogSink,
   type LoopSessionFacts,
@@ -410,6 +411,7 @@ import {
   parseHostIndexDocument,
   parseInstallRecord,
   parseLcovCoverage,
+  parseLockClasses,
   parseMutationFaultSet,
   parseOpenItemsValue,
   parsePlanMembers,
@@ -613,7 +615,6 @@ import {
   type GateBatteryProcessTreeIdentity,
   HARNESS_KINDS,
   HARNESS_SUPPORTED_VERSION_WINDOW,
-  SUPPORTED_HARNESS_MODES,
   type HandoverState,
   type HarnessCapabilityDeclaration,
   type HarnessEnvironmentBuilder,
@@ -721,6 +722,7 @@ import {
   type StateServiceClientTransportPort,
   type StateStoreIdentity,
   type StateStorePort,
+  SUPPORTED_HARNESS_MODES,
   type SupervisorPort,
   SYSTEMIC_BASE_FAILURE_CONFIRM_TIMEOUT_MS,
   SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES,
@@ -16839,6 +16841,57 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return { ok: true, map: map.map, source: "merge-base" };
     };
     /**
+     * The lock-class table read at the merge base (GH-439 PH-02; DEC-01): the
+     * committed `.jaiship/config.yaml` at the merge base, never the working
+     * tree, so a change cannot widen the locks that classify it. An absent
+     * branch is a readable revision without a table; an unresolvable base, an
+     * absent declaration, an unparseable declaration or an invalid table is
+     * reported unreadable and resolves every declared path hard.
+     */
+    const readLockClassesAtBase = async (): Promise<LockClassesRead> => {
+      const mergeBase = await mergeBaseOf();
+      if (mergeBase === undefined) {
+        return {
+          status: "unreadable",
+          detail: "the merge base is unreadable; every declared path resolves hard",
+        };
+      }
+      let text: string | undefined;
+      try {
+        text = await gitBranches.readCommittedBlobAt({
+          ref: mergeBase,
+          path: COMMAND_POLICY_DECLARATION_PATH,
+          maxBytes: 256 * 1024,
+        });
+      } catch {
+        text = undefined;
+      }
+      if (text === undefined) {
+        return {
+          status: "unreadable",
+          detail: `no ${COMMAND_POLICY_DECLARATION_PATH} is readable at the merge base ${mergeBase}`,
+        };
+      }
+      const parsed = parseConfigYaml(text, "repository-committed", mergeBase);
+      if (!parsed.ok) {
+        return {
+          status: "unreadable",
+          detail: `${COMMAND_POLICY_DECLARATION_PATH} at the merge base ${mergeBase} does not parse`,
+        };
+      }
+      const declared = parsed.facts.values.lockClasses;
+      if (declared === undefined) return { status: "read", base: { ref: mergeBase } };
+      const lock = parseLockClasses(declared);
+      if (!lock.ok) {
+        const first = lock.failures[0];
+        return {
+          status: "unreadable",
+          detail: `the lock-class table at the merge base ${mergeBase} is invalid: ${first?.field ?? "lockClasses"} ${first?.detail ?? "is invalid"}`,
+        };
+      }
+      return { status: "read", base: { ref: mergeBase, table: lock.lockClasses } };
+    };
+    /**
      * One committed surface-map revision for the lint's map rules (GH-437
      * AC-04, AC-05): the declaration at `ref` through the delivered git read,
      * never the working tree. A ref that declares no `surfaceMap` branch is a
@@ -17066,6 +17119,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       } finally {
         rmSync(directory, { recursive: true, force: true });
       }
+    };
+    /** The first stored contract write instant for deterministic conflict order (DEC-04). */
+    const storedContractWriteAt = (ref: string): string | undefined => {
+      const located = contractStore.resolve(ref);
+      if (!located.ok) return undefined;
+      const event = readContractEvents(located.folder).find(
+        (candidate) => candidate.kind === "contract.written",
+      );
+      return event?.occurredAt;
     };
     const contractRuntime: import("./commands/contract.js").ContractCommandRuntime = {
       readFile: (path) => {
@@ -17300,6 +17362,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         } catch {
           return false;
         }
+      },
+      // GH-439 PH-02 (AC-03, AC-04; DEC-03, DEC-04): both stored contracts are
+      // read under one invocation repository identity and the merge-base lock
+      // table; an unresolved identity compares conservatively as same.
+      conflictContext: async () => {
+        const repository = resolveProductionRepository(undefined, { persist: false });
+        return {
+          lockClasses: await readLockClassesAtBase(),
+          ...(repository === undefined ? {} : { repository }),
+          storedWriteAt: storedContractWriteAt,
+        };
       },
       // GH-437 PH-02 (AC-02, AC-15; DEC-03, DEC-04): the proposal's injected
       // sources. The map and the review diff are read at the merge base; the
