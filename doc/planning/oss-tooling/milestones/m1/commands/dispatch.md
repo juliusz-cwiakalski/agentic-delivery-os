@@ -28,8 +28,16 @@ the bash stack.
 ## DESCRIPTION
 
 Admission (GH-420) refreshes provider observations through the shared refresh
-seam over preference-chain profile providers before nominating, reusing a fresh
-observation with zero fetch and failing closed on outage, auth or malformed
+seam over preference-chain profile providers before nominating, reusing only
+observations valid under the validity-aware rule (age < maxAgeSeconds AND
+condition valid: clear and floor failures to maxAgeSeconds, provider-outage below
+the 300s failure park TTL, credential failures below the 900s credential park
+TTL, parked quota token-limit only before its governing reset, with reset_missing
+stale) so a failure past its park TTL or parked observation at or after its
+governing reset is re-probed even while younger; it derives history-derived
+projection samples from persisted `provider.observation` history with the
+profile's effective projection rules and no production injection, reuses a
+reusable observation with zero fetch and fails closed on outage, auth or malformed
 responses; `dispatch status` renders the nominated `providerProfile` beside an
 additive `providerObservation` summary (`providerName`, `observedAtMs`/`observedAt`,
 `ageSeconds`, `maxAgeSeconds`, `condition`, `limits` with reset evidence) joined

@@ -129,11 +129,18 @@ prefix `provider.observations:`, durable as `sync-committed-before-ack` per
 TDR-0102) with a bounded, secret-free snapshot (`providerName`, `observedAtMs`,
 `source`, `condition`, `limits`, optional `balance`, `basis`, `floor`,
 `failureClass`, `observedFields`). Age is `floor((nowMs − observedAtMs) / 1000)`
-and freshness is stale at `ageSeconds >= maxAgeSeconds` (default `900`). The
+and freshness is stale at `ageSeconds >= maxAgeSeconds` (default `900`).
+Observation reuse is validity-aware: reusable only while `ageSeconds < maxAgeSeconds`
+AND condition valid — clear and floor failures to `maxAgeSeconds`, `provider-outage`
+below the 300s outage failure park TTL, credential failures below the 900s
+credential park TTL, and a parked quota token-limit only before its governing
+reset (`reset_missing` is stale) — so a failure past its park TTL or a parked
+observation at or after its governing reset is re-probed even while younger than
+`maxAgeSeconds`, recovering `clear` and resolving the expired failure/park. The
 shared refresh seam visits only providers of profiles on the preference chain,
-skips fresh observations with zero fetch, fetches exactly once through the
-injected clock and transport when stale and persists the new observation, and
-fails closed on outage, auth, malformed or credential responses. Admission
+skips only reusable observations with zero fetch, fetches exactly once through
+the injected clock and transport when stale and persists the new observation,
+and fails closed on outage, auth, malformed or credential responses. Admission
 refreshes before nominating; the resident daemon invokes the same seam on its
 existing heartbeat cadence; `provider watch status` remains read-only with its
 six-value condition vocabulary unchanged.
@@ -144,7 +151,12 @@ integrated over the declared effective peak multiplier schedule (the enabled
 effective rules or a disabled policy's retained projection-only `override`,
 multiplier `1` when none is declared), with `burnRate` the positive percentage
 delta over samples within `burnWindowSeconds` sharing the latest reset (`0`
-with fewer than two samples). The verdict is `will-exhaust` when projected
+with fewer than two samples). Samples are history-derived from persisted
+`provider.observation` history within `burnWindowSeconds` sharing the latest
+reset, excluding the evaluated observation, via one shared helper; refresh and
+admission resolve the profile's effective projection rules
+(`effectiveProjectionRulesOf`), and no production composition injects
+`projectionSamples` (tests only). The verdict is `will-exhaust` when projected
 usage reaches `headroomPercent`, `will-expire` when projected usage is below
 `expirePercent`, and `clear` otherwise. A `will-exhaust` provider is treated
 exactly as a `quota-headroom` park and the next eligible profile is nominated;
@@ -156,10 +168,11 @@ seat moves against a capability, seat or profile binding.
 surface over the ledger and projection: it prints for each profile and provider
 the latest observation with age, maxAgeSeconds and freshness, each limit's
 percentage, reset, burn rate and projected percentage at reset using the
-effective projection schedule, the verdict and reason, and the resulting
-nomination. It performs zero state writes, zero live fetch, zero credential
-reads and zero park writes, and rejects unknown filters as classified invalid
-input.
+effective projection schedule computed from the same history-derived samples
+out of persisted `provider.observation` history (excluding the evaluated latest
+observation), the verdict and reason, and the resulting nomination. It performs
+zero state writes, zero live fetch, zero credential reads and zero park writes,
+and rejects unknown filters as classified invalid input.
 
 ## Profile eligibility and parks
 

@@ -65,11 +65,21 @@ and never reported as an outage. GH-420 adds the watch-target projection fields
 `provider.observation` ledger record (schema `delivery.provider.observation.v1`,
 key prefix `provider.observations:`, durable `sync-committed-before-ack` per
 TDR-0102). The shared observation refresh seam visits only preference-chain
-profile providers, skips fresh observations with zero fetch, fetches and persists
-exactly once when stale, and is invoked on demand at dispatch admission and on
-the resident daemon heartbeat cadence with no new cadence key beyond
-`maxAgeSeconds`; the read-only `provider watch status` and `provider explain`
-surfaces perform zero state writes and zero live fetches.
+profile providers and reuses only observations valid under the validity-aware
+rule (reusable while `ageSeconds < maxAgeSeconds` AND condition valid: clear and
+floor failures to `maxAgeSeconds`, `provider-outage` below the 300s failure park
+TTL, credential failures below the 900s credential park TTL, a parked quota
+token-limit only before its governing reset, with `reset_missing` stale), so a
+failure past its park TTL or a parked observation at or after its governing
+reset is re-probed even while younger. It skips reusable observations with zero
+fetch, fetches and persists exactly once when stale, derives history-derived
+projection samples from persisted `provider.observation` history with the
+profile's effective projection rules and no production injection, and is invoked
+on demand at dispatch admission and on the resident daemon heartbeat cadence
+with no new cadence key beyond `maxAgeSeconds`; the read-only
+`provider watch status` and `provider explain` surfaces perform zero state writes
+and zero live fetches, with `provider explain` deriving the same history-derived
+samples.
 
 `provider simulate` replays one resolution from a bounded fixture with zero
 state, credential, network, spend, or local-context effect, so a decision can
@@ -185,11 +195,12 @@ nomination (GH-420).
 For each profile and provider it prints the latest observation and its
 age/maxAgeSeconds/freshness, each limit with percentage and reset, burn rate,
 projected percentage at reset using the effective projection schedule (including
-a disabled policy's retained override schedule), verdict
-`will-exhaust`/`will-expire`/`clear` with reason, and the resulting nomination.
-The command is read-only with zero state writes, zero live fetch, zero credential
-reads and zero park writes, and rejects unknown filters as classified invalid
-input.
+a disabled policy's retained override schedule) and history-derived samples from
+persisted `provider.observation` history excluding the evaluated latest
+observation, verdict `will-exhaust`/`will-expire`/`clear` with reason, and the
+resulting nomination. The command is read-only with zero state writes, zero live
+fetch, zero credential reads and zero park writes, and rejects unknown filters as
+classified invalid input.
 
 Examples: `<binary> provider explain`, `<binary> provider explain --profile subscription --json`.
 

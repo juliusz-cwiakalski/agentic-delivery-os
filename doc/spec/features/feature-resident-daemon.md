@@ -532,11 +532,7 @@ without adding an import edge.
 The GH-420 provider-observation duty (`providerObservation` on the runtime
 ports) is likewise invoked from the heartbeat cycle beside `detectEffects` and
 the landing-pass duty, over the shared refresh seam and preference-chain profile
-providers; it skips observations younger than `maxAgeSeconds`, fetches and
-persists exactly once when stale, and persists only bounded `provider.observation`
-records and quota-headroom parks with no new cadence configuration key beyond
-`maxAgeSeconds`, and the read-only watch status path performs zero writes and no
-fetch.
+providers; reuse is validity-aware (reusable only while `ageSeconds < maxAgeSeconds` AND condition valid: clear and floor failures to `maxAgeSeconds`, `provider-outage` below the 300s failure park TTL, credential failures below the 900s credential park TTL, and a parked quota token-limit only before its governing reset, with `reset_missing` stale), so a tick after the failure park TTL or a passed governing reset re-probes even while younger than `maxAgeSeconds`, and it derives history-derived projection samples from persisted `provider.observation` history with the profile's effective projection rules and no separate policy or injection; it fetches and persists exactly once when stale, persists only bounded `provider.observation` records and quota-headroom parks with no new cadence configuration key beyond `maxAgeSeconds`, and the read-only watch status path performs zero writes and no fetch.
 
 The injected landing-pass duty is a session-free trigger for the engine-owned
 landing pass under the typed `landing.engine-owned` flag (default false,
@@ -580,7 +576,7 @@ composition, so supplying it remains resident-daemon production scope (GH-238).
 The provider-observation duty (GH-420) runs the shared refresh seam on the
 heartbeat cadence over preference-chain profile providers, persisting bounded
 `provider.observation` records and `quota-headroom` parks without introducing a
-new cadence key; read-only `provider watch status` remains untouched.
+new cadence key; it uses the same validity-aware reuse rule (failure park TTL and governing-reset re-probe) and history-derived projection samples with no production injection as admission, so daemon and admission decisions agree; read-only `provider watch status` remains untouched.
 
 The operator `supervise` battery reads the daemon's durable instance, heartbeat,
 lane, reconciliation, and preemption records and appends its stall parks and

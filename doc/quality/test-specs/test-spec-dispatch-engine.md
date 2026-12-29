@@ -525,10 +525,17 @@ admission when absent, and the `--resume-prompt` shell-source `env.sh` refusal a
 The GH-420 suites assert the admission observation refresh and its additive read
 surfaces. `tests/behaviour/provider-nomination-admission.test.ts` covers the
 fresh-observation `quota-headroom` park and profile switch with bounded
-seventeen-field evidence, the stale-or-absent observation refresh before
-nomination (one fetch and one persisted record; a fresh observation reuses with
-zero fetch and no duplicate record), the pay-per-token below-floor refusal, and
-the recovery `profile.reverted` event with path-separated evidence.
+seventeen-field evidence, validity-aware reuse (clear and floor failures to
+`maxAgeSeconds`, `provider-outage` below the 300s failure park TTL, credential
+failures below the 900s credential park TTL, a parked quota token-limit only
+before its governing reset, with `reset_missing` stale), the stale-or-absent
+observation refresh before nomination (one fetch and one persisted record; a
+reusable observation reuses with zero fetch and no duplicate record), recovery
+re-probe after the failure park TTL or passed governing reset recording `clear`
+and nominating base, two sequential admission refreshes deriving will-exhaust
+history-derived projection samples with no injected samples, the pay-per-token
+below-floor refusal, and the recovery `profile.reverted` event with
+path-separated evidence.
 `tests/behaviour/dispatch-status-park.test.ts` asserts the additive
 `providerProfile` and bounded `providerObservation` summary (`providerName`,
 `observedAtMs`/`observedAt`, `ageSeconds`, `maxAgeSeconds`, `condition`,

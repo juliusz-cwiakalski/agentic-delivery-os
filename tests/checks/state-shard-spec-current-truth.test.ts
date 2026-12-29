@@ -53,6 +53,12 @@ describe("PH-05 the current truth states the delivered shard container and reten
       "16 change-shard kinds",
       "47 group-store kinds",
       "provider.observation",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
       "state.salvage",
       "document:phase-state.<REF>.json",
       "queue-graph.json",
@@ -104,6 +110,12 @@ describe("PH-05 the current truth states the delivered shard container and reten
       "per shard",
       "one in-memory engine per shard",
       "composed `readRecords()`",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
     ]);
   });
 
@@ -116,6 +128,12 @@ describe("PH-05 the current truth states the delivered shard container and reten
       "change shard",
       "phase-state.<REF>.json",
       "dispatch-authority.json",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
     ]);
   });
 

@@ -22485,6 +22485,12 @@ const GH420_DOC_ROWS: readonly { readonly page: string; readonly required: reado
       "sync-committed-before-ack",
       "closed seven condition kinds",
       "13".replace("13", "thirteen announcement codes"),
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production composition injects `projectionSamples`",
     ],
   },
   {
@@ -22502,6 +22508,12 @@ const GH420_DOC_ROWS: readonly { readonly page: string; readonly required: reado
       "TDR-0102",
       "subscription-only profile `subscription`",
       "preferenceChain",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production composition injects `projectionSamples`",
     ],
   },
   {
@@ -22516,6 +22528,12 @@ const GH420_DOC_ROWS: readonly { readonly page: string; readonly required: reado
       "subscription-only profile",
       "decision 54",
       "ports.preflight",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production composition injects `projectionSamples`",
     ],
   },
   {
@@ -22528,6 +22546,12 @@ const GH420_DOC_ROWS: readonly { readonly page: string; readonly required: reado
       "quota-headroom",
       "subscription-only profile",
       "providerProfile",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production composition injects `projectionSamples`",
     ],
   },
   {
@@ -22538,6 +22562,12 @@ const GH420_DOC_ROWS: readonly { readonly page: string; readonly required: reado
       "provider.observation",
       "quota-headroom",
       "maxAgeSeconds",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
     ],
   },
   {
@@ -22551,11 +22581,25 @@ const GH420_DOC_ROWS: readonly { readonly page: string; readonly required: reado
       "subscription-only `subscription`",
       "preferenceChain",
       "162 configuration keys",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production composition injects `projectionSamples`",
     ],
   },
   {
     page: "doc/spec/features/feature-board.md",
-    required: ["providerProfile", "providerObservation", "dispatch.lane", "provider.observation"],
+    required: [
+      "providerProfile",
+      "providerObservation",
+      "dispatch.lane",
+      "provider.observation",
+      "validity-aware",
+      "history-derived",
+      "no production injection",
+    ],
   },
   {
     page: "doc/spec/features/feature-doctor.md",
@@ -22564,6 +22608,12 @@ const GH420_DOC_ROWS: readonly { readonly page: string; readonly required: reado
       "quota-headroom",
       "after `quota-exhausted`",
       "without flipping the verdict",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
     ],
   },
   {
@@ -22577,6 +22627,12 @@ const GH420_DOC_ROWS: readonly { readonly page: string; readonly required: reado
       "delivery.provider.observation.v1",
       "TDR-0102",
       "sync-committed-before-ack",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
     ],
   },
   {
@@ -22589,6 +22645,12 @@ const GH420_DOC_ROWS: readonly { readonly page: string; readonly required: reado
       "provider.observation",
       "TDR-0102",
       "sync-committed-before-ack",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
     ],
   },
   {
@@ -22605,6 +22667,12 @@ const GH420_DOC_ROWS: readonly { readonly page: string; readonly required: reado
       "TDR-0102",
       "seventeen park fields",
       "twenty-field allowlist",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production composition injects `projectionSamples`",
     ],
   },
   {
@@ -22618,6 +22686,12 @@ const GH420_DOC_ROWS: readonly { readonly page: string; readonly required: reado
       "headroomPercent",
       "burnWindowSeconds",
       "subscription-only",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
     ],
   },
   {
@@ -22628,11 +22702,99 @@ const GH420_DOC_ROWS: readonly { readonly page: string; readonly required: reado
       "provider.observation",
       "decision 54",
       "subscription-only",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
     ],
   },
   {
     page: "doc/planning/oss-tooling/milestones/m1/commands/board.md",
-    required: ["providerProfile", "providerObservation", "provider.observation", "dispatch.lane"],
+    required: [
+      "providerProfile",
+      "providerObservation",
+      "provider.observation",
+      "dispatch.lane",
+      "validity-aware",
+      "history-derived",
+      "no production injection",
+    ],
+  },
+  {
+    page: "doc/00-index.md",
+    required: ["validity-aware", "history-derived", "no production injection"],
+  },
+  {
+    page: "doc/guides/engine-first-operations.md",
+    required: [
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
+    ],
+  },
+  {
+    page: "doc/overview/architecture-overview.md",
+    required: [
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
+    ],
+  },
+  {
+    page: "doc/overview/glossary.md",
+    required: [
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-dispatch-engine.md",
+    required: [
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no injected samples",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-resident-daemon.md",
+    required: [
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no injected samples",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-state-layer.md",
+    required: [
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-cli-entrypoint.md",
+    required: ["validity-aware", "history-derived", "no production injection", "provider explain"],
   },
 ];
 
@@ -22644,6 +22806,9 @@ const GH420_STALE_PHRASES = [
   "five wiring-neutral causes",
   "seven-member `provider` CLI family",
   "two state record kinds",
+  "skips fresh observations",
+  "skips observations younger than `maxAgeSeconds`",
+  "fresh observation reuses with zero fetch",
 ] as const;
 
 const GH420_CHANGESET = ".changeset/gh-420-provider-choice-follows-quota-minor.md";
@@ -22658,13 +22823,8 @@ describe("GH-420 the reconciled docs, guide, command pages and changeset state t
         if (!flat.includes(phrase.replace(/\s+/gu, " ")))
           failures.push(`${row.page}: missing ${phrase}`);
       }
-      if (
-        row.page === "doc/spec/features/feature-provider-engine.md" ||
-        row.page === "doc/spec/features/feature-doctor.md"
-      ) {
-        for (const phrase of GH420_STALE_PHRASES) {
-          if (flat.includes(phrase)) failures.push(`${row.page}: stale ${phrase}`);
-        }
+      for (const phrase of GH420_STALE_PHRASES) {
+        if (flat.includes(phrase)) failures.push(`${row.page}: stale ${phrase}`);
       }
     }
     expect(failures).toEqual([]);

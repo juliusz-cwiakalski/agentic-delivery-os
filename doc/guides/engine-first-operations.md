@@ -836,7 +836,14 @@ exist:
   the attempt history, the daemon and dispatch lane records, `dispatch status` (the
   lane's provider profile, the additive `providerObservation` summary, and the park
   fact), `status.laneParks`, the board's `LANES` and `PARKED` sections, the
-  window-scoped spend evidence, and `provider explain`.
+  window-scoped spend evidence, and `provider explain`. The shared
+  provider-observation refresh behind those surfaces uses validity-aware reuse
+  (clear and floor failures to `maxAgeSeconds`, `provider-outage` below the 300s
+  failure park TTL, credential failures below the 900s credential park TTL, and a
+  parked quota token-limit only before its governing reset, with `reset_missing`
+  stale) and history-derived projection samples from persisted
+  `provider.observation` history with no production injection; `provider explain`
+  derives the same samples and stays read-only.
 - **A lane whose effective window opens after admission bills briefly before it
   parks.** Admission refuses when the profile's effective window is already open
   (`provider.profile.unavailable` with condition blocker `peak-window`), so an

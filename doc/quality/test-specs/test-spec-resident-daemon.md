@@ -140,7 +140,14 @@ derived from durable state at every projection.
   lane execution set; also the GH-420 resident-daemon provider-observation duty:
   the optional `providerObservation` runtime port runs only on the existing
   heartbeat-cycle cadence with no new cadence configuration key, invokes the
-  shared refresh seam over preference-chain providers, skips fresh observations,
+  shared refresh seam over preference-chain providers using validity-aware reuse
+  (clear and floor failures to `maxAgeSeconds`, `provider-outage` below the 300s
+  failure park TTL, credential failures below the 900s credential park TTL, a
+  parked quota token-limit only before its governing reset, with `reset_missing`
+  stale), re-probes after the failure park TTL or a passed governing reset and
+  recovers `clear`, derives history-derived projection samples from persisted
+  `provider.observation` history with the effective projection rules and no
+  injected samples (daemon and admission deriving identical will-exhaust parks),
   fetches and persists exactly once when stale, and persists only bounded
   `provider.observation` records and `quota-headroom` parks, while watch status
   stays write-free and fetch-free.
