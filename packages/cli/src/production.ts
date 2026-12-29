@@ -14776,7 +14776,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 newestDaemon === undefined
                   ? null
                   : {
-                      state: newestDaemon.state,
+                      // A parked lane is non-delivering for the corroborator,
+                      // the same M2 evidence class as a detached lane.
+                      state: newestDaemon.state === "parked" ? "detached" : newestDaemon.state,
                       pid: newestDaemon.processId ?? null,
                       liveness:
                         newestDaemon.processId === undefined

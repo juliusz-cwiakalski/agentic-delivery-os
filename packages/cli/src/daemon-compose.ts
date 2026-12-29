@@ -918,6 +918,15 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
                 ? {}
                 : { nominate: composition.supervision.nominate }),
               nowIso,
+              launchIdentity: {
+                newLaunchToken: () => `launch-${composition.newFenceToken()}`,
+                root: composition.stateDirectory,
+                ...(processPort.startTimeMs === undefined
+                  ? {}
+                  : {
+                      processStartTimeMs: (pid: number) => processPort.startTimeMs?.(pid),
+                    }),
+              },
               ...(composition.lane === undefined
                 ? {}
                 : {
@@ -1009,6 +1018,12 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
       ...(composition.wake === undefined ? {} : { wake: composition.wake }),
       ...(composition.executor === undefined ? {} : { executor: composition.executor }),
       ...(supervise === undefined ? {} : { supervision: supervise }),
+      evidence: (lane) => {
+        const identity = lane.executionIdentity;
+        if (identity?.processGroupId === undefined) return {};
+        const census = processPort.processGroupCensus?.(identity.processGroupId);
+        return census === undefined ? {} : { census };
+      },
       ...(composition.livenessIntervalMs === undefined
         ? {}
         : { livenessIntervalMs: composition.livenessIntervalMs }),

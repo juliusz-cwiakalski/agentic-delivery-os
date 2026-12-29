@@ -140,6 +140,14 @@ const laneRecordFor = (
       recordedAt: nowIso,
     };
   }
+  if (decision.action === "park") {
+    return {
+      ...previous,
+      schema: DAEMON_LANE_PAYLOAD_SCHEMA,
+      state: "parked",
+      recordedAt: nowIso,
+    };
+  }
   return {
     ...previous,
     schema: DAEMON_LANE_PAYLOAD_SCHEMA,
@@ -215,7 +223,8 @@ export const reconcileDaemon = (input: DaemonReconcileInput): DaemonReconcileRes
           lane.action === "reattach" ||
           lane.action === "resume" ||
           lane.action === "hold" ||
-          lane.action === "terminal-failed"
+          lane.action === "terminal-failed" ||
+          lane.action === "park"
             ? lane.action
             : "hold",
         restarts: lane.restarts,

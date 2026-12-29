@@ -66,6 +66,7 @@ describe("GH-238 daemon error family", () => {
       "completed",
       "failed",
       "preempted",
+      "parked",
     ]);
     expect(DAEMON_LANE_CLASSIFICATIONS).toEqual(["alive", "interrupted", "crashed"]);
     expect(DAEMON_PREEMPTION_STATES).toEqual(["pending", "applied", "withdrawn"]);

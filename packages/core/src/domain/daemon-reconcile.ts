@@ -9,6 +9,17 @@
  * no second counter.
  */
 import type { DaemonLaneClassification, DaemonLaneRecord } from "#contracts";
+import type {
+  DaemonLaneExecutionIdentity,
+  DaemonProcessGroupCensus,
+} from "../contracts/daemon.js";
+
+export type DaemonPresentedLaunch = {
+  readonly launchToken: string;
+  readonly processGroupId?: number;
+  readonly processStartMs?: number;
+  readonly vouchedByLauncher: boolean;
+};
 
 export type DaemonLaneEvidence = {
   readonly ref: string;
@@ -23,17 +34,76 @@ export type DaemonLaneEvidence = {
   readonly lastCompletedPhase?: string;
   /** False when an evidence source is unreadable or absent. */
   readonly evidenceComplete?: boolean;
+  /** GH-417: the launcher's census of the process group it started. */
+  readonly census?: DaemonProcessGroupCensus;
+  /** GH-417: a re-presented launch the launcher vouches (or refuses to vouch) for. */
+  readonly presentedLaunch?: DaemonPresentedLaunch;
 };
 
 export type DaemonLaneDecision = {
   readonly ref: string;
   readonly classification?: DaemonLaneClassification;
-  readonly action: "reattach" | "resume" | "hold" | "terminal-failed";
+  readonly action: "reattach" | "resume" | "hold" | "terminal-failed" | "park";
   readonly restarts: number;
   readonly nextRestartOrdinal?: number;
   readonly resumeFromPhase?: string;
   readonly reason?: "evidence-insufficient" | "restart-budget-exhausted" | string;
   readonly failureReason?: string;
+};
+
+const executionStartMs = (identity: DaemonLaneExecutionIdentity): number | undefined =>
+  identity.leaderProcessStartMs ?? identity.leaderStartMs ?? identity.processStartMs;
+
+/**
+ * GH-417 AC-09: a survivor is census-recognised only when the launcher's census
+ * of the process group it started contains a member whose kernel process start
+ * identity matches the recorded leader identity.
+ */
+export const isCensusRecognizedSurvivor = (
+  identity: DaemonLaneExecutionIdentity,
+  census: DaemonProcessGroupCensus | undefined,
+): boolean => {
+  if (census === undefined || !census.observable) return false;
+  if (identity.processGroupId === undefined) return false;
+  if (census.processGroupId !== identity.processGroupId) return false;
+  const expectedStartMs = executionStartMs(identity);
+  if (expectedStartMs === undefined) return false;
+  return census.members.some((member) => {
+    if (
+      member.processGroupId !== undefined &&
+      member.processGroupId !== identity.processGroupId
+    ) {
+      return false;
+    }
+    return member.processStartMs !== undefined && member.processStartMs === expectedStartMs;
+  });
+};
+
+/**
+ * GH-417 AC-09: a re-presented launch is vouched only when its launch token
+ * matches, the launcher vouches for it, and its presented kernel process
+ * identity matches the recorded launch identity.
+ */
+export const isVouchedPresentedLaunch = (
+  identity: DaemonLaneExecutionIdentity,
+  presented: DaemonPresentedLaunch | undefined,
+): boolean => {
+  if (
+    presented === undefined ||
+    !presented.vouchedByLauncher ||
+    presented.launchToken !== identity.launchToken
+  ) {
+    return false;
+  }
+  if (identity.processGroupId !== undefined || presented.processGroupId !== undefined) {
+    if (identity.processGroupId === undefined || presented.processGroupId === undefined) {
+      return false;
+    }
+    if (presented.processGroupId !== identity.processGroupId) return false;
+  }
+  const expectedStartMs = executionStartMs(identity);
+  if (expectedStartMs === undefined || presented.processStartMs === undefined) return false;
+  return presented.processStartMs === expectedStartMs;
 };
 
 const nextPhase = (phase: string | undefined): string | undefined => {
@@ -51,6 +121,25 @@ export const decideDaemonLane = (input: {
   readonly bound: number;
 }): DaemonLaneDecision => {
   const { evidence } = input;
+  const identity = evidence.lane.executionIdentity;
+  if (identity !== undefined) {
+    const recognised =
+      isCensusRecognizedSurvivor(identity, evidence.census) ||
+      isVouchedPresentedLaunch(identity, evidence.presentedLaunch);
+    if (recognised) {
+      return {
+        ref: evidence.ref,
+        classification: "alive",
+        action: "reattach",
+        restarts: input.restarts,
+      };
+    }
+    return {
+      ref: evidence.ref,
+      action: "park",
+      restarts: input.restarts,
+    };
+  }
   const known =
     evidence.evidenceComplete !== false &&
     (evidence.processObservable !== undefined ||
