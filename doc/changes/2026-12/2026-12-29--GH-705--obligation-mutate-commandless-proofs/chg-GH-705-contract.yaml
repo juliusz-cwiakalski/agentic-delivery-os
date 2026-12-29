@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-705"
-revision: 4
-generatedBy: "contract path-sync@0.1.0"
+revision: 5
+generatedBy: "contract set@0.1.0"
 title: "Align obligation mutate command resolution with obligation run"
 kind: "fix"
 changeType: "fix"
@@ -150,6 +150,7 @@ work:
     - {path: "tests/behaviour/workflow-guard-completion.test.ts", reason: "Consumes obligationEnvironmentFingerprint from obligation-run.ts in workflow guard fixtures; the change leaves the fingerprint function and its inputs unchanged, so the test is not modified and stays green."}
     - {path: "tests/behaviour/verify-gates-persistence.test.ts", reason: "Consumes obligationEnvironmentFingerprint from obligation-run.ts in persistence fixtures; the change leaves the fingerprint function and persisted evidence shape unchanged, so the test is not modified and stays green."}
     - {path: "tests/acceptance/gh-657-quality-gates-admission.acceptance.test.ts", reason: "Acceptance suite consumes obligationEnvironmentFingerprint from obligation-run.ts for quality-gates admission fixtures; the change leaves the fingerprint and admission behavior unchanged, so the acceptance test is not modified and stays green."}
+    - {path: "doc/spec/features/feature-privacy-guard.md", reason: "existing spec quotes the pre-existing privacy.registry.v1 contractual literal; GH-705's scoped allowlist entry for its own capsule does not alter the privacy guard contract"}
 flags:
   active: ["contract", "thin-coverage", "irreversible"]
   removed: []
