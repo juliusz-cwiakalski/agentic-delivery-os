@@ -478,11 +478,17 @@ export type ProviderWatchConditionView = {
   readonly observedFields?: readonly string[];
 };
 
-/** The normalized snapshot a vendor watch mapping produces (DM-9). */
+/** The normalized snapshot a vendor watch mapping produces (DM-9; GH-420 balance evidence). */
 export type ProviderWatchSnapshot = {
   readonly mapping: import("./provider.js").ProviderWatchMappingKind;
   readonly limits: readonly QuotaLimit[];
   readonly sourceSummary: string;
+  /** The observed balance amount for a balance mapping, bounded and secret-free. */
+  readonly balance?: number;
+  /** The currency code or sum basis the observed balance stands for. */
+  readonly basis?: string;
+  /** The declared floor the balance was compared against. */
+  readonly floor?: number;
 };
 
 /** The result of normalizing one vendor watch response (F-5). */
@@ -502,6 +508,18 @@ export type ProviderWatchNormalization =
       readonly announcementCode: string;
       readonly failureClass: string;
       readonly httpStatus: number;
+      /**
+       * The bounded source summary a balance failure carries (GH-420): for a
+       * below-floor refusal it names the observed balance, basis and declared
+       * floor so the refusal never invents a reset.
+       */
+      readonly sourceSummary?: string;
+      /** The observed balance amount for a balance failure (GH-420). */
+      readonly balance?: number;
+      /** The currency code or sum basis the balance failure was read on. */
+      readonly basis?: string;
+      /** The declared floor the failed balance was compared against. */
+      readonly floor?: number;
       /**
        * The documented field-path names an unknown-shape object body met:
        * sorted, allowlisted, bounded, names only. Present (possibly empty) when

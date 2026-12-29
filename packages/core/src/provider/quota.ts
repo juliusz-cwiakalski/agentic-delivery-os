@@ -11,10 +11,16 @@ import type {
   CredentialPort,
   CredentialReference,
   EffectivePeakPolicy,
+  ProviderAnnouncementRecord,
   ProviderClock,
+  ProviderConditionKind,
   ProviderConfiguration,
   ProviderErrorCode,
+  ProviderObservationCondition,
+  ProviderObservationRecord,
   ProviderParkEvidence,
+  ProviderParkRecord,
+  ProviderProfileConfiguration,
   ProviderProfilePeakRules,
   ProviderWatchConditionView,
   ProviderWatchMappingPort,
@@ -26,8 +32,20 @@ import type {
   QuotaSnapshot,
   QuotaTransport,
   QuotaTransportResult,
+  StateResult,
+  StateStorePort,
 } from "#contracts";
-import { formatUtcIso } from "./parks.js";
+import { PROVIDER_QUOTA_DEFAULTS } from "#contracts";
+import { createParkAnnouncement } from "./announcements.js";
+import {
+  createParkRecord,
+  createProviderObservationRecord,
+  formatUtcIso,
+  persistProviderObservation,
+  persistProviderResolution,
+  providerObservationRecordKey,
+  readProviderObservation,
+} from "./parks.js";
 import { effectiveProjectionRulesOf, integrateProjectionMultiplierSeconds } from "./peak-rules.js";
 
 export type QuotaNormalizationFailure = {
@@ -517,9 +535,10 @@ const conditionForFailure = (normalization: ProviderWatchNormalization): string 
 
 const summaryForFailure = (normalization: ProviderWatchNormalization): string => {
   if (normalization.status === "failed") {
-    return normalization.announcementCode === "provider.quota.malformed"
-      ? `malformed: ${normalization.failureClass}`
-      : normalization.failureClass;
+    if (normalization.announcementCode === "provider.quota.malformed") {
+      return `malformed: ${normalization.failureClass}`;
+    }
+    return normalization.sourceSummary ?? normalization.failureClass;
   }
   if (normalization.status === "parked") return normalization.snapshot.sourceSummary;
   return normalization.snapshot.sourceSummary;
@@ -655,4 +674,377 @@ export const createProviderWatchStatus = (
     }
     return { ok: true, providers };
   },
+});
+
+/* ------------------------------------------------------------------------- *
+ * GH-420 — shared async observation refresh seam over preference-chain
+ * providers. It reads the persisted observation ledger, reuses a fresh record
+ * with zero transport fetch and zero write, fetches exactly once when absent
+ * or stale through the injected seams, and persists the observation before
+ * returning (TDR-0102 sync-committed-before-ack).
+ * ------------------------------------------------------------------------- */
+
+export type ProviderObservationRefreshRuntime = {
+  readonly clock: ProviderClock;
+  readonly credentialPort: CredentialPort;
+  readonly transport: QuotaTransport;
+  readonly mappings: ProviderWatchMappingPort;
+  readonly stateStore: StateStorePort;
+  readonly newFenceToken?: () => string;
+  readonly timeoutMs?: number;
+};
+
+export type ProviderObservationRefreshInput = {
+  readonly profiles: ProviderProfileConfiguration;
+  readonly credentials: ProviderConfiguration["credentials"];
+};
+
+export type ProviderObservationRefreshEntry = {
+  readonly providerName: string;
+  readonly observation: ProviderObservationRecord;
+  readonly observationRecordKey: string;
+  readonly fetched: boolean;
+  readonly skippedFresh: boolean;
+};
+
+export type ProviderObservationRefreshOutcome = {
+  readonly entries: readonly ProviderObservationRefreshEntry[];
+  readonly parks: readonly ProviderParkRecord[];
+  readonly announcements: readonly ProviderAnnouncementRecord[];
+};
+
+export type ProviderObservationRefresher = {
+  readonly refresh: (
+    input: ProviderObservationRefreshInput,
+  ) => Promise<StateResult<ProviderObservationRefreshOutcome>>;
+};
+
+/** The unique providers of profiles on preferenceChain.order, in chain order. */
+const chainProviderNames = (profiles: ProviderProfileConfiguration): readonly string[] => {
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const profileName of profiles.preferenceChain?.order ?? []) {
+    const profile = profiles.profiles[profileName];
+    if (profile === undefined) continue;
+    for (const providerName of profile.providers) {
+      if (seen.has(providerName)) continue;
+      seen.add(providerName);
+      names.push(providerName);
+    }
+  }
+  return names;
+};
+
+const failureParkForObservation = (
+  providerName: string,
+  condition: ProviderConditionKind,
+  nowMs: number,
+  failureClass: string,
+  httpStatus?: number,
+): ProviderParkRecord => {
+  const waitSeconds =
+    condition === "provider-outage"
+      ? PROVIDER_QUOTA_DEFAULTS.outageParkTtlSeconds
+      : PROVIDER_QUOTA_DEFAULTS.credentialParkTtlSeconds;
+  return createParkRecord({
+    subjectKind: "provider",
+    subjectName: providerName,
+    cause: condition,
+    conditions: [condition],
+    createdAtMs: nowMs,
+    expiresAtMs: nowMs + waitSeconds * 1_000,
+    evidence: {
+      conditionKinds: [condition],
+      waitSeconds,
+      failureClass,
+      ...(httpStatus === undefined ? {} : { httpStatus }),
+    },
+  });
+};
+
+const observationBalanceEvidence = (
+  balance: {
+    readonly balance?: number;
+    readonly basis?: string;
+    readonly floor?: number;
+  },
+): {
+  readonly balance?: number;
+  readonly basis?: string;
+  readonly floor?: number;
+} => ({
+  ...(balance.balance === undefined ? {} : { balance: balance.balance }),
+  ...(balance.basis === undefined ? {} : { basis: balance.basis }),
+  ...(balance.floor === undefined ? {} : { floor: balance.floor }),
+});
+
+/**
+ * Refresh the observations of every provider reached by the preference chain's
+ * profiles. Fresh records are reused with zero fetch and zero write; absent or
+ * stale records fetch once, normalize/evaluate headroom, projection and floor,
+ * persist the observation and any quota park/announcement, and fail closed on
+ * outage, auth, malformed or credential responses.
+ */
+export const refreshProviderObservations = async (
+  runtime: ProviderObservationRefreshRuntime,
+  input: ProviderObservationRefreshInput,
+): Promise<StateResult<ProviderObservationRefreshOutcome>> => {
+  const nowMs = runtime.clock.nowMs();
+  const entries: ProviderObservationRefreshEntry[] = [];
+  const parks: ProviderParkRecord[] = [];
+  const announcements: ProviderAnnouncementRecord[] = [];
+  let fenceCounter = 0;
+  const nextFenceToken = (): string => {
+    if (runtime.newFenceToken !== undefined) return runtime.newFenceToken();
+    fenceCounter += 1;
+    return `provider-observation-${nowMs}-${String(fenceCounter)}`;
+  };
+
+  for (const providerName of chainProviderNames(input.profiles)) {
+    const target = input.profiles.watch?.[providerName];
+    if (target === undefined) continue;
+    const maxAgeSeconds = target.maxAgeSeconds ?? PROVIDER_WATCH_DEFAULT_MAX_AGE_SECONDS;
+    const latest = readProviderObservation(runtime.stateStore, providerName);
+    if (!latest.ok) return latest;
+    if (latest.value !== undefined) {
+      const ageSeconds = watchObservationAgeSeconds({
+        nowMs,
+        observedAtMs: latest.value.observedAtMs,
+      });
+      if (!isWatchObservationStale({ ageSeconds, maxAgeSeconds })) {
+        entries.push({
+          providerName,
+          observation: latest.value,
+          observationRecordKey: providerObservationRecordKey(providerName),
+          fetched: false,
+          skippedFresh: true,
+        });
+        continue;
+      }
+    }
+
+    let observation: ProviderObservationRecord;
+    let park: ProviderParkRecord | undefined;
+    let announcement: ProviderAnnouncementRecord | undefined;
+
+    const reference = credentialReference(input.credentials, target.credentialRef);
+    if (reference === undefined) {
+      observation = createProviderObservationRecord({
+        providerName,
+        observedAtMs: nowMs,
+        source: `credential ${target.credentialRef} is not declared`,
+        condition: "credential-missing",
+        limits: [],
+        failureClass: "config.credential.missing",
+      });
+      park = failureParkForObservation(
+        providerName,
+        "credential-missing",
+        nowMs,
+        "config.credential.missing",
+      );
+      announcement = createParkAnnouncement(park, nowMs);
+    } else {
+      const resolved = runtime.credentialPort.resolve(reference);
+      if (!resolved.ok) {
+        observation = createProviderObservationRecord({
+          providerName,
+          observedAtMs: nowMs,
+          source: `credential ${target.credentialRef} did not resolve`,
+          condition: "credential-missing",
+          limits: [],
+          failureClass: "config.credential.missing",
+        });
+        park = failureParkForObservation(
+          providerName,
+          "credential-missing",
+          nowMs,
+          "config.credential.missing",
+        );
+        announcement = createParkAnnouncement(park, nowMs);
+      } else {
+        let result: QuotaTransportResult | undefined;
+        let transportFailure = false;
+        try {
+          result = await runtime.transport.send({
+            endpoint: target.endpoint,
+            method: "GET",
+            timeoutMs: runtime.timeoutMs ?? PROVIDER_QUOTA_DEFAULTS.timeoutMs,
+            credential: resolved.material,
+          });
+        } catch {
+          transportFailure = true;
+        }
+        if (transportFailure || result === undefined) {
+          observation = createProviderObservationRecord({
+            providerName,
+            observedAtMs: nowMs,
+            source: "transport failure",
+            condition: "provider-outage",
+            limits: [],
+            failureClass: "transport",
+          });
+          park = failureParkForObservation(providerName, "provider-outage", nowMs, "transport");
+          announcement = createParkAnnouncement(park, nowMs);
+        } else {
+          const normalization = runtime.mappings.normalize({
+            mapping: target.mapping,
+            bodyText: result.bodyText,
+            status: result.status,
+            nowMs,
+            ...(target.floor === undefined ? {} : { floor: target.floor }),
+            ...(target.thresholdPercent === undefined
+              ? {}
+              : { thresholdPercent: target.thresholdPercent }),
+            ...(target.currency === undefined ? {} : { currency: target.currency }),
+          });
+          if (normalization.status === "failed") {
+            const condition = conditionForFailure(normalization) as ProviderObservationCondition;
+            observation = createProviderObservationRecord({
+              providerName,
+              observedAtMs: nowMs,
+              source: normalization.sourceSummary ?? summaryForFailure(normalization),
+              condition,
+              limits: [],
+              ...observationBalanceEvidence(normalization),
+              failureClass: normalization.failureClass,
+              ...(normalization.observedFields === undefined
+                ? {}
+                : { observedFields: normalization.observedFields }),
+            });
+            if (
+              condition === "provider-outage" ||
+              condition === "credential-missing" ||
+              condition === "credential-rejected"
+            ) {
+              park = failureParkForObservation(
+                providerName,
+                condition,
+                nowMs,
+                normalization.failureClass,
+                normalization.httpStatus,
+              );
+              announcement = createParkAnnouncement(park, nowMs);
+            }
+          } else {
+            const snapshot = normalization.snapshot;
+            const evaluation = evaluateQuotaSnapshot(
+              snapshot,
+              target.thresholdPercent ?? 100,
+              nowMs,
+              {
+                headroomPercent:
+                  target.headroomPercent ?? PROVIDER_WATCH_DEFAULT_HEADROOM_PERCENT,
+                expirePercent: target.expirePercent ?? PROVIDER_WATCH_DEFAULT_EXPIRE_PERCENT,
+                burnWindowSeconds:
+                  target.burnWindowSeconds ?? PROVIDER_WATCH_DEFAULT_BURN_WINDOW_SECONDS,
+              },
+            );
+            if (evaluation.status === "clear") {
+              observation = createProviderObservationRecord({
+                providerName,
+                observedAtMs: nowMs,
+                source: snapshot.sourceSummary,
+                condition: "clear",
+                limits: snapshot.limits,
+                ...observationBalanceEvidence(snapshot),
+              });
+            } else if (evaluation.status === "parked") {
+              const parkedCondition: ProviderConditionKind = evaluation.evidence.conditionKinds?.includes(
+                "quota-headroom",
+              )
+                ? "quota-headroom"
+                : "quota-exhausted";
+              observation = createProviderObservationRecord({
+                providerName,
+                observedAtMs: nowMs,
+                source: snapshot.sourceSummary,
+                condition: parkedCondition,
+                limits: snapshot.limits,
+                ...observationBalanceEvidence(snapshot),
+              });
+              park = createParkRecord({
+                subjectKind: "provider",
+                subjectName: providerName,
+                cause: parkedCondition,
+                conditions: [parkedCondition],
+                createdAtMs: nowMs,
+                expiresAtMs: evaluation.expiresAtMs,
+                evidence: evaluation.evidence,
+              });
+              announcement = createParkAnnouncement(park, nowMs);
+            } else {
+              const failedCondition: ProviderConditionKind = evaluation.evidence?.conditionKinds?.includes(
+                "quota-headroom",
+              )
+                ? "quota-headroom"
+                : "quota-exhausted";
+              observation = createProviderObservationRecord({
+                providerName,
+                observedAtMs: nowMs,
+                source: snapshot.sourceSummary,
+                condition: failedCondition,
+                limits: snapshot.limits,
+                ...observationBalanceEvidence(snapshot),
+                failureClass: evaluation.failureClass,
+              });
+            }
+          }
+        }
+      }
+    }
+
+    const persisted = persistProviderObservation({
+      store: runtime.stateStore,
+      fenceToken: nextFenceToken(),
+      record: observation,
+    });
+    if (!persisted.ok) return persisted;
+
+    if (park !== undefined) {
+      const persistedParks = persistProviderResolution({
+        store: runtime.stateStore,
+        fenceToken: nextFenceToken(),
+        nowMs,
+        parks: [park],
+        announcements: announcement === undefined ? [] : [announcement],
+      });
+      if (!persistedParks.ok) return persistedParks;
+      parks.push(park);
+      if (announcement !== undefined) announcements.push(announcement);
+      for (const resumed of persistedParks.value.newAnnouncements) {
+        if (announcement === undefined || resumed.identity !== announcement.identity) {
+          announcements.push(resumed);
+        }
+      }
+    } else if (observation.condition === "clear") {
+      const persistedParks = persistProviderResolution({
+        store: runtime.stateStore,
+        fenceToken: nextFenceToken(),
+        nowMs,
+        parks: [],
+        announcements: [],
+      });
+      if (!persistedParks.ok) return persistedParks;
+      parks.push(...persistedParks.value.newParks);
+      announcements.push(...persistedParks.value.newAnnouncements);
+    }
+
+    entries.push({
+      providerName,
+      observation,
+      observationRecordKey: providerObservationRecordKey(providerName),
+      fetched: true,
+      skippedFresh: false,
+    });
+  }
+
+  return { ok: true, value: { entries, parks, announcements } };
+};
+
+/** Build the shared async observation refresher over injected seams. */
+export const createProviderObservationRefresher = (
+  runtime: ProviderObservationRefreshRuntime,
+): ProviderObservationRefresher => ({
+  refresh: (input) => refreshProviderObservations(runtime, input),
 });
