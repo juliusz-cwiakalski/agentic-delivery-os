@@ -1,16 +1,12 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-420"
-revision: 7
+revision: 8
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-c57f18584f6c6a66cb78a1e1ed565643"
+  key: "idem-4156f0300d23537aea21edcad753c80e"
   outcome: "applied"
 blockers: []
 questions:
-  - ref: 2
-    text: "owner gate: irreversible requires sign-off"
-    owner: "owner"
-    askedAt: "2026-12-29T11:09:28.267Z"
   - ref: 3
     text: "owner gate: irreversible requires sign-off — five-package minor changeset .changeset/gh-420-provider-choice-follows-quota-minor.md with rollback plan; rollback is revert of GH-420 commits, no destructive migration; merge authority remains with the human owner"
     owner: "owner"
