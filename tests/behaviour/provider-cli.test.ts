@@ -480,6 +480,7 @@ const explainRun = async (
   options?: {
     readonly config?: string;
     readonly projectionSamples?: Readonly<Record<string, readonly QuotaProjectionSample[]>>;
+    readonly seed?: (store: StateStorePort) => void;
   },
 ): Promise<{
   readonly exitCode: number;
@@ -493,7 +494,7 @@ const explainRun = async (
 }> => {
   const root = makeTempRoot("provider-cli-explain");
   const store = openStore(makeIdentity(root)).store;
-  seedExplainStore(store);
+  (options?.seed ?? seedExplainStore)(store);
   const integrityBefore = store.checkIntegrity();
   const docBefore = store.read({ requiredKeys: [providerObservationRecordKey("p0")] });
   let credentialCalls = 0;
@@ -613,6 +614,47 @@ describe("GH-420 TC-11 provider explain is read-only and projects the effective 
     expect(result.credentialCalls).toBe(0);
     expect(result.transportCalls).toBe(0);
     expect(result.stdout).not.toContain("CANARY-SECRET");
+  });
+
+  test("recorded observation history yields non-zero burnRate and will-exhaust with zero injected samples", async () => {
+    const result = await explainRun(["--json"], {
+      projectionSamples: {},
+      seed: (store) => {
+        seedExplainStore(store);
+        seedObservation(
+          store,
+          {
+            providerName: "p0",
+            observedAtMs: EXPLAIN_NOW - 1_800_000,
+            source: "watch:p0 earlier",
+            condition: "clear",
+            limits: [
+              { type: "TOKENS_LIMIT", percentage: 50, resetEpochMs: RESET_EXHAUST },
+              { type: "TOKENS_LIMIT", percentage: 9, resetEpochMs: RESET_EXPIRE },
+            ],
+          },
+          "seed-p0-earlier",
+        );
+      },
+    });
+    expect(result.exitCode).toBe(0);
+    expect(result.data).toBeDefined();
+    const primary = result.data?.profiles.find((profile) => profile.profile === "primary");
+    const p0 = primary?.providers.find((provider) => provider.providerName === "p0");
+    const [exhaust] = p0?.limits ?? [];
+    expect(exhaust).toMatchObject({
+      type: "TOKENS_LIMIT",
+      percentage: 60,
+      resetEpochMs: RESET_EXHAUST,
+      verdict: "will-exhaust",
+    });
+    expect(exhaust?.burnRate).toBeGreaterThan(0);
+    expect(exhaust?.burnRate).toBeCloseTo(10 / 1800, 10);
+    expect(exhaust?.projectedAtReset).toBeCloseTo(90, 10);
+    expect(exhaust?.reason).toContain("headroomPercent 80");
+    expect(result.stateChanged).toBe(false);
+    expect(result.credentialCalls).toBe(0);
+    expect(result.transportCalls).toBe(0);
   });
 
   test("a disabled policy's retained override schedule changes the projected figure and verdict", async () => {

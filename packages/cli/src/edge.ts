@@ -497,6 +497,7 @@ import {
   normaliseProviderPathEvidence,
   normaliseZoneName,
   projectQuotaLimits,
+  providerProjectionSamplesFromHistory,
   PROVIDER_MIGRATE_TARGET_NAME,
   PROVIDER_WATCH_DEFAULT_BURN_WINDOW_SECONDS,
   PROVIDER_WATCH_DEFAULT_EXPIRE_PERCENT,
@@ -517,6 +518,7 @@ import {
   providerMigrateRefusalSummary,
   readProfileTarget,
   readProviderLedger,
+  readProviderObservationHistory,
   readProviderObservations,
   readProviderParkViews,
   resolveEffectivePeakPolicy,
@@ -7496,7 +7498,7 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
         }
         const nowMs = provider.clock.nowMs();
         const zoneFactsFor = provider.zoneFactsFor ?? providerZoneFactsFor;
-        const observationsRead = readProviderObservations(provider.stateStore);
+        const observationsRead = readProviderObservationHistory(provider.stateStore);
         if (!observationsRead.ok) {
           return {
             ok: false,
@@ -7504,8 +7506,9 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
             summary: `observation ledger read failed (${observationsRead.error.code})`,
           };
         }
+        const observationHistory = observationsRead.value;
         const observationsByProvider = new Map(
-          observationsRead.value.map((record) => [record.providerName, record] as const),
+          observationHistory.map((record) => [record.providerName, record] as const),
         );
         const probe = createResolvedProviderProbe(
           providerParsed.config.entries,
@@ -7619,9 +7622,18 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
                   : "fresh",
                 condition: record.condition,
               };
+              const samples =
+                provider.projectionSamples?.[providerName] ??
+                providerProjectionSamplesFromHistory({
+                  history: observationHistory,
+                  providerName,
+                  evaluated: record,
+                  nowMs,
+                  burnWindowSeconds,
+                });
               const projections = projectQuotaLimits({
                 observation: { limits: record.limits },
-                samples: provider.projectionSamples?.[providerName] ?? [],
+                samples,
                 nowMs,
                 headroomPercent,
                 expirePercent,
