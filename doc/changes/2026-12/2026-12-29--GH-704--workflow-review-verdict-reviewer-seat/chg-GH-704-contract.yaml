@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-704"
-revision: 1
-generatedBy: "contract classify@0.1.0"
+revision: 2
+generatedBy: "contract add@0.1.0"
 title: "Guard workflow review verdicts by reviewer seat"
 kind: "fix"
 changeType: "fix"
@@ -179,7 +179,10 @@ work:
 flags:
   active: ["thin-coverage", "irreversible"]
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "Guard changes fail closed for review.verdict events with legacy or unmatched event keys, so a change whose earlier completion relied on a non-reviewer-keyed verdict reads unknown until a reviewer-seat verdict exists.", mitigation: "Scope only latestReviewRound in production.ts; update the seed helper to derive reviewer-seat keys; cover both arms and masking in workflow-guard-completion.test.ts; keep capsule payload and schema unchanged."}
+    - {id: "RSK-02", statement: "The added .changeset file is an irreversible surface that requires owner sign-off before merge, which can block the delivery PR if the owner gate is unanswered.", mitigation: "Record the rollback plan in DEC-05 and the changeset body; materialize owner sign-off through PM blockers sync and answer it at the PR gate."}
+    - {id: "RSK-03", statement: "packages/cli/src/production.ts is large and below the coverage threshold, so an edit could regress unrelated production composition paths.", mitigation: "Run characterization baseline cmd-guard-suite before any source edit; record impactAnswers for untouched exported symbols; run cmd-guard-suite, cmd-typecheck and final aggregate gates after the edit."}
 notes:
   - {name: "fix-and-event-identity", readBy: ["coder", "reviewer", "readiness-reviewer", "doc-syncer"], text: "latestReviewRound in packages/cli/src/production.ts currently folds every review.verdict event regardless of reader; buildReviewVerdict keys event identity by changeRef, review.verdict, reader, round and verdict while payload stays iteration, verdict and optional artifact. Scope latestReviewRound to keys derived with reader reviewer; ignore pre-code-reader, legacy and unmatched keys so noFurtherRound and reviewVerdictStands are unknown and fail closed. Keep finding-lifecycle.ts, capsule.ts and review.ts untouched; update the workflow-guard-completion reviewVerdict seed helper to derive the reviewer-seat key and add both arms plus a masking case. OQ-01 records that no candidate-head field exists."}
   - {name: "classification-and-add-ons", readBy: ["pm", "readiness-reviewer"], text: "classification proposes thin-coverage for packages/cli/src/production.ts (surface pattern and 28% coverage) and irreversible for the added .changeset file; other proposals are history-only from prior delivered changes on production.ts and are not confirmed. flags.active holds thin-coverage and irreversible; thin-coverage add-on characterization tests first is discharged by PH-01-S01 baseline run, command PROOF-05 and AC-05 before any source edit; irreversible add-on rollback plan is DEC-05 and the changeset body, with owner sign-off materialized by blockers sync and answered at the PR gate; no security or data flag is active so no acceptance-author phase is planned."}
