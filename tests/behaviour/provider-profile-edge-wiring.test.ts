@@ -23,7 +23,7 @@ import {
   PROVIDER_ANNOUNCEMENT_RECORD_KEY,
   PROVIDER_PARK_RECORD_KEY,
 } from "@delivery-os/core/contracts";
-import { stringify } from "yaml";
+import { parse, stringify } from "yaml";
 import { createConfigProgram } from "../../packages/cli/src/edge";
 import { type CliDependencies, runCli } from "../../packages/cli/src/index";
 import {
@@ -215,7 +215,7 @@ const harness = (options: HarnessOptions = {}): Harness => {
     },
   };
   const program = createConfigProgram({
-    workingName: "synthetic",
+    workingName: "jaiship",
     environment: {},
     cwd: "/repo",
     homeDirectory: "/home/synthetic",
@@ -223,11 +223,11 @@ const harness = (options: HarnessOptions = {}): Harness => {
     fs: {
       exists: (path) => {
         existenceProbes.push(path);
-        return path === "/repo/.synthetic/config.yaml";
+        return path === "/repo/.jaiship/config.yaml";
       },
       readText: (path) => {
         contentReads.push(path);
-        if (path !== "/repo/.synthetic/config.yaml") throw new Error("missing file");
+        if (path !== "/repo/.jaiship/config.yaml") throw new Error("missing file");
         return configText;
       },
     },
@@ -353,9 +353,89 @@ describe("GH-377 TC-PROFILE-059/060 recorded parks drive the production profile 
     const envRecord = envelope.envRecord as {
       readonly entries: readonly Record<string, unknown>[];
     };
-    expect(envRecord.entries.map((entry) => entry.value)).toContain(
-      "zai-coding-plan/glm-5.3-flash",
+    const byName = new Map(
+      envRecord.entries.map((entry) => [String(entry.name), String(entry.value)]),
     );
+    expect(byName.get("OC_JAISHIP_AGENT_PM_MODEL")).toBe("deepseek/deepseek-flash");
+    expect(byName.get("OC_JAISHIP_AGENT_EDITOR_MODEL")).toBe("deepseek/deepseek-flash");
+    expect(envRecord.entries.some((entry) => entry.value === "zai-coding-plan/glm-5.3-flash")).toBe(
+      false,
+    );
+  });
+});
+
+describe("GH-414 committed-policy resolve for pm and editor and the 24-seat regression", () => {
+  for (const agent of ["pm", "editor"] as const) {
+    test(`--agent ${agent} resolves deepseek/deepseek-flash from committed policy alone`, async () => {
+      const { run, setNow } = harness({ config: COMMITTED_CONFIG });
+      setNow(OUTSIDE_PEAKS);
+      const result = await run(["profile", "resolve", "--agent", agent, "--for-spawn", "--json"]);
+      expect(result.exitCode).toBe(0);
+      const envelope = data(result.stdout);
+      expect(envelope.outcome).toBe("selected");
+      expect(envelope.profile).toBe("delivery");
+      const envRecord = envelope.envRecord as {
+        readonly entries: readonly Record<string, unknown>[];
+      };
+      const byName = new Map(
+        envRecord.entries.map((entry) => [String(entry.name), String(entry.value)]),
+      );
+      expect(byName.get(`OC_JAISHIP_AGENT_${agent.toUpperCase()}_MODEL`)).toBe(
+        "deepseek/deepseek-flash",
+      );
+      expect(
+        envRecord.entries.some((entry) => entry.value === "zai-coding-plan/glm-5.3-flash"),
+      ).toBe(false);
+    });
+  }
+
+  test("all 24 env-record values equal the committed delivery table and write no state", async () => {
+    const before = createHash("sha256").update(COMMITTED_CONFIG).digest("hex");
+    const { run, setNow, store } = harness({ config: COMMITTED_CONFIG });
+    setNow(OUTSIDE_PEAKS);
+    const beforeState = store.read({ requiredKeys: [] });
+    if (!beforeState.ok) throw new Error("store read failed");
+    const beforeKeys = Object.keys(beforeState.value.values).sort();
+    const result = await run(["profile", "resolve", "--agent", "pm", "--for-spawn", "--json"]);
+    expect(result.exitCode).toBe(0);
+    const envelope = data(result.stdout);
+    expect(envelope.outcome).toBe("selected");
+    expect(envelope.profile).toBe("delivery");
+    const envRecord = envelope.envRecord as {
+      readonly entries: readonly Record<string, unknown>[];
+    };
+    expect(envRecord.entries).toHaveLength(24);
+    const parsed = parse(COMMITTED_CONFIG) as {
+      readonly provider: {
+        readonly profiles: {
+          readonly profiles: {
+            readonly delivery: { readonly seats: Record<string, { readonly model: string }> };
+          };
+        };
+      };
+    };
+    const deliverySeats = parsed.provider.profiles.profiles.delivery.seats;
+    const byName = new Map(
+      envRecord.entries.map((entry) => [String(entry.name), String(entry.value)]),
+    );
+    for (const [seat, declaration] of Object.entries(deliverySeats)) {
+      const variable = `OC_JAISHIP_AGENT_${seat.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}_MODEL`;
+      expect([seat, byName.get(variable)]).toEqual([seat, declaration.model]);
+    }
+    const models = envRecord.entries.map((entry) => String(entry.value));
+    expect(models.filter((model) => model === "zai-coding-plan/glm-5.4")).toHaveLength(10);
+    expect(models.filter((model) => model === "deepseek/deepseek-flash")).toHaveLength(14);
+    expect(models.filter((model) => model === "zai-coding-plan/glm-5.3-flash")).toHaveLength(0);
+    expect(byName.get("OC_JAISHIP_AGENT_PM_MODEL")).toBe("deepseek/deepseek-flash");
+    expect(byName.get("OC_JAISHIP_AGENT_EDITOR_MODEL")).toBe("deepseek/deepseek-flash");
+    expect(byName.get("OC_JAISHIP_AGENT_BOOTSTRAPPER_MODEL")).toBe("zai-coding-plan/glm-5.4");
+    expect(byName.get("OC_JAISHIP_AGENT_ACCEPTANCE_AUTHOR_MODEL")).toBe("deepseek/deepseek-flash");
+    expect(byName.get("OC_JAISHIP_AGENT_IMAGE_REVIEWER_MODEL")).toBe("zai-coding-plan/glm-5.4");
+    expect(byName.get("OC_JAISHIP_AGENT_RUNNER_MODEL")).toBe("deepseek/deepseek-flash");
+    const afterState = store.read({ requiredKeys: [] });
+    if (!afterState.ok) throw new Error("store read failed");
+    expect(Object.keys(afterState.value.values).sort()).toEqual(beforeKeys);
+    expect(createHash("sha256").update(COMMITTED_CONFIG).digest("hex")).toBe(before);
   });
 });
 

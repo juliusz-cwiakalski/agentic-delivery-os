@@ -1,0 +1,89 @@
+# GH-414 readiness round 1 (pre-code-reader) — recorded through
+# `jaiship review finding add-batch GH-414 --round 1 --reader pre-code-reader`.
+# One entry per root cause. Evidence for every clause is in readiness-iter-1.md.
+findings:
+  - category: contract
+    materiality: material
+    path: doc/changes/2026-12/2026-12-29--GH-414--pm-editor-seats-deepseek-flash/chg-GH-414-contract.yaml
+    line: 103
+    cites: [PH-01, PH-01-S01, PH-01-S02, AC-02, PROOF-11, DEC-02, VFACT-04]
+    ticket: GH-414
+    summary: >-
+      PH-01 paths (line 103), PH-01-S01/S02 and the cited suites omit
+      tests/checks/pm-seat-permissions.test.ts, whose GH-481 AC-03 test (lines 408-425)
+      reads the committed .jaiship/config.yaml profiles via providerProfiles() (lines
+      235-247), collects the pm model from every profile and asserts
+      expect(new Set(models).size).toBeGreaterThan(1) at line 425; once delivery.pm
+      moves from zai-coding-plan/glm-5.3-flash to deepseek/deepseek-flash both
+      delivery.pm (config line 151) and paid.pm (config line 184, already
+      deepseek/deepseek-flash) bind the same model, so the Set size becomes 1 and the
+      base-green suite (27 pass / 0 fail at base with TMPDIR=$PWD/tmp/tmpdir bun test
+      tests/checks/pm-seat-permissions.test.ts) fails; ticket requirement 3 (every test
+      pinning a seat model updated, never loosened) and AC-02's suite list and PROOF-11
+      omit this affected test, so PH-02 ts-test and ts-aggregate will fail. Add the file
+      to PH-01 paths and a step, cite its suite, and specify a non-vacuous replacement
+      proving shell-policy identity while profile model bindings differ (for example a
+      seat that still differs across delivery and paid, or a fixture profile pair,
+      without weakening the claim).
+  - category: fact
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-29--GH-414--pm-editor-seats-deepseek-flash/chg-GH-414-contract.yaml
+    line: 45
+    cites: [VFACT-03, VFACT-04, DEC-03]
+    summary: >-
+      VFACT-03's observed claim that "a repository search for glm-5.3-flash outside
+      doc/changes finds only doc/planning/concepts/structured-change-artifacts/examples/small-GH-389"
+      is false at base 33b0f939e: a repo-wide grep also finds .jaiship/config.yaml, the
+      eleven pinned test/fixture files listed in VFACT-04 and tests/checks/ci-checks.test.ts:1172
+      (the synthetic mutation literal). The conclusion that no current-truth doc names a
+      seat model or per-model count still holds; scope the sentence to docs and
+      current-truth docs and leave the historical example unchanged.
+  - category: contract
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-29--GH-414--pm-editor-seats-deepseek-flash/chg-GH-414-contract.yaml
+    line: 118
+    cites: [PH-01-S01, DEC-02, AC-02, PROOF-02]
+    nonMaterialReason: >-
+      A stale human-readable test title only; it becomes material only if a gate or
+      acceptance check treats test titles as documented counts or asserts title wording
+      against the table.
+    summary: >-
+      PH-01-S01 and DEC-02 pin the 25/25 role titles to 24/24 and the 50-to-48 seat
+      bodies title, but leave two stale count titles in the already-edited files
+      unpinned: tests/behaviour/provider-policy-adoption.test.ts:790 still says "25
+      sorted records" while its body asserts toHaveLength(24), and
+      tests/structure/provider-policy-adoption-reference.test.ts:1120 still says "with
+      exactly three distinct models" while TC-SEAT-006's assertion moves to two distinct
+      models; name both titles in PH-01-S01/AC-02/PROOF-02 so no test title contradicts
+      the recomputed table (ticket AC "No golden file, snapshot or documented count
+      disagrees").
+  - category: contract
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-29--GH-414--pm-editor-seats-deepseek-flash/chg-GH-414-contract.yaml
+    line: 64
+    cites: [DEC-05, RSK-03]
+    nonMaterialReason: >-
+      Stale author-pass wording; it becomes material if delivery or a gate reads DEC-05
+      as requiring flags.active to be empty and reverts or refuses the confirmed flags.
+    summary: >-
+      DEC-05 and its consequence still state "record flags.active empty and leave
+      classification to PM/owner" and "flags.active remains empty in the author pass",
+      while the contract now carries active flags [protected-path, irreversible] and
+      RSK-03 says PM classifies and the owner signs them; reword or remove the stale
+      empty-flags clause so the decision matches the recorded state.
+  - category: fact
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-29--GH-414--pm-editor-seats-deepseek-flash/chg-GH-414-contract.yaml
+    line: 49
+    cites: [VFACT-05, DEC-02]
+    summary: >-
+      VFACT-05 says bun test tests/checks/ci-checks.test.ts "was not cited because its
+      retired-surface mutation battery fails on the current date in
+      tests/gate/gate-wiring-invariants.test.ts (sample intervalEndMs 1798519372121
+      exceeds expected <= 1795428000714), independent of this change"; at base 33b0f939e
+      on 2026-12-29 TMPDIR=$PWD/tmp/tmpdir bun test tests/checks/ci-checks.test.ts
+      exited 0 with 77 pass / 0 fail in 70.06s (and the targeted "the real composed
+      verify gates command" test passed 1 pass / 0 fail), so the deterministic
+      current-date failure was not reproduced; correct the observation (record a flake
+      if one was seen) while ci-checks may stay uncited because its line 1172 literal
+      is a synthetic mutation literal, not a seat-model pin.

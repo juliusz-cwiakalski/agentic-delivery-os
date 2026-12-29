@@ -142,13 +142,13 @@ provider:
           decision-critic: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
           designer: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: vision-capable }
           doc-syncer: { model: deepseek/deepseek-flash, pacingClass: execution, capability: text-only }
-          editor: { model: zai-coding-plan/glm-5.3-flash, pacingClass: execution, capability: text-only }
+          editor: { model: deepseek/deepseek-flash, pacingClass: execution, capability: text-only }
           external-researcher: { model: deepseek/deepseek-flash, pacingClass: execution, capability: text-only }
           fixer: { model: deepseek/deepseek-flash, pacingClass: judgment, capability: text-only }
           image-generator: { model: deepseek/deepseek-flash, pacingClass: execution, capability: text-only }
           image-reviewer: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: vision-capable }
           meeting-organizer: { model: deepseek/deepseek-flash, pacingClass: execution, capability: text-only }
-          pm: { model: zai-coding-plan/glm-5.3-flash, pacingClass: judgment, capability: text-only }
+          pm: { model: deepseek/deepseek-flash, pacingClass: judgment, capability: text-only }
           pr-manager: { model: deepseek/deepseek-flash, pacingClass: execution, capability: text-only }
           readiness-reviewer: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
           review-feedback-applier: { model: deepseek/deepseek-flash, pacingClass: judgment, capability: text-only }

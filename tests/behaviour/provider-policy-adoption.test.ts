@@ -30,21 +30,21 @@ import {
 } from "../../packages/core/src/domain/harness-profile-propagation";
 import { evaluateBudgets } from "../../packages/core/src/provider/budgets";
 import { nominateProviderProfile } from "../../packages/core/src/provider/engine";
-import {
-  effectiveProjectionRulesFor,
-  selectProfile,
-} from "../../packages/core/src/provider/profile";
+import { UTC_ZONE_FACTS } from "../../packages/core/src/provider/peak";
 import {
   effectivePeakRulesOf,
   effectiveProjectionRulesOf,
   evaluateEffectivePeakWindow,
 } from "../../packages/core/src/provider/peak-rules";
-import { UTC_ZONE_FACTS } from "../../packages/core/src/provider/peak";
-import { projectQuotaLimits } from "../../packages/core/src/provider/quota";
+import {
+  effectiveProjectionRulesFor,
+  selectProfile,
+} from "../../packages/core/src/provider/profile";
 import {
   buildProfileEnvRecord,
   validateEnvRecord,
 } from "../../packages/core/src/provider/profile-env-record";
+import { projectQuotaLimits } from "../../packages/core/src/provider/quota";
 import {
   parseAndValidateProfileConfiguration,
   parseAndValidateProviderConfiguration,
@@ -696,7 +696,7 @@ describe("GH-374 TC-POL-CFG-010 both watch targets answer one closed condition w
 /* -------------------------------- SEAT-001 ------------------------------- */
 
 describe("GH-374 TC-POL-SEAT-001 all 24 roles resolve a base seat and a binding", () => {
-  test("25/25 roles resolve on delivery and bind their declared model", async () => {
+  test("24/24 roles resolve on delivery and bind their declared model", async () => {
     const composed = harness({ label: "seat001" });
     try {
       const profiles = declaredProfileConfig();
@@ -805,7 +805,7 @@ describe("GH-374 TC-POL-SEAT-002 all 24 roles bind on the paid profile", () => {
 /* -------------------------------- SEAT-003 ------------------------------- */
 
 describe("GH-374 TC-POL-SEAT-003 the --for-spawn env record is valid data-v1 and branded", () => {
-  test("25 sorted records, derived names, declared values and both bounds", async () => {
+  test("24 sorted records, derived names, declared values and both bounds", async () => {
     const composed = harness({ label: "seat003" });
     try {
       const result = await composed.run([
@@ -893,10 +893,16 @@ describe("GH-374 TC-POL-SEAT-004 both visual seats are vision-capable and the vi
       expect([seat, paid.seats[seat]?.capability]).toEqual([seat, "vision-capable"]);
     }
     expect(delivery.seats["image-generator"]?.capability).toBe("text-only");
+    for (const [seat, expectedPacing] of [
+      ["editor", "execution"],
+      ["pm", "judgment"],
+    ] as const) {
+      expect([seat, delivery.seats[seat]?.model]).toEqual([seat, "deepseek/deepseek-flash"]);
+      expect([seat, delivery.seats[seat]?.pacingClass]).toEqual([seat, expectedPacing]);
+      expect([seat, delivery.seats[seat]?.capability]).toEqual([seat, "text-only"]);
+      expect([seat, paid.seats[seat]?.model]).toEqual([seat, "deepseek/deepseek-flash"]);
+    }
     for (const [seat, declaration] of Object.entries(delivery.seats)) {
-      if (declaration.model === "zai-coding-plan/glm-5.3-flash") {
-        expect([seat, declaration.capability]).toEqual([seat, "text-only"]);
-      }
       if (declaration.capability === "vision-capable") {
         expect(
           ["zai-coding-plan/glm-5.4", "deepseek/deepseek-flash"].includes(declaration.model),
@@ -938,17 +944,13 @@ describe("GH-374 TC-POL-SEAT-004 both visual seats are vision-capable and the vi
 /* -------------------------------- SEAT-005 ------------------------------- */
 
 describe("GH-374 TC-POL-SEAT-005 the per-seat model and pacing map is the recorded legacy intent", () => {
-  test("the base 10/2/13 split, the paid all-flash map and the 14/11 pacing split", () => {
+  test("the base 10/14 split, the paid all-flash map and the 13/11 pacing split", () => {
     const profiles = declaredProfileConfig();
     const delivery = profiles.profiles.delivery;
     const paid = profiles.profiles.paid;
     if (delivery === undefined || paid === undefined) throw new Error("expected both profiles");
     const full = Object.entries(delivery.seats)
       .filter(([, seat]) => seat.model === "zai-coding-plan/glm-5.4")
-      .map(([seat]) => seat)
-      .sort();
-    const flash = Object.entries(delivery.seats)
-      .filter(([, seat]) => seat.model === "zai-coding-plan/glm-5.3-flash")
       .map(([seat]) => seat)
       .sort();
     const paidModels = Object.entries(delivery.seats)
@@ -967,8 +969,27 @@ describe("GH-374 TC-POL-SEAT-005 the per-seat model and pacing map is the record
       "reviewer",
       "toolsmith",
     ]);
-    expect(flash).toEqual(["editor", "pm"]);
-    expect(paidModels).toHaveLength(12);
+    expect(paidModels).toEqual([
+      "acceptance-author",
+      "ceo-assistant",
+      "coder",
+      "committer",
+      "doc-syncer",
+      "editor",
+      "external-researcher",
+      "fixer",
+      "image-generator",
+      "meeting-organizer",
+      "pm",
+      "pr-manager",
+      "review-feedback-applier",
+      "runner",
+    ]);
+    expect(paidModels).toHaveLength(14);
+    expect([...new Set(Object.values(delivery.seats).map((seat) => seat.model))].sort()).toEqual([
+      "deepseek/deepseek-flash",
+      "zai-coding-plan/glm-5.4",
+    ]);
     const judgment = Object.entries(delivery.seats)
       .filter(([, seat]) => seat.pacingClass === "judgment")
       .map(([seat]) => seat)
@@ -1886,7 +1907,7 @@ describe("GH-374 TC-POL-NOM-003 no real dispatch and the typed-attempt substitut
 
 /* -------------------------------- NOM-004 -------------------------------- */
 
-describe("GH-374 TC-POL-NOM-004 nomination, resolve and the env record agree for all 25 roles", () => {
+describe("GH-374 TC-POL-NOM-004 nomination, resolve and the env record agree for all 24 roles", () => {
   test("24/24 roles agree on profile, seat and model across the three surfaces", async () => {
     const providers = declaredProviderConfig();
     const profiles = declaredProfileConfig();

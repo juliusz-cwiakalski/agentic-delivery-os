@@ -668,6 +668,74 @@ Append only. An amendment names what it changes, why, and who authorized it.
   lines and all other sections stay byte-identical. Why: the owner instruction of 2026-12-19 and the
   owner priority note of 2026-12-20. Authorized by the owner; CEO-agent authorized under
   user-delegated autonomous authority.
+- 2026-12-29: **One service and one database per host, for every product and repository.** The
+  acceptance the owners of the store's issues are held to is filed as one addendum on each: GH-340
+  routing, GH-399 credentials, GH-367 scheduling, GH-407 freshness, GH-439 conflicts, GH-417
+  survival, GH-395 launch, GH-393 ownership, GH-401 import and GH-368 reporting. GH-583 takes a
+  pointer only and closes when the ticket that absorbs it is filed and names it.
+  Three edges inside the order of section 6.3. Queue and launch work (GH-367, GH-395) runs against
+  injected ports before any service exists; GH-395 closes on a lane launched without its forge
+  credential on typed reads and keeps its delivery credential for sends, and the switch off that
+  credential, with its tests, is GH-393's exit once typed reads and sends work for a single product.
+  GH-401 follows the registry and gates the activation of further products, and no scheduling work.
+  At the storage switch ordinary file access to the store ends and a locked maintenance export
+  stays; the one-shot path's code is retired after the switch.
+  Four rules supersede earlier decisions of the store's design: readiness means writes accepted; a
+  caller's authority is a grant the service issues; a restore sits behind a barrier; a rollback is
+  maintenance. From this amendment on, no issue with an addendum is dispatched without it in the
+  lane's brief, and a lane already delivering one takes it at its next resume. Authorized by the
+  owner (his answer that the addenda are filed without a further check); worded by the CEO agent
+  under the owner's delegated authority.
+
+  **Rehearsal cases for the ticket that absorbs GH-583,** in three groups, each owned by the step it
+  precedes; the fixture generator and harness of GH-601 are reused. The ticket closes on its first
+  group; the other two are gates of the steps they precede. Every scenario that is not a declared
+  limit passes or fails with a follow-up; 'unsupported' is one pre-declared configuration, never the
+  name of a failed run.
+  - *Before the storage switch (the storage and client owners), on injected launcher records and an
+  injected provider.* The existing cases: a lost acknowledgement; an expired cursor; a provider
+  outage; a saturated slot; a resumed second clone; the loss of a worker. A killed writer with a
+  committed reply lost on its way back and a live lane: the lane's retry with its original request
+  id is answered from the committed receipt, and its grant still stands. A kill at each publication
+  boundary, after which one whole generation is live and its grants stand. A stale guard of the same
+  identity offered under an unchanged marker, which takes recovery. A restart of a recovered
+  service, after which its barrier's epoch stands.
+  - *Before the scheduler handover (the effect and process owners), on a candidate with the real
+  launcher and provider.* A stop and restart with lanes in flight; a kill that the watchdog detects;
+  two compatible upgrades in a row with one lane in flight through both, and one incompatible
+  upgrade, in which every lane drains or is parked with a checkpoint before the swap, the installer
+  refusing an upgrade that would drop a protocol a live lane speaks and the incompatible one beside
+  a live lane when the daemon was not stopped and drained. A lane presenting a launch the launcher
+  does not vouch for, and a holder that presents nothing, neither of which frees or takes a slot. A
+  lane that started after the snapshot, sent, and died before the corruption: its target is held
+  until its send is resolved. A restore over a database in recovery and, mid-recovery, from an image
+  that is itself in recovery, after which no hold, ask or elapsed bound is lost; a replaced database
+  that cannot be read, after which sends stay held across every scope the worker could have touched
+  until each unknown is resolved. After a restore, one logical reconciliation per effect in flight,
+  each request charged to the meter: a comment found by its marker observed and one missing from a
+  complete listing asked about, never posted twice; a branch absent at its ref sent once for an
+  open, approved change, and a creation whose change is closed asked about; one ask for each change
+  still unreconciled at the bound; a listing longer than the recovery's share, continued from its
+  persisted position across a restart and parked as an ask at the declared limit. An approval
+  withdrawn in the change's record, after which the change sends nothing; one lane's release beside
+  a live sibling, whose grant survives; a branch deleted between the read and the send: an ask,
+  never a recreated branch; a status set A, B, A: the last is applied; a late retry of the first
+  occurrence: answered from its record, never sent; a rejected action authorized again: a new
+  intent; an operation whose provider offers no usable condition: refused before the send. After a
+  change is approved, in separate cases its checkout's head is moved and a push hook is planted:
+  only the approved commit reaches the bound endpoint and no hook of the lane runs; in a third its
+  remote is re-pointed: a typed refusal and zero sends. A lane's direct push is tried once with a
+  credential helper configured in its checkout and once with a synthetic default SSH identity in the
+  account's `.ssh`: the first is a refusal, the second is the declared limit unless refused. A lane
+  shell reading the database file is the declared limit under a shared identity and a refusal under
+  a service identity of its own. Mixed load, simultaneous full commits, a checkpoint, the guard and
+  hosted lanes at once, with a budget table of the service's and each command's time, CPU and
+  memory: the overhead baseline's workload, run again here.
+  - *After the handover (the operations owner): sustained live evidence.* Continuous higher-ranked
+  arrivals and all-refused spare capacity, with the cohort frozen at the wrap and no product passed
+  over K turns in a row while it had eligible entries; the whole outage of a restart at real size; a
+  share whose bound is not yet set reported, not passed. Distinguish clients from running lanes and
+  completed from censored attempts. A throughput claim needs quality and coverage alongside it.
 
 ## 12. Kickoff and resume prompt
 
