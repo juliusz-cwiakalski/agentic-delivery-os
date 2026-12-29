@@ -4181,6 +4181,115 @@ describe("GH-439 repository-filtered admission and hard/soft lock classes (AC-04
     expect(leaseCount(fixture.store)).toBe(leasesBefore);
   }, 30_000);
 
+  test("a hard glob covering the requester's concrete path refuses even when both share a soft exact path", () => {
+    const fixture = makeAuditStore("gh439-mixed-glob-hard-refuse");
+    const softPath = "packages/cli/src/production.ts";
+    const globPath = "packages/core/src/domain/**";
+    const concretePath = "packages/core/src/domain/contract-write.ts";
+    seed(fixture.store, "GH-540");
+    seed(fixture.store, "GH-541");
+    expect(claim(fixture.store, "GH-540", { cap: 2 }).ok).toBe(true);
+    const leasesBefore = leaseCount(fixture.store);
+
+    const refused = claim(fixture.store, "GH-541", {
+      cap: 2,
+      offsetMs: 1_000,
+      declaredScope: {
+        requestedScope: { files: [softPath, concretePath] },
+        requestedRepository: REPO,
+        requestedCompiled: {
+          ref: "GH-541",
+          repository: REPO,
+          paths: [
+            { path: softPath, access: "write", edit: "modify", lockClass: "soft" },
+            { path: concretePath, access: "write", edit: "modify", lockClass: "hard" },
+          ],
+        },
+        live: [
+          {
+            ref: "GH-540",
+            status: "resolved",
+            scope: { files: [softPath], packages: [globPath] },
+            repository: REPO,
+            compiled: {
+              ref: "GH-540",
+              repository: REPO,
+              paths: [
+                { path: softPath, access: "write", edit: "modify", lockClass: "soft" },
+                { path: globPath, access: "write", edit: "modify", lockClass: "hard" },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    expect(refused.ok).toBe(false);
+    if (refused.ok) return;
+    expect(refused.code).toBe("queue.lease-conflict");
+    expect(refused.detail).toContain("GH-540");
+    expect(refused.detail).toContain(concretePath);
+    expect(leaseCount(fixture.store)).toBe(leasesBefore);
+  }, 30_000);
+
+  test("a soft glob overlap admits and reports the covered path", async () => {
+    const fixture = makeAuditStore("gh439-soft-glob-admit");
+    const softExact = "packages/cli/src/production.ts";
+    const softGlob = "shared/**";
+    const coveredPath = "shared/notes.md";
+    seed(fixture.store, "GH-550");
+    seed(fixture.store, "GH-551");
+    expect(claim(fixture.store, "GH-550", { cap: 2 }).ok).toBe(true);
+
+    const request = {
+      ref: "GH-551",
+      nowIso: () => new Date(NOW_MS + 1_000).toISOString(),
+      nowMs: () => NOW_MS + 1_000,
+      fenceToken: "claim-dispatch-GH-551",
+      lane: { maxConcurrentLanes: 2, minPaidBalancePerLane: 0 },
+      declaredScope: {
+        requestedScope: { files: [softExact, coveredPath] },
+        requestedRepository: REPO,
+        requestedCompiled: {
+          ref: "GH-551",
+          repository: REPO,
+          paths: [softExact, coveredPath].map((path) => ({
+            path,
+            access: "write" as const,
+            edit: "modify" as const,
+            lockClass: "soft" as const,
+          })),
+        },
+        live: [
+          {
+            ref: "GH-550",
+            status: "resolved" as const,
+            scope: { files: [softExact], packages: [softGlob] },
+            repository: REPO,
+            compiled: {
+              ref: "GH-550",
+              repository: REPO,
+              paths: [softExact, softGlob].map((path) => ({
+                path,
+                access: "write" as const,
+                edit: "modify" as const,
+                lockClass: "soft" as const,
+              })),
+            },
+          },
+        ],
+      } satisfies DeclaredScopeInput,
+    };
+    const admitted = await claimDispatchLease(
+      fixture.store,
+      request as Parameters<typeof claimDispatchLease>[1],
+    );
+    expect(admitted.ok).toBe(true);
+    if (!admitted.ok) return;
+    expect(admitted.softOverlaps?.[0]?.ref).toBe("GH-550");
+    expect(admitted.softOverlaps?.[0]?.paths).toEqual([softExact, coveredPath]);
+    expect(leaseCount(fixture.store)).toBe(2);
+  }, 30_000);
+
   test("edge live declared-scope read carries compiled effective lock classes and the lane repository", () => {
     const target = createWriteHarness({ contract: CONTRACT_V1 });
     try {

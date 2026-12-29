@@ -333,4 +333,67 @@ describe("GH-439 TC-06 contract conflicts returns the closed same-repository ver
     expect((unreadable.error as { kind?: string; code?: string }).kind).toBe("change");
     expect((unreadable.error as { code?: string }).code).toBe("change.schema.invalid");
   });
+
+  test("glob and folder coverage detects hard overlap and a soft exact path never masks it", async () => {
+    const target = createHarness({ contract: CONTRACT_V1 });
+    harness = target;
+    const softPath = "packages/cli/src/production.ts";
+    const globPath = "packages/core/src/domain/**";
+    const concretePath = "packages/core/src/domain/contract-write.ts";
+    const folderPath = "packages/core/src/state/";
+    const folderFile = "packages/core/src/state/index.ts";
+    const docs: ConflictDocs = {
+      "GH-921": conflictContract("GH-921", [`"${globPath}"`]),
+      "GH-922": conflictContract("GH-922", [`"${concretePath}"`]),
+      "GH-923": conflictContract("GH-923", [`"${softPath}"`, `"${globPath}"`]),
+      "GH-924": conflictContract("GH-924", [`"${softPath}"`, `"${concretePath}"`]),
+      "GH-925": conflictContract("GH-925", [`"${folderPath}"`]),
+      "GH-926": conflictContract("GH-926", [`"${folderFile}"`]),
+    };
+    const context: ContractConflictContext = {
+      lockClasses: {
+        status: "read",
+        base: {
+          ref: "base",
+          table: {
+            schemaVersion: "delivery.lock-classes.v1",
+            hard: [],
+            soft: [softPath],
+          },
+        },
+      },
+      repository: "github.com/acme/widgets",
+    };
+
+    const globHard = await conflictData(target, "GH-921", "GH-922", docs, context);
+    expect(globHard).toMatchObject({
+      verdict: "serialize",
+      conflictClass: "write-overlap",
+      lockClass: "hard",
+      overlappingPaths: [concretePath],
+      reason: "hard-lock",
+      order: ["GH-921", "GH-922"],
+    });
+
+    const mixed = await conflictData(target, "GH-923", "GH-924", docs, context);
+    expect(mixed).toMatchObject({
+      verdict: "serialize",
+      conflictClass: "write-overlap",
+      lockClass: "hard",
+      overlappingPaths: [softPath, concretePath],
+      reason: "hard-lock",
+      order: ["GH-923", "GH-924"],
+    });
+    const swappedMixed = await conflictData(target, "GH-924", "GH-923", docs, context);
+    expect(swappedMixed).toEqual(mixed);
+
+    const folderHard = await conflictData(target, "GH-925", "GH-926", docs, context);
+    expect(folderHard).toMatchObject({
+      verdict: "serialize",
+      conflictClass: "write-overlap",
+      lockClass: "hard",
+      overlappingPaths: [folderFile],
+      reason: "hard-lock",
+    });
+  });
 });

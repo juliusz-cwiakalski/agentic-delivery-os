@@ -20,6 +20,7 @@ import {
   type LockClasses,
 } from "#contracts";
 import { effectiveLockClassOfDeclaration } from "./lock-classes.js";
+import { globToRegExp, normalizeRepoPath, staticPrefix } from "./plan-paths.js";
 
 /** One work phase as the compiler reads it: its own paths, else its steps' paths. */
 export type ContractConflictPhase = {
@@ -152,6 +153,54 @@ const strongestWriteClass = (paths: readonly string[]): ContractConflictClass =>
   return "write-overlap";
 };
 
+const hasGlob = (path: string): boolean => path.includes("*") || path.includes("?");
+
+/** The commit fence's path coverage rule: exact, glob match, or folder prefix. */
+const pathCovers = (declared: string, target: string): boolean => {
+  const normalizedDeclared = normalizeRepoPath(declared);
+  const normalizedTarget = normalizeRepoPath(target);
+  if (normalizedDeclared.length === 0 || normalizedTarget.length === 0) return false;
+  if (normalizedDeclared === normalizedTarget) return true;
+  if (hasGlob(normalizedDeclared)) {
+    return globToRegExp(normalizedDeclared).test(normalizedTarget);
+  }
+  return normalizedTarget.startsWith(`${normalizedDeclared}/`);
+};
+
+const packagePairOverlap = (left: string, right: string): string | undefined => {
+  const leftPrefix = staticPrefix(left);
+  const rightPrefix = staticPrefix(right);
+  if (leftPrefix === rightPrefix) return compareText(left, right) <= 0 ? left : right;
+  if (rightPrefix === "" || (leftPrefix !== "" && leftPrefix.startsWith(`${rightPrefix}/`))) {
+    return left;
+  }
+  if (leftPrefix === "" || (rightPrefix !== "" && rightPrefix.startsWith(`${leftPrefix}/`))) {
+    return right;
+  }
+  return undefined;
+};
+
+/**
+ * The most specific declared path shared by two path declarations, using the
+ * same glob/folder coverage the plan-overlap and commit-fence rules use.
+ */
+const overlappingPathOf = (left: string, right: string): string | undefined => {
+  const leftPath = normalizeRepoPath(left);
+  const rightPath = normalizeRepoPath(right);
+  if (leftPath.length === 0 || rightPath.length === 0) return undefined;
+  if (leftPath === rightPath) return leftPath;
+  if (hasGlob(leftPath) && hasGlob(rightPath)) return packagePairOverlap(leftPath, rightPath);
+  if (pathCovers(leftPath, rightPath)) return rightPath;
+  if (pathCovers(rightPath, leftPath)) return leftPath;
+  return undefined;
+};
+
+type PathOverlap = {
+  readonly path: string;
+  readonly left: CompiledScopePath;
+  readonly right: CompiledScopePath;
+};
+
 const payloadOf = (
   verdict: ContractConflictPayload["verdict"],
   conflictClass: ContractConflictClass,
@@ -189,31 +238,36 @@ export const evaluateContractConflict = (
     return payloadOf("parallel", "disjoint", "none", [], "different-repository", order);
   }
 
-  const firstByPath = new Map(first.paths.map((entry) => [entry.path, entry]));
-  const secondByPath = new Map(second.paths.map((entry) => [entry.path, entry]));
-  const shared = [...firstByPath.keys()].filter((path) => secondByPath.has(path)).sort(compareText);
-  if (shared.length === 0) {
+  const overlaps: PathOverlap[] = [];
+  for (const left of first.paths) {
+    for (const right of second.paths) {
+      const path = overlappingPathOf(left.path, right.path);
+      if (path === undefined) continue;
+      overlaps.push({ path, left, right });
+    }
+  }
+  if (overlaps.length === 0) {
     return payloadOf("parallel", "disjoint", "none", [], "no-overlap", order);
   }
+  const pathsOf = (entries: readonly PathOverlap[]): readonly string[] =>
+    [...new Set(entries.map((entry) => entry.path))].sort(compareText);
+  const shared = pathsOf(overlaps);
 
-  const writeOverlap = shared.filter((path) => {
-    const a = firstByPath.get(path);
-    const b = secondByPath.get(path);
-    return a !== undefined && b !== undefined && (a.access === "write" || b.access === "write");
-  });
+  const writeOverlap = overlaps.filter(
+    (entry) => entry.left.access === "write" || entry.right.access === "write",
+  );
   if (writeOverlap.length === 0) {
     return payloadOf("parallel", "disjoint", "none", [], "no-overlap", order);
   }
+  const writePaths = pathsOf(writeOverlap);
 
-  const hasHard = writeOverlap.some((path) => {
-    const a = firstByPath.get(path);
-    const b = secondByPath.get(path);
-    return a?.lockClass === "hard" || b?.lockClass === "hard";
-  });
+  const hasHard = writeOverlap.some(
+    (entry) => entry.left.lockClass === "hard" || entry.right.lockClass === "hard",
+  );
   if (hasHard) {
     return payloadOf(
       "serialize",
-      strongestWriteClass(writeOverlap),
+      strongestWriteClass(writePaths),
       "hard",
       shared,
       "hard-lock",
@@ -221,15 +275,13 @@ export const evaluateContractConflict = (
     );
   }
 
-  const bothWrite = writeOverlap.filter((path) => {
-    const a = firstByPath.get(path);
-    const b = secondByPath.get(path);
-    return a?.access === "write" && b?.access === "write";
-  });
+  const bothWrite = writeOverlap.filter(
+    (entry) => entry.left.access === "write" && entry.right.access === "write",
+  );
   if (bothWrite.length > 0) {
     return payloadOf(
       "parallel",
-      strongestWriteClass(bothWrite),
+      strongestWriteClass(pathsOf(bothWrite)),
       "soft",
       shared,
       "soft-overlap",
