@@ -731,14 +731,23 @@ export const selectCredentialProfile = (input: CredentialSelectionInput): Creden
         message: `profile "${role}" has no declared sourceKey`,
       };
     }
-    if (checkAudience && hasProduct && typeof rawProductKey === "string") {
-      if (!profileAdmitsProduct(role, profile, rawProductKey)) {
+    if (checkAudience) {
+      const declaredProduct =
+        hasProduct && typeof rawProductKey === "string" ? rawProductKey : undefined;
+      const admitted =
+        declaredProduct !== undefined
+          ? profileAdmitsProduct(role, profile, declaredProduct)
+          : profile.audience === undefined || profile.audience === "*";
+      if (!admitted) {
         return {
           ok: false,
           reason: "audience-refused",
           role,
           key: `credentials.${integration}.profiles.${role}.audience`,
-          message: `profile "${role}" audience does not admit declared product "${rawProductKey}"`,
+          message:
+            declaredProduct !== undefined
+              ? `profile "${role}" audience does not admit declared product "${declaredProduct}"`
+              : `profile "${role}" declares an explicit restricted audience and is not admitted without a declared product key`,
         };
       }
     }
@@ -748,7 +757,7 @@ export const selectCredentialProfile = (input: CredentialSelectionInput): Creden
   };
 
   if (!hasProduct || typeof rawProductKey !== "string") {
-    return selectRole(DEFAULT_CREDENTIAL_PROFILE_ROLE, "default", false);
+    return selectRole(DEFAULT_CREDENTIAL_PROFILE_ROLE, "default", true);
   }
 
   const productBindings =

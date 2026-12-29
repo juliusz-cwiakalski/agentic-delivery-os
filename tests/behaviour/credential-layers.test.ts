@@ -566,6 +566,47 @@ describe("TC-02 selection, audience, provenance and refusal", () => {
     }
   });
 
+  test("a no-product clone refuses a default profile with an explicit restricted audience unless implicit or wildcard", () => {
+    const restricted = selectCredentialProfile({
+      ...base,
+      productKey: undefined,
+      profiles: {
+        default: {
+          audience: ["product-a"],
+          sourceKey: { style: "literal", name: "GITHUB_TOKEN" },
+        },
+      },
+      bindings: { "product-a": { github: "work" } },
+      request: "work",
+    });
+    expect(restricted.ok).toBe(false);
+    if (!restricted.ok) {
+      expect(restricted.reason).toBe("audience-refused");
+      expect(restricted.role).toBe("default");
+      expect(restricted.key).toBe("credentials.github.profiles.default.audience");
+      expect(restricted.message ?? "").toMatch(/audience|product/);
+    }
+
+    for (const audience of [undefined, "*"] as const) {
+      const admitted = selectCredentialProfile({
+        ...base,
+        productKey: undefined,
+        profiles: {
+          default: {
+            ...(audience === undefined ? {} : { audience }),
+            sourceKey: { style: "literal", name: "GITHUB_TOKEN" },
+          },
+        },
+        bindings: {},
+      });
+      expect(admitted.ok).toBe(true);
+      if (admitted.ok) {
+        expect(admitted.role).toBe("default");
+        expect(admitted.binding).toBe("default");
+      }
+    }
+  });
+
   test("declared product keys validate grammar, reserved names, uniqueness and clone exclusion", () => {
     expect(
       validateDeclaredProductKeys([

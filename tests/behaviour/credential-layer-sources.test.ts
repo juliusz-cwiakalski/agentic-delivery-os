@@ -302,6 +302,78 @@ describe("TC-03 declared product keys and no-declared-product default", () => {
     }
   });
 
+  test("a no-product clone refuses an explicit restricted default audience while implicit or wildcard default stays admitted", () => {
+    const restrictedText = hostYaml([
+      "credentials:",
+      "  github:",
+      "    profiles:",
+      "      default:",
+      "        audience: [product-a]",
+      "        sourceKey:",
+      "          style: literal",
+      "          name: GITHUB_TOKEN",
+    ]);
+    const restricted = readHostCredentialsConfig({
+      hostStateRoot: HOST_STATE_ROOT,
+      fs: injectedFs({ [HOST_FILE]: restrictedText }),
+    });
+    expect(restricted.ok).toBe(true);
+    if (!restricted.ok) return;
+    const restrictedGithub = restricted.credentials.github;
+    expect(restrictedGithub).toBeDefined();
+    if (restrictedGithub === undefined) return;
+    const refused = selectCredentialProfile({
+      integration: "github",
+      kind: "github",
+      productKey: undefined,
+      profiles: restrictedGithub.profiles,
+      bindings: restricted.bindings,
+      host: "github.com",
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) {
+      expect(refused.reason).toBe("audience-refused");
+      expect(refused.role).toBe("default");
+      expect(refused.key).toBe("credentials.github.profiles.default.audience");
+    }
+
+    for (const audienceLine of [[], ['        audience: "*"']]) {
+      const read = readHostCredentialsConfig({
+        hostStateRoot: HOST_STATE_ROOT,
+        fs: injectedFs({
+          [HOST_FILE]: hostYaml([
+            "credentials:",
+            "  github:",
+            "    profiles:",
+            "      default:",
+            ...audienceLine,
+            "        sourceKey:",
+            "          style: literal",
+            "          name: GITHUB_TOKEN",
+          ]),
+        }),
+      });
+      expect(read.ok).toBe(true);
+      if (!read.ok) continue;
+      const profiles = read.credentials.github?.profiles;
+      expect(profiles).toBeDefined();
+      if (profiles === undefined) continue;
+      const admitted = selectCredentialProfile({
+        integration: "github",
+        kind: "github",
+        productKey: undefined,
+        profiles,
+        bindings: {},
+        host: "github.com",
+      });
+      expect(admitted.ok).toBe(true);
+      if (admitted.ok) {
+        expect(admitted.role).toBe("default");
+        expect(admitted.binding).toBe("default");
+      }
+    }
+  });
+
   test("a clone with no declared product resolves no binding and uses only the default profile", () => {
     const read = readHostCredentialsConfig({
       hostStateRoot: HOST_STATE_ROOT,
