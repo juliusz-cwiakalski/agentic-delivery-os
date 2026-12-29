@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-420"
-revision: 15
-generatedBy: "contract revise@0.1.0"
+revision: 16
+generatedBy: "contract path-sync@0.1.0"
 title: "Provider choice follows quota: admission reads a fresh observation and parks an entry with headroom"
 kind: "feature"
 changeType: "feat"
@@ -312,6 +312,7 @@ work:
         - "tests/fixtures/ports/v1-contract-inventory.json"
         - "tests/structure/port-contract-inventory.test.ts"
         - "tests/structure/content-inventory.test.ts"
+        - "packages/core/src/app/daemon-supervision.ts"
       steps:
         - id: "PH-03-S01"
           action: "Extend DispatchNominatePort and daemon nomination callbacks to accept sync-or-Promise; wire the async observation refresh/evaluation seam into production dispatch admission beside nomination and in edge composition; implement quota-headroom/will-exhaust park creation and skip; implement floor-path admission evidence: below-floor refusal summary names provider/floor/balance and lifecycle events/target records carry floor/balance/failureClass (only where present) with no limit/reset/projection, while headroom-limit switches carry limitType/limitPercentage/resetEpochMs/projectionVerdict and no floor/balance/failureClass; extend ProfileLifecycleInput and evaluateProfileLifecycle/persistProfileTarget for both path-specific evidence sets, one switch/revert event per episode and unchanged-target no-op; preserve input -> nomination -> ports.preflight -> owner-hold -> lease order with no duplicate preflight."
