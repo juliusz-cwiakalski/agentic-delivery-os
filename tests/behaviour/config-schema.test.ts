@@ -11,8 +11,8 @@ import {
 } from "../../packages/core/src/contracts/index";
 import {
   BOOTSTRAP_DESCRIPTOR,
-  catalogPaths,
   type ConfigCatalog,
+  catalogPaths,
   generateConfigSchema,
   LANE_BRANCH,
   PRODUCTION_CATALOG,
@@ -1073,7 +1073,11 @@ describe("GH-396 credential layer configuration branches", () => {
                 profiles: {
                   default: profile,
                   work: {
-                    sourceKey: { style: "command", program: "/usr/bin/gh", args: ["auth", "token"] },
+                    sourceKey: {
+                      style: "command",
+                      program: "/usr/bin/gh",
+                      args: ["auth", "token"],
+                    },
                     audience: ["product-a"],
                     targets: ["github.com"],
                   },
@@ -1118,9 +1122,15 @@ describe("GH-396 credential layer configuration branches", () => {
 
   test("wrong types and unknown keys fail closed while provider credentials and legacy references stay accepted", () => {
     const invalidCases = [
-      { credentials: { github: { profiles: { default: { sourceKey: { style: "literal", name: 42 } } } } } },
+      {
+        credentials: {
+          github: { profiles: { default: { sourceKey: { style: "literal", name: 42 } } } },
+        },
+      },
       { credentials: { github: { profiles: { work: { ...profile, audience: 42 } } } } },
-      { credentials: { github: { profiles: { work: { ...profile, audience: { product: "a" } } } } } },
+      {
+        credentials: { github: { profiles: { work: { ...profile, audience: { product: "a" } } } } },
+      },
       { credentials: { github: { profiles: { default: { ...profile, targets: "github.com" } } } } },
       { bindings: { "product-a": { github: 42 } } },
       { integrations: { github: { host: 42 } } },
@@ -1138,7 +1148,9 @@ describe("GH-396 credential layer configuration branches", () => {
           "repository-committed",
           {
             credentials: {
-              github: { profiles: { default: { ...profile, audience: ["product-a"], extra: true } } },
+              github: {
+                profiles: { default: { ...profile, audience: ["product-a"], extra: true } },
+              },
             },
           } as never,
           6,
