@@ -526,13 +526,28 @@ describe("GH-238 supervisor install", () => {
         nowIso: () => NOW,
       }).reportProcessGone?.({ unit: "ados.service", pid: 7200, processGroupId: 7200 });
 
-    expect(reportWith({ active: { status: 0, stdout: "active\n" }, mainPid: { status: 0, stdout: "7200\n" } })).toMatchObject({ ok: true, gone: false });
-    expect(reportWith({ active: { status: 3, stdout: "inactive\n" }, mainPid: { status: 0, stdout: "0\n" } })).toMatchObject({
+    expect(
+      reportWith({
+        active: { status: 0, stdout: "active\n" },
+        mainPid: { status: 0, stdout: "7200\n" },
+      }),
+    ).toMatchObject({ ok: true, gone: false });
+    expect(
+      reportWith({
+        active: { status: 3, stdout: "inactive\n" },
+        mainPid: { status: 0, stdout: "0\n" },
+      }),
+    ).toMatchObject({
       ok: true,
       gone: true,
       detail: "unit-inactive:main-pid-0",
     });
-    expect(reportWith({ active: { status: 3, stdout: "failed\n" }, mainPid: { status: 0, stdout: "7200\n" } })).toMatchObject({
+    expect(
+      reportWith({
+        active: { status: 3, stdout: "failed\n" },
+        mainPid: { status: 0, stdout: "7200\n" },
+      }),
+    ).toMatchObject({
       ok: true,
       gone: false,
     });

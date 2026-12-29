@@ -712,6 +712,97 @@ describe("GH-417 AC-09 survivor identity, census, vouch, park and quarantine", (
     }
   });
 
+  test("a live leader pid with a mismatched btime-derived identity parks the lane and keeps capacity quarantined", () => {
+    const { root, store } = fixture();
+    const repo = "github.com/acme/reconcile";
+    const nowMs = Date.parse(NOW);
+    try {
+      for (const ref of ["GH-417", "GH-418"]) {
+        expect(
+          declareQueueEntry(store, {
+            ref,
+            repository: repo,
+            repositoryRoot: "/work/widgets",
+            priority: 1,
+            recordedAt: NOW,
+            fenceToken: `seed-entry-${ref}`,
+          }).ok,
+        ).toBe(true);
+      }
+      seed(store, "GH-417", {
+        state: "delivering",
+        processId: 4300,
+        executionIdentity: identityOf("GH-417", 7000, 6_000, root),
+      });
+      expect(
+        claimQueueLease(store, {
+          ref: "GH-417",
+          holder: "dispatch",
+          runner: "dispatch",
+          weightClass: "standard",
+          nowIso: NOW,
+          nowMs,
+          fenceToken: "claim-mismatch-gh417",
+          noRenewal: true,
+          lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+        }).ok,
+      ).toBe(true);
+      const rec = recovery();
+      const reconciled = reconcileDaemon({
+        store,
+        fenceToken: "recon-ac10-leader-mismatch",
+        instanceId: "instance-ac10-leader-mismatch",
+        nowIso: NOW,
+        restartBound: 3,
+        reconcileMaxLanes: 200,
+        recover: rec.port,
+        evidence: () => ({
+          // The leader pid is still a live member of the group, but the
+          // btime-derived start identity shifted as if an NTP step occurred.
+          census: {
+            observable: true,
+            processGroupId: 7000,
+            members: [{ pid: 4300, processGroupId: 7000, processStartMs: 6_500 }],
+          },
+        }),
+      });
+      expect(reconciled.ok).toBe(true);
+      if (!reconciled.ok) return;
+      const decision = reconciled.decisions.find((entry) => entry.ref === "GH-417");
+      expect(decision).toMatchObject({ action: "park", restarts: 0 });
+      expect(decision?.action).not.toBe("terminal-failed");
+      expect(decision?.releaseEvidence).toBeUndefined();
+      expect(latestLane(store, "GH-417")).toMatchObject({
+        state: "parked",
+        processId: 4300,
+        executionIdentity: identityOf("GH-417", 7000, 6_000, root),
+      });
+      const leases = readQueueLeases(store);
+      expect(leases.ok).toBe(true);
+      if (leases.ok) {
+        const latest = leases.records.filter((record) => record.ref === "GH-417").at(-1);
+        expect(latest?.operation).not.toBe("released");
+      }
+      const blocked = claimQueueLease(store, {
+        ref: "GH-418",
+        holder: "dispatch",
+        runner: "dispatch",
+        weightClass: "standard",
+        nowIso: NOW,
+        nowMs,
+        fenceToken: "claim-gh418-after-mismatch",
+        noRenewal: true,
+        lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+      });
+      expect(blocked.ok).toBe(false);
+      if (!blocked.ok) expect(blocked.detail).toContain("lane-cap");
+      expect(rec.restarts.size).toBe(0);
+      expect(rec.questions).toEqual([]);
+    } finally {
+      removeRoot(root);
+    }
+  });
+
   test("a service-manager report that the unit process is gone terminates the lane and releases capacity with service-manager-report evidence", () => {
     const { root, store } = fixture();
     const repo = "github.com/acme/reconcile";

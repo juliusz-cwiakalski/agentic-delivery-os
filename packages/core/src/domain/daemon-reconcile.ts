@@ -86,23 +86,26 @@ const isCensusRecognizedSurvivor = (
 };
 
 /**
- * GH-417 AC-09: a re-presented launch is vouched only when its launch token
- * matches, the launcher vouches for it, and its presented kernel process
- * identity matches the recorded launch identity.
- */
-/**
  * GH-417 AC-10: the launcher's census proves the recorded process identity gone
- * only when the census is observable for that exact group and no member still
- * carries the recorded leader kernel start identity. Absence of capability is
- * not evidence of death.
+ * only when the census is observable for that exact group, the recorded leader
+ * pid is absent from the group's members and no member still carries the
+ * recorded leader kernel start identity. The recorded identity derives from
+ * `/proc/stat` `btime` plus raw start ticks, and `btime` is recomputed from
+ * uptime on every read, so an NTP step or slew can shift the derived wall
+ * value while the leader is still live: a present leader pid with a mismatched
+ * start identity is uncertainty and parks the lane, never proof of death.
+ * Absence of capability is not evidence of death either.
  */
 const censusProvesProcessAbsent = (
   identity: DaemonLaneExecutionIdentity,
+  leaderPid: number | undefined,
   census: DaemonProcessGroupCensus | undefined,
 ): boolean => {
   if (census === undefined || !census.observable) return false;
   if (identity.processGroupId === undefined) return false;
   if (census.processGroupId !== identity.processGroupId) return false;
+  if (leaderPid === undefined || !Number.isInteger(leaderPid) || leaderPid <= 0) return false;
+  if (census.members.some((member) => member.pid === leaderPid)) return false;
   const expectedStartMs = executionStartMs(identity);
   if (expectedStartMs === undefined) return false;
   return !census.members.some((member) => {
@@ -165,7 +168,7 @@ export const decideDaemonLane = (input: {
     }
     const classification: DaemonLaneClassification =
       evidence.failureReason !== undefined ? "crashed" : "interrupted";
-    if (censusProvesProcessAbsent(identity, evidence.census)) {
+    if (censusProvesProcessAbsent(identity, evidence.lane.processId, evidence.census)) {
       return {
         ref: evidence.ref,
         classification,
@@ -176,9 +179,7 @@ export const decideDaemonLane = (input: {
           kind: "kernel-identity-absent",
           detail: `census: process group ${String(identity.processGroupId)} leader absent`,
         },
-        ...(evidence.failureReason === undefined
-          ? {}
-          : { failureReason: evidence.failureReason }),
+        ...(evidence.failureReason === undefined ? {} : { failureReason: evidence.failureReason }),
       };
     }
     if (evidence.serviceManagerReport?.confirmedGone === true) {
@@ -194,9 +195,7 @@ export const decideDaemonLane = (input: {
             evidence.serviceManagerReport.detail ??
             `service manager reports process ${String(identity.processGroupId ?? identity.launchToken)} gone`,
         },
-        ...(evidence.failureReason === undefined
-          ? {}
-          : { failureReason: evidence.failureReason }),
+        ...(evidence.failureReason === undefined ? {} : { failureReason: evidence.failureReason }),
       };
     }
     return {

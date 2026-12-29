@@ -243,8 +243,7 @@ export const reconcileDaemon = (input: DaemonReconcileInput): DaemonReconcileRes
   // GH-417 AC-09/AC-10: parked lanes are re-evaluated on every reconciliation
   // so a later census can account for them and release quarantined capacity.
   const inFlight = [...latestByRef(lanes.records).values()].filter(
-    (lane) =>
-      lane.state === "delivering" || lane.state === "detached" || lane.state === "parked",
+    (lane) => lane.state === "delivering" || lane.state === "detached" || lane.state === "parked",
   );
   const bounded = inFlight.slice(0, input.reconcileMaxLanes);
   const truncated = inFlight.length > bounded.length;

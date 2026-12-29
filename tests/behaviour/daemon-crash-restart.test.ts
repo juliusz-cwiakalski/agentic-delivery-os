@@ -293,7 +293,11 @@ describe("TC-DAEMON-030 a crashed daemon is restartable once the lock is proved 
       const supervisor = createRecordingSupervisor({ installed: true });
       const port = {
         ...supervisor.port,
-        reportProcessGone: () => ({ ok: true as const, gone: true, detail: "unit-inactive:main-pid-0" }),
+        reportProcessGone: () => ({
+          ok: true as const,
+          gone: true,
+          detail: "unit-inactive:main-pid-0",
+        }),
       };
       const started = await invoke(
         createDaemonCommandRuntime(
