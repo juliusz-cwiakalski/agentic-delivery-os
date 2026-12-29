@@ -101,7 +101,18 @@ proofs:
       command: {cite: gate}
       expectedOnBase: red
       requiredForMerge: true
-  tests: []
+    - id: PROOF-02
+      criterion: AC-01
+      establishes: "A command-less method test proof mutates and removes through its declared test path."
+      observable: "The mutation result, evidence and gate.run event."
+      predicate: "The resolved bun test command runs in the copy while the declared test path stays unreverted."
+      method: test
+      notProven: "That the test covers every branch."
+      test: TC-01
+      expectedOnBase: red
+      requiredForMerge: true
+  tests:
+    - { id: TC-01, path: "src/value.test.ts", case: "the value returns 2" }
 work:
   commands:
     - name: gate
@@ -111,7 +122,7 @@ work:
       title: "Prove the fixture"
       goal: "One phase."
       criteria: ["AC-01"]
-      paths: ["src/value.ts"]
+      paths: ["src/value.ts", "src/value.test.ts"]
       steps:
         - { id: PH-01-S01, action: "First step.", verify: [{cite: gate}] }
       verify: [{cite: gate}]
@@ -151,6 +162,9 @@ type SpawnObservation = {
   readonly cwd: string;
   readonly sawValue: number;
   readonly source: string;
+  readonly argv: readonly string[];
+  readonly testPresent: boolean;
+  readonly testContent: string;
 };
 
 type Scratch = {
@@ -160,6 +174,7 @@ type Scratch = {
   readonly stateRoot: string;
   readonly tempRoot: string;
   readonly eventsFile: string;
+  readonly contractFile: string;
   readonly baseSha: string;
   readonly candidateSha: string;
   readonly spawns: SpawnObservation[];
@@ -202,6 +217,8 @@ const scratch = (): Scratch => {
 
   const folder = join(changesDirectory, "2026-12", `2026-12-15--${REF}--fixture`);
   mkdirSync(folder, { recursive: true });
+  const contractFile = join(folder, "chg-GH-999-contract.yaml");
+  writeFileSync(contractFile, CONTRACT, "utf8");
   const eventsFile = join(folder, "events.jsonl");
   writeFileSync(
     eventsFile,
@@ -262,10 +279,25 @@ const scratch = (): Scratch => {
       tree: createNodeMutationTree(),
       policy: createMutationPolicyRunner({
         decide: decideCommandPolicy,
-        spawn: async (_file, _args, options) => {
+        spawn: async (file, args, options) => {
           const source = readFileSync(join(options.cwd, "src", "value.ts"), "utf8");
           const sawValue = source.includes("() => 2") ? 2 : 1;
-          spawns.push({ cwd: options.cwd, sawValue, source });
+          let testPresent = false;
+          let testContent = "";
+          try {
+            testContent = readFileSync(join(options.cwd, "src", "value.test.ts"), "utf8");
+            testPresent = true;
+          } catch {
+            testPresent = false;
+          }
+          spawns.push({
+            cwd: options.cwd,
+            sawValue,
+            source,
+            argv: [file, ...args],
+            testPresent,
+            testContent,
+          });
           return sawValue === 2
             ? {
                 stdout: " 1 pass\n 0 fail\nRan 1 test across 1 file.\n",
@@ -325,6 +357,7 @@ const scratch = (): Scratch => {
     stateRoot,
     tempRoot,
     eventsFile,
+    contractFile,
     baseSha,
     candidateSha,
     spawns,
@@ -506,6 +539,53 @@ describe("TC-06 mutation and removal run in a copy and record leg mutant evidenc
       expect(payload.faultSet).toBe("removal");
       expect(payload.mergeBase).toBe(facts.baseSha);
       expect(payload.candidate).toBe(facts.candidateSha);
+      expect(payload.evidence).toBe(data.evidence);
+      expect(payloadFieldViolations("gate.run", payload)).toEqual([]);
+
+      const parsed = parseCapsuleEvents(readFileSync(facts.eventsFile, "utf8"));
+      expect(parsed.ok).toBe(true);
+    } finally {
+      facts.dispose();
+    }
+  }, 30_000);
+
+  test("a command-less method test proof runs its resolved command under --removal and keeps its own declared test path", async () => {
+    const facts = scratch();
+    try {
+      const sourceBefore = readFileSync(join(facts.repo, "src", "value.ts"), "utf8");
+      const testBefore = readFileSync(join(facts.repo, "src", "value.test.ts"), "utf8");
+      const contractBefore = readFileSync(facts.contractFile, "utf8");
+      const result = await call(facts.runtime(), {
+        "--id": "PROOF-02",
+        "--removal": true,
+        "--role": "reviewer",
+      });
+      expect(errorOf(result)).toBeUndefined();
+      const data = (result.data ?? {}) as Record<string, unknown>;
+      expect(data.status).toBe("killed");
+      expect(data.leg).toBe("mutant");
+      expect(data.removal).toBe(true);
+      expect(data.faultSet).toBe("removal");
+      expect(data.command).toEqual(["bun", "test", "src/value.test.ts"]);
+      expect(data.cwd).toBe(".");
+      expect(String(data.evidence ?? "")).toMatch(/^[a-f0-9]{64}$/u);
+      expect(facts.spawns).toHaveLength(1);
+      expect(facts.spawns[0]?.argv).toEqual(["bun", "test", "src/value.test.ts"]);
+      expect(facts.spawns[0]?.cwd.startsWith(facts.tempRoot)).toBe(true);
+      expect(facts.spawns[0]?.sawValue).toBe(1);
+      expect(facts.spawns[0]?.testPresent).toBe(true);
+      expect(facts.spawns[0]?.testContent).toContain("toBe(2)");
+      expect(readFileSync(join(facts.repo, "src", "value.ts"), "utf8")).toBe(sourceBefore);
+      expect(readFileSync(join(facts.repo, "src", "value.test.ts"), "utf8")).toBe(testBefore);
+      expect(readFileSync(facts.contractFile, "utf8")).toBe(contractBefore);
+
+      const payload = gateRunPayloads(facts.eventsFile).at(-1) ?? {};
+      expect(payload.leg).toBe("mutant");
+      expect(payload.removal).toBe(true);
+      expect(payload.faultSet).toBe("removal");
+      expect(payload.mergeBase).toBe(facts.baseSha);
+      expect(payload.candidate).toBe(facts.candidateSha);
+      expect(payload.command).toEqual(["bun", "test", "src/value.test.ts"]);
       expect(payload.evidence).toBe(data.evidence);
       expect(payloadFieldViolations("gate.run", payload)).toEqual([]);
 

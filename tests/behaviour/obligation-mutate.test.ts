@@ -34,14 +34,23 @@ import {
   type ObligationCommandRuntime,
 } from "../../packages/cli/src/commands/obligation";
 import type {
+  CapsuleProducerRequest,
   ContractDocument,
+  ContractProofObligation,
   ContractYamlPort,
+  ObligationCapsulePort,
+  ObligationEvidencePort,
+  ObligationEvidencePutRequest,
   ObligationPolicyPort,
 } from "../../packages/core/src/contracts/index";
 import { FALLBACK_INVOCATION_CODE } from "../../packages/core/src/contracts/index";
 import { decideCommandPolicy } from "../../packages/core/src/domain/command-policy";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
-import { parseMutationFaultSet } from "../../packages/core/src/domain/obligation-mutate";
+import {
+  parseMutationFaultSet,
+  resolveMutationObligation,
+} from "../../packages/core/src/domain/obligation-mutate";
+import { resolveObligationRunCommand } from "../../packages/core/src/domain/obligation-run";
 
 const ROOT = process.cwd();
 const TMP = join(ROOT, "tmp", "tmpdir");
@@ -82,7 +91,57 @@ proofs:
       command: {cite: gate}
       expectedOnBase: red
       requiredForMerge: true
-  tests: []
+    - id: PROOF-02
+      criterion: AC-01
+      establishes: "A command-less method test proof citing a declared test id mutates."
+      observable: "The mutation result and evidence record."
+      predicate: "The resolved bun test command runs in the copy and the mutation is recorded."
+      method: test
+      notProven: "That the test covers every branch."
+      test: TC-01
+      expectedOnBase: red
+      requiredForMerge: true
+    - id: PROOF-03
+      criterion: AC-01
+      establishes: "A command-less method test proof citing a test path mutates."
+      observable: "The mutation result and evidence record."
+      predicate: "The resolved bun test command runs in the copy and the mutation is recorded."
+      method: test
+      notProven: "That the test covers every branch."
+      test: "tests/acceptance/probe.test.ts"
+      expectedOnBase: red
+      requiredForMerge: true
+    - id: PROOF-04
+      criterion: AC-01
+      establishes: "A method manual proof has no runnable command."
+      observable: "The refusal envelope."
+      predicate: "Mutation resolution refuses change.ref.unresolved naming the accepted proof shapes."
+      method: manual
+      notProven: "That manual proofs are actionable."
+      expectedOnBase: red
+      requiredForMerge: false
+    - id: PROOF-05
+      criterion: AC-01
+      establishes: "A method test proof naming no declared test has no runnable command."
+      observable: "The refusal envelope."
+      predicate: "Mutation resolution refuses change.ref.unresolved naming the accepted proof shapes."
+      method: test
+      notProven: "That every test reference is declared."
+      test: TC-99
+      expectedOnBase: red
+      requiredForMerge: false
+    - id: PROOF-07
+      criterion: AC-01
+      establishes: "A command proof citing a repository gate is not a policy vector."
+      observable: "The refusal envelope."
+      predicate: "Mutation resolution refuses change.ref.unresolved naming the gate as not a policy vector."
+      method: command
+      notProven: "That gates are executable vectors."
+      command: {gate: "ts-aggregate"}
+      expectedOnBase: red
+      requiredForMerge: false
+  tests:
+    - { id: TC-01, path: "tests/acceptance/probe.test.ts", case: "the probe observes value 2" }
 work:
   commands:
     - name: gate
@@ -123,7 +182,12 @@ type Scratch = {
   readonly contractFile: string;
   readonly eventsFile: string;
   readonly faultSetFile: string;
-  readonly spawnCalls: { cwd: string; sawFault: boolean; timeout: number }[];
+  readonly spawnCalls: {
+    cwd: string;
+    sawFault: boolean;
+    timeout: number;
+    argv: readonly string[];
+  }[];
   dispose(): void;
 };
 
@@ -146,7 +210,12 @@ const scratch = (): Scratch => {
   writeFileSync(contractFile, CONTRACT);
   const eventsFile = join(changeFolder, "events.jsonl");
   writeFileSync(eventsFile, '{"schemaId":"delivery.capsule.event.v3","sequence":1}\n');
-  const spawnCalls: { cwd: string; sawFault: boolean; timeout: number }[] = [];
+  const spawnCalls: {
+    cwd: string;
+    sawFault: boolean;
+    timeout: number;
+    argv: readonly string[];
+  }[] = [];
   return {
     root,
     source,
@@ -173,12 +242,13 @@ const runtimeOf = (facts: Scratch): ObligationCommandRuntime => ({
   tree: createNodeMutationTree(),
   policy: createMutationPolicyRunner({
     decide: decideCommandPolicy,
-    spawn: async (_file, _args, options) => {
+    spawn: async (file, args, options) => {
       const text = readFileSync(join(options.cwd, "src", "value.ts"), "utf8");
       facts.spawnCalls.push({
         cwd: options.cwd,
         sawFault: text.includes("return 2"),
         timeout: options.timeout,
+        argv: [file, ...args],
       });
       return { stdout: "mutation observed", stderr: "", status: 1, timedOut: false };
     },
@@ -439,4 +509,214 @@ describe("GH-669 obligation mutate forwards the resolved command timeoutMs and k
       refused.dispose();
     }
   });
+});
+
+type Recorder = {
+  readonly puts: ObligationEvidencePutRequest[];
+  readonly capsuleAppends: CapsuleProducerRequest[];
+  readonly evidence: ObligationEvidencePort;
+  readonly capsule: ObligationCapsulePort;
+};
+
+const recorderOf = (): Recorder => {
+  const puts: ObligationEvidencePutRequest[] = [];
+  const capsuleAppends: CapsuleProducerRequest[] = [];
+  return {
+    puts,
+    capsuleAppends,
+    evidence: {
+      put: (request) => {
+        puts.push(request);
+        return { ok: true, ref: "a".repeat(64) };
+      },
+    },
+    capsule: {
+      append: (request) => {
+        capsuleAppends.push(request);
+        return { ok: true, appended: true, sequence: 1, eventKey: request.eventKey };
+      },
+    },
+  };
+};
+
+const obligationOf = (document: ContractDocument, id: string) => {
+  const obligation = document.proofs.obligations.find((entry) => entry.id === id);
+  if (obligation === undefined) throw new Error(`missing fixture obligation ${id}`);
+  return obligation;
+};
+
+const UNDEFINED_WORK_COMMAND_PROOF: ContractProofObligation = {
+  id: "PROOF-06",
+  criterion: "AC-01",
+  establishes: "A command proof citing an undefined work command has no runnable command.",
+  observable: "The refusal envelope.",
+  predicate: "Mutation resolution refuses change.ref.unresolved naming the accepted proof shapes.",
+  method: "command",
+  notProven: "That every cited command is declared.",
+  command: { kind: "cite", name: "missing-work" },
+  expectedOnBase: "red",
+  requiredForMerge: false,
+};
+
+const documentWithUndefinedWorkCommand = (): ContractDocument => {
+  const document = documentOf();
+  return {
+    ...document,
+    proofs: {
+      ...document.proofs,
+      obligations: [...document.proofs.obligations, UNDEFINED_WORK_COMMAND_PROOF],
+    },
+  };
+};
+
+describe("TC-01 obligation mutate resolves a command-less method test proof exactly as obligation run", () => {
+  test("resolveObligationRunCommand and resolveMutationObligation return the identical command for a declared test id and a test path", () => {
+    const document = documentOf();
+    for (const id of ["PROOF-02", "PROOF-03"] as const) {
+      const runResolved = resolveObligationRunCommand(document, obligationOf(document, id));
+      const mutated = resolveMutationObligation(document, id);
+      expect(runResolved.ok).toBe(true);
+      expect(mutated.ok).toBe(true);
+      if (runResolved.ok && mutated.ok) {
+        expect(mutated.command).toEqual(runResolved.command);
+        expect(mutated.command).toEqual({
+          argv: ["bun", "test", "tests/acceptance/probe.test.ts"],
+          cwd: ".",
+          origin: "tool",
+        });
+      }
+    }
+  });
+
+  test("mutate --fault-set executes the resolved bun test command in the copy and records leg mutant evidence", async () => {
+    const facts = scratch();
+    try {
+      const sourceBytes = readFileSync(join(facts.source, "src", "value.ts"), "utf8");
+      const contractBytes = readFileSync(facts.contractFile, "utf8");
+      const recorder = recorderOf();
+      const runtime: ObligationCommandRuntime = {
+        ...runtimeOf(facts),
+        evidence: recorder.evidence,
+        capsule: recorder.capsule,
+      };
+      const result = await run(runtime, ["mutate", "GH-999"], {
+        "--id": "PROOF-02",
+        "--fault-set": "default",
+        "--role": "reviewer",
+      });
+      expect(errorOf(result)).toBeUndefined();
+      const data = dataOf(result);
+      expect(data.status).toBe("killed");
+      expect(data.leg).toBe("mutant");
+      expect(data.faultSet).toBe("default");
+      expect(data.obligationId).toBe("PROOF-02");
+      expect(data.command).toEqual(["bun", "test", "tests/acceptance/probe.test.ts"]);
+      expect(data.cwd).toBe(".");
+      expect(data.evidence).toBe("a".repeat(64));
+      expect(facts.spawnCalls).toHaveLength(1);
+      expect(facts.spawnCalls[0]?.argv).toEqual(["bun", "test", "tests/acceptance/probe.test.ts"]);
+      expect(facts.spawnCalls[0]?.cwd.startsWith(facts.temporary)).toBe(true);
+      expect(facts.spawnCalls[0]?.sawFault).toBe(true);
+      expect(recorder.puts).toHaveLength(1);
+      const body = JSON.parse(new TextDecoder().decode(recorder.puts[0]?.body)) as Record<
+        string,
+        unknown
+      >;
+      expect(body.leg).toBe("mutant");
+      expect(body.obligationId).toBe("PROOF-02");
+      expect(body.command).toEqual(["bun", "test", "tests/acceptance/probe.test.ts"]);
+      expect(body.cwd).toBe(".");
+      expect(body.origin).toBe("tool");
+      expect(recorder.capsuleAppends).toHaveLength(1);
+      expect(recorder.capsuleAppends[0]?.kind).toBe("gate.run");
+      expect(readFileSync(join(facts.source, "src", "value.ts"), "utf8")).toBe(sourceBytes);
+      expect(readFileSync(facts.contractFile, "utf8")).toBe(contractBytes);
+    } finally {
+      facts.dispose();
+    }
+  }, 30_000);
+});
+
+describe("TC-03 a genuinely missing runnable command refuses with accepted proof shapes", () => {
+  const ACCEPTED_TEST_SHAPE = "a method test obligation citing a declared proofs.tests path or id";
+  const ACCEPTED_COMMAND_SHAPE =
+    "a method command obligation citing an inline command spec or named work command";
+
+  test("method manual, undefined test reference and undefined work command refuse naming accepted proof shapes and run nothing", async () => {
+    const facts = scratch();
+    try {
+      const recorder = recorderOf();
+      const runtime: ObligationCommandRuntime = {
+        ...runtimeOf(facts),
+        evidence: recorder.evidence,
+        capsule: recorder.capsule,
+      };
+      for (const id of ["PROOF-04", "PROOF-05"] as const) {
+        const result = await run(runtime, ["mutate", "GH-999"], {
+          "--id": id,
+          "--fault-set": "default",
+          "--role": "reviewer",
+        });
+        const error = errorOf(result);
+        expect(error?.code).toBe("change.ref.unresolved");
+        expect(String(error?.summary ?? "")).toContain("accepted proof shapes are");
+        expect(String(error?.summary ?? "")).toContain(ACCEPTED_TEST_SHAPE);
+        expect(String(error?.summary ?? "")).toContain(ACCEPTED_COMMAND_SHAPE);
+      }
+      const undefinedWorkRuntime: ObligationCommandRuntime = {
+        ...runtime,
+        read: () => ({ ok: true, ref: "GH-999", document: documentWithUndefinedWorkCommand() }),
+      };
+      const undefinedWork = await run(undefinedWorkRuntime, ["mutate", "GH-999"], {
+        "--id": "PROOF-06",
+        "--fault-set": "default",
+        "--role": "reviewer",
+      });
+      const undefinedWorkError = errorOf(undefinedWork);
+      expect(undefinedWorkError?.code).toBe("change.ref.unresolved");
+      expect(String(undefinedWorkError?.summary ?? "")).toContain("missing-work");
+      expect(String(undefinedWorkError?.summary ?? "")).toContain("accepted proof shapes are");
+      expect(String(undefinedWorkError?.summary ?? "")).toContain(ACCEPTED_TEST_SHAPE);
+      expect(String(undefinedWorkError?.summary ?? "")).toContain(ACCEPTED_COMMAND_SHAPE);
+      expect(facts.spawnCalls).toHaveLength(0);
+      expect(recorder.puts).toHaveLength(0);
+      expect(recorder.capsuleAppends).toHaveLength(0);
+      expect(createNodeMutationStore(facts.state, "GH-999").read()).toMatchObject({
+        ok: true,
+        records: [],
+      });
+    } finally {
+      facts.dispose();
+    }
+  }, 30_000);
+
+  test("a repository gate citation stays refused naming the gate as not a policy vector and runs nothing", async () => {
+    const facts = scratch();
+    try {
+      const recorder = recorderOf();
+      const runtime: ObligationCommandRuntime = {
+        ...runtimeOf(facts),
+        evidence: recorder.evidence,
+        capsule: recorder.capsule,
+      };
+      const result = await run(runtime, ["mutate", "GH-999"], {
+        "--id": "PROOF-07",
+        "--fault-set": "default",
+        "--role": "reviewer",
+      });
+      const error = errorOf(result);
+      expect(error?.code).toBe("change.ref.unresolved");
+      expect(String(error?.summary ?? "")).toContain("ts-aggregate");
+      expect(String(error?.summary ?? "")).toContain("not a policy vector");
+      expect(facts.spawnCalls).toHaveLength(0);
+      expect(recorder.puts).toHaveLength(0);
+      expect(recorder.capsuleAppends).toHaveLength(0);
+      expect(createNodeMutationStore(facts.state, "GH-999").read()).toMatchObject({
+        ok: true,
+        records: [],
+      });
+    } finally {
+      facts.dispose();
+    }
+  }, 30_000);
 });
