@@ -1107,6 +1107,13 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
       evidence: (lane) => {
         const identity = lane.executionIdentity;
         if (identity?.processGroupId === undefined) return {};
+        // GH-417 AC-09: a re-presented launch has no production producer in
+        // this change. External harness sessions expose no callback or marker
+        // channel for a lane to present its launch token again, and a record
+        // the launcher writes itself would be self-vouching rather than a
+        // presentation by the lane. Production therefore recognises survivors
+        // by the launcher's process-group census only; a lane without census
+        // evidence stays parked with its capacity quarantined.
         const census = processPort.processGroupCensus?.(identity.processGroupId);
         const base = census === undefined ? {} : { census };
         // GH-417 AC-10: the installed service manager's report that the unit
