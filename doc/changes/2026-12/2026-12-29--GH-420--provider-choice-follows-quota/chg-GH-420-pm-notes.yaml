@@ -223,3 +223,11 @@ notes:
       quality-gates battery to @runner, run range lint.
     type: delivery
     date: "2026-12-29"
+  - text: >-
+      Gates state: range lint gate PASS (`./scripts/lint-commit-range.sh
+      --base origin/main-tools`): 112 commits in range, 0 offending commits,
+      mode none, resolved commitlint binary repository-local
+      node_modules/.bin/commitlint, origin ref origin/main-tools, explicit base
+      origin/main-tools merge-base 33b0f939e, head 69516c531.
+    type: delivery
+    date: "2026-12-29"
