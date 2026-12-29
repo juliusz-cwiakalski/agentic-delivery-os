@@ -1558,6 +1558,7 @@ describe("GH-374 TC-POL-DRIFT-007 verify.suite-map is untouched and one sibling 
     expect(Object.keys(document).sort()).toEqual([
       "commandPolicy",
       "compaction",
+      "lockClasses",
       "provider",
       "surfaceMap",
       "verify",
@@ -1647,6 +1648,7 @@ describe("GH-374 TC-POL-DRIFT-007 verify.suite-map is untouched and one sibling 
       "commandPolicy",
       "compaction",
       "extra",
+      "lockClasses",
       "provider",
       "surfaceMap",
       "verify",

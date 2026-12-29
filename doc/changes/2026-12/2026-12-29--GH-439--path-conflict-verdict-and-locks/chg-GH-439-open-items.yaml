@@ -1,0 +1,15 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-439"
+revision: 1
+generatedBy: "blockers add@0.1.0"
+receipt:
+  key: "idem-e95555b471011b7c01d94883d89cbbe2"
+  outcome: "applied"
+blockers:
+  - ref: 1
+    text: "PH-01 step landings blocked: jaiship step done GH-439 PH-01-S01 refuses commit.commitlint-failed (body 1256 > 1200 cap; contract action 1078 chars); PH-01-S03 action 1075 renders 1254 > 1200; shorten both actions to <=1022 chars so step.done commits; PH-01 code is implemented and all five PH-01 verify commands are green, uncommitted."
+    owner: "pm"
+    due: "PH-01"
+    raisedAt: "2026-12-29T11:57:16.269Z"
+questions: []
+decisions: []

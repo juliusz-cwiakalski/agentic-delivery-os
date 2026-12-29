@@ -294,3 +294,59 @@ surfaceMap:
     - .opencode/commands/**
     - .opencode/skills/**
   thinCoverageBelow: 0.6
+
+# GH-439 PH-01, DEC-01, AC-01: the repository path lock-class table. Patterns
+# are repository-relative and read from the MERGE BASE, so a change cannot
+# weaken the locks that classify it. Hard lifecycle-core paths serialize; the
+# shared files outside the core are soft and only escalate to hard through a
+# contract path's `lock: hard` with a required `lockReason`. Unmatched paths
+# resolve hard, and an absent or unreadable table falls back to all-hard.
+lockClasses:
+  schemaVersion: delivery.lock-classes.v1
+  hard:
+    - packages/cli/src/commands/contract.ts
+    - packages/cli/src/commands/state.ts
+    - packages/cli/src/commands/state-service.ts
+    - packages/cli/src/commands/workflow.ts
+    - packages/cli/src/commands/step.ts
+    - packages/cli/src/commands/brief.ts
+    - packages/cli/src/commands/blockers.ts
+    - packages/cli/src/commands/decisions.ts
+    - packages/core/src/domain/contract-*.ts
+    - packages/core/src/domain/state-apply.ts
+    - packages/core/src/domain/blockers.ts
+    - packages/core/src/domain/brief.ts
+    - packages/core/src/domain/change-brief.ts
+    - packages/core/src/domain/workflow-state.ts
+    - packages/core/src/domain/step-state.ts
+    - packages/core/src/domain/change-write-transaction.ts
+    - packages/core/src/domain/change-lock.ts
+    - packages/core/src/domain/change-generation.ts
+    - packages/core/src/domain/change-open-items.ts
+    - packages/core/src/domain/contract-write.ts
+    - packages/core/src/state/index.ts
+    - packages/core/src/state/ledger.ts
+    - packages/core/src/state/shard/**
+    - packages/core/src/state/driver/**
+    - packages/core/src/state/service/**
+    - .opencode/agents/pm.md
+    - .opencode/agents/coder.md
+    - .opencode/agents/reviewer.md
+    - .opencode/agents/contract-author.md
+    - doc/guides/change-lifecycle.md
+  soft:
+    - packages/cli/src/production.ts
+    - tests/checks/doc-conformance.test.ts
+    - tests/structure/content-inventory.test.ts
+    - tests/fixtures/ports/v1-contract-inventory.json
+    - packages/core/src/contracts/index.ts
+    - packages/core/src/index.ts
+    - doc/spec/features/feature-state-layer.md
+    - doc/spec/features/feature-workflow-family.md
+    - tests/fixtures/dispatch/operator/contract-baseline.ts
+    - packages/core/src/domain/index.ts
+    - packages/cli/src/help.ts
+    - doc/spec/features/feature-config-layer.md
+    - packages/core/src/config/catalog.ts
+    - doc/spec/features/feature-dispatch-engine.md
+    - tests/structure/inventory.json

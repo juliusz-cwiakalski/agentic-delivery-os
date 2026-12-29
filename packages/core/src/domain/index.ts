@@ -407,6 +407,12 @@ export {
   resolveChangeReadModel,
 } from "./contract-compatibility.js";
 export {
+  type CompileContractScopeInput,
+  type ContractConflictPhase,
+  compileContractScope,
+  evaluateContractConflict,
+} from "./contract-conflicts.js";
+export {
   type ContractParseOptions,
   type ContractYamlParse,
   type ContractYamlPort,
@@ -938,6 +944,16 @@ export {
   phaseSubjectWarnings,
 } from "./lint-change.js";
 export {
+  effectiveLockClass,
+  effectiveLockClassOfDeclaration,
+  LOCK_CLASSES_DECLARATION_PATH,
+  type LockClassesRead,
+  type LockClassesResolution,
+  type LockClassesRevision,
+  lockClassInRead,
+  resolveLockClassesRead,
+} from "./lock-classes.js";
+export {
   type MeasurementMigrationResult,
   migrateMeasurementDocument,
 } from "./measurement-migration.js";
@@ -998,9 +1014,9 @@ export {
   isCiFailureEvidenceIncomplete,
   isHeldBudgetDue,
   isHeldEvidenceFresh,
-  matchingSystemicBaseFailures,
   MERGE_EVIDENCE_READ_ORDER,
   type MergeEvidenceRequestPlan,
+  matchingSystemicBaseFailures,
   mergeEvidenceRequestPlan,
   mergeSystemicBaseFailureEntries,
   normalizeSystemicFailureChecks,

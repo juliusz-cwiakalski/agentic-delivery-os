@@ -193,7 +193,7 @@
       "enum": ["tracker", "author", "tool"]
     },
     "path": {
-      "description": "A path is one line. A bare string means access write with edit modify; a flow mapping declares only what differs.",
+      "description": "A path is one line. A bare string means access write with edit modify; a flow mapping declares only what differs, and may escalate to lock hard with a required non-empty lockReason (GH-439).",
       "oneOf": [
         { "$ref": "#/$defs/line" },
         {
@@ -203,8 +203,21 @@
           "properties": {
             "path": { "$ref": "#/$defs/line" },
             "access": { "enum": ["read"] },
-            "edit": { "enum": ["add", "delete"] }
-          }
+            "edit": { "enum": ["add", "delete"] },
+            "lock": { "enum": ["hard"] },
+            "lockReason": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^\\n\\r]*\\S[^\\n\\r]*$"
+            }
+          },
+          "allOf": [
+            {
+              "if": { "required": ["lock"] },
+              "then": { "required": ["lockReason"] },
+              "else": { "not": { "required": ["lockReason"] } }
+            }
+          ]
         }
       ]
     },

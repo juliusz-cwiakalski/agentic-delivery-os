@@ -49,6 +49,8 @@ describe("TC-CONFIG-023 pure root API and unchanged composition declaration", ()
       "message",
       // GH-437 DEC-01: the per-repository surface map.
       "surfaceMap",
+      // GH-439 DEC-01: the per-repository path lock-class table.
+      "lockClasses",
       "lane",
       "queue",
       "daemon",
@@ -145,6 +147,8 @@ describe("TC-BACKLOG-009 no configuration surface is added for the mapping or th
       "message",
       // GH-437 DEC-01: the per-repository surface map.
       "surfaceMap",
+      // GH-439 DEC-01: the per-repository path lock-class table.
+      "lockClasses",
       "lane",
       "queue",
       "daemon",
@@ -375,8 +379,8 @@ describe("GH-568 PH-02-S00 characterization: delivered merge configuration branc
 });
 
 describe("GH-565 PH-02 characterization: landing.engine-owned configuration baseline", () => {
-  test("landing.engine-owned is a typed boolean defaulting false, invalid values refuse config.value.invalid and the key count is 162", () => {
-    expect(catalogPaths(PRODUCTION_CATALOG).length).toBe(162);
+  test("landing.engine-owned is a typed boolean defaulting false, invalid values refuse config.value.invalid and the key count is 166", () => {
+    expect(catalogPaths(PRODUCTION_CATALOG).length).toBe(166);
     expect(Object.keys(PRODUCTION_CATALOG)).toContain("landing");
     const landing = PRODUCTION_CATALOG.landing;
     expect(landing.type).toBe("object");

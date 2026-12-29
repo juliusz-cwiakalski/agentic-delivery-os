@@ -183,8 +183,9 @@ export const CONTRACT_BASELINE: ContractBaseline = {
   // source-key node, the eight per-style keys and the `jira.workflows` record).
   // GH-593 adds the `resources` branch node and its four leaves after
   // compaction; GH-546 adds the `archive` branch and its two leaves before
-  // compaction.
-  configurationKeyCount: 162,
+  // compaction. GH-439 adds the `lockClasses` branch and its three leaves
+  // (`schemaVersion`, `hard`, `soft`) after surfaceMap.
+  configurationKeyCount: 166,
   opencode: {
     supportedOperations: [
       "spawn",

@@ -14,7 +14,13 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { LintChangeOutcome, LintChangeRuntime } from "@delivery-os/core";
 import { lintChange } from "@delivery-os/core";
+import type { LockClasses } from "../../packages/core/src/contracts/lock-classes";
 import type { SurfaceMap } from "../../packages/core/src/contracts/surface-map";
+import {
+  type LockClassesRead,
+  lockClassInRead,
+  resolveLockClassesRead,
+} from "../../packages/core/src/domain/lock-classes";
 import { surfaceMapVersion } from "../../packages/core/src/domain/surface-map";
 import { baseValue, CHANGE_REF, canonical, createHarness } from "../fixtures/contract/lint/harness";
 
@@ -200,5 +206,82 @@ describe("TC-04 the read is the merge-base read, never the working tree", () => 
     } finally {
       harness.dispose();
     }
+  });
+});
+
+describe("GH-439 the lock-class table read is the merge-base read", () => {
+  const table: LockClasses = {
+    schemaVersion: "delivery.lock-classes.v1",
+    hard: ["packages/core/src/state/**"],
+    soft: ["packages/core/src/contracts/index.ts"],
+  };
+  const softPath = "packages/core/src/contracts/index.ts";
+  const hardPath = "packages/core/src/state/ledger.ts";
+  const readOf = (declared: LockClasses | undefined): LockClassesRead => ({
+    status: "read",
+    base: { ref: "base-sha", ...(declared === undefined ? {} : { table: declared }) },
+  });
+
+  test("a readable merge-base table resolves the declared classes", () => {
+    const read = readOf(table);
+    const resolution = resolveLockClassesRead(read);
+    expect(resolution.status).toBe("read");
+    expect(resolution.allHard).toBe(false);
+    expect(resolution.warning).toBeUndefined();
+    expect(lockClassInRead(softPath, read)).toBe("soft");
+    expect(lockClassInRead(hardPath, read)).toBe("hard");
+    expect(lockClassInRead("unmatched/path.ts", read)).toBe("hard");
+  });
+
+  test("a working-tree table edit changes no resolved class", () => {
+    const read = readOf(table);
+    const before = [softPath, hardPath, "unmatched/path.ts"].map((path) =>
+      lockClassInRead(path, read),
+    );
+    const harness = createHarness();
+    try {
+      mkdirSync(join(harness.root, ".jaiship"), { recursive: true });
+      writeFileSync(
+        join(harness.root, ".jaiship/config.yaml"),
+        [
+          "lockClasses:",
+          "  schemaVersion: delivery.lock-classes.v1",
+          "  hard: []",
+          "  soft:",
+          "    - packages/core/src/state/**",
+          "",
+        ].join("\n"),
+      );
+      const after = [softPath, hardPath, "unmatched/path.ts"].map((path) =>
+        lockClassInRead(path, read),
+      );
+      expect(after).toEqual(before);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("an absent merge-base table falls back to all-hard with a warning", () => {
+    const read = readOf(undefined);
+    const resolution = resolveLockClassesRead(read);
+    expect(resolution.status).toBe("absent");
+    expect(resolution.allHard).toBe(true);
+    expect(resolution.warning ?? "").toContain("lock-class table");
+    expect(lockClassInRead(softPath, read)).toBe("hard");
+    expect(lockClassInRead(hardPath, read)).toBe("hard");
+    expect(lockClassInRead("unmatched/path.ts", read)).toBe("hard");
+  });
+
+  test("an unreadable merge-base table falls back to all-hard with a warning", () => {
+    const read: LockClassesRead = {
+      status: "unreadable",
+      detail: "the merge base is unresolvable",
+    };
+    const resolution = resolveLockClassesRead(read);
+    expect(resolution.status).toBe("unreadable");
+    expect(resolution.allHard).toBe(true);
+    expect(resolution.warning ?? "").toContain("unreadable");
+    expect(lockClassInRead(softPath, read)).toBe("hard");
+    expect(lockClassInRead(hardPath, read)).toBe("hard");
   });
 });
