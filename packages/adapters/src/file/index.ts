@@ -123,6 +123,12 @@ export {
   type GateBatterySlotStoreOptions,
 } from "./gate-battery-slots.js";
 export {
+  type HostCredentialsConfigRead,
+  type HostCredentialsFileSystem,
+  nodeHostCredentialsFileSystem,
+  readHostCredentialsConfig,
+} from "./host-credentials-config.js";
+export {
   createHostIndexAccess,
   type HostIndexAccess,
   type HostIndexRead,

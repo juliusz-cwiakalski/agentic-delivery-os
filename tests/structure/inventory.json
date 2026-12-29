@@ -447,6 +447,7 @@
     "src/file/dispatch-identity.ts",
     "src/file/dispatch-logs.ts",
     "src/file/gate-battery-slots.ts",
+    "src/file/host-credentials-config.ts",
     "src/file/host-index-store.ts",
     "src/file/index.ts",
     "src/file/install-destination.ts",

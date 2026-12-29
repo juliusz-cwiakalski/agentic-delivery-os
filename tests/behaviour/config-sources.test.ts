@@ -28,6 +28,7 @@ import {
   neutralEnvironmentFacts,
   nodeFileSystemFacts,
   projectLaneWorktreeConfigOverlay,
+  readHostCredentialsConfig,
   readLaneWorktreeConfigOverride,
 } from "@delivery-os/adapters/file";
 import { createLegacyCompat } from "@delivery-os/adapters/legacy";
@@ -1295,6 +1296,110 @@ describe("GH-660 TC-07 adapter missing override, injected eligibility and defaul
       expect(resolvedCapIn(worktree)).toBe(2);
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("GH-396 host-layer credentials reader", () => {
+  const HOST_ROOT = "/host-state";
+  const HOST_FILE = `${HOST_ROOT}/credentials/config.yaml`;
+  const hostYaml = (lines: readonly string[]): string => lines.join("\n");
+
+  test("an absent host file is the valid empty layer", () => {
+    const result = readHostCredentialsConfig({ hostStateRoot: HOST_ROOT, fs: testFs({}) });
+    expect(result).toEqual({
+      ok: true,
+      path: HOST_FILE,
+      credentials: {},
+      bindings: {},
+      origins: {},
+    });
+  });
+
+  test("reads profiles and bindings with host-layer origins", () => {
+    const text = hostYaml([
+      "credentials:",
+      "  github:",
+      "    profiles:",
+      "      default:",
+      "        sourceKey:",
+      "          style: literal",
+      "          name: GITHUB_TOKEN",
+      "bindings:",
+      "  product-a:",
+      "    github: default",
+    ]);
+    const fs = testFs({ [HOST_FILE]: text });
+    const result = readHostCredentialsConfig({ hostStateRoot: HOST_ROOT, fs });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.path).toBe(HOST_FILE);
+    expect(result.credentials.github?.profiles.default?.sourceKey).toEqual({
+      style: "literal",
+      name: "GITHUB_TOKEN",
+    });
+    expect(result.bindings["product-a"]?.github).toBe("default");
+    const origins = Object.values(result.origins);
+    expect(origins.length).toBeGreaterThan(0);
+    for (const label of origins) {
+      expect(label).toMatch(/^layer=host file=\/host-state\/credentials\/config\.yaml line=\d+$/);
+    }
+    expect(fs.reads.get(HOST_FILE)).toBe(1);
+  });
+
+  test("refuses branches the host file does not own by dotted field", () => {
+    const integrations = readHostCredentialsConfig({
+      hostStateRoot: HOST_ROOT,
+      fs: testFs({
+        [HOST_FILE]: hostYaml(["integrations:", "  github:", "    host: github.com"]),
+      }),
+    });
+    expect(integrations.ok).toBe(false);
+    if (!integrations.ok) {
+      expect(integrations.error.code).toBe("config.value.invalid");
+      expect(integrations.error.key).toContain("integrations.github");
+      expect(integrations.error.message).toContain("credentials/config.yaml");
+    }
+    const legacy = readHostCredentialsConfig({
+      hostStateRoot: HOST_ROOT,
+      fs: testFs({
+        [HOST_FILE]: hostYaml([
+          "github:",
+          "  credential:",
+          "    sourceKey:",
+          "      style: literal",
+          "      name: GITHUB_TOKEN",
+        ]),
+      }),
+    });
+    expect(legacy.ok).toBe(false);
+    if (!legacy.ok) {
+      expect(legacy.error.key).toContain("github.credential");
+      expect(legacy.error.message).toContain("credentials/config.yaml");
+    }
+  });
+
+  test("validates profiles through the shared model", () => {
+    const bad = readHostCredentialsConfig({
+      hostStateRoot: HOST_ROOT,
+      fs: testFs({
+        [HOST_FILE]: hostYaml([
+          "credentials:",
+          "  github:",
+          "    profiles:",
+          "      work:",
+          "        sourceKey:",
+          "          style: literal",
+          "          name: WORK_TOKEN",
+          "        audience: [Bad_Key]",
+        ]),
+      }),
+    });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) {
+      expect(bad.error.code).toBe("config.value.invalid");
+      expect(bad.error.key).toContain("audience");
+      expect(bad.error.message).toContain("Bad_Key");
     }
   });
 });

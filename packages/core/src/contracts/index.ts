@@ -1153,6 +1153,25 @@ export type {
   SecretMaterial,
 } from "./credentials.js";
 export {
+  CREDENTIAL_TARGET_DEFAULTS,
+  DEFAULT_CREDENTIAL_PROFILE_ROLE,
+  HOST_CREDENTIALS_CONFIG_RELATIVE_PATH,
+  HOST_CREDENTIAL_LAYER,
+  credentialDefaultsOrigin,
+  credentialFileOrigin,
+  credentialHostConfigPath,
+  credentialOriginLabel,
+  credentialProfileTargets,
+  duplicateBindingRefusal,
+  selectCredentialProfile,
+  validateCredentialBindings,
+  validateCredentialCredentials,
+  validateCredentialIntegrations,
+  validateCredentialPlacement,
+  validateCredentialProfile,
+  validateDeclaredProductKeys,
+} from "./credentials.js";
+export {
   type CallerPrincipalField,
   COMMAND_RECEIPT_KEY_PREFIX,
   COMMAND_RECEIPT_PAYLOAD_SCHEMA,
