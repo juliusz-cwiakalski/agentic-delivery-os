@@ -4,7 +4,9 @@
  *
  * The unit content is data only: `ExecStart=<binary> daemon start --foreground`,
  * `Type=simple`, an optional `WorkingDirectory=<checkout root>`,
- * `Restart=on-failure`, and the explicit
+ * `Restart=on-failure`, `KillMode=process` with no `PartOf`, `BindsTo` or
+ * `Requires` unit dependency so a daemon stop signals only its own process and
+ * leaves lane process trees running, and the explicit
  * `Environment=<PREFIX>_STATE_DIR=<canonical absolute state directory>` binding.
  * It carries no secret, no shell-evaluated content, and no hardcoded product
  * token. The default interactive `daemon start` remains spawn-and-return.
@@ -48,6 +50,7 @@ export const renderSystemdUnit = (input: SystemdUnitInput): string =>
     ...(input.workingDirectory === undefined ? [] : [`WorkingDirectory=${input.workingDirectory}`]),
     `Environment=${input.environmentName}=${input.stateDirectory}`,
     `Restart=on-failure`,
+    "KillMode=process",
     "",
     "[Install]",
     "WantedBy=default.target",

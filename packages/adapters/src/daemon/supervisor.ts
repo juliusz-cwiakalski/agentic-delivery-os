@@ -52,6 +52,7 @@ const renderSystemdUnit = (input: {
     ...(input.workingDirectory === undefined ? [] : [`WorkingDirectory=${input.workingDirectory}`]),
     `Environment=${input.environmentName}=${input.stateDirectory}`,
     "Restart=on-failure",
+    "KillMode=process",
     "",
     "[Install]",
     "WantedBy=default.target",
