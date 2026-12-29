@@ -196,3 +196,30 @@ notes:
       material finding).
     type: delivery
     date: "2026-12-29"
+  - text: >-
+      Review round 2 (reader=reviewer round=2 seat zai-coding-plan/glm-5.4,
+      round-start 9e20e878a, verdict pass b9db58eb7, report
+      code-review/review-iter-2.yaml, head 9e20e878a tree 5fe26be52, contract
+      rev 21): PASS. RFIND-09 verified fixed (unchanged repro-burn NOT
+      REPRODUCED: admission #2 available=false quota-headroom will-exhaust;
+      explain E2E derives burnRate 0.01/94% will-exhaust from history with no
+      projectionSamples option; shared helper in engine/refresh/explain;
+      PROOF-08/09/10/11 PASS; RFIND-09 closed). RFIND-10 verified fixed
+      (repro-outage NOT REPRODUCED, re-probed; verify-recovery 27/27: outage
+      re-probe at 300s, reset-passed headroom re-probed clear, no reset_missing;
+      shared isProviderObservationReusable predicate on seam+probe; PROOF-02/03/
+      14 PASS; RFIND-10 closed). New non-material findings accepted by PM expiry
+      2027-03-31: RFIND-16 useful code (daemon refresh omits zoneFacts; UTC-only
+      config unreachable), RFIND-17 useful design (shared provider projected
+      with first chain profile schedule; committed profiles identical x2/x3),
+      RFIND-18 useful code (history read parses ledger per tick; follow-up
+      optimization); RFIND-15 addendum provider/index.ts:86 noted. Verification:
+      obligation run 17/17 PASS on 9e20e878a; plan validate valid; typecheck/
+      lint/format 0; doc-conformance 318; state-shard 8; scope 119/119 covered
+      (RFIND-13 deviation closed); 16/16 steps landed; base leg not declared
+      (not claimed); mutate --removal refused (RFIND-14 accepted, not claimed).
+      Escalations none; owner gates protected-path/irreversible unsigned.
+      Definition of done met. Next: workflow next review -> gates, delegate
+      quality-gates battery to @runner, run range lint.
+    type: delivery
+    date: "2026-12-29"
