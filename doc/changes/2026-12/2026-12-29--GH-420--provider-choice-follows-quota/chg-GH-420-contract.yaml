@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-420"
-revision: 22
+revision: 23
 generatedBy: "contract path-sync@0.1.0"
 title: "Provider choice follows quota: admission reads a fresh observation and parks an entry with headroom"
 kind: "feature"
@@ -204,7 +204,6 @@ work:
         - "tests/behaviour/provider-profile-config.test.ts"
         - "tests/structure/provider-contract.test.ts"
         - "tests/structure/provider-profile-contract.test.ts"
-        - "tests/structure/provider-watch-contract.test.ts"
         - "tests/structure/provider-policy-adoption-reference.test.ts"
         - "tests/structure/contract-seat-inheritance.test.ts"
         - "tests/checks/pre-code-reader-row.test.ts"
@@ -221,7 +220,6 @@ work:
         - "tests/fixtures/provider/evidence/unknown-key-evidence.json"
         - "tests/fixtures/provider/profile/parks/cause-taxonomy.ts"
         - "tests/fixtures/ports/v1-contract-inventory.json"
-        - "tests/structure/content-inventory.test.ts"
         - "packages/core/src/contracts/doctor.ts"
         - "packages/core/src/domain/doctor.ts"
         - "tests/structure/provider-budgets-contract.test.ts"
