@@ -92,7 +92,6 @@ const BASE_FULL = [
   "reviewer",
   "toolsmith",
 ] as const;
-const BASE_FLASH = ["pm", "editor"] as const;
 const BASE_VISION = ["designer", "image-reviewer"] as const;
 const BASE_PAID = [
   "acceptance-author",
@@ -100,10 +99,12 @@ const BASE_PAID = [
   "coder",
   "committer",
   "doc-syncer",
+  "editor",
   "external-researcher",
   "fixer",
   "image-generator",
   "meeting-organizer",
+  "pm",
   "pr-manager",
   "review-feedback-applier",
   "runner",
@@ -125,11 +126,10 @@ const JUDGMENT = [
 ] as const;
 const VISION = ["designer", "image-reviewer"] as const;
 
-const ALL_SEATS = [...BASE_FULL, ...BASE_FLASH, ...BASE_VISION, ...BASE_PAID].sort();
+const ALL_SEATS = [...BASE_FULL, ...BASE_VISION, ...BASE_PAID].sort();
 
 const baseModelFor = (seat: string): string => {
   if ((BASE_FULL as readonly string[]).includes(seat)) return "zai-coding-plan/glm-5.4";
-  if ((BASE_FLASH as readonly string[]).includes(seat)) return "zai-coding-plan/glm-5.3-flash";
   if ((BASE_VISION as readonly string[]).includes(seat)) return "zai-coding-plan/glm-5.4";
   return "deepseek/deepseek-flash";
 };
@@ -1117,7 +1117,7 @@ describe("GH-374 TC-POL-CFG-009 entry peaks are the admission truth, weekday-onl
 /* -------------------------------- SEAT-006 ------------------------------- */
 
 describe("GH-374 TC-POL-SEAT-006 every declared seat model is expressible", () => {
-  test("48/48 models match the grammar and the bound, with exactly three distinct models", () => {
+  test("48/48 models match the grammar and the bound, with exactly two distinct models", () => {
     const profiles = realProfiles();
     const models: string[] = [];
     for (const profile of Object.values(profiles.profiles)) {
@@ -1135,7 +1135,6 @@ describe("GH-374 TC-POL-SEAT-006 every declared seat model is expressible", () =
     expect(models).toHaveLength(48);
     expect([...new Set(models)].sort()).toEqual([
       "deepseek/deepseek-flash",
-      "zai-coding-plan/glm-5.3-flash",
       "zai-coding-plan/glm-5.4",
     ]);
   });
@@ -1241,7 +1240,7 @@ describe("GH-374 TC-POL-DRIFT-002 each profile's seat set equals the agent roste
 /* ------------------------------- DRIFT-003 ------------------------------- */
 
 describe("GH-374 TC-POL-DRIFT-003 the seat matrix and both profiles' peak-window arithmetic are pinned", () => {
-  test("the 50 seat bodies and both peakWindows branches equal the declared values", () => {
+  test("the 48 seat bodies and both peakWindows branches equal the declared values", () => {
     const profiles = realProfiles();
     const delivery = profiles.profiles.delivery;
     const paid = profiles.profiles.paid;
@@ -1272,7 +1271,13 @@ describe("GH-374 TC-POL-DRIFT-003 the seat matrix and both profiles' peak-window
     expect(delivery?.seats["image-reviewer"]?.capability).toBe("vision-capable");
     expect(delivery?.seats["image-generator"]?.capability).toBe("text-only");
     for (const seat of BASE_FULL) expect(delivery?.seats[seat]?.capability).toBe("text-only");
-    for (const seat of BASE_FLASH) expect(delivery?.seats[seat]?.capability).toBe("text-only");
+    for (const seat of ["editor", "pm"]) {
+      expect([seat, delivery?.seats[seat]?.model]).toEqual([seat, "deepseek/deepseek-flash"]);
+      expect([seat, delivery?.seats[seat]?.capability]).toEqual([seat, "text-only"]);
+      expect([seat, paid?.seats[seat]?.model]).toEqual([seat, "deepseek/deepseek-flash"]);
+    }
+    expect(delivery?.seats.editor?.pacingClass).toBe("execution");
+    expect(delivery?.seats.pm?.pacingClass).toBe("judgment");
   });
 
   test("a changed paid multiplier and an over-bound grace both fail by name", () => {

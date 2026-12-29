@@ -91,7 +91,7 @@ describe("TC-SEATB-PIVOT-003 the four closed verdicts", () => {
       {
         sessionId: "ses-a",
         groups: [
-          group("ses-a", "pm", "zai-coding-plan/glm-5.3-flash"),
+          group("ses-a", "pm", "deepseek/deepseek-flash"),
           group("ses-a", "coder", "deepseek/deepseek-v4-pro"),
           group("ses-a", "runner", null),
           group("ses-a", "general", "deepseek/deepseek-flash"),
@@ -115,7 +115,7 @@ describe("TC-SEATB-PIVOT-003 the four closed verdicts", () => {
       compare([
         {
           sessionId: "ses-a",
-          groups: [group("ses-a", "pm", "zai-coding-plan/glm-5.3-flash#reasoning")],
+          groups: [group("ses-a", "pm", "deepseek/deepseek-flash#reasoning")],
         },
       ]).entries[0]?.verdict,
     ).toBe("matched");
@@ -191,7 +191,7 @@ describe("TC-SEATB-PIVOT-002 the ordered total fold", () => {
 
   test("the append-on-change key is order-independent", () => {
     const first = compare([
-      { sessionId: "ses-a", groups: [group("ses-a", "pm", "zai-coding-plan/glm-5.3-flash")] },
+      { sessionId: "ses-a", groups: [group("ses-a", "pm", "deepseek/deepseek-flash")] },
       { sessionId: "ses-b", groups: [group("ses-b", "coder", "deepseek/deepseek-flash")] },
     ]);
     const reversed = { ...first, entries: [...first.entries].reverse() };
@@ -200,7 +200,7 @@ describe("TC-SEATB-PIVOT-002 the ordered total fold", () => {
 
   test("the key moves with the whole-pass totals, not only the kept entries", () => {
     const first = compare([
-      { sessionId: "ses-a", groups: [group("ses-a", "pm", "zai-coding-plan/glm-5.3-flash")] },
+      { sessionId: "ses-a", groups: [group("ses-a", "pm", "deepseek/deepseek-flash")] },
     ]);
     // Same kept entries, different totals beyond the cut: the second pass must
     // append rather than compare equal (review F-8).
@@ -279,7 +279,7 @@ describe("TC-SEATB-PIVOT-006 the bounds and the projection", () => {
       { sessionId: "ses-a", groups, sessionCap: { cap: 16, kept: 16, omitted: 2 } },
       {
         sessionId: "ses-b",
-        groups: [group("ses-b", "pm", "zai-coding-plan/glm-5.3-flash")],
+        groups: [group("ses-b", "pm", "deepseek/deepseek-flash")],
         sessionCap: { cap: 16, kept: 16, omitted: 1 },
       },
     ]);
@@ -387,7 +387,7 @@ describe("TC-SEATB-PIVOT-006 the bounds and the projection", () => {
   test("the ledger appends on change and never rewrites", () => {
     const state = createDispatchState("gh422-seat-binding-ledger");
     const payload = compare([
-      { sessionId: "ses-a", groups: [group("ses-a", "pm", "zai-coding-plan/glm-5.3-flash")] },
+      { sessionId: "ses-a", groups: [group("ses-a", "pm", "deepseek/deepseek-flash")] },
     ]);
     const first = appendDispatchSeatBinding(state.store, state.fenceToken, payload);
     expect(first.ok).toBe(true);
