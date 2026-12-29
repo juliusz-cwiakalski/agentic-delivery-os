@@ -174,6 +174,25 @@ describe("TC-WHERM-003 mapped evidence is secret-free", () => {
     ]);
   });
 
+  test("GH-420 below-floor failure evidence carries no canary or authorization shape", () => {
+    const below = mappings.normalize({
+      mapping: "deepseek-balance",
+      bodyText: healthyDeepseek,
+      status: 200,
+      nowMs: NOW,
+      floor: 20,
+      currency: "USD",
+    });
+    expect(below.status).toBe("failed");
+    if (below.status !== "failed") return;
+    expect(below.failureClass).toBe("below-floor:top-up");
+    expect(below.balance).toBe(12.5);
+    expect(below.basis).toBe("USD");
+    expect(below.floor).toBe(20);
+    expect(below.sourceSummary).toBe("balance 12.50 USD vs floor 20.00");
+    expect(forbidden(JSON.stringify(below))).toEqual([]);
+  });
+
   test("the goldens carry no canary and no authorization shape", () => {
     for (const relative of [
       "tests/fixtures/provider/profile/golden/watch-status.json",

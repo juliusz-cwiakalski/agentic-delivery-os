@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-420"
-revision: 12
+revision: 13
 generatedBy: "contract path-sync@0.1.0"
 title: "Provider choice follows quota: admission reads a fresh observation and parks an entry with headroom"
 kind: "feature"
@@ -254,10 +254,8 @@ work:
       criteria: ["AC-02", "AC-04"]
       paths:
         - "packages/core/src/contracts/state-shard.ts"
-        - "packages/core/src/provider/profile-lifecycle.ts"
         - "packages/core/src/provider/parks.ts"
         - "packages/core/src/provider/quota.ts"
-        - "packages/core/src/provider/engine.ts"
         - "packages/core/src/provider/index.ts"
         - "packages/adapters/src/provider-quota/deepseek.ts"
         - "tests/behaviour/provider-watch-freshness.test.ts"

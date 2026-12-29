@@ -3,6 +3,8 @@
  * <= 1024 bytes and <= 20 fields, drawn only from the closed allowlist (NFR-8).
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createResolvedProviderProbe } from "../../packages/cli/src/edge";
 import {
   PROFILE_EVIDENCE_FIELDS,
@@ -121,6 +123,110 @@ describe("TC-PROFILE-042 evidence bounds", () => {
     evidence.profileName = "mixed";
     const projected = projectProfileEvidence(evidence as never);
     expect(Object.keys(projected)).toEqual(["profileName"]);
+  });
+
+  test("GH-420 the 17-field allowlist projects and truncates new fields, dropping unknown keys", () => {
+    expect([...PROFILE_EVIDENCE_FIELDS]).toEqual([
+      "profileName",
+      "previousProfile",
+      "newProfile",
+      "tier",
+      "rung",
+      "reason",
+      "revertCondition",
+      "providerName",
+      "conditionKinds",
+      "blockers",
+      "limitType",
+      "limitPercentage",
+      "resetEpochMs",
+      "projectionVerdict",
+      "floor",
+      "balance",
+      "failureClass",
+    ]);
+    expect(PROFILE_EVIDENCE_FIELDS).toHaveLength(17);
+    const projected = projectProfileEvidence({
+      profileName: "mixed",
+      previousProfile: "deepseek",
+      newProfile: "mixed",
+      providerName: "deepseek",
+      limitType: `TOKENS_LIMIT_${"t".repeat(400)}`,
+      limitPercentage: "85",
+      resetEpochMs: `${NOW}`,
+      projectionVerdict: "will-exhaust",
+      floor: "5.00",
+      balance: "1.25",
+      failureClass: "below-floor:top-up",
+      unknownKey: "dropped",
+      rawVendorBody: '{"secret":true}',
+    } as never);
+    expect(Object.keys(projected)).toEqual([
+      "profileName",
+      "previousProfile",
+      "newProfile",
+      "providerName",
+      "limitType",
+      "limitPercentage",
+      "resetEpochMs",
+      "projectionVerdict",
+      "floor",
+      "balance",
+      "failureClass",
+    ]);
+    expect(projected.limitType?.length).toBeLessThanOrEqual(128);
+    expect(projected.limitType?.endsWith("t")).toBe(true);
+    expect(projected).not.toHaveProperty("unknownKey");
+    expect(projected).not.toHaveProperty("rawVendorBody");
+    expect(projected).toMatchObject({
+      limitPercentage: "85",
+      resetEpochMs: `${NOW}`,
+      projectionVerdict: "will-exhaust",
+      floor: "5.00",
+      balance: "1.25",
+      failureClass: "below-floor:top-up",
+    });
+
+    const event = createProfileEvent({
+      code: "profile.switched",
+      createdAtMs: NOW,
+      message: "switch",
+      evidence: {
+        profileName: "mixed",
+        previousProfile: "mixed",
+        newProfile: "deepseek",
+        providerName: "deepseek",
+        limitType: `TOKENS_LIMIT_${"t".repeat(400)}`,
+        limitPercentage: "85",
+        resetEpochMs: `${NOW}`,
+        projectionVerdict: "will-exhaust",
+        unknownKey: "dropped",
+      } as never,
+    });
+    expect(utf8(event)).toBeLessThanOrEqual(PROFILE_EVIDENCE_MAX_BYTES);
+    expect(Object.keys(event.evidence).length).toBeLessThanOrEqual(PROFILE_EVIDENCE_MAX_FIELDS);
+    for (const key of Object.keys(event.evidence)) {
+      expect(PROFILE_EVIDENCE_FIELDS as readonly string[]).toContain(key);
+    }
+  });
+
+  test("GH-420 the profile contract inventory fixture pins the 17 fields and bounds", () => {
+    const inventory = JSON.parse(
+      readFileSync(
+        join(process.cwd(), "tests/fixtures/provider/profile/contract-inventory.json"),
+        "utf8",
+      ),
+    ) as {
+      readonly evidence: {
+        readonly fields: readonly string[];
+        readonly maxBytes: number;
+        readonly maxFields: number;
+      };
+    };
+    expect(inventory.evidence.fields).toEqual([...PROFILE_EVIDENCE_FIELDS]);
+    expect(inventory.evidence.fields).toHaveLength(17);
+    expect(inventory.evidence.maxBytes).toBe(PROFILE_EVIDENCE_MAX_BYTES);
+    expect(inventory.evidence.maxFields).toBe(PROFILE_EVIDENCE_MAX_FIELDS);
   });
 
   const utf8 = (value: unknown): number => Buffer.byteLength(JSON.stringify(value), "utf8");

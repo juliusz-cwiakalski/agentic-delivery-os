@@ -50,11 +50,21 @@ describe("TC-WSHAPE-001 the DeepSeek live clear shape", () => {
   test("the live envelope resolves clear with amount, basis, and floor", () => {
     const snapshot = clearSnapshot(normalize("deepseek/live-clear.json", { currency: "USD" }));
     expect(snapshot.mapping).toBe("deepseek-balance");
-    expect(Object.keys(snapshot)).toEqual(["mapping", "limits", "sourceSummary"]);
+    expect(Object.keys(snapshot)).toEqual([
+      "mapping",
+      "limits",
+      "sourceSummary",
+      "balance",
+      "basis",
+      "floor",
+    ]);
     expect(snapshot.limits).toEqual([]);
     expect(snapshot.sourceSummary).toContain("12.50");
     expect(snapshot.sourceSummary).toContain("USD");
     expect(snapshot.sourceSummary).toContain("5.00");
+    expect(snapshot.balance).toBe(12.5);
+    expect(snapshot.basis).toBe("USD");
+    expect(snapshot.floor).toBe(5);
   });
 
   test("the snapshot carries normalized values only, never the vendor body", () => {
@@ -328,5 +338,57 @@ describe("TC-WSHAPE-020 the maximum documented DeepSeek shape stays bounded", ()
       fields.every((name) => (DEEPSEEK_DOCUMENTED_FIELDS as readonly string[]).includes(name)),
     ).toBe(true);
     expect(JSON.stringify(fields).length).toBeLessThanOrEqual(256);
+  });
+});
+
+describe("GH-420 TC-WSHAPE-022 floor evidence on clear and below-floor results", () => {
+  test("a clear balance carries exact balance, basis and declared floor alongside the summary", () => {
+    const usd = clearSnapshot(normalize("deepseek/live-clear.json", { floor: 5, currency: "USD" }));
+    expect(usd.balance).toBe(12.5);
+    expect(usd.basis).toBe("USD");
+    expect(usd.floor).toBe(5);
+    expect(usd.sourceSummary).toBe("balance 12.50 USD vs floor 5.00");
+
+    const summed = clearSnapshot(
+      normalize("deepseek/live-multi-currency.json", { floor: 5 }),
+    );
+    expect(summed.balance).toBe(15.5);
+    expect(summed.basis).toBe("sum of 2 currencies");
+    expect(summed.floor).toBe(5);
+    expect(summed.sourceSummary).toContain("balance 15.50 (sum of 2 currencies) vs floor 5.00");
+  });
+
+  test("below the floor keeps the refusal identity and names balance, basis and floor", () => {
+    const below = failure(normalize("deepseek/live-below-floor.json", { floor: 5 }));
+    expect(below.errorCode).toBe("provider.quota.exceeded");
+    expect(below.announcementCode).toBe("provider.quota.reset_missing");
+    expect(below.failureClass).toBe("below-floor:top-up");
+    expect(below.balance).toBeLessThan(5);
+    expect(below.floor).toBe(5);
+    expect(typeof below.basis).toBe("string");
+    expect(below.sourceSummary).toContain("5.00");
+    expect(below.sourceSummary).toContain(String(below.balance));
+    expect("snapshot" in below).toBe(false);
+
+    const eur = failure(
+      normalize("deepseek/live-multi-currency.json", { floor: 5, currency: "EUR" }),
+    );
+    expect(eur.failureClass).toBe("below-floor:top-up");
+    expect(eur.balance).toBe(3);
+    expect(eur.basis).toBe("EUR");
+    expect(eur.floor).toBe(5);
+    expect(eur.sourceSummary).toBe("balance 3.00 EUR vs floor 5.00");
+    expect(JSON.stringify(eur)).not.toContain("15.50");
+  });
+
+  test("is_available false stays the account-unavailable top-up refusal without floor fields", () => {
+    const unavailable = failure(normalize("deepseek/live-unavailable.json", { floor: 5 }));
+    expect(unavailable.errorCode).toBe("provider.quota.exceeded");
+    expect(unavailable.announcementCode).toBe("provider.quota.reset_missing");
+    expect(unavailable.failureClass).toBe("account-unavailable:top-up");
+    expect(unavailable.sourceSummary).toBeUndefined();
+    expect(unavailable.balance).toBeUndefined();
+    expect(unavailable.basis).toBeUndefined();
+    expect(unavailable.floor).toBeUndefined();
   });
 });

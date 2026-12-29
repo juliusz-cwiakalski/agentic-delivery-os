@@ -9,7 +9,10 @@ import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ProviderComposition } from "@delivery-os/core/contracts";
+import {
+  PROVIDER_WATCH_CONDITIONS,
+  type ProviderComposition,
+} from "@delivery-os/core/contracts";
 import { createConfigProgram } from "../../packages/cli/src/edge";
 import { type CliDependencies, runCli } from "../../packages/cli/src/index";
 import {
@@ -243,6 +246,9 @@ describe("TC-WFRESH-003 a stale reading through the CLI", () => {
     expect(view.observedAt).toBe(view.checkedAt);
     expect(view.ageSeconds).toBe(0);
     expect(view.condition).not.toBe("watch-stale");
+    expect(PROVIDER_WATCH_CONDITIONS).toHaveLength(6);
+    expect(PROVIDER_WATCH_CONDITIONS as readonly string[]).toContain(view.condition);
+    expect(result.stateAfter).toEqual(result.stateBefore);
   });
 
   test("a non-positive bound refuses config.value.invalid, naming the key on the command failure", async () => {
