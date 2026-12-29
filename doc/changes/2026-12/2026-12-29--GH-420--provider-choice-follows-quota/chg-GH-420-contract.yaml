@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-420"
-revision: 26
+revision: 27
 generatedBy: "contract path-sync@0.1.0"
 title: "Provider choice follows quota: admission reads a fresh observation and parks an entry with headroom"
 kind: "feature"
@@ -413,7 +413,6 @@ work:
         - "doc/spec/features/feature-state-layer.md"
         - "doc/spec/features/feature-event-taxonomy.md"
         - "tests/checks/state-shard-spec-current-truth.test.ts"
-        - "tests/behaviour/provider-policy-adoption.test.ts"
         - "doc/00-index.md"
         - "doc/guides/engine-first-operations.md"
         - "doc/overview/architecture-overview.md"
@@ -422,6 +421,17 @@ work:
         - "doc/quality/test-specs/test-spec-resident-daemon.md"
         - "doc/quality/test-specs/test-spec-state-layer.md"
         - "doc/spec/features/feature-cli-entrypoint.md"
+        - "tests/behaviour/merge-coordinator-boundary.test.ts"
+        - "tests/behaviour/seat-binding-admission.test.ts"
+        - "tests/behaviour/state-service-spec-current-truth.test.ts"
+        - "tests/checks/contract-roster-pins.test.ts"
+        - "tests/checks/merge-landing-retirement.test.ts"
+        - "tests/checks/provider-profile-hermetic.test.ts"
+        - "tests/fixtures/seat-binding/golden/status-seats.json"
+        - "tests/fixtures/seat-binding/golden/status-seats.txt"
+        - "tests/fixtures/state/store-test-classification.json"
+        - "tests/structure/dispatch-contract.test.ts"
+        - "tests/structure/store-test-classification.test.ts"
       steps:
         - id: "PH-06-S01"
           action: "Add .changeset/gh-420-provider-choice-follows-quota-minor.md: frontmatter exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp, @delivery-os/opencode at minor (testkit absent), non-empty rollback body; reconcile fourteen current-truth docs/guide/command pages plus TDR-0102 and 00-index/00-register rows; update doc-conformance pinned rows (vocab/evidence/profile counts: 7 conditions, 9 causes, 10 skips, 3 records; park/announcement/profile 17/20/17; codes 13; watch 6; peakPolicy enabled:false override projection, preferenceChain [delivery,subscription,paid], watch 900/80/50/3600; doctor six wiring-neutral; state 65/47/64, 16 change-shard) and state-shard-spec-current-truth; preserve admission credential and decision 54 preflight; record role-launch overlap and running-lane re-resolution out of scope; run release/docs."
