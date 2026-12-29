@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-417"
 revision: 1
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "M4-S46: A stop or restart of the daemon leaves in-flight lanes running, and an upgrade starts the daemon again (M4)"
 kind: "fix"
 changeType: "fix"
@@ -583,7 +583,7 @@ work:
     - {path: "tests/types/harness.type-test.ts", reason: "Existing test or fixture covers behavior unchanged by this additive change and only references compatible exported symbol(s) HarnessExecutionKind; no edit is required."}
     - {path: "tests/types/queue-scheduling.type-test.ts", reason: "Existing test or fixture covers behavior unchanged by this additive change and only references compatible exported symbol(s) QUEUE_RANK_CLASSES; no edit is required."}
 flags:
-  active: []
+  active: ["contract", "thin-coverage", "first-of-a-kind"]
   removed: []
   risks: []
 notes:
