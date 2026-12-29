@@ -8,7 +8,7 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The command policy every cited command runs under: the per-repository argument-vector allowlist read from the merge base, no shell, a `cwd` confined to the worktree, a minimal credential-free environment, egress denied by default, no raw-API subcommand, a payload cap, the tracker hint that binds a tracker-origin command to a known gate or an existing test path, an origin on every command, the reviewer's bundle of every command with its origin and result, and the obligation run and mutation citations that run inside a materialized base tree or an isolated copy under the same decision; the `change.command.not-allowed` refusal with its deterministic policy decision id, the checks that consume it, the tool-origin `GATE_STEP_TABLE` exemption for `verify gates` and a contract's `work.staticChecks` citation, the confined runner that executes an allowed vector once, the additive `durationMs` on the reviewer record, the optional `timeoutMs` (positive integer 1..600000 ms, absent keeps the 120000 ms default) applied per cited command in preflight, obligation run and obligation mutation, bounded concurrent execution under `verify.preflight-max-concurrent-commands`, and the recorded-outcome `step done` admission boundary that executes no cited command inline."
 links:
-  related_changes: ["GH-435", "GH-437", "GH-438", "GH-543", "GH-584", "GH-581", "GH-595", "GH-616", "GH-669"]
+  related_changes: ["GH-435", "GH-437", "GH-438", "GH-543", "GH-584", "GH-581", "GH-595", "GH-616", "GH-669", "GH-705"]
   decisions: ["ODR-0003"]
   contracts:
     - "packages/core/src/domain/command-policy.ts"
