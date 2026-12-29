@@ -325,6 +325,27 @@ const reviewVerdict = (ref: string, sequence: number, options: ReviewVerdictSeed
   );
 };
 
+const reviewFinding = (
+  ref: string,
+  sequence: number,
+  options: {
+    readonly id: string;
+    readonly raisedBy: "pre-code-reader" | "reviewer";
+    readonly status?: "raised" | "resolved" | "closed" | "withdrawn" | "accepted";
+    readonly round?: number;
+    readonly materiality?: "material" | "useful" | "cosmetic";
+  },
+): string =>
+  seedLine(ref, sequence, "review.finding", "review", {
+    id: options.id,
+    status: options.status ?? "closed",
+    category: "code",
+    raisedBy: options.raisedBy,
+    materiality: options.materiality ?? "material",
+    round: options.round ?? 1,
+    summary: `a ${options.raisedBy} material finding`,
+  });
+
 /**
  * The full seed: intake, preflight and review already recorded, the contract's
  * lint gate green, the merge gates green, both steps done and the review passed.
@@ -2519,6 +2540,23 @@ const reviewStateEvents = (ref: string, tail: readonly string[]): string =>
     ...tail,
   ].join("");
 
+const largeReviewStateEvents = (ref: string, tail: readonly string[]): string =>
+  [
+    seedLine(ref, 1, "capsule.opened", "contract", {
+      contractVersion: "delivery.capsule.v1",
+      workItemRef: ref,
+    }),
+    complete(ref, 2, "intake"),
+    complete(ref, 3, "contract"),
+    complete(ref, 4, "preflight"),
+    stepDone(ref, 5, "PH-01-S01"),
+    stepDone(ref, 6, "PH-01-S02"),
+    complete(ref, 7, "pre_code_read"),
+    complete(ref, 8, "delivery"),
+    lintGate(ref, 9, "pass"),
+    ...tail,
+  ].join("");
+
 const gatesStateEvents = (ref: string, tail: readonly string[]): string =>
   [
     seedLine(ref, 1, "capsule.opened", "contract", {
@@ -2655,6 +2693,77 @@ describe("GH-704 the workflow review guard reads only reviewer-seat verdicts", (
     const statusData = dataOf(status);
     expect(statusData.state).toBe("gates");
     expect(factById(statusData, "reviewVerdictStands")?.met).toBe(true);
+  }, 30_000);
+
+  test("TC-02 a large-change reviewer-seat pass with a closed pre-code-reader material finding completes review while a reviewer-raised material finding refuses", async () => {
+    const largeFlags = ["thin-coverage", "irreversible"];
+    const preCodeRef = "GH-974";
+    const preCodeProbe = await buildProbe([preCodeRef], (repo) => {
+      seedChange(
+        repo,
+        preCodeRef,
+        largeReviewStateEvents(preCodeRef, [
+          reviewVerdict(preCodeRef, 10),
+          reviewFinding(preCodeRef, 11, { id: "RFIND-01", raisedBy: "pre-code-reader" }),
+        ]),
+        { lint: "pass", flags: largeFlags },
+      );
+    });
+    commitBranchChange(preCodeProbe, preCodeRef);
+
+    const preCodeStatus = await run(preCodeProbe, ["workflow", "status", preCodeRef]);
+    expect(preCodeStatus.exitCode).toBe(0);
+    const preCodeStatusData = dataOf(preCodeStatus);
+    expect(preCodeStatusData.state).toBe("review");
+    expect(factById(preCodeStatusData, "noFurtherRound")?.met).toBe(true);
+
+    const preCodeBefore = eventsOf(preCodeProbe.root, preCodeRef).length;
+    const preCodeOutcome = await run(preCodeProbe, ["workflow", "next", preCodeRef]);
+    expect(preCodeOutcome.exitCode).toBe(0);
+    const preCodeData = dataOf(preCodeOutcome);
+    expect(preCodeData.completed).toEqual({
+      state: "review",
+      verdict: "pass",
+      ordinal: expect.any(Number),
+    });
+    expect(preCodeData.state).toBe("gates");
+    const preCodeAfter = eventsOf(preCodeProbe.root, preCodeRef);
+    expect(preCodeAfter.length).toBe(preCodeBefore + 1);
+    expect(preCodeAfter[preCodeAfter.length - 1]?.kind).toBe("phase.transition");
+
+    const preCodeFinalStatus = await run(preCodeProbe, ["workflow", "status", preCodeRef]);
+    expect(preCodeFinalStatus.exitCode).toBe(0);
+    const preCodeFinalData = dataOf(preCodeFinalStatus);
+    expect(preCodeFinalData.state).toBe("gates");
+    expect(factById(preCodeFinalData, "reviewVerdictStands")?.met).toBe(true);
+
+    const reviewerRef = "GH-975";
+    const reviewerProbe = await buildProbe([reviewerRef], (repo) => {
+      seedChange(
+        repo,
+        reviewerRef,
+        largeReviewStateEvents(reviewerRef, [
+          reviewVerdict(reviewerRef, 10),
+          reviewFinding(reviewerRef, 11, { id: "RFIND-01", raisedBy: "reviewer" }),
+        ]),
+        { lint: "pass", flags: largeFlags },
+      );
+    });
+    commitBranchChange(reviewerProbe, reviewerRef);
+
+    const reviewerStatus = await run(reviewerProbe, ["workflow", "status", reviewerRef]);
+    expect(reviewerStatus.exitCode).toBe(0);
+    const reviewerStatusData = dataOf(reviewerStatus);
+    expect(reviewerStatusData.state).toBe("review");
+    expect(factById(reviewerStatusData, "noFurtherRound")?.met).toBe(false);
+
+    const reviewerBefore = eventsOf(reviewerProbe.root, reviewerRef).length;
+    const reviewerOutcome = await run(reviewerProbe, ["workflow", "next", reviewerRef]);
+    expect(reviewerOutcome.exitCode).toBe(0);
+    const reviewerData = dataOf(reviewerOutcome);
+    expect(reviewerData.completed).toBeUndefined();
+    expect(reviewerData.state).toBe("review");
+    expect(eventsOf(reviewerProbe.root, reviewerRef).length).toBe(reviewerBefore);
   }, 30_000);
 
   test("TC-03 a later pre-code-reader pass does not mask an earlier reviewer-seat fail", async () => {
