@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-417"
-revision: 3
-generatedBy: "contract classify@0.1.0"
+revision: 4
+generatedBy: "contract path-sync@0.1.0"
 title: "M4-S46: A stop or restart of the daemon leaves in-flight lanes running, and an upgrade starts the daemon again (M4)"
 kind: "fix"
 changeType: "fix"
@@ -292,6 +292,7 @@ work:
         - "tests/fixtures/migration/guards.ts"
         - "tests/behaviour/install-migrate.test.ts"
         - "tests/behaviour/daemon-lifecycle.test.ts"
+        - "tests/behaviour/daemon-supervisor-install.test.ts"
       steps:
         - id: "PH-04-S01"
           action: "Extend InstallDaemonState with supervised and startCommand facts, extend InstallDaemonPort with startSupervised that asks the recorded supervisor to start the unit and waits for a fresh daemon instance, and extend InstallOutcome.daemon with drained-and-started-again and stopped-not-supervised plus optional daemon instance and start-command fields while retaining absent, running, stopped and unchecked for existing paths."
