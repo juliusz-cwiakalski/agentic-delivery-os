@@ -673,7 +673,7 @@ describe("GH-396 default-only credential layer identity", () => {
     expect(resolved.ok).toBe(true);
     if (!resolved.ok) return;
     const digest = createHash("sha256").update(JSON.stringify(resolved.value.values)).digest("hex");
-    expect(digest).toBe("f24b2143cbcdbb8f2a4566b1ac4c6378cca79d1c855fdacb9809b6fd091b244d");
+    expect(digest).toBe("880b68fdade83935c6a3bc078a4e6502aeeeff7de8a48eb899b04c5e2491646b");
     expect(Object.hasOwn(resolved.value.values, "credentials")).toBe(false);
     expect(Object.hasOwn(resolved.value.values, "bindings")).toBe(false);
     expect(Object.hasOwn(resolved.value.values, "integrations")).toBe(false);

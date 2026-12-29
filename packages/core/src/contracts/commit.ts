@@ -41,6 +41,7 @@ export const COMMIT_ERROR_CODES = [
   "commit.safety.secret-suspected",
   "commit.safety.scan-unavailable",
   "commit.atomic-abort",
+  "commit.path.hard-locked",
 ] as const;
 export type CommitErrorCode = (typeof COMMIT_ERROR_CODES)[number];
 
@@ -444,6 +445,20 @@ export type CommitEnvelopeData = {
   readonly dryRun?: boolean;
   /** Dry-run phase-mode disclosure: the act would land the transition alone. */
   readonly commitSkipped?: "skipped-no-pending-work";
+  /** Non-gating same-repository soft overlaps recorded by the path fence (GH-439). */
+  readonly softOverlaps?: readonly { readonly ref: string; readonly paths: readonly string[] }[];
+  /** `change.paths.out-of-scope` scope findings recorded by the path fence (GH-439). */
+  readonly scopeFindings?: readonly {
+    readonly code: "change.paths.out-of-scope";
+    readonly path: string;
+    readonly detail: string;
+  }[];
+  /** Non-gating `change.paths.undeclared` warnings recorded by the path fence (GH-439). */
+  readonly warnings?: readonly {
+    readonly kind: "change.paths.undeclared";
+    readonly path: string;
+    readonly detail: string;
+  }[];
   readonly safety: { readonly completed: boolean; readonly findings: readonly string[] };
   readonly telemetry: { readonly emitted: boolean; readonly detail?: string };
   /**

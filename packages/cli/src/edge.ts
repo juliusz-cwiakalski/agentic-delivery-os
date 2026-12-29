@@ -131,8 +131,11 @@ import {
   type CloseoutRunInput,
   type CloseoutTelemetryRuntime,
   type CommitActOutcome,
+  type CommitActPorts,
   type CommitActRequest,
   type CommitTransportPorts,
+  type CompiledContractScope,
+  type CompiledScopePath,
   type ConfigCatalog,
   callerAudienceVariableName,
   canonicalChangeRef,
@@ -150,6 +153,7 @@ import {
   closeoutSpendRowAsyncIntent,
   closeRetroAction,
   collectRetro,
+  compileContractScope,
   compileTrustedSchema,
   computeDbCutoffMs,
   computeDbLiveBoundaryMs,
@@ -176,6 +180,7 @@ import {
   deriveCapsuleEventKey,
   deriveContractPlan,
   dispatchLogByteLength,
+  effectiveLockClassOfDeclaration,
   emitProjectedPlan,
   emptyIngestTally,
   evaluateCeremonyTier,
@@ -193,6 +198,8 @@ import {
   isLiveDbSession,
   isMemberRef,
   joinAttributionSubstrates,
+  type LockClasses,
+  type LockClassesRead,
   laneSeatFacts,
   latestDispatchSeatBindingFor,
   listRetroActions,
@@ -236,8 +243,8 @@ import {
   readDaemonLanes,
   readDispatchAttemptHistory,
   readDispatchAttempts,
-  readDispatchLaneWorktrees,
   readDispatchLanes,
+  readDispatchLaneWorktrees,
   readDispatchLastMessage,
   readDispatchLog,
   readDispatchSeatBindings,
@@ -260,6 +267,7 @@ import {
   resolveConfig,
   resolveDispatchDivergenceEvidence,
   resolveHostStateRoot,
+  resolveLockClassesRead,
   resolveMergeGateSet,
   resolveMetricsBurnRate,
   resolveMetricsWindow,
@@ -303,10 +311,10 @@ import type { BrandingInputError, ResolverInput } from "@delivery-os/core/brandi
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import type {
   ClonesListData,
-  DispatchCleanupDecision,
-  DispatchFailureProvisioningFact,
   CredentialFailureProjection,
   CredentialFailureReason,
+  DispatchCleanupDecision,
+  DispatchFailureProvisioningFact,
   OutboxEffectRecord,
   PlanScope,
   ProviderZoneFacts,
@@ -987,6 +995,11 @@ export type CommitRuntimeOptions = {
       }
     | undefined;
   /**
+   * GH-439 PH-03 (AC-08): the same-repository live-lock and compiled-scope
+   * fence read; absent leaves the commit path fence uncomposed.
+   */
+  readonly readPathFence?: CommitActPorts["readPathFence"];
+  /**
    * Additive redrive evidence source (TDR-0014 INV-8): the durable DM-18 receipt
    * for the change ref and phase, supplying the proven discovered SHA.
    */
@@ -1178,7 +1191,14 @@ const declaredScopeOfPlanValues = (planDocument: Record<string, unknown>): PlanS
  * and declares no paths.
  */
 export type DeclaredScopeRead =
-  | { readonly status: "resolved"; readonly scope: PlanScope }
+  | {
+      readonly status: "resolved";
+      readonly scope: PlanScope;
+      /** The compiled declared scope with effective lock classes and repository identity. */
+      readonly compiled: CompiledContractScope;
+      /** The recorded repository identity; absent compares conservatively as same. */
+      readonly repository?: string;
+    }
   | {
       readonly status: "unreadable";
       /** GH-585: the bounded relative artifact source that could not be read. */
@@ -1187,10 +1207,89 @@ export type DeclaredScopeRead =
       readonly rootAbsent?: true;
     };
 
+/** The caller-supplied lock table and repository identity for a declared-scope read. */
+export type DeclaredScopeOptions = {
+  readonly lockClasses?: LockClasses;
+  readonly lockClassesRead?: LockClassesRead;
+  readonly repository?: string;
+};
+
+const lockClassesTableOf = (options: DeclaredScopeOptions): LockClasses | undefined => {
+  if (options.lockClasses !== undefined) return options.lockClasses;
+  return resolveLockClassesRead(options.lockClassesRead).table;
+};
+
+/** Compile one PlanScope descriptor set into a hard-or-table-classified scope. */
+const compiledScopeOfPlanScope = (
+  ref: string,
+  scope: PlanScope,
+  table: LockClasses | undefined,
+  repository: string | undefined,
+): CompiledContractScope => {
+  const seen = new Set<string>();
+  const paths: CompiledScopePath[] = [];
+  for (const descriptor of [
+    ...(scope.files ?? []),
+    ...(scope.folders ?? []),
+    ...(scope.packages ?? []),
+  ]) {
+    const path = descriptor.trim().replaceAll("\\", "/");
+    if (path.length === 0 || seen.has(path)) continue;
+    seen.add(path);
+    paths.push({
+      path,
+      access: "write",
+      edit: "modify",
+      lockClass: effectiveLockClassOfDeclaration(path, table),
+    });
+  }
+  return {
+    ref,
+    ...(repository === undefined ? {} : { repository }),
+    paths,
+  };
+};
+
+/** Compile a stored contract's Work section into its declared scope. */
+const compiledScopeOfContractArtifact = (
+  options: Pick<CommitRuntimeOptions, "changesDirectory" | "fs">,
+  changeRef: string,
+  table: LockClasses | undefined,
+  repository: string | undefined,
+): CompiledContractScope | undefined => {
+  const folder = locateChangeFolder({
+    changeRef,
+    changesDirectory: options.changesDirectory,
+    fs: options.fs,
+  });
+  if (folder === undefined) return undefined;
+  const contractPath = `chg-${changeRef}${CONTRACT_FILE_SUFFIX}`;
+  const contractFile = `${folder}/${contractPath}`;
+  if (!options.fs.exists(contractFile)) return undefined;
+  try {
+    const text = options.fs.readText(contractFile);
+    const parsed = parseContractYaml(text, "repository-committed", contractFile);
+    const contract = parsed.ok ? parseContractValue(parsed.facts.values) : undefined;
+    if (contract === undefined || !contract.ok) return undefined;
+    return compileContractScope({
+      ref: changeRef,
+      revision: contract.document.revision,
+      work: contract.document.work,
+      ...(table === undefined ? {} : { lockClasses: table }),
+      ...(repository === undefined ? {} : { repository }),
+    });
+  } catch {
+    return undefined;
+  }
+};
+
 export const readDeclaredScopePaths = (
   options: Pick<CommitRuntimeOptions, "changesDirectory" | "fs">,
   changeRef: string,
+  scopeOptions: DeclaredScopeOptions = {},
 ): DeclaredScopeRead => {
+  const repository = scopeOptions.repository;
+  const table = lockClassesTableOf(scopeOptions);
   // A source root that is absent on disk cannot be read as "prep": a recorded
   // lane worktree whose checkout is gone must fail closed (RFIND-22).
   if (!options.fs.exists(options.changesDirectory)) {
@@ -1199,7 +1298,12 @@ export const readDeclaredScopePaths = (
   const read = resolvePlanRead(options, changeRef);
   if (!read.ok) {
     return read.reason === "absent"
-      ? { status: "resolved", scope: {} }
+      ? {
+          status: "resolved",
+          scope: {},
+          compiled: compiledScopeOfPlanScope(changeRef, {}, table, repository),
+          ...(repository === undefined ? {} : { repository }),
+        }
       : { status: "unreadable", source: read.path ?? "doc/changes" };
   }
   if (read.artifact.kind !== "yaml") {
@@ -1207,7 +1311,18 @@ export const readDeclaredScopePaths = (
   }
   const parsed = parseConfigYaml(read.text, "repository-committed", read.artifact.path);
   if (!parsed.ok) return { status: "unreadable", source: read.artifact.path };
-  return { status: "resolved", scope: declaredScopeOfPlanValues(parsed.facts.values) };
+  const scope = declaredScopeOfPlanValues(parsed.facts.values);
+  const compiled =
+    read.origin === "contract-projection"
+      ? (compiledScopeOfContractArtifact(options, changeRef, table, repository) ??
+        compiledScopeOfPlanScope(changeRef, scope, table, repository))
+      : compiledScopeOfPlanScope(changeRef, scope, table, repository);
+  return {
+    status: "resolved",
+    scope,
+    compiled,
+    ...(repository === undefined ? {} : { repository }),
+  };
 };
 
 /**
@@ -1233,6 +1348,11 @@ export const readLiveDeclaredScope = (input: {
   readonly acquiredAt?: string;
   /** GH-686: the newest durable lane-record instant for the ref, when supplied. */
   readonly recordedAt?: string;
+  /** GH-439: the merge-base lock-class table read for effective classes. */
+  readonly lockClasses?: LockClasses;
+  readonly lockClassesRead?: LockClassesRead;
+  /** GH-439: the lane's recorded repository identity. */
+  readonly repository?: string;
 }): QueueLiveDeclaredScope => {
   const { ref, lane, checkoutRoot, fs } = input;
   if (lane === undefined) return { ref, status: "provisioning" };
@@ -1254,9 +1374,19 @@ export const readLiveDeclaredScope = (input: {
     }
     return { ref, status: "unreadable" };
   }
-  const read = readDeclaredScopePaths({ changesDirectory: `${sourceRoot}/doc/changes`, fs }, ref);
+  const read = readDeclaredScopePaths({ changesDirectory: `${sourceRoot}/doc/changes`, fs }, ref, {
+    ...(input.lockClasses === undefined ? {} : { lockClasses: input.lockClasses }),
+    ...(input.lockClassesRead === undefined ? {} : { lockClassesRead: input.lockClassesRead }),
+    ...(input.repository === undefined ? {} : { repository: input.repository }),
+  });
   return read.status === "resolved"
-    ? { ref, status: "resolved", scope: read.scope }
+    ? {
+        ref,
+        status: "resolved",
+        scope: read.scope,
+        compiled: read.compiled,
+        ...(read.repository === undefined ? {} : { repository: read.repository }),
+      }
     : { ref, status: "unreadable" };
 };
 
@@ -1277,6 +1407,7 @@ const commitActPorts = (options: CommitRuntimeOptions): Parameters<typeof runCom
   availability: options.availability,
   nowIso: options.nowIso,
   ...(options.nowMs === undefined ? {} : { nowMs: options.nowMs }),
+  ...(options.readPathFence === undefined ? {} : { readPathFence: options.readPathFence }),
   appendTelemetry: async (record: CommitTelemetryRecord) => {
     const appended = appendCommitTelemetry(options.store, options.newFenceToken(), record);
     return appended.ok ? { ok: true } : { ok: false, detail: appended.error.code };
@@ -1797,6 +1928,7 @@ export type ProductionCommitRuntimeOptions = {
     phaseId: string,
   ) => Promise<PhaseCommitFacts | undefined> | PhaseCommitFacts | undefined;
   readonly readAcceptancePathGuard?: CommitRuntimeOptions["readAcceptancePathGuard"];
+  readonly readPathFence?: CommitActPorts["readPathFence"];
   readonly transports?: CommitTransportPorts;
   readonly availability?: CommitTransportAvailability;
 };
@@ -1828,6 +1960,7 @@ export const createProductionCommitRuntimeOptions = (
   ...(options.readAcceptancePathGuard === undefined
     ? {}
     : { readAcceptancePathGuard: options.readAcceptancePathGuard }),
+  ...(options.readPathFence === undefined ? {} : { readPathFence: options.readPathFence }),
 });
 
 /** Compose the standalone `commit` surface (GH-227 F-1..F-5). */

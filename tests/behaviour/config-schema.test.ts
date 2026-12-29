@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createGitMergeSeam } from "@delivery-os/adapters/git";
+import { parse as parseYaml } from "yaml";
 import { createMergeCommandRuntime } from "../../packages/cli/src/edge";
 import type { ConfigValue } from "../../packages/core/src/contracts/config";
 import {
@@ -9,6 +12,14 @@ import {
   DISPATCH_RESTART_BUDGET_KEY,
   DISPATCH_WORKTREE_ROOT_KEY,
 } from "../../packages/core/src/contracts/index";
+import {
+  LOCK_CLASSES_SCHEMA_VERSION,
+  parseLockClasses,
+} from "../../packages/core/src/contracts/lock-classes";
+import {
+  effectiveLockClass,
+  effectiveLockClassOfDeclaration,
+} from "../../packages/core/src/domain/lock-classes";
 import {
   BOOTSTRAP_DESCRIPTOR,
   type ConfigCatalog,
@@ -52,6 +63,7 @@ describe("TC-CONFIG-008/009/011 canonical schema, partial and final", () => {
       "metrics",
       "message",
       "surfaceMap",
+      "lockClasses",
       "lane",
       "queue",
       "daemon",
@@ -1044,19 +1056,189 @@ describe("GH-593 resources branch schema split", () => {
   });
 });
 
+const GH439_HARD_PATTERNS = [
+  "packages/cli/src/commands/contract.ts",
+  "packages/cli/src/commands/state.ts",
+  "packages/cli/src/commands/state-service.ts",
+  "packages/cli/src/commands/workflow.ts",
+  "packages/cli/src/commands/step.ts",
+  "packages/cli/src/commands/brief.ts",
+  "packages/cli/src/commands/blockers.ts",
+  "packages/cli/src/commands/decisions.ts",
+  "packages/core/src/domain/contract-*.ts",
+  "packages/core/src/domain/state-apply.ts",
+  "packages/core/src/domain/blockers.ts",
+  "packages/core/src/domain/brief.ts",
+  "packages/core/src/domain/change-brief.ts",
+  "packages/core/src/domain/workflow-state.ts",
+  "packages/core/src/domain/step-state.ts",
+  "packages/core/src/domain/change-write-transaction.ts",
+  "packages/core/src/domain/change-lock.ts",
+  "packages/core/src/domain/change-generation.ts",
+  "packages/core/src/domain/change-open-items.ts",
+  "packages/core/src/domain/contract-write.ts",
+  "packages/core/src/state/index.ts",
+  "packages/core/src/state/ledger.ts",
+  "packages/core/src/state/shard/**",
+  "packages/core/src/state/driver/**",
+  "packages/core/src/state/service/**",
+  ".opencode/agents/pm.md",
+  ".opencode/agents/coder.md",
+  ".opencode/agents/reviewer.md",
+  ".opencode/agents/contract-author.md",
+  "doc/guides/change-lifecycle.md",
+] as const;
+
+const GH439_SOFT_PATTERNS = [
+  "packages/cli/src/production.ts",
+  "tests/checks/doc-conformance.test.ts",
+  "tests/structure/content-inventory.test.ts",
+  "tests/fixtures/ports/v1-contract-inventory.json",
+  "packages/core/src/contracts/index.ts",
+  "packages/core/src/index.ts",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-workflow-family.md",
+  "tests/fixtures/dispatch/operator/contract-baseline.ts",
+  "packages/core/src/domain/index.ts",
+  "packages/cli/src/help.ts",
+  "doc/spec/features/feature-config-layer.md",
+  "packages/core/src/config/catalog.ts",
+  "doc/spec/features/feature-dispatch-engine.md",
+  "tests/structure/inventory.json",
+] as const;
+
+const GH439_TABLE = {
+  schemaVersion: LOCK_CLASSES_SCHEMA_VERSION,
+  hard: [...GH439_HARD_PATTERNS],
+  soft: [...GH439_SOFT_PATTERNS],
+};
+
+describe("GH-439 lockClasses branch, parser and matcher", () => {
+  test("the production catalog exposes the lockClasses branch with hard and soft pattern lists", () => {
+    expect(Object.keys(PRODUCTION_CATALOG)).toContain("lockClasses");
+    const branch = PRODUCTION_CATALOG.lockClasses;
+    expect(branch.type).toBe("object");
+    if (branch.type !== "object") return;
+    expect(Object.keys(branch.fields)).toEqual(["schemaVersion", "hard", "soft"]);
+    expect(branch.fields.schemaVersion?.type).toBe("string");
+    expect(branch.fields.hard).toMatchObject({
+      type: "array",
+      items: { type: "string" },
+    });
+    expect(branch.fields.soft).toMatchObject({
+      type: "array",
+      items: { type: "string" },
+    });
+    const resolved = resolveConfig({
+      sources: [
+        fileFacts(
+          "system",
+          {
+            lockClasses: {
+              schemaVersion: "delivery.lock-classes.v1",
+              hard: ["packages/core/src/state/**"],
+              soft: ["packages/core/src/contracts/index.ts"],
+            },
+          },
+          3,
+        ),
+      ],
+    });
+    expect(resolved.ok).toBe(true);
+  });
+
+  test("the parser accepts valid patterns and refuses wrong schemaVersion, unknown keys and malformed patterns", () => {
+    const valid = parseLockClasses(GH439_TABLE);
+    expect(valid).toEqual({ ok: true, lockClasses: GH439_TABLE });
+
+    const wrongVersion = parseLockClasses({
+      ...GH439_TABLE,
+      schemaVersion: "delivery.lock-classes.v2",
+    });
+    expect(wrongVersion.ok).toBe(false);
+    if (!wrongVersion.ok) {
+      expect(wrongVersion.failures.map((failure) => failure.field)).toContain("schemaVersion");
+    }
+
+    const unknown = parseLockClasses({ ...GH439_TABLE, extra: [] });
+    expect(unknown.ok).toBe(false);
+    if (!unknown.ok) {
+      expect(unknown.failures.map((failure) => failure.field)).toContain("extra");
+    }
+
+    const malformed = parseLockClasses({
+      schemaVersion: "delivery.lock-classes.v1",
+      hard: ["/leading"],
+      soft: ["a//b"],
+    });
+    expect(malformed.ok).toBe(false);
+    if (!malformed.ok) {
+      const fields = malformed.failures.map((failure) => failure.field);
+      expect(fields).toContain("hard[0]");
+      expect(fields).toContain("soft[0]");
+    }
+  });
+
+  test("hard match wins over soft, unmatched resolves hard and an absent table resolves hard", () => {
+    const table = {
+      schemaVersion: LOCK_CLASSES_SCHEMA_VERSION,
+      hard: ["src/**", "packages/core/src/state/**"],
+      soft: ["src/**", "docs/**", "packages/core/src/domain/contract-*.ts"],
+    };
+    expect(effectiveLockClass("src/a.ts", table)).toBe("hard");
+    expect(effectiveLockClass("docs/guide.md", table)).toBe("soft");
+    expect(effectiveLockClass("other/unmatched.ts", table)).toBe("hard");
+    expect(effectiveLockClass("docs/guide.md", undefined)).toBe("hard");
+  });
+
+  test("a glob or folder is conservatively hard unless only soft can match it", () => {
+    const table = {
+      schemaVersion: LOCK_CLASSES_SCHEMA_VERSION,
+      hard: ["packages/core/src/state/**"],
+      soft: ["docs/**", "packages/core/src/domain/contract-*.ts"],
+    };
+    expect(effectiveLockClassOfDeclaration("docs/**", table)).toBe("soft");
+    expect(effectiveLockClassOfDeclaration("docs/", table)).toBe("soft");
+    expect(effectiveLockClassOfDeclaration("packages/core/src/state/**", table)).toBe("hard");
+    expect(effectiveLockClassOfDeclaration("packages/core/**", table)).toBe("hard");
+    expect(effectiveLockClassOfDeclaration("packages/core/src/domain/contract-*.ts", table)).toBe(
+      "soft",
+    );
+    expect(effectiveLockClassOfDeclaration("unmatched/file.ts", table)).toBe("hard");
+  });
+
+  test("the committed repository table exactly equals the frozen hard and soft sets", () => {
+    const document = parseYaml(
+      readFileSync(join(process.cwd(), ".jaiship/config.yaml"), "utf8"),
+    ) as Record<string, unknown>;
+    const parsed = parseLockClasses(document.lockClasses);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.lockClasses.hard).toEqual([...GH439_HARD_PATTERNS]);
+    expect(parsed.lockClasses.soft).toEqual([...GH439_SOFT_PATTERNS]);
+    expect(parsed.lockClasses.hard).toHaveLength(30);
+    expect(parsed.lockClasses.soft).toHaveLength(15);
+    expect(new Set(parsed.lockClasses.hard).size).toBe(30);
+    expect(new Set(parsed.lockClasses.soft).size).toBe(15);
+    expect(
+      parsed.lockClasses.hard.filter((pattern) => parsed.lockClasses.soft.includes(pattern)),
+    ).toEqual([]);
+  });
+});
+
 describe("GH-396 credential layer configuration branches", () => {
   const profile = {
     sourceKey: { style: "literal", name: "GITHUB_TOKEN" },
   };
 
-  test("the production catalog adds credentials, bindings and integrations after resources for 165 keys", () => {
+  test("the production catalog adds credentials, bindings and integrations after resources for 169 keys", () => {
     expect(Object.keys(PRODUCTION_CATALOG).slice(-4)).toEqual([
       "resources",
       "credentials",
       "bindings",
       "integrations",
     ]);
-    expect(catalogPaths(PRODUCTION_CATALOG)).toHaveLength(165);
+    expect(catalogPaths(PRODUCTION_CATALOG)).toHaveLength(169);
     expect(PRODUCTION_CATALOG.credentials.type).toBe("record");
     expect(PRODUCTION_CATALOG.bindings.type).toBe("record");
     expect(PRODUCTION_CATALOG.integrations.type).toBe("record");

@@ -1,0 +1,60 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-439
+branch: feat/GH-439/path-conflict-verdict-and-locks
+status: PASS
+summary: "Round 2 is a targeted re-review of the remediation delta 84dd16f4b..3c1f94eb8 (receipt bf093fc33; contract revision 12; 8 non-capsule files, +390/-32). All three material round-1 findings are confirmed fixed by reproduction: the coverage-aware evaluator refuses the mixed soft-exact plus hard-glob pair at admission and answers serialize in contract conflicts (reproduced before and after with the same script); lint change passes on both builds with the install.md impact answer; the four bound pages state 7 + W + 2 and 6 + W + b + 2 and no stale bound remains. Scope holds (98 declared paths equal the 98 changed non-capsule files), 21 test-cited proofs PASS on the new candidate, and no new material defect was found; one useful wording finding records that the bound pages attribute the two resume reads to the commit fence instead of lane admission."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 1
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+plan_status: ALL_STEPS_DONE
+plan_gaps: []
+confirmed_fixed:
+  - id: RFIND-09
+    verified: true
+    evidence: "packages/core/src/domain/contract-conflicts.ts now pairs every declared path through overlappingPathOf (exact, glob coverage, folder prefix, glob-vs-glob static prefix) and decides hardness per overlap. /tmp/opencode/gh-439-review/repro-admission.ts on bf093fc33: glob-only and mixed pairs answer serialize/hard with both paths, admission refuses queue.lease-conflict naming the holder and the covered concrete path with leases 1 -> 1 (round 1: admitted, leases 1 -> 2); symmetric and path-order independent; disjoint globs and sibling files stay disjoint; different-repository never conflicts. computeDeliveryOrder keeps both paths on the serialize row and the covered path on the soft parallel row. New tests: contract-cli-show (glob, folder, mixed, swapped), dispatch-lane-overlap-admission (mixed refusal with zero lease, soft glob admit), queue-plan-overlap (mixed and soft glob rows)."
+  - id: RFIND-10
+    verified: true
+    evidence: "jaiship lint change GH-439 verdict=pass on the repo-local build and the installed b0cc129 (nine gates pass, zero findings); work.impactAnswers at revision 12 carries 175 entries including doc/planning/oss-tooling/milestones/m4/commands/install.md."
+  - id: RFIND-11
+    verified: true
+    evidence: "doc/spec/features/feature-dispatch-engine.md:9,341-345,1941, doc/spec/nonfunctional.md:189, doc/guides/engine-first-operations.md:443-447 and doc/quality/test-specs/test-spec-dispatch-engine.md:118,162 state 7 + W + 2 and 6 + W + b + 2 with the merge-base plus show cause; grep finds no remaining 7 + W or 6 + W + b bound without the +2 in current-truth docs; the three added pages are declared in PH-04."
+evidence:
+  candidate: bf093fc3395b633ab12b3ed19b2e8b2a97170958
+  delivery_head: "3c1f94eb8"
+  round_1_candidate: "84dd16f4b017bc3349542162bddfa8459c3069eb"
+  merge_base: "33b0f939e189c698559008923365b0fe3a93e46f"
+  contract_revision: 12
+  delta_files: "doc/guides/engine-first-operations.md, doc/quality/test-specs/test-spec-dispatch-engine.md, doc/spec/features/feature-dispatch-engine.md, doc/spec/nonfunctional.md, packages/core/src/domain/contract-conflicts.ts, tests/behaviour/contract-cli-show.test.ts, tests/behaviour/dispatch-lane-overlap-admission.test.ts, tests/behaviour/queue-plan-overlap.test.ts"
+  scope_audit: "98 declared paths equal the 98 changed non-capsule files versus main-tools; nothing outside declared paths changed"
+  obligation_runs: "PROOF-01..20 and PROOF-22 PASS on candidate bf093fc33 with recorded evidence (PROOF-06 3, PROOF-08/10 96, PROOF-09 11 selected); PROOF-21 refuses change.ref.unresolved (accepted RFIND-18)"
+  reproduction: "bun test on the affected behaviour suites (30 + 107 + 76 + 380 pass, 0 fail); pnpm lint, format:check, typecheck, check:boundaries exit 0; scripts/.tests/test-doc-distribution.sh no drift (changed redistributable guide); scripts/lint-commit-range.sh --base main-tools PASS (99 commits); jaiship plan validate GH-439 verdict=valid; the sixteen non-test scripts/checks/*.ts exit 0 on HEAD dee3a1013 (source-identical to bf093fc33; that commit adds capsule events only)"
+  production_probes: "contract conflicts GH-439 GH-686|GH-696 and swapped order byte-identical (three newly declared PH-04 pages now overlap GH-686 by exact match); contract --help lists conflicts; blockers list clean (owner gates answered)"
+  step_evidence: "step.done re-landings PH-04-S01 (da972a8ea, 5e5a30ca1), PH-01-S03 (22615b988), PH-02-S01 (f6b3c31e2), PH-02-S02 (b455c49f1); phase commits f4f6a9d47, 6999c9258; delivery complete 3c1f94eb8"
+  accepted_findings: "RFIND-12..20 remain accepted and settled; none became materially harmful"
+  watchlist: "no CI workflow or test configuration touch in the delta"
+findings:
+  - id: F-1
+    rfind: RFIND-21
+    severity: low
+    confidence: high
+    category: documentation
+    materiality: useful
+    location: "doc/spec/features/feature-dispatch-engine.md:345"
+    message: "The four bound pages attribute the two extra resume git invocations to the lock-class table used by the commit fence, while on a reuse or recovery resume the merge-base and show reads come from lane admission (production.ts:13799); the test comment names no consumer. Count and mechanism are correct."
+    suggestion: "Name lane admission as the reader on the resume path (or admission and the commit fence)."
+reviewed_at: "2026-12-29T15:48:17Z"
+next_step: PROCEED
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false

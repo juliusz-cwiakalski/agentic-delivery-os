@@ -10,6 +10,7 @@
 import {
   type BundleReadReport,
   type ChangeBriefDefinitionOfDone,
+  type ChangeBriefPayload,
   changeBriefProjection,
   type OwnerAddOnReport,
   projectBrief,
@@ -77,6 +78,9 @@ export type BriefReviewSeatsRead =
   | { readonly ok: true; readonly rounds: readonly BriefSubstitutedRound[] }
   | { readonly ok: false; readonly reason?: string };
 
+/** One additive same-repository conflict verdict entry (GH-439 AC-06). */
+export type BriefConflictEntry = NonNullable<ChangeBriefPayload["conflicts"]>[number];
+
 /** Everything the `brief change` handler reads; all I/O is injected. */
 export type ChangeBriefRuntime = {
   readonly read: (changeRef: string) => BriefChangeContractRead;
@@ -98,6 +102,13 @@ export type ChangeBriefRuntime = {
   ) => Promise<ChangeBriefDefinitionOfDone | undefined> | ChangeBriefDefinitionOfDone | undefined;
   /** The shared review-seat reader; absent reports no substituted rounds (GH-599). */
   readonly readReviewSeats?: (changeRef: string) => BriefReviewSeatsRead;
+  /** The additive same-repository conflict verdicts concerning the change (GH-439); absent adds nothing. */
+  readonly readConflicts?: (
+    changeRef: string,
+  ) =>
+    | Promise<readonly BriefConflictEntry[] | undefined>
+    | readonly BriefConflictEntry[]
+    | undefined;
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
@@ -137,6 +148,7 @@ const changeHandler = async (
   const definitionOfDone = await runtime.readDefinitionOfDone?.(ref);
   const reviewSeats = runtime.readReviewSeats?.(ref);
   const substitutedRounds = reviewSeats !== undefined && reviewSeats.ok ? reviewSeats.rounds : [];
+  const conflicts = await runtime.readConflicts?.(ref);
   return {
     data: changeBriefProjection({
       document: read.document,
@@ -147,6 +159,7 @@ const changeHandler = async (
       ...(ownerAddOns === undefined ? {} : { ownerAddOns }),
       ...(definitionOfDone === undefined ? {} : { definitionOfDone }),
       ...(substitutedRounds.length === 0 ? {} : { substitutedRounds }),
+      ...(conflicts === undefined || conflicts.length === 0 ? {} : { conflicts }),
     }),
   };
 };

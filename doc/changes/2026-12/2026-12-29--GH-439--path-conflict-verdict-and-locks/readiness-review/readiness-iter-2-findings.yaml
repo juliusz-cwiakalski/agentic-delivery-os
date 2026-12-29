@@ -1,0 +1,8 @@
+findings:
+  - category: contract
+    materiality: useful
+    nonMaterialReason: "Material only if the duplicated scope wording caused a missed pin, an omitted phase path or a gate failure; it does not - item 8 is a superset of item 7 and every identifier it names is already covered by PH-01/PH-03/PH-05 paths, goal.docs and verify commands."
+    summary: "cross_artifact_consistency: goal.scope.in items 7 and 8 (chg-GH-439-contract.yaml:51-52) duplicate the same error-table/pins scope bullet; item 8 repeats item 7 verbatim and appends the adapter-reference/reference-behavior/doc-conformance configuration pins and the PH-03/PH-05 move split. The duplicated clause also says the new `lockClasses` branch moved through config schema, baseline and contraction pins (likely meant constriction/contraction pins or configuration pins). Remediation target: contract."
+    path: doc/changes/2026-12/2026-12-29--GH-439--path-conflict-verdict-and-locks/chg-GH-439-contract.yaml
+    line: 51
+    cites: [AC-01, AC-09, AC-10, PH-03, PH-05]

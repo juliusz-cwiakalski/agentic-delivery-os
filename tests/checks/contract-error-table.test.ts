@@ -184,11 +184,11 @@ describe("TC-LINT-008 the change kind holds nine delivered plus eighteen new row
 });
 
 describe("TC-LINT-008 the documented table and the machine table bind both ways", () => {
-  test("the delivered tree is green: 230 machine identities and 230 documented rows", async () => {
+  test("the delivered tree is green: 231 machine identities and 231 documented rows", async () => {
     const result = await runSyncCheck({ root: ROOT });
     expect(result.failures).toEqual([]);
-    expect(result.counts.sourceEntries).toBe(230);
-    expect(result.counts.documentedRows).toBe(230);
+    expect(result.counts.sourceEntries).toBe(231);
+    expect(result.counts.documentedRows).toBe(231);
   });
 
   test("each new row has exactly one documented row", () => {
@@ -239,8 +239,8 @@ describe("TC-LINT-008 the documented table and the machine table bind both ways"
 });
 
 describe("GH-530 TC-06 the delivered error table stays unchanged by recovery guidance", () => {
-  test("GH-530 keeps 230 machine identities, 27 change rows and the unchanged change.file.legacy row", () => {
-    expect(ERROR_TABLE).toHaveLength(230);
+  test("GH-530 keeps 231 machine identities, 27 change rows and the unchanged change.file.legacy row", () => {
+    expect(ERROR_TABLE).toHaveLength(231);
     const rows = changeRows();
     expect(rows).toHaveLength(27);
     const legacy = rows.find((entry) => entry.code === "change.file.legacy");

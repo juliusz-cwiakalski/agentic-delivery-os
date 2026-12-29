@@ -281,3 +281,314 @@ describe("TC-01 queue plan --overlap reports the matrix and the order", () => {
     }
   });
 });
+
+describe("GH-439 same-repository pairwise conflict verdicts and lock classes (AC-04, AC-05)", () => {
+  const REPO_ID = "github.com/acme/widgets";
+  const OTHER_REPO_ID = "github.com/acme/other";
+  const table = {
+    schemaVersion: "delivery.lock-classes.v1" as const,
+    hard: ["packages/core/src/contracts/**", "packages/core/src/domain/contract-*.ts"],
+    soft: ["packages/cli/src/production.ts", "shared/**"],
+  };
+  const HARD_PATH = "packages/core/src/contracts/queue.ts";
+  const SOFT_PATH = "packages/cli/src/production.ts";
+
+  const entry = (
+    ref: string,
+    path: string,
+    options: {
+      readonly repository?: string;
+      readonly storedWriteAt?: string;
+      readonly compiledLock?: "hard" | "soft";
+    } = {},
+  ) => ({
+    ref,
+    declaration: "declared" as const,
+    scope: { files: [path] },
+    ...(options.repository === undefined ? {} : { repository: options.repository }),
+    ...(options.storedWriteAt === undefined ? {} : { storedWriteAt: options.storedWriteAt }),
+    ...(options.compiledLock === undefined
+      ? {}
+      : {
+          compiledScope: {
+            ref,
+            ...(options.repository === undefined ? {} : { repository: options.repository }),
+            ...(options.storedWriteAt === undefined
+              ? {}
+              : { storedWriteAt: options.storedWriteAt }),
+            paths: [
+              {
+                path,
+                access: "write" as const,
+                edit: "modify" as const,
+                lockClass: options.compiledLock,
+              },
+            ],
+          },
+        }),
+  });
+
+  test("a same-repository hard overlap carries additive verdict, class, lock class and deterministic order", () => {
+    const entries = [
+      entry("GH-441", HARD_PATH, {
+        repository: REPO_ID,
+        storedWriteAt: "2026-12-29T10:00:00Z",
+      }),
+      entry("GH-440", HARD_PATH, {
+        repository: REPO_ID,
+        storedWriteAt: "2026-12-29T11:00:00Z",
+      }),
+    ];
+    const data = computeDeliveryOrder({
+      entries,
+      laneCap: 2,
+      lockClasses: table,
+      repository: REPO_ID,
+    });
+    const row = data.matrix[0];
+    expect(row?.verdict).toBe("run-in-sequence");
+    expect(row?.sharedPaths).toEqual([HARD_PATH]);
+    expect(row?.conflictVerdict).toBe("serialize");
+    expect(row?.conflictClass).toBe("write-overlap");
+    expect(row?.lockClass).toBe("hard");
+    expect(row?.conflictReason).toBe("hard-lock");
+    expect(row?.order).toEqual(["GH-441", "GH-440"]);
+    for (const ref of ["GH-440", "GH-441"]) {
+      const step = data.order.find((candidate) => candidate.ref === ref);
+      expect(step?.conflictVerdict).toBe("serialize");
+      expect(step?.conflictClass).toBe("write-overlap");
+      expect(step?.lockClass).toBe("hard");
+      expect(step?.order).toEqual(["GH-441", "GH-440"]);
+    }
+
+    const swapped = computeDeliveryOrder({
+      entries: [...entries].reverse(),
+      laneCap: 2,
+      lockClasses: table,
+      repository: REPO_ID,
+    });
+    expect(swapped.matrix[0]).toEqual(row);
+    expect(swapped.order.map((step) => step.ref)).toEqual(data.order.map((step) => step.ref));
+  });
+
+  test("a same-repository soft overlap yields parallel with lockClass soft and advisory order", () => {
+    const entries = [
+      entry("GH-450", SOFT_PATH, {
+        repository: REPO_ID,
+        storedWriteAt: "2026-12-29T10:00:00Z",
+      }),
+      entry("GH-451", SOFT_PATH, {
+        repository: REPO_ID,
+        storedWriteAt: "2026-12-29T11:00:00Z",
+      }),
+    ];
+    const data = computeDeliveryOrder({
+      entries,
+      laneCap: 2,
+      lockClasses: table,
+      repository: REPO_ID,
+    });
+    const row = data.matrix[0];
+    expect(row?.verdict).toBe("parallel");
+    expect(row?.sharedPaths).toEqual([SOFT_PATH]);
+    expect(row?.conflictVerdict).toBe("parallel");
+    expect(row?.conflictClass).toBe("write-overlap");
+    expect(row?.lockClass).toBe("soft");
+    expect(row?.conflictReason).toBe("soft-overlap");
+    expect(row?.order).toEqual(["GH-450", "GH-451"]);
+    for (const ref of ["GH-450", "GH-451"]) {
+      const step = data.order.find((candidate) => candidate.ref === ref);
+      expect(step?.conflictVerdict).toBe("parallel");
+      expect(step?.lockClass).toBe("soft");
+      expect(step?.order).toEqual(["GH-450", "GH-451"]);
+    }
+    expect(data.waves.map((wave) => wave.refs)).toEqual([["GH-450", "GH-451"]]);
+  });
+
+  test("a different-repository pair reports no conflict even for an identical hard path", () => {
+    const entries = [
+      entry("GH-460", HARD_PATH, { repository: REPO_ID }),
+      entry("GH-461", HARD_PATH, { repository: OTHER_REPO_ID }),
+    ];
+    const data = computeDeliveryOrder({
+      entries,
+      laneCap: 2,
+      lockClasses: table,
+      repository: REPO_ID,
+    });
+    const row = data.matrix[0];
+    expect(row?.verdict).toBe("parallel");
+    expect(row?.sharedPaths).toEqual([]);
+    expect(row?.conflictVerdict).toBe("parallel");
+    expect(row?.conflictClass).toBe("disjoint");
+    expect(row?.lockClass).toBe("none");
+    expect(row?.conflictReason).toBe("different-repository");
+    expect(data.sharedFiles).toEqual([]);
+    expect(data.waves.map((wave) => wave.refs)).toEqual([["GH-460", "GH-461"]]);
+    for (const ref of ["GH-460", "GH-461"]) {
+      const step = data.order.find((candidate) => candidate.ref === ref);
+      expect(step?.conflictVerdict).toBe("parallel");
+      expect(step?.conflictClass).toBe("disjoint");
+      expect(step?.lockClass).toBe("none");
+    }
+  });
+
+  test("a requesting contract escalation to hard refuses a soft table class as serialize hard", () => {
+    const entries = [
+      entry("GH-470", SOFT_PATH, {
+        repository: REPO_ID,
+        storedWriteAt: "2026-12-29T10:00:00Z",
+        compiledLock: "hard",
+      }),
+      entry("GH-471", SOFT_PATH, {
+        repository: REPO_ID,
+        storedWriteAt: "2026-12-29T11:00:00Z",
+        compiledLock: "soft",
+      }),
+    ];
+    const data = computeDeliveryOrder({
+      entries,
+      laneCap: 2,
+      lockClasses: table,
+      repository: REPO_ID,
+    });
+    const row = data.matrix[0];
+    expect(row?.verdict).toBe("run-in-sequence");
+    expect(row?.conflictVerdict).toBe("serialize");
+    expect(row?.conflictClass).toBe("write-overlap");
+    expect(row?.lockClass).toBe("hard");
+    expect(row?.conflictReason).toBe("hard-lock");
+    expect(row?.order).toEqual(["GH-470", "GH-471"]);
+  });
+
+  test("a hard glob overlap with a soft exact path serializes and keeps the covered path", () => {
+    const globPath = "packages/core/src/domain/**";
+    const concretePath = "packages/core/src/domain/contract-write.ts";
+    const entries = [
+      {
+        ref: "GH-480",
+        declaration: "declared" as const,
+        scope: { files: [SOFT_PATH], packages: [globPath] },
+        repository: REPO_ID,
+        storedWriteAt: "2026-12-29T10:00:00Z",
+        compiledScope: {
+          ref: "GH-480",
+          repository: REPO_ID,
+          storedWriteAt: "2026-12-29T10:00:00Z",
+          paths: [
+            {
+              path: SOFT_PATH,
+              access: "write" as const,
+              edit: "modify" as const,
+              lockClass: "soft" as const,
+            },
+            {
+              path: globPath,
+              access: "write" as const,
+              edit: "modify" as const,
+              lockClass: "hard" as const,
+            },
+          ],
+        },
+      },
+      {
+        ref: "GH-481",
+        declaration: "declared" as const,
+        scope: { files: [SOFT_PATH, concretePath] },
+        repository: REPO_ID,
+        storedWriteAt: "2026-12-29T11:00:00Z",
+        compiledScope: {
+          ref: "GH-481",
+          repository: REPO_ID,
+          storedWriteAt: "2026-12-29T11:00:00Z",
+          paths: [
+            {
+              path: SOFT_PATH,
+              access: "write" as const,
+              edit: "modify" as const,
+              lockClass: "soft" as const,
+            },
+            {
+              path: concretePath,
+              access: "write" as const,
+              edit: "modify" as const,
+              lockClass: "hard" as const,
+            },
+          ],
+        },
+      },
+    ];
+    const data = computeDeliveryOrder({
+      entries,
+      laneCap: 2,
+      lockClasses: table,
+      repository: REPO_ID,
+    });
+    const row = data.matrix[0];
+    expect(row?.verdict).toBe("run-in-sequence");
+    expect(row?.sharedPaths).toEqual([SOFT_PATH, concretePath]);
+    expect(row?.conflictVerdict).toBe("serialize");
+    expect(row?.conflictClass).toBe("write-overlap");
+    expect(row?.lockClass).toBe("hard");
+    expect(row?.conflictReason).toBe("hard-lock");
+    expect(row?.order).toEqual(["GH-480", "GH-481"]);
+  });
+
+  test("a soft glob overlap keeps the covered path on the parallel row", () => {
+    const softGlob = "shared/**";
+    const coveredPath = "shared/notes.md";
+    const entries = [
+      {
+        ref: "GH-490",
+        declaration: "declared" as const,
+        scope: { files: [SOFT_PATH], packages: [softGlob] },
+        repository: REPO_ID,
+        storedWriteAt: "2026-12-29T10:00:00Z",
+        compiledScope: {
+          ref: "GH-490",
+          repository: REPO_ID,
+          storedWriteAt: "2026-12-29T10:00:00Z",
+          paths: [SOFT_PATH, softGlob].map((path) => ({
+            path,
+            access: "write" as const,
+            edit: "modify" as const,
+            lockClass: "soft" as const,
+          })),
+        },
+      },
+      {
+        ref: "GH-491",
+        declaration: "declared" as const,
+        scope: { files: [SOFT_PATH, coveredPath] },
+        repository: REPO_ID,
+        storedWriteAt: "2026-12-29T11:00:00Z",
+        compiledScope: {
+          ref: "GH-491",
+          repository: REPO_ID,
+          storedWriteAt: "2026-12-29T11:00:00Z",
+          paths: [SOFT_PATH, coveredPath].map((path) => ({
+            path,
+            access: "write" as const,
+            edit: "modify" as const,
+            lockClass: "soft" as const,
+          })),
+        },
+      },
+    ];
+    const data = computeDeliveryOrder({
+      entries,
+      laneCap: 2,
+      lockClasses: table,
+      repository: REPO_ID,
+    });
+    const row = data.matrix[0];
+    expect(row?.verdict).toBe("parallel");
+    expect(row?.sharedPaths).toEqual([SOFT_PATH, coveredPath]);
+    expect(row?.conflictVerdict).toBe("parallel");
+    expect(row?.conflictClass).toBe("write-overlap");
+    expect(row?.lockClass).toBe("soft");
+    expect(row?.conflictReason).toBe("soft-overlap");
+    expect(row?.order).toEqual(["GH-490", "GH-491"]);
+    expect(data.waves.map((wave) => wave.refs)).toEqual([["GH-490", "GH-491"]]);
+  });
+});

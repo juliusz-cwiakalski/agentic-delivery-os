@@ -26,6 +26,8 @@ const SHELLS = new Set(["bash", "sh", "zsh", "dash", "cmd", "powershell"]);
  */
 export const PARITY_PROCESS_ROWS = [
   "admission-same-ref-race",
+  // GH-439: the other-ref lease admission row reads the merge-base lock-class table.
+  "admission-other-ref-lease",
   "resume-pr-open-lane",
   "resume-no-lane",
   // GH-426: the observed-run resume row drives one resume invocation.

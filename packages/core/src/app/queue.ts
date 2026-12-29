@@ -12,6 +12,8 @@
 
 import {
   type CloseoutQueueRemovalData,
+  type CompiledContractScope,
+  type ContractConflictPayload,
   type CredentialFailureReason,
   DISPATCH_LANE_KEY_PREFIX,
   DISPATCH_LANE_SYNC_KEY_PREFIX,
@@ -109,6 +111,7 @@ const ownerHoldDetail = (hold: Extract<OwnerHoldFact, { readonly active: true }>
     ? `owner hold active (${hold.source})`
     : `owner hold active (${hold.source}): ${hold.reason}`;
 
+import { evaluateContractConflict } from "../domain/contract-conflicts.js";
 import { sessionActivityOf } from "../domain/dispatch-operator-view.js";
 import { runObservationOf } from "../domain/dispatch-resume-observation.js";
 import { isMemberRef, parseMemberRef } from "../domain/plan-members.js";
@@ -3089,6 +3092,12 @@ export type QueueClaimOutcome = {
   readonly result: "claimed" | "renewed" | "taken-over";
   readonly lease: QueueLeaseRecord;
   readonly incident?: QueueIncidentRecord;
+  /** Soft same-repository overlaps admitted and reported (GH-439 PH-02). */
+  readonly softOverlaps?: readonly {
+    readonly ref: string;
+    readonly paths: readonly string[];
+    readonly conflict: ContractConflictPayload;
+  }[];
 };
 
 /** One release outcome: the landed record, or noop with no lease held. */
@@ -3171,7 +3180,15 @@ export type QueueReleaseResult =
  * retried pending rather than refused immediately.
  */
 export type QueueLiveDeclaredScope =
-  | { readonly ref: string; readonly status: "resolved"; readonly scope: PlanScope }
+  | {
+      readonly ref: string;
+      readonly status: "resolved";
+      readonly scope: PlanScope;
+      /** The compiled scope with effective lock classes and repository identity. */
+      readonly compiled?: CompiledContractScope;
+      /** The recorded queue lane/lease repository identity; absent compares conservative. */
+      readonly repository?: string;
+    }
   | { readonly ref: string; readonly status: "provisioning" }
   | { readonly ref: string; readonly status: "unreadable" };
 
@@ -3188,6 +3205,10 @@ export type QueueLiveDeclaredScope =
 export type QueueDeclaredScope = {
   readonly requestedScope: PlanScope;
   readonly live: readonly QueueLiveDeclaredScope[];
+  /** The requesting ref's compiled scope with effective lock classes. */
+  readonly requestedCompiled?: CompiledContractScope;
+  /** The requesting repository identity; absent compares conservatively as same. */
+  readonly requestedRepository?: string;
 };
 
 type StaleSessionState = "working" | "idle" | "unknown";
@@ -3440,8 +3461,14 @@ const conflictDetail = (lease: QueueActiveLease, options: ConflictDetailOptions 
  * nothing. The numeric cap is never consulted here: disjoint lanes are admitted
  * whatever the cap.
  */
+type QueueSoftOverlapEntry = {
+  readonly ref: string;
+  readonly paths: readonly string[];
+  readonly conflict: ContractConflictPayload;
+};
+
 type DeclaredScopeVerdict =
-  | { readonly kind: "ok" }
+  | { readonly kind: "ok"; readonly softOverlaps?: readonly QueueSoftOverlapEntry[] }
   | { readonly kind: "refusal"; readonly failure: QueueLeaseFailure }
   | {
       readonly kind: "mismatch";
@@ -3449,12 +3476,58 @@ type DeclaredScopeVerdict =
       readonly lease: QueueActiveLease;
     };
 
+const sameRepositoryIdentity = (left: string | undefined, right: string | undefined): boolean =>
+  left === undefined || right === undefined || left === right;
+
+const declaredLiveRepository = (
+  live: readonly QueueLiveDeclaredScope[],
+  ref: string,
+): string | undefined => {
+  const entry = live.find((candidate) => candidate.ref === ref);
+  return entry !== undefined && entry.status === "resolved" ? entry.repository : undefined;
+};
+
+/** Compile a legacy PlanScope into a hard-locked scope when no compiled scope was supplied. */
+const compiledScopeOfPlanScope = (
+  ref: string,
+  scope: PlanScope,
+  repository: string | undefined,
+): CompiledContractScope => {
+  const seen = new Set<string>();
+  const paths: { path: string; access: "write"; edit: "modify"; lockClass: "hard" }[] = [];
+  for (const descriptor of [
+    ...(scope.files ?? []),
+    ...(scope.folders ?? []),
+    ...(scope.packages ?? []),
+  ]) {
+    const path = descriptor.trim().replaceAll("\\", "/");
+    if (path.length === 0 || seen.has(path)) continue;
+    seen.add(path);
+    paths.push({ path, access: "write", edit: "modify", lockClass: "hard" });
+  }
+  return {
+    ref,
+    ...(repository === undefined ? {} : { repository }),
+    paths,
+  };
+};
+
 const declaredScopeVerdict = (
-  live: readonly QueueActiveLease[],
+  allLive: readonly QueueActiveLease[],
   scope: QueueDeclaredScope,
   ref: string,
   resuming: boolean,
 ): DeclaredScopeVerdict => {
+  // Same-repository filtering: a live lane in another recorded repository
+  // contributes no lock, while an absent identity compares conservatively same.
+  const live = allLive.filter(
+    (lease) =>
+      sameRepositoryIdentity(scope.requestedRepository, lease.repository) &&
+      sameRepositoryIdentity(
+        scope.requestedRepository,
+        declaredLiveRepository(scope.live, lease.ref) ?? lease.repository,
+      ),
+  );
   for (const lease of live) {
     if (lease.scope !== "repo-exclusive") continue;
     return {
@@ -3480,8 +3553,11 @@ const declaredScopeVerdict = (
     };
   }
   const requested = scope.requestedScope;
-  const requestedEmpty = scopeIsEmpty(requested);
+  const requestedCompiled =
+    scope.requestedCompiled ?? compiledScopeOfPlanScope(ref, requested, scope.requestedRepository);
+  const requestedEmpty = scopeIsEmpty(requested) && requestedCompiled.paths.length === 0;
   const overlapping: { readonly lease: QueueActiveLease; readonly paths: readonly string[] }[] = [];
+  const softOverlaps: QueueSoftOverlapEntry[] = [];
   const provisioning: QueueActiveLease[] = [];
   for (const lease of live) {
     const entry = scope.live.find((candidate) => candidate.ref === lease.ref);
@@ -3533,15 +3609,42 @@ const declaredScopeVerdict = (
       provisioning.push(lease);
       continue;
     }
-    if (requestedEmpty || scopeIsEmpty(entry.scope)) continue;
+    const entryCompiled =
+      entry.compiled ??
+      compiledScopeOfPlanScope(
+        lease.ref,
+        entry.scope,
+        entry.repository ?? lease.repository ?? scope.requestedRepository,
+      );
+    if (requestedEmpty || (scopeIsEmpty(entry.scope) && entryCompiled.paths.length === 0)) continue;
     const overlap = computePlanOverlap({
       refA: ref,
       planA: scopePlanOf(ref, requested),
       refB: lease.ref,
       planB: scopePlanOf(lease.ref, entry.scope),
     });
-    if (overlap.verdict !== "run-in-sequence") continue;
-    overlapping.push({ lease, paths: overlap.overlappingPaths });
+    const conflict = evaluateContractConflict(requestedCompiled, entryCompiled);
+    if (conflict.reason === "different-repository") continue;
+    const hard =
+      conflict.verdict === "serialize" ||
+      (conflict.reason === "no-overlap" && overlap.verdict === "run-in-sequence");
+    if (!hard) {
+      if (
+        conflict.overlappingPaths.length > 0 &&
+        (conflict.reason === "soft-overlap" || conflict.reason === "read-only-overlap")
+      ) {
+        softOverlaps.push({
+          ref: lease.ref,
+          paths: conflict.overlappingPaths,
+          conflict,
+        });
+      }
+      continue;
+    }
+    const paths = [...new Set([...conflict.overlappingPaths, ...overlap.overlappingPaths])].sort(
+      compareText,
+    );
+    overlapping.push({ lease, paths });
   }
   if (provisioning.length > 0) {
     const first = provisioning[0] as QueueActiveLease;
@@ -3551,7 +3654,11 @@ const declaredScopeVerdict = (
       lease: first,
     };
   }
-  if (overlapping.length === 0) return { kind: "ok" };
+  if (overlapping.length === 0) {
+    return softOverlaps.length === 0
+      ? { kind: "ok" }
+      : { kind: "ok", softOverlaps: [...softOverlaps].sort((a, b) => compareText(a.ref, b.ref)) };
+  }
   const first = overlapping[0] as (typeof overlapping)[number];
   const refs = [...new Set(overlapping.map((entry) => entry.lease.ref))].sort(compareText);
   const shared = [...new Set(overlapping.flatMap((entry) => entry.paths))].sort(compareText);
@@ -3918,6 +4025,7 @@ const claimQueueLeaseAttempt = (
         : capacityLeases.length;
       const declaredScope = request.declaredScope;
       const requestingScopeUnreadable = request.requestingScopeUnreadable === true;
+      let admittedSoftOverlaps: readonly QueueSoftOverlapEntry[] | undefined;
       if (declaredScope !== undefined && !requestingScopeUnreadable) {
         // GH-472 AC-03: declared-path overlap decides, independent of the cap.
         // GH-611 A-1: a missing live-lease entry is a mismatch resolved
@@ -3935,6 +4043,7 @@ const claimQueueLeaseAttempt = (
           };
         }
         if (verdict.kind === "refusal") return verdict.failure;
+        if (verdict.softOverlaps !== undefined) admittedSoftOverlaps = verdict.softOverlaps;
       } else if (liveCount >= cap) {
         const named = newestOtherRefLease(capacityLeases, ref) ?? capacityLeases[0];
         if (named !== undefined) {
@@ -4052,7 +4161,14 @@ const claimQueueLeaseAttempt = (
           },
         ]);
         if (!appended.ok) return appended;
-        return { ok: true, value: { result: "renewed", lease: renewed } };
+        return {
+          ok: true,
+          value: {
+            result: "renewed",
+            lease: renewed,
+            ...(admittedSoftOverlaps === undefined ? {} : { softOverlaps: admittedSoftOverlaps }),
+          },
+        };
       }
       const record = newLeaseRecord({
         operation: staleSameLane === undefined ? "acquired" : "taken-over",
@@ -4086,7 +4202,14 @@ const claimQueueLeaseAttempt = (
           },
         ]);
         if (!appended.ok) return appended;
-        return { ok: true, value: { result: "claimed", lease: record } };
+        return {
+          ok: true,
+          value: {
+            result: "claimed",
+            lease: record,
+            ...(admittedSoftOverlaps === undefined ? {} : { softOverlaps: admittedSoftOverlaps }),
+          },
+        };
       }
       const incident: QueueIncidentRecord = {
         schema: QUEUE_INCIDENT_SCHEMA,
@@ -4110,7 +4233,15 @@ const claimQueueLeaseAttempt = (
         },
       ]);
       if (!appended.ok) return appended;
-      return { ok: true, value: { result: "taken-over", lease: record, incident } };
+      return {
+        ok: true,
+        value: {
+          result: "taken-over",
+          lease: record,
+          incident,
+          ...(admittedSoftOverlaps === undefined ? {} : { softOverlaps: admittedSoftOverlaps }),
+        },
+      };
     }
     // The delivered `repo-exclusive` repository-key claim (operator `queue
     // claim`, the daemon, and the production dispatch binding until it supplies
@@ -4536,7 +4667,17 @@ export const renewDispatchLease = (
  * `queue`. `holder` is present on `queue.single-flight`.
  */
 export type DispatchLeaseClaimOutcome =
-  | { readonly ok: true; readonly leaseId: string; readonly heartbeatAt: string }
+  | {
+      readonly ok: true;
+      readonly leaseId: string;
+      readonly heartbeatAt: string;
+      /** Soft same-repository overlaps admitted and reported (GH-439 PH-02). */
+      readonly softOverlaps?: readonly {
+        readonly ref: string;
+        readonly paths: readonly string[];
+        readonly conflict: ContractConflictPayload;
+      }[];
+    }
   | {
       readonly ok: false;
       readonly kind: "queue" | "state" | "input" | "internal";
@@ -4808,6 +4949,9 @@ export const claimDispatchLease = async (
         ok: true,
         leaseId: result.value.lease.leaseId,
         heartbeatAt: result.value.lease.heartbeatAt,
+        ...(result.value.softOverlaps === undefined
+          ? {}
+          : { softOverlaps: result.value.softOverlaps }),
       };
     const contention =
       result.kind === "state" &&

@@ -855,3 +855,127 @@ describe("GH-669 command spec optional bounded timeoutMs", () => {
     );
   });
 });
+
+describe("GH-439 contract path lock escalation", () => {
+  const withPaths = (paths: readonly unknown[]): string =>
+    withEdit((value) => {
+      const work = value.work as { phases: { paths?: unknown[] }[] };
+      const phase = work.phases[0];
+      if (phase === undefined) throw new Error("fixture declares no phase");
+      phase.paths = [...paths];
+    });
+
+  const failuresOfPaths = (paths: readonly unknown[]) => {
+    const result = parseContractDocument(withPaths(paths), port, {
+      milestone: { required: false },
+    });
+    return result.ok ? [] : result.failures.map((failure) => failure.field);
+  };
+
+  test("`lock: hard` with a non-empty lockReason parses, emits canonically and round-trips", () => {
+    const result = parseContractDocument(
+      withPaths([
+        {
+          path: "packages/core/src/state/index.ts",
+          edit: "add",
+          lock: "hard",
+          lockReason: "lifecycle core path",
+        },
+      ]),
+      port,
+      { milestone: { required: false } },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const entry = result.document.work.phases[0]?.paths[0];
+    expect(entry).toMatchObject({
+      path: "packages/core/src/state/index.ts",
+      edit: "add",
+      lock: "hard",
+      lockReason: "lifecycle core path",
+    });
+    const emitted = emitContractDocument(result.document);
+    expect(emitted).toContain('lock: "hard"');
+    expect(emitted).toContain('lockReason: "lifecycle core path"');
+    const reparsed = parseContractDocument(emitted, port, { milestone: { required: false } });
+    expect(reparsed.ok).toBe(true);
+    if (!reparsed.ok) return;
+    expect(emitContractDocument(reparsed.document)).toBe(emitted);
+  });
+
+  test("a path with no lock fields parses and re-emits unchanged", () => {
+    const result = parseContractDocument(minimal(), port, { milestone: { required: false } });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const entry = result.document.work.phases[0]?.paths[0];
+    expect(entry).toBeDefined();
+    expect(entry !== undefined && "lock" in entry).toBe(false);
+    expect(entry !== undefined && "lockReason" in entry).toBe(false);
+    const emitted = emitContractDocument(result.document);
+    expect(emitted).not.toContain("lockReason");
+    expect(emitted).not.toContain("lock:");
+  });
+
+  test("`lock: soft`, other values, missing or blank reasons and a reason without lock are refused by field", () => {
+    const base = { path: "packages/core/src/state/index.ts" };
+    expect(failuresOfPaths([{ ...base, lock: "soft", lockReason: "demote" }])).toContain(
+      "work.phases[0].paths[0].lock",
+    );
+    expect(failuresOfPaths([{ ...base, lock: "other", lockReason: "x" }])).toContain(
+      "work.phases[0].paths[0].lock",
+    );
+    expect(failuresOfPaths([{ ...base, lock: "hard" }])).toContain(
+      "work.phases[0].paths[0].lockReason",
+    );
+    expect(failuresOfPaths([{ ...base, lock: "hard", lockReason: "   " }])).toContain(
+      "work.phases[0].paths[0].lockReason",
+    );
+    expect(
+      failuresOfPaths([{ ...base, lock: "hard", lockReason: "line one\nline two" }]),
+    ).toContain("work.phases[0].paths[0].lockReason");
+    expect(failuresOfPaths([{ ...base, lockReason: "orphan" }])).toContain(
+      "work.phases[0].paths[0].lockReason",
+    );
+  });
+
+  test("the machine schema accepts the escalation and rejects the same invalid forms", () => {
+    const coreRequire = createRequire(new URL("../../packages/core/package.json", import.meta.url));
+    const Ajv2020 = coreRequire("ajv/dist/2020.js") as new (options: {
+      allErrors: boolean;
+      strict: boolean;
+      unicodeRegExp?: boolean;
+    }) => { compile: (schema: object) => (data: unknown) => boolean };
+    const validate = new Ajv2020({
+      allErrors: true,
+      strict: false,
+      unicodeRegExp: false,
+    }).compile(JSON.parse(read("schemas/contract.schema.json")) as object);
+    const base = parseYaml(minimal(), { schema: "core", uniqueKeys: true }) as Record<
+      string,
+      unknown
+    >;
+    const withPath = (path: Record<string, unknown>): Record<string, unknown> => {
+      const copy = JSON.parse(JSON.stringify(base)) as Record<string, unknown>;
+      const work = copy.work as { phases: { paths: unknown[] }[] };
+      const phase = work.phases[0];
+      if (phase === undefined) throw new Error("fixture declares no phase");
+      phase.paths = [path];
+      return copy;
+    };
+    const path = "packages/core/src/state/index.ts";
+    expect(validate(withPath({ path, lock: "hard", lockReason: "lifecycle core path" }))).toBe(
+      true,
+    );
+    expect(validate(withPath({ path }))).toBe(true);
+    for (const invalid of [
+      { path, lock: "soft", lockReason: "demote" },
+      { path, lock: "other", lockReason: "x" },
+      { path, lock: "hard" },
+      { path, lock: "hard", lockReason: "   " },
+      { path, lock: "hard", lockReason: "line one\nline two" },
+      { path, lockReason: "orphan" },
+    ]) {
+      expect(validate(withPath(invalid)), JSON.stringify(invalid)).toBe(false);
+    }
+  });
+});

@@ -939,6 +939,17 @@ export const ERROR_TABLE = [
     summary: "The atomic phase completion aborted and restored both sides.",
   },
   {
+    code: "commit.path.hard-locked",
+    domainKind: "commit",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Wait for the live lane holding the hard lock on the named path to release it, or remove the path from the candidate staging set, then retry the commit; nothing was staged or committed.",
+    projectionClass: "user-validation",
+    summary: "A candidate commit path is hard-locked by a same-repository live lane.",
+  },
+  {
     code: "status.collector.tracker.unavailable",
     domainKind: "status",
     category: "platform",

@@ -1093,8 +1093,8 @@ const baselineViolations = (live: readonly ErrorTableEntry[]): string[] => {
       failures.push(`${expected[0]}: pre-existing row changed`);
     }
   }
-  if (live.length !== BASELINE_ROWS.length + 196) {
-    failures.push(`table length ${live.length} != baseline + 196 (${BASELINE_ROWS.length + 196})`);
+  if (live.length !== BASELINE_ROWS.length + 197) {
+    failures.push(`table length ${live.length} != baseline + 197 (${BASELINE_ROWS.length + 197})`);
   }
   return failures;
 };
@@ -1119,7 +1119,7 @@ describe("TC-VERIFY-019 verify row syncs in both directions and leaves the basel
       verify: 7,
       closeout: 5,
       watchdog: 4,
-      commit: 5,
+      commit: 6,
       status: 2,
       doctor: 1,
       merge: 15,
@@ -1174,7 +1174,7 @@ describe("TC-VERIFY-019 verify row syncs in both directions and leaves the basel
     const root = makeTempRoot();
     expect((await runSyncCheck({ root })).failures).toEqual([]);
     expect((await runSyncCheck({ root: ROOT })).counts.sourceEntries).toBe(
-      BASELINE_ROWS.length + 196,
+      BASELINE_ROWS.length + 197,
     );
   }, 30_000);
 
@@ -1197,7 +1197,7 @@ describe("TC-DB-004 db rows synchronize in both directions", () => {
   test("the delivered state is green with the four db rows and non-zero counts", async () => {
     const result = await runSyncCheck({ root: ROOT });
     expect(result.failures).toEqual([]);
-    expect(result.counts.sourceEntries).toBe(BASELINE_ROWS.length + 196);
+    expect(result.counts.sourceEntries).toBe(BASELINE_ROWS.length + 197);
     expect(result.counts.documentedRows).toBe(result.counts.sourceEntries);
     expect(result.counts.recognizedS1).toBeGreaterThan(0);
     const doc = readFile(ROOT, DOC);
@@ -1809,11 +1809,11 @@ describe("TC-COORD-082 the six coordinator rows bind two-way", () => {
     "coordinator.wake.delivery-failed",
   ] as const;
 
-  test("the live tree is green at 230 entries and 230 documented rows", async () => {
+  test("the live tree is green at 231 entries and 231 documented rows", async () => {
     const result = await runSyncCheck({ root: ROOT });
     expect(result.failures).toEqual([]);
-    expect(result.counts.sourceEntries).toBe(230);
-    expect(result.counts.documentedRows).toBe(230);
+    expect(result.counts.sourceEntries).toBe(231);
+    expect(result.counts.documentedRows).toBe(231);
     expect(result.counts.recognizedS1).toBeGreaterThan(0);
     expect(result.counts.recognizedS3).toBeGreaterThan(0);
     expect(result.counts.corpusRows).toBeGreaterThan(0);
@@ -1824,7 +1824,7 @@ describe("TC-COORD-082 the six coordinator rows bind two-way", () => {
     for (const code of COORDINATOR_CODES) {
       expect(doc.split(`| ${code} |`).length - 1, code).toBe(1);
     }
-    expect(doc).toContain("230 identities");
+    expect(doc).toContain("231 identities");
   }, 30_000);
 
   test("removing a documented coordinator row fails naming the code", async () => {
@@ -1883,21 +1883,21 @@ describe("GH-350 the provider register moves as one edit-set", () => {
     }
   }, 30_000);
 
-  test("both counts hold 230, the delivered-rows metric 229, the arithmetic +196 and the allowlist 79", async () => {
+  test("both counts hold 231, the delivered-rows metric 230, the arithmetic +197 and the allowlist 79", async () => {
     const result = await runSyncCheck({ root: ROOT });
     expect(result.failures).toEqual([]);
-    expect(result.counts.sourceEntries).toBe(230);
-    expect(result.counts.documentedRows).toBe(230);
+    expect(result.counts.sourceEntries).toBe(231);
+    expect(result.counts.documentedRows).toBe(231);
     expect(result.counts.documentedRows).toBe(result.counts.sourceEntries);
     const entries = ERROR_TABLE as readonly ErrorTableEntry[];
-    expect(entries.filter((entry) => entry.domainKind !== "spend")).toHaveLength(229);
+    expect(entries.filter((entry) => entry.domainKind !== "spend")).toHaveLength(230);
     expect([...RESERVED_TWO_SEGMENT_CODES]).toHaveLength(79);
     const doc = readFile(ROOT, DOC);
-    expect(doc).toContain("230 machine identities");
-    expect(doc).toContain("the same 230 identities");
+    expect(doc).toContain("231 machine identities");
+    expect(doc).toContain("the same 231 identities");
     expect(doc).toContain("delivered-rows metric");
-    expect(doc).toContain("229");
-    expect(doc).toContain("BASELINE_ROWS.length + 196");
+    expect(doc).toContain("230");
+    expect(doc).toContain("BASELINE_ROWS.length + 197");
     expect(doc).toContain("exact two-segment allowlist of 79 declared identities");
   }, 30_000);
 
@@ -2013,8 +2013,8 @@ describe("TC-SYNC-001 every additive row is emitted by a named branch", () => {
  * `TC-FLOOR-001..005`; this block re-asserts the identity-and-count floor those
  * cases share, not their oracles.
  */
-const FLOOR_IDENTITY_TOTAL = 230;
-const FLOOR_DELIVERED_TOTAL = 229;
+const FLOOR_IDENTITY_TOTAL = 231;
+const FLOOR_DELIVERED_TOTAL = 230;
 const FLOOR_ALLOWLIST_TOTAL = 79;
 
 const FLOOR_IDENTITY_SITES = [
@@ -2298,7 +2298,7 @@ describe("GH-617 detail.underlying and failure telemetry stay synchronized with 
       expect(surface).not.toContain("boom ");
       expect(surface).not.toContain("leaked.stack");
     }
-    expect(ERROR_TABLE as readonly ErrorTableEntry[]).toHaveLength(230);
+    expect(ERROR_TABLE as readonly ErrorTableEntry[]).toHaveLength(231);
     const fallbackRows = (ERROR_TABLE as readonly ErrorTableEntry[])
       .filter((entry) => entry.domainKind === "fallback")
       .map((entry) => entry.code)
@@ -2370,6 +2370,50 @@ describe("GH-617 detail.underlying and failure telemetry stay synchronized with 
       expect(surface).not.toContain(registeredSecret);
       expect(surface).not.toContain(CANARY);
     }
-    expect(ERROR_TABLE as readonly ErrorTableEntry[]).toHaveLength(230);
+    expect(ERROR_TABLE as readonly ErrorTableEntry[]).toHaveLength(231);
+  }, 30_000);
+});
+
+/**
+ * GH-439 TC-15 — the commit path-fence row and the moved error-table pins:
+ * 231 entries, 230 delivered rows, six commit rows including
+ * `commit.path.hard-locked`, the 79-entry allowlist and `+197` arithmetic.
+ */
+describe("GH-439 TC-15 the commit path-fence row and moved error-table pins", () => {
+  test("the table holds 231 entries, 230 delivered rows, six commit rows and 79 allowlist members", async () => {
+    const entries = ERROR_TABLE as readonly ErrorTableEntry[];
+    expect(entries).toHaveLength(231);
+    expect(entries.filter((entry) => entry.domainKind !== "spend")).toHaveLength(230);
+    const commit = entries.filter((entry) => entry.domainKind === "commit");
+    expect(commit.map((entry) => entry.code)).toEqual([
+      "commit.staging-blocked-untracked",
+      "commit.commitlint-failed",
+      "commit.safety.secret-suspected",
+      "commit.safety.scan-unavailable",
+      "commit.atomic-abort",
+      "commit.path.hard-locked",
+    ]);
+    expect(entries.find((entry) => entry.code === "commit.path.hard-locked")).toEqual({
+      code: "commit.path.hard-locked",
+      domainKind: "commit",
+      category: "user",
+      retryable: false,
+      consequence: "not_landed",
+      remediationHint:
+        "Wait for the live lane holding the hard lock on the named path to release it, or remove the path from the candidate staging set, then retry the commit; nothing was staged or committed.",
+      projectionClass: "user-validation",
+      summary: "A candidate commit path is hard-locked by a same-repository live lane.",
+    });
+    expect([...RESERVED_TWO_SEGMENT_CODES]).toHaveLength(79);
+    const result = await runSyncCheck({ root: ROOT });
+    expect(result.failures).toEqual([]);
+    expect(result.counts.sourceEntries).toBe(231);
+    expect(result.counts.documentedRows).toBe(231);
+    const doc = readFileSync(join(ROOT, DOC), "utf8");
+    expect(doc).toContain("BASELINE_ROWS.length + 197");
+    expect(doc).toContain("`commit` kind carries exactly the six commit-primitive identities");
+    expect(doc).toContain(
+      "| commit.path.hard-locked | commit | user | false | not_landed | Wait for the live lane holding the hard lock on the named path to release it, or remove the path from the candidate staging set, then retry the commit; nothing was staged or committed. | user-validation | A candidate commit path is hard-locked by a same-repository live lane. |",
+    );
   }, 30_000);
 });

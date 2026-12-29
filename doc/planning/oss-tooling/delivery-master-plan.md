@@ -180,8 +180,8 @@ runs the retrospective's host sampler over each check window.
 
 Six notes on the rungs.
 
-- **The surface check by hand (section 7) holds until GH-439 lands.** GH-439 is not in the gate of rung 8 and
-  is the first ticket of the lines, so in practice it starts at rung 8.
+- **The surface check is the delivered lock-class verdict (section 7).** GH-439 has landed: the `lockClasses`
+  table and the same-repository verdict replace the comparison by hand, and GH-439 was not in the gate of rung 8.
 - **The state reads are measured on the loaded host, which is stricter than the ticket.** The bounds of GH-594
   are a median under 2.0 s and a peak memory under 400 MiB on the idle store; rung 8 reads them on the loaded
   host. The loaded time is the retrospective's median of `workflow status`. The loaded memory is the peak
@@ -465,8 +465,10 @@ Two comparisons decide whether a ticket may start.
 
 **The engine's, at the dispatch and at every resume.** It is not changed by this plan. It reads each live
 lane's declared paths from that lane's worktree and the requesting ticket's from the invoking checkout. A
-dispatch or a resume whose paths overlap a live lane's is refused with `queue.lease-conflict`, whatever the
-path; a disjoint one is admitted at any count. A ref whose contract is not in the invoking checkout declares
+dispatch or a resume whose scope shares a hard-locked path with a same-repository live lane refuses
+`queue.lease-conflict`; a soft overlap is admitted and reported non-gating, a live lane recorded in another
+repository contributes no lock (an absent repository identity compares conservatively as the same repository),
+and a disjoint scope is admitted at any count. A ref whose contract is not in the invoking checkout declares
 no path for the engine: that is every ticket at its first dispatch (the lane writes its contract in its
 worktree) and every resume run from the main checkout (the contract stays in the lane's worktree until it
 lands), so the overlap rule refuses neither, and the check below is the only check of paths before either;
@@ -488,48 +490,60 @@ regardless of any `dispatch.lane-worktree` record), and only when no `dispatch.l
 the newest pre-session `dispatch.lane-worktree` record's `worktreePath` supply the worktree. The absent-record arm requires a readable empty durable ledger: a failed or torn `dispatch.lane` ledger read, or a failed or torn `dispatch.lane-worktree` ledger read when no `dispatch.lane` record exists for the ref, is not an absent record and fails a fresh dispatch closed at once with `scope:unreadable; ref:<ref>` and zero `claim-fence` waits; a decisive `dispatch.lane` record is read alone so a failed or torn `dispatch.lane-worktree` ledger read never overrides it, and a resuming lane keeps its `queue.lease-conflict` overlap refusal on a readable decisive record while still tolerating another lane's genuinely unreadable or provisioning record. A lane that
 edits a file without declaring it meets the collision at its sync or its review.
 
-**Which verdict stands: the engine's.** A refused dispatch or resume starts no lane, whatever the check
-found. When every path the refusal names is a shared file outside the lifecycle core, the CEO records the
-refusal on the ticket and takes one of two acts: to wait for the holder to land, or, at a dispatch, to
-brief the ticket with the shared files out of its declared paths, the lane adding one when it first edits
-it. The CEO waits when the holder holds an open pull request; otherwise the second act is taken. A refusal
-that names no path is recorded on the ticket: the lane is passed over in the order of section 3, and its
-resume is tried again after the next lane of the order.
+**Which verdict stands: the delivered lock-class table.** The table declared under `lockClasses` in
+`.jaiship/config.yaml` (`delivery.lock-classes.v1`, closed keys `schemaVersion`, `hard` and `soft`) is read at the
+merge base, never the working tree: a hard pattern match wins over a soft match, an unmatched path resolves hard,
+a declared glob or folder is conservatively hard unless only soft can match, a working-tree table edit changes no
+class, and an absent or unreadable table at the merge base falls back to all hard with a non-gating warning. The
+shipped table encodes the frozen sets at the 2026-12-18T17:32Z snapshot (the 30 merged pull requests before that
+snapshot):
 
-**The CEO's, before the dispatch and before every resume (the surface check).** The CEO compares the paths
-the ticket declares (the paths its body names before its lane starts, its contract's work section from the
-lane on) with those of the other lanes in flight, parked ones included, and records the result on the ticket.
-A ticket the check finds not ready waits for that lane to land; a lane skips it, takes the next ready ticket
-of its stream or line, and returns to it when it is ready (section 6.1). The check has two rules:
+- **30 hard lifecycle-core patterns:** `packages/cli/src/commands/contract.ts`, `packages/cli/src/commands/state.ts`,
+  `packages/cli/src/commands/state-service.ts`, `packages/cli/src/commands/workflow.ts`,
+  `packages/cli/src/commands/step.ts`, `packages/cli/src/commands/brief.ts`,
+  `packages/cli/src/commands/blockers.ts`, `packages/cli/src/commands/decisions.ts`,
+  `packages/core/src/domain/contract-*.ts`, `packages/core/src/domain/state-apply.ts`,
+  `packages/core/src/domain/blockers.ts`, `packages/core/src/domain/brief.ts`,
+  `packages/core/src/domain/change-brief.ts`, `packages/core/src/domain/workflow-state.ts`,
+  `packages/core/src/domain/step-state.ts`, `packages/core/src/domain/change-write-transaction.ts`,
+  `packages/core/src/domain/change-lock.ts`, `packages/core/src/domain/change-generation.ts`,
+  `packages/core/src/domain/change-open-items.ts`, `packages/core/src/domain/contract-write.ts`,
+  `packages/core/src/state/index.ts`, `packages/core/src/state/ledger.ts`,
+  `packages/core/src/state/shard/**`, `packages/core/src/state/driver/**`,
+  `packages/core/src/state/service/**`, `.opencode/agents/pm.md`, `.opencode/agents/coder.md`,
+  `.opencode/agents/reviewer.md`, `.opencode/agents/contract-author.md`, `doc/guides/change-lifecycle.md`.
+- **15 soft shared-file paths:** `packages/cli/src/production.ts`, `tests/checks/doc-conformance.test.ts`,
+  `tests/structure/content-inventory.test.ts`, `tests/fixtures/ports/v1-contract-inventory.json`,
+  `packages/core/src/contracts/index.ts`, `packages/core/src/index.ts`,
+  `doc/spec/features/feature-state-layer.md`, `doc/spec/features/feature-workflow-family.md`,
+  `tests/fixtures/dispatch/operator/contract-baseline.ts`, `packages/core/src/domain/index.ts`,
+  `packages/cli/src/help.ts`, `doc/spec/features/feature-config-layer.md`,
+  `packages/core/src/config/catalog.ts`, `doc/spec/features/feature-dispatch-engine.md`,
+  `tests/structure/inventory.json`.
 
-- **Inside the lifecycle core an overlapping path blocks.** The core is the state fold and the write
-  transaction, the command families `contract`, `state`, `workflow`, `step`, `brief`, `blockers` and
-  `decisions`, the prompts of `pm`, `coder`, `reviewer` and the contract author, and the change-lifecycle
-  guide. A declared path is inside it when it is one of these: the files of those families under
-  `packages/cli/src/commands/` (`contract.ts`, `state.ts`, `state-service.ts`, `workflow.ts`, `step.ts`,
-  `brief.ts`, `blockers.ts`, `decisions.ts`) and their modules under `packages/core/src/domain/`
-  (`contract-*.ts`, `state-apply.ts`, `blockers.ts`, `brief.ts`, `change-brief.ts`); the fold
-  (`packages/core/src/domain/workflow-state.ts` and `step-state.ts`), the write transaction in that
-  directory (`change-write-transaction.ts`, `change-lock.ts`, `change-generation.ts`,
-  `change-open-items.ts`, `contract-write.ts`) and the store it writes through (`index.ts`, `ledger.ts`,
-  `shard/`, `driver/` and `service/` under `packages/core/src/state/`); `pm.md`, `coder.md`, `reviewer.md`
-  and `contract-author.md` under `.opencode/agents/`; and `doc/guides/change-lifecycle.md`. A path of the
-  core that this list misses is inside it all the same, and the CEO adds it by amendment the day he sees
-  it. Two lanes may edit the core at once only on paths that do not overlap. This narrows the first
-  edition, which made the core exclusive as a whole (the entry of 2026-12-07 in section 11); it is the
-  CEO's proposal of 2026-12-18.
-- **Outside the core a shared file does not block, and any other path a lane in flight declares does.** A
-  shared file is a path that 7 or more of the last 30 merged pull requests touched. It is edited in most
-  changes, so two lanes on it is the normal case, and each syncs with the tip before its review. Any other
-  path is edited rarely, so two lanes on it is a collision nobody expects, and the second waits.
+A path of the core that this list misses is inside it all the same, and the table is amended the day he sees it. A
+contract path may only escalate a soft path to hard with `lock: hard` and a required non-empty `lockReason`; a
+declaration naming `soft` or omitting or blanking `lockReason` is refused, so a hard path is never demoted. The Work
+section compiles to one deduplicated path list carrying write-if-any access, edit, effective lock class and a
+caller-supplied repository identity that is never stored in the contract.
 
-By the 30 pull requests merged before 2026-12-18T17:32Z, fifteen paths were shared files, the most shared
-`packages/cli/src/production.ts` (18), `tests/checks/doc-conformance.test.ts` (14) and
-`packages/core/src/contracts/index.ts` (13); `doc/guides/change-lifecycle.md` (8) is inside the core, where
-it blocks. The list moves with every landing: the CEO reads it again from the last 30 before each dispatch.
-A ticket that can keep its change out of the shared files does.
+`jaiship contract conflicts <ref> <ref>` is delivered and read-only: it accepts exactly two refs, reads both stored
+current-repository contracts under the single current invocation repository identity, writes no file, event or
+commit, and returns the closed verdict (`parallel|serialize|order`), conflict class, lock class, overlapping paths,
+reason and deterministic order (earliest stored contract write first, lexicographic ref tie-break; argument order
+never changes the result). Shared writes under `tests/` classify as `test-overlap`, lockfiles and generated
+inventories as `generated-or-lockfile`, and the rest as `write-overlap`; a hard overlap returns `serialize`, a soft
+write overlap returns `parallel` with advisory order, a one-writer/one-reader soft path returns
+`parallel`/`read-only-overlap`, and two reads or no overlap returns `disjoint`. Identical relative paths in unrelated
+repositories are not a conflict.
 
-When GH-439 has landed, its lock classes replace the comparison by hand (section 8).
+A hard lock is exclusive at queue and dispatch admission and in the commit fence: an overlapping same-repository hard
+lock refuses `queue.lease-conflict` at admission with zero lease appended and refuses a candidate commit with
+`commit.path.hard-locked` and zero staged or committed work, while a soft overlap is admitted and reported non-gating
+in `softOverlaps`. `brief change <ref>` and `push <ref>` (recomputed before pull-request creation with no state
+writes) report the same-repository conflict verdicts; a commit records an out-of-scope write as a
+`change.paths.out-of-scope` scope finding and an undeclared path inside a declared folder or glob as a never-gating
+`change.paths.undeclared` warning. The comparison by hand is retired: the lock-class table replaces it.
 
 ## 8. What the earlier epic changes in the tickets still open
 
@@ -550,7 +564,7 @@ A ticket's body keeps the words of its day. This table is the correction the bri
 | GH-594 | Its "once GH-572 lands" is void: GH-572 is closed as superseded, not delivered |
 | GH-398, GH-399 | Both need GH-396 and GH-397 only; the one-line order of line D is a preference |
 | GH-582 | Its brief adds one record: the wait of each call for a slot, in seconds, on its gate outcome |
-| GH-439 | It is A1 of line A in this edition (its body says A10, after T5). Its lock-class table encodes section 7: the paths of the lifecycle core are `hard` and the shared files outside it are `soft` |
+| GH-439 | It is A1 of line A and has landed (its body says A10, after T5). Its lock-class table encodes section 7: the thirty lifecycle-core patterns are `hard` and the fifteen shared-file paths are `soft`, and `contract conflicts <ref> <ref>` is delivered |
 
 ## 9. What is not a lane
 

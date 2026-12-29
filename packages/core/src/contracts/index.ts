@@ -882,6 +882,7 @@ export {
   CONTRACT_NON_GOAL_PREFIX,
   CONTRACT_OPEN_ITEMS_MAX_BYTES,
   CONTRACT_OWNER_FLAGS,
+  CONTRACT_PATH_LOCK_VALUES,
   CONTRACT_PATH_SYNC_MAX_ENTRIES,
   CONTRACT_PHASE_PREFIX,
   CONTRACT_PM_REMOVABLE_FLAGS,
@@ -927,6 +928,7 @@ export {
   type ContractOpenQuestion,
   type ContractParseResult,
   type ContractPath,
+  type ContractPathLock,
   type ContractProofObligation,
   type ContractProofs,
   type ContractProofTest,
@@ -938,6 +940,23 @@ export {
   type ContractWorkPhase,
   type ContractWorkStep,
 } from "./contract.js";
+// The `delivery.contract-conflicts.v1` vocabulary (GH-439 PH-01; DEC-04,
+// AC-03, AC-04): the closed verdict, conflict-class, lock-class and reason
+// sets, the compiled-scope types and the verdict payload.
+export {
+  CONTRACT_CONFLICT_CLASSES,
+  CONTRACT_CONFLICT_LOCK_CLASSES,
+  CONTRACT_CONFLICT_REASONS,
+  CONTRACT_CONFLICT_VERDICTS,
+  CONTRACT_CONFLICTS_SCHEMA_VERSION,
+  type CompiledContractScope,
+  type CompiledScopePath,
+  type ContractConflictClass,
+  type ContractConflictLockClass,
+  type ContractConflictPayload,
+  type ContractConflictReason,
+  type ContractConflictVerdict,
+} from "./contract-conflicts.js";
 export {
   CONTROL_DEGRADED_REASONS,
   CONTROL_FRAME_KINDS,
@@ -2140,6 +2159,20 @@ export {
   type MigrationRootScope,
   type MigrationVerdict,
 } from "./install.js";
+// The `delivery.lock-classes.v1` vocabulary (GH-439 PH-01; DEC-01, AC-01): the
+// closed key set, the hard and soft pattern lists and the pure parser.
+export {
+  LOCK_CLASS_VALUES,
+  LOCK_CLASSES_CONFIG_KEY,
+  LOCK_CLASSES_KEYS,
+  LOCK_CLASSES_PATTERN_GRAMMAR,
+  LOCK_CLASSES_SCHEMA_VERSION,
+  type LockClass,
+  type LockClasses,
+  type LockClassesFailure,
+  type LockClassesParseResult,
+  parseLockClasses,
+} from "./lock-classes.js";
 // The loop supervision-profile vocabulary (GH-348 F-1..F-8, DM-1..DM-9): the
 // five verbs, the two stop modes and actions, the closed log/degradation
 // vocabularies, the two additive record payload types, the declared

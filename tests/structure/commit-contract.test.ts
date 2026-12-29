@@ -101,7 +101,7 @@ describe("TC-TIER-001 commit contracts are data-only and inventoried", () => {
     expect(COMMIT_TELEMETRY_RECORD_KIND).toBe("commit.telemetry");
     expect(COMMIT_TELEMETRY_SCHEMA_ID).toBe("delivery.commit.telemetry.v1");
     expect(COMMIT_TELEMETRY_RECORD_KEY_PREFIX).toBe("commit.telemetry:");
-    expect([...COMMIT_ERROR_CODES]).toHaveLength(5);
+    expect([...COMMIT_ERROR_CODES]).toHaveLength(6);
     expect([...COMMIT_ERROR_CODES]).not.toContain("commit.session.context-refused");
   });
 

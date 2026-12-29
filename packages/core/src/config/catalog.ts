@@ -558,6 +558,39 @@ export const SURFACE_MAP_BRANCH = {
 } as const satisfies CatalogField;
 
 /**
+ * The typed `lockClasses` branch (GH-439 PH-01; DEC-01, AC-01).
+ *
+ * The repository's path lock-class table: `schemaVersion` and one
+ * repository-relative pattern list per lock class (`hard` and `soft`). Like
+ * `surfaceMap` and `commandPolicy`, the consumer reads the declaration at the
+ * MERGE BASE, so a change cannot weaken the locks that classify it; this
+ * branch constrains whole-document validity, while the pure parser owns the
+ * pattern grammar, the schema identity and the closed keys.
+ */
+export const LOCK_CLASSES_BRANCH = {
+  type: "object",
+  fields: {
+    schemaVersion: {
+      type: "string",
+      default: "delivery.lock-classes.v1",
+      defaultOrigin: { layer: "defaults", file: "core/src/config/catalog.ts", line: 570 },
+    },
+    hard: {
+      type: "array",
+      items: { type: "string" },
+      default: [],
+      defaultOrigin: { layer: "defaults", file: "core/src/config/catalog.ts", line: 576 },
+    },
+    soft: {
+      type: "array",
+      items: { type: "string" },
+      default: [],
+      defaultOrigin: { layer: "defaults", file: "core/src/config/catalog.ts", line: 582 },
+    },
+  },
+} as const satisfies CatalogField;
+
+/**
  * The typed `metrics` branch (GH-299 DM-6, DEC-4).
  *
  * One key, `metrics.burn-rate`, default absent: no default threshold is
@@ -1045,6 +1078,7 @@ export const PRODUCTION_CATALOG = {
   metrics: METRICS_BRANCH,
   message: MESSAGE_BRANCH,
   surfaceMap: SURFACE_MAP_BRANCH,
+  lockClasses: LOCK_CLASSES_BRANCH,
   lane: LANE_BRANCH,
   queue: QUEUE_BRANCH,
   daemon: DAEMON_BRANCH,

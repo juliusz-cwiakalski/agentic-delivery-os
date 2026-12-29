@@ -1,6 +1,6 @@
 ---
 ados_distribution: redistributable
-last_updated: 2026-12-26
+last_updated: 2026-12-29
 links:
   related_changes: ["GH-568", "GH-565", "GH-659"]
 ---
@@ -96,12 +96,31 @@ partial record is written.
 
 Machine: `ref`, `repository`, and one `lanePush` object with `verdict`, `branch`,
 `head`, `cause` (exactly when `failed`), `recorded`, and `recordedAt` (exactly when
-recorded), plus the additive optional `prOutcome` and `timing` fields.
+recorded), plus the additive optional `prOutcome`, `timing` and `conflicts` fields.
 
 Human: one `key=value` block in this order — `ref`, `repository`, `lanePush`,
 `branch`, `head`, `cause` (only when present), `recorded`, `recordedAt` (only when
-recorded), then bounded single-line additive `prOutcome` and `timing` lines — at
-most 16 lines and 2 KiB.
+recorded), then bounded single-line additive `prOutcome`, `timing` and `conflict`
+lines — at most 16 lines and 2 KiB.
+
+## Same-repository conflict verdicts
+
+Before pull-request creation, `push <ref>` recomputes the same-repository
+conflict verdicts against live lanes and ready changes from the current stored
+contracts, using each compiled scope with its effective lock classes from the
+merge-base `lockClasses` table (thirty hard lifecycle-core patterns and fifteen
+soft shared-file paths; hard over soft; unmatched hard) and the recorded
+repository identity. It reports the verdicts additively in the push answer's
+`conflicts` list (each entry naming the other `ref`, `refs`, `verdict`
+(`parallel|serialize|order`), `conflictClass`, `lockClass`, `reason`,
+`overlappingPaths` and `order`) and as bounded single-line `conflict` lines in
+the human output: a hard overlap is `serialize` with its deterministic order
+(earliest stored contract write first, lexicographic ref tie-break; argument
+order never changes the result), and a soft overlap is disclosed non-gating.
+The read writes no state, event or contract, excludes other-repository lanes
+(an absent repository identity compares conservatively as the same repository),
+and leaves every existing push field, record, verdict and exit decision
+unchanged; a push with no conflict adds nothing.
 
 | Exit | Meaning |
 |---|---|
