@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-705"
-revision: 3
-generatedBy: "blockers add@0.1.0"
+revision: 4
+generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-7ffbbe1616c4d1e7c47bf55190953ce4"
+  key: "idem-0c0c097c915c240c8ccae1aee2991981"
   outcome: "applied"
 blockers: []
 questions:
@@ -11,4 +11,8 @@ questions:
     text: "owner gate: irreversible requires sign-off"
     owner: "owner"
     askedAt: "2026-12-29T19:49:43.067Z"
+  - ref: 2
+    text: "Reviewer round 1 cannot start: reviewer seat reviewer on provider zai-coding-plan, deepseek is recorded unavailable (provider watch status: credential deepseek did not resolve; credential zai did not resolve). After recording jaiship review launch-refused GH-705 --round 1 --provider zai-coding-plan --failure-class availability (park provider:zai-coding-plan active 300s), jaiship review round-start GH-705 --round 1 --role reviewer repeated provider.profile.unavailable exit 2. Supply provider credentials (ZAI_API_KEY / DEEPSEEK_API_KEY or host credentials config) or an eligible profile for the reviewer seat so the independent review round can launch."
+    owner: "owner"
+    askedAt: "2026-12-29T20:14:26.934Z"
 decisions: []
