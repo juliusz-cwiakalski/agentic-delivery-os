@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-396"
-revision: 13
+revision: 14
 generatedBy: "contract path-sync@0.1.0"
 title: "Add host-only credential layers and bindings"
 kind: "feature"
@@ -295,6 +295,18 @@ work:
         - "tests/checks/identity-docs.test.ts"
         - "tests/checks/decision-record.test.ts"
         - "tests/structure/reference-behavior.test.ts"
+        - "packages/core/src/contracts/credentials.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/domain/credential-layers.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "tests/structure/store-test-classification.test.ts"
+        - "tests/behaviour/provider-config-precedence.test.ts"
+        - "tests/behaviour/dispatch-production-worktree.test.ts"
+        - "tests/acceptance/gh-660-lane-worktree-gate-battery-cap.acceptance.test.ts"
+        - "tests/acceptance/compaction-boundary.acceptance.test.ts"
+        - "scripts/checks/privacy-literals.registry.json"
+        - "scripts/checks/new-code-naming.baseline.json"
       steps:
         - id: "PH-05-S01"
           action: "Dispatch @decision-advisor from this coder phase to author doc/decisions/ADR-0016-credential-layers.md as Proposed recording host-only credential layers, every-layer placement, additive branches, selection/origin model, binding-supplied host slot and the ticket's ADR-0015 citation mismatch; update doc/decisions/00-index.md and doc/decisions/00-register.md with ADR-0016 Proposed rows preserving ADR-0015."

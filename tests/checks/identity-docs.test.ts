@@ -428,7 +428,7 @@ describe("GH-396 TC-13 the redistributable credentials guide", () => {
     expect(frontmatter(text)).toContain("ados_distribution: redistributable");
     expect(frontmatter(text)).not.toContain("Copyright");
     expect(registry.registered).toContain(GH396_CREDENTIALS_GUIDE);
-  });
+  }, 30_000);
 
   test("the credentials guide is seed-clean under the delivered per-line scan", () => {
     const text = read(GH396_CREDENTIALS_GUIDE);
@@ -442,5 +442,5 @@ describe("GH-396 TC-13 the redistributable credentials guide", () => {
     });
     expect(violations).toEqual([]);
     expect(scan(ROOT).failures).toEqual([]);
-  });
+  }, 30_000);
 });

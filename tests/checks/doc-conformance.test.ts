@@ -22517,7 +22517,8 @@ export const gh396GuideViolations = (pageText: (page: string) => string | undefi
       "Locked keyring",
       "opencode",
     ]) {
-      if (!flat.includes(phrase)) failures.push(`${GH396_GUIDE}: missing required phrase: ${phrase}`);
+      if (!flat.includes(phrase))
+        failures.push(`${GH396_GUIDE}: missing required phrase: ${phrase}`);
     }
   }
   const index = pageText("doc/00-index.md");
@@ -22575,7 +22576,11 @@ export const gh396DecisionViolations = (
   }
   const index = pageText("doc/decisions/00-index.md") ?? "";
   const indexRow = index.split("\n").find((line) => line.includes("ADR-0016"));
-  if (indexRow === undefined || !indexRow.includes("Proposed") || !indexRow.includes("2026-12-29")) {
+  if (
+    indexRow === undefined ||
+    !indexRow.includes("Proposed") ||
+    !indexRow.includes("2026-12-29")
+  ) {
     failures.push("decision index: missing Proposed ADR-0016 row dated 2026-12-29");
   }
   if (!index.includes("ADR-0015-batch-landing-policy.md")) {
@@ -22691,9 +22696,11 @@ describe("GH-396 TC-12 credentials guide, ADR-0016, reconciled specs and changes
   });
 
   test("missing guide, registry entry, ADR, spec date or changeset fails by name", () => {
-    expect(gh396GuideViolations((page) => (page === GH396_GUIDE ? undefined : pageText(page))).join("\n")).toContain(
-      `missing credentials guide: ${GH396_GUIDE}`,
-    );
+    expect(
+      gh396GuideViolations((page) => (page === GH396_GUIDE ? undefined : pageText(page))).join(
+        "\n",
+      ),
+    ).toContain(`missing credentials guide: ${GH396_GUIDE}`);
     expect(
       gh396GuideViolations((page) =>
         page === "scripts/checks/forbidden-literals.registry.json"
@@ -22701,9 +22708,11 @@ describe("GH-396 TC-12 credentials guide, ADR-0016, reconciled specs and changes
           : pageText(page),
       ).join("\n"),
     ).toContain("forbidden-literals registry: missing credentials guide registration");
-    expect(gh396DecisionViolations((page) => (page === GH396_ADR ? undefined : pageText(page))).join("\n")).toContain(
-      `missing decision record: ${GH396_ADR}`,
-    );
+    expect(
+      gh396DecisionViolations((page) => (page === GH396_ADR ? undefined : pageText(page))).join(
+        "\n",
+      ),
+    ).toContain(`missing decision record: ${GH396_ADR}`);
     expect(
       gh396SpecViolations((page) =>
         page === "doc/spec/features/feature-config-layer.md"

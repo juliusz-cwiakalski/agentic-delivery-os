@@ -1154,15 +1154,17 @@ export type {
 } from "./credentials.js";
 export {
   CREDENTIAL_TARGET_DEFAULTS,
+  DEFAULT_CREDENTIAL_PROFILE_ROLE,
+  HOST_CREDENTIAL_LAYER,
+  HOST_CREDENTIALS_CONFIG_RELATIVE_PATH,
+} from "./credentials.js";
+export {
   credentialDefaultsOrigin,
   credentialFileOrigin,
   credentialHostConfigPath,
   credentialOriginLabel,
   credentialProfileTargets,
-  DEFAULT_CREDENTIAL_PROFILE_ROLE,
   duplicateBindingRefusal,
-  HOST_CREDENTIAL_LAYER,
-  HOST_CREDENTIALS_CONFIG_RELATIVE_PATH,
   selectCredentialProfile,
   validateCredentialBindings,
   validateCredentialCredentials,
@@ -1170,7 +1172,7 @@ export {
   validateCredentialPlacement,
   validateCredentialProfile,
   validateDeclaredProductKeys,
-} from "./credentials.js";
+} from "../domain/credential-layers.js";
 export {
   type CallerPrincipalField,
   COMMAND_RECEIPT_KEY_PREFIX,
