@@ -1,0 +1,27 @@
+change_id: GH-713
+title: "Record the second amendment of 2026-12-29 to the delivery master plan: the service runs the loop"
+branch: docs/GH-713/service-runs-the-loop-amendment
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "Intake 2026-12-29. Ticket GH-713 is OPEN with label change and milestone `M6: Efficient change delivery` (number 7) attached, no assignees; one owner comment (tooling note: ticket form, docs only, assumes GH-706..GH-712 and the addendum on GH-562 filed 2026-12-29 and read back identical). State detection: lane GH-713 worktree detached at main-tools tip 9bc874ea367f2d96f063fe1c9b01e48e000442d7 equal to main-tools and origin/main-tools, no change folder, no prior lifecycle events, no GH-713 branch, no pull request for GH-713. Branch `docs/GH-713/service-runs-the-loop-amendment` created from that tip; change folder `doc/changes/2026-12/2026-12-29--GH-713--service-runs-the-loop-amendment/`; resume sync checked (behind=false). Scope from ticket: docs-only append of one dated 2026-12-29 amendment entry to section 11 (`## 11. Amendments`) of `doc/planning/oss-tooling/delivery-master-plan.md`, after the GH-703 entry of 2026-12-29 and before section 12, recording the service-run loop control design and naming GH-706..GH-712 and the addendum on GH-562; no other file and no other plan line changes; no private planning label, path or personal name (checked by `pnpm check:forbidden-literals`). Dependency GH-703 landed at db9e49497 (entry present at lines 671-738). Spec cross-check: grep of doc/spec and doc/00-index finds no page referencing or stating the delivery master plan; planning doc has no frontmatter and sits outside the doc-distribution guard; no contradiction or requirement gap found. Next: classify flags and delegate contract authoring to @contract-author."
+    type: info
+    date: "2026-12-29"
+  - text: "Contract authored by @contract-author at revision 2 (commit 4dc575422 set, c0df25a2e revise answering preflight RFIND-70): kind/changeType docs, milestone M6, branch docs/GH-713/service-runs-the-loop-amendment; criteria AC-01..04 (AC-01 amendment text/placement with DEC-02 resolving the ticket 2-space-indented block to column-0 `- 2026-12-29:` marker plus 35 lines verbatim at 2-space continuation indent; AC-02 scope/no other plan line; AC-03 forbidden-literals/privacy/planning-truth/doc-conformance suites; AC-04 doc-syncer reconciliation no doc/spec edit); facts VFACT-01..07; decisions DEC-01..04; proofs PROOF-01..10 command obligations with cmd-01..08 and expected-delivery-master-plan.md snapshot; phases PH-01 coder and PH-02 executor doc-syncer. Lint change pass, plan validate valid/full readyForDevelopment=true, preflight pass checks=8 misses=0 (all commands exit 0). Flag classification: contract classify --paths doc/planning/oss-tooling/delivery-master-plan.md --role pm proposed contract, thin-coverage and irreversible all source=history from delivered GH-686; PM removed contract and thin-coverage with --reason VFACT-01 --role pm (both no-op exit 0), owner-only irreversible left unconfirmed; no owner gate. Fold advanced intake -> contract -> preflight -> delivery (commits 4cddb2d27, 9464a0106, ab996796a); shape light, no active flags, no pre_code_read round. Note: ticketBound guard needed GITHUB_TOKEN exported from gh auth token in the shell (GITHUB_TOKEN was unset in the lane env). Next: dispatch PH-01 to @coder."
+    type: info
+    date: "2026-12-29"
+  - text: "Retro: `jaiship workflow next/status` reported ticketBound unknown (`the tracker observation of GH-713 was unreadable`) because GITHUB_TOKEN is unset in the lane shell while gh relies on keyring; exporting GITHUB_TOKEN from `gh auth token` in the shell cleared the intake guard. Prevention: export GITHUB_TOKEN before jaiship tracker-touching commands in this lane."
+    type: retro
+    date: "2026-12-29"
