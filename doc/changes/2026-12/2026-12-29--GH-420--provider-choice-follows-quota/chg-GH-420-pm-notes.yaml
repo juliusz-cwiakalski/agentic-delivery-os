@@ -309,3 +309,19 @@ notes:
       33b0f939e). Outcome events committed b8db0c58d. Next: gates -> dod.
     type: delivery
     date: "2026-12-29"
+  - text: >-
+      DoD complete and dod -> pr (workflow next commit 1e557a7bb, state pr).
+      Definition-of-done facts at HEAD 09736e81b: gatesGreen true (quality-gates
+      outcome seq 295 pass 8/8), criteriaProved true (17/17 required proofs
+      fresh PASS on merge candidate 09736e81b with available evidence; base
+      legs attempted for all 17 proofs at merge base 33b0f939e with temp root
+      /tmp/opencode/gh420-oblig-base: 15 ERROR unresolved-import/missing-symbol
+      and 2 FAIL assertion, expected-red as declared), docsReconciled true (17
+      declared docs pages + doc-syncer step), findingsClosed true (no open
+      finding), ownerGatesCleared true (protected-path + irreversible signed
+      under user-delegated autonomous authority, open-items rev 10 empty); all
+      five flags met; plan validate valid tier full. Unscoped base leg refused
+      `no obligation matches leg base` (acceptance-only selection); base legs
+      ran per proof with `--leg base --id PROOF-nn`. Next: pr state sequence.
+    type: delivery
+    date: "2026-12-29"
