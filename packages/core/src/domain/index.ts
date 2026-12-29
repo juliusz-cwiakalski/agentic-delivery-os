@@ -894,7 +894,10 @@ export {
   harnessRegistryViolations,
   resolveHarnessInstance,
 } from "./harness-registry.js";
-export { buildHarnessSpawnEnvironment } from "./harness-spawn-env.js";
+export {
+  buildHarnessSpawnEnvironment,
+  providerCredentialEnvironmentEntries,
+} from "./harness-spawn-env.js";
 export {
   boundHarnessTelemetryCapture,
   renderHarnessTelemetryHuman,

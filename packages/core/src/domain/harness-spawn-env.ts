@@ -12,9 +12,13 @@
 import type {
   CredentialFailureProjection,
   CredentialPort,
+  CredentialReference,
+  CredentialSourceKey,
+  HarnessEnvironmentCredential,
   HarnessExecutionEnvironmentDescriptor,
   HarnessFailure,
   HarnessResult,
+  ProviderCredentialDeclaration,
 } from "#contracts";
 
 const failure = (error: HarnessFailure): HarnessResult<never> => ({ ok: false, error });
@@ -56,6 +60,50 @@ const credentialFailure = (
     field: variable,
     summary: `declared credential reference ${reference} did not resolve for ${variable}${projectionNote(projection)}`,
   });
+
+/**
+ * The environment variable name a declared credential source key names, or
+ * undefined for source-key styles that produce no spawn-environment entry.
+ */
+const credentialEnvironmentName = (
+  sourceKey: CredentialSourceKey,
+  environmentPrefix: string,
+): string | undefined => {
+  if (sourceKey.style === "literal") return sourceKey.name;
+  if (sourceKey.style === "environment-prefixed") return `${environmentPrefix}${sourceKey.suffix}`;
+  return undefined;
+};
+
+/**
+ * Derive the declared credential entries for the harness spawn environment from
+ * the provider credential declarations.
+ *
+ * Entries preserve declaration order, carry the declaration name as the
+ * reference name and the declared source key, use the environment variable name
+ * the source key names (the literal name or the brand environment prefix plus
+ * the declared suffix), skip command and harness-store source-key styles,
+ * dedupe variable names against the existing declared names, and include only
+ * declarations the injected resolvable predicate accepts. No ambient read and no
+ * resolution occurs here; the builder resolves the returned entries at spawn.
+ */
+export const providerCredentialEnvironmentEntries = (
+  declarations: Readonly<Record<string, ProviderCredentialDeclaration>>,
+  environmentPrefix: string,
+  existingNames: readonly string[],
+  resolvable: (reference: CredentialReference) => boolean,
+): readonly HarnessEnvironmentCredential[] => {
+  const taken = new Set(existingNames);
+  const entries: HarnessEnvironmentCredential[] = [];
+  for (const [referenceName, declaration] of Object.entries(declarations)) {
+    const name = credentialEnvironmentName(declaration.sourceKey, environmentPrefix);
+    if (name === undefined || taken.has(name)) continue;
+    const reference: CredentialReference = { referenceName, sourceKey: declaration.sourceKey };
+    if (!resolvable(reference)) continue;
+    taken.add(name);
+    entries.push({ kind: "credential", name, reference });
+  }
+  return entries;
+};
 
 /**
  * Build the spawn environment from the descriptor alone.

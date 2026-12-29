@@ -2055,7 +2055,10 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "createSourcedWatchdogSignalSource",
     "harnessLivenessToWatchdogSignals",
   ],
-  "core/src/domain/harness-spawn-env.ts": ["buildHarnessSpawnEnvironment"],
+  "core/src/domain/harness-spawn-env.ts": [
+    "buildHarnessSpawnEnvironment",
+    "providerCredentialEnvironmentEntries",
+  ],
   "core/src/domain/harness-telemetry.ts": [
     "boundHarnessTelemetryCapture",
     "renderHarnessTelemetryHuman",
