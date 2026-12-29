@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-721"
-revision: 4
-generatedBy: "contract revise@0.1.0"
+revision: 5
+generatedBy: "contract path-sync@0.1.0"
 title: "Refresh stale watch observations at review round-start and pass declared provider credentials into the lane harness environment"
 kind: "fix"
 changeType: "fix"
@@ -148,6 +148,8 @@ work:
       paths:
         - "packages/cli/src/production.ts"
         - "tests/behaviour/provider-profile-spawn.test.ts"
+        - "tests/fixtures/state/store-test-classification.json"
+        - "tests/structure/store-test-classification.test.ts"
       steps:
         - id: "PH-02-S01"
           action: "Make resolveReviewerSeat in packages/cli/src/production.ts asynchronous and call refreshProviderObservations imported from @delivery-os/core/provider after profile/zone validation and before createResolvedProviderProbe and selectProfile, using the existing clock, credentials, providerQuotaTransport, createProviderWatchMappings() and state store with input profiles, credentials and zoneFacts; on refresh failure return provider.profile.unavailable with summary 'provider observation refresh failed (<code>)'; execute probe and selection at the same nowMs instant and leave packages/cli/src/commands/review.ts unchanged because its handler already awaits the resolver."
