@@ -939,13 +939,20 @@ const reviewRoundsAnswerOf = (
   flags: Readonly<Record<string, string | true>>,
 ) => {
   const largeChange = isLargeChange(document);
+  // GH-704: the reviewer seat earns its next round only from reviewer-raised
+  // findings, so a closed pre-code-reader material finding never earns it.
+  // Pre-code-reader queries keep their existing finding scope.
+  const scoped =
+    reader === "reviewer"
+      ? findings.filter((finding) => finding.raisedBy === "reviewer")
+      : findings;
   return reviewRoundsAllowed({
     reader: reader as never,
     round,
     changeRef,
     largeChange,
     goalChanged: flags["--goal-changed"] === true || flags["--goal-changed"] === "true",
-    findings: findings.map((finding) => ({
+    findings: scoped.map((finding) => ({
       ...(finding.materiality === undefined ? {} : { materiality: finding.materiality }),
       ...(finding.category === undefined ? {} : { category: finding.category }),
       ...(finding.round === undefined ? {} : { round: finding.round }),
