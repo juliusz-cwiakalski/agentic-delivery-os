@@ -450,6 +450,7 @@ import {
   projectStateRoot,
   proposeFlags,
   protectedTouches,
+  providerCredentialEnvironmentEntries,
   queueParkRecordKey,
   type RecordedGateOutcome,
   rankBlockerQuestions,
@@ -11573,11 +11574,32 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
     };
 
+    /**
+     * The declared provider credential environment entries (GH-721 AC-04),
+     * derived from the memoized project configuration so resolvable literal and
+     * environment-prefixed provider credentials pass into the harness child
+     * environment. An unreadable or invalid configuration yields no entries.
+     */
+    const providerCredentialEntries = (
+      existingNames: readonly string[],
+    ): readonly HarnessEnvironmentEntry[] => {
+      const { acquired, resolved } = projectConfigurationOnce;
+      if (!acquired.ok || resolved === undefined || !resolved.ok) return [];
+      const providerParsed = parseAndValidateProviderConfiguration(resolved.value.values);
+      if (!providerParsed.ok) return [];
+      return providerCredentialEnvironmentEntries(
+        providerParsed.config.credentials,
+        brand.environmentPrefix,
+        existingNames,
+        (reference) => credentials.resolve(reference).ok,
+      );
+    };
+
     /** Map the resolved allowlist onto descriptor entries (names and references only). */
     const harnessEnvironmentEntries = (
       settings: HarnessSettings,
-    ): readonly HarnessEnvironmentEntry[] =>
-      settings.environment.map((entry) =>
+    ): readonly HarnessEnvironmentEntry[] => {
+      const declared = settings.environment.map((entry) =>
         "credentialRef" in entry
           ? {
               kind: "credential" as const,
@@ -11597,6 +11619,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               ...(entry.valueFrom === "record" ? { valueFrom: "record" as const } : {}),
             },
       );
+      return [
+        ...declared,
+        ...providerCredentialEntries(declared.map((entry) => entry.name)),
+      ];
+    };
 
     /** The absolute temporary directory a session environment records; created mode 0700. */
     const ensureHarnessTemporaryDirectory = (): string | undefined => {
