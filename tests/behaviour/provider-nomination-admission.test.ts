@@ -1352,6 +1352,159 @@ describe("GH-420 TC-03 stale/absent refresh before nominate and fail-closed resp
       }
     }
   });
+
+  test("an outage observation is re-probed after the 300s park TTL while younger than maxAgeSeconds and recovers base", async () => {
+    const state = createDispatchState("gh420-outage-ttl-admission");
+    try {
+      let now = GH420_NOW;
+      const calls: string[] = [];
+      const profiles = twoProfileConfig({ watch: codingWatch("primary", "secondary") });
+      let primaryDown = false;
+      const primaryBody = (): string =>
+        codingPlanBody([{ percentage: 5, resetEpochMs: now + 3_600_000 }]);
+      const secondaryBody = (): string =>
+        codingPlanBody([{ percentage: 10, resetEpochMs: GH420_NOW + 3_600_000 }]);
+      const options: AdmissionPipelineOptions = {
+        state,
+        profiles,
+        entries: twoProviderEntries,
+        credentials: twoProviderCredentials,
+        nowMs: () => now,
+        transport: async (request) =>
+          request.endpoint === "https://primary.test/quota"
+            ? primaryDown
+              ? { status: 500, bodyText: "{}" }
+              : { status: 200, bodyText: primaryBody() }
+            : { status: 200, bodyText: secondaryBody() },
+        calls,
+      };
+      const seeded = await runAdmissionPipeline(options);
+      expect(seeded.nomination.ok).toBe(true);
+      if (seeded.nomination.ok) expect(seeded.nomination.profile).toBe("base");
+      expect(calls.filter((endpoint) => endpoint === "https://primary.test/quota")).toHaveLength(1);
+      expect(calls.filter((endpoint) => endpoint === "https://secondary.test/quota")).toHaveLength(
+        1,
+      );
+
+      now = GH420_NOW + 901_000;
+      primaryDown = true;
+      const outageAt = now;
+      const outage = await runAdmissionPipeline(options);
+      const outageEntry = outage.evaluated.entries.find(
+        (entry) => entry.providerName === "primary",
+      );
+      expect(outageEntry).toMatchObject({
+        fetched: true,
+        skippedFresh: false,
+        available: false,
+        condition: "provider-outage",
+      });
+      expect(calls.filter((endpoint) => endpoint === "https://primary.test/quota")).toHaveLength(2);
+      expect(outage.nomination.ok).toBe(true);
+      if (outage.nomination.ok) expect(outage.nomination.profile).toBe("fallback");
+
+      // 600s after the outage: age 600 < maxAgeSeconds 900 but past the 300s park TTL.
+      now = outageAt + 600_000;
+      primaryDown = false;
+      const recovered = await runAdmissionPipeline(options);
+      const recoveredEntry = recovered.evaluated.entries.find(
+        (entry) => entry.providerName === "primary",
+      );
+      expect(recoveredEntry).toMatchObject({
+        fetched: true,
+        skippedFresh: false,
+        available: true,
+        condition: "clear",
+      });
+      expect(calls.filter((endpoint) => endpoint === "https://primary.test/quota")).toHaveLength(3);
+      expect(calls.filter((endpoint) => endpoint === "https://secondary.test/quota")).toHaveLength(
+        2,
+      );
+      expect(recovered.nomination.ok).toBe(true);
+      if (recovered.nomination.ok) expect(recovered.nomination.profile).toBe("base");
+      const activeParks = readProviderParkViews(state.store, now);
+      expect(activeParks.ok).toBe(true);
+      if (activeParks.ok) {
+        expect(activeParks.value.some((view) => view.subjectName === "primary")).toBe(false);
+      }
+    } finally {
+      state.dispose();
+    }
+  });
+
+  test("a passed-reset quota-headroom observation is re-probed before reset_missing and recovers base", async () => {
+    const state = createDispatchState("gh420-passed-reset-admission");
+    try {
+      let now = GH420_NOW;
+      const initialReset = GH420_NOW + 300_000;
+      const calls: string[] = [];
+      const profiles = twoProfileConfig({ watch: codingWatch("primary", "secondary") });
+      let primaryPercentage = 85;
+      let primaryReset = initialReset;
+      const options: AdmissionPipelineOptions = {
+        state,
+        profiles,
+        entries: twoProviderEntries,
+        credentials: twoProviderCredentials,
+        nowMs: () => now,
+        transport: async (request) =>
+          request.endpoint === "https://primary.test/quota"
+            ? {
+                status: 200,
+                bodyText: codingPlanBody([
+                  { percentage: primaryPercentage, resetEpochMs: primaryReset },
+                ]),
+              }
+            : {
+                status: 200,
+                bodyText: codingPlanBody([
+                  { percentage: 10, resetEpochMs: GH420_NOW + 3_600_000 },
+                ]),
+              },
+        calls,
+      };
+      const parked = await runAdmissionPipeline(options);
+      const parkedEntry = parked.evaluated.entries.find(
+        (entry) => entry.providerName === "primary",
+      );
+      expect(parkedEntry).toMatchObject({
+        fetched: true,
+        available: false,
+        condition: "quota-headroom",
+      });
+      expect(parked.nomination.ok).toBe(true);
+      if (parked.nomination.ok) expect(parked.nomination.profile).toBe("fallback");
+
+      // Age 301s < maxAgeSeconds 900, but the headroom reset has passed.
+      now = initialReset + 1_000;
+      primaryPercentage = 5;
+      primaryReset = now + 3_600_000;
+      const recovered = await runAdmissionPipeline(options);
+      const recoveredEntry = recovered.evaluated.entries.find(
+        (entry) => entry.providerName === "primary",
+      );
+      expect(recoveredEntry).toMatchObject({
+        fetched: true,
+        skippedFresh: false,
+        available: true,
+        condition: "clear",
+      });
+      expect(recoveredEntry?.errorCode).toBeUndefined();
+      expect(calls.filter((endpoint) => endpoint === "https://primary.test/quota")).toHaveLength(2);
+      expect(calls.filter((endpoint) => endpoint === "https://secondary.test/quota")).toHaveLength(
+        1,
+      );
+      expect(recovered.nomination.ok).toBe(true);
+      if (recovered.nomination.ok) expect(recovered.nomination.profile).toBe("base");
+      const activeParks = readProviderParkViews(state.store, now);
+      expect(activeParks.ok).toBe(true);
+      if (activeParks.ok) {
+        expect(activeParks.value.some((view) => view.subjectName === "primary")).toBe(false);
+      }
+    } finally {
+      state.dispose();
+    }
+  });
 });
 
 describe("GH-420 TC-05/06 floor admission, floor-path evidence and separated recovery", () => {

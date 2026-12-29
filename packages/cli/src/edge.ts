@@ -492,6 +492,7 @@ import {
   evaluateEffectivePeakWindow,
   evaluateProfileLifecycle,
   formatUtcIso,
+  isProviderObservationReusable,
   isWatchObservationStale,
   normaliseProviderPathEvidence,
   normaliseZoneName,
@@ -4449,7 +4450,14 @@ export const createResolvedProviderProbe = (
           nowMs,
           observedAtMs: ledger.record.observedAtMs,
         });
-        if (isWatchObservationStale({ ageSeconds, maxAgeSeconds })) {
+        const reusable = isProviderObservationReusable({
+          record: ledger.record,
+          nowMs,
+          maxAgeSeconds,
+          headroomPercent: watchTarget.headroomPercent ?? PROVIDER_WATCH_DEFAULT_HEADROOM_PERCENT,
+          thresholdPercent: watchTarget.thresholdPercent ?? 100,
+        });
+        if (!reusable) {
           return {
             available: false,
             condition: "watch-stale",

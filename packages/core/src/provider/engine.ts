@@ -66,7 +66,9 @@ import {
   foldParks,
   persistProviderResolution,
   providerParkName,
+  providerProjectionSamplesFromHistory,
   readProviderLedger,
+  readProviderObservationHistory,
   readProviderParkViews,
 } from "./parks.js";
 import { evaluatePeakWindow, normaliseZoneName, UTC_ZONE_FACTS } from "./peak.js";
@@ -472,9 +474,10 @@ const evaluateAdmissionObservation = (input: {
   readonly target: NonNullable<ProviderProfileConfiguration["watch"]>[string];
   readonly nowMs: number;
   readonly runtime: ProviderAdmissionEvaluationRuntime;
+  readonly history: readonly ProviderObservationRecord[];
   readonly zoneFacts?: (zone: string) => ProviderZoneFacts | undefined;
 }): AdmissionObservationEvaluation => {
-  const { providerName, observation, profile, target, nowMs, runtime } = input;
+  const { providerName, observation, profile, target, nowMs, runtime, history } = input;
   const floorFailure =
     observation.failureClass !== undefined &&
     (observation.failureClass.startsWith("below-floor") ||
@@ -515,7 +518,15 @@ const evaluateAdmissionObservation = (input: {
   const headroomPercent = target.headroomPercent ?? PROVIDER_WATCH_DEFAULT_HEADROOM_PERCENT;
   const expirePercent = target.expirePercent ?? PROVIDER_WATCH_DEFAULT_EXPIRE_PERCENT;
   const burnWindowSeconds = target.burnWindowSeconds ?? PROVIDER_WATCH_DEFAULT_BURN_WINDOW_SECONDS;
-  const samples = runtime.projectionSamples?.[providerName];
+  const samples =
+    runtime.projectionSamples?.[providerName] ??
+    providerProjectionSamplesFromHistory({
+      history,
+      providerName,
+      evaluated: observation,
+      nowMs,
+      burnWindowSeconds,
+    });
   const projectionRules = profile === undefined ? undefined : effectiveProjectionRulesFor(profile);
   const policy = {
     headroomPercent,
@@ -646,6 +657,9 @@ export const evaluateProviderAdmissionObservations = async (
   const nowMs = runtime.clock.nowMs();
   const refreshed = await refreshProviderObservations(runtime, input);
   if (!refreshed.ok) return refreshed;
+  const historyRead = readProviderObservationHistory(runtime.stateStore);
+  if (!historyRead.ok) return historyRead;
+  const history = historyRead.value;
   const entries: ProviderAdmissionEntry[] = [];
   const reflectedParks: ProviderParkRecord[] = [];
   const reflectedAnnouncements: ProviderAnnouncementRecord[] = [];
@@ -681,6 +695,7 @@ export const evaluateProviderAdmissionObservations = async (
       target,
       nowMs,
       runtime,
+      history,
       ...(input.zoneFacts === undefined ? {} : { zoneFacts: input.zoneFacts }),
     });
     if (evaluated.park !== undefined) {
