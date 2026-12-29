@@ -291,3 +291,135 @@ describe("TC-GH415-DOC-001 the install guides state the one command and its fact
     expect(onboardingViolations(read("doc/guides/onboarding-existing-project.md"))).toEqual([]);
   });
 });
+
+/**
+ * GH-417 PH-09 — the running-daemon upgrade procedure, the supervised,
+ * unsupervised and dry-run daemon facts, and the reconciled current-truth page
+ * statements, with each retired contradiction rejected by name.
+ */
+const UPGRADE_GUIDE_REQUIRED = [
+  "Upgrading a host with a running daemon",
+  "refuses a live daemon unless `--stop-daemon` is given",
+  "Build the new artifact (`bun run build:binary`) and run `./dist/jaiship install --stop-daemon` from it",
+  "a `drain` stop records delivering lanes detached while leaving them running so in-flight lanes survive",
+  "Lane stdout and stderr are lane-owned files inherited by the lane as descriptors",
+  "restarts the daemon only through the supervisor that manages it",
+  "`daemon: drained and started again with instance <id> (pid <pid>)`",
+  "machine outcome `drained-and-started-again`",
+  "The fresh daemon start ensures the one host-scoped state service on the new build",
+  "serves every canonical repository and product root under the host root over isolated per-root ledgers",
+  "`daemon: stopped, not managed by a supervisor; start it with jaiship daemon start`",
+  "machine outcome `stopped-not-supervised`, carrying the exact start command",
+  "An absent daemon stays `absent` and is not started",
+  "`install rollback`, `install uninstall` and `install purge` remain stop-only even with `--stop-daemon`",
+  "`install migrate` keeps its stop-only guard and does not restart the daemon",
+  "A `--dry-run` of any install path is decided before the daemon guard, reports `daemon: unchecked`, and performs zero daemon reads or writes; it neither stops nor starts the daemon",
+  "after a successful swap restarts a supervised daemon (reported `drained-and-started-again` with a fresh instance) or reports `stopped-not-supervised` with `jaiship daemon start` when unsupervised",
+] as const;
+
+const UPGRADE_GUIDE_STALE = [
+  "the stop path restarts nothing",
+  "brought back up outside the product",
+  "stops it and restart nothing",
+] as const;
+
+const UPGRADE_SPEC_REQUIRED = [
+  "When `--stop-daemon` stopped a live daemon before the swap, the successful artifact-replacing install restarts it through its recorded supervisor when one manages it",
+  "the supervisor starts the unit, confirms active state through the installed service manager, waits for a fresh daemon instance and reports `drained and started again` with that instance",
+  "reports `stopped, not managed by a supervisor` with the exact start command `jaiship daemon start` when none does",
+  "The `drain` stop records delivering lanes detached while leaving them running",
+  "the stop stops the resident host-scoped state service cleanly when its lock holder is the host service of the daemon's host root",
+  "a holder that is not this host root's host service — one-root or another host root — or an unknown, stale or capability-gap holder left running and reported",
+  "one lock-liveness rule applies to every reader",
+  "After a successful artifact-replacing `install` swap that stopped a live daemon, `install` asks the recorded supervisor to start the unit when one manages the daemon, confirms active state through the installed service manager, waits for a fresh daemon instance and reports outcome `drained and started again` (machine token `drained-and-started-again`) with that instance id and pid",
+  "the fresh daemon start takes the daemon lock, ensures the state service on the new build, binds its store to it and only then writes its first record",
+  "When no supervisor manages the stopped daemon, `install` starts nothing, claims no live daemon, and reports outcome `stopped, not managed by a supervisor` (machine token `stopped-not-supervised`) with the exact start command `jaiship daemon start`",
+  "records the host-scoped vectors: with one host-scoped service live, every canonical repository and product root under that host root is served by that one service, lock and socket over its own ledger with no foreign-root fallback or second service",
+  "The closed `daemon` disposition on every outcome is `absent`, `running`, `stopped`, `unchecked`, `drained-and-started-again`, or `stopped-not-supervised`",
+  "a dry-run reports `unchecked`",
+  "it is never a guess at the daemon's state",
+  "The human renderer prints `daemon: drained and started again with instance <id> (pid <pid>)` and `daemon: stopped, not managed by a supervisor; start it with <start command>`",
+  "`--dry-run` of any of the five paths is decided before the guard, so it neither reads, stops nor starts the daemon, never answers `install.daemon.running`, and reports the disposition as `unchecked`",
+] as const;
+
+const UPGRADE_SPEC_STALE = [
+  "the stop path restarts nothing",
+  "the daemon unit is brought back up outside the product",
+  "records the cross-project vectors",
+  "serves the daemon's own project root",
+  "a foreign, unknown, stale or capability-gap holder left running and reported",
+] as const;
+
+const upgradeViolations = (
+  page: string,
+  text: string,
+  required: readonly string[],
+  stale: readonly string[],
+): readonly string[] => {
+  const failures: string[] = [];
+  const flat = prose(text);
+  for (const phrase of required) {
+    if (!flat.includes(phrase)) failures.push(`${page}: missing "${phrase}"`);
+  }
+  for (const phrase of stale) {
+    if (flat.includes(phrase)) failures.push(`${page}: retired "${phrase}"`);
+  }
+  return failures;
+};
+
+describe("TC-GH417-UPGRADE the running-daemon upgrade and supervised/unsupervised/dry-run facts", () => {
+  test("the local install guide states the running-daemon upgrade procedure and outcomes", () => {
+    expect(
+      upgradeViolations(GUIDE, read(GUIDE), UPGRADE_GUIDE_REQUIRED, UPGRADE_GUIDE_STALE),
+    ).toEqual([]);
+  });
+
+  test("the install spec page states the supervised, unsupervised and dry-run outcomes", () => {
+    expect(
+      upgradeViolations(SPEC_PAGE, read(SPEC_PAGE), UPGRADE_SPEC_REQUIRED, UPGRADE_SPEC_STALE),
+    ).toEqual([]);
+  });
+
+  test("every upgrade fact is non-vacuous and every retired contradiction fails by name", () => {
+    for (const phrase of UPGRADE_GUIDE_REQUIRED) {
+      expect(
+        upgradeViolations(
+          GUIDE,
+          prose(read(GUIDE)).replaceAll(phrase, "declared elsewhere"),
+          UPGRADE_GUIDE_REQUIRED,
+          UPGRADE_GUIDE_STALE,
+        ).join("\n"),
+      ).toContain(`missing "${phrase}"`);
+    }
+    for (const phrase of UPGRADE_SPEC_REQUIRED) {
+      expect(
+        upgradeViolations(
+          SPEC_PAGE,
+          prose(read(SPEC_PAGE)).replaceAll(phrase, "declared elsewhere"),
+          UPGRADE_SPEC_REQUIRED,
+          UPGRADE_SPEC_STALE,
+        ).join("\n"),
+      ).toContain(`missing "${phrase}"`);
+    }
+    for (const phrase of UPGRADE_GUIDE_STALE) {
+      expect(
+        upgradeViolations(
+          GUIDE,
+          `${read(GUIDE)}\n${phrase}\n`,
+          UPGRADE_GUIDE_REQUIRED,
+          UPGRADE_GUIDE_STALE,
+        ).join("\n"),
+      ).toContain(`retired "${phrase}"`);
+    }
+    for (const phrase of UPGRADE_SPEC_STALE) {
+      expect(
+        upgradeViolations(
+          SPEC_PAGE,
+          `${read(SPEC_PAGE)}\n${phrase}\n`,
+          UPGRADE_SPEC_REQUIRED,
+          UPGRADE_SPEC_STALE,
+        ).join("\n"),
+      ).toContain(`retired "${phrase}"`);
+    }
+  });
+});

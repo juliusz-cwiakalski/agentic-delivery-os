@@ -367,6 +367,9 @@ export const isDeclaredCollectorFamilyCode = (code: string): boolean => {
 export const scanReferences = (text: string, domainKinds: readonly string[]): Reference[] => {
   const references: Reference[] = [];
   for (const match of text.matchAll(CODE_PATTERN)) {
+    // A dotted member expression immediately followed by `(` is a method call
+    // (for example `state.engine.snapshot()`), not a literal failure identity.
+    if (text[(match.index ?? 0) + match[0].length] === "(") continue;
     const code = match[0];
     const namespace = code.split(".")[0] ?? "";
     const recognized =

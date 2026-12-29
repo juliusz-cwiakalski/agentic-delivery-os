@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-417"
-revision: 7
+revision: 8
 generatedBy: "contract path-sync@0.1.0"
 title: "M4-S46: A stop or restart of the daemon leaves in-flight lanes running, and an upgrade starts the daemon again (M4)"
 kind: "fix"
@@ -208,7 +208,6 @@ work:
         - "packages/core/src/domain/daemon-supervisor.ts"
         - "packages/adapters/src/daemon/supervisor.ts"
         - "packages/core/src/contracts/daemon.ts"
-        - "packages/core/src/app/daemon-supervisor.ts"
         - "packages/cli/src/daemon-compose.ts"
         - "doc/decisions/TDR-0095-daemon-owned-state-service-lifecycle-migrated-verdict.md"
         - "doc/decisions/00-index.md"

@@ -964,6 +964,8 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "renderCoordinatorTick",
   ],
   "cli/src/daemon-compose.ts": [
+    "DAEMON_SUPERVISED_START_CONFIRM_POLL_MS",
+    "DAEMON_SUPERVISED_START_CONFIRM_TIMEOUT_MS",
     "createBlockerAnswerConsumer",
     "createDaemonCommandRuntime",
     "resolveProjectDaemonSettings",

@@ -100,7 +100,8 @@ describe("PH-05 the current truth states the delivered shard container and reten
       "repository group store",
       "change shard",
       "per shard",
-      "one in-memory engine per shard",
+      "isolated per-root engines",
+      "with its own sequence, chain and fence",
       "composed `readRecords()`",
     ]);
   });
@@ -119,7 +120,8 @@ describe("PH-05 the current truth states the delivered shard container and reten
   test("the non-functional page replaces the falsified writer, migration and retention sentences", () => {
     const text = read(NONFUNCTIONAL);
     expectTokens(NONFUNCTIONAL, text, [
-      "two writers never share one shard",
+      "no root is served by two writers while the host service is live",
+      "each with its own fence",
       "one-time `state split`",
       "pre-split",
       "group-scoped records",

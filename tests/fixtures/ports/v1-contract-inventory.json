@@ -1110,6 +1110,7 @@
       "DaemonInstanceRecord",
       "DaemonLaneClassification",
       "DaemonLaneCounts",
+      "DaemonLaneExecutionIdentity",
       "DaemonLaneLedgerPosition",
       "DaemonLaneLiveness",
       "DaemonLaneLivenessClassification",
@@ -1122,6 +1123,8 @@
       "DaemonPreemptionBoundary",
       "DaemonPreemptionRecord",
       "DaemonPreemptionState",
+      "DaemonProcessGroupCensus",
+      "DaemonProcessGroupCensusMember",
       "DaemonProcessPort",
       "DaemonReconciliationAction",
       "DaemonReconciliationLane",
@@ -7409,9 +7412,12 @@
       "QueueLaneSeatVerification",
       "QueueLaneState",
       "QueueLanesData",
+      "QueueLeaseCapacityBasis",
       "QueueLeaseOperation",
       "QueueLeaseProjection",
       "QueueLeaseRecord",
+      "QueueLeaseReleaseEvidence",
+      "QueueLeaseReleaseEvidenceKind",
       "QueueLeaseScope",
       "QueueLeaseStatus",
       "QueueListData",
@@ -8606,7 +8612,9 @@
     "WorkItemRelation",
     "WorkflowMap"
   ],
-  "credentialPort": ["CredentialPort"],
+  "credentialPort": [
+    "CredentialPort"
+  ],
   "envelope": [
     "DEGRADATION_REASONS",
     "DegradationReason",
