@@ -179,7 +179,8 @@ const daemonGate = async (
   runtime: InstallRuntime,
   stopDaemon: boolean,
 ): Promise<
-  | { readonly ok: true; readonly state: "absent" | "stopped" }
+  | { readonly ok: true; readonly state: "absent" }
+  | { readonly ok: true; readonly state: "stopped"; readonly stopped: InstallDaemonState }
   | { readonly ok: false; readonly refusal: Refusal }
 > => {
   const state = await runtime.daemon.status();
@@ -187,7 +188,55 @@ const daemonGate = async (
   if (!stopDaemon) return { ok: false, refusal: daemonRefusal(state) };
   const stopped = await runtime.daemon.stop();
   if (!stopped.ok) return { ok: false, refusal: daemonRefusal(state) };
-  return { ok: true, state: "stopped" };
+  return { ok: true, state: "stopped", stopped: state };
+};
+
+/** The exact command that starts an unsupervised daemon, brand-derived. */
+const daemonStartCommandOf = (runtime: InstallRuntime, state: InstallDaemonState): string =>
+  state.startCommand ?? `${runtime.invokedIdentity} daemon start`;
+
+/**
+ * After the artifact swap, start a stopped unit-managed daemon again through
+ * its recorded supervisor and wait for a fresh instance; an unsupervised
+ * daemon starts nothing and reports the exact start command instead.
+ */
+const daemonOutcomeAfterSwap = async (
+  runtime: InstallRuntime,
+  gate: { readonly state: "absent" } | { readonly state: "stopped"; readonly stopped: InstallDaemonState },
+): Promise<
+  | {
+      readonly ok: true;
+      readonly fields: Pick<
+        InstallOutcome,
+        "daemon" | "daemonInstance" | "daemonStartCommand"
+      >;
+    }
+  | { readonly ok: false; readonly refusal: Refusal }
+> => {
+  if (gate.state !== "stopped") return { ok: true, fields: { daemon: gate.state } };
+  const startCommand = daemonStartCommandOf(runtime, gate.stopped);
+  if (gate.stopped.supervised !== true) {
+    return {
+      ok: true,
+      fields: { daemon: "stopped-not-supervised", daemonStartCommand: startCommand },
+    };
+  }
+  const started = await runtime.daemon.startSupervised();
+  if (!started.ok) {
+    return {
+      ok: false,
+      refusal: internalFailure(
+        `the artifact is installed, but the supervised daemon could not be started again ` +
+          `(${started.code ?? "daemon.state-recovery-failed"}` +
+          `${started.detail === undefined ? "" : `: ${started.detail}`}); ` +
+          `start it with \`${startCommand}\``,
+      ),
+    };
+  }
+  return {
+    ok: true,
+    fields: { daemon: "drained-and-started-again", daemonInstance: started.instance },
+  };
 };
 
 /**
@@ -1016,6 +1065,8 @@ const runInstall = async (
     withDefinitionsGroup(recordToWrite, definitions.group, record),
   );
   const finalRecord = readRecord(runtime);
+  const daemonOutcome = await daemonOutcomeAfterSwap(runtime, gate);
+  if (!daemonOutcome.ok) return daemonOutcome.refusal;
 
   return {
     data: {
@@ -1030,7 +1081,7 @@ const runInstall = async (
       slot: slotReportOf(runtime, finalRecord),
       recordPath: runtime.recordPath,
       recordState: written ? "current" : "record-stale",
-      daemon: gate.state,
+      ...daemonOutcome.fields,
       advisories: [...advisories, ...definitionsAdvisory(definitions.outcome)],
       definitions: definitions.outcome,
       ...(profilePlan.block === undefined

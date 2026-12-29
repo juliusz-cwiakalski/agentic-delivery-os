@@ -43,7 +43,11 @@ import {
   resolveCredentialSourceKey,
   runHarnessExport,
 } from "@delivery-os/adapters/credentials";
-import { createNodeProcessPort, createUnixTransport } from "@delivery-os/adapters/daemon";
+import {
+  createNodeProcessPort,
+  createSupervisorAdapter,
+  createUnixTransport,
+} from "@delivery-os/adapters/daemon";
 import {
   acquireFileConfig,
   changeLockFilePath,
@@ -20120,35 +20124,108 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // The definitions source reads (GH-415 DM-7): the two local reads over
       // the injected runner, composed here so no install surface names a spawn.
       const installSourceRead = createInstallSourceRead({ runner: processGitRunner });
+      const installPlatform =
+        process.platform === "darwin" ? "darwin" : process.platform === "win32" ? "win32" : "linux";
+      const installUnit = `${brand.binaryName}-daemon.service`;
+      const installStartCommand = `${brand.binaryName} daemon start`;
+      const installSupervisorConfigDirectory = supervisorConfigDirectoryFor({
+        environment,
+        homeDirectory,
+      });
+      const installSupervisor = () =>
+        facts.supervisor ??
+        createSupervisorAdapter({
+          platform: installPlatform,
+          configDirectory: installSupervisorConfigDirectory ?? daemonDirectory,
+          unit: installUnit,
+          scope: daemonScopeDigest(daemonDirectory),
+          environmentName: stateScopeEnvironmentName(brand.environmentPrefix),
+          stateDirectory: hostRoot,
+        });
+      const installSupervisorFacts = (): { readonly supervised: boolean } => {
+        try {
+          const inspection = installSupervisor().inspect();
+          return { supervised: inspection.supported && inspection.descriptor.installed };
+        } catch {
+          return { supervised: false };
+        }
+      };
+      const readDaemonInstallStatus = async (): Promise<{
+        readonly running: boolean;
+        readonly instanceId?: string;
+        readonly pid?: number;
+      }> => {
+        const read = await daemonRuntime.status({ live: false });
+        if (typeof read !== "object" || read === null || !("data" in read)) {
+          return { running: false };
+        }
+        const data = (read as { readonly data?: unknown }).data;
+        if (typeof data !== "object" || data === null) return { running: false };
+        const snapshot = data as {
+          readonly instance?: { readonly instanceId?: unknown; readonly pid?: unknown };
+          readonly heartbeat?: { readonly state?: unknown };
+        };
+        const running = snapshot.heartbeat?.state === "running";
+        const instance = snapshot.instance;
+        if (!running) return { running: false };
+        return {
+          running: true,
+          ...(typeof instance?.instanceId === "string"
+            ? { instanceId: instance.instanceId }
+            : {}),
+          ...(typeof instance?.pid === "number" ? { pid: instance.pid } : {}),
+        };
+      };
+      let stoppedInstanceId: string | undefined;
       const daemonPort: InstallDaemonPort = {
         status: async () => {
-          const read = await daemonRuntime.status({ live: false });
-          if (typeof read !== "object" || read === null || !("data" in read)) {
-            return { running: false };
-          }
-          const data = (read as { readonly data?: unknown }).data;
-          if (typeof data !== "object" || data === null) return { running: false };
-          const snapshot = data as {
-            readonly instance?: { readonly instanceId?: unknown; readonly pid?: unknown };
-            readonly heartbeat?: { readonly state?: unknown };
+          const snapshot = await readDaemonInstallStatus();
+          const supervisor = installSupervisorFacts();
+          return {
+            ...snapshot,
+            supervised: supervisor.supervised,
+            startCommand: installStartCommand,
           };
-          const running = snapshot.heartbeat?.state === "running";
-          const instance = snapshot.instance;
-          return running
-            ? {
-                running: true,
-                ...(typeof instance?.instanceId === "string"
-                  ? { instanceId: instance.instanceId }
-                  : {}),
-                ...(typeof instance?.pid === "number" ? { pid: instance.pid } : {}),
-              }
-            : { running: false };
         },
         stop: async () => {
+          const before = await readDaemonInstallStatus();
           const stopped = await daemonRuntime.stop({ mode: "drain" });
-          return typeof stopped === "object" && stopped !== null && "data" in stopped
-            ? { ok: true }
-            : { ok: false };
+          if (typeof stopped !== "object" || stopped === null || !("data" in stopped)) {
+            return { ok: false };
+          }
+          stoppedInstanceId = before.instanceId;
+          return { ok: true };
+        },
+        startSupervised: async () => {
+          const started = installSupervisor().start({ unit: installUnit });
+          if (!started.ok) {
+            return { ok: false, code: started.code, detail: started.detail };
+          }
+          const deadline = (facts.clock?.nowMs() ?? Date.now()) + 5_000;
+          for (;;) {
+            const snapshot = await readDaemonInstallStatus();
+            if (
+              snapshot.running &&
+              snapshot.instanceId !== undefined &&
+              snapshot.instanceId !== stoppedInstanceId &&
+              snapshot.pid !== undefined
+            ) {
+              return {
+                ok: true,
+                instance: { instanceId: snapshot.instanceId, pid: snapshot.pid },
+              };
+            }
+            if ((facts.clock?.nowMs() ?? Date.now()) >= deadline) {
+              return {
+                ok: false,
+                code: "daemon.state-recovery-failed",
+                detail: "no-fresh-daemon-instance",
+              };
+            }
+            await new Promise<void>((resolve) => {
+              setTimeout(resolve, 50);
+            });
+          }
         },
       };
       const stateServiceStatus: NonNullable<

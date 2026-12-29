@@ -309,7 +309,15 @@ describe("TC-GH415-DEF-007 a refused artifact install performs no definitions wr
             runningArtifactPath: running.path,
             identity: IDENTITY,
             git: resolvedCheckout(target.source.checkout),
-            daemon: { status: async () => ({ running: true }), stop: async () => ({ ok: true }) },
+            daemon: {
+              status: async () => ({ running: true }),
+              stop: async () => ({ ok: true }),
+              startSupervised: async () => ({
+                ok: false,
+                code: "daemon.state-recovery-failed",
+                detail: "no supervisor",
+              }),
+            },
             environment: { HOME: target.scratch.home },
           }),
           code: "install.daemon.running",

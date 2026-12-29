@@ -307,11 +307,22 @@ export type InstallOutcome = {
   readonly recordState: InstallRecordState;
   readonly reconciliation?: InstallReconciliationReport;
   /**
-   * The daemon disposition: `absent` or `stopped` on a real run, and
-   * `unchecked` on a dry-run, whose branch is entered before the guard and so
-   * never reads or stops the daemon (F-11, NFR-5).
+   * The daemon disposition: `absent`, `stopped`, `drained-and-started-again`
+   * or `stopped-not-supervised` on a real run, and `unchecked` on a dry-run,
+   * whose branch is entered before the guard and so never reads, stops or
+   * starts the daemon (F-11, NFR-5; GH-417 C-14).
    */
-  readonly daemon: "absent" | "running" | "stopped" | "unchecked";
+  readonly daemon:
+    | "absent"
+    | "running"
+    | "stopped"
+    | "unchecked"
+    | "drained-and-started-again"
+    | "stopped-not-supervised";
+  /** The fresh daemon instance started again through its supervisor. */
+  readonly daemonInstance?: { readonly instanceId: string; readonly pid: number };
+  /** The exact command an operator runs for an unsupervised stopped daemon. */
+  readonly daemonStartCommand?: string;
   readonly advisories: readonly string[];
   readonly pathBlock?: InstallPathBlockRecord;
   readonly plan?: readonly string[];
@@ -382,12 +393,24 @@ export type InstallDaemonState = {
   readonly running: boolean;
   readonly instanceId?: string;
   readonly pid?: number;
+  /** Whether a recorded supervisor manages the daemon's unit. */
+  readonly supervised?: boolean;
+  /** The exact start command an operator runs when no supervisor manages it. */
+  readonly startCommand?: string;
 };
 
-/** The delivered daemon read and stop paths, composed by the edge. */
+/** The delivered daemon read, stop and supervised-start paths, composed by the edge. */
 export type InstallDaemonPort = {
   readonly status: () => Promise<InstallDaemonState>;
   readonly stop: () => Promise<{ readonly ok: boolean; readonly detail?: string }>;
+  /**
+   * Ask the recorded supervisor to start the unit, confirm it with the service
+   * manager and wait for a fresh daemon instance.
+   */
+  readonly startSupervised: () => Promise<
+    | { readonly ok: true; readonly instance: { readonly instanceId: string; readonly pid: number } }
+    | { readonly ok: false; readonly code?: string; readonly detail?: string }
+  >;
 };
 
 /**

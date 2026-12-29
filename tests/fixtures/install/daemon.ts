@@ -1,14 +1,19 @@
 /**
  * The daemon seam for lifecycle cases (GH-346 F-9, AC-F9-4; ORDER-TP-1).
  *
- * One injected port answers the live-holder read and appends every stop to one
- * ORDERED log, so "the stop happens before the swap" is a comparison and a
- * refusal's "no daemon action" is an empty log rather than a claim.
+ * One injected port answers the live-holder read and appends every stop or
+ * supervised start to one ORDERED log, so "the stop happens before the swap"
+ * is a comparison and a refusal's "no daemon action" is an empty log rather
+ * than a claim.
  */
 import type {
   InstallDaemonPort,
   InstallDaemonState,
 } from "../../../packages/core/src/contracts/install";
+
+export type InstallDaemonStartResult = Awaited<
+  ReturnType<InstallDaemonPort["startSupervised"]>
+>;
 
 export type RecordingDaemon = {
   readonly port: InstallDaemonPort;
@@ -16,6 +21,7 @@ export type RecordingDaemon = {
   readonly state: () => InstallDaemonState;
   setRunning: (state: InstallDaemonState) => void;
   readonly setStopResult: (ok: boolean) => void;
+  readonly setStartResult: (result: InstallDaemonStartResult | undefined) => void;
 };
 
 /** Build one recording daemon seam. */
@@ -24,6 +30,10 @@ export const createRecordingDaemon = (
 ): RecordingDaemon => {
   let state = initial;
   let stopResult = true;
+  let startResult: InstallDaemonStartResult | undefined = {
+    ok: true,
+    instance: { instanceId: "started-instance", pid: 4343 },
+  };
   const entries: string[] = [];
   return {
     port: {
@@ -33,7 +43,24 @@ export const createRecordingDaemon = (
       },
       stop: async () => {
         entries.push("stop");
-        return stopResult ? { ok: true } : { ok: false, detail: "injected stop failure" };
+        if (!stopResult) return { ok: false, detail: "injected stop failure" };
+        state = { ...state, running: false };
+        return { ok: true };
+      },
+      startSupervised: async () => {
+        entries.push("start-supervised");
+        if (startResult === undefined) {
+          return { ok: false, code: "daemon.state-recovery-failed", detail: "no start result" };
+        }
+        if (startResult.ok) {
+          state = {
+            ...state,
+            running: true,
+            instanceId: startResult.instance.instanceId,
+            pid: startResult.instance.pid,
+          };
+        }
+        return startResult;
       },
     },
     log: () => [...entries],
@@ -43,6 +70,9 @@ export const createRecordingDaemon = (
     },
     setStopResult: (ok) => {
       stopResult = ok;
+    },
+    setStartResult: (result) => {
+      startResult = result;
     },
   };
 };
