@@ -1,0 +1,87 @@
+# Readiness Review Iteration 2
+
+Verdict: READY
+Work Item: GH-417
+Date: 2026-12-29
+Pause Required: no
+
+## Facet Summary
+- spec_completeness: PASS
+- ac_quality: PASS
+- plan_coverage: PASS
+- test_traceability: PASS
+- cross_artifact_consistency: PASS
+- decision_capture: PASS
+- system_spec_consistency: PASS
+- plan_doc_update_coverage: PASS
+- plan_code_area_coverage: PASS
+- dod_defined: PASS
+
+## Artifact set and delta read
+- `jaiship review rounds allowed GH-417 --reader pre-code-reader --round 2` -> `allowed=yes material_findings=4 large=yes ceiling=3 escalation=yes`, reason round 2 is earned by a material finding.
+- `jaiship context bundle GH-417 --for pre-code-reader --ref GH-417` -> shape `phased`, flags `contract, thin-coverage, first-of-a-kind, data, irreversible`, state `pre_code_read`, revision 3, bundle `sha256:37e771fde0550212cbc39716c7fbb4b9aa10bbe6646dec447f3c80a3fbef968a`, sections `ticket, goal, facts, criteria, decisions, proofs, work, flags`; missing `ticket — the tracker read was not supplied`; warning words-per-criterion 115. The offline bundle printed only its header, so sections were served with `jaiship context get GH-417 --section <id> --role pre-code-reader --reason "round2 review of rev1->3 delta"` (goal, facts, criteria, decisions, proofs, work, flags) and the stored contract read for the exact path/phase/step/flags fields.
+- Delta since round 1 (contract revision 1 -> 3): commits `4f8338e59` (rev 2 `contract set`; allocates AC-16..19, VFACT-11, PROOF-16..19, TC-16..19, PH-09, NG-09, PH-02-S04/S05, PH-06-S04, PH-09-S01..S03), `0083789ca` (rev 3 `contract add`; allocates RSK-01..10), `6d540a81a` (owner `contract classify`, flags data+irreversible active), `0ea8478f2` (blockers publish revision 1 owner gate `irreversible requires sign-off`), `bd5625dbd` (`blockers answer GH-417 1 --flag irreversible`, revision 2, signature basis in commit/event), `b176a5581` (pm-notes), `0fe0a3756`/`60c51be2d`/`71a2d99c4` (workflow phase transitions). No source file changed in the delta.
+- `jaiship brief change GH-417` -> revision 3, active flags all five; add-ons unmet at this state (position-met at delivery/gates per `packages/core/src/domain/change-brief.ts:418-437`), irreversible sign-off not listed (met); open items none; DEC-01..09; definition-of-done shows PROOF-01..19 unproven before delivery.
+- `jaiship blockers list GH-417` -> change arm revision 2, blockers/questions/decisions empty; `chg-GH-417-open-items.yaml` revision 2 empty. The answered owner gate and its basis remain in commit `bd5625dbd` and capsule event sequence 31 (`change.classified:GH-417:irreversible` reason: rollback plan in contract DEC-09/RSK, five-package minor changeset testkit absent, no ledger/schema migration, merge authority retained by human owner).
+- `jaiship plan validate GH-417` -> `verdict=valid`, artifact `yaml:chg-GH-417-contract.yaml`, tier `full`, `readyForDevelopment=true`.
+- `jaiship lint change GH-417` -> `verdict=pass` (parse/schema, identifiers, proof-join, paths, commands, secrets, shape, provenance, measures all pass; only expected not-started/impact-bounded/ci-mirror warnings).
+- `jaiship preflight GH-417` -> `verdict=pass checks=8 misses=0` (citations 33, versions 0, commands 36, literals 40, gates 38, obligations 19, impact 130; typed-block skipped because tracker read not supplied).
+- `jaiship workflow status GH-417` -> state `pre_code_read`, shape `phased`, branch `fix/GH-417/daemon-stop-preserves-lanes-and-upgrade-restarts`, agent `readiness-reviewer`.
+- Source ticket `GH-417` read with `gh issue view 417 --json body,comments`: body, maintainer decision 2026-12-18 (M7 prerequisite), and 2026-12-29 M7 acceptance addendum.
+
+## Reproduction (read-only)
+Established:
+- `bun test` over the 12-suite `cmd-characterization-baseline` command (daemon-supervisor-install, daemon-stop-safety, daemon-status, install-lifecycle-daemon, state-service-process, state-service-routing, daemon-reconciliation, daemon-lane-supervision, daemon-crash-restart, queue-lane-lease, daemon-effects, harness-host-stream): `96 pass, 0 fail, 689 expect() calls, Ran 96 tests across 12 files [3.91s]`, exit 0 — matches PROOF-16's 96/12 base claim (before the TC-16 case is added).
+- `bun test` over the 28-suite `cmd-consumer-check` command: `293 pass, 0 fail, 6334 expect() calls, Ran 293 tests across 28 files [34.34s]`, exit 0 — matches PROOF-17's 293/28 base claim. All 28 command paths are present in `work.impactAnswers` (147 total answered paths); all listed files exist.
+- Every phase path exists except the declared new `.changeset` path (`edit: add`); TC-01..TC-19 paths exist; TC-01..TC-16 and TC-18/TC-19 are declared in phase paths; TC-17 (`tests/behaviour/daemon-degradation.test.ts`) is a consumer suite run by cited `cmd-consumer-check` (not edited). No non-acceptance phase declares `tests/acceptance/**`; PH-01 (`executor: acceptance-author`, `dependsOn: []`) owns both acceptance paths, and PH-02..PH-07/PH-09 depend transitively on PH-01.
+- `packages/core/src/domain/acceptance-guard.ts:92` `acceptancePhaseOrderViolation` (governed by active `data`) is satisfied by PH-01 preceding every coder phase in array/id/transitive-dependency order; `lint change`, `plan validate` and `preflight` all pass with `data` active. `acceptancePathViolation` protects the two PH-01-owned acceptance paths.
+- Acceptance files exist on base and are command-level suites (GH-542/GH-540 precedence) so PH-01 can add expected-red vectors with only a `ts-typecheck` verify; PH-09 `ts-aggregate` (`pnpm check` includes `pnpm typecheck` with `tests/acceptance/tsconfig.verification-evidence.json` and `pnpm test` over `tests/**`) executes them after coder phases.
+- Effect-owner implementation paths exist and carry the referenced symbols: `packages/core/src/app/effects.ts` (`appendOutboxEffect:151`, `appendCommandReceipt:197`, `appendCommitEffectClose:351`, `recoverCommitEffect:531`, `detectDaemonEffects:606`), `packages/core/src/app/outbox.ts`, `packages/core/src/app/outbox-drainer.ts`, `packages/core/src/domain/effect-protocol.ts`, `packages/cli/src/edge.ts`. `contracts/effects.ts:47-65` `OutboxEffectRecord` carries state/identity only; `CommandReceiptRecord` at :67-76 carries `evidence: readonly EffectEvidence[]` at :73; `contracts/queue.ts:58-73` `QueueLeaseRecord` has no capacity basis/effectId/releaseEvidence yet.
+- Owner flags and gate: event sequence 25 records `change.classified` flags `[data, irreversible]` at revision 3 with role owner in commit `6d540a81a` (`Role: owner`); event sequence 31 records the `irreversible` signature reason with delegated owner authority and rollback basis; `jaiship brief change GH-417` treats the irreversible sign-off add-on as met. No human signature is forged or claimed; the basis is explicit in commit `bd5625dbd`, event 31, DEC-09 and notes.
+- Characterization baseline ordering: PH-02 steps array order is S01 (PM-dispatched @decision-advisor TDR act, no source), S02 (add TC-16 case and run `cmd-characterization-baseline` green on base, step verify cites the command), S03 (first source edit in `daemon-supervisor.ts` and adapter), S04/S05 (tests). The baseline command genuinely runs before the first source edit.
+- Consumer check coverage: PH-06-S04 and PH-09-S03 cite `cmd-consumer-check`; PH-06 verify and PH-09 verify both cite it; `work.commands` defines it once over the 28 impactAnswers suites.
+- Stale doc inventory unchanged (VFACT-09); `goal.docs` 22 pages unchanged; PH-08 doc-syncer paths are 19 doc pages (features/specs/guides/test specs) and exclude decision records; PH-02-S01 decision paths are TDR-0095, 00-index, 00-register; TDR-0090 is not edited.
+- AC-10 remedy gap: `tests/structure/error-table.test.ts:2033` pins the exact old `queue.lease-conflict` remediationHint string; `tests/fixtures/events/error-table-baseline.json:52`, `tests/fixtures/queue/golden/queue-lease-conflict.json`, `packages/core/src/contracts/error-table.ts:1478-1486` and `doc/spec/features/feature-result-contract.md:287` carry the same wording; error-table test paths are declared in PH-09.
+
+Not established / limits:
+- `pnpm check` / `ts-aggregate` and the systemd user-manager integration were not executed in this read-only pass; obligation base/candidate legs and mutation remain for delivery gates as expected.
+- The tracker was not supplied to the bundle (`missing: ticket`), so the ticket was read directly with `gh`; `preflight` typed-block check remained skipped for the same reason; `blockers list` revision 2 is empty.
+- No source, contract, docs or events files were edited by this reader; readiness records are written under `readiness-review/`, and findings/verdict transitions are recorded through the `review` family.
+
+## Prior findings resolution
+- RFIND-01 resolved by pre-code-reader: rev 3 adds AC-16/PROOF-16/TC-16 `cmd-characterization-baseline` at PH-02-S02 before first source edit and AC-17/PROOF-17/TC-17 `cmd-consumer-check` over the 28 impactAnswers suites in PH-06/PH-09 verify; DEC-09/notes updated; counts reproduced green.
+- RFIND-02 resolved by pre-code-reader: data and irreversible are active and owner-confirmed (classify `--role owner`, commit `6d540a81a`), the irreversible owner gate revision 1 is published and answered (revision 2, commit `bd5625dbd`, rollback/sign-off basis recorded), PH-01 is the first `executor: acceptance-author` phase (`dependsOn: []`) owning both `tests/acceptance` paths, coder phases depend transitively and declare no acceptance path, AC-18/PROOF-18/TC-18 acceptance tests first and AC-19/PROOF-19/TC-19 concurrency rehearsal are concrete, rollback plan and RSK-01..10 are present, and lint/plan validate/preflight pass with the acceptance guard active.
+- RFIND-03 resolved by pre-code-reader: PH-02-S01 is a PM-dispatched `@decision-advisor` decision act for TDR-0095/index/register with doc-syncer explicitly excluded; PH-08 doc-syncer depends on PH-02..PH-07 and reconciles doc-only paths after implementation lands; PH-09 coder owns doc tests/changeset after PH-08.
+- RFIND-04 resolved by pre-code-reader: VFACT-07 corrected; PH-06 declares the five effect-owner paths plus `contracts/effects.ts`/`contracts/queue.ts`, and PH-06-S02 defines `QueueLeaseRecord` capacityBasis/effectId/releaseEvidence linked to terminal applied/failed `CommandReceiptRecord` provider evidence; AC-11/PROOF-11/TC-11 implementable inside PH-06 paths.
+- RFIND-05 resolved by pre-code-reader: VFACT-10 now states the reproduced 76/8 cited command and 486/17 full battery.
+- RFIND-06 resolved by pre-code-reader: VFACT-11 records the ticket harness-mode observation as historical under TDR-0100; no AC/proof depends on it.
+- RFIND-07 resolved by pre-code-reader: flags.risks now carries RSK-01..RSK-10 and the false empty-flags/empty-risks prose is gone; residual stale current-revision flag prose is recorded as non-material RFIND-08.
+
+## Facet evidence (delta-touched facets re-evaluated)
+- spec_completeness: PASS — ticket body requirements (required behaviour 1-3, acceptance criteria 1-5, guide, dry-run, integration skip) and every 2026-12-29 addendum clause (one host service/logical database AC-08/OQ-01, survivor census/vouch/park/quarantine AC-09, process capacity AC-10, effect-owner external capacity AC-11, service-manager restart/no second owner AC-02/03/05, own-process stop AC-01/DEC-01, file-backed output AC-12, TDR amendment AC-14) remain covered by AC-01..19; no ticket requirement was dropped in rev 3.
+- ac_quality: PASS — AC-16 (baseline before first source edit, 96/12 reproduced), AC-17 (named consumer check over 28 impactAnswers suites, 293/28 reproduced), AC-18 (acceptance tests written first by PH-01, expected-red base), AC-19 (concurrency rehearsal on two roots + lazy root + restart/claim) are observable, testable and non-overlapping with AC-01..15.
+- plan_coverage: PASS — PH-01 covers AC-18/19; PH-02-S02 baseline AC-16 before source S03; PH-03..PH-07 cover AC-01..12; PH-08 docs cover AC-13; PH-09 pins AC-13/14/15 and runs consumer check, baseline and aggregate; every AC maps to a phase step and verify.
+- test_traceability: PASS — AC-01..19 each map to PROOF-01..19 and TC-01..19 (19/19 obligations pass preflight); new TC-16..19 test paths exist and are declared/covered; TC-17 is exercised by cited `cmd-consumer-check`; PROOF-16/17 expectedOnBase green matches reproduced 96/12 and 293/28; PROOF-18/19 expectedOnBase red matches base refusal/quarantine absence.
+- cross_artifact_consistency: PASS — ticket/addendum -> goal -> API-1..6 -> AC-01..19 -> PROOF/TC -> PH-01..09 align; flags active all five match stored flags and owner classification; owner gate answered; phase executor/order matches acceptance guard and doc-syncer landed-change rule; residual stale flag prose is non-material RFIND-08 and the error-table test pin omission is non-material RFIND-09.
+- decision_capture: PASS — DEC-08 and PH-02-S01 route the TDR-0095 amendment through PM-dispatched `@decision-advisor` with TDR-0090 unedited; PH-08 doc-syncer reconciliation after code; OQ-01/OQ-02/OQ-03 defaults recorded; irreversible rollback basis recorded in DEC-09/RSK/notes/event; no `needs_human_input` item needs a pause.
+- system_spec_consistency: PASS — VFACT-09 stale-doc inventory unchanged and reconciled in PH-08; TDR-0095/00-index/00-register in PH-02-S01; TDR-0090 untouched; feature-result-contract row 287 included in PH-08-S01 stale-TTL wording removal.
+- plan_doc_update_coverage: PASS — `goal.docs` 22 pages still cover every stale current-truth statement and the guide; PH-08 declares 19 doc paths, PH-02-S01 declares TDR-0095/index/register, PH-09 declares doc test pins and changeset.
+- plan_code_area_coverage: PASS — each phase declares blast-radius paths; PH-01 owns only the two acceptance test paths; PH-06 declares the effect-owner implementation paths; PH-08 doc-syncer paths are docs only; PH-09 declares changeset, inventory, error-table and doc tests; no coder phase owns acceptance paths.
+- dod_defined: PASS — AC-01..19 with merge-required PROOF-01..19, TC-01..19, cited commands and verify gates define a testable Done; only remaining open findings are two non-material useful findings for PM acceptance and the expected unproven proofs before delivery.
+
+## Findings
+1. [useful|minor] cross_artifact_consistency — chg-GH-417-contract.yaml#flags.risks RSK-01 (line 683), DEC-09 (lines 128-129), goal.deliveryRequest.verification/commitMessage (lines 10, 14), note rollback-and-owner-gates (line 696) (RFIND-08)
+   Gap: stored `flags.active` is `[contract, thin-coverage, first-of-a-kind, data, irreversible]` with owner classification recorded in commit `6d540a81a` and event sequence 25, and the irreversible owner gate is answered (revision 2, commit `bd5625dbd`, event 31; `jaiship brief` shows sign-off met), while DEC-09, goal verification/commitMessage, the rollback note and RSK-01 still state stored `flags.active` is contract, thin-coverage and first-of-a-kind and data/irreversible are "not yet confirmed at this revision". Stored flags/risks and the gates are consistent, so no facet fails.
+   Suggested remediation target: contract
+   Suggested fix: refresh DEC-09, goal delivery text, the rollback note and RSK-01 to all five active flags and the recorded owner confirmation/sign-off basis (rollback plan, commit `bd5625dbd`, blockers revision 2).
+
+2. [useful|minor] plan_coverage — chg-GH-417-contract.yaml#PH-09-S02 (line 507) vs PH-06-S02 (line 505) (RFIND-09)
+   Gap: PH-06-S02 changes the `queue.lease-conflict` remedy wording required by AC-10 but PH-09-S02 enumerates doc/test reconciliations without naming the existing exact pin at `tests/structure/error-table.test.ts:2033` (old "reach the lease TTL" remediationHint) or the companion error-table tests; the path is already declared in PH-09 paths and PH-09-S03 runs `ts-aggregate`, so the failure is caught before merge and no facet fails.
+   Suggested remediation target: contract
+   Suggested fix: name the `tests/structure/error-table.test.ts` remedy pin update (and the error-table sync/baseline expectations) in PH-09-S02 so the AC-10 wording change lands with its pin.
+
+## Round outcome
+- No material finding remains: RFIND-01..07 resolved by pre-code-reader and closed by this pass verdict; two new non-material useful findings recorded as RFIND-08 (contract flags prose) and RFIND-09 (error-table pin step naming), neither failing a facet and neither earning a further round.
+- Verdict: `pass`, READY. Round 2 is the earned round from round 1's material findings; no further pre-code round is earned by this round (no material finding).
+- Next: PM/CEO may accept the two useful findings (RFIND-08, RFIND-09) and advance to delivery; readiness records live under `readiness-review/readiness-iter-1.md`, `readiness-iter-1-findings.yaml`, `readiness-iter-2.md`, `readiness-iter-2-findings.yaml`.
+- Review commits in this round: findings add-batch `ab90bac0b`; resolves `1a406bdd5`, `5eb3be5bb`, `419b3fd1f`, `9c56a9c2d`, `ab31e6db0`, `4bd192ebb`, `6a1efe9b3`; pass verdict `a38a968a4`. `jaiship review finding list GH-417` after verdict: RFIND-01..07 closed, RFIND-08/09 raised useful non-material. The readiness-report files are untracked because `jaiship commit` does not stage untracked `readiness-review/` paths (dry-run lists them as `untrackedNotStaged`); they ride the next normal delivery commit, and no events were hand-edited.
