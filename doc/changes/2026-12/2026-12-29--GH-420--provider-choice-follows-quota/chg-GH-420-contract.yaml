@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-420"
 revision: 2
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Provider choice follows quota: admission reads a fresh observation and parks an entry with headroom"
 kind: "feature"
 changeType: "feat"
@@ -583,7 +583,7 @@ work:
     - {path: "tests/types/owner-gate-sla-audience.type-test.ts", reason: "Existing reference to OwnerGateSlaAudience (owner-gate-sla.ts); GH-420 preserves these exported consumer contracts and changes only quota observation refresh, quota-headroom parks, projection/peak-multiplier evaluation, read-only provider explain, status/board observation evidence, daemon scheduling, release metadata and current-truth documentation."}
     - {path: "tests/types/provider-profile.type-test.ts", reason: "Existing reference to EnvRecordName (provider-profile.ts); GH-420 preserves these exported consumer contracts and changes only quota observation refresh, quota-headroom parks, projection/peak-multiplier evaluation, read-only provider explain, status/board observation evidence, daemon scheduling, release metadata and current-truth documentation."}
 flags:
-  active: []
+  active: ["thin-coverage", "contract", "first-of-a-kind"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "Adding the subscription profile, watch policy keys, closed quota-headroom vocabulary, provider.observation record kind and additive contract exports breaks exact config-pin, contract-inventory, evidence-bounds, state-shard/additivity, help/coverage and doc-conformance tests.", mitigation: "Update every affected test/fixture in the changing phase (cmd-pins suite), keep additions in existing files so inventory.json stays unchanged, and run cmd-pins before each phase handover and again in PH-06."}
