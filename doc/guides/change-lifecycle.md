@@ -6,7 +6,7 @@ ados_distribution: redistributable
 id: GUIDE-CHANGE-LIFECYCLE
 status: Draft
 created: 2026-02-03
-last_updated: 2026-12-26
+last_updated: 2026-12-29
 owners: ["engineering"]
 summary: "End-to-end change delivery workflow (planning to PR) with PM-led gates, artifacts, proof obligations and verification evidence."
 links:

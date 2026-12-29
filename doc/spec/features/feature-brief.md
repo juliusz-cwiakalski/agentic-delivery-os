@@ -3,7 +3,7 @@ ados_distribution: internal
 id: SPEC-BRIEF
 status: Current
 created: 2026-11-06
-last_updated: 2026-12-23
+last_updated: 2026-12-29
 owners: ["engineering"]
 service: delivery-os
 summary: "The read-only brief command: its delivery.brief.v1 portfolio payload as one deterministic, decision-first, one-screen render projected from the same injected collector facts as the status digest (ten closed render surfaces, two named placeholders, three decision-first anchor groups, the spend citation, and the providers park fields), and its additive `brief change <ref>` form as delivery.change-brief.v1 carrying the folded state, the ranked typed open items, the flags with add-on met-ness from the one pure owner add-on rule, the accepted decisions, the last handover summary, the host-local read measures, the optional definition-of-done proof view over recorded obligation statuses, and the missing list, with no timestamp, duration, token count or retrospective note."

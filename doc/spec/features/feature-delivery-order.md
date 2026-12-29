@@ -3,7 +3,7 @@ ados_distribution: internal
 id: SPEC-DELIVERY-ORDER
 status: Current
 created: 2026-12-12
-last_updated: 2026-12-12
+last_updated: 2026-12-29
 owners: ["engineering"]
 service: delivery-os
 summary: "The declared-path overlap read and the prep wave: `queue plan --overlap [<ref>...]` reports the pairwise declared-path matrix, the shared files with their declaring refs and the conflict-prone flags, then one deterministic delivery order and cap-bounded concurrency waves with reasons; a missing, unreadable or empty declaration is reported and serialized alone rather than treated as no-overlap; the order and the delivered lane admission resolve the same declared-scope source and compare with the same pairwise engine; `dispatch wave <ref>...` starts contract-only prep lanes bounded by `lane.max-concurrent-lanes` and reports the remainder held; and declared paths stay advisory, with a changed path outside the declaration a contract revision and never a silent widening."
