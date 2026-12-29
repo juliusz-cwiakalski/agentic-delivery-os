@@ -1,14 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-420"
-revision: 9
+revision: 10
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-a39bb5fb71b3862bf4b1b4209e0e6b9b"
+  key: "idem-5f8e1b0f4ef76cfa7e00c3bb56321711"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 4
-    text: "owner gate: protected-path requires sign-off — the diff touches protected .jaiship/config.yaml (subscription profile, preferenceChain [delivery,subscription,paid], watch policy keys 900/80/50/3600); rollback is revert of GH-420 commits; merge authority remains with the human owner"
-    owner: "owner"
-    askedAt: "2026-12-29T11:11:10.758Z"
+questions: []
 decisions: []
