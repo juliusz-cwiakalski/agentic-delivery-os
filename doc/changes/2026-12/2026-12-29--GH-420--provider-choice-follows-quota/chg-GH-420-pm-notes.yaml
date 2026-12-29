@@ -137,3 +137,35 @@ notes:
       review.
     type: delivery
     date: "2026-12-29"
+  - text: >-
+      Delivery completed (commit 8802d2177 after doc-syncer step role
+      recording f1dc0fd9f/23ceaa79f and @doc-syncer reconciliation commit
+      1afb644d7); static format:check then failed on 24 GH-420 files, fixed
+      format-only by @fixer (commit e5666b384, format:check exit 0 over 4067
+      files, log tmp/tmpdir/format-check-after.log). Independent review round 1
+      (reader=reviewer round=1 seat zai-coding-plan/glm-5.4, round-start
+      e6d8536fe, findings 511b2e102, verdict a4c271b65, report
+      code-review/review-iter-1.yaml, head e6d8536fe contract rev 19): FAIL - 2
+      material, 4 useful, 1 cosmetic (RFIND-09..15). Material RFIND-09 code
+      (burn projection inert in production: no production path supplies
+      projectionSamples/policy, burnRate 0, peak schedule no effect; PROOF-08/09/
+      10 pass only via injected samples; route coder); RFIND-10 design
+      (freshness reuses failure/parked observations for 900s vs 300s park TTL;
+      reset-passed headroom observation reported reset_missing; route
+      contract-author; escalation contract flag confirmed --role pm). Accepted
+      by PM expiry 2027-03-31: RFIND-11 useful code (sequential fetches ~30s on
+      two-provider chain), RFIND-12 useful process (fold marked review complete
+      at seq 154 from pre-code-reader round-3 verdict; tool defect; follow-up
+      ticket proposed), RFIND-13 useful process (8 docs outside declared paths,
+      accurate doc-syncer output), RFIND-14 useful process (obligation mutate
+      --removal refuses proofs citing no command), RFIND-15 cosmetic format (7
+      unorganized-import assist notices; biome lint/format green). Reopened
+      delivery (1056d808d reason RFIND-09) and review (3c289f821 reason
+      RFIND-10); round 2 allowed=yes (material finding). Retro: coder verify
+      commands lacked format check so 24 unformatted files reached delivery
+      static gate; fold review guard read pre-code-reader verdict (independent
+      reviewer rounds now govern review). Next: @contract-author revises
+      contract for RFIND-10 and remediation steps/paths for RFIND-09/10; then
+      @coder remediation.
+    type: delivery
+    date: "2026-12-29"
