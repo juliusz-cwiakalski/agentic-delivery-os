@@ -43,6 +43,12 @@ notes:
   - text: "Plan phase PH-02 complete (Record release boundary and verify seat policy): steps landed PH-02-S01 000dd4bbe (changeset committed in 4e83b2ff9), PH-02-S02 7d5f007d9; phase commit 8d152f424. Added `.changeset/gh-414-pm-editor-seats-deepseek-flash-minor.md` five packages minor/testkit absent/consequences+rollback; goal.docs none, no doc/spec/guide edit, historical GH-389 example unchanged. Verify: cmd-privacy-release 7 pass/0 fail; ts-test pnpm test 18235 pass/0 fail across 1998 files; ts-aggregate pnpm check exit 0 (log tmp/tmpdir/ph02-ts-aggregate.log). Deviation: formatting-only roster.json fix in b3a6995f2. Worktree clean; delivery guard ready."
     type: delivery
     date: "2026-12-29"
+  - text: "Doc reconciliation: @doc-syncer SKIPPED — no current-truth documentation gap; doc/spec, doc/guides, doc/overview, doc/quality, doc/planning searched for seat model IDs/counts, only historical GH-389 example and generic provider examples match; doc-conformance 316 pass/0 fail; doc-distribution OK (96 docs, no drift); no files changed. Fold advanced delivery -> review (commit 4c55407f5)."
+    type: info
+    date: "2026-12-29"
+  - text: "Review round 1 blocked on provider peak policy: `jaiship review round-start GH-414 --round 1 --role reviewer` refused `provider.profile.unavailable` exit 2 ('no provider profile is eligible under the current conditions') at 2026-12-29T06:32Z. `provider profile resolve --agent reviewer` shows both profiles ineligible with blocker condition peak-window (delivery zai 06:00-10:00 UTC + buffers; paid deepseek 06:00-10:00 UTC + buffers); no profile event or round-start receipt written. Per rule the lane waits for the peak window to clear and launches no other role or general-purpose agent as reviewer; no owner action needed. Next: supervisor/resume re-runs review round-start after the peak window clears (after ~10:10 UTC), then delegate @reviewer with the resolved model."
+    type: info
+    date: "2026-12-29"
   - text: "PH-01 completed: steps PH-01-S01 (a61968e7a), PH-01-S02 (b9e5afed3), PH-01-S03 (ade2375d2); all 11 PH-01 verify commands pass (policy-adoption, policy-reference, golden-seats, contract-seat-inheritance, contract-roster-pins, seat-binding-set, seat-binding-pivot, edge-wiring, harness-invariant, evidence-bounds, pm-seat-permissions), lint change pass and preflight pass at 4e83b2ff9; delivered via phase commit."
     type: info
     date: "2026-12-29"
