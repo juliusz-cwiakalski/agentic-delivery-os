@@ -1,0 +1,15 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-414"
+revision: 1
+generatedBy: "blockers add@0.1.0"
+receipt:
+  key: "idem-073fdd5623544622cf9e85fe4ad9d1e5"
+  outcome: "applied"
+blockers:
+  - ref: 1
+    text: "PH-01-S02 step recording is refused with message.refs.foreign naming GH-481 because the contract PH-01-S02 action text includes that foreign tracker reference and step done renders the action into the commit body. S02 code changes are complete and all S02 verify commands pass; contract-author must reword PH-01-S02 action to avoid the foreign tracker reference (for example 'the pm-seat-permissions AC-03 line 425 Set assertion'), then S02 can be landed and S03 resumed."
+    owner: "contract-author"
+    due: "PH-01"
+    raisedAt: "2026-12-29T05:24:12.964Z"
+questions: []
+decisions: []
