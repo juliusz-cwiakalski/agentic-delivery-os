@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-420"
-revision: 23
+revision: 24
 generatedBy: "contract path-sync@0.1.0"
 title: "Provider choice follows quota: admission reads a fresh observation and parks an entry with headroom"
 kind: "feature"
@@ -266,8 +266,6 @@ work:
         - "tests/structure/state-shard-scope-boundaries.test.ts"
         - "tests/structure/event-state-additivity.test.ts"
         - "tests/fixtures/events/state-additivity-baseline.json"
-        - "tests/fixtures/ports/v1-contract-inventory.json"
-        - "tests/structure/port-contract-inventory.test.ts"
         - "tests/structure/content-inventory.test.ts"
         - {path: "doc/decisions/TDR-0102-provider-observation-record-routing-and-durability.md", edit: "add"}
         - "doc/decisions/00-index.md"
