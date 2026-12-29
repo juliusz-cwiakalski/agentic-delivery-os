@@ -22,6 +22,9 @@ import {
   daemonScopeDigest,
   decodeControlLine,
   detectDaemonEffects,
+  dispatchLogFileName,
+  dispatchLogsFamilyRoot,
+  dispatchLogsRefDirectory,
   encodeControlFrame,
   evaluateRestartBudget,
   readDaemonHeartbeat,
@@ -74,6 +77,8 @@ import {
   type HarnessExecutionEnvironmentDescriptor,
   type HarnessKind,
   type HarnessSessionPort,
+  type HarnessStreamContext,
+  type HarnessStreamKind,
   type LaneExecutorPort,
   type LaneHandle,
   type LaneLaunchRequest,
@@ -266,6 +271,72 @@ export type DaemonComposition = {
     readonly evidenceClass?: DispatchEvidenceClass;
     readonly readTruth: () => Promise<DispatchTruthReads>;
     readonly collectEvidence: (handle: LaneHandle) => Promise<HarnessEvidence | undefined>;
+    /** The dispatch-log family root the lane-owned output files live under. */
+    readonly dispatchLogFamilyRoot?: string;
+  };
+};
+
+/** The lane-owned file-backed output paths beneath the dispatch-log family root (GH-417 API-6). */
+const laneOutputPathsFor = (input: {
+  readonly familyRoot: string;
+  readonly ref: string;
+  readonly recordedAt: string;
+  readonly streamKind: HarnessStreamKind;
+  readonly attemptId?: string;
+  readonly iterationOrdinal?: number;
+}): { readonly stdoutPath: string; readonly stderrPath: string } => {
+  const directory = `${dispatchLogsRefDirectory(input.familyRoot, input.ref)}/lane-output`;
+  const stem = dispatchLogFileName({
+    recordedAt: input.recordedAt,
+    streamKind: input.streamKind,
+    segmentOrdinal: 1,
+    ...(input.attemptId === undefined ? {} : { attemptId: input.attemptId }),
+    ...(input.iterationOrdinal === undefined ? {} : { iterationOrdinal: input.iterationOrdinal }),
+  }).replace(/\.log$/u, "");
+  return {
+    stdoutPath: `${directory}/${stem}.stdout.log`,
+    stderrPath: `${directory}/${stem}.stderr.log`,
+  };
+};
+
+/** Compose lane-owned file-backed output paths into every lane session stream. */
+const withLaneOutputPaths = (
+  session: HarnessSessionPort,
+  input: { readonly familyRoot: string; readonly nowIso: () => string },
+): HarnessSessionPort => {
+  const outputFor = (
+    ref: string,
+    streamKind: HarnessStreamKind,
+    streamContext: HarnessStreamContext | undefined,
+  ): { readonly stdoutPath: string; readonly stderrPath: string } => {
+    const attemptId = streamContext?.attemptId;
+    const iterationOrdinal = streamContext?.iterationOrdinal;
+    return laneOutputPathsFor({
+      familyRoot: input.familyRoot,
+      ref,
+      recordedAt: input.nowIso(),
+      streamKind,
+      ...(attemptId === undefined ? {} : { attemptId }),
+      ...(iterationOrdinal === undefined ? {} : { iterationOrdinal }),
+    });
+  };
+  return {
+    ...session,
+    spawn: (spawnInput) =>
+      session.spawn({
+        ...spawnInput,
+        output: outputFor(spawnInput.workItemRef, "spawn", spawnInput.streamContext),
+      }),
+    deliver: (deliverInput) =>
+      session.deliver({
+        ...deliverInput,
+        output: outputFor(deliverInput.handle.workItemRef, "deliver", deliverInput.streamContext),
+      }),
+    resume: (resumeInput) =>
+      session.resume({
+        ...resumeInput,
+        output: outputFor(resumeInput.handle.workItemRef, "resume", resumeInput.streamContext),
+      }),
   };
 };
 
@@ -893,7 +964,12 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
     (composition.lane === undefined
       ? undefined
       : createLaneExecutor({
-          session: composition.lane.session,
+          session: withLaneOutputPaths(composition.lane.session, {
+            familyRoot:
+              composition.lane.dispatchLogFamilyRoot ??
+              dispatchLogsFamilyRoot(composition.stateDirectory, "default"),
+            nowIso,
+          }),
           planner: createLaneLaunchPlanner({
             declaredEnvironment: composition.lane.declaredEnvironment,
             lifecyclePrompt: composition.lane.lifecyclePrompt,

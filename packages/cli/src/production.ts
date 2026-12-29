@@ -292,7 +292,9 @@ import {
   deriveMessageAreas,
   deriveWorkflowShape,
   detectPriorNamespace,
+  dispatchLogFileName,
   dispatchLogsFamilyRoot,
+  dispatchLogsRefDirectory,
   EvaluateVerifyChange,
   emptyHandoverGate,
   emptyOpenItemsDocument,
@@ -633,6 +635,7 @@ import {
   type HarnessSessionPort,
   type HarnessSpawnRunner,
   type HarnessSpawnStarter,
+  type HarnessStreamKind,
   type HarnessVersionProbe,
   type HarnessVersionVerdict,
   type HarnessVersionWindowOrigin,
@@ -5406,6 +5409,33 @@ export const composeProductionResourceWorkerSpans = (input: {
     return { port: guard.port, decorator: guard.decorator };
   }
   return { port: guard.ok ? guard.port : input.port };
+};
+
+/**
+ * The lane-owned file-backed output destinations beneath the dispatch-log
+ * family root (GH-417 API-6). The lane-output directory is a sibling of the
+ * observed log files so the operator log read keeps listing only its own files.
+ */
+const laneOutputPathsFor = (input: {
+  readonly familyRoot: string;
+  readonly ref: string;
+  readonly recordedAt: string;
+  readonly streamKind: HarnessStreamKind;
+  readonly attemptId?: string;
+  readonly iterationOrdinal?: number;
+}): { readonly stdoutPath: string; readonly stderrPath: string } => {
+  const directory = `${dispatchLogsRefDirectory(input.familyRoot, input.ref)}/lane-output`;
+  const stem = dispatchLogFileName({
+    recordedAt: input.recordedAt,
+    streamKind: input.streamKind,
+    segmentOrdinal: 1,
+    ...(input.attemptId === undefined ? {} : { attemptId: input.attemptId }),
+    ...(input.iterationOrdinal === undefined ? {} : { iterationOrdinal: input.iterationOrdinal }),
+  }).replace(/\.log$/u, "");
+  return {
+    stdoutPath: `${directory}/${stem}.stdout.log`,
+    stderrPath: `${directory}/${stem}.stderr.log`,
+  };
 };
 
 export const createProductionComposer = (facts: ProductionCompositionFacts): EntrypointComposer => {
@@ -11732,6 +11762,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                       : { iterationOrdinal: context.iterationOrdinal }),
                   },
                   fs: dispatchLogFs,
+                }),
+              // GH-417 API-6/AC-12: production lanes inherit lane-owned files as
+              // stdout/stderr descriptors, so no daemon or state-service pipe
+              // carries lane output and writes continue across a stop/restart.
+              streamOutputFor: (context) =>
+                laneOutputPathsFor({
+                  familyRoot: dispatchLogRoot,
+                  ref: context.workItemRef,
+                  recordedAt: context.recordedAt,
+                  streamKind: context.streamKind,
+                  ...(context.attemptId === undefined ? {} : { attemptId: context.attemptId }),
+                  ...(context.iterationOrdinal === undefined
+                    ? {}
+                    : { iterationOrdinal: context.iterationOrdinal }),
                 }),
             })
           : createClaudeSession({

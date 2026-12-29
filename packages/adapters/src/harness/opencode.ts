@@ -44,6 +44,7 @@ import {
   type HarnessStreamContext,
   type HarnessStreamKind,
   type HarnessStreamSink,
+  type HarnessStreamSinkContext,
   type HarnessStreamSinkFactory,
   type HarnessTerminateInput,
   type HarnessTerminateResult,
@@ -117,6 +118,15 @@ export type OpencodeHarnessOptions = {
    * so it never builds one.
    */
   readonly streamSinkFor?: HarnessStreamSinkFactory;
+  /**
+   * The optional per-stream file-backed output destination factory (GH-417
+   * API-6). It receives the same stream identity as the artifact sink, and the
+   * returned paths become the host starter's child stdout/stderr descriptors.
+   */
+  readonly streamOutputFor?: (context: HarnessStreamSinkContext) => {
+    readonly stdoutPath?: string;
+    readonly stderrPath?: string;
+  } | undefined;
   /**
    * The injected terminate-grace wait (GH-347 API-5, DEC-4): the composition
    * binds the one dispatch delay with reason `terminate-grace`, so production
@@ -643,6 +653,7 @@ export const createOpencodeSession = (options: OpencodeHarnessOptions): HarnessS
     env: Readonly<Record<string, string>>,
     stdin?: string,
     stdoutSink?: HarnessStreamSink,
+    output?: { readonly stdoutPath?: string; readonly stderrPath?: string } | undefined,
   ): HarnessSpawnStreamOptions => ({
     cwd,
     env,
@@ -652,7 +663,32 @@ export const createOpencodeSession = (options: OpencodeHarnessOptions): HarnessS
       ? {}
       : { sessionTimeoutMs: options.sessionTimeoutMs }),
     ...(stdoutSink === undefined ? {} : { stdoutSink }),
+    ...(output?.stdoutPath === undefined ? {} : { stdoutPath: output.stdoutPath }),
+    ...(output?.stderrPath === undefined ? {} : { stderrPath: output.stderrPath }),
   });
+
+  /** Resolve the file-backed output paths for one stream (GH-417 API-6). */
+  const streamOutputOf = (input: {
+    readonly workItemRef: string;
+    readonly streamKind: HarnessStreamKind;
+    readonly streamContext?: HarnessStreamContext;
+  }): { readonly stdoutPath?: string; readonly stderrPath?: string } | undefined => {
+    const factory = options.streamOutputFor;
+    if (factory === undefined) return undefined;
+    const attemptId = input.streamContext?.attemptId;
+    const iterationOrdinal = input.streamContext?.iterationOrdinal;
+    try {
+      return factory({
+        workItemRef: input.workItemRef,
+        streamKind: input.streamKind,
+        recordedAt: options.now(),
+        ...(attemptId === undefined ? {} : { attemptId }),
+        ...(iterationOrdinal === undefined ? {} : { iterationOrdinal }),
+      });
+    } catch {
+      return undefined;
+    }
+  };
 
   /**
    * Build one stream's artifact sink BEFORE the stream starts (GH-354 API-8).
@@ -693,15 +729,17 @@ export const createOpencodeSession = (options: OpencodeHarnessOptions): HarnessS
     const binding = resolved.value;
     const environment = environmentFor(input.descriptor, binding);
     if (!environment.ok) return environment;
-    const sink = streamSinkOf({
+    const streamIdentity = {
       workItemRef: input.workItemRef,
-      streamKind: "spawn",
+      streamKind: "spawn" as const,
       ...(input.streamContext === undefined ? {} : { streamContext: input.streamContext }),
-    });
+    };
+    const sink = streamSinkOf(streamIdentity);
+    const output = input.output ?? streamOutputOf(streamIdentity);
     const stream = options.starter(
       options.command,
       [...args, ...bindingArgsFor(binding)],
-      streamOptions(input.descriptor.workDirectory, environment.value, stdin, sink),
+      streamOptions(input.descriptor.workDirectory, environment.value, stdin, sink, output),
     );
     const telemetry = options.telemetrySinkFor?.({ workItemRef: input.workItemRef });
     const outcome = await acquireFromStream(stream, () => true, telemetry, sink);
@@ -787,15 +825,17 @@ export const createOpencodeSession = (options: OpencodeHarnessOptions): HarnessS
           ...bindingArgsFor(binding),
         ]
       : [...resumeBase, ...bindingArgsFor(binding), input.handle.sessionId];
-    const sink = streamSinkOf({
+    const streamIdentity = {
       workItemRef: input.handle.workItemRef,
       streamKind,
       ...(input.streamContext === undefined ? {} : { streamContext: input.streamContext }),
-    });
+    };
+    const sink = streamSinkOf(streamIdentity);
+    const output = input.output ?? streamOutputOf(streamIdentity);
     const stream = options.starter(
       options.command,
       resumeArgv,
-      streamOptions(descriptor.workDirectory, environment.value, input.prompt, sink),
+      streamOptions(descriptor.workDirectory, environment.value, input.prompt, sink, output),
     );
     const outcome = await acquireFromStream(
       stream,
