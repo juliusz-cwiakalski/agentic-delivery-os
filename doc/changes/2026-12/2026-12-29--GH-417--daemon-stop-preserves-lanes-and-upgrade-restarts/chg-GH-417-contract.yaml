@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-417"
 revision: 3
-generatedBy: "contract add@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "M4-S46: A stop or restart of the daemon leaves in-flight lanes running, and an upgrade starts the daemon again (M4)"
 kind: "fix"
 changeType: "fix"
@@ -677,7 +677,7 @@ work:
     - {path: "tests/fixtures/telemetry/index.ts", reason: "References unchanged exported symbol(s) createTelemetryIngestSink preserved by this additive change; no changed surface makes this page stale, so no edit is needed."}
     - {path: "tests/structure/dispatch-operator-composition.test.ts", reason: "References unchanged exported symbol(s) createDispatchOperatorRuntime preserved by this additive change; no changed surface makes this page stale, so no edit is needed."}
 flags:
-  active: ["contract", "thin-coverage", "first-of-a-kind"]
+  active: ["contract", "thin-coverage", "first-of-a-kind", "data", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "Owner-only flags data for packages/core/src/state/** and irreversible for .changeset/** are required by the declared paths and are not yet confirmed at this revision.", mitigation: "The contract is authored valid with data active through the executor acceptance-author PH-01 phase, acceptance tests written first and the concurrency rehearsal; the rollback plan is recorded in DEC-09 and the notes; PH-09 adds the changeset only after the owner answer and PM confirmation, the contract author forges no flag, and owner gates are tracked by PM in blockers/OQ-03."}
