@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-FEATURE-PROJECT-GROUPS
 status: Current
 created: 2026-11-14
-last_updated: 2026-11-25
+last_updated: 2026-12-29
 owners: ["engineering"]
 service: delivery-os
-summary: "Products and their product groups: the live `products` family with its `products.v1` payload and the permanent byte-compatible `projects list` alias, the configuration-only membership document (`products.local.yaml`, schema `delivery.products.local.v1`, with the permanent legacy `projects.yaml` read under `delivery.projects.groups.v1`) as an operator-local, git-ignored overlay with load-time validation and its three classified identities, the optional workspace discovery root that locates declared member clones only, the product key (`productKey`, legacy `groupKey`) under the additive declared-product-key contract that consumer changes enforce while the local layer keeps no public pattern, the `products list` product surface with its `PRODUCT` / `REPOSITORY` table, the closed five-value member health vocabulary and the closed daemon-reachability reasons, the one aggregation clause with its four per-member outcomes and the `data.partial`/`data.degradedMembers[]` projection, and the additive product-scoped `queue list --product` and `status --product` reads with `--project` kept as the per-command alias; a product is never a change's member set, which a cross-repository change declares in its plan."
+summary: "Products and their product groups: the live `products` family with its `products.v1` payload and the permanent byte-compatible `projects list` alias, the configuration-only membership document (`products.local.yaml`, schema `delivery.products.local.v1`, with the permanent legacy `projects.yaml` read under `delivery.projects.groups.v1`) as an operator-local, git-ignored overlay with load-time validation and its three classified identities, the optional workspace discovery root that locates declared member clones only, the product key (`productKey`, legacy `groupKey`) under the additive declared-product-key contract that consumer changes enforce while the local layer keeps no public pattern (the credential consumer validates binding and audience keys at first use, refuses duplicate keys naming the key and both products, never accepts a clone identity as a credential key, and its additive credential branches bring the catalog to 165 keys), the `products list` product surface with its `PRODUCT` / `REPOSITORY` table, the closed five-value member health vocabulary and the closed daemon-reachability reasons, the one aggregation clause with its four per-member outcomes and the `data.partial`/`data.degradedMembers[]` projection, and the additive product-scoped `queue list --product` and `status --product` reads with `--project` kept as the per-command alias; a product is never a change's member set, which a cross-repository change declares in its plan."
 links:
-  related_changes: ["GH-309", "GH-310", "GH-365", "GH-406", "GH-408"]
+  related_changes: ["GH-309", "GH-310", "GH-365", "GH-406", "GH-408", "GH-396"]
   related_decisions: ["ODR-0004", "TDR-0022", "TDR-0074", "ODR-0007"]
   contracts:
     - "packages/core/src/contracts/projects.ts"
@@ -160,14 +160,23 @@ alphanumerics and hyphens, no leading or trailing hyphen) with its predicate
 (`isDeclaredProductKey`) refusing the reserved state segments `unbound` and
 `projects` exact-match is exported from the core contracts, and it binds only
 the consumer changes that use a key as a declared key — the credential,
-workspace, and manifest write/import surfaces. New code names the concept
-`declaredProductKey`; the *declared* qualifier stays while the legacy names
-exist. The local declaration layer (live `products.local.yaml` and legacy
+workspace, and manifest write/import surfaces. The credential consumer (GH-396)
+enforces the contract at first use across the host-only layer at
+`<hostStateRoot>/credentials/config.yaml`: `bindings.<productKey>.<integration>`
+keys and profile `audience` entries are validated with the pattern and
+predicate, two products sharing a declared key are refused naming the key and
+both products, and the clone identity is never a credential key. The additive
+`credentials`, `bindings` and `integrations` configuration branches bring the
+ordinary production catalog to 165 configuration keys. New code names the
+concept `declaredProductKey`; the *declared* qualifier stays while the legacy
+names exist. The local declaration layer (live `products.local.yaml` and legacy
 `projects.yaml`) enforces no pattern and
 nothing migrates: a product key outside the grammar loads unchanged
 ([Repositories and the Host Overview](feature-projects.md) states the
 contracts; ODR-0006 records the vocabulary, its retirement clause, and the
-mapping; ODR-0007 records the live names and the permanent aliases).
+mapping; ODR-0007 records the live names and the permanent aliases). See the
+[Credentials guide](../../guides/credentials.md) for the host-layer profile and
+binding model.
 
 A product-scoped read outside any git work tree has no scope to resolve the
 document from and is refused with `projects.scope-unavailable` at exit `2`; the

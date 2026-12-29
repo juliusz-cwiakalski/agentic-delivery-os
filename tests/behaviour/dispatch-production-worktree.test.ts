@@ -91,14 +91,13 @@ import {
   createGitMergeSeam,
   type GitChildRunner,
 } from "../../packages/adapters/src/git/index";
+import { createMergeCommandRuntime } from "../../packages/cli/src/edge";
+import { type CliStreams, runCli } from "../../packages/cli/src/index";
+import { createLaneLogSweep, createProductionComposer } from "../../packages/cli/src/production";
 import {
   type DispatchWorktreeProvisioning,
   runDispatch,
 } from "../../packages/core/src/app/dispatch";
-import { createMergeCommandRuntime } from "../../packages/cli/src/edge";
-import { type CliStreams, runCli } from "../../packages/cli/src/index";
-import { createLaneLogSweep, createProductionComposer } from "../../packages/cli/src/production";
-import { resolveConfig } from "../../packages/core/src/config/index";
 import {
   appendDispatchLane,
   latestDispatchLaneFor,
@@ -118,6 +117,7 @@ import {
   scopeProjectKey,
 } from "../../packages/core/src/app/state-scope";
 import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
+import { resolveConfig } from "../../packages/core/src/config/index";
 import {
   DISPATCH_LANE_PAYLOAD_SCHEMA,
   DISPATCH_LANE_WORKTREE_RECORD_KIND,
@@ -2920,7 +2920,7 @@ describe("GH-660 TC-09/10/11/12 production admission projection and admission fa
 
   test("TC-10 source canary values never reach the overlay or outcome while unrelated lane-local values survive", async () => {
     const canaryCredential = ["CANARY", "CREDENTIAL", "660"].join("_");
-    const canarySource = `# CANARY-COMMENT-660\nverify:\n  ${GH660_CAP_FIELD}: 987654\n  preflight-max-concurrent-commands: 7\n  quality-gates-bound-ms: 660660\ngithub:\n  credential:\n    sourceKey:\n      style: literal\n      name: ${canaryCredential}\nlane:\n  liveness-interval: 660660\n`;
+    const canarySource = `# CANARY-COMMENT-660\n# github.credential.sourceKey: ${canaryCredential}\nverify:\n  ${GH660_CAP_FIELD}: 987654\n  preflight-max-concurrent-commands: 7\n  quality-gates-bound-ms: 660660\nlane:\n  liveness-interval: 660660\n`;
     const fresh = makeHarness("gh660-tc10-fresh", {
       brandFreeIgnore: true,
       localOverride: canarySource,

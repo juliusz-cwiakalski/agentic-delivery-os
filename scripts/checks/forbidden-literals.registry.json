@@ -83,6 +83,7 @@
     "doc/planning/oss-tooling/milestones/m6/commands/state.md",
     "doc/planning/oss-tooling/milestones/m6/commands/decisions.md",
     "doc/guides/ceremony-runner.md",
+    "doc/guides/credentials.md",
     "doc/guides/engine-first-operations.md",
     "doc/guides/local-install.md",
     "doc/guides/migrating-to-per-repository-state.md",

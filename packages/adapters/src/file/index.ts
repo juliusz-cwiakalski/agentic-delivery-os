@@ -123,6 +123,12 @@ export {
   type GateBatterySlotStoreOptions,
 } from "./gate-battery-slots.js";
 export {
+  type HostCredentialsConfigRead,
+  type HostCredentialsFileSystem,
+  nodeHostCredentialsFileSystem,
+  readHostCredentialsConfig,
+} from "./host-credentials-config.js";
+export {
   createHostIndexAccess,
   type HostIndexAccess,
   type HostIndexRead,
@@ -250,10 +256,10 @@ export {
 export {
   type BranchCommitPatch,
   createSecretScanner,
-  scanBranchCommitPatches,
   SECRET_CONTENT_PATTERNS,
   SECRET_FILENAME_PATTERNS,
   type SecretScannerOptions,
+  scanBranchCommitPatches,
 } from "./secret-scan.js";
 export {
   isStoreArtifactName,

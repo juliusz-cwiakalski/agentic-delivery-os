@@ -30,6 +30,8 @@ import {
   COMMAND_ALLOWLIST,
   constructArgv,
   matchCommandDeclaration,
+  profileSuppliesHostSlot,
+  validateHostCoordinate,
 } from "../../packages/adapters/src/credentials/allowlist";
 
 export const ALLOWLIST_TRIPWIRE_RULE = "allowlist-tripwire";
@@ -46,11 +48,12 @@ export const SHIPPED_TABLE_SNAPSHOT: readonly {
   readonly valueFlag?: string;
   readonly booleanFlag?: string;
   readonly positionalSlot?: string;
+  readonly bindingSuppliedSlot?: { readonly slot: string; readonly active: boolean };
 }[] = [
   {
     program: "gh",
     prefix: ["auth", "token"],
-    valueFlag: "--hostname",
+    bindingSuppliedSlot: { slot: "host", active: true },
   },
   {
     program: "opencode",
@@ -73,11 +76,25 @@ export type CommittedDeclaration = {
   };
 };
 
+/** One committed `integrations.<kind>.host` coordinate with its declared value. */
+export type DeclaredHostCoordinate = {
+  /** The configuration surface the coordinate was discovered in. */
+  readonly path: string;
+  /** The dotted coordinate name, e.g. `integrations.github.host`. */
+  readonly coordinate: string;
+  /** The declared host value. */
+  readonly host: string;
+};
+
 /** The parameterized inputs: the real tree fills them; mutation tests substitute. */
 export type TripwireInputs = {
   readonly liveTable: readonly AllowlistEntry[];
   readonly committedDeclarations: readonly CommittedDeclaration[];
   readonly declaredHostCoordinates: readonly string[];
+  /** Committed host coordinate values validated against the host-slot grammar. */
+  readonly declaredHosts?: readonly DeclaredHostCoordinate[];
+  /** Committed profile command declarations checked for a profile-supplied host slot. */
+  readonly profileDeclarations?: readonly CommittedDeclaration[];
   /** True when the change-set names the allowlist module (a reviewed widening). */
   readonly allowlistModuleInChangeSet?: boolean;
 };
@@ -106,7 +123,9 @@ export const tableSnapshotFailures = (
       entry.prefix.join(" ") !== pinned.prefix.join(" ") ||
       entry.valueFlag?.name !== pinned.valueFlag ||
       entry.booleanFlag?.name !== pinned.booleanFlag ||
-      entry.positionalSlot !== pinned.positionalSlot
+      entry.positionalSlot !== pinned.positionalSlot ||
+      entry.bindingSuppliedSlot?.slot !== pinned.bindingSuppliedSlot?.slot ||
+      entry.bindingSuppliedSlot?.active !== pinned.bindingSuppliedSlot?.active
     ) {
       failures.push(
         `${ALLOWLIST_TRIPWIRE_RULE}: allowlist entry ${index} (${entry.program}) drifted from ` +
@@ -162,10 +181,47 @@ export const declarationFailures = (
   return failures;
 };
 
-/** The full check: snapshot diff, committed-argv diff, host-coordinate enumeration. */
+/**
+ * Validate every committed `integrations.<kind>.host` value against the host
+ * slot grammar; every failure names the surface and the coordinate.
+ */
+export const hostCoordinateFailures = (hosts: readonly DeclaredHostCoordinate[]): string[] => {
+  const failures: string[] = [];
+  for (const declared of hosts) {
+    const validation = validateHostCoordinate(declared.coordinate, declared.host);
+    if (!validation.ok) {
+      failures.push(
+        `${ALLOWLIST_TRIPWIRE_RULE}: ${declared.path} ${declared.coordinate} — the committed ` +
+          `integration host "${declared.host}" is invalid (${validation.detail})`,
+      );
+    }
+  }
+  return failures;
+};
+
+/**
+ * Assert no committed profile supplies the binding-owned host slot: a profile
+ * carrying `--hostname` or `--hostname=...` fails naming its surface and path.
+ */
+export const profileHostSlotFailures = (profiles: readonly CommittedDeclaration[]): string[] => {
+  const failures: string[] = [];
+  for (const declaration of profiles) {
+    if (declaration.sourceKey.style !== "command") continue;
+    if (!profileSuppliesHostSlot(declaration.sourceKey.args)) continue;
+    failures.push(
+      `${ALLOWLIST_TRIPWIRE_RULE}: ${declaration.path} ${declaration.configPath} — a profile ` +
+        `supplies the host slot via --hostname; the host slot is binding-supplied from integrations.<kind>.host`,
+    );
+  }
+  return failures;
+};
+
+/** The full check: snapshot diff, committed-argv diff, committed hosts, profile host slots. */
 export const runTripwire = (inputs: TripwireInputs): string[] => {
   const failures = tableSnapshotFailures(inputs.liveTable, inputs.allowlistModuleInChangeSet);
   failures.push(...declarationFailures(inputs.committedDeclarations, inputs.liveTable));
+  failures.push(...hostCoordinateFailures(inputs.declaredHosts ?? []));
+  failures.push(...profileHostSlotFailures(inputs.profileDeclarations ?? []));
   return failures;
 };
 
@@ -248,12 +304,16 @@ const parseSimpleYaml = (text: string): UnknownRecord | undefined => {
   return parseBlock(0);
 };
 
+const isProfilePath = (path: string): boolean => /\.profiles\.[^.]+$/.test(path);
+
 const walkSources = (
   node: unknown,
   path: string,
   found: {
     declarations: CommittedDeclaration[];
     hostCoordinates: string[];
+    hosts: DeclaredHostCoordinate[];
+    profileDeclarations: CommittedDeclaration[];
   },
   surface: string,
 ): void => {
@@ -262,7 +322,7 @@ const walkSources = (
     const program = node.sourceKey.program;
     const args = node.sourceKey.args;
     if (typeof program === "string" && Array.isArray(args)) {
-      found.declarations.push({
+      const declaration: CommittedDeclaration = {
         path: surface,
         configPath: path || "sourceKey",
         sourceKey: {
@@ -270,13 +330,17 @@ const walkSources = (
           program,
           args: args.filter((arg): arg is string => typeof arg === "string"),
         },
-      });
+      };
+      found.declarations.push(declaration);
+      if (isProfilePath(path)) found.profileDeclarations.push(declaration);
     }
   }
   if (/^integrations$/.test(path.split(".").pop() ?? "")) {
     for (const [kind, value] of Object.entries(node)) {
       if (isRecord(value) && typeof value.host === "string") {
-        found.hostCoordinates.push(`integrations.${kind}.host`);
+        const coordinate = `integrations.${kind}.host`;
+        found.hostCoordinates.push(coordinate);
+        found.hosts.push({ path: surface, coordinate, host: value.host });
       }
     }
   }
@@ -291,9 +355,16 @@ export const discoverFromTree = (
 ): {
   readonly declarations: readonly CommittedDeclaration[];
   readonly hostCoordinates: readonly string[];
+  readonly hosts: readonly DeclaredHostCoordinate[];
+  readonly profileDeclarations: readonly CommittedDeclaration[];
   readonly surfaces: number;
 } => {
-  const found = { declarations: [] as CommittedDeclaration[], hostCoordinates: [] as string[] };
+  const found = {
+    declarations: [] as CommittedDeclaration[],
+    hostCoordinates: [] as string[],
+    hosts: [] as DeclaredHostCoordinate[],
+    profileDeclarations: [] as CommittedDeclaration[],
+  };
   let surfaces = 0;
   for (const relativeDir of [
     "doc/templates",
@@ -307,7 +378,13 @@ export const discoverFromTree = (
       walkSources(parsed, "", found, surface);
     }
   }
-  return { declarations: found.declarations, hostCoordinates: found.hostCoordinates, surfaces };
+  return {
+    declarations: found.declarations,
+    hostCoordinates: found.hostCoordinates,
+    hosts: found.hosts,
+    profileDeclarations: found.profileDeclarations,
+    surfaces,
+  };
 };
 
 if (import.meta.main) {
@@ -316,6 +393,8 @@ if (import.meta.main) {
     liveTable: COMMAND_ALLOWLIST,
     committedDeclarations: discovered.declarations,
     declaredHostCoordinates: discovered.hostCoordinates,
+    declaredHosts: discovered.hosts,
+    profileDeclarations: discovered.profileDeclarations,
   });
   const enumerated = enumerateHostCoordinates(discovered.hostCoordinates);
   if (discovered.surfaces === 0) {

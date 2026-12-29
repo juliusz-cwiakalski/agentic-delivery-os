@@ -1,0 +1,80 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-396
+branch: feat/GH-396/credential-layers
+status: PASS
+summary: "Round 2 (single reviewer seat, after remediation iteration 1) of GH-396 at candidate 3d182884d over merge-base 33b0f939e, contract revision 19. The remediation delta since the round-1 close (7a58c3529..HEAD) is 3 files, all PH-06 declared write paths: packages/core/src/domain/credential-layers.ts (+17/-5), tests/behaviour/credential-layers.test.ts (+41) and tests/behaviour/credential-layer-sources.test.ts (+72); the acceptance carrier blob is unchanged since PH-01 (3ca83ba98). Both material findings are verified fixed by direct probe and by the recorded candidate leg: RFIND-06 — a no-product clone is now refused audience-refused (keyed credentials.<integration>.profiles.default.audience) when the default profile declares an explicit restricted audience, while implicit and \"*\" defaults stay admitted and every non-undefined invalid product key is refused product-key-invalid; RFIND-15 — every prototype-named style (constructor, toString, __proto__, hasOwnProperty, valueOf, isPrototypeOf, propertyIsEnumerable) returns the typed config.value.invalid unknown-style refusal through validateCredentialProfile, validateCredentialCredentials and readHostCredentialsConfig with no throw and no prototype pollution. All 24 runnable obligations PASS fresh on the candidate leg with tool-observed evidence bodies (PROOF-01/21 30/30, PROOF-04/05 20/20, PROOF-06 11/11); the acceptance base leg stays red for the right reason (FAIL 29/30 assertion-failure, same environment fingerprint). Plan: 17/17 step.done including PH-06-S01..S03, pm-notes carry the PH-06 phase commit 75c70d2b1 and test results, zero scope deviation. One new useful process finding (RFIND-20: guide, two specs and ADR-0016 DC-4 do not state the no-product restricted-default refusal and the guide has no audience-refused troubleshooting row). No material finding stands; the round passes and the verdict closes RFIND-06 and RFIND-15."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 1
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+remediation_delta:
+  base: "7a58c3529"
+  head: "3d182884d"
+  files:
+    - packages/core/src/domain/credential-layers.ts
+    - tests/behaviour/credential-layers.test.ts
+    - tests/behaviour/credential-layer-sources.test.ts
+  undeclared_paths: none
+  acceptance_carrier: "untouched — only commit 9a0f233b8 (PH-01) touches tests/acceptance/gh-396-credential-layers.acceptance.test.ts; blob 3ca83ba98 identical at HEAD"
+  read_only_pin_paths: "untouched — tests/checks/new-code-naming.test.ts and doc/spec/features/feature-privacy-guard.md not in the delta"
+fix_verification:
+  RFIND-06:
+    status: verified-fixed
+    evidence: "probe (tmp/review2/probe.ts via bun): selectCredentialProfile({productKey: undefined, profiles:{default:{audience:[product-a],...}}}) => {ok:false, reason:audience-refused, role:default, key:credentials.github.profiles.default.audience}; audience undefined or '*' => ok default/default; productKey omitted => audience-refused; productKey null/''/42 => product-key-invalid; bindings for product-a never resolve without a product key; product-key paths unchanged (product-b refused by a product-a-only default/request; product-a admitted; host binding still bypasses the profile audience as its own audience). Regression tests: TC-02 'a no-product clone refuses a default profile with an explicit restricted audience unless implicit or wildcard', TC-03 host-reader equivalent; both in the PROOF-04/05 and PROOF-06 PASS runs."
+    fail_closed: true
+  RFIND-15:
+    status: verified-fixed
+    evidence: "validateSourceKey now reads CREDENTIAL_STYLE_RULES[style] only behind Object.hasOwn; probe over 9 style names at validateCredentialProfile, validateCredentialCredentials and readHostCredentialsConfig returns {ok:false, code:config.value.invalid, key:...sourceKey.style, message:'must be one of literal, environment-prefixed, command or harness-store'} with no throw; Object.prototype unpolluted. Prototype-named roles/integrations through the host reader are refused (config.file.malformed via the yaml seam for __proto__/constructor; config.value.invalid audience for toString/hasOwnProperty). Regression tests: TC-02 and TC-03 prototype-named-style loops; both PASS."
+    fail_closed: true
+  mutation: "jaiship obligation mutate GH-396 --id PROOF-05 --removal --role reviewer refused ('cites no command') — method:test proofs are not mutable, already tracked by accepted RFIND-11; kill argued by inspection: reverting checkAudience to false makes the TC-02/TC-03 restricted-default assertions observe ok:true, and removing Object.hasOwn makes the prototype-style loops throw, so both remediation proofs fail without the fix."
+obligations:
+  candidate_leg: "24/24 PASS at candidate 3d182884d, tree 3c28b22f4 (jaiship obligation run GH-396 --leg candidate; 24 gate.run events seq 188-211 committed in c0b136872; evidence tool-observed with available bodies, e.g. PROOF-04/05 5102726d6c, PROOF-06 783940d2fb, PROOF-01/21 a4ad29821e)"
+  base_leg: "PROOF-01/PROOF-21 FAIL 30 selected / 29 failed / 1 passed, redKind assertion-failure on merge-base tree bf004ac9 (expected red; evidence a8b3b5656 body available; carrier blob unchanged since the run)"
+  not_runnable: "PROOF-22/26/27/28 are gate slots; reproduced directly at the candidate: allowlist-tripwire OK 122 surfaces, new-code-naming OK 0 violations over 3253 files, test-doc-distribution.sh OK no drift (97 docs), pnpm check:boundaries exit 0, pnpm typecheck exit 0, biome lint/format clean on the three remediation files"
+criteria_matrix:
+  AC-01: PASS
+  AC-02: PASS
+  AC-03: PASS
+  AC-04: PASS
+  AC-05: PASS
+  AC-06: PASS
+  AC-07: PASS
+  AC-08: PASS
+  AC-09: PASS
+  AC-10: PASS
+  AC-11: PASS
+  AC-12: PASS
+accepted_findings_recheck: "RFIND-07..14 and RFIND-16..19 stay accepted and non-material: the remediation touched none of their surfaces, and the model still has no production caller (selectCredentialProfile and readHostCredentialsConfig are only defined and re-exported under packages/**), so RFIND-17 (undefined host skips the target check) and RFIND-08 (auxiliary readers bypass placement) remain dormant until GH-399 wires selection. RFIND-19 is still observable (host parse errors labelled layer=repository-committed)."
+plan_gaps:
+  OPEN_PHASES: none
+  EVIDENCE_MISSING: none
+  SCOPE_DEVIATION: none
+watchlist: "28 touches, all category import or test; no CI workflow or test configuration touch; ownerGateRequired=false"
+findings:
+  - id: F-1
+    rfind: RFIND-20
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: "doc/guides/credentials.md:61"
+    message: "After the PH-06-S01 fail-closed remediation, doc/guides/credentials.md:61, doc/spec/features/feature-config-layer.md:64, doc/spec/features/feature-adapter-ports.md:209 and ADR-0016 DC-4 still say only that every candidate is audience-checked and a no-product clone may use only the default profile; none states that a default profile with an explicit restricted audience is refused audience-refused for a clone with no declared product key, and the guide's troubleshooting has no audience-refused entry."
+    suggestion: "In the system_spec_update pass add one sentence to the guide, both specs and ADR-0016 DC-4 and a troubleshooting row naming the refusal and its remedy (declare a product key, or keep the default audience implicit or \"*\"). Route: PM as an open item for @doc-syncer."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-29T11:31:26Z"
+next_step: PROCEED

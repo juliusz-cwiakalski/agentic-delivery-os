@@ -25,6 +25,7 @@ All decision records for this repository, ordered by type and number.
 | [ADR-0013](ADR-0013-zone-aware-peak-windows-iana-zone-resolution.md) | ADR | Zone-Aware Peak Windows — IANA Zone Names Resolved at the Composition Edge | Proposed | 2026-11-19 | Juliusz Ćwiąkalski |
 | [ADR-0014](ADR-0014-credential-strategies-store-ownership.md) | ADR | Credential Strategies — Store-Ownership Resolution Behind an Unchanged Port, Without Harness-Owned OAuth | Proposed | 2026-11-23 | Juliusz Ćwiąkalski |
 | [ADR-0015](ADR-0015-batch-landing-policy.md) | ADR | Multi-PR Landing Policy Under Strict Up-to-Date Squash Landings — No Batch by Default | Proposed | 2026-12-21 | Juliusz Ćwiąkalski |
+| [ADR-0016](ADR-0016-credential-layers.md) | ADR | Host-Only Credential Layers — Additive Branches, Every-Layer Placement, Audience-Checked Selection and a Binding-Supplied Command Host Slot | Proposed | 2026-12-29 | Juliusz Ćwiąkalski |
 | ODR-0001 | ODR | Classify doc/templates/*.yaml register templates as redistributable | Accepted | 2026-06-25 | Juliusz Ćwiąkalski |
 | [ODR-0004](ODR-0004-flat-record-set-rename-projects-to-repos.md) | ODR | Flat Record Set Command Rename (`projects` → `repos`) — Scoped ODR-0003 Supersession | Proposed | 2026-11-14 | Juliusz Ćwiąkalski |
 | [ODR-0005](ODR-0005-closeout-milestone-synchronization.md) | ODR | Milestone Synchronization in `closeout --apply` — Attachment Verification and Exit-Review-Gated Closure | Proposed | 2026-11-18 | Juliusz Ćwiąkalski |
