@@ -225,7 +225,10 @@ const validateSourceKey = (
   if (!isRecord(value))
     return failure(`${path}.style`, `${path} must be a declared source key object`);
   const style = value.style;
-  const rule = typeof style === "string" ? CREDENTIAL_STYLE_RULES[style] : undefined;
+  const rule =
+    typeof style === "string" && Object.hasOwn(CREDENTIAL_STYLE_RULES, style)
+      ? CREDENTIAL_STYLE_RULES[style]
+      : undefined;
   if (rule === undefined) {
     return failure(
       `${path}.style`,

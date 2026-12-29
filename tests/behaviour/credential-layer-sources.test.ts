@@ -212,6 +212,31 @@ describe("TC-03 host-layer credentials reader", () => {
     }
   });
 
+  test("prototype-named styles refuse as typed config.value.invalid without throwing", () => {
+    for (const style of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
+      const text = hostYaml([
+        "credentials:",
+        "  github:",
+        "    profiles:",
+        "      default:",
+        "        sourceKey:",
+        `          style: ${style}`,
+        "          name: GITHUB_TOKEN",
+      ]);
+      const result = readHostCredentialsConfig({
+        hostStateRoot: HOST_STATE_ROOT,
+        fs: injectedFs({ [HOST_FILE]: text }),
+      });
+      expect(result.ok).toBe(false);
+      if (result.ok) continue;
+      expect(result.error.kind).toBe("config");
+      expect(result.error.code).toBe("config.value.invalid");
+      expect(result.error.key).toBe("credentials.github.profiles.default.sourceKey.style");
+      expect(result.error.file).toBe(HOST_FILE);
+      expect(result.error.message ?? "").toContain("literal");
+    }
+  });
+
   test("duplicate binding keys refuse as config.value.invalid naming the duplicated key", () => {
     const text = hostYaml(["bindings:", "  product-a:", "    github: work", "    github: default"]);
     const result = readHostCredentialsConfig({

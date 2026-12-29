@@ -174,6 +174,21 @@ describe("TC-02 profile validation, audience, targets and origins", () => {
     if (!unknownProfileField.ok) expect(unknownProfileField.key).toContain(".extra");
   });
 
+  test("prototype-named styles refuse as unknown styles without throwing", () => {
+    for (const style of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
+      const refused = validateCredentialProfile(`${path}.work`, {
+        audience: ["product-a"],
+        sourceKey: { style, name: "GITHUB_TOKEN" },
+      });
+      expect(refused.ok).toBe(false);
+      if (!refused.ok) {
+        expect(refused.code).toBe("config.value.invalid");
+        expect(refused.key).toBe(`${path}.work.sourceKey.style`);
+        expect(refused.message).toContain("literal");
+      }
+    }
+  });
+
   test("command profiles supplying --hostname or --hostname=... are refused", () => {
     for (const args of [
       ["auth", "token", "--hostname", "example.com"],
