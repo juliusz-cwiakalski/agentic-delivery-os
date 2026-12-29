@@ -107,7 +107,8 @@ export const CONTRACT_BASELINE: ContractBaseline = {
     "headless-mode-limitation",
   ],
   harnessKinds: ["opencode", "claude-code"],
-  errorRowCount: 230,
+  // GH-439 adds the `commit.path.hard-locked` refusal row (230 -> 231).
+  errorRowCount: 231,
   tokens: [
     ["merged", "success"],
     ["blocked", "success"],

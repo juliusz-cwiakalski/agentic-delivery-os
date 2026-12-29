@@ -136,6 +136,10 @@ describe("TC-SUP-070 the supervise kind declares exactly two rows", () => {
     // additive sets so the positional comparison stays against the pre-change
     // capture.
     const NEW_GH490_CODES = new Set(["state.outbox.full"]);
+    // GH-439 appends the hard-locked commit path refusal row; it is excluded
+    // like the other additive sets so the positional comparison stays against
+    // the pre-change capture.
+    const NEW_GH439_CODES = new Set(["commit.path.hard-locked"]);
     const baselineCodes = new Set(baseline.rows.map((row) => row[0]));
     const live = entries.filter(
       (entry) =>
@@ -153,7 +157,8 @@ describe("TC-SUP-070 the supervise kind declares exactly two rows", () => {
         !NEW_GH426_CODES.has(entry.code) &&
         !NEW_GH496_CODES.has(entry.code) &&
         !NEW_GH489_CODES.has(entry.code) &&
-        !NEW_GH490_CODES.has(entry.code),
+        !NEW_GH490_CODES.has(entry.code) &&
+        !NEW_GH439_CODES.has(entry.code),
     );
     expect(live).toHaveLength(150);
     expect(live.map(tupleOf)).toEqual(baseline.rows.map((row) => [...row]));

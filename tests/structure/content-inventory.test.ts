@@ -869,6 +869,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "CONTRACT_SHOW_MACHINE_MAX_BYTES",
     "CONTRACT_SHOW_MAX_LINES",
     "contractFormTemplate",
+    "renderContractConflictsText",
     "renderContractFormText",
     "renderContractIdsText",
     "renderContractProposalText",

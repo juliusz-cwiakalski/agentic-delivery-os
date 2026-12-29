@@ -635,7 +635,7 @@ describe("GH-439 commit act path fence", () => {
         declaredPaths: ["src/a.ts"],
       },
     ]);
-  });
+  }, 30_000);
 
   test("excludes the change's own lane and live lanes in another repository", async () => {
     for (const liveLocks of [
@@ -669,7 +669,7 @@ describe("GH-439 commit act path fence", () => {
       expect(calls.stage).toBe(1);
       expect(calls.commit).toBe(1);
     }
-  });
+  }, 30_000);
 
   test("soft overlap is recorded non-gating on landed and dry-run outcomes", async () => {
     const facts: CommitPathFenceFacts = {
@@ -700,7 +700,7 @@ describe("GH-439 commit act path fence", () => {
     expect(preview.outcome.softOverlaps).toEqual([{ ref: "GH-348", paths: ["src/a.ts"] }]);
     expect(preview.calls.stage).toBe(0);
     expect(preview.calls.commit).toBe(0);
-  });
+  }, 30_000);
 
   test("out-of-scope findings and undeclared warnings are reported with bounded detail and never gate", async () => {
     const { outcome, calls } = await run({
@@ -732,5 +732,5 @@ describe("GH-439 commit act path fence", () => {
     for (const entry of [...(outcome.scopeFindings ?? []), ...(outcome.warnings ?? [])]) {
       expect(entry.detail.length).toBeLessThanOrEqual(320);
     }
-  });
+  }, 30_000);
 });

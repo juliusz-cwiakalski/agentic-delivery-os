@@ -575,7 +575,7 @@ const buildFenceProbe = async (input: {
   process.env.GIT_COMMITTER_NAME = "GH-439 fixture";
   process.env.GIT_COMMITTER_EMAIL = "fixture@example.invalid";
   mkdirSync(join(process.cwd(), "tmp", "tmpdir"), { recursive: true });
-  const base = mkdtempSync(join(process.cwd(), "tmp", "tmpdir", "gh439-commit-fence-"));
+  const base = mkdtempSync(join(process.cwd(), "tmp", "tmpdir", "gh439-commit-lock-"));
   const repo = createRepository(base, "checkout");
   git(repo, ["branch", "-m", "main-tools"]);
   mkdirSync(join(repo, ".jaiship"), { recursive: true });

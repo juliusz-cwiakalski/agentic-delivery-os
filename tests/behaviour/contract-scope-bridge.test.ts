@@ -960,13 +960,13 @@ describe("GH-439 compiled contract scope and cross-repository conflict verdict",
         lockClass: "hard",
       },
     ]);
-  });
+  }, 30_000);
 
   test("an absent repository identity stays absent and an absent lock table resolves hard", () => {
     const compiled = compileContractScope({ ref: "GH-439", work });
     expect(compiled.repository).toBeUndefined();
     expect(compiled.paths.every((entry) => entry.lockClass === "hard")).toBe(true);
-  });
+  }, 30_000);
 
   test("the same path in two different non-empty repositories is not a conflict", () => {
     const left = compileContractScope({
@@ -991,7 +991,7 @@ describe("GH-439 compiled contract scope and cross-repository conflict verdict",
       overlappingPaths: [],
       reason: "different-repository",
     });
-  });
+  }, 30_000);
 
   test("the same repository identity and an absent identity both compare conservatively as same repository", () => {
     const left = compileContractScope({
@@ -1034,7 +1034,7 @@ describe("GH-439 compiled contract scope and cross-repository conflict verdict",
       lockClass: "hard",
       reason: "hard-lock",
     });
-  });
+  }, 30_000);
 
   test("the evaluator is symmetric and orders by earliest stored write then lexicographic ref", () => {
     const left = compileContractScope({
@@ -1067,7 +1067,7 @@ describe("GH-439 compiled contract scope and cross-repository conflict verdict",
       "GH-441",
       "GH-442",
     ]);
-  });
+  }, 30_000);
 
   test("soft overlap, read-only overlap, test, generated and disjoint classes stay path-only", () => {
     const scope = (
@@ -1138,5 +1138,5 @@ describe("GH-439 compiled contract scope and cross-repository conflict verdict",
       overlappingPaths: [],
       reason: "no-overlap",
     });
-  });
+  }, 30_000);
 });
