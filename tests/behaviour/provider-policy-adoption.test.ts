@@ -663,7 +663,8 @@ describe("GH-374 TC-POL-CFG-010 both watch targets answer one closed condition w
       const deepseek = asRecord(providers.find((entry) => asRecord(entry).name === "deepseek"));
       expect(deepseek.condition).toBe("quota-exhausted");
       expect(deepseek.resetAt).toBeUndefined();
-      expect(String(deepseek.source)).toContain("below-floor");
+      expect(String(deepseek.source)).toContain("balance 0.50");
+      expect(String(deepseek.source)).toContain("floor 2.00");
     } finally {
       belowFloor.cleanup();
     }
