@@ -18432,6 +18432,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           return verdict === "pass" || verdict === "skipped";
         });
       };
+      // GH-704: only reviewer-seat verdicts keyed by the real review-command
+      // identity count. A pre-code-reader, legacy or closeout-ingested verdict
+      // is ignored, so no reviewer-seat verdict leaves both facts unknown and
+      // fails closed.
       const latestReviewRound = (():
         | { readonly round: number; readonly pass: boolean }
         | undefined => {
@@ -18442,6 +18446,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           const iteration = payload?.iteration;
           const verdict = payload?.verdict;
           if (typeof iteration !== "number" || typeof verdict !== "string") continue;
+          const reviewerKey = deriveCapsuleEventKey([
+            changeRef,
+            "review.verdict",
+            "reviewer",
+            "round",
+            String(iteration),
+            verdict,
+          ]);
+          if (event.eventKey !== reviewerKey) continue;
           if (latest === undefined || iteration >= latest.round) {
             latest = { round: iteration, pass: verdict === "pass" };
           }
@@ -18813,17 +18826,22 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return changed.length > 0;
       })();
       // `noFurtherRound`: `review rounds allowed` refuses the round after the
-      // latest recorded verdict. No verdict is unknown, never "no further round".
+      // latest recorded verdict. Only reviewer-seat findings (raisedBy
+      // reviewer) earn the reviewer's next round, so a closed pre-code-reader
+      // material finding never earns it. No verdict is unknown, never "no
+      // further round".
       const noFurtherRound = ((): boolean | undefined => {
         if (latestReviewRound === undefined) return undefined;
         const answer = reviewRoundsAllowed({
           reader: "reviewer",
           round: latestReviewRound.round + 1,
-          findings: foldedFindings.map((finding) => ({
-            ...(finding.materiality === undefined ? {} : { materiality: finding.materiality }),
-            ...(finding.category === undefined ? {} : { category: finding.category }),
-            ...(finding.round === undefined ? {} : { round: finding.round }),
-          })),
+          findings: foldedFindings
+            .filter((finding) => finding.raisedBy === "reviewer")
+            .map((finding) => ({
+              ...(finding.materiality === undefined ? {} : { materiality: finding.materiality }),
+              ...(finding.category === undefined ? {} : { category: finding.category }),
+              ...(finding.round === undefined ? {} : { round: finding.round }),
+            })),
           largeChange: isLargeChange(document),
         });
         return !answer.allowed;
