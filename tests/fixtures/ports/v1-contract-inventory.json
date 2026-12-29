@@ -8672,6 +8672,21 @@
       "WorkflowStateSourceMap",
       "WorkflowStatusProjection",
       "WorkflowTransitionSource"
+    ],
+    "credential-layers.ts": [
+      "credentialDefaultsOrigin",
+      "credentialFileOrigin",
+      "credentialHostConfigPath",
+      "credentialOriginLabel",
+      "credentialProfileTargets",
+      "duplicateBindingRefusal",
+      "selectCredentialProfile",
+      "validateCredentialBindings",
+      "validateCredentialCredentials",
+      "validateCredentialIntegrations",
+      "validateCredentialPlacement",
+      "validateCredentialProfile",
+      "validateDeclaredProductKeys"
     ]
   },
   "v1Primitives": [
@@ -8685,9 +8700,7 @@
     "WorkItemRelation",
     "WorkflowMap"
   ],
-  "credentialPort": [
-    "CredentialPort"
-  ],
+  "credentialPort": ["CredentialPort"],
   "envelope": [
     "DEGRADATION_REASONS",
     "DegradationReason",

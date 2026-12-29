@@ -68,6 +68,7 @@
     "src/contracts/contract.ts",
     "src/contracts/control.ts",
     "src/contracts/coordinator.ts",
+    "src/contracts/credential-layers.ts",
     "src/contracts/credentials.ts",
     "src/contracts/daemon.ts",
     "src/contracts/delivery-result.ts",

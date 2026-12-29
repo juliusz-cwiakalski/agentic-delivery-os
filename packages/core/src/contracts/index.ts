@@ -1172,7 +1172,7 @@ export {
   validateCredentialPlacement,
   validateCredentialProfile,
   validateDeclaredProductKeys,
-} from "../domain/credential-layers.js";
+} from "./credential-layers.js";
 export {
   type CallerPrincipalField,
   COMMAND_RECEIPT_KEY_PREFIX,

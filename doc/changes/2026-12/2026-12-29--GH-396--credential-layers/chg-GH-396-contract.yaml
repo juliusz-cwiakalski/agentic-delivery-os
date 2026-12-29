@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-396"
-revision: 16
+revision: 17
 generatedBy: "contract path-sync@0.1.0"
 title: "Add host-only credential layers and bindings"
 kind: "feature"
@@ -308,7 +308,7 @@ work:
         - "scripts/checks/privacy-literals.registry.json"
         - "scripts/checks/new-code-naming.baseline.json"
         - "tests/fixtures/privacy-literals/registry.ts"
-        - "packages/core/src/contracts/credential-layers.ts"
+        - {path: "packages/core/src/contracts/credential-layers.ts", edit: "add"}
         - "tests/structure/inventory.json"
       steps:
         - id: "PH-05-S01"
