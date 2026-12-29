@@ -716,10 +716,7 @@ const migrateShard = (
 };
 
 /** The composed source's byte size from sealed segment and ledger sizes alone. */
-const composedSourceByteSize = (
-  composition: StateServiceComposition,
-  paths: RootPaths,
-): number => {
+const composedSourceByteSize = (composition: StateServiceComposition, paths: RootPaths): number => {
   const stateEdge = composedStateEdge(composition);
   const storeDirectory = storeDirectoryOf(paths.ledgerPath);
   let total = 0;
@@ -885,7 +882,7 @@ const runForeground = async (
 > => {
   const edge = composition.edge;
   edge.ensurePrivateDirectory(composition.hostRoot);
-  const hostRootTrimmed = composition.hostRoot.replace(/\/+$/u, '');
+  const hostRootTrimmed = composition.hostRoot.replace(/\/+$/u, "");
   const lockToken = composition.newToken();
   const record: StateServiceLockRecord = {
     token: lockToken,
@@ -896,10 +893,10 @@ const runForeground = async (
     scope: daemonScopeDigest(composition.hostRoot),
   };
   const acquired = acquireStateServiceLock(edge, composition.lockPath, record);
-  if (acquired.state === 'held') {
+  if (acquired.state === "held") {
     return {
       ok: false,
-      code: 'state.lock.busy',
+      code: "state.lock.busy",
       summary: `another state service holds the lock (pid ${acquired.holder.pid})`,
     };
   }
@@ -933,7 +930,7 @@ const runForeground = async (
       records: () => {
         const read = shardEngine.readRecordsAt(
           shardEngine.currentSeq(),
-          shardKey === 'group' ? 'outbox.' : `outbox.async:${shardKey}:`,
+          shardKey === "group" ? "outbox." : `outbox.async:${shardKey}:`,
         );
         return read.ok
           ? read.value.records.map((record) => ({ kind: record.kind, payload: record.payload }))
@@ -944,10 +941,10 @@ const runForeground = async (
           { path: ledgerPath, schemaVersion: STATE_SCHEMA_VERSION },
           [
             {
-              kind: 'outbox.effect',
+              kind: "outbox.effect",
               recordKey: `outbox.async:${intent.ref}:${intent.effectId}`,
               payload: intent as never,
-              ...(shardKey === 'group' ? {} : { workItemRef: shardKey }),
+              ...(shardKey === "group" ? {} : { workItemRef: shardKey }),
             },
           ],
         );
@@ -1026,7 +1023,7 @@ const runForeground = async (
     if (existing !== undefined) return { ok: true, state: existing };
     const paths = rootPathsOf(composition, root);
     const gate = markerGate(composition, paths);
-    if (gate.status === 'not-migrated') {
+    if (gate.status === "not-migrated") {
       const migrated = migrateShard(composition, false, paths);
       if (!migrated.ok) return { ok: false, code: migrated.code, summary: migrated.summary };
     }
@@ -1056,7 +1053,7 @@ const runForeground = async (
     });
     if (!loaded.ok) return { ok: false, code: loaded.code, summary: loaded.detail };
     if (
-      gate.status === 'migrated' &&
+      gate.status === "migrated" &&
       loaded.value.usedSnapshot === false &&
       !extentMatches(composition, paths, gate.marker)
     ) {
@@ -1073,7 +1070,7 @@ const runForeground = async (
     // The group store's drain starts when its root first loads; a change
     // shard's drain starts at the load that first serves it (GH-490 AC-02). No
     // timer and no background process exist: each drain is one bounded pass.
-    drainShard(root, 'group', engine, paths.ledgerPath);
+    drainShard(root, "group", engine, paths.ledgerPath);
     return { ok: true, state };
   };
 
@@ -1088,11 +1085,11 @@ const runForeground = async (
 
   const servedShardKeys = (root: string): readonly string[] => {
     const directory = `${root}/changes`;
-    if (!existsSync(directory)) return ['group'];
+    if (!existsSync(directory)) return ["group"];
     const refs = readdirSync(directory)
       .filter((name) => isCanonicalChangeRef(name))
       .sort();
-    return ['group', ...refs];
+    return ["group", ...refs];
   };
 
   const projectsDirectory = `${hostRootTrimmed}/${PROJECTS_CONTAINER_SEGMENT}`;
@@ -1124,7 +1121,7 @@ const runForeground = async (
     if (root === unboundRoot) return true;
     if (!root.startsWith(projectsPrefix)) return false;
     const key = root.slice(projectsPrefix.length);
-    if (key.length === 0 || key.includes('/') || key.includes('\\')) return false;
+    if (key.length === 0 || key.includes("/") || key.includes("\\")) return false;
     return PROJECT_KEY_PATTERN.test(key);
   };
 
@@ -1134,11 +1131,11 @@ const runForeground = async (
     const segments = existsSync(archive)
       ? readdirSync(archive)
           .filter((name) => /^[0-9]+-[0-9]+\.jsonl$/u.test(name))
-          .sort((left, right) => Number(left.split('-')[0]) - Number(right.split('-')[0]))
+          .sort((left, right) => Number(left.split("-")[0]) - Number(right.split("-")[0]))
       : [];
-    const sealed = segments.map((name) => edge.readText(`${archive}/${name}`) ?? '').join('');
+    const sealed = segments.map((name) => edge.readText(`${archive}/${name}`) ?? "").join("");
     const ledger = shardLedgerOf(root, shard);
-    const active = edge.exists(ledger) ? (edge.readText(ledger) ?? '') : '';
+    const active = edge.exists(ledger) ? (edge.readText(ledger) ?? "") : "";
     const text = `${sealed}${active}`;
     if (text.length === 0) {
       const empty = createStateServiceEngine({});
@@ -1149,7 +1146,7 @@ const runForeground = async (
     if (!loadedShard.ok) {
       return {
         ok: false,
-        error: { reason: 'service-unavailable', detail: loadedShard.detail },
+        error: { reason: "service-unavailable", detail: loadedShard.detail },
       };
     }
     const records = loadedShard.engine.snapshot().records;
@@ -1157,7 +1154,7 @@ const runForeground = async (
     const shardEngine = createStateServiceEngine({
       records,
       byteOffset: activeBytes,
-      lastChecksum: records.at(-1)?.checksum ?? '',
+      lastChecksum: records.at(-1)?.checksum ?? "",
     });
     drainShard(root, shard, shardEngine, ledger);
     return { ok: true, value: shardEngine };
@@ -1169,13 +1166,13 @@ const runForeground = async (
     if (cached !== undefined) return cached;
     const store = createSingleStateStore(
       {
-        level: 'local',
+        level: "local",
         workspaceId: composition.workspaceId,
-        fenceNamespace: 'cli',
+        fenceNamespace: "cli",
         schemaVersion: STATE_SCHEMA_VERSION,
         stateDirectory: root,
       },
-      { driver: 'jsonl', edge: createNodeStateEdge() },
+      { driver: "jsonl", edge: createNodeStateEdge() },
     );
     rootAdminStores.set(root, store);
     return store;
@@ -1203,7 +1200,7 @@ const runForeground = async (
         : {
             ok: false,
             error: {
-              reason: 'service-unavailable',
+              reason: "service-unavailable",
               detail: `${prepared.code}: ${prepared.summary}`,
             },
           };
@@ -1219,7 +1216,7 @@ const runForeground = async (
       if (!committed.ok) {
         return {
           ok: false,
-          error: { reason: 'service-unavailable', detail: committed.detail },
+          error: { reason: "service-unavailable", detail: committed.detail },
         };
       }
       return {
@@ -1231,12 +1228,7 @@ const runForeground = async (
         },
       };
     },
-    commitShard: (
-      root,
-      shard,
-      shardEngine,
-      requests: readonly StateAppendRequest[],
-    ) => {
+    commitShard: (root, shard, shardEngine, requests: readonly StateAppendRequest[]) => {
       const key = `${root}\u0000${shard}`;
       const cached = shardWriters.get(key);
       const shardWriter = cached ?? createStateServiceGroupCommitWriter(edge, shardEngine);
@@ -1246,7 +1238,7 @@ const runForeground = async (
         requests,
       );
       if (!committed.ok) {
-        return { ok: false, error: { reason: 'service-unavailable', detail: committed.detail } };
+        return { ok: false, error: { reason: "service-unavailable", detail: committed.detail } };
       }
       return {
         ok: true,
@@ -1265,23 +1257,23 @@ const runForeground = async (
     adminShard: (root, shard, request) => {
       const baseStore = rootAdminStore(root);
       const context = { store: baseStore, newToken: composition.newToken };
-      if (request.operation === 'verify' || request.operation === 'checkIntegrity') {
+      if (request.operation === "verify" || request.operation === "checkIntegrity") {
         return adminOperation(baseStore, context, request);
       }
-      if (shard === 'group') return adminOperation(baseStore, context, request);
+      if (shard === "group") return adminOperation(baseStore, context, request);
       const allowed = new Set([
-        'salvage',
-        'repairTornTail',
-        'checkIntegrity',
-        'verify',
-        'readStoreArtifact',
-        'ensureStoreArtifact',
+        "salvage",
+        "repairTornTail",
+        "checkIntegrity",
+        "verify",
+        "readStoreArtifact",
+        "ensureStoreArtifact",
       ]);
       if (!allowed.has(request.operation)) {
         return {
           ok: false,
           error: {
-            reason: 'service-unavailable',
+            reason: "service-unavailable",
             detail: `the admin operation ${request.operation} is group-scoped`,
           },
         };
@@ -1292,13 +1284,13 @@ const runForeground = async (
         cached ??
         createSingleStateStore(
           {
-            level: 'local',
+            level: "local",
             workspaceId: composition.workspaceId,
-            fenceNamespace: 'cli',
+            fenceNamespace: "cli",
             schemaVersion: STATE_SCHEMA_VERSION,
             stateDirectory: shardDirectoryOf(root, shard),
           },
-          { driver: 'jsonl', edge: createNodeStateEdge() },
+          { driver: "jsonl", edge: createNodeStateEdge() },
         );
       if (cached === undefined) shardAdminStores.set(key, shardStore);
       return adminOperation(shardStore, context, request);

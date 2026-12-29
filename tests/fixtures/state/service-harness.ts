@@ -440,12 +440,8 @@ export const buildMultiRootServiceBackend = (input: {
     primaryRoot: input.primaryRoot,
     servedRoots: input.initialRoots ?? input.roots.map((spec) => spec.root),
     ...(input.listRoots === undefined ? {} : { listRoots: input.listRoots }),
-    admitRoot:
-      input.admitRoot ?? ((root: string) => specs.has(root)),
-    servedShards: (root) => [
-      "group",
-      ...Object.keys(specs.get(root)?.shardRecords ?? {}).sort(),
-    ],
+    admitRoot: input.admitRoot ?? ((root: string) => specs.has(root)),
+    servedShards: (root) => ["group", ...Object.keys(specs.get(root)?.shardRecords ?? {}).sort()],
     now: input.edge.now,
     foldOutboxLag,
     load: (root) => {
@@ -468,8 +464,7 @@ export const buildMultiRootServiceBackend = (input: {
       return { ok: true, value: shardEngine };
     },
     commit: (root, engine, requests) => {
-      const writer =
-        writers.get(root) ?? createStateServiceGroupCommitWriter(input.edge, engine);
+      const writer = writers.get(root) ?? createStateServiceGroupCommitWriter(input.edge, engine);
       writers.set(root, writer);
       const committed = writer.appendBatch({ path: ledgerPathOf(root) }, requests);
       return committed.ok
@@ -488,10 +483,7 @@ export const buildMultiRootServiceBackend = (input: {
       const shardWriter =
         shardWriters.get(key) ?? createStateServiceGroupCommitWriter(input.edge, shardEngine);
       shardWriters.set(key, shardWriter);
-      const committed = shardWriter.appendBatch(
-        { path: shardLedgerPathOf(root, shard) },
-        requests,
-      );
+      const committed = shardWriter.appendBatch({ path: shardLedgerPathOf(root, shard) }, requests);
       return committed.ok
         ? {
             ok: true,
@@ -542,9 +534,7 @@ export const buildMultiRootServiceBackend = (input: {
           : [shard];
       const entries = names.map((name) => {
         const shardEngine =
-          name === "group"
-            ? engines.get(root)
-            : shardEngines.get(keyOf(root, name));
+          name === "group" ? engines.get(root) : shardEngines.get(keyOf(root, name));
         return {
           shard: name,
           base: 1,
@@ -572,7 +562,10 @@ export const buildMultiRootServiceBackend = (input: {
       records: shardEngine.recordCount(),
     }),
     snapshot: (root, engine) =>
-      input.edge.writeSnapshotAtomically(snapshotPathOf(root), encodeStateServiceSnapshot(engine.snapshot())),
+      input.edge.writeSnapshotAtomically(
+        snapshotPathOf(root),
+        encodeStateServiceSnapshot(engine.snapshot()),
+      ),
     snapshotShard: (root, shard, shardEngine) =>
       input.edge.writeSnapshotAtomically(
         shardSnapshotPathOf(root, shard),
@@ -585,8 +578,7 @@ export const buildMultiRootServiceBackend = (input: {
       lastChecksum: shardEngine.currentChecksum(),
       records: shardEngine.recordCount(),
     }),
-    recordTelemetry: (snapshot) =>
-      input.edge.appendLine(telemetryPath, JSON.stringify(snapshot)),
+    recordTelemetry: (snapshot) => input.edge.appendLine(telemetryPath, JSON.stringify(snapshot)),
     audit: (entry) => input.edge.appendLine(auditPath, JSON.stringify(entry)),
   });
   return {

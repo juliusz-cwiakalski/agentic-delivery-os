@@ -9,10 +9,7 @@
  * no second counter.
  */
 import type { DaemonLaneClassification, DaemonLaneRecord } from "#contracts";
-import type {
-  DaemonLaneExecutionIdentity,
-  DaemonProcessGroupCensus,
-} from "../contracts/daemon.js";
+import type { DaemonLaneExecutionIdentity, DaemonProcessGroupCensus } from "../contracts/daemon.js";
 
 export type DaemonPresentedLaunch = {
   readonly launchToken: string;
@@ -69,10 +66,7 @@ const isCensusRecognizedSurvivor = (
   const expectedStartMs = executionStartMs(identity);
   if (expectedStartMs === undefined) return false;
   return census.members.some((member) => {
-    if (
-      member.processGroupId !== undefined &&
-      member.processGroupId !== identity.processGroupId
-    ) {
+    if (member.processGroupId !== undefined && member.processGroupId !== identity.processGroupId) {
       return false;
     }
     return member.processStartMs !== undefined && member.processStartMs === expectedStartMs;

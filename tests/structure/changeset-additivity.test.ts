@@ -715,7 +715,9 @@ The owner-confirmed irreversible gate was answered for this change.
       `missing changeset: ${GH417_CHANGESET}`,
     );
     expect(
-      gh417ChangesetViolations(valid.replace('"@delivery-os/cli": minor', '"@delivery-os/cli": patch')).join("\n"),
+      gh417ChangesetViolations(
+        valid.replace('"@delivery-os/cli": minor', '"@delivery-os/cli": patch'),
+      ).join("\n"),
     ).toContain("@delivery-os/cli is declared patch, expected minor");
     expect(
       gh417ChangesetViolations(
@@ -725,9 +727,9 @@ The owner-confirmed irreversible gate was answered for this change.
         ),
       ).join("\n"),
     ).toContain("@delivery-os/testkit must not be declared");
-    expect(gh417ChangesetViolations(valid.replace(/rollback plan/giu, "recovery")).join("\n")).toContain(
-      "changeset body has no rollback plan",
-    );
+    expect(
+      gh417ChangesetViolations(valid.replace(/rollback plan/giu, "recovery")).join("\n"),
+    ).toContain("changeset body has no rollback plan");
     expect(gh417ChangesetViolations(valid.replace("KillMode=process, ", "")).join("\n")).toContain(
       "body does not name the delivered fact killmode=process",
     );

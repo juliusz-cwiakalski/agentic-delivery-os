@@ -1096,10 +1096,7 @@ const startControlledHostService = async (
   writeFileSync(scriptPath, hostServiceChildSource());
   const socketPath = join(hostRoot, "state-service.sock");
   const lockPath = join(hostRoot, "state-service.lock");
-  writeFileSync(
-    configPath,
-    JSON.stringify({ hostRoot, primaryRoot, socketPath, lockPath }),
-  );
+  writeFileSync(configPath, JSON.stringify({ hostRoot, primaryRoot, socketPath, lockPath }));
   const child = Bun.spawn([process.execPath, scriptPath, configPath], {
     cwd: process.cwd(),
     stdout: "ignore",
@@ -1179,9 +1176,8 @@ const hostResponseBody = (
   return undefined;
 };
 
-const hostResponseFrame = (
-  frames: readonly StateServiceFrame[],
-): StateServiceFrame | undefined => frames.find((frame) => frame.frame === "response");
+const hostResponseFrame = (frames: readonly StateServiceFrame[]): StateServiceFrame | undefined =>
+  frames.find((frame) => frame.frame === "response");
 
 const waitForHostServiceReady = async (hostRoot: string, root: string): Promise<void> => {
   const deadline = Date.now() + 10_000;
@@ -1444,7 +1440,9 @@ writeFileSync(config.resultPath, JSON.stringify({ ok: true, count: read.value.re
       const exits = await Promise.all(workers.map((worker) => worker.exited));
       for (let index = 0; index < configs.length; index += 1) {
         expect(exits[index], `worker-${String(index)} exit`).toBe(0);
-        const result = JSON.parse(readFileSync((configs[index] as { resultPath: string }).resultPath, "utf8")) as {
+        const result = JSON.parse(
+          readFileSync((configs[index] as { resultPath: string }).resultPath, "utf8"),
+        ) as {
           readonly ok?: boolean;
           readonly count?: number;
         };

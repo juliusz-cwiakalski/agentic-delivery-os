@@ -203,11 +203,21 @@ describe("PH-09 the GH-417 amendment pins D-5, C-11 to C-14, the resolved OQ-02/
     for (const id of ["D-5.1", "D-5.2", "D-5.3", "D-5.4", "D-5.5", "D-5.6", "D-5.7", "D-5.8"]) {
       expect(record, id).toContain(id);
     }
-    expect(record).toContain("**D-5.1 One database behind one service per host — the host service (GH-542 OQ-06 resolved).**");
-    expect(record).toContain("**D-5.2 A unit stop reaches only the unit's own process (GH-542 OQ-02 resolved).**");
-    expect(record).toContain("**D-5.3 A service restart preserves each surviving execution identity or explicitly parks it.**");
-    expect(record).toContain("**D-5.4 Capacity is released on evidence only — never on a timeout alone.**");
-    expect(record).toContain("**D-5.5 An upgrade starts the daemon again, and a stop names what it leaves running.**");
+    expect(record).toContain(
+      "**D-5.1 One database behind one service per host — the host service (GH-542 OQ-06 resolved).**",
+    );
+    expect(record).toContain(
+      "**D-5.2 A unit stop reaches only the unit's own process (GH-542 OQ-02 resolved).**",
+    );
+    expect(record).toContain(
+      "**D-5.3 A service restart preserves each surviving execution identity or explicitly parks it.**",
+    );
+    expect(record).toContain(
+      "**D-5.4 Capacity is released on evidence only — never on a timeout alone.**",
+    );
+    expect(record).toContain(
+      "**D-5.5 An upgrade starts the daemon again, and a stop names what it leaves running.**",
+    );
     expect(record).toContain("**D-5.6 A lane's output is not a pipe the service holds.**");
     expect(record).toContain(
       "### C-11: One database behind one service per host — one host service and one logical database surface serve every root (GH-542 OQ-06 resolved)",
@@ -215,7 +225,9 @@ describe("PH-09 the GH-417 amendment pins D-5, C-11 to C-14, the resolved OQ-02/
     expect(record).toContain(
       "### C-12: A restart preserves each surviving execution identity or explicitly parks it — a survivor only by census or by vouch",
     );
-    expect(record).toContain("### C-13: Capacity is released on evidence only — never on a timeout alone");
+    expect(record).toContain(
+      "### C-13: Capacity is released on evidence only — never on a timeout alone",
+    );
     expect(record).toContain(
       "### C-14: An upgrade starts a supervised daemon again, a stop names what it left running, and a dry run reads nothing",
     );
@@ -230,13 +242,13 @@ describe("PH-09 the GH-417 amendment pins D-5, C-11 to C-14, the resolved OQ-02/
       "Since the GH-417 amendment the service serves the host state root — every canonical root under it — the lock record's `scope` is the digest of that host root, and OQ-06 is resolved (D-5.1)",
     );
     expect(record).toContain(
-      "D-1.5's sentence that the daemon unit \"keeps its own shape\" is superseded as to `KillMode` alone.",
+      'D-1.5\'s sentence that the daemon unit "keeps its own shape" is superseded as to `KillMode` alone.',
     );
     expect(record).toContain(
       "- [x] Does the daemon unit need `KillMode=process`, or the service its own control group, so that a daemon unit teardown can never reach a daemon-spawned service? Answered by the GH-417 amendment (D-5.2): the daemon unit sets `KillMode=process`, so a unit stop reaches the daemon's own process and neither a lane's tree nor a daemon-spawned service in that control group; the service keeps its own unit and its own `KillMode=process`, and GH-542 OQ-02 is resolved.",
     );
     expect(record).toContain(
-      "Answered by the GH-417 amendment (D-5.1): one host service serves every root under the host root, so every project's daemon is served and the \"daemon on the file path while a neighbour is served\" half is dissolved for a host service; it stays open only for a holder that is not a host service of its host root, which is a transitional state. GH-542 OQ-06 is resolved.",
+      'Answered by the GH-417 amendment (D-5.1): one host service serves every root under the host root, so every project\'s daemon is served and the "daemon on the file path while a neighbour is served" half is dissolved for a host service; it stays open only for a holder that is not a host service of its host root, which is a transitional state. GH-542 OQ-06 is resolved.',
     );
     expect(record).toContain(
       "GH-417's own OQ-02 asks whether that conflict is recorded by amending this record or by a new one; its default, DEC-08 and the records guide's `Proposed` state answer it — amended here, with the index and the register rows reconciled and TDR-0090 unedited.",
@@ -266,9 +278,7 @@ describe("PH-09 the GH-417 amendment pins D-5, C-11 to C-14, the resolved OQ-02/
       "the GH-417 amendment adds `D-5` with `C-11`…`C-14`, resolving this record's own GH-542 OQ-02 and OQ-06",
     );
     expect(register).toContain("Revised for GH-417 on 2026-12-29");
-    expect(register).toContain(
-      "resolving GH-542 OQ-06 (D-5.1, C-11)",
-    );
+    expect(register).toContain("resolving GH-542 OQ-06 (D-5.1, C-11)");
     expect(register).toContain("resolving GH-542 OQ-02 (D-5.2)");
     expect(register).toContain(
       "TDR-0090 is still not edited: D1's several-roots scope is honoured as written, and the superseded sentences are this record's own.",

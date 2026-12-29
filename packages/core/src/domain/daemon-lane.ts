@@ -75,9 +75,7 @@ export const shapeDaemonLane = (input: LaneShapingInput): DaemonLaneRecord => ({
   ...(input.classification === undefined ? {} : { classification: input.classification }),
   ...(input.resumeIntent === undefined ? {} : { resumeIntent: input.resumeIntent }),
   ...(input.providerProfile === undefined ? {} : { providerProfile: input.providerProfile }),
-  ...(input.executionIdentity === undefined
-    ? {}
-    : { executionIdentity: input.executionIdentity }),
+  ...(input.executionIdentity === undefined ? {} : { executionIdentity: input.executionIdentity }),
   recordedAt: input.recordedAt,
 });
 

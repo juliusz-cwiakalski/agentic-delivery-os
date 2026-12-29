@@ -58,9 +58,7 @@ const readLinuxProcessStartTimeMs = (pid: number): number | undefined => {
   }
 };
 
-const readLinuxProcessGroupCensus = (
-  processGroupId: number,
-): ReturnType<ProcessGroupCensus> => {
+const readLinuxProcessGroupCensus = (processGroupId: number): ReturnType<ProcessGroupCensus> => {
   if (process.platform !== "linux" || !Number.isInteger(processGroupId) || processGroupId <= 0) {
     return { observable: false, processGroupId, members: [] };
   }
@@ -70,7 +68,11 @@ const readLinuxProcessGroupCensus = (
     if (bootLine === undefined) return { observable: false, processGroupId, members: [] };
     const bootSeconds = Number(bootLine.slice("btime ".length).trim());
     if (!Number.isFinite(bootSeconds)) return { observable: false, processGroupId, members: [] };
-    const members: { readonly pid: number; readonly processGroupId: number; readonly processStartMs?: number }[] = [];
+    const members: {
+      readonly pid: number;
+      readonly processGroupId: number;
+      readonly processStartMs?: number;
+    }[] = [];
     for (const entry of readdirSync("/proc")) {
       if (!/^\d+$/u.test(entry)) continue;
       try {

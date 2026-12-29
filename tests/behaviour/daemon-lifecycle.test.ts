@@ -636,9 +636,7 @@ const writeServiceLock = (
 ): void => {
   rmSync(composition.lockPath, { force: true });
   const scope =
-    record.scope === null
-      ? undefined
-      : (record.scope ?? daemonScopeDigest(composition.hostRoot));
+    record.scope === null ? undefined : (record.scope ?? daemonScopeDigest(composition.hostRoot));
   const acquired = acquireStateServiceLock(createNodeServiceEdge(), composition.lockPath, {
     token: record.token,
     pid: record.pid,

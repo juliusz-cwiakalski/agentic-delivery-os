@@ -453,7 +453,9 @@ describe("GH-417 host-scoped root routing and concurrency", () => {
           root: HOST_ROOT_A,
           records: [buildRecord("park", "seed:a", 1, { root: "a" })],
           shardRecords: {
-            "GH-1": [buildRecord("phase.transition", "phase.transitions:GH-1", 1, { changeRef: "GH-1" })],
+            "GH-1": [
+              buildRecord("phase.transition", "phase.transitions:GH-1", 1, { changeRef: "GH-1" }),
+            ],
           },
         },
         { root: HOST_ROOT_B },
@@ -555,11 +557,7 @@ describe("GH-417 host-scoped root routing and concurrency", () => {
     const backend = buildMultiRootServiceBackend({
       edge: createMemoryEdge(),
       primaryRoot: HOST_ROOT_A,
-      roots: [
-        { root: HOST_ROOT_A },
-        { root: HOST_ROOT_B },
-        { root: HOST_ROOT_C },
-      ],
+      roots: [{ root: HOST_ROOT_A }, { root: HOST_ROOT_B }, { root: HOST_ROOT_C }],
       initialRoots: [HOST_ROOT_A, HOST_ROOT_B],
     });
 

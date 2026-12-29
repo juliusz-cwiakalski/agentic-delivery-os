@@ -4846,10 +4846,7 @@ export const releaseQueueLease = (
      * kind. Absent is the operator's explicit release as `confirmed-finish`.
      */
     readonly releaseEvidence?: {
-      readonly kind:
-        | "confirmed-finish"
-        | "kernel-identity-absent"
-        | "service-manager-report";
+      readonly kind: "confirmed-finish" | "kernel-identity-absent" | "service-manager-report";
       readonly detail?: string;
     };
     readonly nowIso: string;

@@ -141,9 +141,11 @@ describe("GH-238 lane supervision", () => {
         state: "completed",
         executionIdentity: expected,
       });
-      expect(lanes.records.every((record) => record.executionIdentity?.launchToken === expected.launchToken)).toBe(
-        true,
-      );
+      expect(
+        lanes.records.every(
+          (record) => record.executionIdentity?.launchToken === expected.launchToken,
+        ),
+      ).toBe(true);
     } finally {
       removeRoot(root);
     }

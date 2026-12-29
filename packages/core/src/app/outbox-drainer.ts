@@ -209,8 +209,7 @@ export const storeShardPort = (
     store.releaseFence(handle);
     return appended.ok;
   },
-  recordReceipt: (receipt) =>
-    appendCommandReceipt(store, newFenceToken(), receipt).ok,
+  recordReceipt: (receipt) => appendCommandReceipt(store, newFenceToken(), receipt).ok,
 });
 
 /** The lag one shard reports, folded from its durable intents. */

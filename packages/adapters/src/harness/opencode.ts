@@ -123,10 +123,12 @@ export type OpencodeHarnessOptions = {
    * API-6). It receives the same stream identity as the artifact sink, and the
    * returned paths become the host starter's child stdout/stderr descriptors.
    */
-  readonly streamOutputFor?: (context: HarnessStreamSinkContext) => {
-    readonly stdoutPath?: string;
-    readonly stderrPath?: string;
-  } | undefined;
+  readonly streamOutputFor?: (context: HarnessStreamSinkContext) =>
+    | {
+        readonly stdoutPath?: string;
+        readonly stderrPath?: string;
+      }
+    | undefined;
   /**
    * The injected terminate-grace wait (GH-347 API-5, DEC-4): the composition
    * binds the one dispatch delay with reason `terminate-grace`, so production
