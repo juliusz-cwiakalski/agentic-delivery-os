@@ -95,3 +95,15 @@ notes:
       cmd-pins.log, p04-s02-typecheck.out. Next: PH-05-S01.
     type: delivery
     date: "2026-12-29"
+  - text: >-
+      Plan phase PH-05 complete (Run quota observation in resident daemon):
+      step landing PH-05-S01 6e87fbe71; phase commit 5a68daa5c (AC-14). Verify:
+      cmd-daemon 14 pass/0 fail; cmd-pins 598 pass/0 fail (39 files); pnpm
+      typecheck pass; logs tmp/tmpdir/cmd-daemon.log, cmd-pins.log,
+      ph05-typecheck.log. Open gap: lint change reports change.paths.unmodified
+      at PH-04 declared path tests/fixtures/help-guide/coverage.json (unchanged
+      in diff although PH-04-S01 action names updating the help-guide coverage
+      fixture for 8 subcommands/9 help surfaces); PH-06 must close it. Next:
+      PH-06-S01.
+    type: delivery
+    date: "2026-12-29"
