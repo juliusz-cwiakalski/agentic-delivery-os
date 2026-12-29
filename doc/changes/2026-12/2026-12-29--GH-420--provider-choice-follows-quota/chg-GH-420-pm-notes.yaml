@@ -325,3 +325,28 @@ notes:
       ran per proof with `--leg base --id PROOF-nn`. Next: pr state sequence.
     type: delivery
     date: "2026-12-29"
+  - text: >-
+      PR/MR created: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/717
+      (PR #717, OPEN, non-draft, not merged; base main-tools, head
+      feat/GH-420/provider-choice-follows-quota at bd2ae6f86, title
+      `feat(GH-420): admission reads fresh quota and parks with headroom` and
+      body 8122 bytes verbatim from `jaiship message pr GH-420 --json`).
+      PR-phase sync sequence: first `jaiship sync GH-420` outcome=conflicted
+      behind=true baseHead b0cc1297a (GH-703 + GH-414) paths
+      tests/behaviour/provider-profile-edge-wiring.test.ts,
+      tests/fixtures/contract/inventory/roster.json,
+      tests/structure/provider-policy-adoption-reference.test.ts consumed=false;
+      @coder merged origin/main-tools in b3a30a227 preserving both sides;
+      re-sync outcome=up-to-date behind=false baseHead b0cc1297a consumed=false
+      recorded=true. Range lint PASS at head b3a30a227 (137 commits, 0
+      offending, base origin/main-tools merge-base b0cc1297a). `push` lanePush=pushed
+      head b3a30a227 recorded=true; CI head read
+      `verify gates GH-420 --head b3a30a227` verdict=fail reason=ci-failed
+      (TS exports/publint/attw: roster.json delivery models stale incl
+      glm-5.3-flash after GH-414 seat move); @fixer fixed roster.json delivery
+      model set to [deepseek-flash, glm-5.4], related tests 359 pass/0 fail;
+      committed bd2ae6f86 and pushed (lanePush=pushed). CI head read
+      `verify gates GH-420 --head bd2ae6f86` verdict=pass reason=ci-green
+      runs=26 (all 26 checks success, incl TS tests and aggregate check).
+    type: info
+    date: "2026-12-29"
