@@ -648,8 +648,7 @@ export const providerProjectionSamplesFromHistory = (input: {
   return input.history
     .filter((record) => record.providerName === input.providerName)
     .filter(
-      (record) =>
-        input.evaluated === undefined || !sameObservationRecord(record, input.evaluated),
+      (record) => input.evaluated === undefined || !sameObservationRecord(record, input.evaluated),
     )
     .filter((record) => record.observedAtMs >= windowStartMs && record.observedAtMs < input.nowMs)
     .map((record) => ({ observedAtMs: record.observedAtMs, limits: record.limits }));
