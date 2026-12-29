@@ -37,3 +37,19 @@ notes:
   - text: "DoR pre-code reading round 3 (reader=pre-code-reader, round=3, ceiling): READY/PASS (resolve RFIND-08 commit 8b954e69f, verdict commit aad49aecc, record readiness-review/readiness-iter-3.md). RFIND-08 verified addressed in revision 6 (three routed-kind count tests in PH-02 paths and 39-file cmd-pins, 64->65 assertions, counts 65/47/16 agree) and closed; RFIND-01..05 closed; RFIND-06/07 accepted; no new findings. Definition of done met; state pre_code_read leaves next. Next: advance pre_code_read -> delivery and execute phases PH-01..PH-06 per contract (decide executors: toolsmith if definitions phase exists; doc-syncer for any reconcile phase; coder otherwise; @decision-advisor for TDR-0102)."
     type: info
     date: "2026-12-29"
+  - text: >-
+      Plan phase PH-01 complete (Add quota policy vocabulary and projection):
+      step landings PH-01-S01 9369f2d81 and PH-01-S02 8499ab905; phase commit
+      this commit. Contract revision 9 (commit 8e6cce685) shortened PH-01 step
+      actions to fit commitlint body cap; contract revision 8 (commit 00c03f305)
+      first shortened PH-01-S01. Deviations: contract path-sync revision 7
+      added tests/fixtures/events/state-additivity-baseline.json to PH-01;
+      contract revisions 8 and 9 shortened PH-01 step actions only, preserving
+      all semantics, criteria, paths, verify commands and steps. Verify: cmd-quota
+      bun test tests/behaviour/provider-quota-evaluation.test.ts 30 pass/0 fail;
+      cmd-policy bun test tests/behaviour/provider-policy-adoption.test.ts
+      40 pass/0 fail; cmd-pins 39-file suite 590 pass/0 fail; pnpm typecheck
+      exit 0; logs tmp/tmpdir/cmd-quota.log, cmd-policy.log, cmd-pins.log,
+      typecheck.log. Next: PH-02-S01.
+    type: delivery
+    date: "2026-12-29"
