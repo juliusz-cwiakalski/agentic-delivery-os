@@ -231,3 +231,28 @@ notes:
       origin/main-tools merge-base 33b0f939e, head 69516c531.
     type: delivery
     date: "2026-12-29"
+  - text: >-
+      Gates state blocked on owner gate. Quality-gates battery
+      (`./dist/jaiship verify gates GH-420 --quality-gates`, delegated to @runner
+      at HEAD a82fab22e) refused `verify.gates.failed` at admission: the diff
+      touches protected .jaiship/config.yaml without a recorded protected-path
+      owner sign-off; no aggregate command ran and no delivery.quality-gates.v1
+      outcome was appended (runner log tmp/run-logs-runner/2026-12-29/
+      120808-quality-gates-gh420.log, raw tmp/tmpdir/quality-gates.log).
+      `jaiship blockers sync GH-420` materialized change-arm owner-gate questions
+      ref 1 "owner gate: protected-path requires an owner gate when the change
+      touches the map" and ref 2 "owner gate: irreversible requires sign-off"
+      (revision 2); PM additionally published owner-gate texts as ref 3
+      (irreversible) and ref 4 (protected-path), which remain open as duplicates
+      (blockers clear does not remove questions). Owner action required:
+      `jaiship blockers answer GH-420 1 --flag protected-path --text <sign-off>`
+      and `jaiship blockers answer GH-420 2 --flag irreversible --text
+      <sign-off>` (refs 3/4 may be answered the same way; owner-gate clearance
+      is not merge approval; rollback basis: revert GH-420 commits, changeset
+      .changeset/gh-420-provider-choice-follows-quota-minor.md has rollback
+      plan). PM does not forge the owner signature. On resume: re-run verify
+      gates --quality-gates, complete gates, refresh candidate obligations at
+      final head, complete dod, then PR sequence (sync, push, CI read,
+      message pr, push, sync --check).
+    type: blocker
+    date: "2026-12-29"
