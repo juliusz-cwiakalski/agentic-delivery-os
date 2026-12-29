@@ -12,6 +12,7 @@
  * or borrows a profile.
  */
 import { describe, expect, test } from "bun:test";
+import { createProviderWatchMappings } from "../../packages/adapters/src/provider-quota/index";
 import { createResolvedProviderProbe } from "../../packages/cli/src/edge";
 import { runDispatch } from "../../packages/core/src/app/dispatch";
 import { readDispatchAttemptHistory } from "../../packages/core/src/app/dispatch-attempts";
@@ -24,17 +25,32 @@ import {
 } from "../../packages/core/src/app/index";
 import type {
   ProfileProviderAvailability,
+  ProviderConfiguration,
   ProviderProfileConfiguration,
+  QuotaTransport,
 } from "../../packages/core/src/contracts/index";
 import { ERROR_TABLE } from "../../packages/core/src/contracts/index";
 import { shapeDaemonLane } from "../../packages/core/src/domain/daemon-lane";
 import { selectAttemptsPage } from "../../packages/core/src/domain/dispatch-attempts";
 import {
   createProfileProbePort,
+  evaluateProviderAdmissionObservations,
   nominateProviderProfile,
 } from "../../packages/core/src/provider/engine";
-import { createParkRecord, parkView } from "../../packages/core/src/provider/parks";
+import {
+  createParkRecord,
+  parkView,
+  readProviderLedger,
+  readProviderObservations,
+  readProviderParkViews,
+} from "../../packages/core/src/provider/parks";
 import { selectProfile } from "../../packages/core/src/provider/profile";
+import {
+  evaluateProfileLifecycle,
+  persistProfileTarget,
+  readProfileTarget,
+} from "../../packages/core/src/provider/profile-lifecycle";
+import type { QuotaProjectionSample } from "../../packages/core/src/provider/quota";
 import {
   COMPLETED_EVIDENCE,
   createDispatchClock,
@@ -768,5 +784,950 @@ describe("GH-377 TC-PROFILE-074 nomination agrees with the CLI verdict over a se
           `${entry.profile}:${entry.verdict}${entry.blockers.length > 0 ? `:${entry.blockers.map((blocker) => blocker.kind).join("+")}` : ""}`,
       ),
     );
+  });
+});
+
+/* ------------------------------------------------------------------------- *
+ * GH-420 — admission uses a fresh observation: headroom/will-exhaust parks
+ * move nomination, stale/absent refresh fetches once before nominating, fresh
+ * reuse fetches nothing, floor refusal names the balance/floor, and recovery
+ * records one path-separated revert. The fixture drives the same shared
+ * refresh/evaluation seam and edge probe/lifecycle the composition runs.
+ * ------------------------------------------------------------------------- */
+
+const GH420_NOW = 1_700_000_000_000;
+
+const codingPlanBody = (
+  limits: readonly { readonly percentage: number; readonly resetEpochMs?: number }[],
+): string =>
+  JSON.stringify({
+    code: 200,
+    msg: "ok",
+    success: true,
+    data: {
+      limits: limits.map((limit) => ({
+        type: "TOKENS_LIMIT",
+        unit: "tokens",
+        number: 1000,
+        percentage: limit.percentage,
+        ...(limit.resetEpochMs === undefined ? {} : { nextResetTime: limit.resetEpochMs }),
+      })),
+    },
+  });
+
+const deepseekBody = (totalBalance: string): string =>
+  JSON.stringify({
+    is_available: true,
+    balance_infos: [
+      {
+        currency: "USD",
+        total_balance: totalBalance,
+        granted_balance: "0.00",
+        topped_up_balance: totalBalance,
+      },
+    ],
+  });
+
+const twoProfileConfig = (input: {
+  readonly primaryName?: string;
+  readonly secondaryName?: string;
+  readonly watch: NonNullable<ProviderProfileConfiguration["watch"]>;
+}): ProviderProfileConfiguration => ({
+  ...configOf(
+    {
+      base: profile({
+        name: "base",
+        tier: "build",
+        providers: [input.primaryName ?? "primary"],
+        seats: {
+          pm: seat("primary/pm-model", "judgment", "text-only"),
+          coder: seat("primary/coder-model", "execution", "text-only"),
+        },
+      }),
+      fallback: profile({
+        name: "fallback",
+        tier: "build",
+        providers: [input.secondaryName ?? "secondary"],
+        seats: {
+          pm: seat("secondary/pm-model", "judgment", "text-only"),
+          coder: seat("secondary/coder-model", "execution", "text-only"),
+        },
+      }),
+    },
+    { base: "base", fallbacks: ["fallback"] },
+  ),
+  watch: input.watch,
+});
+
+const twoProviderEntries: ProviderConfiguration["entries"] = {
+  primary: { name: "primary", class: "subscription", enabled: true },
+  secondary: { name: "secondary", class: "subscription", enabled: true },
+};
+
+const twoProviderCredentials: ProviderConfiguration["credentials"] = {
+  primary: { sourceKey: { style: "literal", name: "PRIMARY_KEY" } },
+  secondary: { sourceKey: { style: "literal", name: "SECONDARY_KEY" } },
+};
+
+const codingWatch = (
+  primary: string,
+  secondary: string,
+): NonNullable<ProviderProfileConfiguration["watch"]> => ({
+  [primary]: {
+    mapping: "coding-plan-windows",
+    endpoint: `https://${primary}.test/quota`,
+    credentialRef: primary,
+    thresholdPercent: 100,
+    headroomPercent: 80,
+    expirePercent: 50,
+    burnWindowSeconds: 3600,
+    maxAgeSeconds: 900,
+  },
+  [secondary]: {
+    mapping: "coding-plan-windows",
+    endpoint: `https://${secondary}.test/quota`,
+    credentialRef: secondary,
+    thresholdPercent: 100,
+    headroomPercent: 80,
+    expirePercent: 50,
+    burnWindowSeconds: 3600,
+    maxAgeSeconds: 900,
+  },
+});
+
+type AdmissionPipelineOptions = {
+  readonly state: DispatchState;
+  readonly profiles: ProviderProfileConfiguration;
+  readonly entries: ProviderConfiguration["entries"];
+  readonly credentials: ProviderConfiguration["credentials"];
+  readonly nowMs: () => number;
+  readonly transport: QuotaTransport["send"];
+  readonly calls: string[];
+  readonly projectionSamples?: Readonly<Record<string, readonly QuotaProjectionSample[]>>;
+  readonly agent?: string;
+  readonly requireVision?: boolean;
+};
+
+const runAdmissionPipeline = async (options: AdmissionPipelineOptions) => {
+  let fence = 0;
+  const evaluated = await evaluateProviderAdmissionObservations(
+    {
+      clock: { nowMs: options.nowMs },
+      credentialPort: { resolve: () => ({ ok: true, material: { value: "CANARY-ADMISSION" } }) },
+      transport: {
+        send: async (request) => {
+          options.calls.push(request.endpoint);
+          return options.transport(request);
+        },
+      },
+      mappings: createProviderWatchMappings(),
+      stateStore: options.state.store,
+      newFenceToken: () => {
+        fence += 1;
+        return `gh420-admission-${options.state.fenceToken}-${String(fence)}`;
+      },
+      ...(options.projectionSamples === undefined
+        ? {}
+        : { projectionSamples: options.projectionSamples }),
+    },
+    { profiles: options.profiles, credentials: options.credentials },
+  );
+  expect(evaluated.ok).toBe(true);
+  if (!evaluated.ok) throw new Error(`observation evaluation failed: ${evaluated.error.code}`);
+  const now = options.nowMs();
+  const probe = createResolvedProviderProbe(options.entries, now, undefined, {
+    store: options.state.store,
+    ...(options.profiles.watch === undefined ? {} : { watch: options.profiles.watch }),
+  });
+  const selection = selectProfile({
+    profiles: options.profiles,
+    probe,
+    nowMs: now,
+    ...(options.agent === undefined ? {} : { agent: options.agent }),
+    ...(options.requireVision === undefined ? {} : { requireVision: options.requireVision }),
+  });
+  const persisted = readProfileTarget(options.state.store);
+  if (!persisted.ok) throw new Error(`profile target read failed: ${persisted.error.code}`);
+  const lifecycle = evaluateProfileLifecycle({
+    profiles: options.profiles,
+    selection,
+    ...(persisted.value === undefined ? {} : { persisted: persisted.value }),
+    nowMs: now,
+  });
+  if (lifecycle.append && lifecycle.target !== undefined) {
+    const written = persistProfileTarget({
+      store: options.state.store,
+      fenceToken: options.state.fenceToken,
+      record: lifecycle.target,
+    });
+    expect(written.ok).toBe(true);
+  }
+  const nomination = nominateProviderProfile({
+    profiles: options.profiles,
+    probe,
+    nowMs: now,
+    ...(options.agent === undefined ? {} : { agent: options.agent }),
+    ...(options.requireVision === undefined ? {} : { requireVision: options.requireVision }),
+    selection: lifecycle.selection,
+  });
+  return { evaluated: evaluated.value, selection, lifecycle, nomination, persisted, probe };
+};
+
+const observationRecordCount = (state: DispatchState): number => {
+  const read = state.store.readRecords("provider.observations:");
+  if (!read.ok) throw new Error("observation records must read");
+  return read.value.records.length;
+};
+
+describe("GH-420 TC-01 headroom admission, quota-exhausted threshold and reset-missing", () => {
+  test("a fresh 85/90 observation parks quota-headroom until the latest cross reset and switches once", async () => {
+    const state = createDispatchState("gh420-headroom-switch");
+    try {
+      const now = GH420_NOW;
+      const resetEarly = now + 3_600_000;
+      const resetLatest = now + 7_200_000;
+      const calls: string[] = [];
+      const profiles = twoProfileConfig({ watch: codingWatch("primary", "secondary") });
+      const bodies: Record<string, string> = {
+        "https://primary.test/quota": codingPlanBody([
+          { percentage: 85, resetEpochMs: resetEarly },
+          { percentage: 90, resetEpochMs: resetLatest },
+        ]),
+        "https://secondary.test/quota": codingPlanBody([
+          { percentage: 10, resetEpochMs: resetEarly },
+        ]),
+      };
+      const options: AdmissionPipelineOptions = {
+        state,
+        profiles,
+        entries: twoProviderEntries,
+        credentials: twoProviderCredentials,
+        nowMs: () => now,
+        transport: async (request) => ({
+          status: 200,
+          bodyText: bodies[request.endpoint] ?? "{}",
+        }),
+        calls,
+      };
+      const first = await runAdmissionPipeline(options);
+      expect(calls.filter((endpoint) => endpoint === "https://primary.test/quota")).toHaveLength(1);
+      expect(calls.filter((endpoint) => endpoint === "https://secondary.test/quota")).toHaveLength(
+        1,
+      );
+      const primaryEntry = first.evaluated.entries.find(
+        (entry) => entry.providerName === "primary",
+      );
+      expect(primaryEntry).toMatchObject({
+        fetched: true,
+        skippedFresh: false,
+        available: false,
+        condition: "quota-headroom",
+      });
+      expect(primaryEntry?.pathEvidence).toMatchObject({
+        providerName: "primary",
+        limitType: "TOKENS_LIMIT",
+        limitPercentage: "90",
+        resetEpochMs: String(resetLatest),
+        projectionVerdict: "will-exhaust",
+      });
+      expect(primaryEntry?.pathEvidence).not.toHaveProperty("floor");
+      expect(primaryEntry?.pathEvidence).not.toHaveProperty("balance");
+      expect(primaryEntry?.pathEvidence).not.toHaveProperty("failureClass");
+
+      const activeParks = readProviderParkViews(state.store, now);
+      expect(activeParks.ok).toBe(true);
+      if (!activeParks.ok) return;
+      const park = activeParks.value.find((view) => view.subjectName === "primary");
+      expect(park).toMatchObject({
+        cause: "quota-headroom",
+        conditions: ["quota-headroom"],
+        expiresAt: new Date(resetLatest).toISOString(),
+      });
+      expect(park?.evidence).toMatchObject({
+        limitType: "TOKENS_LIMIT",
+        limitPercentage: 90,
+        resetEpochMs: resetLatest,
+      });
+
+      expect(first.nomination.ok).toBe(true);
+      if (!first.nomination.ok) return;
+      expect(first.nomination.profile).toBe("fallback");
+      expect(first.lifecycle.target).toMatchObject({
+        targetProfile: "fallback",
+        reason: "switch",
+      });
+      const switches = first.lifecycle.events.filter((event) => event.code === "profile.switched");
+      expect(switches).toHaveLength(1);
+      expect(switches[0]?.evidence).toMatchObject({
+        previousProfile: "base",
+        newProfile: "fallback",
+        providerName: "primary",
+        limitType: "TOKENS_LIMIT",
+        limitPercentage: "90",
+        resetEpochMs: String(resetLatest),
+        projectionVerdict: "will-exhaust",
+      });
+      expect(switches[0]?.evidence).not.toHaveProperty("floor");
+      expect(switches[0]?.evidence).not.toHaveProperty("balance");
+      expect(switches[0]?.evidence).not.toHaveProperty("failureClass");
+
+      // Fresh reuse: zero fetch, no duplicate observation or park record.
+      const observationsBefore = observationRecordCount(state);
+      const ledgerBefore = readProviderLedger(state.store);
+      if (!ledgerBefore.ok) throw new Error("provider ledger must read");
+      const secondCalls = calls.length;
+      const second = await runAdmissionPipeline(options);
+      expect(calls.length).toBe(secondCalls);
+      expect(observationRecordCount(state)).toBe(observationsBefore);
+      const ledgerAfter = readProviderLedger(state.store);
+      if (!ledgerAfter.ok) throw new Error("provider ledger must read");
+      expect(ledgerAfter.value.parks.length).toBe(ledgerBefore.value.parks.length);
+      expect(ledgerAfter.value.announcements.length).toBe(ledgerBefore.value.announcements.length);
+      expect(second.nomination.ok).toBe(true);
+      if (second.nomination.ok) expect(second.nomination.profile).toBe("fallback");
+      expect(
+        second.lifecycle.events.filter((event) => event.code === "profile.switched"),
+      ).toHaveLength(0);
+    } finally {
+      state.dispose();
+    }
+  });
+
+  test("a limit at 100 stays quota-exhausted with earliest reset semantics", async () => {
+    const state = createDispatchState("gh420-exhausted-threshold");
+    try {
+      const now = GH420_NOW;
+      const resetEarly = now + 1_800_000;
+      const resetLate = now + 5_400_000;
+      const calls: string[] = [];
+      const profiles = twoProfileConfig({ watch: codingWatch("primary", "secondary") });
+      const bodies: Record<string, string> = {
+        "https://primary.test/quota": codingPlanBody([
+          { percentage: 100, resetEpochMs: resetLate },
+          { percentage: 100, resetEpochMs: resetEarly },
+        ]),
+        "https://secondary.test/quota": codingPlanBody([
+          { percentage: 10, resetEpochMs: resetEarly },
+        ]),
+      };
+      const result = await runAdmissionPipeline({
+        state,
+        profiles,
+        entries: twoProviderEntries,
+        credentials: twoProviderCredentials,
+        nowMs: () => now,
+        transport: async (request) => ({
+          status: 200,
+          bodyText: bodies[request.endpoint] ?? "{}",
+        }),
+        calls,
+      });
+      const activeParks = readProviderParkViews(state.store, now);
+      if (!activeParks.ok) throw new Error("parks must read");
+      const park = activeParks.value.find((view) => view.subjectName === "primary");
+      expect(park).toMatchObject({
+        cause: "quota-exhausted",
+        conditions: ["quota-exhausted"],
+        expiresAt: new Date(resetEarly).toISOString(),
+      });
+      expect(park?.evidence.resetEpochMs).toBe(resetEarly);
+      expect(result.nomination.ok).toBe(true);
+      if (result.nomination.ok) expect(result.nomination.profile).toBe("fallback");
+    } finally {
+      state.dispose();
+    }
+  });
+
+  test("a crossed headroom limit without a strictly-future reset fails closed with no park", async () => {
+    for (const reset of [undefined, GH420_NOW - 1_000] as const) {
+      const state = createDispatchState(`gh420-reset-missing-${reset ?? "absent"}`);
+      try {
+        const now = GH420_NOW;
+        const calls: string[] = [];
+        const profiles = twoProfileConfig({ watch: codingWatch("primary", "secondary") });
+        const bodies: Record<string, string> = {
+          "https://primary.test/quota": codingPlanBody([
+            { percentage: 85, ...(reset === undefined ? {} : { resetEpochMs: reset }) },
+          ]),
+          "https://secondary.test/quota": codingPlanBody([
+            { percentage: 10, resetEpochMs: now + 3_600_000 },
+          ]),
+        };
+        const result = await runAdmissionPipeline({
+          state,
+          profiles,
+          entries: twoProviderEntries,
+          credentials: twoProviderCredentials,
+          nowMs: () => now,
+          transport: async (request) => ({
+            status: 200,
+            bodyText: bodies[request.endpoint] ?? "{}",
+          }),
+          calls,
+        });
+        const primaryEntry = result.evaluated.entries.find(
+          (entry) => entry.providerName === "primary",
+        );
+        expect(primaryEntry).toMatchObject({
+          available: false,
+          condition: "quota-headroom",
+          errorCode: "provider.quota.exceeded",
+          announcementCode: "provider.quota.reset_missing",
+        });
+        expect(primaryEntry?.park).toBeUndefined();
+        const activeParks = readProviderParkViews(state.store, now);
+        if (!activeParks.ok) throw new Error("parks must read");
+        expect(activeParks.value.some((view) => view.subjectName === "primary")).toBe(false);
+        const observations = readProviderObservations(state.store);
+        if (!observations.ok) throw new Error("observations must read");
+        const record = observations.value.find((entry) => entry.providerName === "primary");
+        expect(record).toMatchObject({
+          condition: "quota-headroom",
+          failureClass: "reset_missing",
+        });
+        // The missing-reset limit is not treated as stale-clear: the fallback
+        // profile is the only eligible nomination, never the crossed provider.
+        expect(result.nomination.ok).toBe(true);
+        if (result.nomination.ok) expect(result.nomination.profile).toBe("fallback");
+      } finally {
+        state.dispose();
+      }
+    }
+  });
+});
+
+describe("GH-420 TC-03 stale/absent refresh before nominate and fail-closed responses", () => {
+  test("absent and stale observations fetch once and drive the new nomination; fresh reuse fetches nothing", async () => {
+    const state = createDispatchState("gh420-refresh-before-nominate");
+    try {
+      let now = GH420_NOW;
+      const reset = now + 3_600_000;
+      const calls: string[] = [];
+      const profiles = twoProfileConfig({ watch: codingWatch("primary", "secondary") });
+      const bodies: Record<string, string> = {
+        "https://primary.test/quota": codingPlanBody([{ percentage: 5, resetEpochMs: reset }]),
+        "https://secondary.test/quota": codingPlanBody([{ percentage: 10, resetEpochMs: reset }]),
+      };
+      const options: AdmissionPipelineOptions = {
+        state,
+        profiles,
+        entries: twoProviderEntries,
+        credentials: twoProviderCredentials,
+        nowMs: () => now,
+        transport: async (request) => ({
+          status: 200,
+          bodyText: bodies[request.endpoint] ?? "{}",
+        }),
+        calls,
+      };
+      const absent = await runAdmissionPipeline(options);
+      expect(calls.filter((endpoint) => endpoint === "https://primary.test/quota")).toHaveLength(1);
+      expect(calls.filter((endpoint) => endpoint === "https://secondary.test/quota")).toHaveLength(
+        1,
+      );
+      expect(absent.evaluated.entries.every((entry) => entry.fetched && !entry.skippedFresh)).toBe(
+        true,
+      );
+      expect(absent.nomination.ok).toBe(true);
+      if (absent.nomination.ok) expect(absent.nomination.profile).toBe("base");
+
+      // Fresh reuse: same instant, no transport call, no new observation.
+      const before = calls.length;
+      const fresh = await runAdmissionPipeline(options);
+      expect(calls.length).toBe(before);
+      expect(observationRecordCount(state)).toBe(2);
+      expect(fresh.evaluated.entries.every((entry) => entry.skippedFresh && !entry.fetched)).toBe(
+        true,
+      );
+
+      // Stale: age >= maxAgeSeconds fetches once and nominates from the new
+      // observation (the primary crosses headroom, moving to fallback).
+      now = GH420_NOW + 901_000;
+      bodies["https://primary.test/quota"] = codingPlanBody([
+        { percentage: 85, resetEpochMs: reset },
+      ]);
+      const stale = await runAdmissionPipeline(options);
+      expect(calls.filter((endpoint) => endpoint === "https://primary.test/quota")).toHaveLength(2);
+      const primaryEntry = stale.evaluated.entries.find(
+        (entry) => entry.providerName === "primary",
+      );
+      expect(primaryEntry).toMatchObject({
+        fetched: true,
+        skippedFresh: false,
+        condition: "quota-headroom",
+      });
+      expect(stale.nomination.ok).toBe(true);
+      if (stale.nomination.ok) expect(stale.nomination.profile).toBe("fallback");
+      expect(
+        stale.lifecycle.events.filter((event) => event.code === "profile.switched"),
+      ).toHaveLength(1);
+      expect(observationRecordCount(state)).toBe(4);
+    } finally {
+      state.dispose();
+    }
+  });
+
+  test("outage, auth rejection and malformed bodies fail closed without stale-data nomination", async () => {
+    const arms = [
+      {
+        label: "outage",
+        status: 500,
+        bodyText: "{}",
+        condition: "provider-outage",
+        failureClass: "http_500",
+      },
+      {
+        label: "auth",
+        status: 401,
+        bodyText: "{}",
+        condition: "credential-rejected",
+        failureClass: "http_401",
+      },
+      {
+        label: "malformed",
+        status: 200,
+        bodyText: "not-json",
+        condition: "provider-outage",
+        failureClass: "malformed_json",
+      },
+    ] as const;
+    for (const arm of arms) {
+      const state = createDispatchState(`gh420-fail-closed-${arm.label}`);
+      try {
+        let now = GH420_NOW;
+        const reset = now + 3_600_000;
+        const calls: string[] = [];
+        const profiles = twoProfileConfig({ watch: codingWatch("primary", "secondary") });
+        const bodies: Record<string, string> = {
+          "https://primary.test/quota": codingPlanBody([{ percentage: 5, resetEpochMs: reset }]),
+          "https://secondary.test/quota": codingPlanBody([{ percentage: 10, resetEpochMs: reset }]),
+        };
+        const options: AdmissionPipelineOptions = {
+          state,
+          profiles,
+          entries: twoProviderEntries,
+          credentials: twoProviderCredentials,
+          nowMs: () => now,
+          transport: async (request) => {
+            if (request.endpoint !== "https://primary.test/quota") {
+              return { status: 200, bodyText: bodies[request.endpoint] ?? "{}" };
+            }
+            if (now === GH420_NOW) {
+              return { status: 200, bodyText: bodies[request.endpoint] ?? "{}" };
+            }
+            return { status: arm.status, bodyText: arm.bodyText };
+          },
+          calls,
+        };
+        const seeded = await runAdmissionPipeline(options);
+        expect(seeded.nomination.ok, arm.label).toBe(true);
+        if (seeded.nomination.ok) expect(seeded.nomination.profile, arm.label).toBe("base");
+
+        now = GH420_NOW + 901_000;
+        const failed = await runAdmissionPipeline(options);
+        const primaryEntry = failed.evaluated.entries.find(
+          (entry) => entry.providerName === "primary",
+        );
+        expect(primaryEntry, arm.label).toMatchObject({
+          fetched: true,
+          available: false,
+          condition: arm.condition,
+        });
+        const observations = readProviderObservations(state.store);
+        if (!observations.ok) throw new Error("observations must read");
+        expect(
+          observations.value.find((entry) => entry.providerName === "primary"),
+          arm.label,
+        ).toMatchObject({
+          condition: arm.condition,
+          failureClass: arm.failureClass,
+        });
+        expect(calls.filter((endpoint) => endpoint === "https://primary.test/quota")).toHaveLength(
+          2,
+        );
+        expect(failed.nomination.ok, arm.label).toBe(true);
+        if (failed.nomination.ok) expect(failed.nomination.profile, arm.label).toBe("fallback");
+      } finally {
+        state.dispose();
+      }
+    }
+  });
+});
+
+describe("GH-420 TC-05/06 floor admission, floor-path evidence and separated recovery", () => {
+  const floorWatch = (): NonNullable<ProviderProfileConfiguration["watch"]> => ({
+    paid: {
+      mapping: "deepseek-balance",
+      endpoint: "https://paid.test/balance",
+      credentialRef: "paid",
+      floor: 5,
+      currency: "USD",
+      maxAgeSeconds: 900,
+    },
+    sub: {
+      mapping: "coding-plan-windows",
+      endpoint: "https://sub.test/quota",
+      credentialRef: "sub",
+      thresholdPercent: 100,
+      headroomPercent: 80,
+      expirePercent: 50,
+      burnWindowSeconds: 3600,
+      maxAgeSeconds: 900,
+    },
+  });
+  const floorEntries: ProviderConfiguration["entries"] = {
+    paid: { name: "paid", class: "pay-per-token", enabled: true },
+    sub: { name: "sub", class: "subscription", enabled: true },
+  };
+  const floorCredentials: ProviderConfiguration["credentials"] = {
+    paid: { sourceKey: { style: "literal", name: "PAID_KEY" } },
+    sub: { sourceKey: { style: "literal", name: "SUB_KEY" } },
+  };
+  const floorProfiles = (): ProviderProfileConfiguration =>
+    twoProfileConfig({
+      primaryName: "paid",
+      secondaryName: "sub",
+      watch: floorWatch(),
+    });
+
+  test("a fresh below-floor paid observation refuses naming provider/floor/balance and carries floor-path switch evidence", async () => {
+    const state = createDispatchState("gh420-floor-switch");
+    try {
+      const now = GH420_NOW;
+      const reset = now + 3_600_000;
+      const calls: string[] = [];
+      const bodies: Record<string, string> = {
+        "https://paid.test/balance": deepseekBody("1.25"),
+        "https://sub.test/quota": codingPlanBody([{ percentage: 10, resetEpochMs: reset }]),
+      };
+      const result = await runAdmissionPipeline({
+        state,
+        profiles: floorProfiles(),
+        entries: floorEntries,
+        credentials: floorCredentials,
+        nowMs: () => now,
+        transport: async (request) => ({
+          status: 200,
+          bodyText: bodies[request.endpoint] ?? "{}",
+        }),
+        calls,
+      });
+      expect(result.nomination.ok).toBe(true);
+      if (!result.nomination.ok) return;
+      expect(result.nomination.profile).toBe("fallback");
+      const paidEntry = result.evaluated.entries.find((entry) => entry.providerName === "paid");
+      expect(paidEntry).toMatchObject({
+        available: false,
+        condition: "quota-exhausted",
+      });
+      expect(paidEntry?.pathEvidence).toMatchObject({
+        providerName: "paid",
+        floor: "5",
+        balance: "1.25",
+        failureClass: "below-floor:top-up",
+      });
+      expect(paidEntry?.pathEvidence).not.toHaveProperty("limitType");
+      expect(paidEntry?.pathEvidence).not.toHaveProperty("limitPercentage");
+      expect(paidEntry?.pathEvidence).not.toHaveProperty("resetEpochMs");
+      expect(paidEntry?.pathEvidence).not.toHaveProperty("projectionVerdict");
+
+      const switches = result.lifecycle.events.filter((event) => event.code === "profile.switched");
+      expect(switches).toHaveLength(1);
+      expect(switches[0]?.evidence).toMatchObject({
+        previousProfile: "base",
+        newProfile: "fallback",
+        providerName: "paid",
+        floor: "5",
+        balance: "1.25",
+        failureClass: "below-floor:top-up",
+      });
+      for (const forbidden of [
+        "limitType",
+        "limitPercentage",
+        "resetEpochMs",
+        "projectionVerdict",
+      ]) {
+        expect(switches[0]?.evidence).not.toHaveProperty(forbidden);
+      }
+      const observations = readProviderObservations(state.store);
+      if (!observations.ok) throw new Error("observations must read");
+      const paidObservation = observations.value.find((entry) => entry.providerName === "paid");
+      expect(paidObservation).toMatchObject({
+        condition: "quota-exhausted",
+        balance: 1.25,
+        basis: "USD",
+        floor: 5,
+        failureClass: "below-floor:top-up",
+      });
+      expect(paidObservation?.source).toContain("1.25");
+      expect(paidObservation?.source).toContain("5.00");
+      expect(JSON.stringify(paidObservation)).not.toContain("balance_infos");
+    } finally {
+      state.dispose();
+    }
+  });
+
+  test("when no profile remains eligible the refusal summary names provider, floor and balance with floor-path ineligible evidence", async () => {
+    const state = createDispatchState("gh420-floor-refusal");
+    try {
+      const now = GH420_NOW;
+      const calls: string[] = [];
+      const profiles: ProviderProfileConfiguration = {
+        ...configOf(
+          {
+            base: profile({
+              name: "base",
+              tier: "build",
+              providers: ["paid"],
+              seats: { pm: seat("paid/pm-model", "judgment", "text-only") },
+            }),
+            fallback: profile({
+              name: "fallback",
+              tier: "build",
+              providers: ["paid"],
+              seats: { pm: seat("paid/pm-model", "judgment", "text-only") },
+            }),
+          },
+          { base: "base", fallbacks: ["fallback"] },
+        ),
+        watch: {
+          paid: floorWatch().paid as NonNullable<ProviderProfileConfiguration["watch"]>["paid"],
+        },
+      };
+      const result = await runAdmissionPipeline({
+        state,
+        profiles,
+        entries: floorEntries,
+        credentials: floorCredentials,
+        nowMs: () => now,
+        transport: async () => ({ status: 200, bodyText: deepseekBody("1.25") }),
+        calls,
+      });
+      expect(result.selection.ok).toBe(false);
+      expect(result.nomination.ok).toBe(false);
+      if (result.nomination.ok) return;
+      expect(result.nomination.refusal.code).toBe("provider.profile.unavailable");
+      expect(result.nomination.refusal.summary).toContain("paid");
+      expect(result.nomination.refusal.summary).toContain("5");
+      expect(result.nomination.refusal.summary).toContain("1.25");
+      const ineligible = result.lifecycle.events.filter(
+        (event) => event.code === "profile.ineligible",
+      );
+      expect(ineligible).toHaveLength(1);
+      expect(ineligible[0]?.evidence).toMatchObject({
+        providerName: "paid",
+        floor: "5",
+        balance: "1.25",
+        failureClass: "below-floor:top-up",
+      });
+      for (const forbidden of [
+        "limitType",
+        "limitPercentage",
+        "resetEpochMs",
+        "projectionVerdict",
+      ]) {
+        expect(ineligible[0]?.evidence).not.toHaveProperty(forbidden);
+      }
+    } finally {
+      state.dispose();
+    }
+  });
+
+  test("headroom recovery reverts once with limit-path evidence and replay is deterministic", async () => {
+    const runCycle = async (label: string) => {
+      const state = createDispatchState(label);
+      try {
+        let now = GH420_NOW;
+        const reset = now + 3_600_000;
+        const calls: string[] = [];
+        const profiles = twoProfileConfig({ watch: codingWatch("primary", "secondary") });
+        const bodies: Record<string, string> = {
+          "https://primary.test/quota": codingPlanBody([{ percentage: 85, resetEpochMs: reset }]),
+          "https://secondary.test/quota": codingPlanBody([{ percentage: 10, resetEpochMs: reset }]),
+        };
+        const options: AdmissionPipelineOptions = {
+          state,
+          profiles,
+          entries: twoProviderEntries,
+          credentials: twoProviderCredentials,
+          nowMs: () => now,
+          transport: async (request) => ({
+            status: 200,
+            bodyText: bodies[request.endpoint] ?? "{}",
+          }),
+          calls,
+        };
+        const switched = await runAdmissionPipeline(options);
+        expect(switched.nomination.ok).toBe(true);
+        if (switched.nomination.ok) expect(switched.nomination.profile).toBe("fallback");
+        const switchEvent = switched.lifecycle.events.find(
+          (event) => event.code === "profile.switched",
+        );
+        expect(switchEvent?.evidence).toMatchObject({
+          previousProfile: "base",
+          newProfile: "fallback",
+          providerName: "primary",
+          limitType: "TOKENS_LIMIT",
+          limitPercentage: "85",
+          resetEpochMs: String(reset),
+          projectionVerdict: "will-exhaust",
+        });
+
+        now = reset + 1_000;
+        const nextReset = now + 3_600_000;
+        bodies["https://primary.test/quota"] = codingPlanBody([
+          { percentage: 5, resetEpochMs: nextReset },
+        ]);
+        const reverted = await runAdmissionPipeline(options);
+        expect(reverted.nomination.ok).toBe(true);
+        if (reverted.nomination.ok) expect(reverted.nomination.profile).toBe("base");
+        const revertEvents = reverted.lifecycle.events.filter(
+          (event) => event.code === "profile.reverted",
+        );
+        expect(revertEvents).toHaveLength(1);
+        expect(revertEvents[0]?.evidence).toMatchObject({
+          previousProfile: "fallback",
+          newProfile: "base",
+          providerName: "primary",
+          limitType: "TOKENS_LIMIT",
+          limitPercentage: "85",
+          resetEpochMs: String(reset),
+          projectionVerdict: "will-exhaust",
+        });
+        for (const forbidden of ["floor", "balance", "failureClass"]) {
+          expect(revertEvents[0]?.evidence).not.toHaveProperty(forbidden);
+        }
+        const target = readProfileTarget(state.store);
+        if (!target.ok) throw new Error("target must read");
+        expect(target.value).toMatchObject({
+          targetProfile: "base",
+          reason: "revert",
+          previousProfile: "fallback",
+          providerName: "primary",
+        });
+        expect(target.value?.evidence).toMatchObject({
+          limitType: "TOKENS_LIMIT",
+          limitPercentage: "85",
+          resetEpochMs: String(reset),
+          projectionVerdict: "will-exhaust",
+        });
+
+        // Unchanged target appends no event and no target record.
+        const targetRecordsBefore = state.store.readRecords("provider.profile-target");
+        if (!targetRecordsBefore.ok) throw new Error("target records must read");
+        const stable = await runAdmissionPipeline(options);
+        expect(
+          stable.lifecycle.events.filter((event) => event.code === "profile.reverted"),
+        ).toHaveLength(0);
+        expect(
+          stable.lifecycle.events.filter((event) => event.code === "profile.switched"),
+        ).toHaveLength(0);
+        const targetRecordsAfter = state.store.readRecords("provider.profile-target");
+        if (!targetRecordsAfter.ok) throw new Error("target records must read");
+        expect(targetRecordsAfter.value.records.length).toBe(
+          targetRecordsBefore.value.records.length,
+        );
+        return { switchEvent, revertEvent: revertEvents[0] };
+      } finally {
+        state.dispose();
+      }
+    };
+    const first = await runCycle("gh420-headroom-cycle-a");
+    const replay = await runCycle("gh420-headroom-cycle-b");
+    expect(replay.switchEvent?.identity).toBe(first.switchEvent?.identity);
+    expect(replay.switchEvent?.evidence).toEqual(first.switchEvent?.evidence);
+    expect(replay.revertEvent?.identity).toBe(first.revertEvent?.identity);
+    expect(replay.revertEvent?.evidence).toEqual(first.revertEvent?.evidence);
+  });
+
+  test("floor recovery reverts once with floor-path evidence and replay is deterministic", async () => {
+    const runCycle = async (label: string) => {
+      const state = createDispatchState(label);
+      try {
+        let now = GH420_NOW;
+        const reset = now + 3_600_000;
+        const calls: string[] = [];
+        const bodies: Record<string, string> = {
+          "https://paid.test/balance": deepseekBody("1.25"),
+          "https://sub.test/quota": codingPlanBody([{ percentage: 10, resetEpochMs: reset }]),
+        };
+        const options: AdmissionPipelineOptions = {
+          state,
+          profiles: floorProfiles(),
+          entries: floorEntries,
+          credentials: floorCredentials,
+          nowMs: () => now,
+          transport: async (request) => ({
+            status: 200,
+            bodyText: bodies[request.endpoint] ?? "{}",
+          }),
+          calls,
+        };
+        const switched = await runAdmissionPipeline(options);
+        expect(switched.nomination.ok).toBe(true);
+        if (switched.nomination.ok) expect(switched.nomination.profile).toBe("fallback");
+        const switchEvent = switched.lifecycle.events.find(
+          (event) => event.code === "profile.switched",
+        );
+        expect(switchEvent?.evidence).toMatchObject({
+          previousProfile: "base",
+          newProfile: "fallback",
+          providerName: "paid",
+          floor: "5",
+          balance: "1.25",
+          failureClass: "below-floor:top-up",
+        });
+
+        now = GH420_NOW + 901_000;
+        const nextSubReset = now + 3_600_000;
+        bodies["https://paid.test/balance"] = deepseekBody("12.50");
+        bodies["https://sub.test/quota"] = codingPlanBody([
+          { percentage: 10, resetEpochMs: nextSubReset },
+        ]);
+        const reverted = await runAdmissionPipeline(options);
+        expect(reverted.nomination.ok).toBe(true);
+        if (reverted.nomination.ok) expect(reverted.nomination.profile).toBe("base");
+        const revertEvents = reverted.lifecycle.events.filter(
+          (event) => event.code === "profile.reverted",
+        );
+        expect(revertEvents).toHaveLength(1);
+        expect(revertEvents[0]?.evidence).toMatchObject({
+          previousProfile: "fallback",
+          newProfile: "base",
+          providerName: "paid",
+          floor: "5",
+          balance: "1.25",
+          failureClass: "below-floor:top-up",
+        });
+        for (const forbidden of [
+          "limitType",
+          "limitPercentage",
+          "resetEpochMs",
+          "projectionVerdict",
+        ]) {
+          expect(revertEvents[0]?.evidence).not.toHaveProperty(forbidden);
+        }
+        const target = readProfileTarget(state.store);
+        if (!target.ok) throw new Error("target must read");
+        expect(target.value?.evidence).toMatchObject({
+          floor: "5",
+          balance: "1.25",
+          failureClass: "below-floor:top-up",
+        });
+        const stable = await runAdmissionPipeline(options);
+        expect(
+          stable.lifecycle.events.filter((event) => event.code === "profile.reverted"),
+        ).toHaveLength(0);
+        return { switchEvent, revertEvent: revertEvents[0] };
+      } finally {
+        state.dispose();
+      }
+    };
+    const first = await runCycle("gh420-floor-cycle-a");
+    const replay = await runCycle("gh420-floor-cycle-b");
+    expect(replay.switchEvent?.identity).toBe(first.switchEvent?.identity);
+    expect(replay.switchEvent?.evidence).toEqual(first.switchEvent?.evidence);
+    expect(replay.revertEvent?.identity).toBe(first.revertEvent?.identity);
+    expect(replay.revertEvent?.evidence).toEqual(first.revertEvent?.evidence);
   });
 });

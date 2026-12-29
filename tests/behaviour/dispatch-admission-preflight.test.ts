@@ -6,6 +6,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import {
+  readDispatchAttempts,
   readDispatchDivergences,
   readDispatchHandover,
 } from "../../packages/core/src/app/dispatch-ledger";
@@ -167,5 +168,74 @@ describe("TC-REG-001 refusal determinism (admission half)", () => {
     const first = await runAdmission({ credential: "missing", label: "gh279-reg-adm-a-" });
     const second = await runAdmission({ credential: "missing", label: "gh279-reg-adm-b-" });
     expect(JSON.stringify(second.envelope)).toBe(JSON.stringify(first.envelope));
+  }, 30_000);
+});
+
+describe("GH-420 AC-15 admission keeps input validation -> nomination -> preflight -> owner-hold/lease", () => {
+  test("invalid input skips nomination; valid admission nominates before one preflight and the lease", async () => {
+    const order: string[] = [];
+    let scenario: ReturnType<typeof createCommandScenario>;
+    scenario = createCommandScenario({
+      nominate: () => {
+        order.push("nominate");
+        expect(scenario.calls.claims).toEqual([]);
+        return { ok: true, profile: "profile-a" };
+      },
+      preflight: async () => {
+        order.push("preflight");
+        expect(scenario.calls.claims).toEqual([]);
+        return { ok: true };
+      },
+    });
+    try {
+      const invalid = await scenario.invoke(["dispatch", "GH-301-extra", "--json"]);
+      expect(invalid.exit).toBe(1);
+      expect(invalid.envelope?.error?.code).toBe("input.value.rejected");
+      expect(order).toEqual([]);
+      expect(scenario.calls.claims).toEqual([]);
+
+      const valid = await scenario.invoke(["dispatch", "GH-301", "--json"]);
+      expect(valid.exit).toBe(0);
+      expect(order).toEqual(["nominate", "preflight"]);
+      expect(scenario.calls.claims).toHaveLength(1);
+    } finally {
+      scenario.dispose();
+    }
+  }, 30_000);
+
+  test("a preflight refusal after nomination appends zero records and never claims the lease", async () => {
+    const order: string[] = [];
+    const scenario = createCommandScenario({
+      nominate: () => {
+        order.push("nominate");
+        return { ok: true, profile: "profile-a" };
+      },
+      preflight: async () => {
+        order.push("preflight");
+        return refusingPreflight();
+      },
+    });
+    try {
+      const attemptsBefore = readDispatchAttempts(scenario.state.store);
+      if (!attemptsBefore.ok) throw new Error("attempts must read");
+      const run = await scenario.invoke(["dispatch", "GH-301", "--json"]);
+      expect(run.exit).toBe(1);
+      expect(run.envelope?.error?.code).toBe("config.credential.missing");
+      expect(order).toEqual(["nominate", "preflight"]);
+      expect(scenario.calls.claims).toEqual([]);
+      expect(scenario.calls.releases).toEqual([]);
+      expect(scenario.scripted.calls.filter((call) => call === "spawn")).toEqual([]);
+      const attemptsAfter = readDispatchAttempts(scenario.state.store);
+      if (!attemptsAfter.ok) throw new Error("attempts must read");
+      expect(attemptsAfter.records.length).toBe(attemptsBefore.records.length);
+      const divergences = readDispatchDivergences(scenario.state.store);
+      if (!divergences.ok) throw new Error("divergences must read");
+      expect(divergences.records).toEqual([]);
+      const handover = readDispatchHandover(scenario.state.store);
+      if (!handover.ok) throw new Error("handover must read");
+      expect(handover.records).toEqual([]);
+    } finally {
+      scenario.dispose();
+    }
   }, 30_000);
 });

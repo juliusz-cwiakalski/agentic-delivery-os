@@ -471,3 +471,93 @@ describe("GH-377 TC-PROFILE-093 the seat-level refusal is bounded and secret-fre
     }
   });
 });
+
+describe("GH-420 path-separated switch/revert evidence stays within the profile bounds", () => {
+  test("limit-path and floor-path events and target records obey caps and the closed allowlist", () => {
+    const long = `x${"y".repeat(400)}`;
+    const limitEvidence = {
+      profileName: "fallback",
+      previousProfile: "base",
+      newProfile: "fallback",
+      reason: "switch",
+      revertCondition: "quota-headroom",
+      providerName: "primary",
+      limitType: long,
+      limitPercentage: long,
+      resetEpochMs: long,
+      projectionVerdict: "will-exhaust",
+    } as const;
+    const floorEvidence = {
+      profileName: "fallback",
+      previousProfile: "base",
+      newProfile: "fallback",
+      reason: "revert",
+      providerName: "paid",
+      floor: long,
+      balance: long,
+      failureClass: long,
+    } as const;
+    const limitEvent = createProfileEvent({
+      code: "profile.switched",
+      createdAtMs: NOW,
+      message: "switch to fallback",
+      evidence: limitEvidence as never,
+    });
+    const floorEvent = createProfileEvent({
+      code: "profile.reverted",
+      createdAtMs: NOW,
+      message: "revert to base",
+      evidence: floorEvidence as never,
+    });
+    for (const event of [limitEvent, floorEvent]) {
+      expect(JSON.stringify(event).length).toBeLessThanOrEqual(PROFILE_EVIDENCE_MAX_BYTES);
+      expect(Object.keys(event.evidence).length).toBeLessThanOrEqual(PROFILE_EVIDENCE_MAX_FIELDS);
+      for (const key of Object.keys(event.evidence)) {
+        expect(PROFILE_EVIDENCE_FIELDS as readonly string[]).toContain(key);
+      }
+    }
+    expect(limitEvent.evidence.projectionVerdict).toBe("will-exhaust");
+    expect(limitEvent.evidence).not.toHaveProperty("floor");
+    expect(limitEvent.evidence).not.toHaveProperty("balance");
+    expect(floorEvent.evidence).not.toHaveProperty("limitType");
+    expect(floorEvent.evidence).not.toHaveProperty("projectionVerdict");
+
+    const limitTarget = createProfileTargetRecord({
+      targetProfile: "fallback",
+      reason: "switch",
+      previousProfile: "base",
+      revertCondition: "quota-headroom",
+      providerName: "primary",
+      limitType: long,
+      limitPercentage: 85,
+      resetEpochMs: NOW + 3_600_000,
+      projectionVerdict: "will-exhaust",
+      nowMs: NOW,
+    });
+    const floorTarget = createProfileTargetRecord({
+      targetProfile: "base",
+      reason: "revert",
+      previousProfile: "fallback",
+      providerName: "paid",
+      floor: 5,
+      balance: 1.25,
+      failureClass: "below-floor:top-up",
+      nowMs: NOW,
+    });
+    for (const record of [limitTarget, floorTarget]) {
+      expect(JSON.stringify(record).length).toBeLessThanOrEqual(PROFILE_EVIDENCE_MAX_BYTES);
+      expect(Object.keys(record.evidence).length).toBeLessThanOrEqual(PROFILE_EVIDENCE_MAX_FIELDS);
+      for (const key of Object.keys(record.evidence)) {
+        expect(PROFILE_EVIDENCE_FIELDS as readonly string[]).toContain(key);
+      }
+    }
+    expect(limitTarget.evidence.limitPercentage).toBe("85");
+    expect(limitTarget.evidence.resetEpochMs).toBe(String(NOW + 3_600_000));
+    expect(floorTarget.evidence).toMatchObject({
+      floor: "5",
+      balance: "1.25",
+      failureClass: "below-floor:top-up",
+    });
+    expect(floorTarget.evidence).not.toHaveProperty("limitType");
+  });
+});

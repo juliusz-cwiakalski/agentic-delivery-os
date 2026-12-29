@@ -4248,7 +4248,12 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "createProfileProbePort",
     "createProviderEngine",
     "createProviderFactsProbe",
+    "evaluateProviderAdmissionObservations",
     "nominateProviderProfile",
+    "normaliseProviderPathEvidence",
+    "providerEvidenceText",
+    "providerPathEvidenceOfBlocker",
+    "withProviderPathEvidence",
   ],
   "core/src/provider/conditions.ts": ["combineProviderConditions"],
   "core/src/provider/parks.ts": [
