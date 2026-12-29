@@ -285,7 +285,10 @@ const FALLBACK_PATTERN = /\bfallback\.[a-z][a-z0-9]*\b/g;
 // malformed provider payload. It is intentionally not an error-table row (an
 // explicit not-found has its own `closeout` identity), so the scan recognizes it
 // without demanding a documented row.
-const ADAPTER_LOCAL_CODES = new Set(["provider.payload.invalid"]);
+// GH-439: `change.paths.undeclared` is a non-gating lint warning kind carried on
+// same-repository commit outcomes, not a failure identity; it is recognized
+// without demanding an error-table row.
+const ADAPTER_LOCAL_CODES = new Set(["provider.payload.invalid", "change.paths.undeclared"]);
 
 /**
  * Declared record-kind identities that share the error-code shape.

@@ -34,7 +34,7 @@ jaiship contract show <ref> [--since-revision <n>]
 jaiship contract ids <ref>
 ```
 
-Seven verbs, one work-item reference and one declared `--role` on every write. No
+Eight verbs, one work-item reference and one declared `--role` on every write. No
 verb reads stdin and none prompts. The global `--json`, `--verbose` and
 `--pretty` flags are accepted. Every write lands one commit whose message is
 rendered from a `delivery.message.context.v1` object by the one message service:
