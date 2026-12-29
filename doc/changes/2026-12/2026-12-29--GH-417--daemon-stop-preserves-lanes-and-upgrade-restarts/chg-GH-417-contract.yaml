@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-417"
-revision: 6
+revision: 7
 generatedBy: "contract path-sync@0.1.0"
 title: "M4-S46: A stop or restart of the daemon leaves in-flight lanes running, and an upgrade starts the daemon again (M4)"
 kind: "fix"
@@ -504,6 +504,7 @@ work:
         - "tests/structure/inventory.json"
         - "tests/fixtures/ports/v1-contract-inventory.json"
         - {path: ".changeset/gh-417-daemon-stop-preserves-lanes-and-upgrade-restarts-minor.md", edit: "add"}
+        - "scripts/checks/error-table-sync.ts"
       steps:
         - id: "PH-09-S01"
           action: "Add .changeset/gh-417-daemon-stop-preserves-lanes-and-upgrade-restarts-minor.md declaring exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent, a non-empty body naming the rollback plan and the owner-confirmed irreversible gate; add it before running the aggregate."
