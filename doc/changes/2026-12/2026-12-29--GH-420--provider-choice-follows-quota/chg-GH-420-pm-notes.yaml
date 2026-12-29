@@ -74,3 +74,14 @@ notes:
       @runner (log tmp/tmpdir/build-binary.log). Next: PH-03-S01.
     type: delivery
     date: "2026-12-29"
+  - text: >-
+      Plan phase PH-03 complete (Wire fresh observation into admission): step
+      landings PH-03-S01 25c5a2e8a and PH-03-S02 a3e2e81cf; phase commit
+      425b8110b (AC-01, AC-03, AC-05, AC-06, AC-08, AC-15). Contract revision 16
+      path-sync e5a2d8b71 added declared paths cleanly (contract+events only)
+      before code edits. Verify: cmd-admission 22 pass/0 fail; cmd-selection
+      39 pass/0 fail; cmd-preflight 11 pass/0 fail; cmd-pins 598 pass/0 fail
+      (39 files); related suites 98 pass/0 fail; pnpm typecheck exit 0; logs
+      tmp/tmpdir/ph03-*.log. Next: PH-04-S01.
+    type: delivery
+    date: "2026-12-29"
