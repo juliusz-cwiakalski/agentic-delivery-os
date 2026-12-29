@@ -18,9 +18,14 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { createNodeProcessPort } from "../../packages/adapters/src/daemon/index";
-import { createNodeServiceEdge } from "../../packages/adapters/src/service/index";
+import {
+  createNodeServiceClientTransport,
+  createNodeServiceEdge,
+  createNodeServiceTransport,
+} from "../../packages/adapters/src/service/index";
 import { createStateCommandDefinition } from "../../packages/cli/src/commands/state";
 import { composeProductionStateStore } from "../../packages/cli/src/production";
 import {
@@ -33,13 +38,18 @@ import {
 } from "../../packages/core/src/app/state-service-supervisor";
 import type {
   StateServiceEdgePort,
+  StateServiceFrame,
   StateServiceOperationRequest,
   StateStoreIdentity,
+  StateStorePort,
 } from "../../packages/core/src/contracts/index";
 import { daemonScopeDigest } from "../../packages/core/src/domain/daemon-lock";
 import { buildRecord } from "../../packages/core/src/state/ledger";
 import {
   acquireStateServiceLock,
+  createStateServiceClient,
+  decodeStateServiceFrame,
+  encodeStateServiceFrame,
   parseStateServiceLock,
   readStateServiceLock,
   releaseStateServiceLock,
@@ -824,8 +834,9 @@ describe("GH-542 composition arbitration under a live host lock", () => {
     const base = tempHostRoot(label);
     try {
       const hostRoot = join(base, "host");
-      const rootA = join(base, "root-a");
-      const rootB = join(base, "root-b");
+      // Both roots are canonical project roots under the host root (GH-417).
+      const rootA = join(hostRoot, "projects", "root-a-00000001");
+      const rootB = join(hostRoot, "projects", "root-b-00000002");
       for (const directory of [hostRoot, rootA, rootB]) {
         mkdirSync(directory, { recursive: true, mode: 0o700 });
         chmodSync(directory, 0o700);
@@ -837,16 +848,16 @@ describe("GH-542 composition arbitration under a live host lock", () => {
     }
   };
 
-  test("a live foreign holder takes the file path with the absent-service warning and zero socket frames", async () => {
-    await withTwoRoots("arb-foreign", async ({ hostRoot, rootA, rootB, identityB }) => {
+  test("a live host-scoped holder never falls back to the file path for another root; an unreachable socket refuses", async () => {
+    await withTwoRoots("arb-host-scope", async ({ hostRoot, rootA, rootB, identityB }) => {
       const compositionA = compositionForRoot(rootA, hostRoot);
       const acquired = acquireStateServiceLock(createNodeServiceEdge(), compositionA.lockPath, {
-        token: "foreign-lock",
+        token: "host-scope-lock",
         pid: process.pid,
         processStartMs: observedOwnStartMs(),
         buildId: compositionA.buildId,
         acquiredAtMs: 1,
-        scope: daemonScopeDigest(rootA),
+        scope: daemonScopeDigest(hostRoot),
       });
       expect(acquired.state).toBe("acquired");
       let exchanges = 0;
@@ -870,14 +881,19 @@ describe("GH-542 composition arbitration under a live host lock", () => {
           return {} as never;
         },
       });
-      expect(composed.decision).toEqual({ kind: "file", warning: ABSENT_WARNING });
-      expect(exchanges).toBe(0);
-      expect(offlineCalls).toBe(1);
+      // The host service is live: root B composes onto it (probe attempted) and
+      // never takes the file path; an unreachable socket is a refusal.
+      expect(composed.decision).toEqual({
+        kind: "unavailable",
+        code: "state.service.unavailable",
+      });
+      expect(exchanges).toBe(1);
+      expect(offlineCalls).toBe(0);
       expect(rootB).not.toBe(rootA);
     });
   });
 
-  test("an own-root silent holder and a scope-less silent holder stay refused unavailable", async () => {
+  test("an own host-scoped silent holder and a scope-less silent holder stay refused unavailable", async () => {
     await withTwoRoots("arb-silent", async ({ hostRoot, rootA, identityB }) => {
       const compositionA = compositionForRoot(rootA, hostRoot);
       let exchanges = 0;
@@ -895,7 +911,7 @@ describe("GH-542 composition arbitration under a live host lock", () => {
           processStartMs: observedOwnStartMs(),
           buildId: compositionA.buildId,
           acquiredAtMs: 1,
-          ...(mode === "own" ? { scope: daemonScopeDigest(rootA) } : {}),
+          ...(mode === "own" ? { scope: daemonScopeDigest(hostRoot) } : {}),
         });
         expect(acquired.state).toBe("acquired");
         let offlineCalls = 0;
@@ -913,17 +929,13 @@ describe("GH-542 composition arbitration under a live host lock", () => {
             return {} as never;
           },
         });
-        if (mode === "own") {
-          // The lock's scope names another root than identityB: file path.
-          expect(composed.decision).toEqual({ kind: "file", warning: ABSENT_WARNING });
-          expect(offlineCalls).toBe(1);
-        } else {
-          expect(composed.decision).toEqual({
-            kind: "unavailable",
-            code: "state.service.unavailable",
-          });
-          expect(offlineCalls).toBe(0);
-        }
+        // A live host lock, whether it names the host root or cannot be
+        // identified, refuses rather than falling back to a second writer.
+        expect(composed.decision).toEqual({
+          kind: "unavailable",
+          code: "state.service.unavailable",
+        });
+        expect(offlineCalls).toBe(0);
       }
       // The invoking root's own silent holder is refused, never file-fallback.
       rmSync(compositionA.lockPath, { force: true });
@@ -934,7 +946,7 @@ describe("GH-542 composition arbitration under a live host lock", () => {
         processStartMs: observedOwnStartMs(),
         buildId: compositionA.buildId,
         acquiredAtMs: 1,
-        scope: daemonScopeDigest(rootA),
+        scope: daemonScopeDigest(hostRoot),
       });
       const ownA = composeProductionStateStore({
         identity: identityA,
@@ -972,41 +984,512 @@ describe("GH-542 composition arbitration under a live host lock", () => {
     });
   });
 
-  test("per-root status reports running only for the holder's own project root and omits pid otherwise", async () => {
+  test("host-scoped status reports running for every canonical root under the host root", async () => {
     await withTwoRoots("per-root-status", async ({ hostRoot, rootA, rootB }) => {
       const compositionA = compositionForRoot(rootA, hostRoot);
       const compositionB = compositionForRoot(rootB, hostRoot);
       const observedStart = createNodeProcessPort().startTimeMs?.(process.pid) ?? 1;
       const acquired = acquireStateServiceLock(createNodeServiceEdge(), compositionA.lockPath, {
-        token: "own-root-live",
+        token: "host-root-live",
         pid: process.pid,
         processStartMs: observedStart,
         buildId: compositionA.buildId,
         acquiredAtMs: 1,
-        scope: daemonScopeDigest(rootA),
+        scope: daemonScopeDigest(hostRoot),
       });
       expect(acquired.state).toBe("acquired");
       const runtimeA = createStateServiceRuntime(compositionA);
       const runtimeB = createStateServiceRuntime(compositionB);
 
-      const statusA = await runtimeA.status();
-      expect("data" in statusA).toBe(true);
-      if ("data" in statusA) {
-        expect(statusA.data.running).toBe(true);
-        expect(statusA.data.pid).toBe(process.pid);
-        expect(statusA.data.service).toEqual({ state: "running" });
-      }
-
-      const statusB = await runtimeB.status();
-      expect("data" in statusB).toBe(true);
-      if ("data" in statusB) {
-        expect(statusB.data.running).toBe(false);
-        expect(statusB.data.pid).toBeUndefined();
-        expect(statusB.data.service).toEqual({
-          state: "not-running",
-          next: "jaiship state service start",
-        });
+      for (const status of [await runtimeA.status(), await runtimeB.status()]) {
+        expect("data" in status).toBe(true);
+        if ("data" in status) {
+          expect(status.data.running).toBe(true);
+          expect(status.data.pid).toBe(process.pid);
+          expect(status.data.service).toEqual({ state: "running" });
+        }
       }
     });
   });
+});
+
+/* ------------------- GH-417 host-scoped multi-root service -------------- */
+
+const hostServiceComposition = (
+  hostRoot: string,
+  primaryRoot: string,
+  edge: StateServiceEdgePort,
+): StateServiceComposition => {
+  const socketPath = join(hostRoot, "state-service.sock");
+  return {
+    buildId: "gh417-host-service-build",
+    primaryRoot,
+    workspaceId: "default",
+    hostRoot,
+    socketPath,
+    lockPath: join(hostRoot, "state-service.lock"),
+    snapshotPath: join(primaryRoot, "snapshot.default.json"),
+    ledgerPath: join(primaryRoot, "ledger.default.jsonl"),
+    migrationPath: join(primaryRoot, "migration.default.json"),
+    telemetryPath: join(primaryRoot, "service-telemetry.default.jsonl"),
+    auditPath: join(primaryRoot, "service-audit.default.jsonl"),
+    edge,
+    transport: createNodeServiceTransport({
+      root: hostRoot,
+      socketPath,
+      lockOwned: () => true,
+    }),
+    store: { fenceStatus: () => ({ held: false, stale: false }) } as unknown as StateStorePort,
+    unit: "jaiship-state.service",
+    binaryName: "jaiship",
+    newToken: () => globalThis.crypto.randomUUID(),
+  };
+};
+
+const hostServiceChildSource = (): string => {
+  const file = (relativePath: string): string =>
+    pathToFileURL(join(process.cwd(), relativePath)).href;
+  return `const { readFileSync } = await import("node:fs");
+const config = JSON.parse(readFileSync(process.argv[2], "utf8"));
+const { createNodeServiceEdge, createNodeServiceTransport } = await import(${JSON.stringify(file("packages/adapters/src/service/index.ts"))});
+const { createStateServiceRuntime } = await import(${JSON.stringify(file("packages/cli/src/service-main.ts"))});
+const edge = createNodeServiceEdge();
+const composition = {
+  buildId: "gh417-host-service-build",
+  primaryRoot: config.primaryRoot,
+  workspaceId: "default",
+  hostRoot: config.hostRoot,
+  socketPath: config.socketPath,
+  lockPath: config.lockPath,
+  snapshotPath: config.primaryRoot + "/snapshot.default.json",
+  ledgerPath: config.primaryRoot + "/ledger.default.jsonl",
+  migrationPath: config.primaryRoot + "/migration.default.json",
+  telemetryPath: config.primaryRoot + "/service-telemetry.default.jsonl",
+  auditPath: config.primaryRoot + "/service-audit.default.jsonl",
+  edge,
+  transport: createNodeServiceTransport({ root: config.hostRoot, socketPath: config.socketPath, lockOwned: () => true }),
+  store: { fenceStatus: () => ({ held: false, stale: false }) },
+  unit: "jaiship-state.service",
+  binaryName: "jaiship",
+  newToken: () => globalThis.crypto.randomUUID(),
+};
+const runtime = createStateServiceRuntime(composition);
+const outcome = await runtime.start({ foreground: true });
+if (outcome.error !== undefined) {
+  console.error(JSON.stringify(outcome.error));
+  process.exit(1);
+}
+`;
+};
+
+const startControlledHostService = async (
+  hostRoot: string,
+  primaryRoot: string,
+): Promise<{
+  readonly composition: StateServiceComposition;
+  readonly stop: () => Promise<void>;
+}> => {
+  const base = dirname(hostRoot);
+  const label = globalThis.crypto.randomUUID();
+  const scriptPath = join(base, `host-service-child-${label}.ts`);
+  const configPath = join(base, `host-service-child-${label}.json`);
+  writeFileSync(scriptPath, hostServiceChildSource());
+  const socketPath = join(hostRoot, "state-service.sock");
+  const lockPath = join(hostRoot, "state-service.lock");
+  writeFileSync(
+    configPath,
+    JSON.stringify({ hostRoot, primaryRoot, socketPath, lockPath }),
+  );
+  const child = Bun.spawn([process.execPath, scriptPath, configPath], {
+    cwd: process.cwd(),
+    stdout: "ignore",
+    stderr: "pipe",
+  });
+  const composition = hostServiceComposition(hostRoot, primaryRoot, createNodeServiceEdge());
+  return {
+    composition,
+    stop: async () => {
+      child.kill("SIGTERM");
+      const exited = await Promise.race([
+        child.exited.then(() => true),
+        Bun.sleep(10_000).then(() => false),
+      ]);
+      if (!exited) {
+        child.kill("SIGKILL");
+        await child.exited;
+      }
+    },
+  };
+};
+
+const encodeHostFrame = (frame: unknown): Uint8Array => {
+  const encoded = encodeStateServiceFrame(frame as never);
+  if (!encoded.ok) throw new Error(encoded.error.detail);
+  return encoded.value;
+};
+
+const exchangeHostFrames = (
+  hostRoot: string,
+  request: Record<string, unknown>,
+  timeoutMs = 5_000,
+): readonly StateServiceFrame[] => {
+  const socketPath = join(hostRoot, "state-service.sock");
+  const transport = createNodeServiceClientTransport({
+    root: hostRoot,
+    socketPath,
+    environment: { PATH: process.env.PATH ?? "/usr/bin:/bin" },
+    timeoutMs,
+  });
+  const frames = transport.exchange({
+    hello: encodeHostFrame({
+      frame: "hello",
+      requestId: 1,
+      minVersion: "state.protocol.v1",
+      maxVersion: "state.protocol.v1",
+      client: { pid: 4_242, processStartMs: 1, buildId: "gh417-process-client" },
+    }),
+    request: encodeHostFrame({ frame: "request", requestId: 2, ...request }),
+  });
+  const decodedFrames: StateServiceFrame[] = [];
+  for (const frame of frames) {
+    const decoded = decodeStateServiceFrame(frame);
+    if (decoded.ok) decodedFrames.push(decoded.value);
+  }
+  return decodedFrames;
+};
+
+const hostHelloRoots = (frames: readonly StateServiceFrame[]): readonly string[] => {
+  for (const frame of frames) {
+    if (frame.frame !== "hello-reply") continue;
+    return frame.reply.shards.map((shard) => shard.root);
+  }
+  return [];
+};
+
+const hostResponseBody = (
+  frames: readonly StateServiceFrame[],
+): Record<string, unknown> | undefined => {
+  for (const frame of frames) {
+    if (frame.frame !== "response" || frame.requestId !== 2) continue;
+    const body = frame.body;
+    return typeof body === "object" && body !== null && !Array.isArray(body)
+      ? (body as Record<string, unknown>)
+      : undefined;
+  }
+  return undefined;
+};
+
+const hostResponseFrame = (
+  frames: readonly StateServiceFrame[],
+): StateServiceFrame | undefined => frames.find((frame) => frame.frame === "response");
+
+const waitForHostServiceReady = async (hostRoot: string, root: string): Promise<void> => {
+  const deadline = Date.now() + 10_000;
+  for (;;) {
+    try {
+      const frames = exchangeHostFrames(
+        hostRoot,
+        { operation: "status", shard: { root, shard: "group" } },
+        750,
+      );
+      const response = hostResponseFrame(frames);
+      if (
+        response !== undefined &&
+        response.frame === "response" &&
+        response.operation === "status"
+      ) {
+        return;
+      }
+    } catch {
+      // service still starting
+    }
+    if (Date.now() >= deadline) throw new Error("timed out waiting for the host state service");
+    await Bun.sleep(25);
+  }
+};
+
+const canonicalHostRoot = (hostRoot: string, label: string, suffix: string): string =>
+  join(hostRoot, "projects", `${label}-${suffix}`);
+
+describe("GH-417 host-scoped state service across canonical roots", () => {
+  test("one process serves two roots and lazily admits a third under one lock and socket, refuses a second start, and restarts with per-root reconciliation", async () => {
+    const base = tempHostRoot("gh417-host-roots");
+    let running: Awaited<ReturnType<typeof startControlledHostService>> | undefined;
+    try {
+      const hostRoot = join(base, "host");
+      mkdirSync(hostRoot, { recursive: true, mode: 0o700 });
+      chmodSync(hostRoot, 0o700);
+      const rootA = canonicalHostRoot(hostRoot, "root-a", "00000001");
+      const rootB = canonicalHostRoot(hostRoot, "root-b", "00000002");
+      const rootC = canonicalHostRoot(hostRoot, "root-c", "00000003");
+      for (const root of [rootA, rootB]) {
+        mkdirSync(root, { recursive: true, mode: 0o700 });
+        chmodSync(root, 0o700);
+      }
+      running = await startControlledHostService(hostRoot, rootA);
+      await waitForHostServiceReady(hostRoot, rootA);
+
+      const initial = exchangeHostFrames(hostRoot, {
+        operation: "status",
+        shard: { root: rootB, shard: "group" },
+      });
+      const initialRoots = hostHelloRoots(initial);
+      expect(initialRoots).toContain(rootA);
+      expect(initialRoots).toContain(rootB);
+      expect(initialRoots).not.toContain(rootC);
+      expect(hostResponseBody(initial)?.root).toBe(rootB);
+
+      const lockPath = join(hostRoot, "state-service.lock");
+      const socketPath = join(hostRoot, "state-service.sock");
+      expect(JSON.parse(readFileSync(lockPath, "utf8")).scope).toBe(daemonScopeDigest(hostRoot));
+      expect(existsSync(socketPath)).toBe(true);
+      for (const root of [rootA, rootB, rootC]) {
+        expect(existsSync(join(root, "state-service.lock"))).toBe(false);
+        expect(existsSync(join(root, "state-service.sock"))).toBe(false);
+      }
+
+      // A second start is refused by the one host lock and starts no process.
+      const duplicateBase = createNodeServiceEdge();
+      let duplicateRelease: (() => void) | undefined;
+      const duplicateStopped = new Promise<void>((resolve) => {
+        duplicateRelease = resolve;
+      });
+      const duplicateEdge: StateServiceEdgePort = {
+        ...duplicateBase,
+        waitForStopSignal: () => duplicateStopped,
+      };
+      const duplicate = createStateServiceRuntime(
+        hostServiceComposition(hostRoot, rootB, duplicateEdge),
+      );
+      const duplicateOutcome = await duplicate.start({ foreground: true });
+      expect("error" in duplicateOutcome).toBe(true);
+      if ("error" in duplicateOutcome) expect(duplicateOutcome.error.code).toBe("state.lock.busy");
+      duplicateRelease?.();
+
+      // The third root appears after listen and is lazily admitted from a
+      // root-addressed request; its same exchange advertises it in hello.
+      mkdirSync(rootC, { recursive: true, mode: 0o700 });
+      chmodSync(rootC, 0o700);
+      const lazy = exchangeHostFrames(hostRoot, {
+        operation: "status",
+        shard: { root: rootC, shard: "group" },
+      });
+      expect(hostHelloRoots(lazy)).toContain(rootC);
+      expect(hostResponseBody(lazy)?.root).toBe(rootC);
+
+      const markers: readonly (readonly [string, string])[] = [
+        [rootA, "root-a-only"],
+        [rootB, "root-b-only"],
+        [rootC, "root-c-only"],
+      ];
+      for (const [root, marker] of markers) {
+        for (const suffix of ["", ":2"]) {
+          const frames = exchangeHostFrames(hostRoot, {
+            operation: "append",
+            shard: { root, shard: "group" },
+            append: {
+              kind: "park",
+              recordKey: `gh417:${marker}${suffix}`,
+              payload: { marker },
+            },
+          });
+          expect(hostResponseFrame(frames)?.frame).toBe("response");
+        }
+      }
+
+      const ledgerOf = (root: string): string => join(root, "ledger.default.jsonl");
+      for (const [root, marker] of markers) {
+        const text = readFileSync(ledgerOf(root), "utf8");
+        expect(text).toContain(marker);
+        for (const [, otherMarker] of markers) {
+          if (otherMarker === marker) continue;
+          expect(text).not.toContain(otherMarker);
+        }
+      }
+
+      const lockBefore = JSON.parse(readFileSync(lockPath, "utf8")) as {
+        readonly token: string;
+      };
+      await running.stop();
+      running = undefined;
+      expect(existsSync(lockPath)).toBe(false);
+      expect(existsSync(socketPath)).toBe(false);
+      for (const root of [rootA, rootB, rootC]) {
+        expect(existsSync(join(root, "snapshot.default.json"))).toBe(true);
+      }
+
+      // Restart reconciliation: every root reloads its own records under the
+      // one host lock with no duplicate or cross-root record.
+      running = await startControlledHostService(hostRoot, rootA);
+      await waitForHostServiceReady(hostRoot, rootA);
+      const restartedLock = JSON.parse(readFileSync(lockPath, "utf8")) as {
+        readonly token: string;
+        readonly scope: string;
+      };
+      expect(restartedLock.token).not.toBe(lockBefore.token);
+      expect(restartedLock.scope).toBe(daemonScopeDigest(hostRoot));
+
+      for (const [root, marker] of markers) {
+        const statusFrames = exchangeHostFrames(hostRoot, {
+          operation: "status",
+          shard: { root, shard: "group" },
+        });
+        const seq = Number(hostResponseBody(statusFrames)?.seq ?? 0);
+        expect(seq).toBe(2);
+        const read = exchangeHostFrames(hostRoot, {
+          operation: "readRecords",
+          shard: { root, shard: "group" },
+          readRecords: { atSeq: seq, keyPrefix: "gh417:" },
+        });
+        const body = hostResponseBody(read);
+        const records = Array.isArray(body?.records) ? body.records : [];
+        expect(records).toHaveLength(2);
+        const text = JSON.stringify(records);
+        expect(text).toContain(marker);
+        for (const [, otherMarker] of markers) {
+          if (otherMarker === marker) continue;
+          expect(text).not.toContain(otherMarker);
+        }
+      }
+
+      await running.stop();
+      running = undefined;
+    } finally {
+      if (running !== undefined) await running.stop();
+      rmSync(base, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  test("concurrent root-addressed clients on three roots share one host service and land no cross-root writes", async () => {
+    const base = tempHostRoot("gh417-host-concurrent");
+    let running: Awaited<ReturnType<typeof startControlledHostService>> | undefined;
+    try {
+      const hostRoot = join(base, "host");
+      mkdirSync(hostRoot, { recursive: true, mode: 0o700 });
+      chmodSync(hostRoot, 0o700);
+      const roots = [
+        canonicalHostRoot(hostRoot, "root-a", "00000001"),
+        canonicalHostRoot(hostRoot, "root-b", "00000002"),
+        canonicalHostRoot(hostRoot, "root-c", "00000003"),
+      ];
+      for (const root of roots) {
+        mkdirSync(root, { recursive: true, mode: 0o700 });
+        chmodSync(root, 0o700);
+      }
+      running = await startControlledHostService(hostRoot, roots[0] as string);
+      await waitForHostServiceReady(hostRoot, roots[0] as string);
+      const lockPath = join(hostRoot, "state-service.lock");
+      const socketPath = join(hostRoot, "state-service.sock");
+      const lockBefore = JSON.parse(readFileSync(lockPath, "utf8")) as {
+        readonly pid: number;
+        readonly token: string;
+      };
+
+      const serviceUrl = pathToFileURL(
+        join(process.cwd(), "packages/adapters/src/service/index.ts"),
+      ).href;
+      const stateServiceUrl = pathToFileURL(
+        join(process.cwd(), "packages/core/src/state/service/index.ts"),
+      ).href;
+      const workerPath = join(base, "gh417-worker.ts");
+      writeFileSync(
+        workerPath,
+        `import { readFileSync, writeFileSync } from "node:fs";
+const config = JSON.parse(readFileSync(process.argv[2], "utf8"));
+const { createNodeServiceClientTransport } = await import(${JSON.stringify(serviceUrl)});
+const { createStateServiceClient } = await import(${JSON.stringify(stateServiceUrl)});
+const transport = createNodeServiceClientTransport({ root: config.hostRoot, socketPath: config.socketPath, environment: { PATH: process.env.PATH ?? "/usr/bin:/bin" }, timeoutMs: 20000 });
+const client = createStateServiceClient({ identity: { level: "local", workspaceId: "default", fenceNamespace: "cli", schemaVersion: config.schemaVersion, stateDirectory: config.root }, transport, client: { pid: process.pid, processStartMs: 1, buildId: "gh417-worker" } });
+const fail = (stage) => { writeFileSync(config.resultPath, JSON.stringify({ ok: false, stage })); process.exit(2); };
+const acquired = client.acquireFence("worker-" + config.label);
+if (!acquired.ok) fail("fence");
+for (let index = 0; index < config.count; index += 1) {
+  const appended = client.append(acquired.value.handle, { kind: "park", recordKey: "worker:" + config.label + ":" + index, payload: { marker: config.marker, index } });
+  if (!appended.ok) fail("append");
+  await Promise.resolve();
+}
+client.releaseFence(acquired.value.handle);
+const read = client.readRecords();
+if (!read.ok) fail("read");
+writeFileSync(config.resultPath, JSON.stringify({ ok: true, count: read.value.records.length }));
+`,
+      );
+      const count = 5;
+      const markers = ["root-a-only", "root-b-only", "root-c-only"];
+      const configs = roots.map((root, index) => {
+        const configPath = join(base, `client-${String(index)}-config.json`);
+        const resultPath = join(base, `client-${String(index)}.json`);
+        writeFileSync(
+          configPath,
+          JSON.stringify({
+            hostRoot,
+            socketPath,
+            root,
+            label: `root-${String(index)}`,
+            marker: markers[index],
+            count,
+            schemaVersion: "delivery.state.v1",
+            resultPath,
+          }),
+        );
+        return { configPath, resultPath };
+      });
+      const workers = configs.map((config) =>
+        Bun.spawn([process.execPath, workerPath, config.configPath], {
+          cwd: process.cwd(),
+          stdout: "ignore",
+          stderr: "ignore",
+        }),
+      );
+      const exits = await Promise.all(workers.map((worker) => worker.exited));
+      for (let index = 0; index < configs.length; index += 1) {
+        expect(exits[index], `worker-${String(index)} exit`).toBe(0);
+        const result = JSON.parse(readFileSync((configs[index] as { resultPath: string }).resultPath, "utf8")) as {
+          readonly ok?: boolean;
+          readonly count?: number;
+        };
+        expect(result.ok).toBe(true);
+        expect(result.count).toBe(count);
+      }
+
+      for (const [index, root] of roots.entries()) {
+        const marker = markers[index] as string;
+        const statusFrames = exchangeHostFrames(hostRoot, {
+          operation: "status",
+          shard: { root, shard: "group" },
+        });
+        const seq = Number(hostResponseBody(statusFrames)?.seq ?? 0);
+        expect(seq).toBe(count);
+        const read = exchangeHostFrames(hostRoot, {
+          operation: "readRecords",
+          shard: { root, shard: "group" },
+          readRecords: { atSeq: seq, keyPrefix: "worker:" },
+        });
+        const body = hostResponseBody(read);
+        const records = Array.isArray(body?.records) ? body.records : [];
+        expect(records).toHaveLength(count);
+        const text = JSON.stringify(records);
+        expect(text).toContain(marker);
+        for (const otherMarker of markers) {
+          if (otherMarker === marker) continue;
+          expect(text).not.toContain(otherMarker);
+        }
+      }
+
+      const lockAfter = JSON.parse(readFileSync(lockPath, "utf8")) as {
+        readonly pid: number;
+        readonly token: string;
+      };
+      expect(lockAfter.pid).toBe(lockBefore.pid);
+      expect(lockAfter.token).toBe(lockBefore.token);
+      expect(existsSync(lockPath)).toBe(true);
+      expect(existsSync(socketPath)).toBe(true);
+
+      await running.stop();
+      running = undefined;
+    } finally {
+      if (running !== undefined) await running.stop();
+      rmSync(base, { recursive: true, force: true });
+    }
+  }, 60_000);
 });
