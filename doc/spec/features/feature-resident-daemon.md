@@ -529,6 +529,15 @@ production daemon composition injects it and computes `mergeCodePath: "present"`
 when the landing pass is composed (`"absent"` when no landing pass is composed)
 without adding an import edge.
 
+The GH-420 provider-observation duty (`providerObservation` on the runtime
+ports) is likewise invoked from the heartbeat cycle beside `detectEffects` and
+the landing-pass duty, over the shared refresh seam and preference-chain profile
+providers; it skips observations younger than `maxAgeSeconds`, fetches and
+persists exactly once when stale, and persists only bounded `provider.observation`
+records and quota-headroom parks with no new cadence configuration key beyond
+`maxAgeSeconds`, and the read-only watch status path performs zero writes and no
+fetch.
+
 The injected landing-pass duty is a session-free trigger for the engine-owned
 landing pass under the typed `landing.engine-owned` flag (default false,
 shadow only). One bounded pass enumerates at most `STATUS_SOURCE_ITEM_LIMIT`
@@ -568,6 +577,11 @@ own ([Provider Peak Pausing](feature-peak-pausing.md)). A produced park is
 The dispatch engine composes the lane seam and proves the daemon-path attempt
 producer; the production composition mounts the daemon family without a lane
 composition, so supplying it remains resident-daemon production scope (GH-238).
+The provider-observation duty (GH-420) runs the shared refresh seam on the
+heartbeat cadence over preference-chain profile providers, persisting bounded
+`provider.observation` records and `quota-headroom` parks without introducing a
+new cadence key; read-only `provider watch status` remains untouched.
+
 The operator `supervise` battery reads the daemon's durable instance, heartbeat,
 lane, reconciliation, and preemption records and appends its stall parks and
 restart decisions through the delivered paths; that consumption adds no daemon

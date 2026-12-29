@@ -48,9 +48,11 @@ describe("PH-05 the current truth states the delivered shard container and reten
     expectTokens(STATE_LAYER, read(STATE_LAYER), [
       "<root>/changes/<canonicalRef>/",
       "repository group store",
-      "63 delivered",
-      "15 change-shard kinds",
-      "46 group-store kinds",
+      "65 delivered",
+      "64 delivered kinds of the base routing vocabulary",
+      "16 change-shard kinds",
+      "47 group-store kinds",
+      "provider.observation",
       "state.salvage",
       "document:phase-state.<REF>.json",
       "queue-graph.json",
@@ -107,7 +109,8 @@ describe("PH-05 the current truth states the delivered shard container and reten
 
   test("the event-taxonomy page names the shard homes of the state kinds it observes", () => {
     expectTokens(EVENT_TAXONOMY, read(EVENT_TAXONOMY), [
-      "63 delivered kinds",
+      "65 delivered kinds",
+      "64 delivered kinds of the base routing vocabulary",
       "repository group store",
       "phase.transition",
       "change shard",

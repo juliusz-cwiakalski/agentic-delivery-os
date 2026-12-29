@@ -1,7 +1,9 @@
 # provider(1)
 
 Status: shipped (M0-S13 engine; M1-S21 profiles and watching; GH-350 simulation,
-migration, watch freshness, and the mount). Shipped behavior summarized.
+migration, watch freshness, and the mount; GH-419 live response shapes; GH-420
+quota headroom, observation ledger, projection and read-only explain). Shipped
+behavior summarized.
 
 ## NAME
 
@@ -16,6 +18,7 @@ simulation, and legacy migration.
 <binary> provider parks list [--all] [--provider <name>]
 <binary> provider profile resolve [--agent <name>] [--for-spawn]
 <binary> provider watch status [--provider <name>]
+<binary> provider explain [--profile <name>] [--provider <name>]
 <binary> provider simulate --fixture <path>
 <binary> provider migrate legacy [--profiles-dir <dir>] [--hook <path>] [--file <name>]... [--write]
 ```
@@ -31,7 +34,8 @@ environment reads.
 The provider family is the thirtieth prompt-required command family; the prompt-required inventory is exactly 34 - `supervise` 25th, `products` 26th, `clones` 27th, `install` 28th, `loop` 29th, `push` 31st, `state` 32nd, `decisions` 33rd, and `sync` 34th and last. It
 answers `--help` from the static help inventory and `--version` as the
 identity-only read, and every member below is reachable through the installed
-product binary.
+product binary. The provider family exposes the eighth subcommand `provider
+explain` and ninth help surface (GH-420).
 
 Profile selection (M1-S21) is tier-driven configuration: tiers are
 responsibility structure, profiles assign the model per tier with per-agent
@@ -54,11 +58,31 @@ the configured floor against the declared `currency` or the currency sum), and
 the subscription usage windows. Each declared watch target carries
 `maxAgeSeconds`; a reading whose age reaches the bound is reported with the
 watch-only `watch-stale` condition, is never probed, never coerced to clear,
-and never reported as an outage.
+and never reported as an outage. GH-420 adds the watch-target projection fields
+`headroomPercent` (`1..99`, default `80`), `expirePercent` (`0..99`, at most
+`headroomPercent`, default `50`) and `burnWindowSeconds` (positive, default
+`3600`), the `quota-headroom` condition/park cause/skip reason, and the
+`provider.observation` ledger record (schema `delivery.provider.observation.v1`,
+key prefix `provider.observations:`, durable `sync-committed-before-ack` per
+TDR-0102). The shared observation refresh seam visits only preference-chain
+profile providers, skips fresh observations with zero fetch, fetches and persists
+exactly once when stale, and is invoked on demand at dispatch admission and on
+the resident daemon heartbeat cadence with no new cadence key beyond
+`maxAgeSeconds`; the read-only `provider watch status` and `provider explain`
+surfaces perform zero state writes and zero live fetches.
 
 `provider simulate` replays one resolution from a bounded fixture with zero
 state, credential, network, spend, or local-context effect, so a decision can
-be verified offline. `provider migrate legacy` reads legacy provider profiles
+be verified offline. The committed configuration declares three profiles: `delivery` (mixed base),
+`paid` (paid fallback), and `subscription` (subscription-only on
+`zai-coding-plan`, 24 roster seats, disabled `peakPolicy` retaining a
+projection-only override schedule UTC weekday 01:00–04:00 multiplier 2 buffers
+1800/300 and 06:00–10:00 multiplier 3 buffers 300/600), with preference chain
+base `delivery` and fallbacks `[subscription, paid]`; both watch targets declare
+`maxAgeSeconds: 900`, `headroomPercent: 80`, `expirePercent: 50` and
+`burnWindowSeconds: 3600`.
+
+`provider migrate legacy` reads legacy provider profiles
 and the pre-iteration hook as compatibility input under an assignment-only
 grammar, prints a reviewable proposal with a per-source report, and writes only
 under `--write`; a skipped source is reported by path with a closed reason and
@@ -99,7 +123,7 @@ credential refusal; `2` an evaluation returned its declared negative verdict.
 
 ### `provider parks list [--all] [--provider <name>]`
 
-Read the active park projection.
+Read the active park projection (the closed park causes include `quota-headroom`).
 
 | Option | Meaning |
 |---|---|
@@ -146,6 +170,30 @@ prints one line per limit and appends the observed field names.
 Examples: `<binary> provider watch status`, `<binary> provider watch status --json`.
 
 Exit status: `0` every declared target was read; `1` a classified value
+refusal; `2` a platform failure prevented the read.
+
+### `provider explain [--profile <name>] [--provider <name>]`
+
+Read-only explanation of observations, projection verdicts, and the resulting
+nomination (GH-420).
+
+| Option | Meaning |
+|---|---|
+| `--profile <name>` | Explain one named profile |
+| `--provider <name>` | Explain one named provider |
+
+For each profile and provider it prints the latest observation and its
+age/maxAgeSeconds/freshness, each limit with percentage and reset, burn rate,
+projected percentage at reset using the effective projection schedule (including
+a disabled policy's retained override schedule), verdict
+`will-exhaust`/`will-expire`/`clear` with reason, and the resulting nomination.
+The command is read-only with zero state writes, zero live fetch, zero credential
+reads and zero park writes, and rejects unknown filters as classified invalid
+input.
+
+Examples: `<binary> provider explain`, `<binary> provider explain --profile subscription --json`.
+
+Exit status: `0` the explanation was produced; `1` a classified invalid-input
 refusal; `2` a platform failure prevented the read.
 
 ### `provider simulate --fixture <path>`

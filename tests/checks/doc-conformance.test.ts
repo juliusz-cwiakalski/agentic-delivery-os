@@ -1417,16 +1417,21 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "the 17-field allowlist",
     ],
     required: [
-      "nine skip reasons",
-      "the closed nine-value set",
-      "fifteen-field park allowlist",
-      "closed eighteen-field allowlist",
+      "ten skip reasons",
+      "the closed ten-value set",
+      "seventeen-field park allowlist",
+      "closed twenty-field allowlist",
       "carries sixteen rows while the engine family's own count stays five",
-      "15 park fields; 15 base plus 3 announcement fields",
-      "the 18-field allowlist",
+      "17 park fields; 17 base plus 3 announcement fields",
+      "the 20-field allowlist",
       "provider.budget.parked",
       "provider.budget.crossed",
-      "`peak-window`, `quota-exhausted`, `budget-exhausted`, `provider-outage`, `credential-missing`, `credential-rejected`",
+      "`peak-window`, `quota-exhausted`, `quota-headroom`, `budget-exhausted`, `provider-outage`, `credential-missing`, `credential-rejected`",
+      "three state record kinds",
+      "provider.observation",
+      "quota-headroom",
+      "provider explain",
+      "six wiring-neutral causes",
     ],
   },
 ];
@@ -1482,10 +1487,10 @@ describe("GH-350 the phase-1 count and vocabulary pages state the delivered trut
     );
     const missing = (page: string): string | undefined =>
       page === "doc/spec/features/feature-provider-engine.md"
-        ? (pageText(page) ?? "").replace("nine skip reasons", "eight skip reasons")
+        ? (pageText(page) ?? "").replace("ten skip reasons", "nine skip reasons")
         : pageText(page);
     expect(gh350Phase1Violations(GH350_PHASE1_ROWS, missing).join("\n")).toContain(
-      "missing required phrase: nine skip reasons",
+      "missing required phrase: ten skip reasons",
     );
   });
 });
@@ -6432,8 +6437,11 @@ const GH568_ROWS: readonly Gh568Row[] = [
       "merge.held-landing",
       "merge.held-landing:",
       "delivery.merge.held-landing.v1",
-      "63",
-      "15",
+      "64",
+      "16",
+      "47",
+      "65",
+      "provider.observation",
       "change shard",
       "delivery.merge.waiver.v1",
       "checks",
@@ -6499,8 +6507,12 @@ const GH568_ROWS: readonly Gh568Row[] = [
       "merge.held-landing",
       "delivery.merge.held-landing.v1",
       "merge.held-landing:",
-      "63",
-      "15",
+      "64",
+      "16",
+      "47",
+      "65",
+      "provider.observation",
+      "TDR-0102",
       "change shard",
       "delivery.merge.waiver.v1",
     ],
@@ -11907,9 +11919,12 @@ const GH565_ROWS: readonly Gh565Row[] = [
       "merge.landing-decision:",
       "change shard",
       "STATE_ROUTED_KIND_COUNT",
+      "65",
       "64",
       "STATE_CHANGE_SHARD_KINDS",
       "16",
+      "47",
+      "provider.observation",
       "recordedAt",
       "questionId",
       "brief",
@@ -11935,8 +11950,12 @@ const GH565_ROWS: readonly Gh565Row[] = [
       "merge.landing-decision",
       "delivery.merge.landing-decision.v1",
       "merge.landing-decision:",
+      "65",
       "64",
       "16",
+      "47",
+      "provider.observation",
+      "TDR-0102",
       "change shard",
       "no new capsule event kind",
     ],
@@ -22443,6 +22462,210 @@ describe("GH-664 TC-08 the four specs carry the delivered outcome, related_chang
         `doc/spec/features/feature-config-layer.md: missing required keep phrase: ${removedFallbackLog}`,
       );
       expect(gh664DocViolations(pageText, "revert").length).toBeGreaterThan(0);
+    }
+  });
+});
+
+/* GH-420 — provider choice follows quota headroom: current-truth docs,
+ * guide and command pages state the delivered observation/projection/explain
+ * behavior, counts and changeset without stale provider vocabulary. */
+const GH420_DOC_ROWS: readonly { readonly page: string; readonly required: readonly string[] }[] = [
+  {
+    page: "doc/spec/features/feature-provider-engine.md",
+    required: [
+      "ten skip reasons",
+      "the closed ten-value set",
+      "quota-headroom",
+      "seventeen-field park allowlist",
+      "closed twenty-field allowlist",
+      "three state record kinds",
+      "provider.observation",
+      "provider explain",
+      "six wiring-neutral causes",
+      "sync-committed-before-ack",
+      "closed seven condition kinds",
+      "13".replace("13", "thirteen announcement codes"),
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-provider-profiles.md",
+    required: [
+      "headroomPercent",
+      "expirePercent",
+      "burnWindowSeconds",
+      "provider.observation",
+      "provider explain",
+      "will-exhaust",
+      "will-expire",
+      "effectiveProjectionRulesOf",
+      "seventeen profile/park fields",
+      "TDR-0102",
+      "subscription-only profile `subscription`",
+      "preferenceChain",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-peak-pausing.md",
+    required: [
+      "quota-headroom",
+      "will-exhaust",
+      "will-expire",
+      "effectiveProjectionRulesOf",
+      "provider.observation",
+      "heartbeat cadence",
+      "subscription-only profile",
+      "decision 54",
+      "ports.preflight",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    required: [
+      "providerObservation",
+      "provider.observation",
+      "ports.preflight",
+      "decision 54",
+      "quota-headroom",
+      "subscription-only profile",
+      "providerProfile",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-resident-daemon.md",
+    required: ["providerObservation", "heartbeat", "provider.observation", "quota-headroom", "maxAgeSeconds"],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "headroomPercent",
+      "expirePercent",
+      "burnWindowSeconds",
+      "provider.observation",
+      "TDR-0102",
+      "subscription-only `subscription`",
+      "preferenceChain",
+      "162 configuration keys",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-board.md",
+    required: ["providerProfile", "providerObservation", "dispatch.lane", "provider.observation"],
+  },
+  {
+    page: "doc/spec/features/feature-doctor.md",
+    required: [
+      "six wiring-neutral causes",
+      "quota-headroom",
+      "after `quota-exhausted`",
+      "without flipping the verdict",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    required: [
+      "65",
+      "64",
+      "47",
+      "16",
+      "provider.observation",
+      "delivery.provider.observation.v1",
+      "TDR-0102",
+      "sync-committed-before-ack",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-event-taxonomy.md",
+    required: ["65", "64", "47", "16", "provider.observation", "TDR-0102", "sync-committed-before-ack"],
+  },
+  {
+    page: "doc/guides/provider-conditions-and-parks.md",
+    required: [
+      "quota-headroom",
+      "provider explain",
+      "will-exhaust",
+      "will-expire",
+      "subscription-only profile",
+      "headroomPercent",
+      "burnWindowSeconds",
+      "preferenceChain",
+      "TDR-0102",
+      "seventeen park fields",
+      "twenty-field allowlist",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/provider.md",
+    required: [
+      "provider explain",
+      "eighth subcommand",
+      "ninth help surface",
+      "quota-headroom",
+      "provider.observation",
+      "headroomPercent",
+      "burnWindowSeconds",
+      "subscription-only",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md",
+    required: ["providerObservation", "providerProfile", "provider.observation", "decision 54", "subscription-only"],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/board.md",
+    required: ["providerProfile", "providerObservation", "provider.observation", "dispatch.lane"],
+  },
+];
+
+const GH420_STALE_PHRASES = [
+  "nine skip reasons",
+  "the closed nine-value set",
+  "fifteen-field park allowlist",
+  "closed eighteen-field allowlist",
+  "five wiring-neutral causes",
+  "seven-member `provider` CLI family",
+  "two state record kinds",
+] as const;
+
+const GH420_CHANGESET = ".changeset/gh-420-provider-choice-follows-quota-minor.md";
+
+describe("GH-420 the reconciled docs, guide, command pages and changeset state the delivered quota-headroom behavior", () => {
+  test("every listed page carries the GH-420 vocabulary and counts and no stale provider count", () => {
+    const failures: string[] = [];
+    for (const row of GH420_DOC_ROWS) {
+      const text = read(row.page);
+      const flat = text.replace(/\s+/gu, " ");
+      for (const phrase of row.required) {
+        if (!flat.includes(phrase.replace(/\s+/gu, " "))) failures.push(`${row.page}: missing ${phrase}`);
+      }
+      if (row.page === "doc/spec/features/feature-provider-engine.md" || row.page === "doc/spec/features/feature-doctor.md") {
+        for (const phrase of GH420_STALE_PHRASES) {
+          if (flat.includes(phrase)) failures.push(`${row.page}: stale ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the changeset names exactly the five packages at minor, omits testkit and states rollback", () => {
+    const text = read(GH420_CHANGESET);
+    const front = text.split("---")[1] ?? "";
+    const expected = [
+      '"@delivery-os/core": minor',
+      '"@delivery-os/adapters": minor',
+      '"@delivery-os/cli": minor',
+      '"@delivery-os/mcp": minor',
+      '"@delivery-os/opencode": minor',
+    ];
+    for (const line of expected) expect(front).toContain(line);
+    expect(front).not.toContain("@delivery-os/testkit");
+    const body = text.split("---").slice(2).join("---");
+    for (const phrase of [
+      "Rollback",
+      "removes the changeset",
+      "no destructive state or schema migration",
+      "inert when",
+    ]) {
+      expect(body.toLowerCase()).toContain(phrase.toLowerCase());
     }
   });
 });
