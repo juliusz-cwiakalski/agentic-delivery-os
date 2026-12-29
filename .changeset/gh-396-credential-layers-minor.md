@@ -7,7 +7,7 @@
 ---
 
 Add host-only credential layers with additive `credentials`, `bindings` and
-`integrations` configuration branches (169 configuration keys), the pure
+`integrations` configuration branches (165 configuration keys), the pure
 every-layer placement validation, profile/audience/target/selection/origin
 model, declared product-key enforcement, binding-supplied command host slot,
 the redistributable credentials guide, ADR-0016 and reconciled specs.
