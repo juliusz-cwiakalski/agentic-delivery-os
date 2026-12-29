@@ -14,6 +14,7 @@ import {
   installSupervisor,
   uninstallSupervisor,
 } from "../../packages/core/src/app/daemon-supervisor";
+import { renderStateServiceUnit } from "../../packages/core/src/app/state-service-supervisor";
 import type { DaemonClockPort, DaemonSettings } from "../../packages/core/src/contracts/index";
 import { renderSystemdUnit } from "../../packages/core/src/domain/daemon-supervisor";
 import { createDaemonLockPort } from "../../packages/core/src/state/index";
@@ -256,6 +257,34 @@ describe("GH-238 supervisor install", () => {
       expect(spawnAndReturn).not.toContain("--foreground");
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("TC-16 characterization baseline: daemon unit keeps Type=simple, ExecStart and Restart=on-failure and the state-service unit stays KillMode=process with no unit dependency", () => {
+    const daemonUnit = renderSystemdUnit({
+      binary: "ados",
+      stateDirectory: "/srv/ados",
+      environmentName: "ADOS_STATE_DIR",
+      unit: "ados.service",
+    });
+    expect(daemonUnit).toContain("Type=simple");
+    expect(daemonUnit).toContain("ExecStart=ados daemon start --foreground");
+    expect(daemonUnit).toContain("Restart=on-failure");
+    for (const dependency of ["PartOf=", "BindsTo=", "Requires="]) {
+      expect(daemonUnit).not.toContain(dependency);
+    }
+    const stateServiceUnit = renderStateServiceUnit({
+      binary: "ados",
+      stateDirectory: "/srv/state",
+      environmentName: "ADOS_STATE_DIR",
+      unit: "ados-state.service",
+    });
+    expect(stateServiceUnit).toContain("Type=simple");
+    expect(stateServiceUnit).toContain("ExecStart=ados state service start --foreground");
+    expect(stateServiceUnit).toContain("Restart=on-failure");
+    expect(stateServiceUnit).toContain("KillMode=process");
+    for (const dependency of ["PartOf=", "BindsTo=", "Requires="]) {
+      expect(stateServiceUnit).not.toContain(dependency);
     }
   });
 
