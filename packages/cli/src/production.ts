@@ -7086,6 +7086,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       nowMs,
       newFenceToken,
       readChangeFolder,
+      // GH-439 PH-03 (AC-08): the commit path fence reads the committing
+      // change's compiled contract scope and the same-repository live lanes'
+      // compiled scopes against the merge-base lock class table before staging.
+      readPathFence: (input) => commitPathFenceFor(input),
       // GH-436 F-8: the shipped `commit --from-phase` reads the stored phase's
       // title and criteria from the contract and its confirmed handover entry,
       // so the derived message is served through the production composition and
@@ -17286,6 +17290,95 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         });
       }
       return conflicts;
+    };
+    /**
+     * GH-439 PH-03 (AC-08, DEC-07): read the committing change's compiled
+     * scope and every same-repository live lane's compiled paths for the commit
+     * path fence, excluding the change's own lane and other repositories. The
+     * read is read-only: no state, event or contract write.
+     */
+    const commitPathFenceFor = async (input: {
+      readonly changeRef: string;
+      readonly candidatePaths: readonly string[];
+      readonly declaredPaths: readonly string[];
+    }) => {
+      const { changeRef, declaredPaths } = input;
+      const repository = resolveProductionRepository(undefined, { persist: false });
+      const lockClassesRead = await readLockClassesAtBase();
+      const lockClasses =
+        lockClassesRead.status === "read" ? lockClassesRead.base.table : undefined;
+      const currentRead = contractRead(changeRef);
+      let compiled: readonly {
+        readonly path: string;
+        readonly access: "read" | "write";
+        readonly lockClass: "hard" | "soft";
+      }[] | undefined;
+      if (currentRead.ok) {
+        const scope = compileContractScope({
+          ref: changeRef,
+          revision: currentRead.document.revision,
+          work: currentRead.document.work,
+          ...(lockClasses === undefined ? {} : { lockClasses }),
+          ...(repository === undefined ? {} : { repository }),
+        });
+        compiled = scope.paths.map((entry) => ({
+          path: entry.path,
+          access: entry.access === "write" ? "write" : "read",
+          lockClass: entry.lockClass === "soft" ? "soft" : "hard",
+        }));
+      }
+      const liveLocks: {
+        readonly ref: string;
+        readonly repository?: string;
+        readonly paths: readonly {
+          readonly path: string;
+          readonly access: "read" | "write";
+          readonly lockClass: "hard" | "soft";
+        }[];
+      }[] = [];
+      const activeRead = readActiveLeases(store, nowMs());
+      if (activeRead.ok) {
+        for (const lease of activeRead.active) {
+          if (lease.ref === changeRef) continue;
+          if (lease.heartbeatAgeMs > lease.ttlMs) continue;
+          if (
+            repository !== undefined &&
+            lease.repository !== undefined &&
+            lease.repository !== repository
+          ) {
+            continue;
+          }
+          const leaseRepository = lease.repository ?? repository;
+          const resolved = liveDeclaredScopeOf(lease.ref, lease.acquiredAt, {
+            lockClassesRead,
+            ...(leaseRepository === undefined ? {} : { repository: leaseRepository }),
+          });
+          let paths = resolved.status === "resolved" ? resolved.compiled?.paths : undefined;
+          if (paths === undefined) {
+            const read = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, lease.ref, {
+              lockClassesRead,
+              ...(leaseRepository === undefined ? {} : { repository: leaseRepository }),
+            });
+            if (read.status === "resolved") paths = read.compiled?.paths;
+          }
+          if (paths === undefined || paths.length === 0) continue;
+          liveLocks.push({
+            ref: lease.ref,
+            ...(leaseRepository === undefined ? {} : { repository: leaseRepository }),
+            paths: paths.map((entry) => ({
+              path: entry.path,
+              access: entry.access === "write" ? "write" : "read",
+              lockClass: entry.lockClass === "soft" ? "soft" : "hard",
+            })),
+          });
+        }
+      }
+      return {
+        ...(repository === undefined ? {} : { repository }),
+        ...(compiled === undefined ? {} : { compiled }),
+        declared: declaredPaths,
+        liveLocks,
+      };
     };
     const contractRuntime: import("./commands/contract.js").ContractCommandRuntime = {
       readFile: (path) => {

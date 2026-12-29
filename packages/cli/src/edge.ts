@@ -131,6 +131,7 @@ import {
   type CloseoutRunInput,
   type CloseoutTelemetryRuntime,
   type CommitActOutcome,
+  type CommitActPorts,
   type CommitActRequest,
   type CommitTransportPorts,
   type CompiledContractScope,
@@ -994,6 +995,11 @@ export type CommitRuntimeOptions = {
       }
     | undefined;
   /**
+   * GH-439 PH-03 (AC-08): the same-repository live-lock and compiled-scope
+   * fence read; absent leaves the commit path fence uncomposed.
+   */
+  readonly readPathFence?: CommitActPorts["readPathFence"];
+  /**
    * Additive redrive evidence source (TDR-0014 INV-8): the durable DM-18 receipt
    * for the change ref and phase, supplying the proven discovered SHA.
    */
@@ -1401,6 +1407,7 @@ const commitActPorts = (options: CommitRuntimeOptions): Parameters<typeof runCom
   availability: options.availability,
   nowIso: options.nowIso,
   ...(options.nowMs === undefined ? {} : { nowMs: options.nowMs }),
+  ...(options.readPathFence === undefined ? {} : { readPathFence: options.readPathFence }),
   appendTelemetry: async (record: CommitTelemetryRecord) => {
     const appended = appendCommitTelemetry(options.store, options.newFenceToken(), record);
     return appended.ok ? { ok: true } : { ok: false, detail: appended.error.code };
@@ -1918,6 +1925,7 @@ export type ProductionCommitRuntimeOptions = {
     phaseId: string,
   ) => Promise<PhaseCommitFacts | undefined> | PhaseCommitFacts | undefined;
   readonly readAcceptancePathGuard?: CommitRuntimeOptions["readAcceptancePathGuard"];
+  readonly readPathFence?: CommitActPorts["readPathFence"];
   readonly transports?: CommitTransportPorts;
   readonly availability?: CommitTransportAvailability;
 };
@@ -1949,6 +1957,7 @@ export const createProductionCommitRuntimeOptions = (
   ...(options.readAcceptancePathGuard === undefined
     ? {}
     : { readAcceptancePathGuard: options.readAcceptancePathGuard }),
+  ...(options.readPathFence === undefined ? {} : { readPathFence: options.readPathFence }),
 });
 
 /** Compose the standalone `commit` surface (GH-227 F-1..F-5). */

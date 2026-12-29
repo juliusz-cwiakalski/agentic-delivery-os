@@ -3,8 +3,23 @@
  * git repository. Every assertion reads durable facts back from git and the
  * state ledger, not only the envelope.
  */
-import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { afterEach, describe, expect, test } from "bun:test";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import type { BrandIdentity, StateStorePort } from "../../packages/core/src/contracts/index";
+import { claimQueueLease, declareQueueEntry } from "../../packages/core/src/app/index";
+import type { CommandProgram } from "../../packages/cli/src/index";
+import { runCli } from "../../packages/cli/src/index";
+import { createProductionComposer } from "../../packages/cli/src/production";
+import { createRepository, git } from "../fixtures/projects/temp-repos";
+import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 import {
   buildMessageContext,
   commitStandalonePayload,
@@ -385,5 +400,403 @@ describe("AC-09 the standalone subject is never a path and falls back in order",
     const output = composeMessage({ context });
     expect(output.ok).toBe(false);
     if (!output.ok) expect(output.code).toBe("message.subject.path");
+  }, 30_000);
+});
+
+
+/* ------------------------------------------------------------------------- */
+/* GH-439 AC-08 — the commit fence through the shipped production seam.       */
+/* ------------------------------------------------------------------------- */
+
+const FENCE_REF = "GH-902";
+const FENCE_OTHER = "GH-348";
+const FENCE_OTHER_REPO_REF = "GH-349";
+const FENCE_REPO = "github.com/acme/widgets";
+const FENCE_OTHER_REPO = "github.com/acme/other";
+const FENCE_ORIGIN = "https://github.com/acme/widgets.git";
+const FENCE_BRANCH = "feat/GH-902/commit-fence-probe";
+const FENCE_NOW_ISO = "2026-12-08T10:00:00.000Z";
+const FENCE_NOW_MS = Date.parse(FENCE_NOW_ISO);
+
+type FenceProbe = {
+  readonly root: string;
+  readonly home: string;
+  readonly program: CommandProgram;
+  readonly brand: BrandIdentity;
+  readonly store: StateStorePort;
+};
+
+let fenceProbeRoot: string | undefined;
+const SAVED_FENCE_ENVIRONMENT = {
+  GIT_CONFIG_GLOBAL: process.env.GIT_CONFIG_GLOBAL,
+  GIT_CONFIG_SYSTEM: process.env.GIT_CONFIG_SYSTEM,
+  GIT_AUTHOR_NAME: process.env.GIT_AUTHOR_NAME,
+  GIT_AUTHOR_EMAIL: process.env.GIT_AUTHOR_EMAIL,
+  GIT_COMMITTER_NAME: process.env.GIT_COMMITTER_NAME,
+  GIT_COMMITTER_EMAIL: process.env.GIT_COMMITTER_EMAIL,
+};
+afterEach(() => {
+  if (fenceProbeRoot !== undefined) rmSync(fenceProbeRoot, { recursive: true, force: true });
+  fenceProbeRoot = undefined;
+  for (const [key, value] of Object.entries(SAVED_FENCE_ENVIRONMENT)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+});
+
+const fenceFolder = (ref: string): string =>
+  `doc/changes/2026-12/2026-12-08--${ref}--fence-probe`;
+
+const fenceContract = (ref: string, paths: readonly string[]): string =>
+  [
+    'schemaVersion: "change.contract.v1"',
+    `changeRef: "${ref}"`,
+    "revision: 1",
+    'generatedBy: "contract set@0.1.0"',
+    `title: "the commit fence probe ${ref}"`,
+    'kind: "feature"',
+    'changeType: "feat"',
+    'milestone: "M4: test milestone"',
+    "goal:",
+    `  statement: "the commit fence probe ${ref}"`,
+    "  docs: none",
+    "  scope:",
+    '    in: ["the probe"]',
+    "  nonGoals: []",
+    "criteria:",
+    '  - {id: "AC-01", type: "example", statement: "the probe runs"}',
+    "facts:",
+    '  - {id: "VFACT-01", statement: "the probe is one file",',
+    '     check: {kind: "read", target: "src/probe.ts", observed: "one export"}}',
+    "decisions: {taken: [], openQuestions: []}",
+    "proofs:",
+    "  obligations:",
+    '    - {id: "PROOF-01", criterion: "AC-01", establishes: "the probe runs", observable: "the test result",',
+    '       predicate: "it exits zero", method: "test", notProven: "an unrun probe", test: "TC-01",',
+    '       expectedOnBase: "red", requiredForMerge: true}',
+    "  tests:",
+    '    - {id: "TC-01", path: "tests/behaviour/commit-command.test.ts", case: "the probe runs"}',
+    "work:",
+    "  phases:",
+    '    - {id: "PH-01", title: "Deliver the probe", goal: "the probe lands",',
+    `       criteria: ["AC-01"], paths: [${paths.map((entry) => JSON.stringify(entry)).join(", ")}], dependsOn: [],`,
+    '       verify: [{argv: ["git", "diff", "--check"], cwd: ".", origin: "author"}],',
+    '       steps: [{id: "PH-01-S01", action: "Write the probe", verify: [{gate: "pnpm check"}]}],',
+    "       handover: {required: false, nextInputs: []}}",
+    "flags: {active: [], removed: [], risks: []}",
+    "",
+  ].join("\n");
+
+const fenceHandover = (ref: string): string =>
+  [
+    'schemaVersion: "change.handover.v1"',
+    `changeRef: "${ref}"`,
+    "revision: 1",
+    'generatedBy: "step handover@0.1.0"',
+    "handovers:",
+    '  - {phase: "PH-01", done: ["the probe is written"], deviations: [],',
+    "     openRisks: [], nextInputs: []}",
+    "",
+  ].join("\n");
+
+const fenceConfig = (softPaths: readonly string[]): string =>
+  [
+    "commandPolicy:",
+    "  allow:",
+    "    - [git, diff]",
+    ...(softPaths.length === 0
+      ? []
+      : [
+          "lockClasses:",
+          "  schemaVersion: delivery.lock-classes.v1",
+          "  hard: []",
+          "  soft:",
+          ...softPaths.map((path) => `    - ${path}`),
+        ]),
+    "provider:",
+    "  profiles:",
+    "    profiles:",
+    "      delivery:",
+    "        seats:",
+    "          coder: {model: deepseek/deepseek-flash, pacingClass: judgment, capability: text-only}",
+    "",
+  ].join("\n");
+
+const FENCE_CI = [
+  "jobs:",
+  "  check:",
+  "    name: pnpm check",
+  "    runs-on: ubuntu-latest",
+  "    steps:",
+  "      - run: git diff --check",
+  "      - run: pnpm check",
+  "",
+].join("\n");
+
+const fenceNotes = (ref: string): string => {
+  const base = readFileSync(
+    join(process.cwd(), "tests/fixtures/verify/classification/full/base-complete.yaml"),
+    "utf8",
+  );
+  return `${base.replace("change_id: GH-177", `change_id: ${ref}`)}milestone: "M4: test milestone"\n`;
+};
+
+const seedFenceLease = (
+  store: StateStorePort,
+  repositoryRoot: string,
+  ref: string,
+  repository: string,
+): void => {
+  const declared = declareQueueEntry(store, {
+    ref,
+    repository,
+    repositoryRoot,
+    priority: 1,
+    recordedAt: FENCE_NOW_ISO,
+    fenceToken: `seed-fence-${ref}`,
+  });
+  if (!declared.ok) throw new Error(`queue seed failed: ${JSON.stringify(declared)}`);
+  const claimed = claimQueueLease(store, {
+    ref,
+    holder: "dispatch",
+    runner: "dispatch",
+    weightClass: "standard",
+    nowIso: FENCE_NOW_ISO,
+    nowMs: FENCE_NOW_MS,
+    fenceToken: `claim-fence-${ref}`,
+    noRenewal: true,
+    lane: { maxConcurrentLanes: 10, minPaidBalancePerLane: 0 },
+  });
+  if (!claimed.ok) throw new Error(`lease seed failed: ${JSON.stringify(claimed)}`);
+};
+
+const buildFenceProbe = async (input: {
+  readonly declaredPaths: readonly string[];
+  readonly softPaths?: readonly string[];
+  readonly otherContracts?: readonly { readonly ref: string; readonly paths: readonly string[] }[];
+  readonly leases?: readonly { readonly ref: string; readonly repository: string }[];
+  readonly seedFiles?: Readonly<Record<string, string>>;
+}): Promise<FenceProbe> => {
+  process.env.GIT_CONFIG_GLOBAL = "/dev/null";
+  process.env.GIT_CONFIG_SYSTEM = "/dev/null";
+  process.env.GIT_AUTHOR_NAME = "GH-439 fixture";
+  process.env.GIT_AUTHOR_EMAIL = "fixture@example.invalid";
+  process.env.GIT_COMMITTER_NAME = "GH-439 fixture";
+  process.env.GIT_COMMITTER_EMAIL = "fixture@example.invalid";
+  mkdirSync(join(process.cwd(), "tmp", "tmpdir"), { recursive: true });
+  const base = mkdtempSync(join(process.cwd(), "tmp", "tmpdir", "gh439-commit-fence-"));
+  const repo = createRepository(base, "checkout");
+  git(repo, ["branch", "-m", "main-tools"]);
+  mkdirSync(join(repo, ".jaiship"), { recursive: true });
+  writeFileSync(join(repo, ".jaiship/config.yaml"), fenceConfig(input.softPaths ?? []), "utf8");
+  mkdirSync(join(repo, ".github/workflows"), { recursive: true });
+  writeFileSync(join(repo, ".github/workflows/ci.yml"), FENCE_CI, "utf8");
+  mkdirSync(join(repo, "doc/planning/concepts"), { recursive: true });
+  copyFileSync(
+    join(process.cwd(), "doc/planning/concepts/id-prefix-register.yaml"),
+    join(repo, "doc/planning/concepts/id-prefix-register.yaml"),
+  );
+  mkdirSync(join(repo, fenceFolder(FENCE_REF)), { recursive: true });
+  writeFileSync(
+    join(repo, fenceFolder(FENCE_REF), `chg-${FENCE_REF}-pm-notes.yaml`),
+    fenceNotes(FENCE_REF),
+    "utf8",
+  );
+  writeFileSync(
+    join(repo, fenceFolder(FENCE_REF), `chg-${FENCE_REF}-contract.yaml`),
+    fenceContract(FENCE_REF, input.declaredPaths),
+    "utf8",
+  );
+  writeFileSync(
+    join(repo, fenceFolder(FENCE_REF), `chg-${FENCE_REF}-handovers.yaml`),
+    fenceHandover(FENCE_REF),
+    "utf8",
+  );
+  for (const other of input.otherContracts ?? []) {
+    mkdirSync(join(repo, fenceFolder(other.ref)), { recursive: true });
+    writeFileSync(
+      join(repo, fenceFolder(other.ref), `chg-${other.ref}-contract.yaml`),
+      fenceContract(other.ref, other.paths),
+      "utf8",
+    );
+  }
+  const sourceFiles: Record<string, string> = {
+    "src/probe.ts": "export const probe = 1;\n",
+    "src/inside.ts": "export const inside = 1;\n",
+    "src/outside.ts": "export const outside = 1;\n",
+    "packages/cli/src/production.ts": "export const soft = 1;\n",
+    ...(input.seedFiles ?? {}),
+  };
+  for (const [path, content] of Object.entries(sourceFiles)) {
+    const target = join(repo, path);
+    mkdirSync(join(target, ".."), { recursive: true });
+    writeFileSync(target, content, "utf8");
+  }
+  git(repo, ["add", "-A"]);
+  git(repo, ["commit", "-m", "chore: seed the commit fence inputs"]);
+  git(repo, ["checkout", "-B", FENCE_BRANCH]);
+  const home = join(base, "home");
+  mkdirSync(home, { recursive: true });
+  const brand = SYNTHETIC_BRAND;
+  let capturedStore: StateStorePort | undefined;
+  const program = await createProductionComposer({
+    harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+    environment: {
+      HOME: home,
+      PATH: "/usr/bin:/bin",
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_CONFIG_SYSTEM: "/dev/null",
+    },
+    cwd: repo,
+    homeDirectory: home,
+    workingName: brand.binaryName,
+    repositoryFacts: { originUrl: FENCE_ORIGIN },
+    clock: { nowMs: () => FENCE_NOW_MS, nowIso: () => FENCE_NOW_ISO },
+    processId: 4242,
+    signalHost: { once: () => undefined, removeListener: () => undefined },
+    stateStoreWrap: (store) => {
+      capturedStore = store;
+      return store;
+    },
+  })(brand, { command: "commit", groupScoped: false });
+  if (capturedStore === undefined) throw new Error("the production state store was not captured");
+  for (const lease of input.leases ?? []) {
+    seedFenceLease(capturedStore, repo, lease.ref, lease.repository);
+  }
+  fenceProbeRoot = repo;
+  return {
+    root: repo,
+    home,
+    program: program as CommandProgram,
+    brand,
+    store: capturedStore,
+  };
+};
+
+const runFenceCommit = async (
+  probe: FenceProbe,
+  ref: string = FENCE_REF,
+): Promise<{
+  readonly exitCode: number;
+  readonly envelope?: Record<string, unknown>;
+}> => {
+  const stdout = bufferSink();
+  const stderr = bufferSink();
+  const exitCode = await runCli(
+    ["--json", "commit", ref, "--from-phase", "PH-01"],
+    { stdout, stderr },
+    {
+      brand: probe.brand,
+      clock: { now: () => FENCE_NOW_MS },
+      newRunId: () => "run-commit-fence-production",
+      secrets: [],
+      program: probe.program,
+    },
+  );
+  const text = stdout.value.trim();
+  return {
+    exitCode,
+    ...(text.length === 0 ? {} : { envelope: JSON.parse(text) as Record<string, unknown> }),
+  };
+};
+
+describe("GH-439 AC-08 the commit primitive enforces hard locks and records soft overlaps", () => {
+  test("a same-repository hard-locked candidate refuses with exit 1, zero staged or committed work, and bounded holder/path detail", async () => {
+    const probe = await buildFenceProbe({
+      declaredPaths: ["src/probe.ts"],
+      otherContracts: [{ ref: FENCE_OTHER, paths: ["src/probe.ts"] }],
+      leases: [{ ref: FENCE_OTHER, repository: FENCE_REPO }],
+    });
+    writeFileSync(join(probe.root, "src/probe.ts"), "export const probe = 2;\n", "utf8");
+    const headBefore = git(probe.root, ["rev-parse", "HEAD"]).trim();
+    const commitsBefore = Number(git(probe.root, ["rev-list", "--count", "HEAD"]).trim());
+
+    const run = await runFenceCommit(probe);
+
+    expect(run.exitCode).toBe(1);
+    const error = run.envelope?.error as { readonly code?: string; readonly summary?: string };
+    expect(error.code).toBe("commit.path.hard-locked");
+    expect(error.summary).toContain(FENCE_OTHER);
+    expect(error.summary).toContain("src/probe.ts");
+    expect(String(error.summary).length).toBeLessThanOrEqual(320);
+    expect(String(error.summary)).not.toContain(probe.root);
+    expect(git(probe.root, ["rev-parse", "HEAD"]).trim()).toBe(headBefore);
+    expect(Number(git(probe.root, ["rev-list", "--count", "HEAD"]).trim())).toBe(commitsBefore);
+    expect(git(probe.root, ["diff", "--cached", "--name-only"]).trim()).toBe("");
+  }, 30_000);
+
+  test("a soft overlap lands non-gating with the soft overlap recorded on the outcome", async () => {
+    const probe = await buildFenceProbe({
+      declaredPaths: ["src/probe.ts"],
+      softPaths: ["src/probe.ts"],
+      otherContracts: [{ ref: FENCE_OTHER, paths: ["src/probe.ts"] }],
+      leases: [{ ref: FENCE_OTHER, repository: FENCE_REPO }],
+    });
+    writeFileSync(join(probe.root, "src/probe.ts"), "export const probe = 2;\n", "utf8");
+    const headBefore = git(probe.root, ["rev-parse", "HEAD"]).trim();
+
+    const run = await runFenceCommit(probe);
+
+    expect(run.exitCode, JSON.stringify(run.envelope)).toBe(0);
+    const data = dataOf(run);
+    expect(data.softOverlaps).toEqual([{ ref: FENCE_OTHER, paths: ["src/probe.ts"] }]);
+    expect(typeof data.commitSha).toBe("string");
+    expect(git(probe.root, ["rev-parse", "HEAD"]).trim()).not.toBe(headBefore);
+    expect(git(probe.root, ["show", "--name-only", "--format="])).toContain("src/probe.ts");
+  }, 30_000);
+
+  test("the change's own lane and a different-repository hard lane do not refuse", async () => {
+    const probe = await buildFenceProbe({
+      declaredPaths: ["src/probe.ts"],
+      otherContracts: [{ ref: FENCE_OTHER_REPO_REF, paths: ["src/probe.ts"] }],
+      leases: [
+        { ref: FENCE_REF, repository: FENCE_REPO },
+        { ref: FENCE_OTHER_REPO_REF, repository: FENCE_OTHER_REPO },
+      ],
+    });
+    writeFileSync(join(probe.root, "src/probe.ts"), "export const probe = 2;\n", "utf8");
+
+    const run = await runFenceCommit(probe);
+
+    expect(run.exitCode, JSON.stringify(run.envelope)).toBe(0);
+    const data = dataOf(run);
+    expect(data.softOverlaps).toBeUndefined();
+    expect(typeof data.commitSha).toBe("string");
+  }, 30_000);
+
+  test("an out-of-scope committed path is recorded as a scope finding without gating", async () => {
+    const probe = await buildFenceProbe({ declaredPaths: ["src/probe.ts"] });
+    writeFileSync(join(probe.root, "src/outside.ts"), "export const outside = 2;\n", "utf8");
+
+    const run = await runFenceCommit(probe);
+
+    expect(run.exitCode, JSON.stringify(run.envelope)).toBe(0);
+    const data = dataOf(run);
+    expect(data.scopeFindings).toEqual([
+      {
+        code: "change.paths.out-of-scope",
+        path: "src/outside.ts",
+        detail: expect.stringContaining("src/outside.ts"),
+      },
+    ]);
+    expect(typeof data.commitSha).toBe("string");
+  }, 30_000);
+
+  test("a changed path inside a declared folder is a never-gating undeclared warning", async () => {
+    const probe = await buildFenceProbe({ declaredPaths: ["src/"] });
+    writeFileSync(join(probe.root, "src/inside.ts"), "export const inside = 2;\n", "utf8");
+
+    const run = await runFenceCommit(probe);
+
+    expect(run.exitCode, JSON.stringify(run.envelope)).toBe(0);
+    const data = dataOf(run);
+    expect(data.warnings).toEqual([
+      {
+        kind: "change.paths.undeclared",
+        path: "src/inside.ts",
+        detail: expect.stringContaining("src/inside.ts"),
+      },
+    ]);
+    expect(typeof data.commitSha).toBe("string");
   }, 30_000);
 });
