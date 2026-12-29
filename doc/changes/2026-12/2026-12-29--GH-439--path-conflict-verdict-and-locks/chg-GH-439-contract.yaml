@@ -667,7 +667,7 @@ work:
     - {path: "tests/behaviour/state-fence.test.ts", reason: "Existing file references pre-existing exported identifiers that GH-439 keeps backward-compatible while adding lock-class conflict verdicts, same-repository compiled scopes and the commit path fence; this change does not modify this file. (references messageText; from packages/core/src/domain/commit-act.ts)"}
     - {path: "doc/spec/features/feature-monorepo-scaffold-toolchain.md", reason: "Existing file references pre-existing exported identifiers that GH-439 keeps backward-compatible while adding lock-class conflict verdicts, same-repository compiled scopes and the commit path fence; this change does not modify this file. (references RuntimeAdapters; from packages/core/src/index.ts)"}
 flags:
-  active: ["contract", "thin-coverage", "first-of-a-kind", "environment-bound"]
+  active: ["contract", "thin-coverage", "first-of-a-kind", "environment-bound", "protected-path", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "A conservative all-hard fallback or broad declared glob could serialize unrelated changes unnecessarily, reducing parallelism.", mitigation: "Encode master-plan section 7 precisely in `.jaiship/config.yaml`, keep soft only for shared files outside lifecycle core, document the conservative glob rule and allow contracts to enumerate paths; verdict/order tests cover hard and soft pairs and all-hard fallback."}
