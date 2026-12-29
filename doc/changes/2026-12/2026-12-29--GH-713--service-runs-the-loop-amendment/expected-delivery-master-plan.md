@@ -736,6 +736,42 @@ Append only. An amendment names what it changes, why, and who authorized it.
   over K turns in a row while it had eligible entries; the whole outage of a restart at real size; a
   share whose bound is not yet set reported, not passed. Distinguish clients from running lanes and
   completed from censored attempts. A throughput claim needs quality and coverage alongside it.
+- 2026-12-29: **The service runs the loop: control without a resident session.** From a declared
+  queue the service runs each ticket end to end: admit, dispatch, wait, land, re-sync the open
+  lanes, close out, take the next. The service runs queue coordination without a resident AI
+  session. Delivery roles run by state. Both merge policies use the same post-merge steps.
+  Owner-reserved questions always go to the owner, and `ask.route` selects the recipient of other
+  eligible questions. The policy is two keys. `landing.merge-policy` is `engine` or `ceo`, with
+  unset default `ceo`; an explicit pin is never moved. The delivered `landing.engine-owned` is the
+  `engine` value of `landing.merge-policy`, not a second switch: a legacy `true` maps to `engine`,
+  an explicit `false` pins `ceo`, and conflicting declarations are refused. Outside opted-in loop
+  control the shadow-only behavior and rollback switch stay unchanged. Promotion of the unset
+  default to `engine` needs a complete, non-empty window of paired decisions on identical inputs
+  under one policy revision (a proposal: 20 landings or 7 days, zero disagreements); missing,
+  truncated, stale or unreadable evidence blocks it, rejected proposals count as disagreements,
+  and the comparison and atomic policy change are recorded as events. Under `ceo` the service
+  issues a coordinator decision, distinct from the owner's `q-landing` and `q-held`, with answers
+  approve, defer and return for work; the CEO session holds a coordinator grant scoped to that
+  ask, and the service consumes an authorized answer once, rechecks head, target, policy,
+  approvals and a fresh verdict before the guarded merge, and rejects a stale answer. Owner gates
+  and waivers stay the owner's. Every ask is bound to repository, change, cause and occurrence,
+  upgrade failures included; the owner's durable channel is the typed question on `jaiship status`
+  and the board's asks. On a confirmed merge one landing tail per repository and merge identity
+  sets any upgrade hold atomically, schedules scoped sync work, closes out the landed change and
+  notifies the scheduler; only the scheduler admits, subject to all holds. GH-706 owns the
+  controller contract: the state table, persisted wakes and budgets, the tail order and the
+  durable ask producer with the owner fallback until the CEO launch exists. GH-707 owns
+  closeout after landing. GH-708 owns scoped re-sync after a landing. GH-709 owns the
+  recoverable self-upgrade: admission hold, desired revision, a bounded job that survives a
+  daemon stop, verification before release and a verified recovery state. GH-710 owns tracker
+  priorities and links in the queue projection, with admission keeping the live union. GH-711
+  owns the conflict ladder from the typed refusal reason through bounded sync, untrusted brief,
+  bounded episodes and the ask. GH-712 owns the merge policy, the coordinator decision, single
+  consumption and recheck, and the promotion rule. The addendum on GH-562 carries only the
+  bounded CEO launch: seat, peak window, refusal and exit tests. From this amendment on, no
+  ticket named here that has an addendum is dispatched without it in the lane's brief, and a lane
+  already delivering one takes it at its next resume. Authorized by the owner (instruction of 29
+  December 2026); worded by the CEO agent under the owner's delegated authority.
 
 ## 12. Kickoff and resume prompt
 
