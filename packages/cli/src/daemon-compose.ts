@@ -1427,19 +1427,64 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
       if (!Number.isInteger(latest.pid) || latest.pid <= 0) {
         return failure("daemon.state-recovery-failed", "recorded-pid-invalid");
       }
+      // Capture the lanes a drain stop is expected to record detached before
+      // the signal, so the wait below can confirm those exact lanes became
+      // detached instead of guessing from unrelated durable records.
+      const deliveringBefore: string[] = [];
+      if (mode === "drain") {
+        const lanesBefore = readDaemonLanes(composition.store);
+        if (lanesBefore.ok) {
+          for (const lane of lanesBefore.records) {
+            if (lane.state === "delivering") deliveringBefore.push(lane.ref);
+          }
+        }
+      }
       const signalled = processPort.signal(latest.pid, mode === "drain" ? "SIGTERM" : "SIGINT");
       if (!signalled.ok) return failure("daemon.state-recovery-failed", signalled.detail);
+      // Wait for the daemon's own terminal release record and, on drain, the
+      // lanes it recorded detached, within the bounded stop timeout. Only
+      // durable evidence counts: a timeout is a typed failure and signals no
+      // lane, releases no capacity and claims no detach it did not read.
+      const releaseDeadline = clock.nowMs() + SERVICE_STOP_TIMEOUT_MS;
+      const stopEvidenceVisible = ():
+        | { readonly released: DaemonInstanceRecord; readonly detachedLanes: readonly string[] }
+        | undefined => {
+        const current = readDaemonInstance(composition.store);
+        if (!current.ok || current.latest === undefined) return undefined;
+        const released = current.latest;
+        if (released.instanceId !== latest.instanceId) return undefined;
+        if (released.operation !== "released" && released.operation !== "immediate-stop") {
+          return undefined;
+        }
+        if (mode !== "drain") return { released, detachedLanes: [] };
+        const lanesNow = readDaemonLanes(composition.store);
+        if (!lanesNow.ok) return undefined;
+        const latestByRef = new Map<string, DaemonLaneRecord>();
+        for (const lane of lanesNow.records) latestByRef.set(lane.ref, lane);
+        if (!deliveringBefore.every((ref) => latestByRef.get(ref)?.state === "detached")) {
+          return undefined;
+        }
+        return { released, detachedLanes: deliveringBefore };
+      };
+      let visible = stopEvidenceVisible();
+      while (visible === undefined && clock.nowMs() < releaseDeadline) {
+        await clock.sleep(SERVICE_POLL_MS, { cancelled: () => false });
+        visible = stopEvidenceVisible();
+      }
+      if (visible === undefined) {
+        return failure("daemon.state-recovery-failed", `missing-release:${latest.instanceId}`);
+      }
       return {
         data: {
           result: mode === "drain" ? "draining" : "stopped",
           instance: {
-            instanceId: latest.instanceId,
-            pid: latest.pid,
-            scope: latest.scope,
-            acquiredAt: latest.acquiredAt,
+            instanceId: visible.released.instanceId,
+            pid: visible.released.pid,
+            scope: visible.released.scope,
+            acquiredAt: visible.released.acquiredAt,
             mode: currentMode(),
           },
-          detachedLanes: [],
+          detachedLanes: [...visible.detachedLanes],
           degraded: [],
         },
       };
