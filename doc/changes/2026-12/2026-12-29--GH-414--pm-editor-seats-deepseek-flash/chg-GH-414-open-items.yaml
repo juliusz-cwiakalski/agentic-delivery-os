@@ -1,10 +1,18 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-414"
-revision: 2
-generatedBy: "blockers add@0.1.0"
+revision: 4
+generatedBy: "blockers sync@0.1.0"
 receipt:
-  key: "idem-d69e42a9688576009f62b16f56cd386c"
+  key: "idem-394aa5240efb8d1b734754a8c8ac903e"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "owner gate: protected-path requires an owner gate when the change touches the map"
+    owner: "owner"
+    askedAt: "2026-12-29T05:30:00.443Z"
+  - ref: 2
+    text: "owner gate: irreversible requires sign-off"
+    owner: "owner"
+    askedAt: "2026-12-29T05:30:00.443Z"
 decisions: []
