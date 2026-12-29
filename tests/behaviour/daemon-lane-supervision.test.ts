@@ -4,22 +4,50 @@
  * liveness, corroborated stall, and distinct daemon.lane state.
  */
 import { describe, expect, test } from "bun:test";
+import { createProviderWatchMappings } from "../../packages/adapters/src/provider-quota/index";
+import { createDaemonCommandRuntime } from "../../packages/cli/src/daemon-compose";
 import {
   appendDaemonLane,
+  createDaemonRuntime,
   readDaemonLanes,
   recordResumeIntent,
   runSupervisionCycle,
 } from "../../packages/core/src/app/index";
 import {
+  type CredentialPort,
   DAEMON_LANE_PAYLOAD_SCHEMA,
+  type DaemonClockPort,
+  type DaemonRecoveryPort,
+  type DaemonSettings,
   type LaneExecutorPort,
   type LaneHandle,
   type LaneObservation,
+  PROVIDER_OBSERVATION_RECORD_KEY_PREFIX,
+  type ProviderConfiguration,
+  type ProviderProfileConfiguration,
+  type QuotaTransport,
+  type StateStorePort,
 } from "../../packages/core/src/contracts/index";
 import { classifyLaneProgress } from "../../packages/core/src/domain/daemon-lane";
 import { computeQueueSchedule } from "../../packages/core/src/domain/index";
+import {
+  createProviderObservationRefresher,
+  evaluateProviderAdmissionObservations,
+  foldParks,
+  type ProviderObservationRefreshOutcome,
+  readProviderLedger,
+  readProviderObservation,
+  readProviderObservations,
+} from "../../packages/core/src/provider/index";
+import { createDaemonLockPort } from "../../packages/core/src/state/index";
 import { makeFacts } from "../fixtures/queue/schedule/harness";
-import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
+import {
+  createTestEdge,
+  makeIdentity,
+  makeTempRoot,
+  openStore,
+  removeRoot,
+} from "../fixtures/state/harness";
 
 const NOW = "2026-11-08T10:00:00Z";
 
@@ -308,6 +336,528 @@ describe("GH-280 composed supervision derives from the held pass", () => {
       expect(derived).toBe(true);
       expect(result.mode).toBe("idle");
       expect(claims).toBe(0);
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- *
+ * GH-420 AC-14 / TC-14 — resident-daemon provider observation duty.
+ * ------------------------------------------------------------------------- */
+
+const DAEMON_OBSERVATION_NOW_MS = 1_700_000_000_000;
+const DS_OBSERVATION_ENDPOINT = "https://daemon-ds.example/balance";
+const CP_OBSERVATION_ENDPOINT = "https://daemon-cp.example/quota";
+const OFF_CHAIN_OBSERVATION_ENDPOINT = "https://daemon-off.example/quota";
+const OBSERVATION_RESET_MS = DAEMON_OBSERVATION_NOW_MS + 86_400_000;
+
+const observationDaemonClock = (
+  start = DAEMON_OBSERVATION_NOW_MS,
+): DaemonClockPort & { readonly advance: (ms: number) => void } => {
+  let now = start;
+  return {
+    nowMs: () => now,
+    nowIso: () => new Date(now).toISOString(),
+    sleep: async () => undefined,
+    advance: (ms) => {
+      now += ms;
+    },
+  };
+};
+
+const observationDaemonSettings = (root: string): DaemonSettings => ({
+  heartbeatIntervalMs: 5_000,
+  heartbeatCycleMs: 60_000,
+  lockStalenessMs: 30_000,
+  pollIntervalMs: 60_000,
+  watchPollIntervalMs: 5_000,
+  responseTimeoutMs: 2_000,
+  subscriptionBuffer: 256,
+  frameMaxBytes: 65_536,
+  reconcileMaxLanes: 200,
+  transport: "unix",
+  socketPath: `${root}/daemon.sock`,
+});
+
+const observationDaemonRecovery = (): DaemonRecoveryPort => ({
+  readRestarts: () => ({ ok: true, records: [] }),
+  appendRestart: (record) => ({ ok: true, appended: true, record }),
+  ensureExhaustion: (record) => ({ ok: true, appended: true, record }),
+  raiseQuestion: () => ({ ok: true, questionId: "q" }),
+});
+
+const observationDaemonFixture = () => {
+  const root = makeTempRoot("gh420-daemon-observation");
+  const edge = createTestEdge();
+  edge.ensureDirectory(root);
+  const { store } = openStore(makeIdentity(root));
+  const lock = createDaemonLockPort(edge, root);
+  const clock = observationDaemonClock();
+  let token = 0;
+  const basePorts = {
+    store,
+    lock,
+    clock,
+    settings: observationDaemonSettings(root),
+    restartBound: 3,
+    recover: observationDaemonRecovery(),
+    newFenceToken: () => `fence-${++token}`,
+    newLockToken: () => `lock-${++token}`,
+    newInstanceId: () => `instance-${++token}`,
+    pid: 4242,
+  };
+  return { root, store, clock, basePorts };
+};
+
+const daemonObservationProfiles = (): ProviderProfileConfiguration => ({
+  tiers: {},
+  profiles: {
+    base: { name: "base", tier: "regular", providers: ["ds"], seats: {}, agentOverrides: {} },
+    alt: { name: "alt", tier: "regular", providers: ["cp"], seats: {}, agentOverrides: {} },
+    unused: {
+      name: "unused",
+      tier: "regular",
+      providers: ["offchain"],
+      seats: {},
+      agentOverrides: {},
+    },
+  },
+  preferenceChain: { base: "base", fallbacks: ["alt"], order: ["base", "alt"] },
+  watch: {
+    ds: {
+      mapping: "deepseek-balance",
+      endpoint: DS_OBSERVATION_ENDPOINT,
+      credentialRef: "ds",
+      floor: 5,
+      currency: "USD",
+      maxAgeSeconds: 900,
+    },
+    cp: {
+      mapping: "coding-plan-windows",
+      endpoint: CP_OBSERVATION_ENDPOINT,
+      credentialRef: "cp",
+      thresholdPercent: 100,
+      headroomPercent: 80,
+      expirePercent: 50,
+      burnWindowSeconds: 3600,
+      maxAgeSeconds: 900,
+    },
+    offchain: {
+      mapping: "coding-plan-windows",
+      endpoint: OFF_CHAIN_OBSERVATION_ENDPOINT,
+      credentialRef: "offchain",
+      thresholdPercent: 100,
+      maxAgeSeconds: 900,
+    },
+  },
+});
+
+const daemonObservationCredentials: ProviderConfiguration["credentials"] = {
+  ds: { sourceKey: { style: "literal", name: "DS_KEY" } },
+  cp: { sourceKey: { style: "literal", name: "CP_KEY" } },
+  offchain: { sourceKey: { style: "literal", name: "OFF_KEY" } },
+};
+
+const daemonObservationCredentialPort: CredentialPort = {
+  resolve: () => ({ ok: true, material: { value: "CANARY-DAEMON-OBSERVATION" } }),
+};
+
+const daemonObservationBodies = (): Readonly<Record<string, string>> => ({
+  [DS_OBSERVATION_ENDPOINT]: JSON.stringify({
+    is_available: true,
+    balance_infos: [{ currency: "USD", total_balance: "12.50" }],
+  }),
+  [CP_OBSERVATION_ENDPOINT]: JSON.stringify({
+    code: 200,
+    success: true,
+    data: {
+      limits: [{ type: "TOKENS_LIMIT", percentage: 85, nextResetTime: OBSERVATION_RESET_MS }],
+    },
+  }),
+  [OFF_CHAIN_OBSERVATION_ENDPOINT]: JSON.stringify({
+    code: 200,
+    success: true,
+    data: {
+      limits: [{ type: "TOKENS_LIMIT", percentage: 10, nextResetTime: OBSERVATION_RESET_MS }],
+    },
+  }),
+});
+
+const recordingObservationTransport = (): {
+  readonly calls: string[];
+  readonly transport: QuotaTransport;
+} => {
+  const calls: string[] = [];
+  return {
+    calls,
+    transport: {
+      send: async (request) => {
+        calls.push(request.endpoint);
+        const body = daemonObservationBodies()[request.endpoint];
+        return body === undefined
+          ? { status: 404, bodyText: "{}" }
+          : { status: 200, bodyText: body };
+      },
+    },
+  };
+};
+
+const activeProviderParks = (store: StateStorePort) => {
+  const ledger = readProviderLedger(store);
+  if (!ledger.ok) throw new Error(`${ledger.code}: ${ledger.path}`);
+  return foldParks(ledger.value.parks)
+    .filter((park) => park.state === "active")
+    .map((park) => ({
+      name: park.name,
+      cause: park.cause,
+      conditions: park.conditions,
+      createdAtMs: park.createdAtMs,
+      expiresAtMs: park.expiresAtMs,
+    }))
+    .sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
+};
+
+describe("GH-420 resident-daemon provider observation duty", () => {
+  test("the optional duty runs on the existing heartbeat-cycle cadence without a new cadence key", async () => {
+    const { root, basePorts, clock } = observationDaemonFixture();
+    try {
+      const calls: number[] = [];
+      const settings = basePorts.settings;
+      expect(Object.hasOwn(settings, "providerObservationIntervalMs")).toBe(false);
+      expect(Object.hasOwn(settings, "providerObservationCycleMs")).toBe(false);
+      const runtime = createDaemonRuntime({
+        ...basePorts,
+        providerObservation: async () => {
+          calls.push(clock.nowMs());
+          return { ok: true, observed: calls.length };
+        },
+      });
+      const started = await runtime.start();
+      expect(started.ok).toBe(true);
+      await runtime.tick();
+      expect(calls).toHaveLength(0);
+
+      clock.advance(settings.heartbeatIntervalMs);
+      await runtime.tick();
+      expect(calls).toHaveLength(0);
+
+      clock.advance(settings.heartbeatCycleMs - settings.heartbeatIntervalMs - 1);
+      await runtime.tick();
+      expect(calls).toHaveLength(0);
+
+      clock.advance(1);
+      const due = await runtime.tick();
+      expect(calls).toEqual([DAEMON_OBSERVATION_NOW_MS + settings.heartbeatCycleMs]);
+      expect(due).toMatchObject({ ok: true, providerObservation: { ok: true, observed: 1 } });
+
+      clock.advance(settings.heartbeatCycleMs - 1);
+      await runtime.tick();
+      expect(calls).toHaveLength(1);
+
+      clock.advance(1);
+      await runtime.tick();
+      expect(calls).toHaveLength(2);
+      expect(calls[1]).toBe(DAEMON_OBSERVATION_NOW_MS + 2 * settings.heartbeatCycleMs);
+      await runtime.stop("immediate");
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("without the duty the resident tick result and behavior stay unchanged", async () => {
+    const { root, basePorts, clock } = observationDaemonFixture();
+    try {
+      const runtime = createDaemonRuntime(basePorts);
+      const started = await runtime.start();
+      expect(started.ok).toBe(true);
+      clock.advance(basePorts.settings.heartbeatCycleMs);
+      const result = await runtime.tick();
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(Object.hasOwn(result, "providerObservation")).toBe(false);
+      expect(Object.keys(result).sort()).toEqual(["heartbeat", "ok"]);
+      await runtime.stop("immediate");
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("shared refresh seam fetches chain providers once, persists observation and quota-headroom park, skips fresh and refetches stale", async () => {
+    const { root, store, basePorts, clock } = observationDaemonFixture();
+    try {
+      const { calls, transport } = recordingObservationTransport();
+      const refresher = createProviderObservationRefresher({
+        clock: { nowMs: clock.nowMs },
+        credentialPort: daemonObservationCredentialPort,
+        transport,
+        mappings: createProviderWatchMappings(),
+        stateStore: store,
+        newFenceToken: basePorts.newFenceToken,
+      });
+      const runtime = createDaemonRuntime({
+        ...basePorts,
+        providerObservation: async () =>
+          refresher.refresh({
+            profiles: daemonObservationProfiles(),
+            credentials: daemonObservationCredentials,
+          }),
+      });
+      const started = await runtime.start();
+      expect(started.ok).toBe(true);
+
+      clock.advance(basePorts.settings.heartbeatCycleMs);
+      const firstTick = await runtime.tick();
+      expect(firstTick.ok).toBe(true);
+      expect(calls).toEqual([DS_OBSERVATION_ENDPOINT, CP_OBSERVATION_ENDPOINT]);
+      expect(calls).not.toContain(OFF_CHAIN_OBSERVATION_ENDPOINT);
+      const firstOutcome = firstTick.ok
+        ? (firstTick.providerObservation as {
+            readonly ok: boolean;
+            readonly value?: ProviderObservationRefreshOutcome;
+          })
+        : undefined;
+      expect(firstOutcome?.ok).toBe(true);
+      expect(firstOutcome?.value?.entries.map((entry) => entry.providerName)).toEqual(["ds", "cp"]);
+      expect(firstOutcome?.value?.entries.every((entry) => entry.fetched)).toBe(true);
+      expect(readProviderObservations(store)).toMatchObject({
+        ok: true,
+        value: [
+          { providerName: "cp", condition: "quota-headroom" },
+          { providerName: "ds", condition: "clear", balance: 12.5, basis: "USD", floor: 5 },
+        ],
+      });
+      const dsAfterFirst = readProviderObservation(store, "ds");
+      const cpAfterFirst = readProviderObservation(store, "cp");
+      expect(dsAfterFirst.ok && dsAfterFirst.value?.observedAtMs).toBe(
+        DAEMON_OBSERVATION_NOW_MS + 60_000,
+      );
+      expect(cpAfterFirst.ok && cpAfterFirst.value?.condition).toBe("quota-headroom");
+      const offChain = readProviderObservation(store, "offchain");
+      expect(offChain.ok).toBe(true);
+      if (offChain.ok) expect(offChain.value).toBeUndefined();
+      expect(activeProviderParks(store)).toEqual([
+        {
+          name: "provider:cp",
+          cause: "quota-headroom",
+          conditions: ["quota-headroom"],
+          createdAtMs: DAEMON_OBSERVATION_NOW_MS + 60_000,
+          expiresAtMs: OBSERVATION_RESET_MS,
+        },
+      ]);
+
+      // Fresh (age 600s < maxAgeSeconds 900): zero transport calls and zero provider writes.
+      clock.advance(600_000);
+      const observationRecordsBefore = store.readRecords(PROVIDER_OBSERVATION_RECORD_KEY_PREFIX);
+      expect(observationRecordsBefore.ok).toBe(true);
+      const recordCountBefore = observationRecordsBefore.ok
+        ? observationRecordsBefore.value.records.length
+        : -1;
+      const callsBeforeFresh = calls.length;
+      const freshTick = await runtime.tick();
+      expect(freshTick.ok).toBe(true);
+      expect(calls.length).toBe(callsBeforeFresh);
+      const freshOutcome = freshTick.ok
+        ? (freshTick.providerObservation as {
+            readonly ok: boolean;
+            readonly value?: ProviderObservationRefreshOutcome;
+          })
+        : undefined;
+      expect(freshOutcome?.ok).toBe(true);
+      expect(freshOutcome?.value?.entries.map((entry) => entry.skippedFresh)).toEqual([true, true]);
+      const observationRecordsAfter = store.readRecords(PROVIDER_OBSERVATION_RECORD_KEY_PREFIX);
+      expect(observationRecordsAfter.ok).toBe(true);
+      if (observationRecordsAfter.ok) {
+        expect(observationRecordsAfter.value.records.length).toBe(recordCountBefore);
+      }
+      const dsAfterFresh = readProviderObservation(store, "ds");
+      expect(dsAfterFresh.ok && dsAfterFresh.value?.observedAtMs).toBe(
+        DAEMON_OBSERVATION_NOW_MS + 60_000,
+      );
+
+      // Stale exactly at age 900s >= maxAgeSeconds: one fetch per chain provider, persist again.
+      clock.advance(300_000);
+      const callsBeforeStale = calls.length;
+      const staleTick = await runtime.tick();
+      expect(staleTick.ok).toBe(true);
+      expect(calls.length).toBe(callsBeforeStale + 2);
+      expect(calls.slice(-2)).toEqual([DS_OBSERVATION_ENDPOINT, CP_OBSERVATION_ENDPOINT]);
+      expect(calls).not.toContain(OFF_CHAIN_OBSERVATION_ENDPOINT);
+      const staleOutcome = staleTick.ok
+        ? (staleTick.providerObservation as {
+            readonly ok: boolean;
+            readonly value?: ProviderObservationRefreshOutcome;
+          })
+        : undefined;
+      expect(staleOutcome?.ok).toBe(true);
+      expect(staleOutcome?.value?.entries.every((entry) => entry.fetched)).toBe(true);
+      const dsAfterStale = readProviderObservation(store, "ds");
+      const cpAfterStale = readProviderObservation(store, "cp");
+      expect(dsAfterStale.ok && dsAfterStale.value?.observedAtMs).toBe(
+        DAEMON_OBSERVATION_NOW_MS + 960_000,
+      );
+      expect(cpAfterStale.ok && cpAfterStale.value?.observedAtMs).toBe(
+        DAEMON_OBSERVATION_NOW_MS + 960_000,
+      );
+      expect(cpAfterStale.ok && cpAfterStale.value?.condition).toBe("quota-headroom");
+      expect(activeProviderParks(store).map((park) => park.name)).toEqual(["provider:cp"]);
+      await runtime.stop("immediate");
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("daemon duty and on-demand admission yield identical observation and park decisions from the shared seam", async () => {
+    const daemon = observationDaemonFixture();
+    const admission = observationDaemonFixture();
+    try {
+      const daemonTransport = recordingObservationTransport();
+      const admissionTransport = recordingObservationTransport();
+      const daemonRefresher = createProviderObservationRefresher({
+        clock: { nowMs: daemon.clock.nowMs },
+        credentialPort: daemonObservationCredentialPort,
+        transport: daemonTransport.transport,
+        mappings: createProviderWatchMappings(),
+        stateStore: daemon.store,
+        newFenceToken: daemon.basePorts.newFenceToken,
+      });
+      const runtime = createDaemonRuntime({
+        ...daemon.basePorts,
+        providerObservation: async () =>
+          daemonRefresher.refresh({
+            profiles: daemonObservationProfiles(),
+            credentials: daemonObservationCredentials,
+          }),
+      });
+      const started = await runtime.start();
+      expect(started.ok).toBe(true);
+      daemon.clock.advance(daemon.basePorts.settings.heartbeatCycleMs);
+      admission.clock.advance(admission.basePorts.settings.heartbeatCycleMs);
+      const daemonTick = await runtime.tick();
+      expect(daemonTick.ok).toBe(true);
+      const admissionResult = await evaluateProviderAdmissionObservations(
+        {
+          clock: { nowMs: admission.clock.nowMs },
+          credentialPort: daemonObservationCredentialPort,
+          transport: admissionTransport.transport,
+          mappings: createProviderWatchMappings(),
+          stateStore: admission.store,
+          newFenceToken: admission.basePorts.newFenceToken,
+        },
+        {
+          profiles: daemonObservationProfiles(),
+          credentials: daemonObservationCredentials,
+        },
+      );
+      expect(admissionResult.ok).toBe(true);
+      if (!admissionResult.ok) return;
+      expect(daemonTransport.calls).toEqual(admissionTransport.calls);
+      expect(daemonTransport.calls).toEqual([DS_OBSERVATION_ENDPOINT, CP_OBSERVATION_ENDPOINT]);
+      for (const providerName of ["ds", "cp"]) {
+        const daemonObservation = readProviderObservation(daemon.store, providerName);
+        const admissionObservation = readProviderObservation(admission.store, providerName);
+        expect(daemonObservation.ok && admissionObservation.ok).toBe(true);
+        if (daemonObservation.ok && admissionObservation.ok) {
+          expect(daemonObservation.value).toEqual(admissionObservation.value);
+        }
+      }
+      expect(activeProviderParks(daemon.store)).toEqual(activeProviderParks(admission.store));
+      const daemonOutcome = daemonTick.ok
+        ? (daemonTick.providerObservation as {
+            readonly ok: boolean;
+            readonly value?: ProviderObservationRefreshOutcome;
+          })
+        : undefined;
+      expect(
+        daemonOutcome?.value?.entries.map((entry) => ({
+          providerName: entry.providerName,
+          condition: entry.observation.condition,
+          fetched: entry.fetched,
+          skippedFresh: entry.skippedFresh,
+        })),
+      ).toEqual(
+        admissionResult.value.refreshed.entries.map((entry) => ({
+          providerName: entry.providerName,
+          condition: entry.observation.condition,
+          fetched: entry.fetched,
+          skippedFresh: entry.skippedFresh,
+        })),
+      );
+      await runtime.stop("immediate");
+    } finally {
+      removeRoot(daemon.root);
+      removeRoot(admission.root);
+    }
+  });
+
+  test("daemon-compose composes the provider-observation duty over the shared refresh seam", async () => {
+    const { root, store, basePorts, clock } = observationDaemonFixture();
+    try {
+      const calls: string[] = [];
+      let releaseWake: (() => void) | undefined;
+      let wakeWaitingResolve: (() => void) | undefined;
+      const wakeWaiting = new Promise<void>((resolve) => {
+        wakeWaitingResolve = resolve;
+      });
+      let fetchedResolve: (() => void) | undefined;
+      const fetched = new Promise<void>((resolve) => {
+        fetchedResolve = resolve;
+      });
+      const transport: QuotaTransport = {
+        send: async (request) => {
+          calls.push(request.endpoint);
+          if (calls.length >= 2) fetchedResolve?.();
+          const body = daemonObservationBodies()[request.endpoint];
+          return body === undefined
+            ? { status: 404, bodyText: "{}" }
+            : { status: 200, bodyText: body };
+        },
+      };
+      const composed = createDaemonCommandRuntime({
+        store,
+        lock: basePorts.lock,
+        settings: basePorts.settings,
+        restartBound: basePorts.restartBound,
+        stateDirectory: root,
+        unit: "gh420-daemon.service",
+        binary: "/bin/true",
+        environmentName: "GH420_STATE_DIR",
+        clock,
+        newFenceToken: basePorts.newFenceToken,
+        newLockToken: basePorts.newLockToken,
+        newInstanceId: basePorts.newInstanceId,
+        nowIso: clock.nowIso,
+        wake: {
+          next: () =>
+            new Promise<"poke">((resolve) => {
+              releaseWake = () => resolve("poke");
+              wakeWaitingResolve?.();
+              wakeWaitingResolve = undefined;
+            }),
+        },
+        providerObservation: {
+          resolve: () => ({
+            profiles: daemonObservationProfiles(),
+            credentials: daemonObservationCredentials,
+            credentialPort: daemonObservationCredentialPort,
+            transport,
+            mappings: createProviderWatchMappings(),
+          }),
+        },
+      });
+      const started = await composed.start({ foreground: false });
+      expect("data" in started).toBe(true);
+      await wakeWaiting;
+      clock.advance(basePorts.settings.heartbeatCycleMs);
+      releaseWake?.();
+      await fetched;
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(calls).toEqual([DS_OBSERVATION_ENDPOINT, CP_OBSERVATION_ENDPOINT]);
+      const cp = readProviderObservation(store, "cp");
+      expect(cp.ok && cp.value?.condition).toBe("quota-headroom");
+      expect(activeProviderParks(store).map((park) => park.name)).toEqual(["provider:cp"]);
+      await composed.stop({ mode: "immediate" });
+      releaseWake?.();
     } finally {
       removeRoot(root);
     }

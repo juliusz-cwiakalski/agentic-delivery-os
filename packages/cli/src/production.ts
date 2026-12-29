@@ -6513,6 +6513,28 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         nowIso,
         landingPass: async () =>
           runDaemonLandingDuty === undefined ? { ok: true } : await runDaemonLandingDuty(),
+        providerObservation: {
+          resolve: () => {
+            const acquired = acquireProjectConfiguration(gitRootForConfig());
+            if (!acquired.ok) return undefined;
+            const resolved = resolveConfig({ sources: acquired.sources });
+            if (!resolved.ok) return undefined;
+            const providerParsed = parseAndValidateProviderConfiguration(resolved.value.values);
+            if (!providerParsed.ok) return undefined;
+            const profileParsed = parseAndValidateProfileConfiguration(
+              resolved.value.values,
+              providerParsed.config,
+            );
+            if (!profileParsed.ok) return undefined;
+            return {
+              profiles: profileParsed.config,
+              credentials: providerParsed.config.credentials,
+              credentialPort: credentials,
+              transport: providerQuotaTransport,
+              mappings: createProviderWatchMappings(),
+            };
+          },
+        },
       });
       // With no absolute `XDG_CONFIG_HOME` and no home the user configuration
       // root is unresolvable: `install` AND `uninstall` refuse with
