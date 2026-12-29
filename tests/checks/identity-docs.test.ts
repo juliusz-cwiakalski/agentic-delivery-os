@@ -414,3 +414,33 @@ describe("GH-346 TC-INST-110 the guide's lifecycle requirement table is carried 
     expect(guide).not.toContain("no uninstall path exists");
   }, 30_000);
 });
+
+/**
+ * GH-396 TC-13 — the redistributable credentials guide carries its marker, is
+ * registered in the forbidden-literal scan and stays seed-clean per-line.
+ */
+const GH396_CREDENTIALS_GUIDE = "doc/guides/credentials.md";
+
+describe("GH-396 TC-13 the redistributable credentials guide", () => {
+  test("the guide exists, declares the redistributable marker and is registered", () => {
+    expect(existsSync(join(ROOT, GH396_CREDENTIALS_GUIDE))).toBe(true);
+    const text = read(GH396_CREDENTIALS_GUIDE);
+    expect(frontmatter(text)).toContain("ados_distribution: redistributable");
+    expect(frontmatter(text)).not.toContain("Copyright");
+    expect(registry.registered).toContain(GH396_CREDENTIALS_GUIDE);
+  }, 30_000);
+
+  test("the credentials guide is seed-clean under the delivered per-line scan", () => {
+    const text = read(GH396_CREDENTIALS_GUIDE);
+    const violations: string[] = [];
+    text.split(/\r?\n/u).forEach((line, index) => {
+      if (HEADER_PATTERNS.some((pattern) => line.includes(pattern))) return;
+      const hit = matchSeedLiteral(line, registry.seedLiterals);
+      if (hit !== undefined) {
+        violations.push(`${GH396_CREDENTIALS_GUIDE}:${String(index + 1)}: ${hit}`);
+      }
+    });
+    expect(violations).toEqual([]);
+    expect(scan(ROOT).failures).toEqual([]);
+  }, 30_000);
+});

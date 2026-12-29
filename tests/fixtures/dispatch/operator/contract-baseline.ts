@@ -185,8 +185,10 @@ export const CONTRACT_BASELINE: ContractBaseline = {
   // GH-593 adds the `resources` branch node and its four leaves after
   // compaction; GH-546 adds the `archive` branch and its two leaves before
   // compaction. GH-439 adds the `lockClasses` branch and its three leaves
-  // (`schemaVersion`, `hard`, `soft`) after surfaceMap.
-  configurationKeyCount: 166,
+  // (`schemaVersion`, `hard`, `soft`) after surfaceMap. GH-396 adds the
+  // additive host-only `credentials`, `bindings` and `integrations` record
+  // branches after resources.
+  configurationKeyCount: 169,
   opencode: {
     supportedOperations: [
       "spawn",

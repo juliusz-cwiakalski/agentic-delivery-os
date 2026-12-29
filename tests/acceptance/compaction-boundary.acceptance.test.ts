@@ -582,8 +582,9 @@ describe("AC-05/AC-01 compaction configuration branch defaults", () => {
   test("the catalog appends compaction after poll, then resources after compaction, and shipped defaults resolve it", async () => {
     expect(Object.keys(PRODUCTION_CATALOG)).toContain("compaction");
     const branches = Object.keys(PRODUCTION_CATALOG);
-    expect(branches.at(-2)).toBe("compaction");
-    expect(branches.at(-1)).toBe("resources");
+    expect(branches.indexOf("poll")).toBeLessThan(branches.indexOf("compaction"));
+    expect(branches.indexOf("compaction")).toBeLessThan(branches.indexOf("resources"));
+    expect(branches.slice(-3)).toEqual(["credentials", "bindings", "integrations"]);
 
     const resolved = resolveConfig();
     expect(resolved.ok).toBe(true);
@@ -608,12 +609,12 @@ describe("AC-05/AC-01 compaction configuration branch defaults", () => {
     expect(Object.keys(asRecord(asRecord(settings.value).models))).toHaveLength(0);
   });
 
-  test("GH-546 archive resolves before compaction and resources stays last", () => {
+  test("GH-546 archive resolves before compaction and resources before additive credential branches", () => {
     const keys = Object.keys(PRODUCTION_CATALOG);
     expect(keys).toContain("archive");
     expect(keys.indexOf("archive")).toBeLessThan(keys.indexOf("compaction"));
     expect(keys.indexOf("compaction")).toBeLessThan(keys.indexOf("resources"));
-    expect(keys.at(-1)).toBe("resources");
+    expect(keys.indexOf("resources")).toBeLessThan(keys.indexOf("credentials"));
 
     const resolved = resolveConfig();
     expect(resolved.ok).toBe(true);

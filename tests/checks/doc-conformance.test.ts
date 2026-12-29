@@ -6531,7 +6531,7 @@ const GH568_ROWS: readonly Gh568Row[] = [
   },
   {
     page: "doc/spec/features/feature-config-layer.md",
-    required: ["merge.held-landing-budget", "1800", "166", "config.value.invalid"],
+    required: ["merge.held-landing-budget", "1800", "169", "config.value.invalid"],
   },
   {
     page: "doc/spec/features/feature-coordinator-supervision.md",
@@ -11989,7 +11989,7 @@ const GH565_ROWS: readonly Gh565Row[] = [
       "boolean",
       "default false",
       "config.value.invalid",
-      "166",
+      "169",
       "landing branch",
     ],
   },
@@ -15431,7 +15431,7 @@ const GH546_PAGE_ROWS: readonly Gh546PageRow[] = [
       "## The archive configuration branch",
       "archive.enabled",
       "archive.sign",
-      "166 configuration keys",
+      "169 configuration keys",
       "`archive`, and `compaction` branches",
       "A wrong type or an unknown key under `archive` is refused `config.value.invalid`",
     ],
@@ -17291,7 +17291,7 @@ const GH672_FRONT_MATTER: readonly {
     page: GH672_ADAPTER_PORTS_SPEC,
     distribution: "internal",
     metadata: true,
-    lastUpdated: "2026-12-24",
+    lastUpdated: "2026-12-29",
   },
   {
     page: GH672_PROVIDER_SEEDS_SPEC,
@@ -17626,7 +17626,7 @@ const GH677_ROWS: readonly Gh677Row[] = [
       "verification checks the target SHA and the create-path read-back message",
     ],
     distribution: "internal",
-    lastUpdated: "2026-12-24",
+    lastUpdated: "2026-12-29",
     relatedChanges: ["GH-496", "GH-336", "GH-672", "GH-677"],
   },
 ];
@@ -19002,8 +19002,8 @@ const GH593_ROWS: readonly Gh593Row[] = [
       "`16777216`",
       "`config.value.invalid`",
       "`resources.<field>`",
-      "166 configuration keys",
-      "166 `catalogPaths`",
+      "169 configuration keys",
+      "169 `catalogPaths`",
       "`resources` after `compaction`",
       "single core declaration",
       "one shared sampler",
@@ -19029,7 +19029,7 @@ const GH593_ROWS: readonly Gh593Row[] = [
     page: "doc/spec/features/feature-adapter-reference-behavior.md",
     lastUpdated: "2026-12-29",
     required: [
-      "166 configuration keys",
+      "169 configuration keys",
       "additive `resources` branch after `compaction`",
       "tenth `resources` metrics key",
       "production tier runner and battery entries resolve it before work",
@@ -21787,6 +21787,10 @@ export const gh566DocViolations = (
   return failures;
 };
 
+const GH566_FRONT_MATTER_DATES: Readonly<Record<string, string>> = {
+  "doc/spec/features/feature-config-layer.md": "2026-12-29",
+};
+
 export const gh566FrontMatterViolations = (
   pages: readonly string[],
   pageText: (page: string) => string | undefined,
@@ -21803,7 +21807,10 @@ export const gh566FrontMatterViolations = (
       failures.push(`${page}: missing front matter`);
       continue;
     }
-    const expectedLastUpdated = expectedReconciledDate(page, "2026-12-26");
+    const expectedLastUpdated = expectedReconciledDate(
+      page,
+      GH566_FRONT_MATTER_DATES[page] ?? "2026-12-26",
+    );
     if (!fm.includes(`last_updated: ${expectedLastUpdated}`)) {
       failures.push(`${page}: last_updated is not ${expectedLastUpdated}`);
     }
@@ -22144,6 +22151,7 @@ describe("GH-566 TC-09 the reconciled docs, pins and changeset state the declare
 type Gh555Row = {
   readonly page: string;
   readonly distribution: string;
+  readonly lastUpdated?: string;
   readonly required: readonly string[];
   readonly stale: readonly string[];
   readonly keepsRelatedChanges: readonly string[];
@@ -22164,6 +22172,7 @@ const GH555_ROWS: readonly Gh555Row[] = [
   {
     page: "doc/spec/features/feature-config-layer.md",
     distribution: "internal",
+    lastUpdated: "2026-12-29",
     required: [
       "harness.mode | string | managed-background-service",
       "The declared integration mode; the closed set is per-invocation-private-server (--standalone), managed-background-service (client run/session without --standalone, reusing the harness-owned shared background service), and running-server-client (--server/api)",
@@ -22334,7 +22343,7 @@ export const gh555FrontMatterViolations = (
     if (String(parsed.ados_distribution) !== row.distribution) {
       failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
     }
-    const expectedLastUpdated = expectedReconciledDate(row.page, "2026-12-26");
+    const expectedLastUpdated = expectedReconciledDate(row.page, row.lastUpdated ?? "2026-12-26");
     if (String(parsed.last_updated) !== expectedLastUpdated) {
       failures.push(`${row.page}: last_updated is not ${expectedLastUpdated}`);
     }
@@ -22405,7 +22414,7 @@ describe("GH-555 the reconciled specs and glossary state the shared background s
           failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
         }
       }
-      const expectedDate = expectedReconciledDate(row.page, "2026-12-26");
+      const expectedDate = expectedReconciledDate(row.page, row.lastUpdated ?? "2026-12-26");
       const staleDate = (target: string): string | undefined =>
         target === row.page
           ? original.replace(`last_updated: ${expectedDate}`, "last_updated: 2026-12-20")
@@ -22592,7 +22601,7 @@ const GH439_DOC_ROWS: readonly Gh439DocRow[] = [
       "read at the merge base, never the working tree",
       "can never demote a hard path to soft",
       "compiled scope carries the effective lock class and a caller-supplied repository identity",
-      "166 configuration keys",
+      "169 configuration keys",
     ],
   },
   {
@@ -22641,7 +22650,7 @@ const GH439_DOC_ROWS: readonly Gh439DocRow[] = [
   {
     page: "doc/spec/features/feature-config-layer.md",
     required: [
-      "166 configuration keys",
+      "169 configuration keys",
       "`delivery.lock-classes.v1`",
       "thirty patterns",
       "fifteen soft shared-file paths",
@@ -22928,6 +22937,273 @@ describe("GH-439 TC-16 the reconciled pages state the delivered locks, verdict, 
         : pageText(page);
     expect(gh439DocViolations(dropped).join("\n")).toContain(
       "missing frozen hard pattern: .opencode/agents/pm.md",
+    );
+  });
+});
+
+/**
+ * GH-396 TC-12 — the credentials guide, documentation handbook link, registry
+ * entry, Proposed ADR-0016, six reconciled current-truth specs and the
+ * five-package minor changeset state the host-only credential layers.
+ */
+const GH396_GUIDE = "doc/guides/credentials.md";
+const GH396_ADR = "doc/decisions/ADR-0016-credential-layers.md";
+const GH396_SPECS = [
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-adapter-ports.md",
+  "doc/spec/features/feature-projects.md",
+  "doc/spec/features/feature-project-groups.md",
+  "doc/spec/features/feature-vocabulary-conformance.md",
+  "doc/spec/features/feature-adapter-reference-behavior.md",
+] as const;
+const GH396_CHANGESET = ".changeset/gh-396-credential-layers-minor.md";
+const GH396_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+export const gh396GuideViolations = (pageText: (page: string) => string | undefined): string[] => {
+  const failures: string[] = [];
+  const guide = pageText(GH396_GUIDE);
+  if (guide === undefined) {
+    failures.push(`missing credentials guide: ${GH396_GUIDE}`);
+  } else {
+    if (!/^---\r?\n[\s\S]*?ados_distribution:\s*redistributable\s*$/mu.test(guide)) {
+      failures.push(`${GH396_GUIDE}: ados_distribution is not redistributable`);
+    }
+    if (guide.slice(0, 400).includes("Copyright")) {
+      failures.push(`${GH396_GUIDE}: carries a license header`);
+    }
+    const flat = flatDocText(guide).replace(/`/gu, "");
+    for (const phrase of [
+      "Layers select the declaration",
+      "no project-local credential layer",
+      "credentials/config.yaml",
+      "ubiquitous-language.md#the-delivery-vocabulary",
+      "Credential styles, cost, and when to choose",
+      "Per-integration setup",
+      "GitHub",
+      "Jira",
+      "GitLab",
+      "AI providers",
+      "Security model",
+      "jaiship auth list",
+      "jaiship doctor",
+      "Troubleshooting",
+      "Stale layer override",
+      "Missing",
+      "gh",
+      "Locked keyring",
+      "opencode",
+    ]) {
+      if (!flat.includes(phrase))
+        failures.push(`${GH396_GUIDE}: missing required phrase: ${phrase}`);
+    }
+  }
+  const index = pageText("doc/00-index.md");
+  if (index === undefined || !index.includes("guides/credentials.md")) {
+    failures.push("doc/00-index.md: missing credentials guide link");
+  }
+  const handbook = pageText("doc/documentation-handbook.md");
+  if (handbook === undefined || !handbook.includes("credentials.md")) {
+    failures.push("doc/documentation-handbook.md: missing credentials guide link");
+  }
+  const registry = pageText("scripts/checks/forbidden-literals.registry.json");
+  if (registry === undefined || !registry.includes(`"${GH396_GUIDE}"`)) {
+    failures.push("forbidden-literals registry: missing credentials guide registration");
+  }
+  return failures;
+};
+
+export const gh396DecisionViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const adr = pageText(GH396_ADR);
+  if (adr === undefined) {
+    failures.push(`missing decision record: ${GH396_ADR}`);
+  } else {
+    for (const pattern of [
+      /^id:\s*ADR-0016\s*$/mu,
+      /^decision_type:\s*adr\s*$/mu,
+      /^status:\s*Proposed\s*$/mu,
+      /^decision_date:\s*null\s*$/mu,
+      /^created:\s*2026-12-29\s*$/mu,
+      /^last_updated:\s*2026-12-29\s*$/mu,
+    ]) {
+      if (!pattern.test(adr)) failures.push(`${GH396_ADR}: missing ${String(pattern)}`);
+    }
+    const normalized = flatDocText(adr).toLowerCase();
+    for (const phrase of [
+      "host-only",
+      "every-layer placement",
+      "credentials.",
+      "bindings.",
+      "integrations.",
+      "binding=host",
+      "binding-supplied",
+      "host slot",
+      "adr-0015",
+      "batch-landing-policy",
+      "does not exist",
+      "mismatch",
+    ]) {
+      if (!normalized.includes(phrase)) {
+        failures.push(`${GH396_ADR}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  const index = pageText("doc/decisions/00-index.md") ?? "";
+  const indexRow = index.split("\n").find((line) => line.includes("ADR-0016"));
+  if (
+    indexRow === undefined ||
+    !indexRow.includes("Proposed") ||
+    !indexRow.includes("2026-12-29")
+  ) {
+    failures.push("decision index: missing Proposed ADR-0016 row dated 2026-12-29");
+  }
+  if (!index.includes("ADR-0015-batch-landing-policy.md")) {
+    failures.push("decision index: ADR-0015 batch-landing-policy row is not preserved");
+  }
+  const register = pageText("doc/decisions/00-register.md") ?? "";
+  const registerRow = register
+    .split("\n")
+    .find((line) => line.includes("(ADR-0016-credential-layers.md)"));
+  if (
+    registerRow === undefined ||
+    !registerRow.includes("Proposed") ||
+    !/host-only|credential layer/iu.test(registerRow)
+  ) {
+    failures.push("decision register: missing Proposed ADR-0016 binding row");
+  }
+  if (!/^last_updated:\s*2026-12-29\s*$/mu.test(register)) {
+    failures.push("decision register: last_updated is not 2026-12-29");
+  }
+  const adr15 = pageText("doc/decisions/ADR-0015-batch-landing-policy.md");
+  if (adr15 === undefined || !/batch/iu.test(adr15) || adr15.includes("ADR-0016")) {
+    failures.push("ADR-0015 batch-landing-policy record is missing or edited");
+  }
+  return failures;
+};
+
+export const gh396SpecViolations = (pageText: (page: string) => string | undefined): string[] => {
+  const failures: string[] = [];
+  for (const page of GH396_SPECS) {
+    const text = pageText(page);
+    if (text === undefined) {
+      failures.push(`${page}: page does not exist`);
+      continue;
+    }
+    if (!text.includes("GH-396")) failures.push(`${page}: missing GH-396 reference`);
+    if (!text.includes("169")) failures.push(`${page}: missing 169 configuration-key count`);
+    if (!/^last_updated:\s*2026-12-29\s*$/mu.test(text)) {
+      failures.push(`${page}: last_updated is not 2026-12-29`);
+    }
+    if (!/related_changes:[^\n]*GH-396/u.test(text)) {
+      failures.push(`${page}: related_changes does not include GH-396`);
+    }
+  }
+  const configLayer = pageText("doc/spec/features/feature-config-layer.md") ?? "";
+  for (const phrase of ["credentials", "bindings", "integrations", "no project-local"]) {
+    if (!configLayer.includes(phrase)) {
+      failures.push(`doc/spec/features/feature-config-layer.md: missing ${phrase}`);
+    }
+  }
+  const ports = pageText("doc/spec/features/feature-adapter-ports.md") ?? "";
+  for (const phrase of ["profile-missing", "CREDENTIAL_FAILURE_REASONS"]) {
+    if (!ports.includes(phrase)) {
+      failures.push(`doc/spec/features/feature-adapter-ports.md: missing ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+export const gh396ChangesetViolations = (text: string | undefined): string[] => {
+  if (text === undefined) return [`missing changeset: ${GH396_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
+  if (match === null) return [`${GH396_CHANGESET}: malformed front matter`];
+  const parsed: Record<string, string> = {};
+  for (const line of (match[1] ?? "").split(/\r?\n/)) {
+    if (line.trim().length === 0) continue;
+    const entry = /^"([^"]+)":\s*(minor|patch|major)\s*$/.exec(line);
+    if (entry === null) return [`${GH396_CHANGESET}: malformed front matter line: ${line}`];
+    parsed[entry[1] as string] = entry[2] as string;
+  }
+  const failures: string[] = [];
+  for (const pkg of GH396_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`${GH396_CHANGESET}: ${pkg} is not minor`);
+  }
+  for (const pkg of Object.keys(parsed)) {
+    if (pkg === "@delivery-os/testkit") {
+      failures.push(`${GH396_CHANGESET}: declares @delivery-os/testkit`);
+    } else if (!(GH396_PACKAGES as readonly string[]).includes(pkg)) {
+      failures.push(`${GH396_CHANGESET}: unexpected package ${pkg}`);
+    }
+  }
+  const body = (match[2] ?? "").trim();
+  if (body.length === 0) {
+    failures.push(`${GH396_CHANGESET}: body is empty`);
+  } else if (!/\brevert\b/iu.test(body) && !/\brollback\b/iu.test(body)) {
+    failures.push(`${GH396_CHANGESET}: body does not name a normal-revert rollback`);
+  }
+  return failures;
+};
+
+describe("GH-396 TC-12 credentials guide, ADR-0016, reconciled specs and changeset", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the credentials guide carries its marker, links, sections and registry entry", () => {
+    expect(gh396GuideViolations(pageText)).toEqual([]);
+  });
+
+  test("ADR-0016 is Proposed with index/register rows and ADR-0015 stays unedited", () => {
+    expect(gh396DecisionViolations(pageText)).toEqual([]);
+  });
+
+  test("the six reconciled specs carry GH-396, 169 keys and 2026-12-29 dates", () => {
+    expect(gh396SpecViolations(pageText)).toEqual([]);
+  });
+
+  test("the five-package minor changeset declares a normal-revert rollback body", () => {
+    expect(gh396ChangesetViolations(pageText(GH396_CHANGESET))).toEqual([]);
+  });
+
+  test("missing guide, registry entry, ADR, spec date or changeset fails by name", () => {
+    expect(
+      gh396GuideViolations((page) => (page === GH396_GUIDE ? undefined : pageText(page))).join(
+        "\n",
+      ),
+    ).toContain(`missing credentials guide: ${GH396_GUIDE}`);
+    expect(
+      gh396GuideViolations((page) =>
+        page === "scripts/checks/forbidden-literals.registry.json"
+          ? (pageText(page) ?? "").replace(`"${GH396_GUIDE}"`, '""')
+          : pageText(page),
+      ).join("\n"),
+    ).toContain("forbidden-literals registry: missing credentials guide registration");
+    expect(
+      gh396DecisionViolations((page) => (page === GH396_ADR ? undefined : pageText(page))).join(
+        "\n",
+      ),
+    ).toContain(`missing decision record: ${GH396_ADR}`);
+    expect(
+      gh396SpecViolations((page) =>
+        page === "doc/spec/features/feature-config-layer.md"
+          ? (pageText(page) ?? "").replace("last_updated: 2026-12-29", "last_updated: 2026-12-26")
+          : pageText(page),
+      ).join("\n"),
+    ).toContain("doc/spec/features/feature-config-layer.md: last_updated is not 2026-12-29");
+    expect(gh396ChangesetViolations(undefined).join("\n")).toContain(
+      `missing changeset: ${GH396_CHANGESET}`,
     );
   });
 });

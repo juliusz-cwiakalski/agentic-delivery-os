@@ -104,6 +104,11 @@
       "reason": "The scanner mechanism must spell the tokens or patterns it refuses (F-8/F-9; fence-self)."
     },
     {
+      "path": "tests/acceptance/gh-396-credential-layers.acceptance.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "The GH-396 acceptance carrier pins the legacy project-local layer wording and acquisition option while proving host-only credential placement; the carrier is read-only to coder phases, so its retired-noun segments are allowlisted here (persisted-name-pin)."
+    },
+    {
       "path": "tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts",
       "category": "persisted-name-pin",
       "reason": "Pins the delivered persisted name(s) projectBoard through held-landing-budget-and-ci-waiver.acceptance.test.ts (zero-rename fence; persisted-name-pin)."

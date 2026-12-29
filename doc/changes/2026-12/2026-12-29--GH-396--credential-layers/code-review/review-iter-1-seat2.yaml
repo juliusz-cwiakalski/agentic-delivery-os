@@ -1,0 +1,121 @@
+version: 1
+iteration: 1
+seat: 2
+mode: local
+work_item_ref: GH-396
+branch: feat/GH-396/credential-layers
+status: FAIL
+summary: >-
+  Second independent reviewer seat (security-flag second seat, round 1) of GH-396 at
+  candidate 26ab2b86c over merge-base 33b0f939e. Reproduced the full candidate leg: 24/24
+  runnable obligations PASS (PROOF-01/PROOF-21 acceptance 30/30, all evidence tool-observed
+  in the host vault). Independently reproduced the first seat's material security finding
+  RFIND-06: selectCredentialProfile skips the audience check when no product key is declared,
+  so a default profile with explicit audience ["product-a"] is admitted for an undeclared
+  clone (probe ok:true), contradicting AC-04/DEC-04/DC-4 and guide section 1. New findings:
+  one material code defect (RFIND-15: CREDENTIAL_STYLE_RULES[style] plain-object lookup throws
+  an uncaught TypeError for prototype-named styles in the host credentials reader, breaking
+  the typed refusal contract) and four useful findings (RFIND-16 duplicated source-key
+  validator/constants instead of the shared validator claimed by contract/spec/guide;
+  RFIND-17 missing host treated as fail-open in target checks and command --hostname slot;
+  RFIND-18 duplicate-binding refusal not wired to duplicateBindingRefusal and lacks dotted pair
+  / ambiguous wording; RFIND-19 host parse errors mislabelled repository-committed).
+  Recommendation: FAIL; return to coder for RFIND-06 and RFIND-15.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 3
+  low: 1
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+obligations:
+  candidate_leg: "24/24 PASS at candidate 26ab2b86c (jaiship obligation run GH-396 --leg candidate; events appended to capsule with writer verify; evidence tool-observed)"
+  not_runnable: "PROOF-22/26/27/28 gate slots are not part of the 24 runnable obligations"
+corroborated_findings:
+  - RFIND-06  # security material: audience check skipped on the no-product default path (probe reproduced)
+findings:
+  - id: F-1
+    rfind: RFIND-15
+    severity: high
+    confidence: high
+    category: code
+    materiality: material
+    location: packages/core/src/domain/credential-layers.ts:228
+    message: >-
+      validateSourceKey reads CREDENTIAL_STYLE_RULES[style] on a plain object without an
+      own-property guard; a host profile whose sourceKey.style is an Object.prototype key
+      (constructor, toString, __proto__, hasOwnProperty) throws an uncaught TypeError
+      ("undefined is not an object (evaluating 'required of rule.required')") instead of
+      returning config.value.invalid, and readHostCredentialsConfig propagates the throw,
+      breaking its typed HostCredentialsConfigRead union and the AC-03/AC-06 refusal
+      contract. Reproduced with host YAML style: constructor.
+    suggestion: >-
+      Look up the style rule with Object.hasOwn / a null-prototype map or switch and guard
+      record assignment against prototype keys, returning the existing unknown-style
+      refusal; add a host-reader regression test for prototype-named styles.
+  - id: F-2
+    rfind: RFIND-16
+    severity: medium
+    confidence: high
+    category: code
+    materiality: useful
+    location: packages/core/src/domain/credential-layers.ts:193
+    message: >-
+      The domain profile validator reimplements the closed four-style sourceKey validator
+      and copies its constants (30_000 ms timeout bound, 64-char integration id, host-slot
+      grammar) instead of using the shared parseCredentialSourceKey, while AC-03/DEC-03/DC-3,
+      the guide and the specs state profiles are validated by the shared validator. The
+      copies can drift.
+    suggestion: >-
+      Reuse/extend the shared validator (e.g. a profile mode refusing --hostname) and import
+      the shared bounds so one validator owns the vocabulary.
+  - id: F-3
+    rfind: RFIND-17
+    severity: medium
+    confidence: high
+    category: security
+    materiality: useful
+    nonMaterialReason: >-
+      host is undefined only when integrations.<kind>.host is undeclared and the model has no
+      production caller until GH-399 wires selection; material if a consumer passes host
+      undefined while executing command or environment-family profiles.
+    location: packages/core/src/domain/credential-layers.ts:663
+    message: >-
+      targetRefusal skips the environment-family target check whenever input.host is
+      undefined, so a github profile declaring targets [ghe.example.com] is admitted with host
+      undefined (probe ok:true); constructArgv likewise omits --hostname when host is absent,
+      so gh would run against its github.com default while the profile targets ghe.example.com.
+    suggestion: >-
+      Treat an absent host as the kind default or refuse host-target-mismatch for explicit
+      targets instead of fail-open; add a selection test with host undefined.
+  - id: F-4
+    rfind: RFIND-18
+    severity: medium
+    confidence: high
+    category: code
+    materiality: useful
+    location: packages/adapters/src/file/host-credentials-config.ts:101
+    message: >-
+      Duplicate-binding refusal is not wired: duplicateBindingRefusal is called only by tests,
+      and a duplicate bindings.<productKey>.<integration> key is reported by the generic YAML
+      duplicate path as key "github" with message "duplicate key \"github\"" rather than
+      ambiguous by the dotted pair as AC-04/DEC-04/DC-4 require.
+    suggestion: >-
+      Report the duplicate binding pair through duplicateBindingRefusal (naming
+      bindings.<productKey>.<integration> and ambiguous) and pin that wording in the test.
+  - id: F-5
+    rfind: RFIND-19
+    severity: low
+    confidence: high
+    category: code
+    materiality: useful
+    location: packages/adapters/src/file/host-credentials-config.ts:99
+    message: >-
+      readHostCredentialsConfig parses the host file with layer "repository-committed", so a
+      malformed host file returns layer=repository-committed pointing at
+      <hostStateRoot>/credentials/config.yaml, misattributing the host layer in the refusal.
+    suggestion: >-
+      Pass a host-compatible layer value or map the parse error's layer to host.
+reviewed_at: 2026-12-29T10:55:00Z
+next_step: RETURN_TO_DELIVERY

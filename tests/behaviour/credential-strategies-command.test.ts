@@ -34,12 +34,6 @@ import { CANARY, fixtureBrand } from "../fixtures/credentials/cases";
 const GH_TOKEN_READ = {
   style: "command" as const,
   program: "/usr/bin/gh",
-  args: ["auth", "token", "--hostname", "example.com"],
-};
-
-const GH_TOKEN_READ_NO_HOST = {
-  style: "command" as const,
-  program: "/usr/bin/gh",
   args: ["auth", "token"],
 };
 
@@ -105,7 +99,7 @@ const commandResolver = (runChild: ReturnType<typeof recordingRunner>["runChild"
 const EXECUTABLE_TOKEN_READ = {
   style: "command" as const,
   program: EXECUTABLE_GH,
-  args: ["auth", "token", "--hostname", "example.com"],
+  args: ["auth", "token"],
 };
 
 const EXECUTABLE_EXPORT = {
@@ -125,10 +119,19 @@ const INPUT = {
 };
 
 describe("TC-ALLOW-001 in-table declarations accepted with exactly their permitted parameters", () => {
-  test("the tracker token read accepts the host slot and the host omitted", () => {
-    for (const declaration of [GH_TOKEN_READ, GH_TOKEN_READ_NO_HOST]) {
-      const match = matchCommandDeclaration(declaration);
-      expect(match.ok).toBe(true);
+  test("the tracker token read accepts the binding-supplied shape and refuses a profile-supplied hostname", () => {
+    expect(matchCommandDeclaration(GH_TOKEN_READ).ok).toBe(true);
+    for (const args of [
+      ["auth", "token", "--hostname", "example.com"],
+      ["auth", "token", "--hostname=example.com"],
+    ]) {
+      const refused = matchCommandDeclaration({
+        style: "command",
+        program: "/usr/bin/gh",
+        args,
+      });
+      expect(refused.ok).toBe(false);
+      if (!refused.ok) expect(refused.detail).toMatch(/hostname|host/);
     }
   });
 
@@ -150,20 +153,21 @@ describe("TC-ALLOW-001 in-table declarations accepted with exactly their permitt
     ).toBe(false);
   });
 
-  test("the permitted-parameter set is exact: nothing beyond prefix and slots is tolerated", () => {
+  test("the permitted-parameter set is exact: nothing beyond prefix and binding-supplied slot is tolerated", () => {
     const match = matchCommandDeclaration(GH_TOKEN_READ);
     if (!match.ok) throw new Error("the in-table declaration must match");
-    expect(constructArgv(match.entry, match.parsed)).toEqual([
+    expect(constructArgv(match.entry, match.parsed, "example.com")).toEqual([
       "auth",
       "token",
       "--hostname",
       "example.com",
     ]);
+    expect(constructArgv(match.entry, match.parsed)).toEqual(["auth", "token"]);
     expect(
       matchCommandDeclaration({
         style: "command",
         program: "/usr/bin/gh",
-        args: ["auth", "token", "--hostname", "example.com", "--scope", "repo"],
+        args: ["auth", "token", "--scope", "repo"],
       }).ok,
     ).toBe(false);
   });
@@ -300,7 +304,7 @@ describe("TC-ALLOW-003 unpermitted parameters and unknown declaration fields ref
     const unknownField = matchCommandDeclaration({
       style: "command",
       program: "/usr/bin/gh",
-      args: ["auth", "token", "--hostname", "example.com", "surprise"],
+      args: ["auth", "token", "surprise"],
     });
     expect(unknownField.ok).toBe(false);
     // The bare pinned prefix with no parameters is accepted.
@@ -313,13 +317,15 @@ describe("TC-ALLOW-003 unpermitted parameters and unknown declaration fields ref
     ).toBe(true);
   });
 
-  test("the inert binding-supplied slot exception accepts no binding input", () => {
+  test("the binding-supplied host slot is active, narrowed to host and absent on other entries", () => {
     const entry = COMMAND_ALLOWLIST.find((candidate) => candidate.program === "gh");
-    expect(entry?.bindingSuppliedSlot).toEqual({ slot: "host", active: false });
+    expect(entry?.bindingSuppliedSlot).toEqual({ slot: "host", active: true });
+    const opencode = COMMAND_ALLOWLIST.find((candidate) => candidate.program === "opencode");
+    expect(opencode?.bindingSuppliedSlot).toBeUndefined();
   });
 });
 
-const _unknownFlagArgs = (): string[] => ["auth", "token", "--hostname", "example.com", "surprise"];
+const _unknownFlagArgs = (): string[] => ["auth", "token", "surprise"];
 const _unknownFlagRefusal = (args: string[]): boolean =>
   !matchCommandDeclaration({ style: "command", program: "/usr/bin/gh", args }).ok;
 
@@ -386,7 +392,27 @@ describe("TC-ALLOW-005 the constructed argv always carries the -- terminator", (
   test("the host form places no terminator (no positional slot)", () => {
     const match = matchCommandDeclaration(GH_TOKEN_READ);
     if (!match.ok) throw new Error("fixture must match");
-    expect(constructArgv(match.entry, match.parsed)).not.toContain("--");
+    expect(constructArgv(match.entry, match.parsed, "example.com")).not.toContain("--");
+  });
+
+  test("an invalid binding-supplied host and a profile hostname are refused before spawn", () => {
+    const invalidHost = resolveCommandSource(
+      { style: "command", program: EXECUTABLE_GH, args: ["auth", "token"] },
+      { ...INPUT, host: "bad_host!" },
+    );
+    expect(invalidHost.ok).toBe(false);
+    if (!invalidHost.ok) expect(invalidHost.reason).toBe("source-not-supported");
+
+    const profileHost = resolveCommandSource(
+      {
+        style: "command",
+        program: EXECUTABLE_GH,
+        args: ["auth", "token", "--hostname", "example.com"],
+      },
+      INPUT,
+    );
+    expect(profileHost.ok).toBe(false);
+    if (!profileHost.ok) expect(profileHost.reason).toBe("source-not-supported");
   });
 });
 
@@ -551,6 +577,7 @@ describe("TC-EXEC-002 child execution posture", () => {
       runChild: recording.runChild,
       parentEnvironment: INPUT.parentEnvironment,
       registerSecret: INPUT.registerSecret,
+      host: "example.com",
     });
     const request = recording.requests[0];
     if (request === undefined) throw new Error("the request must be recorded");

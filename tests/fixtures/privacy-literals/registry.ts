@@ -97,6 +97,12 @@ export const EXPECTED_ALLOWLIST: readonly ExpectedAllowlist[] = [
     rules: ["private.absolute-user-path"],
   },
   {
+    id: "gh-396-readiness-iteration-2",
+    kind: "file",
+    path: "doc/changes/2026-12/2026-12-29--GH-396--credential-layers/readiness-review/readiness-iter-2.md",
+    rules: ["private.absolute-user-path"],
+  },
+  {
     id: "gh-184-readiness-iteration-1",
     kind: "file",
     path: "doc/changes/2026-10/2026-10-31--GH-184--privacy-and-no-cloud-guards/readiness-review/readiness-iter-1.md",

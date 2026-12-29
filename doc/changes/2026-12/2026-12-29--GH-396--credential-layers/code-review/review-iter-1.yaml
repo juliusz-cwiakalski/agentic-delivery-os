@@ -1,0 +1,156 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-396
+branch: feat/GH-396/credential-layers
+status: FAIL
+summary: "First-seat review of GH-396 (host-only credential layers) at candidate 4ceb1fdb7 over merge-base 33b0f939e. The plan is fully landed (14/14 step.done, zero undeclared paths, every phase carries a pm-notes phase commit and test result) and all 24 runnable obligations PASS on a fresh candidate-leg run with available tool-observed evidence; the acceptance carrier is red on the recorded base leg (FAIL 29/30 assertion-failure) and the two mutable removal mutants (PROOF-23, PROOF-24) were killed. One material security defect is reproduced by direct probe: selectCredentialProfile skips the audience check for a clone with no declared product key, so an operator's explicit audience on the default profile is bypassed by every undeclared clone, contradicting AC-04/DEC-04, the guide, the spec and ADR-0016 DC-4, and untested by TC-01/TC-02. Eight useful findings cover a contracts-to-domain tier edge the boundary gate cannot see, auxiliary readers outside the DEC-06 placement seam, unregistered kind:config error codes, a changeset that omits the newly refused declarations, tool and lane friction around obligation mutate and workflow next, and source edits hidden inside contract path-sync commits. Recommendation: FAIL; return to the coder for RFIND-06."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 5
+  low: 3
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+obligations:
+  candidate_leg: "24/24 PASS at candidate 4ceb1fdb7 (jaiship obligation run GH-396 --leg candidate; evidence tool-observed, bodies available)"
+  base_leg: "PROOF-01/PROOF-21 FAIL 29/30 assertion-failure on merge-base tree bf004ac9 (expected red)"
+  not_runnable: "PROOF-22/26/27/28 are kind:gate slots the runner refuses; steps reproduced directly: allowlist-tripwire OK 122 surfaces, new-code-naming OK 0 violations, test-doc-distribution.sh OK no drift (97 docs), pnpm check:boundaries OK"
+  mutation: "removal mutants PROOF-23 and PROOF-24 killed (evidence 3b2081cc, 42e03216); method:test proofs are not mutable (RFIND-11)"
+criteria_matrix:
+  AC-01: PASS
+  AC-02: PASS
+  AC-03: PASS
+  AC-04: FAIL
+  AC-05: PASS
+  AC-06: PASS
+  AC-07: PASS
+  AC-08: PASS
+  AC-09: PASS
+  AC-10: PASS
+  AC-11: PASS
+  AC-12: PASS
+plan_gaps:
+  OPEN_PHASES: none
+  EVIDENCE_MISSING: none
+  SCOPE_DEVIATION: none
+  notes: "Self-reported deviations: DeclaredProductKeyFailure error mirror (RFIND-09); model moved to domain tier with a contracts bridge (RFIND-07); source edits inside path-sync commits (RFIND-14)."
+findings:
+  - id: F-1
+    rfind: RFIND-06
+    severity: high
+    confidence: high
+    category: security
+    materiality: material
+    location: "packages/core/src/domain/credential-layers.ts:751"
+    message: "Audience check is skipped for a clone with no declared product key (checkAudience=false at :751 vs true at :765), so an explicit audience on the default profile is bypassed by every undeclared clone. Reproduced by probe: productKey undefined -> ok:true with the restricted credential; productKey \"product-b\" -> audience-refused. Dormant until GH-399 wires selection; would be critical once wired. No test covers an explicit-audience default with no product key."
+    suggestion: "Admit the no-product default only when its audience is implicit or \"*\", else refuse audience-refused; add the case to TC-01 and TC-02. Escalation: category security + material; flag security is already active (add-on acceptance-first PH-01 satisfied); PM command `jaiship contract classify GH-396`. Route: coder via `jaiship workflow reopen GH-396 delivery --reason RFIND-06`."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-07
+    severity: medium
+    confidence: high
+    category: design
+    materiality: useful
+    location: "packages/core/src/contracts/credential-layers.ts:23"
+    message: "First contracts-to-domain edge in the repository (bridge re-exports 13 domain functions through the contracts barrel); no dependency-cruiser rule for from ^packages/core/src/contracts/, so the boundary gate passes by construction; mandated by API-1."
+    suggestion: "Drop the bridge (adapters import from the core root subpath) or add a tier-contracts rule with the bridge as its declared exception plus a negative fixture. Route: contract author via PM."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-08
+    severity: medium
+    confidence: high
+    category: correctness
+    materiality: useful
+    location: "packages/adapters/src/file/config-source.ts:289"
+    message: "DEC-06 \"every file layer acquisition including local override readers\" is met only by acquireFileConfig's readLayer; readCommittedConfigDocument (:289), readLaneWorktreeConfigOverride (:399) and the overlay read (:599) bypass validateCredentialPlacement. No credential value flows through them today; no test pins their behaviour."
+    suggestion: "Route the three reads through the placement validator, or narrow DEC-06 and record the exception."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-09
+    severity: low
+    confidence: high
+    category: correctness
+    materiality: useful
+    location: "packages/core/src/contracts/credentials.ts:278"
+    message: "DeclaredProductKeyFailure.error mirrors kind \"config\" with three codes outside the closed ConfigErrorCode set and the registry (typescript.md section 7); the error-table binding check cannot see type-literal tokens."
+    suggestion: "Drop the error mirror until GH-399 registers the codes, or type it as its own kind and document the tokens as unregistered."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-10
+    severity: low
+    confidence: high
+    category: correctness
+    materiality: useful
+    location: ".changeset/gh-396-credential-layers-minor.md:9"
+    message: "Changeset body omits the newly refused declarations (legacy credential branches in user-global/system/local layers, integrations outside the committed manifest, --hostname profiles) that previously validated, as the changed fixtures prove."
+    suggestion: "Add one sentence naming the new refusals and pointing at the guide's layer table."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-11
+    severity: medium
+    confidence: high
+    category: process
+    materiality: useful
+    location: "packages/core/src/domain/credential-layers.ts:1"
+    message: "obligation mutate refuses every method:test obligation (\"cites no command\") although obligation run derives the bun test command; the removal check is unavailable for 20 of 24 runnable proofs including all security-bearing ones."
+    suggestion: "File a tool ticket to derive the test command in mutate, or cite commands in contracts."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    rfind: RFIND-12
+    severity: low
+    confidence: high
+    category: environment
+    materiality: useful
+    location: "packages/adapters/src/file/config-source.ts:1"
+    message: "obligation mutate copies the tree under $TMPDIR; with the lane-prescribed in-tree TMPDIR every run fails state.write.failed (cp EINVAL, copy into own subdirectory); works with /tmp/opencode."
+    suggestion: "Exempt mutate from the in-tree TMPDIR in the lane notes, or refuse an in-tree TMPDIR clearly."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    rfind: RFIND-13
+    severity: medium
+    confidence: high
+    category: process
+    materiality: useful
+    location: ".opencode/agents/reviewer.md:302"
+    message: "Reviewer prompt step 7 directs the seat to `jaiship workflow next`, a mutating command; in this round it recorded review complete (seq 93, 4ceb1fdb7) and advanced the fold with no verdict; CEO reopened (574a99ade, VFACT-03)."
+    suggestion: "Replace with a non-mutating read; make workflow next refuse the review state until a round-1 verdict exists."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-9
+    rfind: RFIND-14
+    severity: medium
+    confidence: high
+    category: process
+    materiality: useful
+    location: "packages/core/src/domain/credential-layers.ts:1"
+    message: "The 726-line move of the pure model from contracts/ to domain/ and 13 further source/fixture files landed inside three `feat(contract): contract path-sync` commits (3d1e8e3e8, 99d1032d2, 002352458), labelling the tier refactor as a contract-only change."
+    suggestion: "Keep path-sync commits contract-only; make contract path-sync refuse non-contract staged files."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-29T10:55:00Z"
+next_step: RETURN_TO_DELIVERY

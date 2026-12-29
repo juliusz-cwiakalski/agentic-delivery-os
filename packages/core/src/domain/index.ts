@@ -498,6 +498,25 @@ export {
   createControlSession,
 } from "./control-session.js";
 export {
+  CREDENTIAL_TARGET_DEFAULTS,
+  credentialDefaultsOrigin,
+  credentialFileOrigin,
+  credentialHostConfigPath,
+  credentialOriginLabel,
+  credentialProfileTargets,
+  DEFAULT_CREDENTIAL_PROFILE_ROLE,
+  duplicateBindingRefusal,
+  HOST_CREDENTIAL_LAYER,
+  HOST_CREDENTIALS_CONFIG_RELATIVE_PATH,
+  selectCredentialProfile,
+  validateCredentialBindings,
+  validateCredentialCredentials,
+  validateCredentialIntegrations,
+  validateCredentialPlacement,
+  validateCredentialProfile,
+  validateDeclaredProductKeys,
+} from "./credential-layers.js";
+export {
   buildHeartbeat,
   type DaemonHeartbeatInput,
   type DaemonLiveness,

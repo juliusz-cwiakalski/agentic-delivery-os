@@ -94,7 +94,7 @@ export const buildWideTreeStore = (
         }),
       );
     };
-    seed(WIDE_TREE_ROOT, null, "pm", "zai-coding-plan/glm-5.3-flash");
+    seed(WIDE_TREE_ROOT, null, "pm", "deepseek/deepseek-flash");
     const runnerIds = Array.from({ length: runnerChildren }, (_value, index) => {
       const id = `ses_wide_runner_${String(index).padStart(4, "0")}`;
       seed(id, WIDE_TREE_ROOT, WIDE_TREE_RUNNER_AGENT, WIDE_TREE_RUNNER_MODEL);

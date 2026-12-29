@@ -97,7 +97,7 @@ describe("TC-SEATB-INV-001 the invariant is green on the delivered tree", () => 
   test("a model literal fails by agent, class and file", () => {
     const report = run((root) =>
       editConfig(root, (text) =>
-        text.replace('"{env:OC_JAISHIP_AGENT_PM_MODEL}"', '"zai-coding-plan/glm-5.3-flash"'),
+        text.replace('"{env:OC_JAISHIP_AGENT_PM_MODEL}"', '"deepseek/deepseek-flash"'),
       ),
     );
     expect(report.findings).toHaveLength(1);
@@ -229,7 +229,7 @@ describe("TC-SEATB-INV-002 the discovered set, the second configuration and the 
       // declares `editor` and `paid` still binds it, so the agent stays in the
       // roster and the omission is the delivery profile's alone (review F-14).
       const removed = text.replace(
-        "          editor: { model: zai-coding-plan/glm-5.3-flash, pacingClass: execution, capability: text-only }\n",
+        "          editor: { model: deepseek/deepseek-flash, pacingClass: execution, capability: text-only }\n",
         "",
       );
       expect(removed).not.toBe(text);
