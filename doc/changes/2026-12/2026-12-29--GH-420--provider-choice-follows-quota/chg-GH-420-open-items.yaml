@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-420"
-revision: 4
+revision: 5
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-9f507cf999c0f1832dd0e28707516f77"
+  key: "idem-275cb47a330b8a976407f65608590f17"
   outcome: "applied"
 blockers: []
 questions:
