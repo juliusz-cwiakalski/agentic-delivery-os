@@ -37,7 +37,6 @@ import {
   persistProviderObservation,
   readProviderObservation,
   readProviderObservationHistory,
-  readProviderObservations,
   resolveProfileForSpawn,
   runProfileSpawn,
   selectProfile,
@@ -1046,7 +1045,12 @@ const withProductionReviewEnvironment = async (
 const seedProductionReviewFixture = (input: {
   readonly base: string;
   readonly config: string;
-}): { readonly repo: string; readonly home: string; readonly brand: BrandIdentity; readonly folder: string } => {
+}): {
+  readonly repo: string;
+  readonly home: string;
+  readonly brand: BrandIdentity;
+  readonly folder: string;
+} => {
   const brand = productionBrand();
   const repo = createRepository(input.base, "checkout");
   const home = join(input.base, "home");

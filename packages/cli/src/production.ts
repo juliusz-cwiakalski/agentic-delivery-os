@@ -11620,10 +11620,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               ...(entry.valueFrom === "record" ? { valueFrom: "record" as const } : {}),
             },
       );
-      return [
-        ...declared,
-        ...providerCredentialEntries(declared.map((entry) => entry.name)),
-      ];
+      return [...declared, ...providerCredentialEntries(declared.map((entry) => entry.name))];
     };
 
     /** The absolute temporary directory a session environment records; created mode 0700. */
