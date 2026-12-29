@@ -1,10 +1,14 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-705"
-revision: 6
+revision: 7
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-f2606582d1d837acc1e88a33dff23233"
+  key: "idem-944c97690625cbd283c0bdd317dde35a"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "Reviewer round 2 cannot start: jaiship review round-start GH-705 --round 2 --role reviewer refused provider.profile.unavailable exit 2 because the recorded provider observation ledger is stale for both profile providers (zai-coding-plan and deepseek observedAt 2026-12-29T20:19:42Z, age 2026s >= maxAgeSeconds 900; both conditions are clear: zai 3 limits, deepseek balance 17.18 vs floor 2.00). The observation ledger refresh runs only at dispatch admission or resident daemon heartbeat; round-start reads recorded observations synchronously. Need a fresh lane admission refresh/resume to renew the observation ledger so reviewer round 2 can start; no reviewer or substitute launched."
+    owner: "owner"
+    askedAt: "2026-12-29T20:53:37.783Z"
 decisions: []
