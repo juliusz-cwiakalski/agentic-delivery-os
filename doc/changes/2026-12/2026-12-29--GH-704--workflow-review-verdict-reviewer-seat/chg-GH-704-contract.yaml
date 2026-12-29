@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-704"
-revision: 3
+revision: 4
 generatedBy: "contract revise@0.1.0"
 title: "Guard workflow review verdicts by reviewer seat"
 kind: "fix"
@@ -119,7 +119,7 @@ work:
         - "doc/spec/features/feature-workflow-family.md"
       steps:
         - id: "PH-02-S01"
-          action: "Update doc/spec/features/feature-workflow-family.md section 3.4 to add the review guard facts diffComplete and noFurtherRound and gates guard facts reviewVerdictStands and gatesGreen, stating noFurtherRound and reviewVerdictStands read only reviewer-seat review.verdict events keyed by event identity and a pre-code-reader or closeout-ingested verdict never satisfies them; preserve existing pinned statements including preflight, dod, pr facts and gatesGreen."
+          action: "Document reviewer-seat scoping for review and gates guard facts in doc/spec/features/feature-workflow-family.md section 3.4: add diffComplete and noFurtherRound for review and reviewVerdictStands and gatesGreen for gates, stating noFurtherRound and reviewVerdictStands read only reviewer-seat review.verdict events keyed by event identity and a pre-code-reader or closeout-ingested verdict never satisfies them; preserve existing pinned statements including preflight, dod, pr facts and gatesGreen."
           verify: [{cite: "cmd-doc-conformance"}]
       verify: [{cite: "cmd-doc-conformance"}]
       dependsOn: ["PH-01"]
