@@ -1,5 +1,24 @@
+version: 1
 iteration: 2
+mode: local
+work_item_ref: GH-421
+branch: feat/GH-421/lane-survives-provider-exhaustion
 status: FAIL
+reviewed_head: 54799c65a30a279ec195844286f62ea7bb1629b7
+previous_reviewed_head: 0d4c0b3ceb20f21be513b8f645050ec0369a411b
+merge_base: fad74b3ca4defef6c5a7c1f158ad02de14fce52f
+contract_revision: 25
+summary: 'Round 2 re-reviews the remediation of round 1 (PH-07 and PH-08, commits b18f48e43..54799c65a, contract revision 25) against RFIND-14..19. Every candidate obligation passes at the reviewed head and lint, format and typecheck exit 0; RFIND-14, RFIND-17 and RFIND-18 are now pinned (their round-1 mutants are killed by TC-36 and TC-39), and the production conditionsFor and closures survive their own internal faults (observation-blind, park-blind and supervise-only-no-watch are killed). But 5 targeted mutations that revert the remediation''s production wiring survived (the dispatch-owned conditionsFor, availabilityFor and all-cause unexpiredStandingPark bindings and the daemon-compose fallback executor), because TC-40''s source pins are satisfied by the daemon mount''s identical lines and no proof runs the dispatch composition over a recorded provider condition; the round-1 same-provider mutant survived again (the guard is masked by the availability probe), and two mutants hung a fixture to a policy timeout (`error`). The remediation also made a latent multi-seat defect production-reachable:
+  with seatsForLane bound to every profile seat, the running session restarts on the last switched seat''s model (reproduced). Material findings stand, so the round fails and RFIND-15 and RFIND-19 cannot close.'
+severity_breakdown:
+  critical: 0
+  high: 7
+  medium: 3
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+plan_gaps: []
 review_seat:
   seat: reviewer
   role: reviewer
@@ -7,3 +26,222 @@ review_seat:
   model: glm-5.4
   profile: delivery
   substituted: false
+obligations:
+  candidate_leg: 14 of 14 PASS at head 54799c65a, tree df23b7cc10ea, one attempt each; every record tool-observed with an available body (verify-evidence.py over the final evidence list). PROOF-01 322/322; PROOF-02 322/322; PROOF-03 292/292; PROOF-04 292/292; PROOF-05 4/4; PROOF-06 292/292; PROOF-07 322/322; PROOF-08 128/128; PROOF-09 128/128; PROOF-10 15/15; PROOF-11 194/194; PROOF-12 90/90; PROOF-13 339/339; PROOF-14 577/577.
+  base_leg: Not re-run in round 2; the round-1 record stands under accepted RFIND-23 (12 of 13 red-expected proofs ERROR on the merge base through missing GH-421 exports, PROOF-05 and PROOF-12 FAIL).
+  gates:
+  - lint exit=0
+  - format:check exit=0
+  - typecheck exit=0
+  - DONE
+  mutations:
+  - fault_set: gh421-r1-prod-context-cache
+    obligation: PROOF-01
+    status: killed
+    evidence: 2a39d46c6df7
+  - fault_set: gh421-r1-same-provider
+    obligation: PROOF-01
+    status: survived
+    evidence: 8353d68cc147
+    finding: RFIND-27
+  - fault_set: gh421-r1-unconfirmed-switch
+    obligation: PROOF-02
+    status: error
+    evidence: 995317d92e32
+  - fault_set: gh421-r1-below-floor-stop
+    obligation: PROOF-05
+    status: killed
+    evidence: 91fd74926650
+  - fault_set: gh421-r1-below-floor-stop
+    obligation: PROOF-06
+    status: killed
+    evidence: a8e78edf95ba
+  - fault_set: gh421-r2-dispatch-availability-unbound
+    obligation: PROOF-06
+    status: survived
+    evidence: f272ee54b06a
+    finding: RFIND-32
+  - fault_set: gh421-r2-daemon-compose-no-fallback
+    obligation: PROOF-01
+    status: survived
+    evidence: c79a88cfb251
+    finding: RFIND-28
+  - fault_set: gh421-r2-dispatch-conditions-unbound
+    obligation: PROOF-01
+    status: survived
+    evidence: f5226f5daf53
+    finding: RFIND-29
+  - fault_set: gh421-r2-dispatch-conditions-unbound
+    obligation: PROOF-03
+    status: survived
+    evidence: 56572b59cea9
+    finding: RFIND-30
+  - fault_set: gh421-r2-observation-blind
+    obligation: PROOF-01
+    status: killed
+    evidence: a915635a42ac
+  - fault_set: gh421-r2-park-blind
+    obligation: PROOF-01
+    status: killed
+    evidence: 73c59eee103b
+  - fault_set: gh421-r2-dispatch-seats-active-only
+    obligation: PROOF-01
+    status: error
+    evidence: 59ca588f2e1f
+  - fault_set: gh421-r2-dispatch-standing-peak-only
+    obligation: PROOF-04
+    status: survived
+    evidence: 07906c414f83
+    finding: RFIND-31
+  - fault_set: gh421-r2-supervise-only-no-watch
+    obligation: PROOF-01
+    status: killed
+    evidence: 501365a208f2
+remediation_verification:
+  RFIND-14: 'Addressed and pinned: resolveProfileContext re-reads configuration per spawn and overlays the active substitution (production.ts:13029-13054); gh421-r1-prod-context-cache x PROOF-01 killed by TC-36.'
+  RFIND-15: 'Fix present (profile.ts:769) and TC-37 asserts the skip, but gh421-r1-same-provider x PROOF-01 survived (RFIND-27): the guard is masked by the availability probe. Not closable while RFIND-27 stands.'
+  RFIND-16: Fix present (dispatch-peak-pause.ts:186) and TC-38 asserts no switch, frame, callback or restart on an unconfirmed stop; gh421-r1-unconfirmed-switch x PROOF-02 recorded `error` (the mutant hangs the fixture to a policy timeout), so the mutation evidence is inconclusive, neither a kill nor a survival.
+  RFIND-17: 'Addressed and pinned: gh421-r1-below-floor-stop x PROOF-05 killed by TC-39 (classified balance-below-floor terminal stop).'
+  RFIND-18: 'Addressed and pinned: gh421-r1-below-floor-stop x PROOF-06 killed by TC-39 (attempt evidence park:balance-below-floor).'
+  RFIND-19: All three code parts are present and read (production conditionsFor over provider.park/provider.observation at production.ts:3605-3641 and 14697, all-cause unexpiredStandingPark at 3674-3704 and 14695, availabilityFor at 3643-3672 and 14697, daemon peakPause mount at 7009-7065 with the daemon-compose fallback at 1024-1026), and the internal faults are killed (observation-blind, park-blind, supervise-only-no-watch); but five mutation runs that revert these very bindings survived (dispatch-conditions-unbound x PROOF-01 and PROOF-03, dispatch-standing-peak-only x PROOF-04, dispatch-availability-unbound x PROOF-06, daemon-compose-no-fallback x PROOF-01) and the mutant that empties the production seatsForLane hung TC-36's composition case to a policy timeout (`error`), so the remediation passes its gates without a test that fails by assertion when it is undone. Not closable while those findings stand.
+  _verdict_fold: 'The round-2 verdict closed RFIND-14..19 (they were `resolved` and awaiting a verdict). That closure matches the evidence for RFIND-14, RFIND-17 and RFIND-18 (mutants killed). For RFIND-15 and RFIND-19 it rests on the code being present and asserted with injected ports: their mutation evidence stands open as RFIND-27 and RFIND-28..32, which are the continuation of those findings; for RFIND-16 it rests on the static read of TC-38 and an inconclusive (`error`) mutation (RFIND-34 names the fixture). No verb reopens a closed finding, so this is stated here for the PM.'
+mutation_tally:
+  killed: 6
+  survived: 6
+  error: 2
+  note: '6 killed: prod-context-cache x PROOF-01, below-floor-stop x PROOF-05 and PROOF-06, observation-blind, park-blind and supervise-only-no-watch x PROOF-01. 6 survived runs over 5 fault sets. 2 error (policy timeout, neither killed nor survived): unconfirmed-switch x PROOF-02 and dispatch-seats-active-only x PROOF-01.'
+findings:
+- id: F-1
+  rfind: RFIND-33
+  severity: high
+  confidence: high
+  category: correctness
+  materiality: material
+  location: packages/core/src/app/dispatch.ts:2396
+  message: 'The remediation made the multi-seat switch reachable in production and the running session restarts on the wrong seat. production.ts:14698 (commit b18f48e43, PH-07-S01) binds `seatsForLane` to `seatsForProfile`, so the dispatch-owned watch now observes every seat of the nominated profile (production.ts:3733-3746); dispatch applies that multi-seat decision to the one running session as if it named one seat: dispatch.ts:2378-2408 loops `observed.switches` and rebinds `activeBinding` on every iteration through two identical branches (RFIND-25, cosmetic only while the path was production-unreachable - at the round-1 head production bound no `seatsForLane` and the watch saw the running seat alone), so the restart lands on the LAST decision''s seat and model, and `onSeatSwitch` (dispatch.ts:2412 -> production.ts:14734-14739) receives only the first decision, so the per-spawn substitution overlay covers one seat. Reproduced in this round (2026-12-30T23:20Z) with a read-only probe over runDispatch with a production-shaped `seatsForLane` (.local/round2/probe-multiseat-switch.test.ts,
+    output probe-multiseat-switch.out): (A) pm and coder both on the open-window provider both switch and the pm session resumes with binding {seat coder, model deepseek/deepseek-coder} instead of pm/deepseek-reasoner; (B) the running pm seat''s provider is clear, coder''s is quota-exhausted with a substitute, and the healthy pm session is stopped and resumed as coder/deepseek-coder. A profile-level window marks every seat of the profile affected (daemon-peak-pause.ts conditionForSeat), so in the reference `delivery` profile (.jaiship/config.yaml: 24 seats, pm on deepseek, 10 seats on zai-coding-plan) any window or zai-coding-plan exhaustion is a multi-seat decision and the running pm session restarts on whichever seat enumerates last. AC-02 and PROOF-02 require the restart ''on the substituted seat'' of the running session. Every dispatch-owned test passes a single-seat `seatsForLane` (dispatch-peak-preservation.test.ts:207,405; dispatch-peak-watch.test.ts:561; provider-profile-park-switch-revert.test.ts:872; dispatch-peak-result.test.ts:276) and the one composition-level switch test
+    (TC-36 second case, daemon-production-composition.test.ts:848-941) declares a single `pm` seat, so PROOF-01 and PROOF-02 pass without covering it; the mutant that empties the production `seatsForLane` is recorded `error`: PROOF-01 timed out right after TC-36''s first case instead of failing by assertion (evidence 59ca588f2e1f).'
+  suggestion: rebind `activeBinding` only from the decision whose seat is the running seat and leave the binding alone when the running seat is not among the decisions (no stop/resume for a session whose own seat is unaffected); hand every decision to `onSeatSwitch` (or call it once per decision) so later spawns receive each switched seat's model; extend TC-36's composition case with a second seat whose backup model differs and assert the resumed session's `--model` is the running seat's substitute.
+  suppressed: false
+- id: F-2
+  rfind: RFIND-27
+  severity: high
+  confidence: high
+  category: testing
+  materiality: material
+  location: packages/core/src/provider/profile.ts
+  message: 'the mutation gh421-r1-same-provider survived PROOF-01. The same-provider guard added for RFIND-15 (profile.ts:769 `|| toProvider === fromProvider`) is redundant under the probes in play: the next line `if (!availability(toProvider).available) continue;` (profile.ts:770) rejects the same-provider candidate whenever the affected provider is probed unavailable, which TC-37''s createProviderFactsProbe({ a: exhausted(''a''), b: available() }) and the production watch''s probe override (production.ts:3760-3777) both do, so removing the guard changes nothing the suite observes. TC-37 does assert the skip; the guard is not isolated.'
+  suggestion: Add a TC-37 case whose probe reports the from-provider available (isolating the guard), or delete the redundant guard and keep TC-37 as the behaviour pin.
+  suppressed: false
+- id: F-3
+  rfind: RFIND-32
+  severity: high
+  confidence: high
+  category: testing
+  materiality: material
+  location: packages/cli/src/production.ts
+  message: 'the mutation gh421-r2-dispatch-availability-unbound survived PROOF-06. Removing the dispatch-owned `availabilityFor` binding (production.ts:14697) passes PROOF-06: TC-40''s pin (daemon-production-composition.test.ts:739) is satisfied by the daemon mount''s line (production.ts:7062), so the between-sessions return of a switched seat is proven only with an injected port.'
+  suggestion: 'Extend the dispatch-composition test to a switched lane whose bound provider clears: the switch must close between sessions through the production availabilityFor.'
+  suppressed: false
+- id: F-4
+  rfind: RFIND-28
+  severity: high
+  confidence: high
+  category: testing
+  materiality: material
+  location: packages/cli/src/daemon-compose.ts
+  message: the mutation gh421-r2-daemon-compose-no-fallback survived PROOF-01. The unavailable-executor fallback (daemon-compose.ts:1024-1026) is what makes `supervise` exist when supervision.peakPause is mounted without a lane executor - the production shape. Replacing it with `undefined` passes every proof, because TC-40 runs runSupervisionCycle with synthetic ports and pins production.ts text, never createDaemonCommandRuntime; with the fault the mounted daemon watch never runs.
+  suggestion: 'Add a composition-level test: createDaemonCommandRuntime({ supervision: { peakPause: {...} } }) with no lane composes a supervise that runs one cycle, calls the watch ports and answers supervise-only.'
+  suppressed: false
+- id: F-5
+  rfind: RFIND-29
+  severity: high
+  confidence: high
+  category: testing
+  materiality: material
+  location: packages/cli/src/production.ts
+  message: 'the mutation gh421-r2-dispatch-conditions-unbound survived PROOF-01. The dispatch-owned `conditionsFor` binding (production.ts:14697) can be replaced by `() => undefined` without failing the proof that carries TC-40: TC-40''s toContain(''conditionsFor: productionPeakWatch.conditionsFor'') (daemon-production-composition.test.ts:738) is satisfied by the identical daemon-mount line (production.ts:7062), and no test runs the dispatch composition over a recorded provider condition. This is the round-1 RFIND-19 defect restored on the path that runs lanes today.'
+  suggestion: Pin the dispatch-owned peak port by behaviour (a dispatch composition run over a store holding a quota-exhausted observation or park must switch or stop) or scope the source pins to the dispatch block; the same applies to availabilityFor and unexpiredStandingPark.
+  suppressed: false
+- id: F-6
+  rfind: RFIND-30
+  severity: high
+  confidence: high
+  category: testing
+  materiality: material
+  location: packages/cli/src/production.ts
+  message: 'the mutation gh421-r2-dispatch-conditions-unbound survived PROOF-03. Same fault set as the PROOF-01 survivor: the dispatch-owned `conditionsFor` binding (production.ts:14697) is unpinned, so the quota-exhausted no-eligible-profile park of AC-03 is proven only with an injected lookup.'
+  suggestion: 'Same fix as the PROOF-01 survivor: a dispatch-composition test over a recorded quota condition.'
+  suppressed: false
+- id: F-7
+  rfind: RFIND-31
+  severity: high
+  confidence: high
+  category: testing
+  materiality: material
+  location: packages/cli/src/production.ts
+  message: 'the mutation gh421-r2-dispatch-standing-peak-only survived PROOF-04. Reverting the dispatch `unexpiredStandingPark` closure to peak-window-only (the round-1 RFIND-19 defect at production.ts:14695) passes PROOF-04: no proof pins the all-cause closure on the dispatch port, so a standing quota-exhausted park would again not refuse re-dispatch admission.'
+  suggestion: Add a dispatch admission test with a standing quota-exhausted park refusing dispatch.resume-parked, and pin the closure by behaviour rather than by a text the daemon mount can also satisfy.
+  suppressed: false
+- id: F-8
+  rfind: RFIND-34
+  severity: medium
+  confidence: high
+  category: testing
+  materiality: useful
+  location: tests/behaviour/dispatch-peak-preservation.test.ts:303
+  message: 'Two GH-421 fixtures wait on the very event a regression prevents, so a fault in the watch shows up as a hang recorded `error` instead of an assertion failure (the evidence bodies carry only the truncated tail, so the mechanism below is read from the fixtures). Observed: (1) PROOF-02 x gh421-r1-unconfirmed-switch (dispatch-peak-pause.ts:186 `unconfirmed` -> `switched` with `preserved`) timed out after the TC-02 line that precedes TC-38 in dispatch-peak-preservation.test.ts (evidence 995317d92e32, 8 minutes); (2) PROOF-01 x gh421-r2-dispatch-seats-active-only (production `seatsForLane: () => []`) timed out right after TC-36''s first case (evidence 59ca588f2e1f). Read: TC-38''s harness resolves `collect` only from `stop` (:303, finishCollect :330, called :384), so a confirmed switch resumes a session whose collect nothing resolves; in TC-36''s composition case (daemon-production-composition.test.ts:848-941) a lane with no seat binding cannot switch and parks, and the `dispatch` invocation has no park assertion to end it. Read statically both tests'' assertions (resumes 0, onSeatSwitch
+    0, no seatSwitches; spawn models contain the backup model) do target the faulted behaviour, so RFIND-16''s fix is present and asserted and the all-seats binding is exercised; only the mutation evidence is inconclusive.'
+  suggestion: resolve collect on resume or auto-complete it after the first stop, and bound the composition case with a park assertion, so each mutant fails by assertion inside the test timeout.
+  suppressed: false
+- id: F-9
+  rfind: RFIND-35
+  severity: medium
+  confidence: high
+  category: design
+  materiality: useful
+  location: doc/decisions/TDR-0103-lane-survives-provider-exhaustion-park-or-move.md:435
+  message: The resident-daemon mount observes no lane in production today, and neither D-8 nor the composition comment says so. runSupervisionCycle watches `daemon.lane` records in state `delivering` (daemon-supervision.ts:223); such a record is appended only on the lane-executor path (daemon-supervision.ts:417, daemon-runtime.ts), and the production daemon composition (production.ts:6939-7066) passes neither `lane` nor `executor`, so laneExecutor is undefined (daemon-compose.ts:995-1011) and no `delivering` record is ever created (reconcile only transitions existing records). TDR-0103 D-8 item 1 (:435) 'A lane watched by either composition therefore asks for a substitute' and the comment at production.ts:7005-7008 ('so the watch still observes the in-flight lanes and switches or parks them') read as if daemon-supervised lanes exist; the daemon half of AC-01..AC-06 is proven only on synthetic ports (TC-40 runSupervisionCycle case).
+  suggestion: state the limit in D-8 item 4 (no in-flight `daemon.lane` record is produced until a lane executor is composed) and correct the comment; the follow-up proposal stays with its owner.
+  suppressed: false
+- id: F-10
+  rfind: RFIND-36
+  severity: medium
+  confidence: high
+  category: correctness
+  materiality: useful
+  location: packages/core/src/app/dispatch-peak-pause.ts:334
+  message: 'The quota resume re-check is profile-scoped, not tied to the parked condition''s provider: evaluateDispatchPeakResume (dispatch-peak-pause.ts:334) and decidePeakResumes (daemon-peak-pause.ts:802) call `conditionsFor({ profile, nowMs })` without a provider, and the production lookup then evaluates every provider the profile declares and returns the first quota-exhausted condition (production.ts:3517-3535, 3617-3641), falling back to every provider entry when the profile does not resolve. A lane parked on provider A whose reset has passed therefore keeps `waiting` while any other provider of its profile is exhausted (reference `delivery` profile: zai-coding-plan and deepseek), and a park whose profile no longer resolves waits on unrelated providers.'
+  suggestion: pass the parked condition's provider (record it on the park or derive it from the lane's seats), or state the profile-wide wait as intended in DEC-03 and drop the all-provider fallback.
+  suppressed: false
+escalations: []
+owner_gates:
+- 'irreversible (owner sign-off remains an owner gate at blockers sync / DoD): the five-package minor changeset is the only irreversible-path change; not cleared by this review. No CI workflow or test configuration was touched by the remediation, so no new owner gate opened.'
+open_items:
+- events.jsonl carries this round's tool-appended events (gate.run for the 14 candidate runs and the mutations, one auto-recorded review.finding per survived mutation, the round-2 batch and the verdict); the batch and verdict commits sweep them. The reviewer performed no git operation and edited no source, contract or state file.
+- The review fault sets were untracked tool inputs under .jaiship/mutation/ (gh421-r1-*.yaml, gh421-r2-*.yaml), copied for the run and removed by the runner's exit trap; their content is kept under .local/round2/faultsets/ and .local/review-r1/faultsets/.
+- This file replaces the 9-line stub the verdict command committed (iteration, status and the review_seat block); the review command commits it after the reviewer returns.
+round:
+  number: 2
+  verdict: fail
+  further_round_earned: true
+  verdict_event:
+    sequence: 268
+    occurredAt: '2026-12-30T23:33:21.299Z'
+    payload:
+      iteration: 2
+      verdict: fail
+  verdict_events_note: 'events.jsonl holds two iteration-2 verdicts: sequence 52 is the pre-code reader''s DoR round 2 (2026-12-30T16:21Z); the one above is this seat''s.'
+  closed_by_verdict:
+  - RFIND-14
+  - RFIND-15
+  - RFIND-16
+  - RFIND-17
+  - RFIND-18
+  - RFIND-19
+  commits:
+  - 'e88bfb88b feat(review): raise review findings (RFIND-33..36; round 2)'
+  - 'b2ca11d5b feat(review): record fail review verdict'
+  note: The survived mutations were auto-recorded by `obligation mutate` without this round's number (RFIND-24, accepted); they belong to round 2 and are mapped here. A third round is earned by the material findings of this round and is requested through `jaiship review rounds allowed GH-421 --reader reviewer --round 3` before it starts.
+reviewed_at: 2026-12-30T2026-12-30T23:36:23Z
+next_step: RETURN_TO_DELIVERY
