@@ -28,6 +28,7 @@ import {
   EVIDENCE_LOCK_MAX_ATTEMPTS,
   EVIDENCE_LOCK_RETRY_MS,
   EVIDENCE_PACKAGE_FILE_SUFFIX,
+  EVIDENCE_PACKAGE_MAX_BYTES,
   EVIDENCE_RECORD_FILE_SUFFIX,
   EVIDENCE_VAULT_DIRECTORY,
   type EvidenceRecord,
@@ -44,6 +45,7 @@ import {
   type EvidenceVaultRules,
   type EvidenceVaultShowResult,
   type EvidenceVaultStore,
+  type EvidenceVaultUnpackResult,
 } from "@delivery-os/core/contracts";
 
 /** The lock scheduler the store consumes; tests inject deterministic control. */
@@ -669,5 +671,91 @@ export const createNodeEvidenceVaultStore = (
     };
   };
 
-  return { vaultRoot, put, show, get, list, keep, archive, export: exportPackage };
+  const unpack = (
+    request: Parameters<EvidenceVaultStore["unpack"]>[0],
+  ): EvidenceVaultUnpackResult => {
+    const invalid = rules.validateContext(request.context);
+    if (invalid !== undefined) return failure(invalid);
+    const packageBytes = readBytesSafe(request.packagePath);
+    if (packageBytes === undefined) {
+      return failure({
+        code: "change.ref.unresolved",
+        detail: `the evidence package ${request.packagePath} is absent or unreadable`,
+      });
+    }
+    if (packageBytes.byteLength > EVIDENCE_PACKAGE_MAX_BYTES) {
+      return failure({
+        code: "change.schema.invalid",
+        detail: `the evidence package ${request.packagePath} size ${packageBytes.byteLength} bytes exceeds the package size cap of ${EVIDENCE_PACKAGE_MAX_BYTES} bytes`,
+      });
+    }
+    let text: string;
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(packageBytes);
+    } catch {
+      return failure({
+        code: "change.schema.invalid",
+        detail: `the evidence package ${request.packagePath} is not valid UTF-8 text`,
+      });
+    }
+    let value: unknown;
+    try {
+      value = JSON.parse(text);
+    } catch {
+      return failure({
+        code: "change.schema.invalid",
+        detail: `the evidence package ${request.packagePath} is not valid JSON`,
+      });
+    }
+    const parsed = rules.parsePackage(value);
+    if (!parsed.ok) return failure(parsed.refusal);
+    if (
+      parsed.package.repositoryId !== request.context.repositoryId ||
+      parsed.package.changeRef !== request.context.changeRef
+    ) {
+      return failure({
+        code: "change.schema.invalid",
+        detail: `the evidence package identity ${parsed.package.repositoryId}:${parsed.package.changeRef} does not match the target identity ${request.context.repositoryId}:${request.context.changeRef}`,
+      });
+    }
+    let existingTotal = 0;
+    const existingRefs = new Set<string>();
+    for (const name of listNames(recordsDirectory(request.context))) {
+      if (!name.endsWith(EVIDENCE_RECORD_FILE_SUFFIX)) continue;
+      const existing = parseRecordFile(join(recordsDirectory(request.context), name));
+      if (!existing.ok) continue;
+      existingTotal += existing.record.bodyBytes;
+      existingRefs.add(existing.record.identity.contentHash);
+    }
+    let incomingBytes = 0;
+    for (const entry of parsed.entries) {
+      if (existingRefs.has(entry.ref)) continue;
+      incomingBytes += entry.bodyBytes;
+    }
+    const capRefusal = rules.changeCapRefusal(existingTotal, incomingBytes);
+    if (capRefusal !== undefined) return failure(capRefusal);
+    const release = acquire();
+    if (release === undefined) return lockBusy();
+    try {
+      for (const entry of parsed.entries) {
+        const bodyWrite = writeAtomic(bodyPath(request.context, entry.ref), entry.body);
+        if (!bodyWrite.ok) return bodyWrite;
+        const recordWrite = writeAtomic(
+          recordPath(request.context, entry.ref),
+          `${JSON.stringify(entry.record)}\n`,
+        );
+        if (!recordWrite.ok) return recordWrite;
+      }
+      return {
+        ok: true,
+        packagePath: request.packagePath,
+        restored: parsed.entries.length,
+        bodyBytes: parsed.bodyBytes,
+      };
+    } finally {
+      release();
+    }
+  };
+
+  return { vaultRoot, put, show, get, list, keep, archive, export: exportPackage, unpack };
 };

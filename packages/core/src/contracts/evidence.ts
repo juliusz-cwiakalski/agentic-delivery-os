@@ -428,4 +428,5 @@ export type EvidenceVaultStore = {
   readonly keep: (request: EvidenceVaultKeepRequest) => EvidenceVaultKeepResult;
   readonly archive: (request: EvidenceVaultArchiveRequest) => EvidenceVaultArchiveResult;
   readonly export: (request: EvidenceVaultExportRequest) => EvidenceVaultExportResult;
+  readonly unpack: (request: EvidenceVaultUnpackRequest) => EvidenceVaultUnpackResult;
 };
