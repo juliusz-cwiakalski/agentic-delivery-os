@@ -1867,6 +1867,7 @@ export {
   evidenceVaultRules,
   isEvidenceContentHash,
   isEvidenceKeepRole,
+  isEvidenceKind,
   isEvidencePutRole,
   isEvidenceSafeSegment,
   isEvidenceTrustLevel,

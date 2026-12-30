@@ -394,6 +394,8 @@ export type EvidenceVaultRules = {
   }) => EvidenceVaultRefusal | undefined;
   readonly keepRoleRefusal: (role: string | undefined) => EvidenceVaultRefusal | undefined;
   readonly keepRecord: (record: EvidenceRecord, role: string, nowIso: string) => EvidenceRecord;
+  readonly packageBytes: (input: EvidencePackageBuildInput) => EvidencePackageBuildResult;
+  readonly parsePackage: (value: unknown) => EvidencePackageParseResult;
 };
 
 /** The inputs the pure record builder composes into one record. */
