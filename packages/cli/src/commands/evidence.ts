@@ -425,6 +425,35 @@ const exportHandler = (
   };
 };
 
+const unpackHandler = (
+  runtime: EvidenceCommandRuntime,
+  positionals: readonly string[],
+  flags: Readonly<Record<string, string | true>>,
+): Record<string, unknown> => {
+  const changeRef = positionals[1];
+  if (!isChangeRef(changeRef)) {
+    return invocationFailure("evidence unpack requires: unpack <ref> --from <path>");
+  }
+  const packagePath = stringFlag(flags, "--from");
+  if (packagePath === undefined || packagePath.length === 0) {
+    return invocationFailure(`evidence unpack ${changeRef} requires --from <path>`);
+  }
+  const contextRead = contextFor(runtime, changeRef);
+  if (!contextRead.ok) return contextRead.result;
+  const outcome = runtime.vault.unpack({ context: contextRead.context, packagePath });
+  if (!outcome.ok) return refusalOf(outcome.code, outcome.detail);
+  return {
+    data: {
+      arm: "evidence",
+      verb: "unpack",
+      changeRef,
+      packagePath: outcome.packagePath,
+      restored: outcome.restored,
+      bodyBytes: outcome.bodyBytes,
+    },
+  };
+};
+
 /** Build the `evidence` command definition over the injected runtime. */
 export const createEvidenceCommandDefinition = (
   runtime: EvidenceCommandRuntime,
@@ -469,6 +498,7 @@ export const createEvidenceCommandDefinition = (
     if (verb === "get") return getHandler(runtime, positionals, flags);
     if (verb === "keep") return keepHandler(runtime, positionals, flags);
     if (verb === "archive") return archiveHandler(runtime, positionals, flags);
+    if (verb === "unpack") return unpackHandler(runtime, positionals, flags);
     if (verb === "export") return exportHandler(runtime, positionals, flags);
     return invocationFailure(
       "evidence supports: put, show, get, list, keep, archive, unpack and export (no release surface in T5)",
