@@ -659,3 +659,20 @@ notes:
       (S01 TDR-0103 update via @decision-advisor dispatched, then S02/S03).
     type: info
     date: "2026-12-30"
+
+  - text: >-
+      PH-08 completed (executor doc-syncer; PH-08-S01 @decision-advisor TDR-0103
+      D-8/index/register update landed a09bf982f; S02 docs reconciled cbfa4f0f2;
+      S03 doc-conformance rows updated 1722233df; handover confirmed; phase
+      commit --from-phase PH-08 reported skipped-no-pending-work; fold advanced
+      delivery -> review). Verify: cmd-docs 339 pass 0 fail; cmd-compat 577 pass
+      0 fail (19 files); pnpm typecheck pass. TDR-0103 D-8 records production
+      wiring and remaining limits (daemon mount watch-half only: no
+      applySeatSwitch restart callback, no expiredPeakParks resume half-ports;
+      ledger observation latency; second review coordinator's call; register
+      last_updated pinned 2026-12-29). Resolved material findings RFIND-14..19
+      with PH-07 evidence (TC-36..TC-40, commits b18f48e43 and 2af37e424, phase
+      fb1dce7c5) for round 2 verification. Next: local review round 2 via
+      @reviewer.
+    type: info
+    date: "2026-12-30"
