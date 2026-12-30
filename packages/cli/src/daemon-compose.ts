@@ -1009,15 +1009,31 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
           }),
           descriptor: composition.lane.descriptor,
         }));
+  /**
+   * GH-421: the peak-pause watch runs in supervise-only mode too, so a
+   * composition that mounts `supervision.peakPause` without a lane executor
+   * still supervises its lanes. The unavailable executor keeps the cycle's
+   * supervise-only verdict: no claim, no start, no launch.
+   */
+  const unavailableExecutor: LaneExecutorPort = {
+    availability: () => ({ available: false, reason: "lane-executor-unavailable" }),
+    start: async () => undefined,
+    observe: async () => ({ observable: false, progress: "unknown", done: false }),
+    collect: async () => ({ ok: false }),
+    resume: async () => false,
+  };
+  const supervisionExecutor =
+    laneExecutor ??
+    (composition.supervision?.peakPause === undefined ? undefined : unavailableExecutor);
   const supervise =
-    laneExecutor === undefined
+    supervisionExecutor === undefined
       ? undefined
       : async () =>
           runSupervisionCycle({
             store: composition.store,
             fenceToken: composition.newFenceToken(),
             ports: {
-              executor: laneExecutor,
+              executor: supervisionExecutor,
               nextAction: composition.supervision?.nextAction ?? (() => undefined),
               claim:
                 composition.supervision?.claim ??

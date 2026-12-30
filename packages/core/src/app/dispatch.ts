@@ -26,6 +26,7 @@ import {
   DISPATCH_MAX_ERROR_DETAIL_CHARS,
   DISPATCH_MAX_EVIDENCE_REFS,
   DISPATCH_MAX_LAST_MESSAGE_CHARS,
+  DISPATCH_MAX_SEAT_SWITCHES,
   type DispatchAttemptRecord,
   type DispatchDelay,
   type DispatchEligibleAt,
@@ -52,7 +53,6 @@ import {
   type DispatchStopParkReason,
   type DispatchTranscriptRead,
   type DispatchWorktreeRecoveryRefusalReason,
-  DISPATCH_MAX_SEAT_SWITCHES,
   dispatchLaneSyncCauseEvidenceRef,
   dispatchLaneSyncEvidenceRef,
   dispatchPushEvidenceRef,
@@ -80,6 +80,14 @@ import {
   type SeatBindingSet,
   type StateStorePort,
 } from "#contracts";
+import {
+  appendBoundedSeatSwitch,
+  type PeakConditionLookup,
+  type PeakSeatSubstituteSeam,
+  type PeakSeatSwitchDecision,
+  type PeakWatchSeatBinding,
+  reconcileSeatSwitches,
+} from "../domain/daemon-peak-pause.js";
 import {
   buildComparisonRecord,
   buildCorroborationRecord,
@@ -118,14 +126,6 @@ import {
   runObservationOf,
 } from "../domain/dispatch-resume-observation.js";
 import type { RecordedGateOutcome } from "../domain/gate-reuse.js";
-import {
-  appendBoundedSeatSwitch,
-  type PeakConditionLookup,
-  type PeakSeatSubstituteSeam,
-  type PeakSeatSwitchDecision,
-  type PeakWatchSeatBinding,
-  reconcileSeatSwitches,
-} from "../domain/daemon-peak-pause.js";
 import {
   appendDispatchAttempt,
   appendDispatchDivergence,
@@ -2637,6 +2637,10 @@ const runDispatchOnce = async (
         // balance-below-floor cause and the top-up it waits for.
         if (peakPark.cause === "balance-below-floor") {
           const topUp = parkSummary?.topUp ?? "below-floor:top-up";
+          terminalStop = {
+            stopCause: "non-environmental",
+            parkReason: "non-environmental",
+          };
           const reads = await ports.readTruth();
           return record({
             token: f,

@@ -31,6 +31,7 @@ import {
   resolveProfileForSpawn,
   scoreProfileTask,
   selectProfile,
+  substituteSeat,
 } from "../../packages/core/src/provider/index";
 import {
   createParkRecord,
@@ -1491,5 +1492,83 @@ describe("GH-420 TC-08 will-exhaust projection and seat nomination", () => {
     } finally {
       state.dispose();
     }
+  });
+});
+
+describe("GH-421 TC-37 substituteSeat skips a later profile on the same affected provider", () => {
+  const chain = (): ProviderProfileConfiguration => ({
+    tiers: { regular: { name: "regular" }, fallback: { name: "fallback" } },
+    profiles: {
+      base: profile({
+        name: "base",
+        tier: "regular",
+        providers: ["a"],
+        seats: { pm: seat("a/primary-model", "judgment", "text-only") },
+      }),
+      same: profile({
+        name: "same",
+        tier: "fallback",
+        providers: ["b"],
+        seats: { pm: seat("a/later-model", "judgment", "text-only") },
+      }),
+      other: profile({
+        name: "other",
+        tier: "fallback",
+        providers: ["b"],
+        seats: { pm: seat("b/backup-model", "judgment", "text-only") },
+      }),
+    },
+    preferenceChain: {
+      base: "base",
+      fallbacks: ["same", "other"],
+      order: ["base", "same", "other"],
+    },
+  });
+
+  test("a later profile whose seat stays on the affected provider is skipped for the next eligible profile", () => {
+    const result = substituteSeat({
+      profiles: chain(),
+      probe: createProviderFactsProbe({ a: exhausted("a"), b: available() }),
+      nowMs: NOW,
+      seat: "pm",
+      fromModel: "a/primary-model",
+      fromProfile: "base",
+    });
+    expect(result).toMatchObject({
+      seat: "pm",
+      fromProvider: "a",
+      toProvider: "b",
+      toModel: "b/backup-model",
+      toProfile: "other",
+    });
+  });
+
+  test("when only a same-provider later profile exists no substitute is returned", () => {
+    const onlySame = chain();
+    const result = substituteSeat({
+      profiles: {
+        ...onlySame,
+        profiles: {
+          ...onlySame.profiles,
+          other: profile({
+            name: "other",
+            tier: "fallback",
+            providers: ["b"],
+            seats: { coder: seat("b/backup-model", "execution", "text-only") },
+          }),
+        },
+        preferenceChain: {
+          base: "base",
+          fallbacks: ["same", "other"],
+          order: ["base", "same", "other"],
+        },
+      },
+      probe: createProviderFactsProbe({ a: exhausted("a"), b: available() }),
+      nowMs: NOW,
+      seat: "pm",
+      fromModel: "a/primary-model",
+      fromProfile: "base",
+    });
+    expect(result).toBeUndefined();
   });
 });

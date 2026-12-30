@@ -3,7 +3,7 @@
  * session, and keeps one active park (GH-413 F-5, AC-F5-1, NFR-4, DM-1, DM-9).
  */
 import { describe, expect, test } from "bun:test";
-import { runDispatch, type DispatchPorts } from "../../packages/core/src/app/dispatch";
+import { type DispatchPorts, runDispatch } from "../../packages/core/src/app/dispatch";
 import { readDispatchLanes } from "../../packages/core/src/app/dispatch-ledger";
 import type {
   HarnessEvidence,
@@ -11,7 +11,9 @@ import type {
   HarnessSessionHandle,
   HarnessSessionPort,
   QueueParkRecord,
+  StateRecord,
 } from "../../packages/core/src/contracts/index";
+import { createEventProjector } from "../../packages/core/src/domain/event-projection";
 import { classifyHarnessEvidence } from "../../packages/core/src/domain/harness-classify";
 import { createPeakScenario, readsFrom } from "../fixtures/dispatch/golden/harness";
 import { COMPLETED_EVIDENCE, createDispatchState } from "../fixtures/dispatch/harness";
@@ -262,6 +264,195 @@ describe("GH-421 TC-02 a seat switch restarts the same session without a second 
         toProfile: "backup",
         cause: "peak-window",
       });
+    } finally {
+      state.dispose();
+    }
+  }, 30_000);
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-421 TC-38 — an unconfirmed stop writes no switch, frame, or restart     */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-421 TC-38 an unconfirmed switch stop writes no seat switch or restart", () => {
+  test("a {confirmed:false} stop leaves no seatSwitches, switched frame, onSeatSwitch call, or resume", async () => {
+    const state = createDispatchState("gh421-tc38");
+    let nowMs = Date.parse("2026-11-12T05:59:30.000Z");
+    let resolveCollect: (() => void) | undefined;
+    const stopCalls: { readonly graceMs: number }[] = [];
+    const onSeatSwitchCalls: unknown[] = [];
+    const parks: QueueParkRecord[] = [];
+    const spawns: number[] = [];
+    const resumes: number[] = [];
+    const handle: HarnessSessionHandle = {
+      harnessKind: "opencode",
+      sessionId: "session-unconfirmed-1",
+      treeRoot: "/tmp/session-unconfirmed-1",
+      workItemRef: "GH-413",
+    };
+    const harness: HarnessSessionPort = {
+      spawn: async () => {
+        spawns.push(nowMs);
+        return { ok: true, value: handle };
+      },
+      deliver: async () => ({ ok: true, value: handle }),
+      resume: async (input) => {
+        resumes.push(nowMs);
+        return { ok: true, value: input.handle };
+      },
+      collect: async (): Promise<HarnessResult<HarnessEvidence>> => {
+        return new Promise((resolve) => {
+          resolveCollect = () => resolve({ ok: true, value: COMPLETED_EVIDENCE });
+        });
+      },
+      classify: (input) => classifyHarnessEvidence(input),
+      liveness: async () => ({
+        ok: true,
+        value: {
+          readings: [
+            {
+              kind: "session-traffic",
+              status: "sourced",
+              value: 1,
+              observedAt: new Date(nowMs).toISOString(),
+            },
+            {
+              kind: "process",
+              status: "sourced",
+              value: 1,
+              observedAt: new Date(nowMs).toISOString(),
+            },
+          ],
+        },
+      }),
+      listSessions: async () => ({ ok: true, value: { handles: [handle] } }),
+    };
+    const finishCollect = (): void => {
+      const resolve = resolveCollect;
+      resolveCollect = undefined;
+      resolve?.();
+    };
+    const ports: DispatchPorts = {
+      store: state.store,
+      fenceToken: state.fenceToken,
+      harness,
+      harnessKind: "opencode",
+      descriptor: { kind: "host", workDirectory: state.root, environment: [] },
+      prompt: "deliver GH-413",
+      ref: "GH-413",
+      evidenceClass: "pilot",
+      repository: "github.com/owner/repo",
+      handoverState: "dual-run",
+      nowIso: () => new Date(nowMs).toISOString(),
+      newAttemptId: () => "attempt-gh421-tc38",
+      newDivergenceId: () => "DIV-gh421-tc38",
+      readTruth: async () => readsFrom(),
+      claimLease: () => ({ ok: true, leaseId: "lease-gh421-tc38" }),
+      releaseLease: () => true,
+      phaseLedger: { completed: 3, total: 9, variant: "full" },
+      laneOwner: { processId: 4242, startedAt: "2026-11-12T05:59:30.000Z" },
+      baseRef: "feat/GH-421/lane-survives-provider-exhaustion",
+      harnessBinding: {
+        agent: "pm",
+        seat: "pm",
+        resolvedModel: "coding-plan/claude-opus",
+      },
+      nominate: () => ({ ok: true, profile: "delivery" }),
+      livenessIntervalMs: 30_000,
+      leaseTtlMs: 90_000,
+      killGraceMs: 20_000,
+      waitForCadence: (cadenceMs) => {
+        let cancelled = false;
+        const promise = Promise.resolve().then(() => {
+          if (!cancelled) nowMs += cadenceMs;
+        });
+        return {
+          promise,
+          cancel: () => {
+            cancelled = true;
+          },
+        };
+      },
+      peak: {
+        watchEnabled: true,
+        rulesFor: (profile) => (profile === "delivery" ? SINGLE_WINDOW_RULES : undefined),
+        parks: () => parks,
+        recoverParks: () => ({ ok: true }),
+        unexpiredStandingPark: () => undefined,
+        stop: async ({ graceMs }) => {
+          stopCalls.push({ graceMs });
+          finishCollect();
+          return { confirmed: false } as const;
+        },
+        appendPark: (record) => {
+          parks.push(record);
+          return true;
+        },
+        appendRecovery: (record) => {
+          parks.push(record);
+          return true;
+        },
+        holdActive: () => false,
+        newEpisodeId: (ref) => `episode-${ref}-1`,
+        branch: () => "feat/GH-421/lane-survives-provider-exhaustion",
+        resumeSession: async () => true,
+        reenter: async () => true,
+        restartCount: () => 0,
+        restartBound: () => 3,
+        economics: () => ({ prefillCost: null, uniqueProgress: null }),
+        recoveryAdmission: "budget-only",
+        escalate: () => {},
+        seatsForLane: ({ profile }) => [
+          {
+            seat: "pm",
+            provider: "coding-plan",
+            model: "coding-plan/claude-opus",
+            ...(profile === undefined ? {} : { profile }),
+          },
+        ],
+        seatSubstitute: (request) =>
+          request.seat === "pm" && request.provider === "coding-plan"
+            ? {
+                seat: "pm",
+                toProvider: "deepseek",
+                toModel: "deepseek/deepseek-reasoner",
+                toProfile: "backup",
+                cause: request.cause,
+              }
+            : undefined,
+        newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}-unconfirmed`,
+        onSeatSwitch: (input) => {
+          onSeatSwitchCalls.push(input);
+        },
+      },
+    };
+    try {
+      const result = await runDispatch(ports);
+      expect(result.ok).toBe(true);
+      expect(stopCalls.length).toBeGreaterThanOrEqual(1);
+      expect(onSeatSwitchCalls).toHaveLength(0);
+      expect(spawns).toHaveLength(1);
+      expect(resumes).toHaveLength(0);
+      expect(parks).toHaveLength(0);
+      const lanes = readDispatchLanes(state.store);
+      expect(lanes.ok).toBe(true);
+      if (!lanes.ok) return;
+      expect(lanes.records.some((record) => (record.seatSwitches ?? []).length > 0)).toBe(false);
+      const projector = createEventProjector();
+      projector.project([]);
+      const frames = projector.project(
+        lanes.records.map((record, index) => ({
+          schemaVersion: "delivery.state.record.v1",
+          kind: "dispatch.lane",
+          key: "dispatch.lanes:GH-413",
+          sequence: index + 1,
+          checksum: "",
+          payload: record as never,
+        })) as readonly StateRecord[],
+      );
+      expect(
+        frames.filter((frame) => frame.topic === "dispatch.attempt" && frame.kind === "switched"),
+      ).toHaveLength(0);
     } finally {
       state.dispose();
     }

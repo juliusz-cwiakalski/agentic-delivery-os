@@ -209,13 +209,6 @@ const latestLaneFor = (store: StateStorePort, ref: string): DaemonLaneRecord | u
 };
 
 export const runSupervisionCycle = async (input: SupervisionInput): Promise<SupervisionResult> => {
-  const availability = input.ports.executor.availability();
-  if (!availability.available) {
-    const pending = input.ports.nextAction();
-    return pending === undefined
-      ? { mode: "supervise-only" }
-      : { mode: "supervise-only", action: pending };
-  }
   // Profile-window watch (GH-294 F-3): every cycle observes the declared
   // windows over the in-flight lanes' recorded nominations, before the action
   // handling, so a lane is stopped and parked within the observation cycle
@@ -320,6 +313,13 @@ export const runSupervisionCycle = async (input: SupervisionInput): Promise<Supe
         });
       }
     }
+  }
+  const availability = input.ports.executor.availability();
+  if (!availability.available) {
+    const pending = input.ports.nextAction();
+    return pending === undefined
+      ? { mode: "supervise-only" }
+      : { mode: "supervise-only", action: pending };
   }
   const action = input.ports.nextAction();
   if (action === undefined) return { mode: "idle" };

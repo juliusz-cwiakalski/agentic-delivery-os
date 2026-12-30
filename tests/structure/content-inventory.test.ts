@@ -4117,6 +4117,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "reconcileOpencodeStorePath",
     "resolveHarnessAdmissionBinding",
     "resolveProfileContextFrom",
+    "createProductionPeakWatch",
     "dispatchMultiRepositoryRefusalFrom",
     "planMemberReader",
     "resolveAnchorInContent",

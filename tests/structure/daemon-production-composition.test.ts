@@ -16,7 +16,19 @@ import {
   selectPromptRequiredProgram,
 } from "../../packages/cli/src/entrypoint";
 import type { CommandProgram } from "../../packages/cli/src/index";
-import { createProductionComposer } from "../../packages/cli/src/production";
+import {
+  createProductionComposer,
+  type ProductionPeakProfiles,
+} from "../../packages/cli/src/production";
+import { appendDaemonLane, runSupervisionCycle } from "../../packages/core/src/app/index";
+import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
+import { shapeDaemonLane } from "../../packages/core/src/domain/daemon-lane";
+import {
+  createProviderObservationRecord,
+  persistProviderObservation,
+  persistProviderResolution,
+} from "../../packages/core/src/provider/index";
+import { createParkRecord } from "../../packages/core/src/provider/parks";
 import {
   createMountHarness,
   createRecordingSupervisor,
@@ -25,6 +37,16 @@ import {
 } from "../fixtures/daemon/mount-harness";
 import * as conditionalRegistration from "../fixtures/daemon/mount-mutants/conditional-registration";
 import { appendHeartbeat, appendInstance, scopeOf } from "../fixtures/daemon/mount-states";
+import { SINGLE_WINDOW_RULES } from "../fixtures/provider/profile/gh413-rules";
+import {
+  createProductionQueueHarness,
+  makeCheckout,
+  makeHarnessHome,
+  PROVIDER_PROFILES_CONFIG,
+  PROVIDER_PROFILES_CONFIG_FILE,
+  removeHome,
+} from "../fixtures/queue/production/harness";
+import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 import { bufferSink } from "../golden/helpers";
 
 const invoke = async (options: {
@@ -498,4 +520,421 @@ describe("GH-421 daemon composition forwards the shared peak-pause watch", () =>
     expect(source).toContain("runSupervisionCycle");
     expect(source).toMatch(/supervision\.peakPause/);
   }, 30_000);
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-421 PH-07 — production wiring regression cases                          */
+/* ------------------------------------------------------------------------- */
+
+const ORIGIN = "https://github.com/owner/repo.git";
+
+const productionBrand = (() => {
+  const resolved = resolveBrandIdentity({ workingName: "delivery-os" });
+  if (!resolved.ok) throw new Error("brand resolution failed");
+  return resolved.value;
+})();
+
+const modelAfterFlag = (args: readonly string[], flag: string): string | undefined => {
+  const index = args.indexOf(flag);
+  return index >= 0 ? args[index + 1] : undefined;
+};
+
+const seedQueuePark = (
+  store: ReturnType<typeof openStore>["store"],
+  input: {
+    readonly ref: string;
+    readonly cause: "peak-window" | "quota-exhausted" | "balance-below-floor";
+    readonly until?: string;
+    readonly recoveryState?: "parked" | "clear-observed";
+  },
+  ordinal: number,
+): void => {
+  const acquired = store.acquireFence(`seed-queue-park-${String(ordinal)}`);
+  if (!acquired.ok) throw new Error("fence refused");
+  const payload = {
+    schema: "delivery.queue.park.v1",
+    ref: input.ref,
+    cause: input.cause,
+    conditionType: input.cause === "peak-window" ? "provider-window" : "provider-quota",
+    condition:
+      input.cause === "peak-window" && input.until !== undefined
+        ? { type: "provider-window", expiresAt: input.until }
+        : { type: "provider-quota" },
+    recheckMs: 60_000,
+    evaluatedAt: "2026-11-12T06:00:00.000Z",
+    recoveryState: input.recoveryState ?? "parked",
+    recordedAt: "2026-11-12T06:00:00.000Z",
+    ...(input.until === undefined ? {} : { until: input.until, windowEnd: input.until }),
+  };
+  const appended = store.append(acquired.value.handle, {
+    kind: "queue.park",
+    recordKey: `queue.parks:${input.ref}`,
+    payload: payload as never,
+  });
+  store.releaseFence(acquired.value.handle);
+  if (!appended.ok) throw new Error("park append failed");
+};
+
+describe("GH-421 TC-40 production conditionsFor, all-cause closures, and daemon peakPause", () => {
+  test("conditionsFor reads provider observations and parks, closures cover every cause, and daemon mounts peakPause", async () => {
+    const root = makeTempRoot("gh421-prod-watch");
+    const { store } = openStore(makeIdentity(root));
+    const nowMs = Date.parse("2026-11-12T06:00:00.000Z");
+    const resetMs = nowMs + 3_600_000;
+    const profiles: ProductionPeakProfiles = {
+      provider: {
+        defaultChain: "default",
+        credentials: {
+          "provider-a": { sourceKey: { style: "literal", name: "PROVIDER_A_KEY" } },
+          "provider-b": { sourceKey: { style: "literal", name: "PROVIDER_B_KEY" } },
+        },
+        entries: {
+          "provider-a": { name: "provider-a", class: "subscription", enabled: true },
+          "provider-b": { name: "provider-b", class: "subscription", enabled: true },
+          "provider-c": { name: "provider-c", class: "subscription", enabled: true },
+        },
+        chains: {
+          default: {
+            name: "default",
+            entries: ["provider-a", "provider-b", "provider-c"],
+            allowPaidFallback: false,
+          },
+        },
+      },
+      profile: {
+        tiers: { build: { name: "build" } },
+        profiles: {
+          base: {
+            name: "base",
+            tier: "build",
+            providers: ["provider-a", "provider-b"],
+            seats: {
+              pm: {
+                model: "provider-a/model-large",
+                pacingClass: "judgment",
+                capability: "text-only",
+              },
+            },
+            agentOverrides: {},
+          },
+          backup: {
+            name: "backup",
+            tier: "build",
+            providers: ["provider-b"],
+            seats: {
+              pm: {
+                model: "provider-b/model-backup",
+                pacingClass: "judgment",
+                capability: "text-only",
+              },
+            },
+            agentOverrides: {},
+          },
+        },
+        preferenceChain: { base: "base", fallbacks: ["backup"], order: ["base", "backup"] },
+      },
+    };
+    const { createProductionPeakWatch } = await import("../../packages/cli/src/production");
+    const watch = createProductionPeakWatch({
+      store,
+      nowMs: () => nowMs,
+      newFenceToken: () => "fence-gh421-tc40",
+      readProfiles: () => profiles,
+    });
+    try {
+      const quotaRecord = createProviderObservationRecord({
+        providerName: "provider-a",
+        observedAtMs: nowMs,
+        source: "test",
+        condition: "quota-exhausted",
+        limits: [{ type: "TOKENS_LIMIT", percentage: 100, resetEpochMs: resetMs }],
+      });
+      const persistedQuota = persistProviderObservation({
+        store,
+        fenceToken: "seed-observation-a",
+        record: quotaRecord,
+      });
+      expect(persistedQuota.ok).toBe(true);
+      const balanceRecord = createProviderObservationRecord({
+        providerName: "provider-b",
+        observedAtMs: nowMs,
+        source: "test",
+        condition: "quota-exhausted",
+        limits: [],
+        balance: 1,
+        floor: 5,
+      });
+      const persistedBalance = persistProviderObservation({
+        store,
+        fenceToken: "seed-observation-b",
+        record: balanceRecord,
+      });
+      expect(persistedBalance.ok).toBe(true);
+      const park = createParkRecord({
+        subjectKind: "provider",
+        subjectName: "provider-c",
+        cause: "budget-exhausted",
+        conditions: ["budget-exhausted"],
+        createdAtMs: nowMs,
+        expiresAtMs: nowMs + 60_000,
+        evidence: { failureClass: "below-floor:top-up" },
+      });
+      const persistedPark = persistProviderResolution({
+        store,
+        fenceToken: "seed-provider-park",
+        nowMs,
+        parks: [park],
+        announcements: [],
+      });
+      expect(persistedPark.ok).toBe(true);
+      expect(watch.conditionsFor({ profile: "base", provider: "provider-a", nowMs })).toEqual({
+        kind: "quota-exhausted",
+        resetAt: new Date(resetMs).toISOString(),
+      });
+      expect(watch.conditionsFor({ profile: "base", provider: "provider-b", nowMs })).toEqual({
+        kind: "balance-below-floor",
+        topUp: "below-floor:top-up",
+      });
+      expect(watch.conditionsFor({ profile: "base", provider: "provider-c", nowMs })).toEqual({
+        kind: "balance-below-floor",
+        topUp: "below-floor:top-up",
+      });
+      expect(watch.availabilityFor("base", "provider-a")).toBe(false);
+      expect(watch.availabilityFor("base", "provider-b")).toBe(false);
+      expect(watch.availabilityFor("base", "provider-c")).toBe(false);
+      expect(watch.availabilityFor("base", "provider-clear")).toBe(true);
+      expect(watch.seatsForProfile("base")).toEqual([
+        { seat: "pm", provider: "provider-a", model: "provider-a/model-large", profile: "base" },
+      ]);
+      expect(watch.providersForProfile("base")).toEqual(["provider-a", "provider-b"]);
+
+      const future = new Date(nowMs + 600_000).toISOString();
+      const past = new Date(nowMs - 60_000).toISOString();
+      seedQueuePark(store, { ref: "GH-741", cause: "peak-window", until: future }, 1);
+      seedQueuePark(store, { ref: "GH-742", cause: "balance-below-floor" }, 2);
+      seedQueuePark(store, { ref: "GH-743", cause: "peak-window", until: past }, 3);
+      seedQueuePark(store, { ref: "GH-744", cause: "quota-exhausted", until: future }, 4);
+      expect(watch.unexpiredStandingPark("GH-741")).toEqual({
+        cause: "peak-window",
+        until: future,
+      });
+      expect(watch.unexpiredStandingPark("GH-742")).toEqual({ cause: "balance-below-floor" });
+      expect(watch.unexpiredStandingPark("GH-743")).toBeUndefined();
+      expect(watch.unexpiredStandingPark("GH-744")).toEqual({
+        cause: "quota-exhausted",
+        until: future,
+      });
+      const parked = [...watch.parkedRefs()].sort();
+      expect(parked).toEqual(["GH-741", "GH-742", "GH-744"]);
+    } finally {
+      removeRoot(root);
+    }
+  }, 30_000);
+
+  test("the daemon watch runs in supervise-only mode and production mounts supervision.peakPause", async () => {
+    const source = readFileSync(join(process.cwd(), "packages/cli/src/production.ts"), "utf8");
+    expect(source).toContain("supervision:");
+    expect(source).toContain("peakPause:");
+    expect(source).toContain("conditionsFor: productionPeakWatch.conditionsFor");
+    expect(source).toContain("availabilityFor: productionPeakWatch.availabilityFor");
+    expect(source).toContain("seatsForProfile: productionPeakWatch.seatsForProfile");
+    expect(source).toContain("providersForProfile: productionPeakWatch.providersForProfile");
+    expect(source).toContain("seatSubstitute: productionPeakWatch.seatSubstitute");
+    expect(source).toContain("appendPark: (record) => appendQueueParkRecord(record)");
+
+    const root = makeTempRoot("gh421-daemon-supervise-only");
+    const { store } = openStore(makeIdentity(root));
+    try {
+      const nowMs = Date.parse("2026-11-12T06:30:00.000Z");
+      const lane = shapeDaemonLane({
+        ref: "GH-745",
+        state: "delivering",
+        harnessKind: "opencode",
+        sessionId: "session-745",
+        spawnOrdinal: 1,
+        providerProfile: "delivery",
+        recordedAt: new Date(nowMs).toISOString(),
+      });
+      expect(appendDaemonLane(store, "seed-daemon-lane", lane).ok).toBe(true);
+      const parks: unknown[] = [];
+      let claimed = 0;
+      const result = await runSupervisionCycle({
+        store,
+        fenceToken: "fence-supervision",
+        ports: {
+          executor: {
+            availability: () => ({ available: false, reason: "lane-executor-unavailable" }),
+            start: async () => undefined,
+            observe: async () => ({ observable: false, progress: "unknown", done: false }),
+            collect: async () => ({ ok: false }),
+            resume: async () => false,
+          },
+          nextAction: () => undefined,
+          claim: () => {
+            claimed += 1;
+            return { ok: false as const, code: "queue.precondition.unmet" };
+          },
+          release: () => false,
+          nowIso: () => new Date(nowMs).toISOString(),
+          peakPause: {
+            parkedRefs: () => [],
+            rulesFor: (profile) => (profile === "delivery" ? SINGLE_WINDOW_RULES : undefined),
+            nowMs: () => nowMs,
+            nowIso: () => new Date(nowMs).toISOString(),
+            stop: async () => "preserved" as const,
+            appendPark: (record) => {
+              parks.push(record);
+              return true;
+            },
+            newEpisodeId: () => "episode-gh421-tc40",
+            seatsForProfile: () => [
+              { seat: "pm", provider: "coding-plan", model: "coding-plan/claude-opus" },
+            ],
+          },
+        },
+      });
+      expect(result.mode).toBe("supervise-only");
+      expect(claimed).toBe(0);
+      expect(parks).toHaveLength(1);
+      expect((parks[0] as { cause?: string } | undefined)?.cause).toBe("peak-window");
+    } finally {
+      removeRoot(root);
+    }
+  }, 30_000);
+});
+
+describe("GH-421 TC-36 production profile context changes per spawn and switch", () => {
+  test("a config change between spawns reaches the next spawn model", async () => {
+    const root = makeHarnessHome("gh421-tc36-spawn");
+    const checkout = makeCheckout(root, "checkout", ORIGIN);
+    const configPath = join(
+      checkout.directory,
+      productionBrand.configDirectoryName,
+      PROVIDER_PROFILES_CONFIG_FILE,
+    );
+    writeFileSync(configPath, PROVIDER_PROFILES_CONFIG);
+    const harness = createProductionQueueHarness({
+      label: "gh421-tc36-spawn",
+      workingDirectory: checkout.directory,
+      originUrl: ORIGIN,
+    });
+    try {
+      expect((await harness.run(["queue", "add", "GH-701", "--json"])).exitCode).toBe(0);
+      await harness.run(["dispatch", "GH-701", "--json"]);
+      const firstSpawn = harness.spawns.find(
+        (spawn) => modelAfterFlag(spawn.args, "--model") !== undefined,
+      );
+      expect(firstSpawn).toBeDefined();
+      expect(modelAfterFlag(firstSpawn?.args ?? [], "--model")).toBe("provider-a/model-large");
+      const firstSpawnCount = harness.spawns.length;
+
+      writeFileSync(
+        configPath,
+        PROVIDER_PROFILES_CONFIG.replace("provider-a/model-large", "provider-a/model-changed"),
+      );
+      expect((await harness.run(["queue", "add", "GH-702", "--json"])).exitCode).toBe(0);
+      await harness.run(["dispatch", "GH-702", "--json"]);
+      const secondSpawn = harness.spawns
+        .slice(firstSpawnCount)
+        .find((spawn) => modelAfterFlag(spawn.args, "--model") !== undefined);
+      expect(secondSpawn).toBeDefined();
+      expect(modelAfterFlag(secondSpawn?.args ?? [], "--model")).toBe("provider-a/model-changed");
+    } finally {
+      harness.dispose();
+      removeHome(root);
+    }
+  }, 60_000);
+
+  test("a production seat switch resumes the same session on the substituted seat model", async () => {
+    const switchConfig = `provider:
+  defaultChain: default
+  credentials:
+    provider-a:
+      sourceKey:
+        style: literal
+        name: PROVIDER_A_KEY
+    provider-b:
+      sourceKey:
+        style: literal
+        name: PROVIDER_B_KEY
+  entries:
+    provider-a:
+      class: subscription
+    provider-b:
+      class: subscription
+  chains:
+    default:
+      entries:
+        - provider-a
+        - provider-b
+      allowPaidFallback: false
+  profiles:
+    tiers:
+      build: {}
+    profiles:
+      base:
+        tier: build
+        providers:
+          - provider-a
+        peakWindows:
+          graceSeconds: 5
+          windows:
+            - { timezone: UTC, startSecondsOfDay: 21600, endSecondsOfDay: 36000, multiplier: 2, bufferBeforeSeconds: 5, bufferAfterSeconds: 5 }
+        seats:
+          pm:
+            model: provider-a/model-large
+            pacingClass: judgment
+            capability: text-only
+      backup:
+        tier: build
+        providers:
+          - provider-b
+        seats:
+          pm:
+            model: provider-b/model-backup
+            pacingClass: judgment
+            capability: text-only
+    preferenceChain:
+      base: base
+      fallbacks:
+        - backup
+lane:
+  liveness-interval: 1000
+  restart-budget: 3
+  disable-worktrees: true
+`;
+    const root = makeHarnessHome("gh421-tc36-switch");
+    const checkout = makeCheckout(root, "checkout", ORIGIN);
+    writeFileSync(
+      join(checkout.directory, productionBrand.configDirectoryName, PROVIDER_PROFILES_CONFIG_FILE),
+      switchConfig,
+    );
+    const admissionMs = Date.parse("2026-11-12T05:59:50.000Z");
+    let watchMs = Date.parse("2026-11-12T06:00:00.000Z");
+    const harness = createProductionQueueHarness({
+      label: "gh421-tc36-switch",
+      workingDirectory: checkout.directory,
+      originUrl: ORIGIN,
+      clock: {
+        nowMs: () => admissionMs,
+        nowIso: () => new Date(watchMs).toISOString(),
+      },
+      runCadenceWait: (cadenceMs) => {
+        watchMs += cadenceMs;
+        return { promise: Promise.resolve(), cancel: () => {} };
+      },
+    });
+    try {
+      expect((await harness.run(["queue", "add", "GH-703", "--json"])).exitCode).toBe(0);
+      await harness.run(["dispatch", "GH-703", "--json"]);
+      const spawnModels = harness.spawns
+        .map((spawn) => modelAfterFlag(spawn.args, "--model"))
+        .filter((model): model is string => model !== undefined);
+      expect(spawnModels).toContain("provider-a/model-large");
+      expect(spawnModels).toContain("provider-b/model-backup");
+    } finally {
+      harness.dispose();
+      removeHome(root);
+    }
+  }, 60_000);
 });
