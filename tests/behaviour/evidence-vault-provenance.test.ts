@@ -6,6 +6,7 @@
  * path and the vault leaves capsule audit facts to the change capsule.
  */
 import { describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -23,6 +24,7 @@ import {
   parseEvidenceRecord,
 } from "@delivery-os/core";
 import {
+  EVIDENCE_BODY_MAX_BYTES,
   EVIDENCE_CHANGE_MAX_BYTES,
   EVIDENCE_DEFAULT_KIND,
   EVIDENCE_KINDS,
@@ -835,6 +837,45 @@ describe("TC-12 evidence provenance, trust levels and content-hash integrity", (
           ],
         },
         "state.store.torn",
+      );
+
+      // Per-body over-cap package: the decoded body exceeds the 10485760-byte cap.
+      const largeBody = new Uint8Array(EVIDENCE_BODY_MAX_BYTES + 1);
+      const largeHash = createHash("sha256").update(largeBody).digest("hex");
+      const largeEntry: PackageEntryDoc = {
+        ref: largeHash,
+        record: {
+          schemaVersion: "delivery.evidence.record.v1",
+          identity: {
+            repositoryId: "repo-1",
+            changeId: "repo-1:GH-438",
+            attemptId: "run-large",
+            contentHash: largeHash,
+          },
+          changeRef: "GH-438",
+          kind: "evidence",
+          summary: "the oversized body",
+          bodyBytes: largeBody.byteLength,
+          producer: { role: "tool", command: "evidence put", toolVersion: "0.1.0" },
+          commit: COMMIT,
+          tree: TREE,
+          environmentFingerprint: ENV_FP,
+          trustLevel: "claimed",
+          createdAt: "2026-12-15T10:00:00.000Z",
+        },
+        bodyBytes: largeBody.byteLength,
+        bodySha256: largeHash,
+        bodyBase64: Buffer.from(largeBody).toString("base64"),
+      };
+      await expectRefusedNoWrites(
+        "per-body-cap",
+        {
+          schemaVersion: validDoc.schemaVersion,
+          repositoryId: "repo-1",
+          changeRef: "GH-438",
+          entries: [largeEntry],
+        },
+        "change.schema.invalid",
       );
 
       // Target over-cap: existing target records plus decoded new bodies exceed the per-change cap.
