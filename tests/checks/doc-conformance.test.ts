@@ -24358,3 +24358,522 @@ describe("GH-721 the reconciled specs pin round-start refresh, stale distinctnes
     expect(failures).toEqual([]);
   });
 });
+
+/**
+ * GH-421 — the owner-decided park-versus-move rule and its documentation
+ * reconciliation (TC-21): TDR-0103 with its index/register rows, the declared
+ * current-truth specs, guides and served command pages state seat switching by
+ * both watches through the shared decision layer, the condition-specific park
+ * causes including the peak-window no-eligible-profile branch, taxonomy v3
+ * `switched`, the surface facts and no-expiry token, substituted-seat duration
+ * evidence, queue release grammar and the delivered seam limits, while every
+ * front-matter marker and existing pinned phrase stays green.
+ */
+const GH421_DECISION =
+  "doc/decisions/TDR-0103-lane-survives-provider-exhaustion-park-or-move.md" as const;
+
+const GH421_SPEC_PAGES = [
+  "doc/spec/features/feature-provider-profiles.md",
+  "doc/spec/features/feature-provider-engine.md",
+  "doc/spec/features/feature-peak-pausing.md",
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/spec/features/feature-resident-daemon.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-board.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-event-taxonomy.md",
+  "doc/spec/features/feature-status-digest.md",
+  "doc/spec/features/feature-queue-ready.md",
+  "doc/spec/features/feature-quality-gates-and-pr.md",
+  "doc/spec/features/feature-merge-verify-deploy.md",
+  "doc/spec/features/feature-verify-gates.md",
+  "doc/spec/features/feature-scheduling-engine.md",
+  "doc/spec/features/feature-supervise.md",
+] as const;
+
+const GH421_GUIDE_PAGES = [
+  "doc/guides/provider-conditions-and-parks.md",
+  "doc/guides/change-lifecycle.md",
+] as const;
+
+const GH421_COMMAND_PAGES = [
+  "doc/planning/oss-tooling/milestones/m1/commands/provider.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/lanes.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/status.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/queue.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/merge.md",
+  "doc/planning/oss-tooling/milestones/m1/commands/verify-gates.md",
+  "doc/planning/oss-tooling/milestones/m2/commands/board.md",
+  "doc/planning/oss-tooling/milestones/m2/commands/events.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/message.md",
+] as const;
+
+type Gh421Row = {
+  readonly page: string;
+  readonly required: readonly string[];
+  readonly stale?: readonly string[];
+};
+
+export const GH421_ROWS: readonly Gh421Row[] = [
+  {
+    page: "doc/spec/features/feature-provider-profiles.md",
+    required: [
+      "Lane seat switching (GH-421, TDR-0103)",
+      "The domain decision layer never imports `provider/profile.ts` — it keeps `../provider/peak.js` as its only domain-to-provider import",
+      "DISPATCH_MAX_SEAT_SWITCHES = 8",
+      "a seat returns to its bound provider between sessions when the condition clears",
+      "never mid-session",
+      "Production resolves profile context per spawn or seat switch",
+      "no production composition injects the daemon's `peakPause` port or a condition-observation seam",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-provider-engine.md",
+    required: ["No silent reordering, substitution, or default chain is invented."],
+  },
+  {
+    page: "doc/spec/features/feature-peak-pausing.md",
+    required: [
+      "Switch first, park only when no profile is eligible (GH-421, TDR-0103)",
+      "the affected seat switches to that substitute for every session spawned after the switch",
+      "one bounded-grace stop through the delivered terminate seam",
+      "same branch and worktree, with no second session and no re-dispatch",
+      "quota-exhausted` (until the limit reset) or `balance-below-floor` (no expiry, no automatic resume, a classified stop naming the top-up)",
+      "Delivered seam limits (GH-421 D-8)",
+      "production `unexpiredStandingPark` and resume `availabilityFor` closures read `peak-window` parks only",
+      "BOARD_BALANCE_BELOW_FLOOR_NO_RESUME = balance-below-floor-no-resume",
+      "no production composition mounts a `peakPause` port",
+    ],
+    stale: ["stop/park/resume land as taxonomy v2"],
+  },
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    required: [
+      "A one-shot dispatch is also the composition that owns its lane's peak-window and provider-condition enforcement",
+      "shared switch-or-park decision layer (`decidePeakWatch`)",
+      "one bounded-grace stop and a preserved-state restart on the substituted seat in the same branch and worktree, no second session",
+      "additive bounded `seatSwitches` on the lane record",
+      "a seat returns to its bound provider between sessions, never mid-session",
+      "Production injects `seatSubstitute` (resolving profile context per spawn or seat switch) and no condition-observation seam",
+      "`dispatch stop <ref> --cause peak-window --until <iso>`",
+      "The cause must be `peak-window`",
+    ],
+    stale: ["the dispatch-owned profile-window watch that parks a one-shot lane"],
+  },
+  {
+    page: "doc/spec/features/feature-resident-daemon.md",
+    required: [
+      "shared switch-or-park watch",
+      "the same pure decision layer the dispatch-owned watch calls",
+      "one `dispatch.attempt/switched` frame under taxonomy v3",
+      "cap `DISPATCH_MAX_SEAT_SWITCHES = 8`",
+      "The production composition mounts no `peakPause` port",
+      "### Event taxonomy v3",
+      "taxonomy v3 is the single spoken version, v1 and v2 are retired rather than served concurrently",
+    ],
+    stale: ["### Event taxonomy v2"],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "`lane.disable-peak-pausing` | boolean | unset | The automatic-pausing exception.",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-board.md",
+    required: [
+      "one additive optional `switched` fact (GH-421: `switched: true` with the current effective seats",
+      "BOARD_PARKED_REASONS",
+      "`peak-window`, `owner-hold`, `quota-exhausted` and `balance-below-floor`",
+      "BOARD_BALANCE_BELOW_FLOOR_NO_RESUME = balance-below-floor-no-resume",
+      "carrying `until: null` and the additive no-expiry token",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    required: [
+      "the provider park/announcement/observation record kinds (three provider record kinds; observation added by GH-420)",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-event-taxonomy.md",
+    required: [
+      "taxonomy v3",
+      "| `dispatch.attempt` | event | — | `started`, `refused`, `completed`, `stop`, `parked`, `resumed`, `switched` |",
+      "`balance-below-floor` park (no expiry, no automatic resume) emits only `park-edge` with `until` absent",
+      "v3 is the single spoken version (TDR-0029; TDR-0103)",
+    ],
+    stale: ["Event taxonomy v2 declares"],
+  },
+  {
+    page: "doc/spec/features/feature-status-digest.md",
+    required: [
+      "STATUS_LANE_PARK_REASONS",
+      "peak-window | owner-hold | quota-exhausted | balance-below-floor",
+      "for `balance-below-floor`, which has no expiry and no automatic resume",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-queue-ready.md",
+    required: [
+      "peak-window",
+      "quota-exhausted",
+      "balance-below-floor",
+      "eight",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-quality-gates-and-pr.md",
+    required: [
+      "**Substituted seats (GH-421).**",
+      "MESSAGE_SUBSTITUTED_SEAT_MAX = 8",
+      "max(0, floor(((endedAt ?? nowMs) - switchedAt) / 1000))",
+      "no policy gate is added",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-merge-verify-deploy.md",
+    required: [
+      "**Substituted-seat evidence (GH-421).**",
+      "MergeContractMetadata` transmits `substitutedSeats`",
+      "no second-review policy gate is added",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-verify-gates.md",
+    required: [
+      "**Substituted-seat citation (GH-421).**",
+      "substituted-seats` name kind",
+      "VERIFY_GATES_MAX_CITATION_NAMES = 8",
+      "VERIFY_GATES_MAX_NAME_CHARS = 120",
+      "no new reason or second-review policy gate is added",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-scheduling-engine.md",
+    required: [
+      "closed eight-cause park vocabulary",
+      "`quota-exhausted` (until the limit reset)",
+      "`balance-below-floor` rides the no-expiry `provider-quota` condition type",
+      "queue release --park quota-exhausted --until <iso>",
+      "refuses `--until`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-supervise.md",
+    required: [
+      "quota-exhausted",
+      "balance-below-floor",
+      "balance-below-floor-no-resume",
+      "QUEUE_PARK_CAUSES",
+      "operator-writable alternative set is the seven other causes",
+    ],
+  },
+  {
+    page: "doc/guides/provider-conditions-and-parks.md",
+    required: [
+      "Lane seat switching and lane parks (GH-421)",
+      "decidePeakWatch",
+      "DISPATCH_MAX_SEAT_SWITCHES = 8",
+      "queue release --park quota-exhausted` requires `--until`",
+      "queue release --park balance-below-floor` refuses it, in both the edge and the command layer",
+      "BOARD_BALANCE_BELOW_FLOOR_NO_RESUME = balance-below-floor-no-resume",
+      "production injects no condition-observation seam and no daemon `peakPause` port",
+    ],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    required: [
+      "Peak windows and provider conditions switch a lane before they park it",
+      "dispatch.attempt/switched",
+      "quota-exhausted` (until the limit reset) or `balance-below-floor` (no expiry, no automatic resume, a classified stop naming the top-up)",
+      "TDR-0103",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/provider.md",
+    required: [
+      "lane seat substitution seam",
+      "shared switch-or-park lane watch",
+      "no new subcommand, flag, or surface is added",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md",
+    required: [
+      "Lane survival (GH-421, TDR-0103)",
+      "decidePeakWatch",
+      "DISPATCH_MAX_SEAT_SWITCHES = 8",
+      "its admitted cause stays `peak-window` only",
+      "additive `switched` facts derived from open `seatSwitches`",
+      "no condition-observation seam or daemon `peakPause` port",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/lanes.md",
+    required: [
+      "additive `switched` lane fact and the lane seat-switch/park causes",
+      "`switched` is the additive optional lane fact (GH-421)",
+      "parked with cause `peak-window`, `quota-exhausted`, or `balance-below-floor`",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/status.md",
+    required: [
+      "STATUS_LANE_PARK_REASONS",
+      "peak-window | owner-hold | quota-exhausted | balance-below-floor",
+      "a `balance-below-floor` park carries no expiry and no automatic resume",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/queue.md",
+    required: [
+      "The lane park vocabulary is eight causes (`QUEUE_PARK_CAUSES`, GH-421)",
+      "`quota-exhausted` pairs with the expiry-carrying condition `provider-window` and requires `--until`",
+      "`balance-below-floor` pairs with the no-expiry condition `provider-quota` and refuses `--until`",
+      "The release grammar is identical in the edge layer and the command layer.",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/merge.md",
+    required: [
+      "Substituted seats",
+      "MESSAGE_SUBSTITUTED_SEAT_MAX = 8",
+      "MergeContractMetadata` transmits `substitutedSeats`",
+      "no second-review policy gate is added",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/verify-gates.md",
+    required: [
+      "substituted-seats` name kind",
+      "VERIFY_GATES_MAX_CITATION_NAMES = 8",
+      "VERIFY_GATES_MAX_NAME_CHARS = 120",
+      "no reason or second-review policy gate is added",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m2/commands/board.md",
+    required: [
+      "additive optional `switched` fact",
+      "closed four-reason set `peak-window`, `owner-hold`, `quota-exhausted`, and `balance-below-floor`",
+      "BOARD_BALANCE_BELOW_FLOOR_NO_RESUME = balance-below-floor-no-resume",
+      "`until: null`",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m2/commands/events.md",
+    required: [
+      "taxonomy v3 delivered by GH-421",
+      "v3 supersedes v1 and v2 as the single spoken version",
+      "0/0/5/7/3/3",
+      "`switched` records the seat, the provider left",
+      "## V1-CONSUMER COMPATIBILITY (v2)",
+    ],
+    stale: ["0/0/5/6/3/3"],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/message.md",
+    required: [
+      "Substituted seats",
+      "MESSAGE_SUBSTITUTED_SEAT_MAX = 8",
+      "max(0, floor(((endedAt ?? nowMs) - switchedAt) / 1000))",
+      "MergeContractMetadata` transmits `substitutedSeats`",
+    ],
+  },
+];
+
+export const gh421TdrViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const tdr = pageText(GH421_DECISION);
+  if (tdr === undefined) {
+    failures.push(`missing decision record: ${GH421_DECISION}`);
+  } else {
+    const normalized = flatDocText(tdr);
+    for (const phrase of [
+      "id: TDR-0103",
+      "status: Proposed",
+      "ados_distribution: internal",
+      "a running lane does not park by default",
+      "share one pure switch-or-park decision layer",
+      "decidePeakWatch",
+      "substituteSeat",
+      "../provider/peak.js",
+      "DISPATCH_MAX_SEAT_SWITCHES = 8",
+      "dispatch.attempt/switched",
+      "taxonomy v3",
+      "peak-window",
+      "quota-exhausted",
+      "balance-below-floor",
+      "BOARD_BALANCE_BELOW_FLOOR_NO_RESUME = balance-below-floor-no-resume",
+      "MESSAGE_SUBSTITUTED_SEAT_MAX = 8",
+      "substituted-seats",
+      "second review stays the coordinator's call",
+      "no production composition injects the condition-observation seam or the daemon's `peakPause` port",
+    ]) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${GH421_DECISION}: missing decision statement: ${phrase}`);
+      }
+    }
+  }
+  const index = pageText("doc/decisions/00-index.md");
+  if (index === undefined || !index.includes("TDR-0103-lane-survives-provider-exhaustion-park-or-move.md")) {
+    failures.push("doc/decisions/00-index.md: missing TDR-0103 row");
+  } else if (!index.includes("| Proposed | 2026-12-30 |")) {
+    failures.push("doc/decisions/00-index.md: TDR-0103 row is not Proposed dated 2026-12-30");
+  }
+  const register = pageText("doc/decisions/00-register.md");
+  if (
+    register === undefined ||
+    !register.includes("TDR-0103") ||
+    !register.includes("Lane survival through provider conditions")
+  ) {
+    failures.push("doc/decisions/00-register.md: missing TDR-0103 row");
+  }
+  return failures;
+};
+
+export const gh421DocViolations = (
+  rows: readonly Gh421Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [
+    ...GH421_SPEC_PAGES,
+    ...GH421_GUIDE_PAGES,
+    ...GH421_COMMAND_PAGES,
+  ].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-421 page set is not the declared specs, guides and command pages");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of row.stale ?? []) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh421FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const expectedDistribution = new Map<string, string>();
+  for (const page of GH421_SPEC_PAGES) expectedDistribution.set(page, "internal");
+  for (const page of GH421_GUIDE_PAGES) expectedDistribution.set(page, "redistributable");
+  for (const page of GH421_COMMAND_PAGES) {
+    if (page.endsWith("milestones/m6/commands/message.md")) {
+      expectedDistribution.set(page, "redistributable");
+    }
+  }
+  expectedDistribution.set(GH421_DECISION, "internal");
+  for (const [page, expected] of expectedDistribution) {
+    const text = pageText(page);
+    if (text === undefined) {
+      failures.push(`${page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.ados_distribution) !== expected) {
+      failures.push(`${page}: ados_distribution is not ${expected}`);
+    }
+    if (GH421_SPEC_PAGES.includes(page as (typeof GH421_SPEC_PAGES)[number]) || GH421_GUIDE_PAGES.includes(page as (typeof GH421_GUIDE_PAGES)[number])) {
+      const links = (parsed.links ?? {}) as Record<string, unknown>;
+      const relatedChanges = Array.isArray(links.related_changes)
+        ? links.related_changes.map(String)
+        : [];
+      if (!relatedChanges.includes("GH-421")) {
+        failures.push(`${page}: related_changes does not include GH-421`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-421 TC-21 TDR-0103, declared specs, guides and command pages state the switch-or-park truth", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the page set, delivered statements, TDR-0103 rows and front matter are green", () => {
+    expect(GH421_SPEC_PAGES.length).toBe(16);
+    expect(GH421_GUIDE_PAGES.length).toBe(2);
+    expect(GH421_COMMAND_PAGES.length).toBe(10);
+    expect(gh421DocViolations(GH421_ROWS, pageText)).toEqual([]);
+    expect(gh421TdrViolations(pageText)).toEqual([]);
+    expect(gh421FrontMatterViolations(pageText)).toEqual([]);
+  });
+
+  test("a removed required phrase or injected stale phrase fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH421_ROWS) {
+      const original = pageText(row.page) ?? "";
+      const flatOriginal = flatDocText(original);
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(flatOriginal, flatDocText(phrase)) : pageText(page);
+        const found = gh421DocViolations(GH421_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of row.stale ?? []) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh421DocViolations(GH421_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("missing TDR row or dropped front-matter marker fails by name", () => {
+    expect(
+      gh421TdrViolations((page) =>
+        page === "doc/decisions/00-index.md" ? (pageText(page) ?? "").replaceAll("TDR-0103", "TDR-XXXX") : pageText(page),
+      ).join("\n"),
+    ).toContain("doc/decisions/00-index.md: missing TDR-0103 row");
+    expect(
+      gh421FrontMatterViolations((page) =>
+        page === "doc/spec/features/feature-board.md"
+          ? (pageText(page) ?? "").replace("ados_distribution: internal", "ados_distribution: redistributable")
+          : pageText(page),
+      ).join("\n"),
+    ).toContain("doc/spec/features/feature-board.md: ados_distribution is not internal");
+    expect(
+      gh421FrontMatterViolations((page) =>
+        page === "doc/guides/change-lifecycle.md"
+          ? (pageText(page) ?? "").replace(", \"GH-421\"", "")
+          : pageText(page),
+      ).join("\n"),
+    ).toContain("doc/guides/change-lifecycle.md: related_changes does not include GH-421");
+  });
+});

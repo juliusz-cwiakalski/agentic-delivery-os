@@ -8,8 +8,8 @@ owners: ["engineering"]
 service: delivery-os
 summary: "The provider v1 engine: the typed provider configuration branch and shipped defaults, deterministic subscription-first chain resolution with ten skip reasons, zone-aware peak and subscription-quota evaluation combined by MAX, the quota-headroom condition and projection verdicts over the effective peak multiplier schedule, the provider observation ledger record and shared refresh seam, the typed spend-ceiling budget gate over one ref-scoped totals read, named self-expiring parks persisted as provider.park ledger records and folded into provider-parks.json, fail-loud announcements, credential-port-only quota authorization over the closed four-style source vocabulary with the classified credential-failure projection riding the rendered refusal and the log line, offline simulation and legacy policy migration, the read-only `provider explain` member, the eight-member `provider` CLI family mounted as the twenty-ninth prompt-required one, after `loop` (the 40-family mount), the five provider-engine error identities, and the pure-core / provider-quota / time-zone adapter boundaries."
 links:
-  related_changes: ["GH-182", "GH-234", "GH-175", "GH-176", "GH-224", "GH-231", "GH-350", "GH-375", "GH-377", "GH-394", "GH-412", "GH-419", "GH-436", "GH-437", "GH-529", "GH-420"]
-  related_decisions: ["ADR-0003", "ADR-0005", "ADR-0007", "ADR-0013", "ADR-0014", "PDR-0006", "TDR-0059", "TDR-0060", "TDR-0061", "TDR-0062", "TDR-0063", "TDR-0064", "TDR-0075", "TDR-0087"]
+  related_changes: ["GH-182", "GH-234", "GH-175", "GH-176", "GH-224", "GH-231", "GH-350", "GH-375", "GH-377", "GH-394", "GH-412", "GH-419", "GH-436", "GH-437", "GH-529", "GH-420", "GH-421"]
+  related_decisions: ["ADR-0003", "ADR-0005", "ADR-0007", "ADR-0013", "ADR-0014", "PDR-0006", "TDR-0059", "TDR-0060", "TDR-0061", "TDR-0062", "TDR-0063", "TDR-0064", "TDR-0075", "TDR-0087", "TDR-0103"]
   contracts:
     - "packages/core/src/contracts/provider.ts"
     - "packages/core/src/contracts/provider-profile.ts"

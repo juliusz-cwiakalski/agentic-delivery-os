@@ -3,7 +3,8 @@
 Status: Delivered M0-S9; M1-S4 (GH-225) delivered and extends the gate
 set to config-declared gates; GH-493 binds the appended single-target record
 head to the resolved request's asserted source head; GH-568 adds the non-gating
-held-landing evaluator hook after the battery. Implemented contract.
+held-landing evaluator hook after the battery; GH-421 adds the additive
+`substituted-seats` name kind to the squash-preflight citation. Implemented contract.
 
 ## NAME
 
@@ -22,6 +23,15 @@ Runs the local gate battery for a change or PR: lifecycle finalization
 scan, squash preflight, plus repo-declared gates from config (versioned
 data). Every verdict cites its evidence. Catches red pipelines, missing
 jobs, and vacuous greens.
+
+`squash-preflight` carries the additive bounded `substituted-seats` name kind
+(GH-421, TDR-0103) when `VerifyGatesFacts.substitutedSeats` is present:
+`VERIFY_GATES_NAME_KINDS` and `GATE_NAME_KINDS["squash-preflight"]` include
+`substituted-seats`, whose citation names each seat, provider and model moved
+from and to, and the duration in seconds within
+`VERIFY_GATES_MAX_CITATION_NAMES = 8` and `VERIFY_GATES_MAX_NAME_CHARS = 120`.
+No substitutions yields byte-identical output, and no reason or second-review
+policy gate is added.
 
 A full battery evaluation that is not refused for narrowed suite breadth
 appends one gate-verification record. On the single-target path its `headSha`

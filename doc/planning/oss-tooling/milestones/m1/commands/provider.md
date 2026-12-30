@@ -2,7 +2,8 @@
 
 Status: shipped (M0-S13 engine; M1-S21 profiles and watching; GH-350 simulation,
 migration, watch freshness, and the mount; GH-419 live response shapes; GH-420
-quota headroom, observation ledger, projection and read-only explain). Shipped
+quota headroom, observation ledger, projection and read-only explain; GH-421
+lane seat substitution seam). Shipped
 behavior summarized.
 
 ## NAME
@@ -79,7 +80,12 @@ on demand at dispatch admission and on the resident daemon heartbeat cadence
 with no new cadence key beyond `maxAgeSeconds`; the read-only
 `provider watch status` and `provider explain` surfaces perform zero state writes
 and zero live fetches, with `provider explain` deriving the same history-derived
-samples.
+samples. The same admission seat-substitution function is injected as a seam into
+the shared switch-or-park lane watch (dispatch-owned and resident daemon, GH-421,
+TDR-0103): before parking a lane it asks whether a later eligible profile supplies
+a valid available seat, and the profile context is resolved per spawn or seat
+switch. `provider profile resolve` keeps answering the selection decision every
+spawn runs; no new subcommand, flag, or surface is added.
 
 `provider simulate` replays one resolution from a bounded fixture with zero
 state, credential, network, spend, or local-context effect, so a decision can

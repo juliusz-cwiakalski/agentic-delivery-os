@@ -69,8 +69,15 @@ the sha, operation, template, context hash and trailer lines, and `pr` and
 | `show` | Every template the operation kind declares, with its id, channel, winning layer, declaring layers and the template body; `--layers` adds each declaring layer, the templates it contributes and their contributed override diffs. |
 | `lint` | The template count and every failure: a template whose `from` path does not exist for its operation, a trailer key outside the vocabulary, a limit above the global cap, and a layer document that does not parse. A failure exits 1 with the user-validation projection. |
 | `explain` | The operation, template id, template version, context hash and trailers `commit.telemetry` recorded for that commit; a commit with no record is refused rather than guessed. |
-| `pr` | `{ref, surface: "pr", title, body}`: the title is the contract's delivery request title, and the body is the description, then `## Evidence` when evidence is supplied, then `## Risk and rollback` with at most three declared risk pairs, then `Closes #<n>` when the contract declares `deliveryRequest.closes` and a pull request number is resolved, `Refs #<n>` when a number is resolved otherwise, or the `Refs: <ref>` trailer when none is. |
-| `landing` | `{ref, surface: "landing", title, body}`: the declared squash title and the authored squash body with its bounded `Evidence:` block when evidence is supplied, its `Refs`, optional `Areas`, `Generated-by`, optional `Co-authored-by` trailers and `Closes: #<n>` only under the same declaration. |
+| `pr` | `{ref, surface: "pr", title, body}`: the title is the contract's delivery request title, and the body is the description, then `## Evidence` when evidence is supplied, then `## Risk and rollback` with at most three declared risk pairs, then `Closes #<n>` when the contract declares `deliveryRequest.closes` and a pull request number is resolved, `Refs #<n>` when a number is resolved otherwise, or the `Refs: <ref>` trailer when none is. When the lane records carry `seatSwitches` entries, an additive bounded `Substituted seats` block follows with at most `MESSAGE_SUBSTITUTED_SEAT_MAX = 8` entries naming the seat, the provider and model moved from and to, the cause and the duration in seconds; with no substitution the output is byte-identical to the delivered report. |
+| `landing` | `{ref, surface: "landing", title, body}`: the declared squash title and the authored squash body with its bounded `Evidence:` block when evidence is supplied, its `Refs`, optional `Areas`, `Generated-by`, optional `Co-authored-by` trailers and `Closes: #<n>` only under the same declaration. When substitutions exist it carries the same additive `Substituted seats` block from `MessageDeliveryTextFacts.substitutedSeats`; `MergeContractMetadata` transmits `substitutedSeats` into the landing composition. |
+
+A substituted-seat entry's duration is computed as
+`max(0, floor(((endedAt ?? nowMs) - switchedAt) / 1000))` seconds, from the
+switch's recorded instant to its end (or now while open); entry lines stay
+within `MESSAGE_GLOBAL_LIMITS.trailerLineMax`. Whether substituted work needs a
+second review is not decided by the message layer and no policy gate is added
+(TDR-0103).
 
 The tag channel carries `tagSubjectMax` 120 and `tagLineMax` 120 for
 `archive.tag.v1` while `commit`, `pr` and `squash` keep the `subjectMax` 72

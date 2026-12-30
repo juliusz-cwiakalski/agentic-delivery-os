@@ -52,6 +52,26 @@ the observation ledger are described in the provider and peak-pausing specs.
 GH-599 review role-launch seat resolution and running-lane re-resolution are out
 of scope.
 
+Lane survival (GH-421, TDR-0103): the dispatch-owned watch is the shared
+switch-or-park decision layer (`decidePeakWatch`) with the admission profile
+engine's seat-substitution seam injected from the app caller. When a seat's
+bound provider is affected by a peak window, `quota-exhausted` or
+`balance-below-floor`, the watch first moves the affected seat to the next
+eligible profile for every session spawned after the switch (one bounded-grace
+stop and preserved-state restart in the same branch and worktree, one
+`dispatch.attempt/switched` event under taxonomy v3, additive bounded
+`seatSwitches` on the lane record with cap `DISPATCH_MAX_SEAT_SWITCHES = 8`, and
+a return to the bound provider between sessions when the condition clears — never
+mid-session). Only when no profile supplies a substitute does the lane park:
+`peak-window` with `until` at the effective window end, `quota-exhausted` with
+`until` at the limit reset, or `balance-below-floor` with no expiry and no
+automatic resume. Production injects `seatSubstitute` and resolves profile
+context per spawn or seat switch; production injects no condition-observation seam
+or daemon `peakPause` port, and its standing-park and resume closures read
+`peak-window` parks only. `dispatch status` carries additive `switched` facts
+derived from open `seatSwitches` and the park fact over the lane park causes
+(`peak-window`, `quota-exhausted`, `balance-below-floor`).
+
 Spawns or resumes the lifecycle session for one change through the configured
 harness adapter, watches it with progress-based liveness, classifies the outcome
 through the shared classifier, and derives the result from artifact, tracker,
@@ -450,7 +470,9 @@ files can never steer a typed answer.
 ## OPERATOR STOP
 
 `dispatch stop <ref> --cause peak-window --until <iso>` requests the same
-bounded-grace stop the dispatch-owned window watch sends. A lane is running only
+bounded-grace stop the dispatch-owned watch sends; its admitted cause stays
+`peak-window` only (the lane watch also parks at `quota-exhausted` and
+`balance-below-floor`, but the operator stop grammar is unchanged). A lane is running only
 when its newest durable lane record is `active`, carries a session identity, and
 has no open park of any cause; a terminal, absent, session-less, already-parked,
 or unconfirmed-terminate lane is refused `queue.precondition.unmet` with the
@@ -462,7 +484,8 @@ complete watcher-shaped park record is appended only after a confirmed terminate
 the owning invocation withholds terminal classification for at least the applied
 grace plus one observation cadence after collection resolves, re-reads the park,
 keeps renewing the lease, and waits and resumes at the declared end. A resume
-or re-dispatch of a lane whose standing peak-window park has not yet expired is
+or re-dispatch of a lane whose standing peak park (`peak-window`,
+`quota-exhausted` or `balance-below-floor`) has not yet expired is
 refused before any session starts with the dispatch-family
 `dispatch.resume-parked` row at exit 2 (category `transient`, retryable,
 `not_landed`, `platform-provider`); it names the park's cause and `until` in the
@@ -525,8 +548,9 @@ $ <binary> dispatch stop GH-354 --cause peak-window --until 2026-11-12T10:00:00Z
 whose plan declares two or more member repository keys, at exit `1`, projection
 `user-validation`, category `user`, non-retryable, consequence `not_landed`,
 after one bounded local plan read. The `dispatch.resume-parked` row is the pre-session
-refusal of a resume or re-dispatch whose lane's standing peak-window park has
-not expired: exit `2`, projection `platform-provider`, category `transient`,
+refusal of a resume or re-dispatch whose lane's standing peak park
+(`peak-window`, `quota-exhausted` or `balance-below-floor`) has not expired:
+exit `2`, projection `platform-provider`, category `transient`,
 retryable, consequence `not_landed`, with a remediation to resume after the
 park's recorded `until` (the park stands and nothing was written); the summary
 names the park's cause and `until`. The `dispatch.resume-not-started` row is the
