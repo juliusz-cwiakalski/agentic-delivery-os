@@ -543,3 +543,26 @@ notes:
       changeset; no blockers.
     type: info
     date: "2026-12-30"
+
+  - text: >-
+      PH-06 completed (executor coder; delivery complete 1fe3af9b5): steps
+      PH-06-S01 (commit d5e9cbff7), PH-06-S02 (commit 1563e3864) and PH-06-S03
+      (commit fd5f0353e, handover landed) landed; phase commit 4e09823f3
+      `feat(commit): pin v3 compatibility and verify release gates`; contract
+      path-sync revisions 20-22 (1a0afc0e2, e1c13e5bd, af3aa9317) expanded scope
+      for static-gate fixes (biome format on 23 GH-421 files; 27 per-test
+      timeouts; verify-gates domain local substituted-seat type without
+      messages import; production passes readSubstitutedSeats via
+      VerifyGatesRuntimeOptions; provider-profile census 5->6; verify-gates read
+      budget 2->4; pm-notes absolute path sanitized); gate fixes 6a2078281,
+      491980d9a, 982cc1f01. Verify: cmd-docs 339 pass 0 fail 1653 expects;
+      cmd-compat 577 pass 0 fail (19 files); pnpm typecheck exit 0; pnpm check
+      (ts-aggregate) exit 0 18656 pass 0 fail 257865 expects (log
+      tmp/tmpdir/ts-aggregate-rerun.log); jaiship lint change GH-421 pass at
+      rev 22. doc-conformance TC-21 extended with GH-421 statements and single
+      changeset pin. No open items/blockers; production unexpiredStandingPark
+      peak-window-only remains an out-of-scope observation documented in
+      TDR-0103 D-8. Fold advanced delivery -> review via workflow next. Next:
+      local review round 1 via @reviewer.
+    type: info
+    date: "2026-12-30"
