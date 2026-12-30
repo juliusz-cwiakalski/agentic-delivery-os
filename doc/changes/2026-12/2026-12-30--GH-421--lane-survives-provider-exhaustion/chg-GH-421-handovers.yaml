@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-421"
-revision: 3
+revision: 4
 generatedBy: "step handover"
 handovers:
   - phase: "PH-02"
@@ -40,4 +40,15 @@ handovers:
     nextInputs:
       - "Bounded lane seatSwitches record from PH-01/PH-03"
       - "PH-06: confirm MESSAGE_SUBSTITUTED_SEAT_MAX allowance."
+    evidence: []
+  - phase: "PH-05"
+    done:
+      - "PH-05-S01: TDR-0103 and decisions index/register rows."
+      - "PH-05-S02: 29 declared docs reconciled to delivered truth."
+      - "PH-05-S03: doc-conformance TC-21 refreshed; cmd-docs 337 pass."
+    deviations: []
+    openRisks:
+      - "Register last_updated pinned at 2026-12-29; production seam limits documented."
+    nextInputs:
+      - "Reconciled docs and TDR-0103 read back by PH-06."
     evidence: []
