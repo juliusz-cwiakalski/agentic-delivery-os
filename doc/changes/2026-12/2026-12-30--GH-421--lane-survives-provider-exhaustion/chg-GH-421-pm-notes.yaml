@@ -315,3 +315,41 @@ notes:
       resumes @coder to record the three step landings and commit PH-01.
     type: info
     date: "2026-12-30"
+  - text: >-
+      Contract revised through revision 13 (commits 8b1791a6d rev11, 8b46db0a6
+      rev12 notes, 408c1cf78 rev13): PH-01 step actions shortened to fit the
+      step.done commit caps (S01 669, S02 449, S03 601 chars; detail moved to
+      the implementation-decision-details note), PH-02/05/06 over-cap actions
+      also shortened, `tests/structure/content-inventory.test.ts` added to
+      PH-01 and PH-01-S03 instructing EXECUTABLE_ALLOWANCES updates for the 7
+      new exports; plan validate valid; lint change path-only red
+      `change.paths.unmodified` at PH-01 `packages/core/src/contracts/
+      provider-profile.ts` (known non-clearable mid-delivery). Coder resumed
+      and updated content-inventory (14 pass; cmd-switch 24 files 303 pass;
+      cmd-taxonomy 16 files 88 pass; pnpm typecheck green), but `jaiship
+      preflight GH-421` is red at work.commands.cmd-compat because
+      `tests/checks/privacy-release.test.ts` requires the changeset
+      `.changeset/gh-421-lane-survives-provider-exhaustion-minor.md` for the 55
+      release-affecting paths changed in PH-01, and the changeset was declared
+      only in PH-06. Blocker ref 2 published (owner pm, due PH-01, commit
+      bd76b5414, which also swept the content-inventory edit). Blockers: ref 1
+      resolved by the shortened actions (cleared); ref 2 addressed by a
+      contract revision moving changeset creation to PH-01 (PH-06 verifies it).
+      Retro: path-lint and preflight must be run in the planned end-state, and
+      release-affecting early phases must create the changeset up front rather
+      than only in the final phase. Next: @contract-author revises contract
+      (revision 14) to add the changeset to PH-01 paths/action and adjust
+      PH-06, then coder creates the changeset, re-runs preflight green, records
+      the three PH-01 step landings and commits PH-01.
+    type: info
+    date: "2026-12-30"
+  - text: >-
+      Retro (PH-01 preflight blocker 2): contract revision 13 passed lint/plan
+      validation but preflight failed `cmd-compat` because `privacy-release`
+      requires the five-package changeset once release-affecting paths change;
+      the contract declared the changeset only in PH-06. Prevention: declare
+      every artifact required by an always-run gate command (e.g. changeset) in
+      the first phase that changes the triggering paths, and run preflight
+      against the end-state of the first phase before step recording.
+    type: retro
+    date: "2026-12-30"
