@@ -412,3 +412,17 @@ notes:
       dispatched to @coder.
     type: info
     date: "2026-12-30"
+
+  - text: >-
+      PH-03 complete (executor coder): steps PH-03-S01 (commit db2db7950),
+      PH-03-S02 (commit 15afb67e9), PH-03-S03 (commit b4b1aa3a3) landed;
+      handover PH-03 confirmed. Verify: cmd-surfaces 11 files 128 pass;
+      pnpm typecheck exit 0; jaiship preflight GH-421 pass 8 checks 0 misses
+      (green change.preflight.v1; log tmp/tmpdir/gh421-preflight.log).
+      Switched facts on status/lanes/board, extended park reason sets,
+      board no-expiry token; paths synced rev 16/17 for
+      app/dispatch-lane-view.ts and content-inventory.test.ts. No blockers;
+      known path-only lint red change.paths.unmodified remains non-clearable
+      mid-delivery. Next: PH-04.
+    type: info
+    date: "2026-12-30"
