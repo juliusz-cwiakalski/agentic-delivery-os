@@ -566,3 +566,52 @@ notes:
       local review round 1 via @reviewer.
     type: info
     date: "2026-12-30"
+
+  - text: >-
+      Local review round 1 (reader reviewer, round 1, model zai-coding-plan/
+      glm-5.4, round-start commit 0d4c0b3ce): FAIL (findings commit 99193d134
+      RFIND-19..26 plus obligation-mutate auto-recorded RFIND-14..18; verdict
+      commit 68d37786f; record code-review/review-iter-1.md; round 2 earned
+      allowed=yes). Material findings (6): RFIND-19 code (quota-exhausted and
+      balance-below-floor arms unreachable in production: production binds no
+      conditionsFor, unexpiredStandingPark reads peak-window parks only, no
+      production composition mounts daemon peakPause; ticket Required behaviour
+      1/2/4 pass on injected fixtures only); RFIND-14..18 coverage (five
+      targeted mutations survived: prod-context-cache PROOF-01, same-provider
+      PROOF-01, unconfirmed-switch PROOF-02, below-floor-stop PROOF-05/06).
+      Useful accepted by PM with expiry 2027-03-31: RFIND-20 (seat condition
+      keyed on nomination profile label), RFIND-21 (switchedFact lists only
+      substituted seats + duplicated helper), RFIND-22/23/24 (out-of-scope
+      process: verify-change ledger read, base-leg ERRORs, obligation-mutate
+      round recording). Cosmetic accepted: RFIND-25 (identical switch branches/
+      dead check), RFIND-26 (source-text daemon peakPause pin). Follow-up
+      ticket PROPOSALS awaiting owner approval (PM does not create tickets
+      autonomously per pm-instructions): (1) verify change reads null pm-notes
+      phase timestamps on typed-engine lanes (packages/core/src/domain/
+      verify-change.ts); (2) obligation mutate ignores round when recording
+      survived mutations (packages/core/src/domain/obligation-mutate.ts);
+      (3) committed GH-421 mutation fault sets / avoid new-export imports in
+      shared suites for base-leg ERRORs. Reopened state delivery (commit
+      c54635262, reason RFIND-19). Next: @contract-author revises contract to
+      add remediation scope for RFIND-19 (production conditionsFor over
+      provider.park/provider.observation ledger, condition-aware
+      unexpiredStandingPark/availabilityFor, daemon peakPause mount or
+      owner-accepted descope with follow-up ticket) and RFIND-14..18
+      mutation-killing production-world assertions, plus doc/TDR-0103 updates
+      for the changed truth; then @coder remediates, @doc-syncer re-syncs, and
+      @reviewer runs round 2.
+    type: info
+    date: "2026-12-30"
+  - text: >-
+      Retro (review round 1): the contract's PH-05/TDR-0103 D-8 accepted
+      production seam limits (no conditionsFor/no daemon peakPause mount,
+      peak-window-only closures) while the ticket requires running lanes to
+      survive quota exhaustion and below-floor balance in production; the
+      reviewer raised this material (RFIND-19) plus five mutation-surviving
+      coverage gaps (RFIND-14..18). Prevention: have the contract author confirm
+      every ticket-required production path is wired in the real composition
+      (not only injected-seam fixtures) and require production-resolution-world
+      assertions per new predicate before review, and verify targeted mutation
+      capability during contract design.
+    type: retro
+    date: "2026-12-30"
