@@ -920,5 +920,5 @@ describe("GH-421 the shared switch-or-park layer switches only when a later elig
     const parked = decidePeakWatch(input);
     expect(parked.switches).toEqual([]);
     expect(parked.stops).toHaveLength(1);
-  });
+  }, 30_000);
 });

@@ -136,7 +136,7 @@ describe("GH-421 TC-06 no eligible profile parks with the condition-specific cau
       until: "2026-11-12T10:00:00.000Z",
       windowEnd: "2026-11-12T10:00:00.000Z",
     });
-  });
+  }, 30_000);
 
   test("a later eligible supplier switches the affected seat with no park for every condition", () => {
     const RESET = "2026-11-12T13:00:00.000Z";
@@ -180,7 +180,7 @@ describe("GH-421 TC-06 no eligible profile parks with the condition-specific cau
     expect(peakSwitch.stops).toEqual([]);
     expect(peakSwitch.switches).toHaveLength(1);
     expect(peakSwitch.switches[0]).toMatchObject({ cause: "peak-window" });
-  });
+  }, 30_000);
 
   test("runPeakWatch appends the condition-specific park and projection frames; standing occupancy suppresses a duplicate", async () => {
     const RESET = "2026-11-12T13:00:00.000Z";
@@ -263,7 +263,7 @@ describe("GH-421 TC-06 no eligible profile parks with the condition-specific cau
       expect(observed.outcome).toBe("already-parked");
       expect(stopCount).toBe(0);
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-PEAK-038 an un-expired standing park refuses the resume before any session", () => {

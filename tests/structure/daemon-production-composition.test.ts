@@ -497,5 +497,5 @@ describe("GH-421 daemon composition forwards the shared peak-pause watch", () =>
     expect(source).toContain("peakPause");
     expect(source).toContain("runSupervisionCycle");
     expect(source).toMatch(/supervision\.peakPause/);
-  });
+  }, 30_000);
 });

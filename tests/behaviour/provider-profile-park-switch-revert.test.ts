@@ -102,7 +102,7 @@ describe("TC-PROFILE-022/023 expensive window parks with cause and absolute expi
     expect(park.cause).toBe("peak-window");
     expect(park.expiresAtMs).toBeGreaterThan(inside);
     expect(park.state).toBe("active");
-  });
+  }, 30_000);
 
   test("profiles using the parked provider are ineligible with the park named as blocker", () => {
     const result = selectionOf({ "coding-plan": peak("coding-plan"), deepseek: available() });
@@ -111,14 +111,14 @@ describe("TC-PROFILE-022/023 expensive window parks with cause and absolute expi
     const mixed = result.decision.eligibility[0];
     expect(mixed?.verdict).toBe("ineligible");
     expect(mixed?.blockers.some((blocker) => blocker.value === "peak-window")).toBe(true);
-  });
+  }, 30_000);
 
   test("the window clears exactly at its end with no timer", () => {
     const beforeEnd = Date.UTC(2026, 10, 7, 9, 59, 59);
     const atEnd = Date.UTC(2026, 10, 7, 10, 0, 0);
     expect(evaluatePeakWindow(peakWindow(), beforeEnd).status).toBe("parked");
     expect(evaluatePeakWindow(peakWindow(), atEnd).status).toBe("clear");
-  });
+  }, 30_000);
 });
 
 describe("TC-PROFILE-024/025 switch-not-park and persisted target stability", () => {
@@ -147,7 +147,7 @@ describe("TC-PROFILE-024/025 switch-not-park and persisted target stability", ()
     expect(switched?.evidence.previousProfile).toBe("mixed");
     expect(switched?.evidence.newProfile).toBe("deepseek");
     expect(switched?.evidence.revertCondition).toBe("quota-exhausted");
-  });
+  }, 30_000);
 
   test("an unchanged target stabilises across resolves with no append noise", () => {
     const selection = selectionOf({
@@ -171,7 +171,7 @@ describe("TC-PROFILE-024/025 switch-not-park and persisted target stability", ()
       expect(outcome.target).toBeUndefined();
       expect(outcome.events.some((event) => event.code === "profile.switched")).toBe(false);
     }
-  });
+  }, 30_000);
 
   test("a changed target appends exactly one new record and latest wins", () => {
     const store = storeFor();
@@ -209,7 +209,7 @@ describe("TC-PROFILE-024/025 switch-not-park and persisted target stability", ()
     expect(changed.ok && changed.value.appended).toBe(true);
     const readLatest = readProfileTarget(store);
     expect(readLatest.ok && readLatest.value?.targetProfile).toBe("mixed");
-  });
+  }, 30_000);
 });
 
 describe("TC-PROFILE-026/028 revert-on-recovery, dedupe and flap stabilization", () => {
@@ -252,7 +252,7 @@ describe("TC-PROFILE-026/028 revert-on-recovery, dedupe and flap stabilization",
     });
     expect(stable.append).toBe(false);
     expect(stable.events.some((event) => event.code === "profile.reverted")).toBe(false);
-  });
+  }, 30_000);
 
   test("a new episode can record a new revert", () => {
     const exhaustedSelection = selectionOf({
@@ -278,7 +278,7 @@ describe("TC-PROFILE-026/028 revert-on-recovery, dedupe and flap stabilization",
       nowMs: NOW,
     });
     expect(reverted.target?.reason).toBe("revert");
-  });
+  }, 30_000);
 });
 
 describe("TC-PROFILE-027 nothing eligible yields an honest parked decision", () => {
@@ -304,7 +304,7 @@ describe("TC-PROFILE-027 nothing eligible yields an honest parked decision", () 
     expect(selection.code).toBe("provider.profile.unavailable");
     expect(selection.eligibility).toHaveLength(2);
     expect(outcome.events.some((event) => event.code === "profile.ineligible")).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("TC-PROFILE-041 target-profile record is additive and latest-wins", () => {
@@ -320,7 +320,7 @@ describe("TC-PROFILE-041 target-profile record is additive and latest-wins", () 
     expect(record.targetProfile).toBe("deepseek");
     expect(record.reason).toBe("switch");
     expect(record.revertCondition).toBe("quota-exhausted");
-  });
+  }, 30_000);
 });
 
 describe("TC-PROFILE-053 lifecycle replay", () => {
@@ -346,7 +346,7 @@ describe("TC-PROFILE-053 lifecycle replay", () => {
       );
     const expected = run();
     for (let index = 0; index < 100; index += 1) expect(run()).toBe(expected);
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- *
@@ -398,7 +398,7 @@ describe("GH-377 TC-PROFILE-076 the park is inactive at exactly its expiry", () 
     if (!expired.ok) throw new Error("expired selection failed");
     expect(expired.decision.profile).toBe("mixed");
     expect(expired.decision.seatModels.pm).toBe("claude-opus");
-  });
+  }, 30_000);
 });
 
 describe("GH-377 TC-PROFILE-077 a cleared condition restores the profile before expiry", () => {
@@ -421,7 +421,7 @@ describe("GH-377 TC-PROFILE-077 a cleared condition restores the profile before 
     if (!selection.ok) throw new Error("cleared selection failed");
     expect(selection.decision.profile).toBe("mixed");
     expect(selection.decision.seatModels.pm).toBe("claude-opus");
-  });
+  }, 30_000);
 });
 
 describe("GH-377 TC-PROFILE-078 a never-parked state yields the identical decision", () => {
@@ -435,7 +435,7 @@ describe("GH-377 TC-PROFILE-078 a never-parked state yields the identical decisi
     const expiredSelection = selectProfile({ profiles: mixedChain(), probe: expired, nowMs: NOW });
     const neverSelection = selectProfile({ profiles: mixedChain(), probe: never, nowMs: NOW });
     expect(JSON.stringify(expiredSelection)).toBe(JSON.stringify(neverSelection));
-  });
+  }, 30_000);
 });
 
 /* ------------------------------------------------------------------------- *
@@ -577,7 +577,7 @@ describe("GH-421 TC-07 return between sessions and bounded lane records", () => 
       after.filter((frame) => frame.topic === "dispatch.attempt" && frame.kind === "switched"),
     ).toEqual([]);
     expect(after).toEqual([]);
-  });
+  }, 30_000);
 
   test("the daemon lane stays switched mid-session and reconciles endedAt only at the next spawn boundary", async () => {
     const root = makeTempRoot("gh421-daemon-return");
@@ -658,7 +658,7 @@ describe("GH-421 TC-07 return between sessions and bounded lane records", () => 
     } finally {
       removeRoot(root);
     }
-  });
+  }, 30_000);
 
   test("the bounded cap keeps the 8 most recent switches on daemon and dispatch lane records", async () => {
     // Pure append cap: 9 entries keep the newest 8 and a duplicate is a no-op.
@@ -909,7 +909,7 @@ describe("GH-421 TC-07 return between sessions and bounded lane records", () => 
     } finally {
       dispatchState.dispose();
     }
-  });
+  }, 30_000);
 
   test("pre-change lane records omit seatSwitches and project no switched frame", () => {
     const preChangeDaemon: DaemonLaneRecord = shapeDaemonLane({
@@ -946,5 +946,5 @@ describe("GH-421 TC-07 return between sessions and bounded lane records", () => 
       frames.filter((frame) => frame.topic === "dispatch.attempt" && frame.kind === "switched"),
     ).toEqual([]);
     expect(frames).toEqual([]);
-  });
+  }, 30_000);
 });

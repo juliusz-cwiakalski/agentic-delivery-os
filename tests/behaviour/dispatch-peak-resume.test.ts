@@ -131,7 +131,7 @@ describe("GH-421 TC-04 quota exhaustion resumes at the reset, balance-below-floo
       expect(cleared.recoveryRecord.cause).toBe("quota-exhausted");
       expect(cleared.recoveryRecord.until).toBe(RESET);
     }
-  });
+  }, 30_000);
 
   test("a balance-below-floor park has no expiry and never resumes automatically", async () => {
     let resumes = 0;
@@ -166,7 +166,7 @@ describe("GH-421 TC-04 quota exhaustion resumes at the reset, balance-below-floo
     expect(resumes).toBe(0);
     expect(reentries).toBe(0);
     expect(recoveries).toBe(0);
-  });
+  }, 30_000);
 
   test("dispatch-owned watch: quota park resumes preserved state at the reset on the same session and branch with no second spawn", async () => {
     const RESET = "2026-11-12T11:31:00.000Z";

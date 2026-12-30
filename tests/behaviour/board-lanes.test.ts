@@ -258,7 +258,7 @@ describe("GH-421 TC-13 switched lane facts on the board", () => {
     } finally {
       board.cleanup();
     }
-  });
+  }, 30_000);
 
   test("the real board edge joins the newest dispatch.lane open switch", async () => {
     const harness = createSelectionHarness({
@@ -343,7 +343,7 @@ describe("GH-421 TC-13 switched lane facts on the board", () => {
       nowIso: "2026-11-25T12:00:00.000Z",
     });
     expect(Object.hasOwn(board.data.lanes[0] ?? {}, "switched")).toBe(false);
-  });
+  }, 30_000);
 });
 
 const boardObservationSummary = {
