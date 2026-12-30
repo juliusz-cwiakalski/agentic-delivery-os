@@ -220,10 +220,11 @@ describe("TC-VOCAB-005 / TC-HOLDQUEUE-011 / TC-HOLDNEG-002 closed sets are exact
       // GH-294 DEC-2 supersedes the delivered injective pairing: `peak-window`
       // rides the existing `provider-window` condition type and `owner-hold`
       // joins on the read-time `preemption` type (no duplicate cause, no
-      // silent rename), so those two condition types now carry two causes
-      // each while `provider-quota` keeps exactly one.
-      if (conditionType === "provider-quota") expect(causes).toBe(1);
-      else if (conditionType === "provider-window") expect(causes).toBe(3);
+      // silent rename). GH-421 appends `quota-exhausted` on `provider-window`
+      // and `balance-below-floor` on `provider-quota`, so `provider-window`
+      // carries four causes, `provider-quota` two, and `preemption` two.
+      if (conditionType === "provider-quota") expect(causes).toBe(2);
+      else if (conditionType === "provider-window") expect(causes).toBe(4);
       else expect(causes).toBe(2);
     }
     expect([...QUEUE_PARK_RECOVERY_STATES]).toEqual(closedSets.recoveryStates);

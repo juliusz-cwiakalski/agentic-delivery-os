@@ -120,6 +120,7 @@ import {
 import type { RecordedGateOutcome } from "../domain/gate-reuse.js";
 import {
   appendBoundedSeatSwitch,
+  type PeakConditionLookup,
   type PeakSeatSubstituteSeam,
   type PeakSeatSwitchDecision,
   type PeakWatchSeatBinding,
@@ -550,6 +551,8 @@ export type DispatchPeakWatchPorts = {
   }) => void;
   /** GH-421 DEC-01/DEC-06: the pure seat-substitution seam the app layer injects. */
   readonly seatSubstitute?: PeakSeatSubstituteSeam;
+  /** GH-421: the pure condition-observation seam (quota-exhausted / balance-below-floor). */
+  readonly conditionsFor?: PeakConditionLookup;
   /** The lane's current seat bindings for the shared switch-or-park decision layer. */
   readonly seatsForLane?: (input: {
     readonly ref: string;
@@ -1288,12 +1291,42 @@ const runDispatchOnce = async (
   let leaseLost = false;
   let leaseRenewalFailure: string | undefined;
   let peakEpisode: DispatchEpisodeFact | undefined;
+  /** GH-421: the generalized park episode sentence facts across the three causes. */
+  let parkSummary:
+    | {
+        readonly cause: string;
+        readonly until?: string;
+        readonly topUp?: string;
+        resumedAt?: string;
+        refusal?: string;
+      }
+    | undefined;
+  const setParkSummary = (park: QueueParkRecord): void => {
+    parkSummary = {
+      cause: park.cause,
+      ...(park.until === undefined ? {} : { until: park.until }),
+      ...(park.cause === "balance-below-floor" ? { topUp: "below-floor:top-up" } : {}),
+    };
+  };
   let pendingRecovery: QueueParkRecord | undefined;
   let pendingResumeAt: string | undefined;
   let pendingPreservation: "preserved" | "session-state-not-preserved" | undefined;
   let peakRecoveryAppendFailed = false;
   /** The one episode sentence appended to the delivered summary (GH-413 DM-5). */
   const episodeSummary = (): string => {
+    if (parkSummary !== undefined) {
+      if (parkSummary.cause === "balance-below-floor") {
+        return ` (balance-below-floor: parked until top-up ${parkSummary.topUp ?? "below-floor:top-up"}; no automatic resume)`;
+      }
+      const base = ` (${parkSummary.cause}: paused until ${parkSummary.until ?? "an unrecorded end"}`;
+      if (parkSummary.refusal !== undefined) {
+        return `${base}; recovery refused: ${parkSummary.refusal})`;
+      }
+      if (parkSummary.resumedAt !== undefined) {
+        return `${base}; resumed at ${parkSummary.resumedAt})`;
+      }
+      return `${base})`;
+    }
     if (peakEpisode === undefined) return "";
     const base = ` (${peakEpisode.cause}: paused until ${peakEpisode.until}`;
     if (peakEpisode.refusal !== undefined) {
@@ -2181,16 +2214,16 @@ const runDispatchOnce = async (
       if (pendingRecovery !== undefined && ports.peak !== undefined) {
         // F-5: the resume instant is claimed only after the session is acquired,
         // so a failed resume reports the pause and the failure, not "resumed at".
-        const base = peakEpisode ?? {
-          episodeId: "",
-          cause: "peak-window" as const,
-          until: "",
-        };
-        peakEpisode = {
-          ...base,
-          ...(pendingResumeAt === undefined ? {} : { resumedAt: pendingResumeAt }),
-          ...(pendingPreservation === undefined ? {} : { preservation: pendingPreservation }),
-        };
+        if (peakEpisode !== undefined) {
+          peakEpisode = {
+            ...peakEpisode,
+            ...(pendingResumeAt === undefined ? {} : { resumedAt: pendingResumeAt }),
+            ...(pendingPreservation === undefined ? {} : { preservation: pendingPreservation }),
+          };
+        }
+        if (parkSummary !== undefined && pendingResumeAt !== undefined) {
+          parkSummary = { ...parkSummary, resumedAt: pendingResumeAt };
+        }
         if (!ports.peak.appendRecovery(pendingRecovery)) peakRecoveryAppendFailed = true;
         pendingRecovery = undefined;
         pendingResumeAt = undefined;
@@ -2323,6 +2356,9 @@ const runDispatchOnce = async (
                   ...(peak.seatSubstitute === undefined
                     ? {}
                     : { seatSubstitute: peak.seatSubstitute }),
+                  ...(peak.conditionsFor === undefined
+                    ? {}
+                    : { conditionsFor: peak.conditionsFor }),
                   ...(peak.newSwitchId === undefined
                     ? {}
                     : {
@@ -2385,11 +2421,14 @@ const runDispatchOnce = async (
                 }
                 if (observed.outcome === "parked") {
                   peakPark = observed.park;
-                  peakEpisode = {
-                    episodeId: observed.park.episodeId ?? "",
-                    cause: "peak-window",
-                    until: observed.park.until ?? "",
-                  };
+                  if (observed.park.cause === "peak-window") {
+                    peakEpisode = {
+                      episodeId: observed.park.episodeId ?? "",
+                      cause: "peak-window",
+                      until: observed.park.until ?? "",
+                    };
+                  }
+                  setParkSummary(observed.park);
                   stopped = true;
                   return;
                 }
@@ -2516,7 +2555,13 @@ const runDispatchOnce = async (
         }
         const latestPark = [...ports.peak.parks()]
           .reverse()
-          .find((park) => park.ref === ports.ref && park.cause === "peak-window");
+          .find(
+            (park) =>
+              park.ref === ports.ref &&
+              (park.cause === "peak-window" ||
+                park.cause === "quota-exhausted" ||
+                park.cause === "balance-below-floor"),
+          );
         const openPark =
           latestPark !== undefined &&
           (latestPark.recoveryState === "parked" ||
@@ -2529,11 +2574,14 @@ const runDispatchOnce = async (
             : undefined;
         if (openPark !== undefined) {
           peakPark = openPark;
-          peakEpisode = {
-            episodeId: openPark.episodeId ?? "",
-            cause: "peak-window",
-            until: openPark.until ?? "",
-          };
+          if (openPark.cause === "peak-window") {
+            peakEpisode = {
+              episodeId: openPark.episodeId ?? "",
+              cause: "peak-window",
+              until: openPark.until ?? "",
+            };
+          }
+          setParkSummary(openPark);
         }
       }
 
@@ -2585,6 +2633,30 @@ const runDispatchOnce = async (
       }
       if (peakPark !== undefined) {
         const peak = ports.peak;
+        // GH-421 DEC-03 / AC-05: a below-floor park has no expiry and no
+        // automatic resume; the run ends as a classified stop naming the
+        // balance-below-floor cause and the top-up it waits for.
+        if (peakPark.cause === "balance-below-floor") {
+          const topUp = parkSummary?.topUp ?? "below-floor:top-up";
+          const reads = await ports.readTruth();
+          return record({
+            token: f,
+            outcome: O_FAILED,
+            errorCode: "provider.quota.exceeded",
+            comparison: comparisonFor({
+              token: f,
+              errorCode: "provider.quota.exceeded",
+              reads,
+              urlResolved: false,
+            }),
+            corroboration: buildCorroborationRecord({ token: f }),
+            falseSuccess: false,
+            prUrl: "",
+            urlResolved: false,
+            lastMessage: `balance-below-floor: the lane waits for the top-up (${topUp})`,
+            evidenceRefs: ["park:balance-below-floor"],
+          });
+        }
         const waitOutcome: DispatchPeakResume | { readonly outcome: "lease-lost" } =
           peak === undefined
             ? { outcome: "none" }
@@ -2598,6 +2670,9 @@ const runDispatchOnce = async (
                     parks: peak.parks,
                     rulesFor: peak.resumeRulesFor ?? peak.rulesFor,
                     ...(peak.zoneFactsFor === undefined ? {} : { zoneFactsFor: peak.zoneFactsFor }),
+                    ...(peak.conditionsFor === undefined
+                      ? {}
+                      : { conditionsFor: peak.conditionsFor }),
                     nowMs: Date.parse(ports.nowIso()),
                     nowIso: ports.nowIso,
                     holdActive: peak.holdActive,
@@ -2673,12 +2748,12 @@ const runDispatchOnce = async (
           const exhaustionRef = waitOutcome.terminal
             ? ensureExhaustion(ports, session.value.sessionId, restarts, now)
             : undefined;
-          const base = peakEpisode ?? {
-            episodeId: "",
-            cause: "peak-window" as const,
-            until: "",
-          };
-          peakEpisode = { ...base, refusal: waitOutcome.code };
+          if (peakEpisode !== undefined) {
+            peakEpisode = { ...peakEpisode, refusal: waitOutcome.code };
+          }
+          if (parkSummary !== undefined) {
+            parkSummary = { ...parkSummary, refusal: waitOutcome.code };
+          }
           const pair = admissionRefusalPair(
             isAdmissionRefusalCode(waitOutcome.code)
               ? waitOutcome.code

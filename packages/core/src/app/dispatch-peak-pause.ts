@@ -20,6 +20,7 @@ import type {
 import {
   decidePeakStops,
   decidePeakWatch,
+  type PeakConditionLookup,
   type PeakRulesLookup,
   type PeakSeatSubstituteSeam,
   type PeakSeatSwitchDecision,
@@ -38,7 +39,15 @@ export const standingPeakPark = (
 ): QueueParkRecord | undefined => {
   for (let index = parks.length - 1; index >= 0; index -= 1) {
     const park = parks[index];
-    if (park === undefined || park.ref !== ref || park.cause !== "peak-window") continue;
+    if (
+      park === undefined ||
+      park.ref !== ref ||
+      (park.cause !== "peak-window" &&
+        park.cause !== "quota-exhausted" &&
+        park.cause !== "balance-below-floor")
+    ) {
+      continue;
+    }
     // Occupancy (DEC-23): a `parked` or `clear-observed` record still occupies
     // the reference; only a recovered or released record clears it.
     if (park.recoveryState === "parked" || park.recoveryState === "clear-observed") return park;
@@ -107,6 +116,7 @@ export const observeDispatchPeak = async (input: {
   readonly providers?: readonly string[];
   readonly seatSwitches?: readonly DispatchSeatSwitch[];
   readonly seatSubstitute?: PeakSeatSubstituteSeam;
+  readonly conditionsFor?: PeakConditionLookup;
   readonly newSwitchId?: (input: { readonly ref: string; readonly seat: string }) => string;
   readonly rulesFor: PeakRulesLookup;
   readonly zoneFactsFor?: PeakZoneFactsFor;
@@ -134,7 +144,7 @@ export const observeDispatchPeak = async (input: {
     ...(input.seatSwitches === undefined ? {} : { seatSwitches: input.seatSwitches }),
   };
   const watchActions =
-    input.seatSubstitute === undefined
+    input.seatSubstitute === undefined && input.conditionsFor === undefined
       ? undefined
       : decidePeakWatch({
           lanes: [lane],
@@ -143,18 +153,20 @@ export const observeDispatchPeak = async (input: {
           nowMs: input.nowMs,
           parkedRefs: [],
           newEpisodeId: input.newEpisodeId,
-          seatSubstitute: input.seatSubstitute,
+          ...(input.seatSubstitute === undefined ? {} : { seatSubstitute: input.seatSubstitute }),
+          ...(input.conditionsFor === undefined ? {} : { conditionsFor: input.conditionsFor }),
           nowIso: input.nowIso,
           ...(input.newSwitchId === undefined ? {} : { newSwitchId: input.newSwitchId }),
         });
+  const graceFor = (graceDeadline: string, windowEnd: string): number => {
+    const remainingProfileGraceMs = Date.parse(graceDeadline) - input.nowMs;
+    const timeToWindowEndMs =
+      windowEnd.length === 0 ? Number.POSITIVE_INFINITY : Date.parse(windowEnd) - input.nowMs;
+    return Math.max(0, Math.min(remainingProfileGraceMs, input.killGraceMs, timeToWindowEndMs));
+  };
   const firstSwitch = watchActions?.switches[0];
   if (firstSwitch !== undefined) {
-    const remainingProfileGraceMs = Date.parse(firstSwitch.graceDeadline) - input.nowMs;
-    const timeToWindowEndMs = Date.parse(firstSwitch.windowEnd) - input.nowMs;
-    const graceMs = Math.max(
-      0,
-      Math.min(remainingProfileGraceMs, input.killGraceMs, timeToWindowEndMs),
-    );
+    const graceMs = graceFor(firstSwitch.graceDeadline, firstSwitch.windowEnd);
     let answer: DispatchPeakStopAnswer;
     try {
       answer = await input.stop({
@@ -186,12 +198,7 @@ export const observeDispatchPeak = async (input: {
         })[0]
       : watchActions.stops[0];
   if (decision === undefined) return { outcome: "none" };
-  const remainingProfileGraceMs = Date.parse(decision.graceDeadline) - input.nowMs;
-  const timeToWindowEndMs = Date.parse(decision.windowEnd) - input.nowMs;
-  const graceMs = Math.max(
-    0,
-    Math.min(remainingProfileGraceMs, input.killGraceMs, timeToWindowEndMs),
-  );
+  const graceMs = graceFor(decision.graceDeadline, decision.windowEnd);
   let answer: DispatchPeakStopAnswer;
   try {
     answer = await input.stop({
@@ -232,6 +239,7 @@ export const observeDispatchPeak = async (input: {
     nowIso: input.nowIso,
     ...(input.repository === undefined ? {} : { repository: input.repository }),
     ...(input.seatSubstitute === undefined ? {} : { seatSubstitute: input.seatSubstitute }),
+    ...(input.conditionsFor === undefined ? {} : { conditionsFor: input.conditionsFor }),
   });
   const park = appended[0];
   return park === undefined ? { outcome: "none" } : { outcome: "parked", park };
@@ -285,6 +293,7 @@ export const evaluateDispatchPeakResume = async (input: {
   readonly parks: () => readonly QueueParkRecord[];
   readonly rulesFor: PeakRulesLookup;
   readonly zoneFactsFor?: PeakZoneFactsFor;
+  readonly conditionsFor?: PeakConditionLookup;
   readonly nowMs: number;
   readonly nowIso: () => string;
   readonly holdActive: () => boolean;
@@ -311,12 +320,22 @@ export const evaluateDispatchPeakResume = async (input: {
 }): Promise<DispatchPeakResume> => {
   const park = standingPeakPark(input.parks(), input.ref);
   if (park === undefined) return { outcome: "none" };
+  // GH-421 DEC-03: a balance-below-floor park has no expiry and never resumes
+  // automatically; the operator clears it after the top-up.
+  if (park.cause === "balance-below-floor") return { outcome: "none" };
   const parkEnd = park.until ?? "";
   const untilMs = Date.parse(parkEnd);
   if (!Number.isFinite(untilMs) || input.nowMs < untilMs) return { outcome: "waiting" };
-  // Resume admission re-checks the same rules; safety outranks punctuality.
+  // Resume admission re-checks the observed condition; safety outranks
+  // punctuality: a lane never resumes while the condition remains observed.
   const profile = park.providerProfile;
   if (profile !== undefined) {
+    if (park.cause === "quota-exhausted" && input.conditionsFor !== undefined) {
+      const observed = input.conditionsFor({ profile, nowMs: input.nowMs });
+      if (observed !== undefined && observed.kind === "quota-exhausted") {
+        return { outcome: "waiting" };
+      }
+    }
     const rules: ProviderProfilePeakRules | undefined = input.rulesFor(profile);
     if (rules !== undefined) {
       const zoneFactsFor: PeakZoneFactsFor | undefined = input.zoneFactsFor;

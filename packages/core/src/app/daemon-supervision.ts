@@ -23,6 +23,7 @@ import type {
 import { classifyLaneProgress, nextSpawnOrdinal, shapeDaemonLane } from "../domain/daemon-lane.js";
 import {
   appendBoundedSeatSwitch,
+  type PeakConditionLookup,
   type PeakRulesLookup,
   type PeakSeatSubstituteSeam,
   type PeakSeatSwitchDecision,
@@ -80,6 +81,8 @@ export type SupervisionPorts = {
     readonly providersForProfile?: (profile: string | undefined) => readonly string[] | undefined;
     /** GH-421: the pure seat-substitution seam injected from the app layer. */
     readonly seatSubstitute?: PeakSeatSubstituteSeam;
+    /** GH-421: the pure condition-observation seam (quota-exhausted / balance-below-floor). */
+    readonly conditionsFor?: PeakConditionLookup;
     readonly newSwitchId?: (input: { readonly ref: string; readonly seat: string }) => string;
     readonly availabilityFor?: (
       profile: string | undefined,
@@ -251,6 +254,7 @@ export const runSupervisionCycle = async (input: SupervisionInput): Promise<Supe
         nowIso: peak.nowIso,
         ...(peak.repository === undefined ? {} : { repository: peak.repository }),
         ...(peak.seatSubstitute === undefined ? {} : { seatSubstitute: peak.seatSubstitute }),
+        ...(peak.conditionsFor === undefined ? {} : { conditionsFor: peak.conditionsFor }),
         ...(peak.newSwitchId === undefined ? {} : { newSwitchId: peak.newSwitchId }),
         applySwitch: async ({ decision, lane }) => {
           const previous = latestLaneFor(input.store, decision.ref);

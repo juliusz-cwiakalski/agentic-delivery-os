@@ -51,8 +51,10 @@ describe("TC-PAUSE-072 the closed park-cause vocabulary", () => {
       "peak-window",
       "owner-hold",
       "liveness-stall",
+      "quota-exhausted",
+      "balance-below-floor",
     ]);
-    expect(QUEUE_PARK_CAUSES).toHaveLength(6);
+    expect(QUEUE_PARK_CAUSES).toHaveLength(8);
     // No fourth vocabulary appeared beside the delivered sets plus the two
     // additions (DEC-2, G-9): the condition-type set is unchanged.
     expect([...QUEUE_PARK_CONDITION_TYPES]).toEqual([
@@ -69,10 +71,16 @@ describe("TC-PAUSE-072 the closed park-cause vocabulary", () => {
       { cause: "peak-window", conditionType: "provider-window" },
       { cause: "owner-hold", conditionType: "preemption" },
       { cause: "liveness-stall", conditionType: "provider-window" },
+      { cause: "quota-exhausted", conditionType: "provider-window" },
+      { cause: "balance-below-floor", conditionType: "provider-quota" },
     ]);
     expect(conditionTypeForCause("liveness-stall")).toBe("provider-window");
     expect(conditionTypeForCause("peak-window")).toBe("provider-window");
     expect(conditionTypeForCause("owner-hold")).toBe("preemption");
+    // GH-421: quota-exhausted rides the expiry-carrying window type;
+    // balance-below-floor rides the no-expiry quota type.
+    expect(conditionTypeForCause("quota-exhausted")).toBe("provider-window");
+    expect(conditionTypeForCause("balance-below-floor")).toBe("provider-quota");
     // The delivered mappings are untouched.
     expect(conditionTypeForCause("provider-window")).toBe("provider-window");
     expect(conditionTypeForCause("provider-quota")).toBe("provider-quota");
@@ -88,6 +96,100 @@ describe("TC-PAUSE-072 the closed park-cause vocabulary", () => {
     expect(rendered).toContain("parked:preempted-for-close-item");
     expect(rendered).toContain("parked:peak-window");
     expect(rendered).toContain("parked:owner-hold");
+    expect(rendered).toContain("parked:quota-exhausted");
+    expect(rendered).toContain("parked:balance-below-floor");
+  });
+
+  test("quota-exhausted requires --until (the reset) and balance-below-floor refuses it", async () => {
+    const harness = createQueueEdgeHarness("s17-gh421-grammar");
+    const store = harness.composition.store;
+    const seedClaimable = (ref: string, holder: string): void => {
+      const declared = declareQueueEntry(store, {
+        ref,
+        repository: "github.com/example/repo-alpha",
+        repositoryRoot: "/work/repo-alpha",
+        priority: 1,
+        recordedAt: NOW,
+        fenceToken: `seed-entry-${ref}`,
+      });
+      expect(declared.ok).toBe(true);
+      const claimed = claimQueueLease(store, {
+        ref,
+        holder,
+        runner: "runner-a",
+        weightClass: "standard",
+        nowIso: NOW,
+        nowMs: Date.parse(NOW),
+        fenceToken: `seed-claim-${ref}`,
+      });
+      expect(claimed.ok).toBe(true);
+    };
+    seedClaimable("GH-420", "holder-a");
+
+    const quotaNoUntil = await harness.run([
+      "queue",
+      "release",
+      "GH-420",
+      "--holder",
+      "holder-a",
+      "--park",
+      "quota-exhausted",
+      "--json",
+    ]);
+    expect(quotaNoUntil.exitCode).toBe(1);
+    expect(quotaNoUntil.stdout).toContain("reason=until-required");
+
+    const belowWithUntil = await harness.run([
+      "queue",
+      "release",
+      "GH-420",
+      "--holder",
+      "holder-a",
+      "--park",
+      "balance-below-floor",
+      "--until",
+      UNTIL,
+      "--json",
+    ]);
+    expect(belowWithUntil.exitCode).toBe(1);
+    expect(belowWithUntil.stdout).toContain("reason=until-unsupported");
+
+    const quotaParked = await harness.run([
+      "queue",
+      "release",
+      "GH-420",
+      "--holder",
+      "holder-a",
+      "--park",
+      "quota-exhausted",
+      "--until",
+      UNTIL,
+      "--json",
+    ]);
+    expect(quotaParked.exitCode).toBe(0);
+    const quotaPark = JSON.parse(quotaParked.stdout).data.park as Record<string, unknown>;
+    expect(quotaPark.cause).toBe("quota-exhausted");
+    expect(quotaPark.conditionType).toBe("provider-window");
+    expect(quotaPark.expiresAt).toBe(UNTIL);
+
+    // A second release on the now-parked ref is refused before any park; use
+    // a second claimable ref for the no-expiry cause.
+    seedClaimable("GH-421", "holder-b");
+    const belowParked = await harness.run([
+      "queue",
+      "release",
+      "GH-421",
+      "--holder",
+      "holder-b",
+      "--park",
+      "balance-below-floor",
+      "--json",
+    ]);
+    expect(belowParked.exitCode).toBe(0);
+    const belowPark = JSON.parse(belowParked.stdout).data.park as Record<string, unknown>;
+    expect(belowPark.cause).toBe("balance-below-floor");
+    expect(belowPark.conditionType).toBe("provider-quota");
+    expect(belowPark.expiresAt).toBeUndefined();
   });
 });
 

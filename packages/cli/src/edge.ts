@@ -9856,18 +9856,21 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
           code: "input.value.rejected",
           summary:
             `reason=park-${input.parkCause}-battery-only; ` +
-            `accepted=provider-window|provider-quota|preempted-for-close-item|peak-window|owner-hold`,
+            `accepted=provider-window|provider-quota|preempted-for-close-item|peak-window|owner-hold|quota-exhausted|balance-below-floor`,
         };
       }
-      // GH-294 F-2: both expiry-carrying window causes pair with `--until`
+      // GH-294 F-2 / GH-421: every expiry-carrying cause pairs with `--until`
       // exactly alike at the edge runtime — required and accepted (the
       // command-layer grammar already enforces the same rule; this is the
-      // defense-in-depth twin). Every other cause (owner-hold included)
-      // refuses `--until`: an owner-hold park's `until` is a declared
-      // classified absence (DEC-12), never a synthesized timestamp.
-      const windowCause =
-        input.parkCause === "provider-window" || input.parkCause === "peak-window";
-      if (windowCause && input.parkUntil === undefined) {
+      // defense-in-depth twin). Every other cause (owner-hold and
+      // balance-below-floor included) refuses `--until`: an owner-hold park's
+      // `until` is a declared classified absence (DEC-12), and a below-floor
+      // park has no expiry — never a synthesized timestamp.
+      const untilCause =
+        input.parkCause === "provider-window" ||
+        input.parkCause === "peak-window" ||
+        input.parkCause === "quota-exhausted";
+      if (untilCause && input.parkUntil === undefined) {
         return {
           ok: false,
           kind: "input",
@@ -9875,12 +9878,13 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
           summary: `${input.parkCause} park requires --until <iso>`,
         };
       }
-      if (!windowCause && input.parkUntil !== undefined) {
+      if (!untilCause && input.parkUntil !== undefined) {
         return {
           ok: false,
           kind: "input",
           code: "input.value.rejected",
-          summary: "--until is accepted only with --park provider-window or --park peak-window",
+          summary:
+            "--until is accepted only with --park provider-window, --park peak-window or --park quota-exhausted",
         };
       }
       const park =

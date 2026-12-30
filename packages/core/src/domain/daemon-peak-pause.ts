@@ -166,6 +166,26 @@ export type PeakSeatSubstituteSeam = (
   request: PeakSeatSubstitutionRequest,
 ) => PeakSeatSubstitutionResult | undefined;
 
+/**
+ * The non-window provider condition the shared watch observes (GH-421): quota
+ * exhaustion carries the limit reset, below-floor balance carries the top-up
+ * class and no expiry. Injected as data through the pure observation seam —
+ * never a live quota or transport call.
+ */
+export type PeakProviderCondition =
+  | { readonly kind: "quota-exhausted"; readonly resetAt: string }
+  | { readonly kind: "balance-below-floor"; readonly topUp?: string };
+
+/** The injected pure condition-observation seam (app/edge callers bind the observation). */
+export type PeakConditionLookup = (input: {
+  readonly profile?: string;
+  readonly provider?: string;
+  readonly nowMs: number;
+}) => PeakProviderCondition | undefined;
+
+const DEFAULT_WATCH_GRACE_SECONDS = 120;
+const DEFAULT_BALANCE_TOP_UP = "below-floor:top-up";
+
 /** One decided seat switch for a running lane. */
 export type PeakSeatSwitchDecision = {
   readonly ref: string;
@@ -240,17 +260,25 @@ export type PeakWatchDecision = {
   readonly stops: readonly PeakStopDecision[];
 };
 
-/** One stop decision: the lane, its window, and the recorded grace deadline. */
+/** One stop decision: the lane, its condition-specific park facts, and the recorded grace deadline. */
 export type PeakStopDecision = {
   readonly ref: string;
   readonly sessionId?: string;
   readonly providerProfile: string;
+  /** The condition-specific park cause: peak-window, quota-exhausted or balance-below-floor. */
+  readonly cause: DispatchSeatSwitchCause;
+  /** The mapped condition type: provider-window (expiry-carrying) or provider-quota (no expiry). */
+  readonly conditionType: "provider-window" | "provider-quota";
   /** Absolute UTC instant the applied grace ends. */
   readonly graceDeadline: string;
   /** The applied grace in seconds: the profile's declared default, never clamped here. */
   readonly graceSeconds: number;
-  /** Absolute UTC instant the lane resumes at (the effective window end). */
+  /** Absolute UTC instant the lane resumes at (the effective window end / limit reset); absent for balance-below-floor. */
+  readonly until?: string;
+  /** Absolute UTC instant the lane resumes at; the empty string classifies a no-expiry balance-below-floor park. */
   readonly windowEnd: string;
+  /** The classified top-up waited for on a balance-below-floor park. */
+  readonly topUp?: string;
   /** The episode identity joining the stop, the park record, and its events. */
   readonly episodeId: string;
 };
@@ -349,6 +377,7 @@ export const decidePeakWatch = (input: {
   readonly parkedRefs: readonly string[];
   readonly newEpisodeId: PeakEpisodeIdFactory;
   readonly seatSubstitute?: PeakSeatSubstituteSeam;
+  readonly conditionsFor?: PeakConditionLookup;
   readonly nowIso?: () => string;
   readonly newSwitchId?: (input: { readonly ref: string; readonly seat: string }) => string;
 }): PeakWatchDecision => {
@@ -386,6 +415,53 @@ export const decidePeakWatch = (input: {
     input.nowIso === undefined
       ? new Date(input.nowMs).toISOString()
       : input.nowIso();
+  type SeatCondition = {
+    readonly cause: DispatchSeatSwitchCause;
+    readonly conditionType: "provider-window" | "provider-quota";
+    readonly until?: string;
+    readonly windowEnd: string;
+    readonly graceSeconds: number;
+    readonly topUp?: string;
+  };
+  /** The effective condition for one seat: its profile's open window or an observed provider condition (GH-421). */
+  const conditionForSeat = (
+    seat: Pick<EffectivePeakSeat, "provider">,
+    profile: string,
+  ): SeatCondition | undefined => {
+    const state = stateFor(profile);
+    if (state.rules !== undefined && state.open) {
+      return {
+        cause: "peak-window",
+        conditionType: "provider-window",
+        until: state.windowEnd,
+        windowEnd: state.windowEnd,
+        graceSeconds: state.rules.graceSecondsDefault,
+      };
+    }
+    const observed = input.conditionsFor?.({
+      profile,
+      provider: seat.provider,
+      nowMs: input.nowMs,
+    });
+    if (observed === undefined) return undefined;
+    const graceSeconds = state.rules?.graceSecondsDefault ?? DEFAULT_WATCH_GRACE_SECONDS;
+    if (observed.kind === "quota-exhausted") {
+      return {
+        cause: "quota-exhausted",
+        conditionType: "provider-window",
+        until: observed.resetAt,
+        windowEnd: observed.resetAt,
+        graceSeconds,
+      };
+    }
+    return {
+      cause: "balance-below-floor",
+      conditionType: "provider-quota",
+      ...(observed.topUp === undefined ? {} : { topUp: observed.topUp }),
+      windowEnd: "",
+      graceSeconds,
+    };
+  };
   let switchOrdinal = 0;
   for (const lane of input.lanes) {
     if (parked.has(lane.ref)) continue;
@@ -404,63 +480,70 @@ export const decidePeakWatch = (input: {
       }
       return base;
     };
-    if (input.seatSubstitute === undefined) {
-      const openState = stateForLane();
-      if (openState.rules === undefined || !openState.open) continue;
-      stops.push({
-        ref: lane.ref,
-        ...(lane.sessionId === undefined ? {} : { sessionId: lane.sessionId }),
-        providerProfile: baseProfile,
-        graceDeadline: isoOf(input.nowMs, openState.rules.graceSecondsDefault),
-        graceSeconds: openState.rules.graceSecondsDefault,
-        windowEnd: openState.windowEnd,
-        episodeId: input.newEpisodeId(),
-      });
-      continue;
-    }
-    const effective = effectivePeakSeats(lane);
-    const affected = effective.filter((seat) => {
-      const profile = seat.profile ?? baseProfile;
-      const state = stateFor(profile);
-      return state.rules !== undefined && state.open;
+    const stopFor = (condition: SeatCondition, profile: string): PeakStopDecision => ({
+      ref: lane.ref,
+      ...(lane.sessionId === undefined ? {} : { sessionId: lane.sessionId }),
+      providerProfile: profile,
+      cause: condition.cause,
+      conditionType: condition.conditionType,
+      graceDeadline: isoOf(input.nowMs, condition.graceSeconds),
+      graceSeconds: condition.graceSeconds,
+      ...(condition.until === undefined ? {} : { until: condition.until }),
+      windowEnd: condition.windowEnd,
+      ...(condition.cause === "balance-below-floor"
+        ? { topUp: condition.topUp ?? DEFAULT_BALANCE_TOP_UP }
+        : {}),
+      episodeId: input.newEpisodeId(),
     });
-    if (affected.length === 0) {
-      // No effective seat sits on an open-window profile: either the lane has
-      // already moved off it or no window applies. Never park on a moved-off
-      // provider.
-      if (effective.length > 0) continue;
+    const effective = effectivePeakSeats(lane);
+    if (effective.length === 0) {
       // A lane with no resolved seat bindings cannot substitute; route the
       // base-profile open window to the delivered park path.
-      const base = stateFor(baseProfile);
-      if (base.rules === undefined || !base.open) continue;
-      stops.push({
-        ref: lane.ref,
-        ...(lane.sessionId === undefined ? {} : { sessionId: lane.sessionId }),
-        providerProfile: baseProfile,
-        graceDeadline: isoOf(input.nowMs, base.rules.graceSecondsDefault),
-        graceSeconds: base.rules.graceSecondsDefault,
-        windowEnd: base.windowEnd,
-        episodeId: input.newEpisodeId(),
-      });
+      const openState = stateForLane();
+      if (openState.rules === undefined || !openState.open) continue;
+      stops.push(
+        stopFor(
+          {
+            cause: "peak-window",
+            conditionType: "provider-window",
+            until: openState.windowEnd,
+            windowEnd: openState.windowEnd,
+            graceSeconds: openState.rules.graceSecondsDefault,
+          },
+          baseProfile,
+        ),
+      );
+      continue;
+    }
+    const affected: { readonly seat: EffectivePeakSeat; readonly condition: SeatCondition }[] = [];
+    for (const seat of effective) {
+      const currentProfile = seat.profile ?? baseProfile;
+      const condition = conditionForSeat(seat, currentProfile);
+      if (condition !== undefined) affected.push({ seat, condition });
+    }
+    if (affected.length === 0) continue;
+    if (input.seatSubstitute === undefined) {
+      const first = affected[0];
+      if (first !== undefined) {
+        stops.push(stopFor(first.condition, first.seat.profile ?? baseProfile));
+      }
       continue;
     }
     const pendingSwitches: PeakSeatSwitchDecision[] = [];
-    let failed = false;
-    for (const seat of affected) {
+    let failedCondition: { readonly condition: SeatCondition; readonly profile: string } | undefined;
+    for (const { seat, condition } of affected) {
       const currentProfile = seat.profile ?? baseProfile;
-      const openState = stateFor(currentProfile);
-      if (openState.rules === undefined || !openState.open) continue;
       const substitute = input.seatSubstitute({
         ref: lane.ref,
         seat: seat.seat,
         provider: seat.provider,
         model: seat.model,
         profile: currentProfile,
-        cause: "peak-window",
+        cause: condition.cause,
         nowMs: input.nowMs,
       });
       if (substitute === undefined) {
-        failed = true;
+        failedCondition = { condition, profile: currentProfile };
         break;
       }
       const already = openSwitches.find(
@@ -488,27 +571,16 @@ export const decidePeakWatch = (input: {
         toProvider: substitute.toProvider,
         toModel: substitute.toModel,
         toProfile: substitute.toProfile,
-        cause: substitute.cause ?? "peak-window",
+        cause: substitute.cause ?? condition.cause,
         switchedAt: switchedAt(),
-        graceDeadline: isoOf(input.nowMs, openState.rules.graceSecondsDefault),
-        graceSeconds: openState.rules.graceSecondsDefault,
-        windowEnd: openState.windowEnd,
+        graceDeadline: isoOf(input.nowMs, condition.graceSeconds),
+        graceSeconds: condition.graceSeconds,
+        windowEnd: condition.windowEnd,
         episodeId: input.newEpisodeId(),
       });
     }
-    if (failed) {
-      const parkedProfile = affected[0]?.profile ?? baseProfile;
-      const openState = stateFor(parkedProfile);
-      if (openState.rules === undefined || !openState.open) continue;
-      stops.push({
-        ref: lane.ref,
-        ...(lane.sessionId === undefined ? {} : { sessionId: lane.sessionId }),
-        providerProfile: parkedProfile,
-        graceDeadline: isoOf(input.nowMs, openState.rules.graceSecondsDefault),
-        graceSeconds: openState.rules.graceSecondsDefault,
-        windowEnd: openState.windowEnd,
-        episodeId: input.newEpisodeId(),
-      });
+    if (failedCondition !== undefined) {
+      stops.push(stopFor(failedCondition.condition, failedCondition.profile));
       continue;
     }
     if (pendingSwitches.length > 0) {
@@ -567,6 +639,7 @@ export const runPeakWatch = async (input: {
   readonly nowIso: () => string;
   readonly repository?: string;
   readonly seatSubstitute?: PeakSeatSubstituteSeam;
+  readonly conditionsFor?: PeakConditionLookup;
   readonly newSwitchId?: (input: { readonly ref: string; readonly seat: string }) => string;
   readonly applySwitch?: (input: {
     readonly decision: PeakSeatSwitchDecision;
@@ -581,6 +654,7 @@ export const runPeakWatch = async (input: {
     parkedRefs: input.parkedRefs,
     newEpisodeId: input.newEpisodeId,
     ...(input.seatSubstitute === undefined ? {} : { seatSubstitute: input.seatSubstitute }),
+    ...(input.conditionsFor === undefined ? {} : { conditionsFor: input.conditionsFor }),
     ...(input.newSwitchId === undefined ? {} : { newSwitchId: input.newSwitchId }),
     nowIso: input.nowIso,
   });
@@ -602,21 +676,26 @@ export const runPeakWatch = async (input: {
       ...(decision.sessionId === undefined ? {} : { sessionId: decision.sessionId }),
       graceDeadline: decision.graceDeadline,
     });
+    const balanceBelowFloor = decision.cause === "balance-below-floor";
+    const condition: QueueParkRecord["condition"] =
+      decision.conditionType === "provider-window"
+        ? { type: "provider-window", expiresAt: decision.windowEnd }
+        : { type: "provider-quota" };
     const record: QueueParkRecord = {
       schema: "delivery.queue.park.v1",
       ref: decision.ref,
       ...(input.repository === undefined ? {} : { repository: input.repository }),
-      cause: "peak-window",
-      conditionType: "provider-window",
-      condition: { type: "provider-window", expiresAt: decision.windowEnd },
-      recheckMs: QUEUE_PARK_RECHECK_DEFAULTS["provider-window"],
+      cause: decision.cause,
+      conditionType: decision.conditionType,
+      condition,
+      recheckMs: QUEUE_PARK_RECHECK_DEFAULTS[decision.conditionType],
       evaluatedAt: input.nowIso(),
       recoveryState: "parked",
       recordedAt: input.nowIso(),
       providerProfile: decision.providerProfile,
-      until: decision.windowEnd,
+      ...(balanceBelowFloor ? {} : { until: decision.until ?? decision.windowEnd }),
       graceDeadline: decision.graceDeadline,
-      windowEnd: decision.windowEnd,
+      ...(balanceBelowFloor ? {} : { windowEnd: decision.windowEnd }),
       stoppedAt: input.nowIso(),
       preservation,
       episodeId: decision.episodeId,
@@ -673,7 +752,11 @@ export const decidePeakResumes = (input: {
 } => {
   const latest = new Map<string, QueueParkRecord>();
   for (const record of input.parks) {
-    if (record.cause === "peak-window") latest.set(record.ref, record);
+    // GH-421: peak-window and quota-exhausted episodes resume at their until;
+    // balance-below-floor has no expiry and never resumes automatically.
+    if (record.cause === "peak-window" || record.cause === "quota-exhausted") {
+      latest.set(record.ref, record);
+    }
   }
   const resumes: PeakResumeDecision[] = [];
   const refusals: PeakResumeRefusal[] = [];
@@ -823,7 +906,11 @@ export const runPeakResume = async (input: {
   const exhausted: string[] = [];
   for (const decision of resumes) {
     const latest = input.parks
-      .filter((record) => record.ref === decision.ref && record.cause === "peak-window")
+      .filter(
+        (record) =>
+          record.ref === decision.ref &&
+          (record.cause === "peak-window" || record.cause === "quota-exhausted"),
+      )
       .at(-1);
     if (latest === undefined) continue;
     if (decision.route === "session-resume") {
