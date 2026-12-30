@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-340"
-revision: 7
+revision: 8
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-3c431121ac48469cd6e4732b76e9cb32"
+  key: "idem-8f8507091b2f6ac89f1924e033786638"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 2
-    text: "Cross-lane hard path lock: live lane GH-421 holds doc/decisions/00-index.md and doc/decisions/00-register.md, refusing GH-340 PH-05 commit (commit.path.hard-locked). GH-340 deferred the two index/register row edits until GH-421 releases the lock; all other PH-05 artifacts landed in 0096782dd."
-    owner: "pm"
-    askedAt: "2026-12-30T17:29:32.838Z"
-    expires: "2026-12-31T00:00:00Z"
-    default: "Defer the locked decision index/register edits until GH-421 releases; reapply and commit the TDR-0103 rows then."
+questions: []
 decisions: []
