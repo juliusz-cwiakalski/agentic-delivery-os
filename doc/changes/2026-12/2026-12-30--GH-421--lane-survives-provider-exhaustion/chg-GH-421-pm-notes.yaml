@@ -535,3 +535,11 @@ notes:
       out of PH-06 scope). Next: review.
     type: info
     date: "2026-12-30"
+  - text: >-
+      PH-06 phase closure: handover confirmed and step PH-06-S03 landed in
+      fd5f0353e; pnpm check (ts-aggregate) green 18656 pass 0 fail over 2001
+      files; cmd-docs 339 pass; cmd-compat 577 pass; pnpm typecheck exit 0;
+      lint change pass at rev 22. Rollback is a normal revert including the
+      changeset; no blockers.
+    type: info
+    date: "2026-12-30"
