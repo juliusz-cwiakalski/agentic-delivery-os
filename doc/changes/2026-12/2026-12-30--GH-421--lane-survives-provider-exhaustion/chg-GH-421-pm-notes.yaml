@@ -443,3 +443,23 @@ notes:
       handover risk that unexpiredStandingPark was peak-window-only.
     type: info
     date: "2026-12-30"
+
+  - text: >-
+      PH-04 complete (executor coder): steps PH-04-S01 (commit 88c7c02d7),
+      PH-04-S02 (commit a4adbfc08) and PH-04-S03 (commit 8514e7ddc) landed;
+      handover PH-04 confirmed. Verify: cmd-message-merge 194 pass / 7 files;
+      cmd-compat 572 pass / 19 files; content-inventory 14 pass; pnpm
+      typecheck exit 0; jaiship preflight GH-421 exit 0 (green
+      change.preflight.v1; log tmp/tmpdir/preflight2.json). Bounded
+      substituted-seat PR/landing sections, squash-preflight substituted-seats
+      citation names, MergeContractMetadata transmission and production
+      lane-switch facts with injected clock are implemented with TC-10/TC-15..18.
+      Deviations: contract revision 18 path-sync added
+      tests/structure/content-inventory.test.ts to PH-04 for the
+      MESSAGE_SUBSTITUTED_SEAT_MAX allowance to keep preflight green; the
+      path-sync commit 70226c54f swept the then-uncommitted PH-04 working
+      changes, so step commits carry events/content-inventory and the phase
+      commit carries this note. Open risk: PH-02 production
+      unexpiredStandingPark remains peak-window-only. Next: PH-05.
+    type: info
+    date: "2026-12-30"
