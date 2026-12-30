@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-421"
-revision: 17
+revision: 18
 generatedBy: "contract path-sync@0.1.0"
 title: "Keep a running lane alive through provider exhaustion and peak windows by moving affected seats, parking only when no profile is eligible"
 kind: "feature"
@@ -534,6 +534,7 @@ work:
         - "tests/structure/port-contract-inventory.test.ts"
         - "tests/fixtures/ports/v1-contract-inventory.json"
         - "tests/structure/verify-gates-contract.test.ts"
+        - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-04-S01"
           action: "Extend packages/core/src/messages/delivery-text.ts MessageDeliveryTextFacts with optional substitutedSeats bounded at MESSAGE_SUBSTITUTED_SEAT_MAX = 8 entries {seat, fromProvider, fromModel?, toProvider, toModel, toProfile, cause, durationSeconds}; render an additive bounded one-line-per-entry Substituted seats section in buildPullRequestText and a bounded Substituted seats block in buildLandingText only when entries exist (line length bounded by MESSAGE_GLOBAL_LIMITS.trailerLineMax), leaving no-substitution output byte-identical; extend packages/cli/src/production.ts readDeliveryFacts to read lane seatSwitches entries with an injected clock and compute durationSeconds = max(0, floor(((endedAt ?? nowMs) - switchedAt) / 1000)); extend packages/core/src/domain/merge-contract-metadata.ts MergeContractMetadata with optional substitutedSeats and pass it from mergeContractAtHead; keep message commands read-only."

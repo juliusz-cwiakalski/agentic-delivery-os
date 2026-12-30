@@ -13,14 +13,22 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parseContractYaml } from "@delivery-os/adapters/file";
 import { parseContractDocument } from "@delivery-os/core";
-import { MESSAGE_GLOBAL_LIMITS } from "../../packages/core/src/contracts/index";
 import { type CommandProgram, runCli } from "../../packages/cli/src/index";
 import { createProductionComposer } from "../../packages/cli/src/production";
-import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
+import { appendDispatchLane } from "../../packages/core/src/app/index";
+import {
+  DISPATCH_LANE_PAYLOAD_SCHEMA,
+  type DispatchLaneRecord,
+  MESSAGE_GLOBAL_LIMITS,
+  type StateStorePort,
+} from "../../packages/core/src/contracts/index";
 import {
   buildPullRequestText,
+  MESSAGE_SUBSTITUTED_SEAT_MAX,
   type MessageDeliveryTextFacts,
+  type MessageSubstitutedSeat,
 } from "../../packages/core/src/messages/delivery-text";
+import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
 const facts = (overrides: Partial<MessageDeliveryTextFacts> = {}): MessageDeliveryTextFacts => ({
   changeRef: "GH-521",
@@ -175,6 +183,184 @@ describe("GH-546 tag channel leaves the pull request limits unchanged", () => {
     expect(rendered.body).toContain("The authored description.");
     expect(rendered.body).toContain("Refs");
     expect(rendered.body).not.toContain("Archive of GH-521");
+  });
+});
+
+describe("GH-421 TC-10 substituted seats in the pull-request report", () => {
+  const seat = (overrides: Partial<MessageSubstitutedSeat> = {}): MessageSubstitutedSeat => ({
+    seat: "pm",
+    fromProvider: "coding-plan",
+    fromModel: "coding-plan/claude-opus",
+    toProvider: "deepseek",
+    toModel: "deepseek/deepseek-reasoner",
+    toProfile: "backup",
+    cause: "peak-window",
+    durationSeconds: 125,
+    ...overrides,
+  });
+
+  test("no substituted seats keeps the pre-change PR body byte-identical", () => {
+    const baseline = buildPullRequestText(facts());
+    if (!baseline.ok) throw new Error(baseline.code);
+    expect(baseline.body).toBe(
+      "The authored description.\n\n## Evidence\n\n- cmd-structure: pass\n\nRefs: GH-521",
+    );
+    const withEmpty = buildPullRequestText(facts({ substitutedSeats: [] }));
+    if (!withEmpty.ok) throw new Error(withEmpty.code);
+    expect(withEmpty.body).toBe(baseline.body);
+    expect(withEmpty.body).not.toContain("Substituted seats");
+  });
+
+  test("entries render one bounded line each naming seat, from/to provider+model, cause and duration", () => {
+    const rendered = buildPullRequestText(
+      facts({
+        substitutedSeats: [
+          seat(),
+          seat({
+            seat: "coder",
+            fromProvider: "minimax",
+            fromModel: undefined,
+            toProvider: "deepseek",
+            toModel: "deepseek-chat",
+            cause: "quota-exhausted",
+            durationSeconds: 90,
+          }),
+        ],
+      }),
+    );
+    if (!rendered.ok) throw new Error(rendered.code);
+    expect(rendered.body).toContain("## Substituted seats");
+    const lines = rendered.body.split("## Substituted seats\n\n")[1]?.split("\n\n")[0]?.split("\n");
+    expect(lines).toHaveLength(2);
+    expect(lines?.[0]).toBe(
+      "- pm: coding-plan/claude-opus -> deepseek/deepseek-reasoner cause=peak-window 125s",
+    );
+    expect(lines?.[1]).toBe("- coder: minimax -> deepseek/deepseek-chat cause=quota-exhausted 90s");
+    for (const line of lines ?? []) {
+      expect(line.length).toBeLessThanOrEqual(MESSAGE_GLOBAL_LIMITS.trailerLineMax);
+    }
+  });
+
+  test("at most MESSAGE_SUBSTITUTED_SEAT_MAX entries render and each line respects the bound", () => {
+    const many = Array.from({ length: MESSAGE_SUBSTITUTED_SEAT_MAX + 2 }, (_, index) =>
+      seat({
+        seat: `seat-${String(index)}`,
+        fromModel: `provider/${"m".repeat(140)}`,
+        toModel: `provider/${"n".repeat(140)}`,
+      }),
+    );
+    const rendered = buildPullRequestText(facts({ substitutedSeats: many }));
+    if (!rendered.ok) throw new Error(rendered.code);
+    const lines = (
+      rendered.body.split("## Substituted seats\n\n")[1]?.split("\n\n")[0]?.split("\n") ?? []
+    ).filter((line) => line.length > 0);
+    expect(lines).toHaveLength(MESSAGE_SUBSTITUTED_SEAT_MAX);
+    expect(
+      lines.some((line) => line.includes(`seat-${String(MESSAGE_SUBSTITUTED_SEAT_MAX)}`)),
+    ).toBe(false);
+    for (const line of lines) {
+      expect(line.length).toBeLessThanOrEqual(MESSAGE_GLOBAL_LIMITS.trailerLineMax);
+    }
+  });
+
+  test("production readDeliveryFacts reads lane seatSwitches with the injected clock", async () => {
+    const home = mkdtempSync(join(process.cwd(), "tmp/tmpdir", "gh421-prod-pr-"));
+    const now = Date.parse("2026-12-30T10:00:00.000Z");
+    try {
+      const brand = SYNTHETIC_BRAND;
+      let capturedStore: StateStorePort | undefined;
+      const program = await createProductionComposer({
+        harnessVersionProbe: async () => ({
+          status: "answered" as const,
+          stdout: "opencode v2.3.2",
+        }),
+        environment: {
+          HOME: home,
+          PATH: "/usr/bin:/bin",
+          GIT_CONFIG_GLOBAL: "/dev/null",
+          GIT_CONFIG_SYSTEM: "/dev/null",
+        },
+        cwd: process.cwd(),
+        homeDirectory: home,
+        workingName: brand.binaryName,
+        processId: 4242,
+        signalHost: { once: () => undefined, removeListener: () => undefined },
+        clock: { nowMs: () => now, nowIso: () => new Date(now).toISOString() },
+        stateStoreWrap: (store) => {
+          capturedStore = store;
+          return store;
+        },
+      })(brand, { command: "message", groupScoped: false });
+      if (capturedStore === undefined) throw new Error("no state store was composed");
+      const lane: DispatchLaneRecord = {
+        schema: DISPATCH_LANE_PAYLOAD_SCHEMA,
+        ref: "GH-521",
+        repository: "github.com/owner/repo",
+        attemptId: "attempt-1",
+        sessionId: "ses-1",
+        harnessKind: "opencode",
+        owner: { processId: 1, startedAt: "2026-12-30T09:00:00.000Z" },
+        iterationOrdinal: 1,
+        restartsConsumed: 0,
+        state: "active",
+        recordedAt: "2026-12-30T10:00:00.000Z",
+        seatSwitches: [
+          {
+            switchId: "switch-1",
+            seat: "pm",
+            fromProvider: "coding-plan",
+            fromModel: "coding-plan/claude-opus",
+            fromProfile: "delivery",
+            toProvider: "deepseek",
+            toModel: "deepseek/deepseek-reasoner",
+            toProfile: "backup",
+            cause: "peak-window",
+            switchedAt: "2026-12-30T09:55:00.000Z",
+            endedAt: "2026-12-30T09:57:05.900Z",
+          },
+          {
+            switchId: "switch-2",
+            seat: "coder",
+            fromProvider: "minimax",
+            toProvider: "deepseek",
+            toModel: "deepseek-chat",
+            toProfile: "backup",
+            cause: "quota-exhausted",
+            switchedAt: "2026-12-30T09:58:00.000Z",
+          },
+        ],
+      };
+      const appended = appendDispatchLane(capturedStore, "seed-message-pr-lane", lane);
+      expect(appended.ok).toBe(true);
+      const stdout = bufferSink();
+      const stderr = bufferSink();
+      const exitCode = await runCli(
+        ["--json", "message", "pr", "GH-521"],
+        { stdout, stderr },
+        {
+          brand,
+          clock: { now: () => 1 },
+          newRunId: () => "run-prod-pr-sub",
+          secrets: [],
+          program: program as CommandProgram,
+        },
+      );
+      expect(exitCode).toBe(0);
+      expect(stderr.value).toBe("");
+      const envelope = JSON.parse(stdout.value) as {
+        readonly data?: { readonly body?: string };
+      };
+      const body = envelope.data?.body ?? "";
+      expect(body).toContain("## Substituted seats");
+      expect(body).toContain(
+        "- pm: coding-plan/claude-opus -> deepseek/deepseek-reasoner cause=peak-window 125s",
+      );
+      expect(body).toContain(
+        "- coder: minimax -> deepseek/deepseek-chat cause=quota-exhausted 120s",
+      );
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 });
 

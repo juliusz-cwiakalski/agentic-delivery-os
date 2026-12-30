@@ -390,6 +390,7 @@ import {
   type MergeContractMetadataRead,
   type MergeCredentialFacts,
   type MergeRecordAtHeadRead,
+  type MessageDeliveryTextFacts,
   maintainHostIndex,
   measurementAggregates,
   measurementMissingSource,
@@ -9399,8 +9400,54 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       processPort: qualityGatesOwnershipPort.processPort,
       nowMs,
     });
+    /**
+     * Read the change's newest lane seat-switch entries and derive the bounded
+     * substituted-seat report entries over the injected clock (GH-421 AC-10/AC-11).
+     */
+    const substitutedSeatsFor = (
+      ref: string,
+    ): NonNullable<MessageDeliveryTextFacts["substitutedSeats"]> => {
+      const dispatchRead = readDispatchLanes(store);
+      const daemonRead = readDaemonLanes(store);
+      const newestDispatch = dispatchRead.ok
+        ? latestDispatchLaneFor(dispatchRead.records, ref)
+        : undefined;
+      const newestDaemon = daemonRead.ok
+        ? [...daemonRead.records].reverse().find((record) => record.ref === ref)
+        : undefined;
+      const dispatchSwitches = newestDispatch?.seatSwitches ?? [];
+      const daemonSwitches = newestDaemon?.seatSwitches ?? [];
+      const chosen =
+        dispatchSwitches.length === 0
+          ? daemonSwitches
+          : daemonSwitches.length === 0
+            ? dispatchSwitches
+            : Date.parse(newestDaemon?.recordedAt ?? "") >
+                Date.parse(newestDispatch?.recordedAt ?? "")
+              ? daemonSwitches
+              : dispatchSwitches;
+      const now = nowMs();
+      return chosen.map((entry) => {
+        const switchedMs = Date.parse(entry.switchedAt);
+        const endedMs = entry.endedAt === undefined ? now : Date.parse(entry.endedAt);
+        const durationSeconds =
+          Number.isFinite(switchedMs) && Number.isFinite(endedMs)
+            ? Math.max(0, Math.floor((endedMs - switchedMs) / 1000))
+            : 0;
+        return {
+          seat: entry.seat,
+          fromProvider: entry.fromProvider,
+          ...(entry.fromModel === undefined ? {} : { fromModel: entry.fromModel }),
+          toProvider: entry.toProvider,
+          toModel: entry.toModel,
+          toProfile: entry.toProfile,
+          cause: entry.cause,
+          durationSeconds,
+        };
+      });
+    };
     const gatesResourceResolution = resolveProductionResources();
-    const gates = createVerifyGatesCommandRuntime({
+    const gatesBase = createVerifyGatesCommandRuntime({
       ciWaitMs: configuredCiWaitMs,
       sleep: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
       store,
@@ -10124,6 +10171,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         },
       },
     });
+    const gates: VerifyGatesCommandRuntime = {
+      ...gatesBase,
+      readSubstitutedSeats: (changeRef) => substitutedSeatsFor(changeRef),
+    };
 
     /** The declared integration base the checkout's base reference resolves to. */
     const mergeBaseRef = CLOSEOUT_INTEGRATION_BASE;
@@ -10505,6 +10556,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           ...(landingFacts?.pullRequest === undefined
             ? {}
             : { pullRequest: landingFacts.pullRequest }),
+          ...(landingFacts?.substitutedSeats === undefined
+            ? {}
+            : { substitutedSeats: landingFacts.substitutedSeats }),
         },
       };
     };
@@ -21234,6 +21288,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             mitigation: risk.mitigation,
           })),
           ...(squash === undefined ? {} : { squash }),
+          ...(() => {
+            const substitutedSeats = substitutedSeatsFor(ref);
+            return substitutedSeats.length === 0 ? {} : { substitutedSeats };
+          })(),
         };
       },
       readCommitTelemetry: async (sha) => {

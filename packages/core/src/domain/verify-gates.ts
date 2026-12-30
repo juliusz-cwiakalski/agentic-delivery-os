@@ -77,6 +77,7 @@ import {
   type VerifyGateVerdict,
   type WorkItem,
 } from "#contracts";
+import type { MessageSubstitutedSeat } from "../messages/delivery-text.js";
 import { normalizeSystemicFailureChecks } from "./merge-held-landing.js";
 import { evaluateRequiredJobGate, ownerAttentionLabels } from "./merge-probe.js";
 import type { VerifyLedgerEvaluation } from "./verify-change.js";
@@ -206,6 +207,8 @@ export type VerifyGatesFacts = {
   readonly deliveryRequestDetail: VerifyGatesReadResult<VerifyGatesDetail>;
   readonly checkRuns: VerifyGatesReadResult<VerifyGatesCheckRunPage>;
   readonly workItem: VerifyGatesReadResult<VerifyGatesWorkItem>;
+  /** The bounded substituted-seat report entries the squash gate cites (GH-421). */
+  readonly substitutedSeats?: readonly MessageSubstitutedSeat[];
 };
 
 export type VerifyGatesEvaluation = {
@@ -1025,6 +1028,31 @@ const squashSignals = (request: DeliveryRequest): VerifyGateNameList =>
     `mergeable=${request.mergeableState ?? "unknown"}`,
   ]);
 
+const substitutedSeatSignals = (
+  seats: readonly MessageSubstitutedSeat[] | undefined,
+): VerifyGateNameList | undefined => {
+  const entries = seats ?? [];
+  if (entries.length === 0) return undefined;
+  return nameList(
+    "substituted-seats",
+    entries.map((entry) => {
+      const from =
+        entry.fromModel === undefined
+          ? entry.fromProvider
+          : entry.fromModel.startsWith(`${entry.fromProvider}/`)
+            ? entry.fromModel
+            : `${entry.fromProvider}/${entry.fromModel}`;
+      const to = entry.toModel.startsWith(`${entry.toProvider}/`)
+        ? entry.toModel
+        : `${entry.toProvider}/${entry.toModel}`;
+      const seconds = Number.isFinite(entry.durationSeconds)
+        ? Math.max(0, Math.trunc(entry.durationSeconds))
+        : 0;
+      return `${entry.seat}:${from}->${to} cause=${entry.cause} ${String(seconds)}s`;
+    }),
+  );
+};
+
 const surfaceCount = (
   name: VerifyGateCountName,
   value: number | undefined,
@@ -1136,7 +1164,11 @@ const squashGate = (facts: VerifyGatesFacts): VerifyGateRecord => {
   const counts = [commits, changedFiles].filter(
     (entry): entry is VerifyGateCount => entry !== undefined,
   );
-  const names = [squashSignals(request)];
+  const substitutedNames = substitutedSeatSignals(facts.substitutedSeats);
+  const names = [
+    squashSignals(request),
+    ...(substitutedNames === undefined ? [] : [substitutedNames]),
+  ];
   const sources = [
     readSource("github-delivery-request-list"),
     readSource("github-delivery-request-detail"),

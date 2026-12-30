@@ -16,15 +16,17 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parseContractYaml } from "@delivery-os/adapters/file";
 import { parseContractDocument } from "@delivery-os/core";
-import { MESSAGE_GLOBAL_LIMITS } from "../../packages/core/src/contracts/index";
 import { type CommandProgram, runCli } from "../../packages/cli/src/index";
 import { createProductionComposer } from "../../packages/cli/src/production";
-import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
+import { MESSAGE_GLOBAL_LIMITS } from "../../packages/core/src/contracts/index";
 import { decideLandingMetadata } from "../../packages/core/src/domain/merge-contract-metadata";
 import {
   buildLandingText,
+  MESSAGE_SUBSTITUTED_SEAT_MAX,
   type MessageDeliveryTextFacts,
+  type MessageSubstitutedSeat,
 } from "../../packages/core/src/messages/delivery-text";
+import { bufferSink, SYNTHETIC_BRAND } from "../golden/helpers";
 
 const facts = (overrides: Partial<MessageDeliveryTextFacts> = {}): MessageDeliveryTextFacts => ({
   changeRef: "GH-521",
@@ -225,6 +227,74 @@ describe("GH-546 tag channel leaves the landing squash caps unchanged", () => {
     expect(body).toContain("Refs: GH-521");
     expect(body).not.toContain("Archive of GH-521");
     expect(body.split("\n").every((line) => line.length <= 100)).toBe(true);
+  });
+});
+
+describe("GH-421 TC-15 substituted seats block in the landing text", () => {
+  const seat = (overrides: Partial<MessageSubstitutedSeat> = {}): MessageSubstitutedSeat => ({
+    seat: "pm",
+    fromProvider: "coding-plan",
+    fromModel: "coding-plan/claude-opus",
+    toProvider: "deepseek",
+    toModel: "deepseek/deepseek-reasoner",
+    toProfile: "backup",
+    cause: "peak-window",
+    durationSeconds: 125,
+    ...overrides,
+  });
+
+  test("no substitutions keeps the landing body byte-identical and omits the block", () => {
+    const baseline = bodyOf(facts());
+    expect(bodyOf(facts({ substitutedSeats: [] }))).toBe(baseline);
+    expect(baseline).not.toContain("Substituted seats");
+  });
+
+  test("substitutions render a bounded block before the trailers", () => {
+    const body = bodyOf(
+      facts({
+        substitutedSeats: [
+          seat(),
+          seat({
+            seat: "coder",
+            fromProvider: "minimax",
+            fromModel: undefined,
+            toProvider: "deepseek",
+            toModel: "deepseek-chat",
+            cause: "quota-exhausted",
+            durationSeconds: 90,
+          }),
+        ],
+      }),
+    );
+    expect(body).toContain("Substituted seats:");
+    expect(body).toContain(
+      "- pm: coding-plan/claude-opus -> deepseek/deepseek-reasoner cause=peak-window 125s",
+    );
+    expect(body).toContain("- coder: minimax -> deepseek/deepseek-chat cause=quota-exhausted 90s");
+    expect(body.indexOf("Substituted seats:")).toBeLessThan(body.indexOf("Refs: GH-521"));
+  });
+
+  test("the block stays bounded at MESSAGE_SUBSTITUTED_SEAT_MAX one-line entries under the trailer bound", () => {
+    const many = Array.from({ length: MESSAGE_SUBSTITUTED_SEAT_MAX + 3 }, (_, index) =>
+      seat({
+        seat: `seat-${String(index)}`,
+        fromModel: `provider/${"m".repeat(140)}`,
+        toModel: `provider/${"n".repeat(140)}`,
+      }),
+    );
+    const body = bodyOf(facts({ substitutedSeats: many }));
+    const lines = body
+      .split("Substituted seats:\n\n")[1]
+      ?.split("\n\n")[0]
+      ?.split("\n")
+      .filter((line) => line.length > 0);
+    expect(lines).toHaveLength(MESSAGE_SUBSTITUTED_SEAT_MAX);
+    expect(
+      lines?.some((line) => line.includes(`seat-${String(MESSAGE_SUBSTITUTED_SEAT_MAX)}`)),
+    ).toBe(false);
+    for (const line of lines ?? []) {
+      expect(line.length).toBeLessThanOrEqual(MESSAGE_GLOBAL_LIMITS.trailerLineMax);
+    }
   });
 });
 

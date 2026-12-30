@@ -17,6 +17,7 @@ import type {
   MergeLandingMetadataDivergentReason,
   MergeLandingSubjectRefusalReason,
 } from "#contracts";
+import type { MessageSubstitutedSeat } from "../messages/delivery-text.js";
 import { buildLandingText } from "../messages/index.js";
 import { decideLandingSubject, normalizeLandingWhitespace } from "./merge-landing-subject.js";
 
@@ -35,6 +36,8 @@ export type MergeContractMetadata = {
   readonly evidence?: readonly string[];
   /** The resolved pull request, so a declared close renders `Closes: #<n>` (GH-521). */
   readonly pullRequest?: { readonly number: number; readonly url: string };
+  /** The bounded substituted-seat report entries the landing text renders (GH-421). */
+  readonly substitutedSeats?: readonly MessageSubstitutedSeat[];
 };
 
 /**
@@ -148,6 +151,9 @@ const renderLanding = (
     ...(contract.coAuthors === undefined ? {} : { coAuthors: contract.coAuthors }),
     evidence: contract.evidence ?? [],
     ...(squash === undefined ? {} : { squash }),
+    ...(contract.substitutedSeats === undefined
+      ? {}
+      : { substitutedSeats: contract.substitutedSeats }),
   });
   if (!rendered.ok) {
     return {

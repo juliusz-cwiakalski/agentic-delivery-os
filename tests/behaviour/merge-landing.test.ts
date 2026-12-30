@@ -14,6 +14,8 @@ import {
   type MergeGateSetIdentity,
   type MergeTransactionRecord,
 } from "../../packages/core/src/contracts/index";
+import { decideLandingMetadata } from "../../packages/core/src/domain/merge-contract-metadata";
+import { evaluateLandingClass, evaluateMergeLanding } from "../../packages/core/src/index";
 import { appendMergeTransaction, readMergeTransactions } from "../../packages/core/src/state/index";
 import {
   baseRequest,
@@ -26,7 +28,6 @@ import {
   verificationRecord,
 } from "../fixtures/merge/harness";
 import { makeAuditStore, removeRoot } from "../fixtures/state/harness";
-import { evaluateLandingClass, evaluateMergeLanding } from "../../packages/core/src/index";
 
 const ROOT = process.cwd();
 const MINUTE = 60_000;
@@ -69,6 +70,76 @@ const platformLiterals = (root: string): string[] => {
   }
   return found;
 };
+
+describe("GH-421 TC-17 merge landing metadata transmits substituted seats", () => {
+  const baseInput = () => ({
+    changeRef: "GH-421",
+    sourceRef: "feat/GH-421/lane-survives-provider-exhaustion",
+    providerTitle: "feat(GH-421): a declared title",
+    read: {
+      kind: "declared" as const,
+      contract: {
+        deliveryRequest: {
+          title: "feat(GH-421): a declared title",
+          description: "The declared description.",
+        },
+        squash: {
+          commitTitle: "feat(GH-421): a declared title",
+          commitMessage: "The declared squash message.",
+        },
+        generatedBy: "jaiship/0.0.0+templates/1",
+        evidence: [],
+      },
+    },
+  });
+
+  test("substitutedSeats render the landing block with cause and duration", () => {
+    const input = baseInput();
+    const decision = decideLandingMetadata({
+      ...input,
+      read: {
+        kind: "declared",
+        contract: {
+          ...input.read.contract,
+          substitutedSeats: [
+            {
+              seat: "pm",
+              fromProvider: "coding-plan",
+              fromModel: "coding-plan/claude-opus",
+              toProvider: "deepseek",
+              toModel: "deepseek/deepseek-reasoner",
+              toProfile: "backup",
+              cause: "peak-window",
+              durationSeconds: 125,
+            },
+          ],
+        },
+      },
+    });
+    expect(decision.kind).toBe("derived");
+    if (decision.kind !== "derived") return;
+    expect(decision.subject).toBe("feat(GH-421): a declared title");
+    expect(decision.message).toContain("Substituted seats:");
+    expect(decision.message).toContain(
+      "- pm: coding-plan/claude-opus -> deepseek/deepseek-reasoner cause=peak-window 125s",
+    );
+  });
+
+  test("absent substitutions keep the derived landing message byte-identical", () => {
+    const baseline = decideLandingMetadata(baseInput());
+    const withEmpty = decideLandingMetadata({
+      ...baseInput(),
+      read: {
+        kind: "declared",
+        contract: { ...baseInput().read.contract, substitutedSeats: [] },
+      },
+    });
+    expect(baseline.kind).toBe("derived");
+    expect(withEmpty).toEqual(baseline);
+    if (baseline.kind !== "derived") return;
+    expect(baseline.message).not.toContain("Substituted seats");
+  });
+});
 
 describe("TC-F1-001 one guarded landing at the verified head and no second mechanism", () => {
   test("exactly one landing call carries the squash strategy, the verified head, and the crafted bytes", async () => {
