@@ -492,11 +492,7 @@ const base64Decode = (value: string): Uint8Array | undefined => {
     }
     const v3 = base64Value(c3);
     if (v3 === undefined) return undefined;
-    output.push(
-      (v0 << 2) | (v1 >> 4),
-      ((v1 & 0x0f) << 4) | (v2 >> 2),
-      ((v2 & 0x03) << 6) | v3,
-    );
+    output.push((v0 << 2) | (v1 >> 4), ((v1 & 0x0f) << 4) | (v2 >> 2), ((v2 & 0x03) << 6) | v3);
   }
   return Uint8Array.from(output);
 };
@@ -844,7 +840,11 @@ const parseEvidencePackage = (value: unknown): EvidencePackageParseResult => {
         `the evidence record ${ref} qualified change identity does not match the package identity`,
       );
     }
-    if (typeof rawEntry.bodyBytes !== "number" || !Number.isInteger(rawEntry.bodyBytes) || rawEntry.bodyBytes < 0) {
+    if (
+      typeof rawEntry.bodyBytes !== "number" ||
+      !Number.isInteger(rawEntry.bodyBytes) ||
+      rawEntry.bodyBytes < 0
+    ) {
       return parseRefusal(
         "change.schema.invalid",
         `the evidence package entry ${ref} bodyBytes is not a non-negative integer`,
