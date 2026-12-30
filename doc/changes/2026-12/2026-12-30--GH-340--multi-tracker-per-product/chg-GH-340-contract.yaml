@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-340"
-revision: 4
-generatedBy: "contract set@0.1.0"
+revision: 5
+generatedBy: "contract revise@0.1.0"
 title: "M3-S6: Multi-tracker per product (M3)"
 kind: "feature"
 changeType: "feat"
@@ -176,7 +176,7 @@ work:
         - "tests/acceptance/tracker-credential.acceptance.test.ts"
       steps:
         - id: "PH-01-S01"
-          action: "Extend tests/acceptance/tracker-credential.acceptance.test.ts with a GH-340 acceptance block before any coder phase: assert per-product integrations acceptance and unknown/trust/material field refusal, qualified jira:<KEY> and github:<owner>/<repo>#<number> plus legacy PREFIX-N resolution, unique routing and typed tracker.ambiguous/tracker.binding-missing/tracker.transfer-ambiguous/tracker.identity-invalid/tracker.membership-unauthorized refusals with zero provider calls and zero event/history writes through a counting double, pinned authorized host membership revision digest and authorization behavior, distinct issue identities for two repositories with the same numeric ID and one logical identity across two clones of one repository, Jira and GitHub Issues side by side including ambiguous transfer refusal, and additive trackerIdentity in events/history with old records unchanged; keep existing GH-410 cases green, edit no source file, and leave the path read-only for coder phases."
+          action: "Extend tests/acceptance/tracker-credential.acceptance.test.ts with a GH-340 acceptance block before any coder phase: assert per-product integrations and unknown/trust/material field refusal, qualified jira:<KEY> and github:<owner>/<repo>#<number> plus legacy PREFIX-N resolution, unique routing and typed tracker.ambiguous/tracker.binding-missing/tracker.transfer-ambiguous/tracker.identity-invalid/tracker.membership-unauthorized refusals with zero provider calls and writes through a counting double, pinned authorized host membership digest and authorization, distinct identities for two repositories with the same numeric ID and one logical identity across two clones of one repository, Jira and GitHub Issues side by side with ambiguous transfer refusal, and additive trackerIdentity in events/history keeping old records unchanged; keep the existing acceptance cases green and edit no source file."
           verify: [{cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-typecheck"}]
       dependsOn: []
@@ -206,7 +206,7 @@ work:
         - "tests/fixtures/ports/v1-contract-inventory.json"
       steps:
         - id: "PH-02-S01"
-          action: "Add packages/core/src/contracts/tracker-identity.ts with closed product integration kinds/shapes, ProductIntegration and credential role types, TrackerContainer/RepositoryIdentity/MembershipRevisionSnapshot/IssueIdentity/TrackerIdentity types, qualified and legacy ref patterns, TRACKER_ROUTING_ERROR_CODES (tracker.ambiguous, tracker.binding-missing, tracker.membership-unauthorized, tracker.identity-invalid, tracker.transfer-ambiguous), resolution/routing/transfer result types and names that add no state record-kind/schema constant; add packages/core/src/domain/tracker-identity.ts with pure validation for product integrations (strict unknown-key refusal, data-only credential role, no material/source/trust/approval fields, unique non-empty projects/repos), ref parse/format, unique container resolution, routing and transfer planning with zero provider calls, membership digest validation/resolution and logical issue identity excluding clone identity; re-export through contracts/index.ts, domain/index.ts and packages/core/src/index.ts; never edit the declared acceptance path."
+          action: "Add packages/core/src/contracts/tracker-identity.ts with closed product integration kinds/shapes, ProductIntegration and credential role types, TrackerContainer/RepositoryIdentity/MembershipRevisionSnapshot/IssueIdentity/TrackerIdentity types, qualified and legacy ref patterns, TRACKER_ROUTING_ERROR_CODES (tracker.ambiguous, tracker.binding-missing, tracker.membership-unauthorized, tracker.identity-invalid, tracker.transfer-ambiguous) and no state record-kind/schema constant; add packages/core/src/domain/tracker-identity.ts with pure validation: strict unknown-key refusal and data-only credential role with no material/source/trust/approval fields and unique non-empty projects/repos, ref parse/format, unique container resolution, routing/transfer planning with zero provider calls, membership digest/resolution and logical issue identity excluding clone identity; re-export through contracts/index.ts, domain/index.ts and packages/core/src/index.ts; never edit the declared acceptance path."
           paths:
             - {path: "packages/core/src/contracts/tracker-identity.ts", edit: "add"}
             - {path: "packages/core/src/domain/tracker-identity.ts", edit: "add"}
@@ -371,12 +371,12 @@ work:
             - {path: ".changeset/gh-340-multi-tracker-per-product-minor.md", edit: "add"}
           verify: [{cite: "cmd-changeset"}, {cite: "cmd-content-inventory"}]
         - id: "PH-05-S04"
-          action: "Run final verification and record release/spec-reconciliation obligations: run every proof suite including the read-only acceptance carrier tests/acceptance/tracker-credential.acceptance.test.ts without editing it, doc-conformance, decision-record, vocabulary-prose, changeset additivity, content/contract inventories, typecheck, boundaries, ts-format, ts-test and ts-aggregate; confirm all nine goal.docs pages reconciled, TDR-0103 Proposed indexed, changeset valid with normal-revert rollback, catalog still 169 keys, products list fields unchanged, protected .jaiship/.opencode paths untouched, packages/core/src/state/** untouched with no schema bump/migration/record kind, and no out-of-scope path changed."
+          action: "Run final verification and record release/spec-reconciliation obligations: run every proof suite including the read-only acceptance carrier tests/acceptance/tracker-credential.acceptance.test.ts without editing it, doc-conformance, decision-record, vocabulary-prose, changeset additivity, content/contract inventories, typecheck, boundaries, ts-format, ts-test and ts-aggregate; confirm all goal.docs pages reconciled, TDR-0103 Proposed indexed, changeset valid with normal-revert rollback, catalog still 169 keys, products list fields unchanged, protected .jaiship/.opencode paths untouched, packages/core/src/state/** untouched with no schema bump/migration/record kind, and no out-of-scope path changed."
           paths:
             - {path: "tests/acceptance/tracker-credential.acceptance.test.ts", access: "read"}
             - {path: "tests/structure/changeset-additivity.test.ts", access: "read"}
             - {path: "doc/decisions/TDR-0103-multi-tracker-composition-and-identity.md", access: "read"}
-          verify: [{cite: "cmd-acceptance"}, {cite: "cmd-projects-config"}, {cite: "cmd-local-product"}, {cite: "cmd-credential-layers"}, {cite: "cmd-credential-sources"}, {cite: "cmd-config-schema"}, {cite: "cmd-config-contract"}, {cite: "cmd-closeout-members"}, {cite: "cmd-closeout-plan"}, {cite: "cmd-capsule-reader"}, {cite: "cmd-content-inventory"}, {cite: "cmd-contract-inventory"}, {cite: "cmd-doc-conformance"}, {cite: "cmd-decision-record"}, {cite: "cmd-vocabulary-prose"}, {cite: "cmd-changeset"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}, {gate: "ts-format"}, {gate: "ts-test"}, {gate: "ts-aggregate"}]
+          verify: [{cite: "cmd-acceptance"}, {cite: "cmd-doc-conformance"}, {cite: "cmd-decision-record"}, {cite: "cmd-vocabulary-prose"}, {cite: "cmd-changeset"}, {cite: "cmd-content-inventory"}, {cite: "cmd-contract-inventory"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}, {gate: "ts-format"}, {gate: "ts-test"}, {gate: "ts-aggregate"}]
       verify: [{cite: "cmd-acceptance"}, {cite: "cmd-doc-conformance"}, {cite: "cmd-decision-record"}, {cite: "cmd-vocabulary-prose"}, {cite: "cmd-changeset"}, {cite: "cmd-content-inventory"}, {cite: "cmd-contract-inventory"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}, {gate: "ts-format"}, {gate: "ts-test"}, {gate: "ts-aggregate"}]
       dependsOn: ["PH-04"]
       handover:
