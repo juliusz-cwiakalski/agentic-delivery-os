@@ -463,3 +463,24 @@ notes:
       unexpiredStandingPark remains peak-window-only. Next: PH-05.
     type: info
     date: "2026-12-30"
+
+  - text: >-
+      PH-04 completed (executor coder): path-sync revision 18 (70226c54f, added
+      tests/structure/content-inventory.test.ts to PH-04 for the
+      MESSAGE_SUBSTITUTED_SEAT_MAX allowance and swept the then-uncommitted
+      PH-04 source/test changes); steps PH-04-S01 (commit 88c7c02d7), PH-04-S02
+      (commit a4adbfc08) and PH-04-S03 (commit 8514e7ddc) landed; phase commit
+      676dacd89 `feat(commit): record substituted seats in PR and merge
+      preflight`. Verify: cmd-message-merge 194 pass 0 fail (7 files);
+      cmd-compat 572 pass 0 fail (19 files); content-inventory 14 pass; pnpm
+      typecheck exit 0; jaiship preflight GH-421 exit 0 (green; log
+      tmp/tmpdir/preflight2.json). Deviations: path-sync revision 18 swept the
+      uncommitted source changes into 70226c54f; handover draft shortened for
+      the phase-commit line cap. Open observations: production
+      unexpiredStandingPark remains peak-window-only; PH-06 should confirm the
+      MESSAGE_SUBSTITUTED_SEAT_MAX allowance is present. Next: PH-05 (Write
+      decision record and reconcile docs, AC-13, executor doc-syncer):
+      dispatch @decision-advisor for TDR-0103 (PH-05-S01), then @doc-syncer for
+      reconciliation and doc-conformance (PH-05-S02/S03) and phase commit.
+    type: info
+    date: "2026-12-30"
