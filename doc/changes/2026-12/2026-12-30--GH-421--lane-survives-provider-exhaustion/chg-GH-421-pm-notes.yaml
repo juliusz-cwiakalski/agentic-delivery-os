@@ -676,3 +676,44 @@ notes:
       @reviewer.
     type: info
     date: "2026-12-30"
+
+  - text: >-
+      Local review round 2 (reader reviewer, round 2, model zai-coding-plan/
+      glm-5.4, review head 54799c65a, round-start commit 54799c65a): FAIL
+      (findings commit e88bfb88b; verdict commit b2ca11d5b; record
+      code-review/review-iter-2.yaml; 14/14 obligations PASS; lint/format/
+      typecheck 0). Round 2 verdict fold closed RFIND-14..19 (14/17/18 mutants
+      killed), but new findings stand: RFIND-33 material code (remediation's
+      all-seats seatsForLane makes a running session restart on the last
+      switched seat's model and stops a healthy session when an unrelated
+      seat's provider is affected; reproduced on reference delivery profile
+      24 seats); RFIND-27..32 material coverage (mutants survived: same-provider
+      PROOF-01; dispatch-conditions-unbound PROOF-01/PROOF-03;
+      dispatch-standing-peak-only PROOF-04; dispatch-availability-unbound
+      PROOF-06; daemon-compose-no-fallback PROOF-01 — TC-40 source pins matched
+      daemon mount lines, so dispatch-owned production bindings can be reverted
+      unnoticed; RFIND-16 mutant hung fixture -> error). Useful RFIND-34..36
+      accepted by PM with expiry 2027-03-31 (34 two fixtures hang instead of
+      failing; 35 daemon mount observes no production lane today, unstated in
+      TDR-0103; 36 quota resume re-check profile-wide). Reopened state delivery
+      (commit a9a1478ce, reason RFIND-33). Round 3 allowed=no at ceiling (needs
+      goal/decision change; will be raised via review rounds allowed --allow
+      after remediation). Next: @contract-author revises contract with
+      remediation phase(s) for RFIND-33 (per-seat binding fix + multi-seat
+      regression tests), RFIND-27..32 (production-world dispatch-owned binding
+      assertions + same-provider guard assertion + killable fixtures),
+      RFIND-34/35 doc truth, then @coder fixes, doc-syncer re-syncs, reviewer
+      round 3.
+    type: info
+    date: "2026-12-31"
+  - text: >-
+      Retro (review round 2): remediation tests for production wiring pinned
+      source text lines that matched an identical daemon-mount path, so the
+      dispatch-owned bindings could regress unseen, and the all-seats
+      seatsForLane patch introduced a multi-seat regression (restart on last
+      switched seat's model; stopping healthy sessions). Prevention: write
+      production-world behavioural assertions against the exact ownership path
+      (dispatch vs daemon) rather than source-text pins, and cover multi-seat
+      profiles in switch/stop fixtures before review.
+    type: retro
+    date: "2026-12-31"
