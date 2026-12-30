@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-421"
-revision: 5
+revision: 6
 generatedBy: "contract set@0.1.0"
 title: "Keep a running lane alive through provider exhaustion and peak windows by moving affected seats, parking only when no profile is eligible"
 kind: "feature"
@@ -191,7 +191,7 @@ proofs:
     - {id: "TC-31", path: "tests/behaviour/queue-park.test.ts", case: "AC-09/AC-03 queue park evaluation and expiry invariant cover quota-exhausted expiry and balance-below-floor no-expiry park"}
     - {id: "TC-32", path: "tests/behaviour/provider-profile-selection.test.ts", case: "AC-01/AC-07 pure seat substitution over recorded unavailability remains unchanged and supplies switch candidate seats with no live fetch or write"}
     - {id: "TC-33", path: "tests/behaviour/dispatch-peak-stop-grace.test.ts", case: "AC-02 bounded-grace composition (remaining profile grace, kill grace, time to end) and exactly one terminate call per stop preserved"}
-    - {id: "TC-34", path: "tests/behaviour/daemon-peak-window-park.test.ts", case: "AC-01/AC-02/AC-03/AC-06 resident daemon watch shares the switch-or-park decision layer: a later eligible profile moves affected daemon-supervised seats before parking, daemon lane records carry bounded seatSwitches, and only a no-eligible-profile condition parks with cause peak-window until effective window end, quota-exhausted until reset or balance-below-floor without expiry"}
+    - {id: "TC-35", path: "tests/behaviour/daemon-peak-window-park.test.ts", case: "AC-01/AC-02/AC-03/AC-06 resident daemon watch shares the switch-or-park decision layer: a later eligible profile moves affected daemon-supervised seats before parking, daemon lane records carry bounded seatSwitches, and only a no-eligible-profile condition parks with cause peak-window until effective window end, quota-exhausted until reset or balance-below-floor without expiry"}
 work:
   phases:
     - id: "PH-01"
@@ -372,6 +372,7 @@ work:
         - "tests/behaviour/dispatch-peak-parity.test.ts"
         - "tests/behaviour/peak-pause-determinism.test.ts"
         - "tests/checks/peak-pause-hermetic.test.ts"
+        - "tests/fixtures/events/projection-cases.ts"
       steps:
         - id: "PH-02-S01"
           action: "Extend packages/core/src/contracts/queue.ts QUEUE_PARK_CAUSES from 6 to 8 appending quota-exhausted and balance-below-floor after the delivered six and extend QUEUE_PARK_CAUSE_CONDITION_PAIRS mapping quota-exhausted to provider-window (expiry-carrying, until required equal to the limit reset) and balance-below-floor to provider-quota (no expiry, until absent, no automatic resume); update queue-park/queue-precedence/queue-lanes helpers and the queue release --park grammar in both packages/cli/src/edge.ts and packages/cli/src/commands/queue.ts (accepted cause list includes quota-exhausted and balance-below-floor, quota-exhausted requires --until and balance-below-floor refuses --until) while delivered causes keep their positions and rules; update the closed-vocabulary pins and fixtures (tests/fixtures/queue/vocabulary/closed-sets.json provider-window count 4 and provider-quota count 2, tests/structure/queue-scheduling-contract.test.ts, tests/structure/supervision-contract.test.ts, tests/structure/supervision-park-vocabulary.test.ts, tests/behaviour/supervision-park-writers.test.ts) and export inventory fixtures if any contract export changes; add no new park record field or provider vocabulary."
