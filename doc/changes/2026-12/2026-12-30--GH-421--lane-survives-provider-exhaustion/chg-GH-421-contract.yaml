@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-421"
-revision: 14
-generatedBy: "contract set@0.1.0"
+revision: 15
+generatedBy: "contract revise@0.1.0"
 title: "Keep a running lane alive through provider exhaustion and peak windows by moving affected seats, parking only when no profile is eligible"
 kind: "feature"
 changeType: "feat"
@@ -262,6 +262,7 @@ work:
         - "packages/core/src/domain/index.ts"
         - "packages/core/src/provider/index.ts"
         - "tests/structure/content-inventory.test.ts"
+        - {path: ".changeset/gh-421-lane-survives-provider-exhaustion-minor.md", edit: "add"}
       steps:
         - id: "PH-01-S01"
           action: "Implement shared switch-or-park watch in provider/profile.ts, domain/daemon-peak-pause.ts (boundary-pure; inject pure seat substitution from app callers), app/dispatch-peak-pause.ts, dispatch.ts, daemon-supervision.ts, cli/daemon-compose.ts and production.ts with lane/daemon contract fields and re-exports: switch seats for later spawns via injected seam, grace-stop and preserved-restart running sessions on same branch/worktree, return between sessions closing endedAt, record capped seatSwitches, resolve profile context per spawn/switch; update declared contract/export/parity tests; route no-eligible seats to PH-02. Details: note implementation-decision-details."
@@ -314,7 +315,7 @@ work:
             - "tests/golden/events-reference-page.test.ts"
           verify: [{cite: "cmd-taxonomy"}, {gate: "ts-typecheck"}]
         - id: "PH-01-S03"
-          action: "Extend declared peak-watch, preservation, return-to-bound, daemon/shared-decision and parity tests for TC-01/TC-02/TC-07: shared switch-or-park behavior, zero in-window calls, one grace stop with preserved restart same branch/worktree, bounded seatSwitches and switched frames, parity exact keys, TC-32/TC-33 green; update EXECUTABLE_ALLOWANCES in tests/structure/content-inventory.test.ts for DISPATCH_MAX_SEAT_SWITCHES, DISPATCH_SEAT_SWITCH_CAUSES, effectivePeakSeats, appendBoundedSeatSwitch, reconcileSeatSwitches, decidePeakWatch and substituteSeat. Details: note implementation-decision-details."
+          action: "Extend declared peak-watch, preservation, return-to-bound, daemon/shared-decision and parity tests for TC-01/TC-02/TC-07: shared switch-or-park behavior, zero in-window calls, one grace stop with preserved restart same branch/worktree, bounded seatSwitches and switched frames, parity exact keys, TC-32/TC-33 green; update EXECUTABLE_ALLOWANCES in tests/structure/content-inventory.test.ts for new PH-01 exports; create .changeset/gh-421-lane-survives-provider-exhaustion-minor.md per DEC-08/API-08 with @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor, @delivery-os/testkit absent, non-empty summary/Rollback body, pre-existing changesets byte-identical, page versions/lockfile untouched. Details: note implementation-decision-details."
           paths:
             - "tests/behaviour/dispatch-peak-watch.test.ts"
             - "tests/behaviour/dispatch-peak-preservation.test.ts"
@@ -336,6 +337,7 @@ work:
             - "tests/structure/daemon-production-composition.test.ts"
             - "tests/conformance/dispatch/dispatch-parity-lane-resume.test.ts"
             - "tests/structure/content-inventory.test.ts"
+            - {path: ".changeset/gh-421-lane-survives-provider-exhaustion-minor.md", edit: "add"}
           verify: [{cite: "cmd-switch"}, {gate: "ts-typecheck"}]
       verify: [{cite: "cmd-switch"}, {cite: "cmd-taxonomy"}, {gate: "ts-typecheck"}]
       dependsOn: []
@@ -654,11 +656,11 @@ work:
       executor: "doc-syncer"
     - id: "PH-06"
       title: "Pin v3 compatibility and verify release gates"
-      goal: "The final release and spec-reconciliation phase pins doc-conformance for the delivered docs and TDR-0103, adds the new executable exports to the existing EXECUTABLE_ALLOWANCES rows in tests/structure/content-inventory.test.ts with no new source/test file, adds the one five-package minor changeset .changeset/gh-421-lane-survives-provider-exhaustion-minor.md with rollback, verifies compatibility and non-goal preservation (pre-change dispatch and daemon records/events unchanged, no new state record kind or shard count, admission preflight order and already-delivered change-artifact preflight re-run unchanged, review-round reviewer seat behavior and second-review policy untouched, queue release grammar in both layers), and runs all declared compatibility, release, typecheck and aggregate gates."
+      goal: "The final release and spec-reconciliation phase pins doc-conformance for the delivered docs and TDR-0103, adds the new executable exports to the existing EXECUTABLE_ALLOWANCES rows in tests/structure/content-inventory.test.ts with no new source/test file, verifies the one five-package minor changeset .changeset/gh-421-lane-survives-provider-exhaustion-minor.md with rollback already created in PH-01, verifies compatibility and non-goal preservation (pre-change dispatch and daemon records/events unchanged, no new state record kind or shard count, admission preflight order and already-delivered change-artifact preflight re-run unchanged, review-round reviewer seat behavior and second-review policy untouched, queue release grammar in both layers), and runs all declared compatibility, release, typecheck and aggregate gates."
       criteria: ["AC-13", "AC-14"]
       paths:
         - "tests/checks/doc-conformance.test.ts"
-        - {path: ".changeset/gh-421-lane-survives-provider-exhaustion-minor.md", edit: "add"}
+        - {path: ".changeset/gh-421-lane-survives-provider-exhaustion-minor.md", access: "read"}
         - {path: "doc/decisions/TDR-0103-lane-survives-provider-exhaustion-park-or-move.md", access: "read"}
         - {path: "tests/checks/privacy-release.test.ts", access: "read"}
         - {path: "tests/structure/changeset-additivity.test.ts", access: "read"}
@@ -672,14 +674,15 @@ work:
         - {path: "tests/behaviour/queue-park-causes-s17.test.ts", access: "read"}
       steps:
         - id: "PH-06-S01"
-          action: "Extend tests/checks/doc-conformance.test.ts with the new delivered statements for taxonomy v3 and dispatch.attempt switched, new queue park causes and condition mapping including peak-window no-eligible branch, board no-expiry token, switched surface facts from dispatch/daemon lane records, substituted-seat duration evidence in PR report and merge preflight, queue release grammar in edge and command layers, the shared daemon/dispatch switch decision layer, TDR-0103 and index/register rows, feature-scheduling-engine.md, feature-supervise.md and the served M2 board page while preserving every existing pinned phrase, front-matter expectation and planted-mutation control; ensure the reconciled docs and help pages stay green."
+          action: "Extend tests/checks/doc-conformance.test.ts with the new delivered statements for taxonomy v3 and dispatch.attempt switched, new queue park causes and condition mapping including peak-window no-eligible branch, board no-expiry token, switched surface facts from dispatch/daemon lane records, substituted-seat duration evidence in PR report and merge preflight, queue release grammar in edge and command layers, the shared daemon/dispatch switch decision layer, TDR-0103 and index/register rows, feature-scheduling-engine.md, feature-supervise.md and the served M2 board page while preserving every existing pinned phrase, front-matter expectation and planted-mutation control; verify the already-created .changeset/gh-421-lane-survives-provider-exhaustion-minor.md remains the single five-package minor changeset with @delivery-os/testkit absent and non-empty summary/Rollback body; ensure reconciled docs and help pages stay green."
           paths:
             - "tests/checks/doc-conformance.test.ts"
+            - {path: ".changeset/gh-421-lane-survives-provider-exhaustion-minor.md", access: "read"}
           verify: [{cite: "cmd-docs"}, {gate: "ts-typecheck"}]
         - id: "PH-06-S02"
-          action: "Create .changeset/gh-421-lane-survives-provider-exhaustion-minor.md as one five-package minor changeset with frontmatter entries @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor, @delivery-os/testkit absent and a non-empty summary and rollback body; keep .jaiship/config.yaml, CI workflows, package versions, lockfile and existing changesets untouched; run the compatibility and release checks including changeset additivity and privacy-release."
+          action: "Verify the already-created .changeset/gh-421-lane-survives-provider-exhaustion-minor.md is the single five-package minor changeset with frontmatter entries @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor, @delivery-os/testkit absent and a non-empty summary and Rollback body; keep .jaiship/config.yaml, CI workflows, package versions, lockfile and pre-existing changesets byte-identical; run the compatibility and release checks including changeset additivity and privacy-release."
           paths:
-            - {path: ".changeset/gh-421-lane-survives-provider-exhaustion-minor.md", edit: "add"}
+            - {path: ".changeset/gh-421-lane-survives-provider-exhaustion-minor.md", access: "read"}
             - {path: "doc/decisions/TDR-0103-lane-survives-provider-exhaustion-park-or-move.md", access: "read"}
           verify: [{cite: "cmd-compat"}, {gate: "ts-typecheck"}]
         - id: "PH-06-S03"
