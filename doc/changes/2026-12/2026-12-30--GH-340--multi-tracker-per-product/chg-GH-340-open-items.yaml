@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-340"
-revision: 1
+revision: 2
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-be24fc00fa1e8b9df47c5d0e0b8e4417"
+  key: "idem-70ca17389da1cf6c8bf124fd0ddd0f5f"
   outcome: "applied"
 blockers: []
 questions:
@@ -13,4 +13,10 @@ questions:
     askedAt: "2026-12-30T16:37:08.550Z"
     expires: "2026-12-31T00:00:00Z"
     default: "Relocation off the shared suite avoids the lock; no owner action required."
+  - ref: 2
+    text: "Cross-lane hard path lock: live lane GH-421 holds doc/decisions/00-index.md and doc/decisions/00-register.md, refusing GH-340 PH-05 commit (commit.path.hard-locked). GH-340 deferred the two index/register row edits until GH-421 releases the lock; all other PH-05 artifacts landed in 0096782dd."
+    owner: "pm"
+    askedAt: "2026-12-30T17:29:32.838Z"
+    expires: "2026-12-31T00:00:00Z"
+    default: "Defer the locked decision index/register edits until GH-421 releases; reapply and commit the TDR-0103 rows then."
 decisions: []
