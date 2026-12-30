@@ -172,3 +172,35 @@ notes:
       @readiness-reviewer on the contract revision 4.
     type: info
     date: "2026-12-30"
+  - text: >-
+      DoR pre-code reading round 1 (reader=pre-code-reader, round=1):
+      NOT_READY/FAIL (findings commits 3431e289b RFIND-01..07 and 493153c6a
+      RFIND-08..10, verdict commit 7830d3c32, record
+      readiness-review/readiness-iter-1.md). Seven material findings:
+      RFIND-01 coverage/plan_code_area_coverage (taxonomy v3 affected existing
+      tests, fixtures, goldens and projection-cases impact answer undeclared);
+      RFIND-02 coverage (closed-park-vocabulary and record-shape exact-pin
+      tests plus tests/fixtures/queue/vocabulary/closed-sets.json undeclared);
+      RFIND-03 coverage (port-contract-inventory and
+      provider-profile-inventory fixtures/tests undeclared for new exports);
+      RFIND-04 coverage (`packages/cli/src/commands/queue.ts` release grammar
+      omitted from PH-02 paths/actions); RFIND-05 design (OQ-04 left the
+      resident daemon watch parking peak-window with no seat switch,
+      contradicting the owner 2026-11-27 decision and the no-drift shared
+      watcher spec); RFIND-06 contract (peak-window/no-eligible-profile park
+      cause `peak-window` with until equal to the window end and its event
+      frames undefined in AC-06/AC-03/AC-05/API-02/PROOF-06/TC-06); RFIND-07
+      contract (goal.docs omits feature-scheduling-engine.md and
+      feature-supervise.md and names the unserved M1 board.md instead of
+      milestones/m2/commands/board.md with false impactAnswers). Useful
+      RFIND-08..10 accepted by PM with expiry 2027-03-31 (production.ts action
+      naming; PROOF-01 optional fromModel wording; content-inventory
+      EXECUTABLE_ALLOWANCES wording). Reopened state contract (commit
+      e8c5c5039, reason RFIND-01). Round 2 allowed=yes (material_findings=7,
+      ceiling 3). Next: @contract-author revises contract addressing
+      RFIND-01..07 coherently (extend the switch decision to the resident daemon
+      watch sharing the decision layer, add all missing paths/fixtures/docs and
+      correct impactAnswers), then PM re-classifies flags, lints, validates the
+      plan and preflights, and runs targeted pre-code reading round 2.
+    type: info
+    date: "2026-12-30"
