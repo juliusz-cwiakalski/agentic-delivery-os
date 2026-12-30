@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-421"
-revision: 2
+revision: 3
 generatedBy: "step handover"
 handovers:
   - phase: "PH-02"
@@ -27,4 +27,17 @@ handovers:
     openRisks: []
     nextInputs:
       - "Switched seats and new park causes from PH-02"
+    evidence: []
+  - phase: "PH-04"
+    done:
+      - "PH-04: substituted seats in PR report, landing and preflight."
+      - "PH-04: lane-switch facts and verify-gates composition wiring."
+      - "PH-04: TC-10/15/16/17/18 byte identity and bounds tests."
+    deviations:
+      - "path-sync added content-inventory allowance for seat max."
+    openRisks:
+      - "PH-02 production unexpiredStandingPark stays peak-window-only."
+    nextInputs:
+      - "Bounded lane seatSwitches record from PH-01/PH-03"
+      - "PH-06: confirm MESSAGE_SUBSTITUTED_SEAT_MAX allowance."
     evidence: []
