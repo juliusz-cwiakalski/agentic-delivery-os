@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-340"
 revision: 3
-generatedBy: "contract revise@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "M3-S6: Multi-tracker per product (M3)"
 kind: "feature"
 changeType: "feat"
@@ -466,7 +466,7 @@ work:
     - {path: "tests/types/closeout-milestone.type-test.ts", reason: "Pre-existing reference to packages/core/src/contracts/closeout.ts (CloseoutMilestoneArguments); GH-340 keeps the exported contract shape and behavior of that identifier backward-compatible while adding optional multi-tracker composition, tracker identity and routing, so this path needs no edit and is not affected."}
     - {path: "tests/types/forbidden-acts.type-test.ts", reason: "Pre-existing reference to packages/core/src/contracts/closeout.ts (CloseoutMilestoneArguments); GH-340 keeps the exported contract shape and behavior of that identifier backward-compatible while adding optional multi-tracker composition, tracker identity and routing, so this path needs no edit and is not affected."}
 flags:
-  active: []
+  active: ["contract", "thin-coverage", "first-of-a-kind"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "A committed product manifest could try to carry credential material/source or approve a host, letting a repository redirect a worker credential.", mitigation: "DEC-01 strict unknown-key validation refuses any credential material/source/trust/approval field by field, DEC-04 makes authorization and pins host-layer only with digest matching, host credentials file still refuses integrations, and TC-01/TC-07 prove refusal and no manifest self-approval."}
