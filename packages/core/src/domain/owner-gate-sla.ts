@@ -907,7 +907,7 @@ export const renderBoardHuman = (data: BoardData, brand: BrandIdentity): string 
     (row) =>
       `${row.repository}  ${row.ref}  state=${row.state}  phase=${row.phase ?? row.phaseUnknownReason ?? "null"}  holder=${row.holder ?? "null"}${
         row.behind === undefined ? "" : `  behind=${String(row.behind)}`
-      }${row.switched === undefined ? "" : `  switched=true  switchedSeats=${row.switched.seats.map((seat) => `${seat.seat}:${seat.provider}/${seat.model}@${seat.profile}:substituted=${String(seat.substituted)}:bound=${seat.boundProvider}${seat.boundModel === undefined ? "" : `/${seat.boundModel}`}`).join(",")}`}${row.providerProfile === undefined ? "" : `  providerProfile=${row.providerProfile}`}${
+      }${row.switched === undefined ? "" : `  switched=true  switchedSeats=${row.switched.seats.map((seat) => `${seat.seat}:${seat.provider}:${seat.model}@${seat.profile}:substituted=${String(seat.substituted)}:bound=${seat.boundProvider}${seat.boundModel === undefined ? "" : `/${seat.boundModel}`}`).join(",")}`}${row.providerProfile === undefined ? "" : `  providerProfile=${row.providerProfile}`}${
         row.providerObservation === undefined
           ? ""
           : `  provider=${row.providerObservation.providerName}` +

@@ -282,6 +282,168 @@ describe("GH-412 the behind join on lanes", () => {
   });
 });
 
+describe("GH-421 TC-14 switched lane facts on lanes list and show", () => {
+  const openSwitch = {
+    switchId: "switch-GH-320-pm-1",
+    seat: "pm",
+    fromProvider: "coding-plan",
+    fromModel: "coding-plan/claude-opus",
+    fromProfile: "delivery",
+    toProvider: "deepseek",
+    toModel: "deepseek/deepseek-reasoner",
+    toProfile: "backup",
+    cause: "peak-window" as const,
+    switchedAt: "2026-11-28T09:00:00.000Z",
+  };
+
+  const dispatchLane = (seatSwitches: readonly unknown[]) =>
+    ({
+      schema: "delivery.dispatch.lane.v1",
+      ref: "GH-320",
+      repository: "github.com/acme/widgets",
+      attemptId: "attempt-1",
+      sessionId: "ses-1",
+      harnessKind: "opencode",
+      owner: { processId: 1, startedAt: "2026-11-28T08:00:00.000Z" },
+      iterationOrdinal: 1,
+      restartsConsumed: 0,
+      state: "active",
+      seats: {
+        entries: [
+          { agent: "pm", seat: "pm", model: "coding-plan/claude-opus", variable: "AGENT_PM_MODEL" },
+        ],
+      },
+      recordedAt: "2026-11-28T09:00:00.000Z",
+      seatSwitches,
+    }) as never;
+
+  test("an open switch derives switched true with effective seats and renders on list and show", async () => {
+    const input = laneFacts();
+    const schedule = computeQueueSchedule(input.facts, { next: 20 });
+    const baseline = foldLanes({
+      schedule,
+      economics: input.economics,
+      degraded: input.degraded,
+    });
+    const folded = foldLanes({
+      schedule,
+      economics: input.economics,
+      degraded: input.degraded,
+      dispatchLanes: [dispatchLane([openSwitch])],
+    });
+    const lane = folded.lanes.find((candidate) => candidate.ref === "GH-320");
+    expect(lane?.switched).toEqual({
+      switched: true,
+      seats: [
+        {
+          seat: "pm",
+          provider: "deepseek",
+          model: "deepseek/deepseek-reasoner",
+          profile: "backup",
+          substituted: true,
+          boundProvider: "coding-plan",
+          boundModel: "coding-plan/claude-opus",
+        },
+      ],
+    });
+    const human = renderLanesHuman(folded);
+    expect(human).toContain("switched=true");
+    expect(human).toContain(
+      "switchedSeats=pm:deepseek:deepseek/deepseek-reasoner@backup:substituted=true:bound=coding-plan/coding-plan/claude-opus",
+    );
+    expect(renderLanesHuman(baseline)).not.toContain("switched=true");
+
+    const shown = await runLanes(["lanes", "show", "GH-320", "--json"], folded);
+    expect(shown.exitCode).toBe(0);
+    const envelope = JSON.parse(shown.stdout) as { data: QueueLanesData };
+    expect(envelope.data.lanes[0]?.switched?.switched).toBe(true);
+    const listed = await runLanes(["lanes", "list", "--json"], folded);
+    expect(listed.exitCode).toBe(0);
+    const listEnvelope = JSON.parse(listed.stdout) as { data: QueueLanesData };
+    expect(listEnvelope.data.lanes.find((candidate) => candidate.ref === "GH-320")?.switched)
+      .toBeDefined();
+  });
+
+  test("the real lanes edge joins the newest dispatch.lane open switch", async () => {
+    const harness = createQueueEdgeHarness("lanes-switched-wiring");
+    try {
+      expect((await harness.run(["queue", "add", "GH-310", "--json"])).exitCode).toBe(0);
+      const store = harness.composition.store;
+      const fence = store.acquireFence("seed-switched-lane", "GH-310");
+      expect(fence.ok).toBe(true);
+      if (!fence.ok) return;
+      try {
+        const appended = store.append(fence.value.handle, {
+          kind: "dispatch.lane",
+          recordKey: "dispatch.lanes:GH-310",
+          payload: {
+            schema: "delivery.dispatch.lane.v1",
+            ref: "GH-310",
+            repository: "github.com/acme/widgets",
+            attemptId: "attempt-1",
+            sessionId: "ses-1",
+            harnessKind: "opencode",
+            owner: { processId: 1, startedAt: "2026-11-28T08:00:00.000Z" },
+            iterationOrdinal: 1,
+            restartsConsumed: 0,
+            state: "active",
+            seats: {
+              entries: [
+                {
+                  agent: "pm",
+                  seat: "pm",
+                  model: "coding-plan/claude-opus",
+                  variable: "AGENT_PM_MODEL",
+                },
+              ],
+            },
+            seatSwitches: [openSwitch],
+            recordedAt: "2026-11-28T09:00:00.000Z",
+          } as never,
+        });
+        expect(appended.ok).toBe(true);
+      } finally {
+        store.releaseFence(fence.value.handle);
+      }
+      const shown = await harness.run(["lanes", "show", "GH-310", "--json"]);
+      expect(shown.exitCode).toBe(0);
+      const payload = JSON.parse(shown.stdout) as { data?: QueueLanesData };
+      const lane = payload.data?.lanes[0];
+      expect(lane?.switched?.switched).toBe(true);
+      expect(lane?.switched?.seats[0]).toEqual({
+        seat: "pm",
+        provider: "deepseek",
+        model: "deepseek/deepseek-reasoner",
+        profile: "backup",
+        substituted: true,
+        boundProvider: "coding-plan",
+        boundModel: "coding-plan/claude-opus",
+      });
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  test("a closed switch or no switch omits switched and renders byte-identically", () => {
+    const input = laneFacts();
+    const schedule = computeQueueSchedule(input.facts, { next: 20 });
+    const baseline = foldLanes({
+      schedule,
+      economics: input.economics,
+      degraded: input.degraded,
+    });
+    const closed = foldLanes({
+      schedule,
+      economics: input.economics,
+      degraded: input.degraded,
+      dispatchLanes: [dispatchLane([{ ...openSwitch, endedAt: "2026-11-28T09:05:00.000Z" }])],
+    });
+    const lane = closed.lanes.find((candidate) => candidate.ref === "GH-320");
+    expect(Object.hasOwn(lane ?? {}, "switched")).toBe(false);
+    expect(renderLanesHuman(closed)).toBe(renderLanesHuman(baseline));
+  });
+});
+
 describe("GH-568 lanes held landing projection", () => {
   const heldRecord = (changeRef: string, overrides: Record<string, unknown> = {}) => ({
     schema: MERGE_HELD_LANDING_SCHEMA,

@@ -292,12 +292,15 @@ export const foldLanes = (input: QueueLaneFoldInput): QueueLanesData => {
     // GH-421 AC-08: the newest dispatch.lane or daemon.lane record supplies
     // the open seat switches; the dispatch record wins when it carries one,
     // else the daemon record. Absent renders byte-identically.
+    const dispatchSwitches = dispatchLane?.seatSwitches;
+    const daemonSwitches = daemon?.seatSwitches;
+    const chosenSwitches = hasOpenSwitch(dispatchSwitches)
+      ? dispatchSwitches
+      : hasOpenSwitch(daemonSwitches)
+        ? daemonSwitches
+        : undefined;
     const switched = switchedFactOf({
-      ...(hasOpenSwitch(dispatchLane?.seatSwitches)
-        ? { seatSwitches: dispatchLane?.seatSwitches }
-        : daemon?.seatSwitches === undefined
-          ? {}
-          : { seatSwitches: daemon.seatSwitches }),
+      ...(chosenSwitches === undefined ? {} : { seatSwitches: chosenSwitches }),
       ...(dispatchLane?.seats === undefined ? {} : { seats: dispatchLane.seats }),
     });
     const activePark = activeParkByRef.get(entry.ref);
@@ -446,7 +449,7 @@ export const renderLanesHuman = (data: QueueLanesData): string => {
         : ` switched=true switchedSeats=${lane.switched.seats
             .map(
               (seat) =>
-                `${seat.seat}:${seat.provider}/${seat.model}@${seat.profile}:substituted=${String(seat.substituted)}:bound=${seat.boundProvider}${seat.boundModel === undefined ? "" : `/${seat.boundModel}`}`,
+                `${seat.seat}:${seat.provider}:${seat.model}@${seat.profile}:substituted=${String(seat.substituted)}:bound=${seat.boundProvider}${seat.boundModel === undefined ? "" : `/${seat.boundModel}`}`,
             )
             .join(",")}`;
     const head = `${lane.id} ${lane.state}${lane.reason === undefined ? "" : ` ${lane.reason}`}${

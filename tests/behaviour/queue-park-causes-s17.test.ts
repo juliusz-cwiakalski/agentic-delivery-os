@@ -17,10 +17,13 @@ import {
   releaseQueueLease,
 } from "../../packages/core/src/app/index";
 import {
+  BOARD_BALANCE_BELOW_FLOOR_NO_RESUME,
+  BOARD_PARKED_REASONS,
   QUEUE_PARK_CAUSE_CONDITION_PAIRS,
   QUEUE_PARK_CAUSES,
   QUEUE_PARK_CONDITION_TYPES,
   QUEUE_PARK_RECORD_KIND,
+  STATUS_LANE_PARK_REASONS,
   type QueueParkRecord,
 } from "../../packages/core/src/contracts/index";
 import {
@@ -190,6 +193,24 @@ describe("TC-PAUSE-072 the closed park-cause vocabulary", () => {
     expect(belowPark.cause).toBe("balance-below-floor");
     expect(belowPark.conditionType).toBe("provider-quota");
     expect(belowPark.expiresAt).toBeUndefined();
+  });
+});
+
+describe("GH-421 TC-30 surface park vocabularies include quota-exhausted and balance-below-floor", () => {
+  test("status and board parked reason sets extend and the board carries the no-resume token", () => {
+    expect([...STATUS_LANE_PARK_REASONS]).toEqual([
+      "peak-window",
+      "owner-hold",
+      "quota-exhausted",
+      "balance-below-floor",
+    ]);
+    expect([...BOARD_PARKED_REASONS]).toEqual([
+      "peak-window",
+      "owner-hold",
+      "quota-exhausted",
+      "balance-below-floor",
+    ]);
+    expect(BOARD_BALANCE_BELOW_FLOOR_NO_RESUME).toBe("balance-below-floor-no-resume");
   });
 });
 

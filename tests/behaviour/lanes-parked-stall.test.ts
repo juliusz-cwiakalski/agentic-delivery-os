@@ -63,6 +63,53 @@ describe("TC-SUP-041 lanes show reads the parked state after a battery run", () 
   }, 30_000);
 });
 
+describe("GH-421 TC-11 lanes shows quota-exhausted and balance-below-floor parks", () => {
+  test("quota-exhausted reasons parked:quota-exhausted with its reset until; balance-below-floor has no until", async () => {
+    const RESET = "2026-11-17T01:00:00.000Z";
+    const quota = lanesReadFor({ cause: "quota-exhausted", until: RESET });
+    const quotaLane = quota.lanes[0];
+    expect(quotaLane?.state).toBe("parked");
+    expect(quotaLane?.reason).toBe("parked:quota-exhausted");
+    expect(quotaLane?.until).toBe(RESET);
+
+    const { makeFacts, REPO_A } = await import("../fixtures/queue/schedule/harness");
+    const { computeQueueSchedule } = await import("../../packages/core/src/domain/queue-precedence");
+    const { createParkRecord, foldLanes } = await import("../../packages/core/src/domain/index");
+    const ref = "GH-295";
+    const record = createParkRecord({
+      ref,
+      repository: REPO_A,
+      cause: "balance-below-floor",
+      condition: { type: "provider-quota" },
+      recheckMs: LANES_RECHECK_MS,
+      evaluatedAt: LANES_NOW_ISO,
+      recordedAt: LANES_NOW_ISO,
+    });
+    const facts = makeFacts(
+      [
+        {
+          ref,
+          repository: REPO_A,
+          priority: 1,
+          park: {
+            state: "active",
+            cause: "balance-below-floor",
+            recheckMs: LANES_RECHECK_MS,
+            lastEvaluatedAt: LANES_NOW_ISO,
+          },
+        },
+      ],
+      { parkRecords: [record] },
+    );
+    const schedule = computeQueueSchedule(facts, { next: 20 });
+    const data = foldLanes({ schedule, economics: {}, degraded: [] });
+    const lane = data.lanes[0] as Record<string, unknown>;
+    expect(lane.state).toBe("parked");
+    expect(lane.reason).toBe("parked:balance-below-floor");
+    expect(Object.hasOwn(lane, "until")).toBe(false);
+  }, 30_000);
+});
+
 describe("TC-SUP-042 the additive until is present exactly for an expiry-carrying park", () => {
   test("present for peak-window and liveness-stall, absent for none and owner-hold", () => {
     const until = new Date(Date.parse(LANES_NOW_ISO) + LANES_RECHECK_MS).toISOString();

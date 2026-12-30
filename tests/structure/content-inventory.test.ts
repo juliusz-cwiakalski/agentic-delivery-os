@@ -668,6 +668,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "operatorMarkerOf",
     "messageIsFinal",
     "sessionActivityOf",
+    "switchedFactOf",
   ],
   "core/src/contracts/dispatch-operator.ts": [
     "DISPATCH_LOG_STREAM_ORDINALS",
@@ -1880,6 +1881,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "BOARD_MAX_REPOSITORIES",
     "BOARD_MAX_UNTIL_CHARS",
     "BOARD_MAX_WAIVED_BY_CHARS",
+    "BOARD_BALANCE_BELOW_FLOOR_NO_RESUME",
     "BOARD_OWNER_HOLD_NO_EXPIRY",
     "BOARD_OWNER_SOURCES",
     "BOARD_PARKED_REASONS",

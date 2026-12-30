@@ -5826,7 +5826,10 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
       const lease = candidate.lease;
       const laneRecord = newestLaneByRef.get(candidate.ref);
       const daemonRecord = newestDaemonByRef.get(candidate.ref);
-      const switched = switchedFactForLane({ dispatch: laneRecord, daemon: daemonRecord });
+      const switched = switchedFactForLane({
+        ...(laneRecord === undefined ? {} : { dispatch: laneRecord }),
+        ...(daemonRecord === undefined ? {} : { daemon: daemonRecord }),
+      });
       const providerObservation = providerObservationByRef.get(candidate.ref);
       lanes.push({
         ref: candidate.ref,

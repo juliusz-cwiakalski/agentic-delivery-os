@@ -175,6 +175,148 @@ const providerRuntime = (records: readonly StateRecord[], nowMs = NOW_MS) => {
   return { operator, reads: fixture.reads };
 };
 
+const openSeatSwitch = {
+  switchId: "switch-GH-413-pm-1",
+  seat: "pm",
+  fromProvider: "coding-plan",
+  fromModel: "coding-plan/claude-opus",
+  fromProfile: "delivery",
+  toProvider: "deepseek",
+  toModel: "deepseek/deepseek-reasoner",
+  toProfile: "backup",
+  cause: "peak-window" as const,
+  switchedAt: NOW,
+};
+
+const balanceParkRecord = (): StateRecord => ({
+  schemaVersion: "delivery.state.v1",
+  kind: "queue.park",
+  key: "queue.parks:GH-413",
+  sequence: 2,
+  checksum: "fixture",
+  payload: {
+    schema: "delivery.queue.park.v1",
+    ref: "GH-413",
+    repository: REPOSITORY,
+    cause: "balance-below-floor",
+    conditionType: "provider-quota",
+    condition: { type: "provider-quota" },
+    recheckMs: 300_000,
+    evaluatedAt: NOW,
+    recoveryState: "parked",
+    providerProfile: "delivery",
+    preservation: "preserved",
+    recordedAt: NOW,
+  } as never,
+});
+
+describe("GH-421 TC-08 switched seats and extended park causes on dispatch status", () => {
+  test("an open seat switch renders switched true with the effective seats and bound fallback", async () => {
+    const fixture = storeOf([
+      laneRecord({
+        providerProfile: "delivery",
+        seats: {
+          entries: [
+            {
+              agent: "pm",
+              seat: "pm",
+              model: "coding-plan/claude-opus",
+              variable: "AGENT_PM_MODEL",
+            },
+          ],
+        },
+        seatSwitches: [openSeatSwitch],
+      }),
+    ]);
+    const result = await readOperatorStatus({
+      store: fixture.store,
+      repository: REPOSITORY,
+      ref: "GH-413",
+      probe: () => "live",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.switched).toEqual({
+      switched: true,
+      seats: [
+        {
+          seat: "pm",
+          provider: "deepseek",
+          model: "deepseek/deepseek-reasoner",
+          profile: "backup",
+          substituted: true,
+          boundProvider: "coding-plan",
+          boundModel: "coding-plan/claude-opus",
+        },
+      ],
+    });
+    const human = renderDispatchStatusText(result.data);
+    expect(human).toContain("switched=true");
+    expect(human).toContain(
+      "switchedSeat seat=pm provider=deepseek model=deepseek/deepseek-reasoner profile=backup substituted=true boundProvider=coding-plan boundModel=coding-plan/claude-opus",
+    );
+  });
+
+  test("a closed switch or no switch omits the switched fact and renders byte-identically", async () => {
+    const baseResult = await readOperatorStatus({
+      store: storeOf([laneRecord()]).store,
+      repository: REPOSITORY,
+      ref: "GH-413",
+      probe: () => "live",
+    });
+    const closedResult = await readOperatorStatus({
+      store: storeOf([
+        laneRecord({ seatSwitches: [{ ...openSeatSwitch, endedAt: NOW }] }),
+      ]).store,
+      repository: REPOSITORY,
+      ref: "GH-413",
+      probe: () => "live",
+    });
+    expect(baseResult.ok).toBe(true);
+    expect(closedResult.ok).toBe(true);
+    if (!baseResult.ok || !closedResult.ok) return;
+    expect(Object.hasOwn(baseResult.data, "switched")).toBe(false);
+    expect(Object.hasOwn(closedResult.data, "switched")).toBe(false);
+    expect(renderDispatchStatusText(closedResult.data)).toBe(
+      renderDispatchStatusText(baseResult.data),
+    );
+    expect(renderDispatchStatusText(closedResult.data)).not.toContain("switched=");
+  });
+
+  test("quota-exhausted reports its reset until and balance-below-floor reports no-expiry", async () => {
+    const quota = await readOperatorStatus({
+      store: storeOf([laneRecord(), parkRecord({ cause: "quota-exhausted" })]).store,
+      repository: REPOSITORY,
+      ref: "GH-413",
+      probe: () => "live",
+    });
+    expect(quota.ok).toBe(true);
+    if (!quota.ok) return;
+    expect(quota.data.park?.cause).toBe("quota-exhausted");
+    expect(quota.data.park?.until).toBe(UNTIL);
+    const quotaHuman = renderDispatchStatusText(quota.data);
+    expect(quotaHuman).toContain("park=quota-exhausted");
+    expect(quotaHuman).toContain(`parkUntil=${UNTIL}`);
+
+    const balance = await readOperatorStatus({
+      store: storeOf([laneRecord(), balanceParkRecord()]).store,
+      repository: REPOSITORY,
+      ref: "GH-413",
+      probe: () => "live",
+    });
+    expect(balance.ok).toBe(true);
+    if (!balance.ok) return;
+    expect(balance.data.park).toEqual({
+      cause: "balance-below-floor",
+      preservation: "preserved",
+    });
+    expect(Object.hasOwn(balance.data.park ?? {}, "until")).toBe(false);
+    const balanceHuman = renderDispatchStatusText(balance.data);
+    expect(balanceHuman).toContain("park=balance-below-floor");
+    expect(balanceHuman).toContain("parkUntil=none");
+  });
+});
+
 describe("GH-420 dispatch status provider profile and observation evidence", () => {
   test("lane providerProfile plus latest observation yields the additive summary in JSON and human output", async () => {
     const { operator } = providerRuntime([
