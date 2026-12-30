@@ -1613,7 +1613,11 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "trackerReferencesIn",
     "wrapTagTrailerLine",
   ],
-  "core/src/messages/delivery-text.ts": ["buildLandingText", "buildPullRequestText"],
+  "core/src/messages/delivery-text.ts": [
+    "MESSAGE_SUBSTITUTED_SEAT_MAX",
+    "buildLandingText",
+    "buildPullRequestText",
+  ],
   "core/src/messages/layers.ts": [
     "declaringLayersOf",
     "effectiveTemplate",
