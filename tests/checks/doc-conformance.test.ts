@@ -23650,3 +23650,169 @@ describe("GH-396 TC-12 credentials guide, ADR-0016, reconciled specs and changes
     );
   });
 });
+
+/**
+ * GH-721 — the four reconciled current-truth specs pin the production review
+ * round-start refresh-before-resolution wording, the stale watch refusal
+ * distinctness from credential-missing, and the declared provider credential
+ * harness environment pass-through, while the stale round-start live-fetch
+ * phrase stays absent and the existing pinned phrases stay green.
+ */
+const GH721_PAGES = [
+  "doc/spec/features/feature-provider-profiles.md",
+  "doc/spec/features/feature-local-code-review.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/spec/features/feature-config-layer.md",
+] as const;
+
+type Gh721Row = {
+  readonly page: (typeof GH721_PAGES)[number];
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+export const GH721_ROWS: readonly Gh721Row[] = [
+  {
+    page: "doc/spec/features/feature-provider-profiles.md",
+    required: [
+      "Production review round-start first refreshes stale or absent chain provider observations through the shared refresh seam before invoking the synchronous probe and pure selection: a fresh observation is reused with zero fetch and zero write, a stale or absent observation is fetched once and persisted, and a refresh failure refuses `provider.profile.unavailable` naming the refresh error code in the summary.",
+      "the resolution performs no live quota fetch, no watch transport call, no credential read and no state write.",
+      "The reviewer-seat refusal summary names each recorded-unavailable provider with its probe condition and detail in chain order (deduped), so a stale recorded observation reports `watch-stale` with `ageSeconds` and `maxAgeSeconds` distinct from `credential-missing`",
+      "Production review round-start refreshes stale or absent chain provider observations through the shared refresh seam before invoking its synchronous probe and pure selection, so a fresh observation is reused with zero fetch and zero write while a stale or absent observation is fetched once",
+      "`providerCredentialEnvironmentEntries` derives ordered, deduped credential entries for declared `provider.credentials` whose `sourceKey` is literal (the declared environment variable name) or environment-prefixed (the branded environment prefix plus the declared suffix) and whose reference resolves through the credential port, skipping unresolvable declarations and the command and harness-store source styles",
+      "production `harnessEnvironmentEntries(settings)` appends those entries after the declared settings entries, and `buildHarnessSpawnEnvironment` resolves them through the credential port so the admission probe and lane session child environments carry the resolved key value under the declared variable name. The shipped five-entry `harness.environment` default stays unchanged",
+    ],
+    stale: ["the round-start resolution performs a live quota fetch"],
+  },
+  {
+    page: "doc/spec/features/feature-local-code-review.md",
+    required: [
+      "Production review round-start first refreshes stale or absent chain provider observations through the shared refresh seam before invoking the synchronous recorded-unavailability probe and pure local selection: a fresh observation is reused with zero fetch and zero write, a stale or absent observation is fetched once and persisted, and a refresh failure refuses `provider.profile.unavailable` naming the refresh error code.",
+      "(the resolution itself performs no live quota fetch, no watch transport call, no credential read, no state write)",
+      "The bounded refusal summary names each recorded-unavailable provider with its probe condition and detail, so a stale recorded observation reports `watch-stale` with `ageSeconds` and `maxAgeSeconds` distinct from `credential-missing`.",
+      "Declared literal and environment-prefixed provider credentials that resolve through the credential port are appended by `harnessEnvironmentEntries` as harness environment credential entries, so the lane's `jaiship` CLI resolves them from its child environment without shell workarounds.",
+    ],
+    stale: ["the round-start resolution performs a live quota fetch"],
+  },
+  {
+    page: "doc/spec/features/feature-harness-adapters.md",
+    required: [
+      '{name: "GITHUB_TOKEN", credentialRef: "github-read"}',
+      "`harnessEnvironmentEntries(settings)` also appends credential entries for declared literal and environment-prefixed `provider.credentials` whose reference resolves through the credential port",
+      "deduped against the existing declared names and skipping unresolvable declarations and the command and harness-store source styles",
+      "so the admission probe and lane session child environments carry the resolved key value under the declared variable name and the lane's `jaiship` CLI resolves it without shell workarounds; the shipped five-entry default stays unchanged.",
+    ],
+    stale: ["the round-start resolution performs a live quota fetch"],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "is invoked on demand at dispatch admission, at production review round-start before its synchronous recorded-unavailability probe and pure selection, and on the resident daemon's heartbeat cadence",
+      "The reviewer-seat refusal summary reports each recorded-unavailable provider's condition and detail, so a stale recorded observation reads `watch-stale` with `ageSeconds` and `maxAgeSeconds` distinct from `credential-missing`.",
+      "At composition, `harnessEnvironmentEntries(settings)` appends credential entries for declared literal and environment-prefixed `provider.credentials` whose reference resolves through the credential port, deduped against the existing declared names and skipping unresolvable declarations and the command and harness-store source styles, so the admission probe and lane session child environments carry the resolved key value under the declared variable name while the shipped five-entry `harness.environment` default stays unchanged.",
+    ],
+    stale: ["the round-start resolution performs a live quota fetch"],
+  },
+];
+
+export const gh721DocViolations = (
+  rows: readonly Gh721Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  if (JSON.stringify(declared) !== JSON.stringify([...GH721_PAGES].sort())) {
+    failures.push("GH-721 page set is not the declared four");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh721FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const page of GH721_PAGES) {
+    const text = pageText(page);
+    if (text === undefined) {
+      failures.push(`${page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.ados_distribution) !== "internal") {
+      failures.push(`${page}: ados_distribution is not internal`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-721")) {
+      failures.push(`${page}: related_changes does not include GH-721`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-721 the reconciled specs pin round-start refresh, stale distinctness and credential pass-through", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the four reconciled specs carry every required phrase, no stale live-fetch phrase, and preserved front matter", () => {
+    expect(GH721_PAGES.length).toBe(4);
+    expect(gh721DocViolations(GH721_ROWS, pageText)).toEqual([]);
+    expect(gh721FrontMatterViolations(pageText)).toEqual([]);
+  });
+
+  test("a removed required phrase or injected stale live-fetch phrase fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH721_ROWS) {
+      const original = pageText(row.page) ?? "";
+      const flatOriginal = flatDocText(original);
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(flatOriginal, flatDocText(phrase)) : pageText(page);
+        const found = gh721DocViolations(GH721_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh721DocViolations(GH721_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+});

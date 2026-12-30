@@ -24,6 +24,7 @@ import type {
   HarnessExecutionEnvironmentDescriptor,
   ProviderDescriptor,
   ProviderProfileConfiguration,
+  StateStorePort,
 } from "../../packages/core/src/contracts/index";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 import { buildHarnessSpawnEnvironment } from "../../packages/core/src/domain/harness-spawn-env";
@@ -31,12 +32,22 @@ import { resolveBinding } from "../../packages/core/src/domain/index";
 import {
   buildProfileEnvRecord,
   createProviderFactsProbe,
+  createProviderObservationRecord,
   envRecordNameForSeat,
+  persistProviderObservation,
+  readProviderObservation,
+  readProviderObservationHistory,
   resolveProfileForSpawn,
   runProfileSpawn,
   selectProfile,
 } from "../../packages/core/src/provider/index";
 import { createParkRecord, parkView } from "../../packages/core/src/provider/parks";
+import {
+  createNodeStateEdge,
+  createSingleStateStore,
+  STATE_SCHEMA_VERSION,
+} from "../../packages/core/src/state/index";
+import { cloneScopeFor } from "../fixtures/projects/state-scope";
 import { createRepository, git } from "../fixtures/projects/temp-repos";
 import {
   mixedChain,
@@ -943,5 +954,295 @@ describe("GH-599 RFIND-12 shipped production resolver and park port", () => {
         else process.env[key] = value;
       }
     }
+  }, 120_000);
+});
+
+/* ------------------------------ GH-721 round-start observation refresh ------------------------------ */
+
+const productionWatchProviderConfig = (): string =>
+  [
+    "provider:",
+    "  credentials:",
+    "    provider-a:",
+    "      sourceKey:",
+    "        style: literal",
+    "        name: PROVIDER_A_KEY",
+    "  entries:",
+    "    a:",
+    "      class: subscription",
+    "      enabled: true",
+    "    b:",
+    "      class: subscription",
+    "      enabled: true",
+    "  profiles:",
+    "    tiers:",
+    "      regular: {}",
+    "      fallback: {}",
+    "    profiles:",
+    "      primary:",
+    "        tier: regular",
+    "        providers: [a]",
+    "        seats:",
+    "          reviewer:",
+    "            model: a/reviewer-model",
+    "            pacingClass: judgment",
+    "            capability: text-only",
+    "      secondary:",
+    "        tier: fallback",
+    "        providers: [b]",
+    "        seats:",
+    "          reviewer:",
+    "            model: b/secondary-model",
+    "            pacingClass: judgment",
+    "            capability: text-only",
+    "    preferenceChain:",
+    "      base: primary",
+    "      fallbacks: [secondary]",
+    "    watch:",
+    "      a:",
+    "        mapping: coding-plan-windows",
+    "        endpoint: https://a.example/quota",
+    "        credentialRef: provider-a",
+    "        maxAgeSeconds: 900",
+    "",
+  ].join("\n");
+
+const PRODUCTION_REVIEW_ENVIRONMENT_KEYS = [
+  "GIT_CONFIG_GLOBAL",
+  "GIT_CONFIG_SYSTEM",
+  "GIT_AUTHOR_NAME",
+  "GIT_AUTHOR_EMAIL",
+  "GIT_COMMITTER_NAME",
+  "GIT_COMMITTER_EMAIL",
+] as const;
+
+const withProductionReviewEnvironment = async (
+  label: string,
+  body: (base: string) => Promise<void>,
+): Promise<void> => {
+  const saved: Record<string, string | undefined> = {};
+  for (const key of PRODUCTION_REVIEW_ENVIRONMENT_KEYS) saved[key] = process.env[key];
+  process.env.GIT_CONFIG_GLOBAL = "/dev/null";
+  process.env.GIT_CONFIG_SYSTEM = "/dev/null";
+  process.env.GIT_AUTHOR_NAME = "GH-721 fixture";
+  process.env.GIT_AUTHOR_EMAIL = "fixture@example.invalid";
+  process.env.GIT_COMMITTER_NAME = "GH-721 fixture";
+  process.env.GIT_COMMITTER_EMAIL = "fixture@example.invalid";
+  mkdirSync(join(process.cwd(), "tmp", "tmpdir"), { recursive: true });
+  const base = mkdtempSync(join(process.cwd(), "tmp", "tmpdir", label));
+  try {
+    await body(base);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+    for (const key of PRODUCTION_REVIEW_ENVIRONMENT_KEYS) {
+      const value = saved[key];
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+};
+
+const seedProductionReviewFixture = (input: {
+  readonly base: string;
+  readonly config: string;
+}): {
+  readonly repo: string;
+  readonly home: string;
+  readonly brand: BrandIdentity;
+  readonly folder: string;
+} => {
+  const brand = productionBrand();
+  const repo = createRepository(input.base, "checkout");
+  const home = join(input.base, "home");
+  mkdirSync(home, { recursive: true });
+  const folder = join(repo, PRODUCTION_REVIEW_FOLDER);
+  mkdirSync(join(repo, ".jaiship"), { recursive: true });
+  writeFileSync(join(repo, ".jaiship/config.yaml"), input.config, "utf8");
+  mkdirSync(join(folder, "code-review"), { recursive: true });
+  writeFileSync(join(folder, "chg-GH-599-contract.yaml"), PRODUCTION_REVIEW_CONTRACT(), "utf8");
+  writeFileSync(join(folder, "events.jsonl"), PRODUCTION_REVIEW_EVENTS, "utf8");
+  git(repo, ["add", "-A"]);
+  git(repo, ["commit", "-m", "chore: seed the review seat probe"]);
+  return { repo, home, brand, folder };
+};
+
+const productionReviewStore = (input: {
+  readonly repo: string;
+  readonly home: string;
+  readonly brand: BrandIdentity;
+}): StateStorePort => {
+  const hostRoot = join(input.home, input.brand.stateDirectoryName);
+  const scopeOutcome = cloneScopeFor({
+    cwd: input.repo,
+    hostRoot,
+    home: input.home,
+    brand: input.brand,
+  });
+  return createSingleStateStore(
+    {
+      level: "local",
+      workspaceId: "default",
+      fenceNamespace: "cli",
+      schemaVersion: STATE_SCHEMA_VERSION,
+      stateDirectory: scopeOutcome.scope.stateLocation,
+    },
+    { driver: "jsonl", edge: createNodeStateEdge() },
+  );
+};
+
+const seedProviderObservation = (input: {
+  readonly store: StateStorePort;
+  readonly observedAtMs: number;
+}): void => {
+  const record = createProviderObservationRecord({
+    providerName: "a",
+    observedAtMs: input.observedAtMs,
+    source: "fixture seeded observation",
+    condition: "clear",
+    limits: [],
+  });
+  const persisted = persistProviderObservation({
+    store: input.store,
+    fenceToken: "gh721-seed-observation",
+    record,
+  });
+  if (!persisted.ok) {
+    throw new Error(`seeding provider observation failed: ${persisted.error.code}`);
+  }
+};
+
+const productionWatchProgram = async (input: {
+  readonly repo: string;
+  readonly home: string;
+  readonly brand: BrandIdentity;
+  readonly calls: string[];
+}): Promise<import("../../packages/cli/src/index").CommandProgram> => {
+  const clearBody = readFileSync(
+    join(process.cwd(), "tests/fixtures/provider/watch/coding-plan/live-clear.json"),
+    "utf8",
+  );
+  return (await createProductionComposer({
+    harnessVersionProbe: async () => ({
+      status: "answered" as const,
+      stdout: "opencode v2.3.2",
+    }),
+    environment: {
+      HOME: input.home,
+      PATH: "/usr/bin:/bin",
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_CONFIG_SYSTEM: "/dev/null",
+    },
+    cwd: input.repo,
+    homeDirectory: input.home,
+    workingName: input.brand.binaryName,
+    processId: 4242,
+    signalHost: { once: () => undefined, removeListener: () => undefined },
+    clock: { nowMs: () => NOW, nowIso: () => new Date(NOW).toISOString() },
+    credentials: {
+      resolve: () => ({ ok: true as const, material: { value: "synthetic-provider-key" } }),
+    },
+    providerQuotaTransport: {
+      send: async (request) => {
+        input.calls.push(request.endpoint);
+        return { status: 200, bodyText: clearBody };
+      },
+    },
+  })(input.brand, {
+    command: "review",
+    groupScoped: false,
+  })) as import("../../packages/cli/src/index").CommandProgram;
+};
+
+describe("GH-721 production review round-start refreshes stale provider observations", () => {
+  test("a stale admission observation older than maxAgeSeconds refreshes once and the reviewer round starts", async () => {
+    await withProductionReviewEnvironment("gh721-review-stale-", async (base) => {
+      const fixture = seedProductionReviewFixture({
+        base,
+        config: productionWatchProviderConfig(),
+      });
+      const store = productionReviewStore(fixture);
+      seedProviderObservation({ store, observedAtMs: NOW - 901_000 });
+      const calls: string[] = [];
+      const program = await productionWatchProgram({ ...fixture, calls });
+
+      const started = await runProductionReview(program, fixture.brand, [
+        "review",
+        "round-start",
+        "GH-599",
+        "--round",
+        "1",
+        "--role",
+        "reviewer",
+      ]);
+      expect(started.exitCode).toBe(0);
+      const startData = dataOfRun(started);
+      expect(startData.arm).toBe("review-round-start");
+      expect(startData.resolvedModel).toBe("a/reviewer-model");
+      expect(startData.reviewSeat).toEqual({
+        seat: "reviewer",
+        role: "reviewer",
+        provider: "a",
+        model: "reviewer-model",
+        profile: "primary",
+        substituted: false,
+      });
+      const receiptPath = join(fixture.folder, "code-review", "round-start-1.yaml");
+      expect(existsSync(receiptPath)).toBe(true);
+      const committedReceipt = git(fixture.repo, [
+        "show",
+        `HEAD:${PRODUCTION_REVIEW_FOLDER}/code-review/round-start-1.yaml`,
+      ]);
+      expect(committedReceipt).toContain("review_seat:");
+      expect(committedReceipt).toContain("provider: a");
+      expect(calls).toEqual(["https://a.example/quota"]);
+      const latest = readProviderObservation(store, "a");
+      expect(latest.ok).toBe(true);
+      if (latest.ok) expect(latest.value?.observedAtMs).toBe(NOW);
+    });
+  }, 120_000);
+
+  test("a fresh provider observation starts the round with zero transport fetch calls and zero new observation writes", async () => {
+    await withProductionReviewEnvironment("gh721-review-fresh-", async (base) => {
+      const fixture = seedProductionReviewFixture({
+        base,
+        config: productionWatchProviderConfig(),
+      });
+      const store = productionReviewStore(fixture);
+      seedProviderObservation({ store, observedAtMs: NOW });
+      const historyBefore = readProviderObservationHistory(store);
+      expect(historyBefore.ok).toBe(true);
+      const calls: string[] = [];
+      const program = await productionWatchProgram({ ...fixture, calls });
+
+      const started = await runProductionReview(program, fixture.brand, [
+        "review",
+        "round-start",
+        "GH-599",
+        "--round",
+        "1",
+        "--role",
+        "reviewer",
+      ]);
+      expect(started.exitCode).toBe(0);
+      const startData = dataOfRun(started);
+      expect(startData.arm).toBe("review-round-start");
+      expect(startData.resolvedModel).toBe("a/reviewer-model");
+      expect(startData.reviewSeat).toEqual({
+        seat: "reviewer",
+        role: "reviewer",
+        provider: "a",
+        model: "reviewer-model",
+        profile: "primary",
+        substituted: false,
+      });
+      expect(existsSync(join(fixture.folder, "code-review", "round-start-1.yaml"))).toBe(true);
+      expect(calls).toEqual([]);
+      const historyAfter = readProviderObservationHistory(store);
+      expect(historyAfter.ok).toBe(true);
+      if (historyBefore.ok && historyAfter.ok) {
+        expect(historyAfter.value).toHaveLength(historyBefore.value.length);
+        expect(historyAfter.value.every((record) => record.observedAtMs === NOW)).toBe(true);
+      }
+    });
   }, 120_000);
 });

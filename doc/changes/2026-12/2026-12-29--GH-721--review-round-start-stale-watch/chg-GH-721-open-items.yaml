@@ -1,0 +1,10 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-721"
+revision: 4
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-a176b58b543db9a7f6f56eba10af667e"
+  outcome: "applied"
+blockers: []
+questions: []
+decisions: []

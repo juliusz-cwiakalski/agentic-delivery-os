@@ -2342,6 +2342,7 @@ export {
   projectReservedSlotQuestions,
   promptNamesPrimitives,
   protectedTouches,
+  providerCredentialEnvironmentEntries,
   QUEUE_DEPLOY_READ_BUDGET,
   QUEUE_NEXT_DEFAULT,
   QUEUE_SCHEDULER_CONDITION_ORDER,

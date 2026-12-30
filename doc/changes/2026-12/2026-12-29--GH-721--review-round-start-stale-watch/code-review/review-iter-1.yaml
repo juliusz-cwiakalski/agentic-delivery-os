@@ -1,0 +1,41 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-721
+branch: fix/GH-721/review-round-start-stale-watch
+status: PASS
+summary: "Round 1 passes with no material findings. The contract (revision 4) is implemented as specified: production resolveReviewerSeat in packages/cli/src/production.ts is async and refreshes chain provider observations through refreshProviderObservations before the synchronous createResolvedProviderProbe/selectProfile (fresh path reuses with zero fetch and zero write; stale or absent fetches once and persists; refresh failure refuses provider.profile.unavailable naming the refresh error code); the reviewer-seat refusal summary in packages/core/src/provider/profile.ts appends each recorded-unavailable provider's condition and detail within PROFILE_EVIDENCE_MAX_BYTES, so watch-stale with ageSeconds/maxAgeSeconds is distinct from credential-missing; providerCredentialEnvironmentEntries is a pure exported helper wiring literal and environment-prefixed resolvable declarations through production harnessEnvironmentEntries into the harness child environment, with the shipped five-entry default untouched; the four current-truth feature specs are reconciled and the single five-package minor changeset carries a Rollback body. Verified: fresh candidate-leg obligation runs PROOF-01..07 all PASS (0 failed, 0 skipped) with available evidence bodies; pnpm typecheck, pnpm check:boundaries, content-inventory (14 pass), harness-environment-marker (9 pass), dispatch companion suites (44 pass) and the changed behaviour suites (70 pass) are green. Plan audit: all 11 steps (PH-01-S01..PH-05-S02) have step.done events, every phase has a pm-notes entry with commit and test evidence, and the diff matches declared phase paths with no OPEN_PHASES/EVIDENCE_MISSING/SCOPE_DEVIATION. Notes: the base leg of every PROOF records ERROR unresolved-import because the materialized merge-base worktree lacks node_modules (e.g. Cannot find package 'yaml'), and `obligation run --leg base --scope acceptance` refuses change.ref.unresolved (no acceptance-scope obligation matches), so expectedOnBase red/green is not established (RFIND-06); `jaiship plan diff` refuses \"repository diff for GH-721 could not be read\" so scope conformance was audited with git diff; the owner-only irreversible `.changeset/**` gate remains pending the owner. No material finding stands; round 1 passes.\n"
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 2
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings:
+  - id: F-1
+    severity: low
+    confidence: high
+    category: coverage
+    location: "tests/behaviour/dispatch-production-worktree.test.ts:736"
+    message: "RFIND-05: TC-05 / PROOF-05 states the case resolves the captured lane session environment through createEnvironmentCredentialPort for provider-a's literal sourceKey, but the added test asserts only the probe/session env PROVIDER_A_KEY value and recorded credential references. The port path is covered separately by PROOF-04's helper+builder case, so the ticket requirement is still proven and this is non-material.\n"
+    suggestion: "Add a createEnvironmentCredentialPort({ environment: session.env, brand }) resolve assertion for { referenceName: \"provider-a\", sourceKey: { style: \"literal\", name: \"PROVIDER_A_KEY\" } } in the TC-05 case so the test matches PROOF-05's predicate verbatim.\n"
+    suppressed: false
+  - id: F-2
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/adapters/src/host/obligation-runner.ts:148"
+    message: "RFIND-06: every PROOF base leg records ERROR unresolved-import because createNodeObligationTree.materializeBase creates a bare git worktree at the merge base without node_modules (\"Cannot find package 'yaml'\"), so expectedOnBase red/green cannot be established from the recorded base leg. This is outside the change's declared scope and a ticket must be filed for obligation base-leg dependency materialization.\n"
+    suggestion: "File a ticket for the obligation runner to link or provision node_modules in the materialized base worktree (or treat base-leg unresolved-import as environment-blocked distinctly), then re-run the base legs when that lands.\n"
+    suppressed: false
+next_step: PROCEED
+reviewed_at: "2026-12-29T22:38:30Z"
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false

@@ -733,6 +733,32 @@ describe("GH-541 TC-06 lane environment, credential mapping and admission probe"
     }
   }, 30_000);
 
+  test("the admission probe and lane session carry the declared literal provider credential PROVIDER_A_KEY", async () => {
+    const harness = makeHarness("gh721-provider-credential", { useProductionVersionProbe: true });
+    try {
+      await dispatchRef(harness, "GH-721");
+      const dispatch = await harness.run(["dispatch", "GH-721", "--json"]);
+      expect([0, 2]).toContain(dispatch.exitCode);
+      expect(harness.probeCalls.length).toBeGreaterThan(0);
+      for (const probe of harness.probeCalls) {
+        expect(probe.env.PROVIDER_A_KEY).toBe("synthetic-credential");
+      }
+      expect(harness.sessionSpawns.length).toBeGreaterThan(0);
+      for (const session of harness.sessionSpawns) {
+        expect(session.env.PROVIDER_A_KEY).toBe("synthetic-credential");
+      }
+      const providerReferences = harness.credentialReferences.filter(
+        (reference) => reference.referenceName === "provider-a",
+      );
+      expect(providerReferences.length).toBeGreaterThan(0);
+      for (const reference of providerReferences) {
+        expect(reference.sourceKey).toEqual({ style: "literal", name: "PROVIDER_A_KEY" });
+      }
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
   test("a missing credential fails closed config.credential.missing before admission with zero spawns or attempts", async () => {
     const harness = makeHarness("gh541-missing", {
       useProductionVersionProbe: true,

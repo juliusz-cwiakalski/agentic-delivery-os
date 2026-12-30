@@ -17,6 +17,7 @@ import type {
   QuotaProjectionSample,
   QuotaTransport,
 } from "../../packages/core/src/contracts/index";
+import { PROFILE_EVIDENCE_MAX_BYTES } from "../../packages/core/src/contracts/index";
 import { resolveBinding } from "../../packages/core/src/domain/index";
 import {
   createProviderFactsProbe,
@@ -935,6 +936,115 @@ describe("GH-599 TC-02 round-start reviewer seat resolution through additive con
       "eligible",
       "shadowed",
     ]);
+  });
+});
+
+describe("GH-721 TC-03 reviewer-seat refusal summary reports watch-stale distinct from credential-missing", () => {
+  const refusalChain = (providers: readonly string[]): ProviderProfileConfiguration => ({
+    tiers: { regular: { name: "regular" } },
+    profiles: {
+      primary: profile({
+        name: "primary",
+        tier: "regular",
+        providers,
+        seats: { reviewer: seat(`${providers[0]}/reviewer-model`, "judgment", "text-only") },
+      }),
+    },
+    preferenceChain: { base: "primary", fallbacks: [], order: ["primary"] },
+  });
+
+  const refusalEntries = (
+    providers: readonly string[],
+  ): Readonly<Record<string, ProviderDescriptor>> =>
+    Object.fromEntries(
+      providers.map((providerName) => [
+        providerName,
+        { name: providerName, class: "subscription" as const, enabled: true },
+      ]),
+    );
+
+  const reviewRefusal = (
+    profiles: ProviderProfileConfiguration,
+    probe: ReturnType<typeof createResolvedProviderProbe>,
+  ) =>
+    selectProfile(
+      { profiles, probe, nowMs: NOW, agent: "reviewer" },
+      { reviewerSeat: { role: "reviewer" } },
+    );
+
+  test("stale watch observation reports watch-stale with age and maxAge while credential-missing stays distinct", () => {
+    const providers = ["a"];
+    const profiles = refusalChain(providers);
+    const entries = refusalEntries(providers);
+    const stale = reviewRefusal(
+      profiles,
+      createResolvedProviderProbe(entries, NOW, undefined, {
+        parks: { ok: true, value: [] },
+        watch: { a: seatWatch(60) },
+        observations: { a: { condition: "clear", observedAtMs: NOW - 60_000 } },
+      }),
+    );
+    expect(stale.ok).toBe(false);
+    if (stale.ok) return;
+    expect(stale.code).toBe("provider.profile.unavailable");
+    expect(stale.summary).toContain("reviewer seat reviewer on provider a is recorded unavailable");
+    expect(stale.summary).toContain("watch-stale");
+    expect(stale.summary).toContain("observed 60s ago (max 60s)");
+    expect(stale.summary).not.toContain("credential-missing");
+    expect(new TextEncoder().encode(stale.summary).length).toBeLessThanOrEqual(
+      PROFILE_EVIDENCE_MAX_BYTES,
+    );
+
+    const credential = reviewRefusal(
+      profiles,
+      createResolvedProviderProbe(entries, NOW, undefined, {
+        parks: { ok: true, value: [] },
+        watch: { a: seatWatch(60) },
+        observations: { a: { condition: "credential-missing", observedAtMs: NOW, balance: 0 } },
+      }),
+    );
+    expect(credential.ok).toBe(false);
+    if (credential.ok) return;
+    expect(credential.code).toBe("provider.profile.unavailable");
+    expect(credential.summary).toContain(
+      "reviewer seat reviewer on provider a is recorded unavailable",
+    );
+    expect(credential.summary).toContain("credential-missing");
+    expect(credential.summary).not.toContain("watch-stale");
+    expect(new TextEncoder().encode(credential.summary).length).toBeLessThanOrEqual(
+      PROFILE_EVIDENCE_MAX_BYTES,
+    );
+  });
+
+  test("the enriched summary keeps its prefix within PROFILE_EVIDENCE_MAX_BYTES", () => {
+    const providers = Array.from(
+      { length: 8 },
+      (_, index) => `provider-${String(index)}-${"x".repeat(60)}`,
+    );
+    const profiles = refusalChain(providers);
+    const entries = refusalEntries(providers);
+    const watch = Object.fromEntries(providers.map((name) => [name, seatWatch(60)]));
+    const observations = Object.fromEntries(
+      providers.map((name) => [name, { condition: "clear", observedAtMs: NOW - 60_000 }]),
+    );
+    const result = reviewRefusal(
+      profiles,
+      createResolvedProviderProbe(entries, NOW, undefined, {
+        parks: { ok: true, value: [] },
+        watch,
+        observations,
+      }),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(
+      result.summary.startsWith(
+        `reviewer seat reviewer on provider ${providers.join(", ")} is recorded unavailable`,
+      ),
+    ).toBe(true);
+    expect(new TextEncoder().encode(result.summary).length).toBeLessThanOrEqual(
+      PROFILE_EVIDENCE_MAX_BYTES,
+    );
   });
 });
 

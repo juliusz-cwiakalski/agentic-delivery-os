@@ -450,6 +450,7 @@ import {
   projectStateRoot,
   proposeFlags,
   protectedTouches,
+  providerCredentialEnvironmentEntries,
   queueParkRecordKey,
   type RecordedGateOutcome,
   rankBlockerQuestions,
@@ -786,6 +787,7 @@ import {
   persistProfileTarget,
   persistProviderResolution,
   readProfileTarget,
+  refreshProviderObservations,
   resolveSeatBindingSet,
   type SeatBindingRecordValues,
   selectProfile,
@@ -11573,11 +11575,32 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
     };
 
+    /**
+     * The declared provider credential environment entries (GH-721 AC-04),
+     * derived from the memoized project configuration so resolvable literal and
+     * environment-prefixed provider credentials pass into the harness child
+     * environment. An unreadable or invalid configuration yields no entries.
+     */
+    const providerCredentialEntries = (
+      existingNames: readonly string[],
+    ): readonly HarnessEnvironmentEntry[] => {
+      const { acquired, resolved } = projectConfigurationOnce;
+      if (!acquired.ok || resolved === undefined || !resolved.ok) return [];
+      const providerParsed = parseAndValidateProviderConfiguration(resolved.value.values);
+      if (!providerParsed.ok) return [];
+      return providerCredentialEnvironmentEntries(
+        providerParsed.config.credentials,
+        brand.environmentPrefix,
+        existingNames,
+        (reference) => credentials.resolve(reference).ok,
+      );
+    };
+
     /** Map the resolved allowlist onto descriptor entries (names and references only). */
     const harnessEnvironmentEntries = (
       settings: HarnessSettings,
-    ): readonly HarnessEnvironmentEntry[] =>
-      settings.environment.map((entry) =>
+    ): readonly HarnessEnvironmentEntry[] => {
+      const declared = settings.environment.map((entry) =>
         "credentialRef" in entry
           ? {
               kind: "credential" as const,
@@ -11597,6 +11620,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               ...(entry.valueFrom === "record" ? { valueFrom: "record" as const } : {}),
             },
       );
+      return [...declared, ...providerCredentialEntries(declared.map((entry) => entry.name))];
+    };
 
     /** The absolute temporary directory a session environment records; created mode 0700. */
     const ensureHarnessTemporaryDirectory = (): string | undefined => {
@@ -19412,11 +19437,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const parsed = contractYamlParse(text);
         return parsed.ok ? { ok: true as const, value: parsed.value } : { ok: false as const };
       },
-      // GH-599: the reviewer-seat resolution seam for `review round-start`.
-      // Pure local resolution over the current provider configuration and the
-      // delivered recorded-unavailability probe: no live quota fetch, watch
-      // transport call, credential read or state write.
-      resolveReviewerSeat: (input) => {
+      // The reviewer-seat resolution seam for `review round-start`: refresh
+      // stale or absent chain provider observations through the shared refresh
+      // seam before the synchronous recorded-unavailability probe and pure
+      // selection. Fresh observations reuse with zero fetch and zero write.
+      resolveReviewerSeat: async (input) => {
         const acquired = acquireProjectConfiguration(gitRootForConfig());
         if (!acquired.ok) {
           return {
@@ -19468,6 +19493,27 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ok: false as const,
             code: "provider.profile.invalid",
             summary: `peak zone ${knownZone} cannot be resolved by this composition`,
+          };
+        }
+        const refreshed = await refreshProviderObservations(
+          {
+            clock: { nowMs },
+            credentialPort: credentials,
+            transport: providerQuotaTransport,
+            mappings: createProviderWatchMappings(),
+            stateStore: store,
+          },
+          {
+            profiles: profileParsed.config,
+            credentials: providerParsed.config.credentials,
+            zoneFacts: zoneFactsFor,
+          },
+        );
+        if (!refreshed.ok) {
+          return {
+            ok: false as const,
+            code: "provider.profile.unavailable",
+            summary: `provider observation refresh failed (${refreshed.error.code})`,
           };
         }
         const probe = createResolvedProviderProbe(
