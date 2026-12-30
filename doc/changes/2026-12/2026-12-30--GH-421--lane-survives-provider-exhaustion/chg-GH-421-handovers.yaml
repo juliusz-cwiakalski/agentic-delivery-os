@@ -1,0 +1,22 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-421"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-02"
+    done:
+      - "PH-02-S01: park causes 6->8, pairs, grammar, pins."
+      - "PH-02-S02: shared watch stop/park/resume for 3 causes."
+      - "PH-02-S03: TC-03..TC-06 dispatch/daemon tests."
+    deviations: []
+    openRisks:
+      - "production unexpiredStandingPark stays peak-window-only."
+    nextInputs:
+      - "Seat switch record and switched event from PH-01"
+      - "PH-06: PH-02 exports are type-only; no allowances row."
+    evidence:
+      - kind: "run"
+        digest: "bc0ba893299da33815b174eb99c5023bb14b957a0a09c57c7da323a568076426"
+        bytes: 180
+        runId: "step-write"
+        summary: "3 step event(s) recorded in PH-02"

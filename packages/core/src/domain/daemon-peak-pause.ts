@@ -227,10 +227,7 @@ export const reconcileSeatSwitches = (input: {
   readonly zoneFactsFor?: PeakZoneFactsFor;
   readonly nowMs: number;
   readonly nowIso: () => string;
-  readonly availabilityFor?: (
-    profile: string | undefined,
-    provider: string,
-  ) => boolean | undefined;
+  readonly availabilityFor?: (profile: string | undefined, provider: string) => boolean | undefined;
 }): readonly DispatchSeatSwitch[] => {
   const switches = input.lane.seatSwitches ?? [];
   let changed = false;
@@ -241,11 +238,7 @@ export const reconcileSeatSwitches = (input: {
     const window =
       rules === undefined
         ? undefined
-        : peakWindowOpenAt(
-            rules,
-            input.nowMs,
-            input.zoneFactsFor ?? defaultZoneFactsFor,
-          );
+        : peakWindowOpenAt(rules, input.nowMs, input.zoneFactsFor ?? defaultZoneFactsFor);
     const declaredAvailable = input.availabilityFor?.(profile, entry.fromProvider);
     if (window?.open === true || declaredAvailable === false) return entry;
     changed = true;
@@ -412,9 +405,7 @@ export const decidePeakWatch = (input: {
     return state;
   };
   const switchedAt = (): string =>
-    input.nowIso === undefined
-      ? new Date(input.nowMs).toISOString()
-      : input.nowIso();
+    input.nowIso === undefined ? new Date(input.nowMs).toISOString() : input.nowIso();
   type SeatCondition = {
     readonly cause: DispatchSeatSwitchCause;
     readonly conditionType: "provider-window" | "provider-quota";
@@ -567,7 +558,9 @@ export const decidePeakWatch = (input: {
       continue;
     }
     const pendingSwitches: PeakSeatSwitchDecision[] = [];
-    let failedCondition: { readonly condition: SeatCondition; readonly profile: string } | undefined;
+    let failedCondition:
+      | { readonly condition: SeatCondition; readonly profile: string }
+      | undefined;
     for (const { seat, condition } of affected) {
       const currentProfile = seat.profile ?? baseProfile;
       const substitute = input.seatSubstitute({
@@ -784,6 +777,7 @@ export const decidePeakResumes = (input: {
   readonly parks: readonly QueueParkRecord[];
   readonly nowMs: number;
   readonly holdActive: boolean;
+  readonly conditionsFor?: PeakConditionLookup;
 }): {
   readonly resumes: readonly PeakResumeDecision[];
   readonly refusals: readonly PeakResumeRefusal[];
@@ -802,6 +796,15 @@ export const decidePeakResumes = (input: {
     if (record.recoveryState !== "parked") continue;
     const until = record.until === undefined ? undefined : Date.parse(record.until);
     if (until === undefined || !Number.isFinite(until) || input.nowMs < until) continue;
+    // Safety outranks punctuality (GH-421): a quota-exhausted park never
+    // resumes while the exhaustion condition remains observed.
+    if (record.cause === "quota-exhausted" && input.conditionsFor !== undefined) {
+      const observed = input.conditionsFor({
+        ...(record.providerProfile === undefined ? {} : { profile: record.providerProfile }),
+        nowMs: input.nowMs,
+      });
+      if (observed !== undefined && observed.kind === "quota-exhausted") continue;
+    }
     if (input.holdActive) {
       refusals.push({
         ref: record.ref,
@@ -916,6 +919,7 @@ export const runPeakResume = async (input: {
   readonly nowMs: number;
   readonly nowIso: () => string;
   readonly holdActive: boolean;
+  readonly conditionsFor?: PeakConditionLookup;
   readonly sessionRefOf: (ref: string) => string | undefined;
   readonly branchOf: () => string;
   readonly restartCountOf: (ref: string) => number;
@@ -938,6 +942,7 @@ export const runPeakResume = async (input: {
     parks: input.parks,
     nowMs: input.nowMs,
     holdActive: input.holdActive,
+    ...(input.conditionsFor === undefined ? {} : { conditionsFor: input.conditionsFor }),
   });
   const resumed: string[] = [];
   const recovered: string[] = [];

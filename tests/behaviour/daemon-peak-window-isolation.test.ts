@@ -173,6 +173,74 @@ describe("TC-PAUSE-031 the park decision reads only the nomination and that prof
   });
 });
 
+describe("GH-421 no-eligible conditions isolate to the affected profile and cause", () => {
+  test("a quota-exhausted or balance-below-floor condition on profile-a parks only profile-a lanes", () => {
+    const lanes: readonly PeakWatchLane[] = [
+      {
+        ref: "GH-900",
+        providerProfile: "profile-a",
+        sessionId: "session-GH-900",
+        seats: [
+          {
+            seat: "pm",
+            provider: "coding-plan",
+            model: "coding-plan/claude-opus",
+            profile: "profile-a",
+          },
+        ],
+      },
+      {
+        ref: "GH-901",
+        providerProfile: "profile-b",
+        sessionId: "session-GH-901",
+        seats: [
+          {
+            seat: "pm",
+            provider: "deepseek",
+            model: "deepseek/deepseek-reasoner",
+            profile: "profile-b",
+          },
+        ],
+      },
+    ];
+    const RESET = "2026-11-13T20:00:00.000Z";
+    const quota = decidePeakWatch({
+      lanes,
+      rulesFor: (name: string) => (name === "profile-a" ? rules([WINDOW_A]) : undefined),
+      nowMs: NOW_IN_B,
+      parkedRefs: [],
+      newEpisodeId: () => "episode-quota",
+      conditionsFor: ({ profile }) =>
+        profile === "profile-a" ? { kind: "quota-exhausted", resetAt: RESET } : undefined,
+      seatSubstitute: () => undefined,
+    });
+    expect(quota.switches).toEqual([]);
+    expect(quota.stops.map((decision) => decision.ref)).toEqual(["GH-900"]);
+    expect(quota.stops[0]).toMatchObject({
+      cause: "quota-exhausted",
+      providerProfile: "profile-a",
+      until: RESET,
+    });
+
+    const balance = decidePeakWatch({
+      lanes,
+      rulesFor: (name: string) => (name === "profile-a" ? rules([WINDOW_A]) : undefined),
+      nowMs: NOW_IN_B,
+      parkedRefs: [],
+      newEpisodeId: () => "episode-balance",
+      conditionsFor: ({ profile }) =>
+        profile === "profile-a" ? { kind: "balance-below-floor" } : undefined,
+      seatSubstitute: () => undefined,
+    });
+    expect(balance.stops.map((decision) => decision.ref)).toEqual(["GH-900"]);
+    expect(balance.stops[0]).toMatchObject({
+      cause: "balance-below-floor",
+      providerProfile: "profile-a",
+      conditionType: "provider-quota",
+    });
+    expect(balance.stops[0]?.until).toBeUndefined();
+  });
+});
 
 describe("GH-421 a lane already switched off the open-window profile is not parked or re-switched", () => {
   test("the effective seat follows the open switch and the open-window profile is not consulted", () => {

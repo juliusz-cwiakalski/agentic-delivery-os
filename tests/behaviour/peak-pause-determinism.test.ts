@@ -187,6 +187,85 @@ describe("TC-PAUSE-091 identical inputs produce identical decisions", () => {
   });
 });
 
+describe("GH-421 paired no-eligible condition decisions are byte-for-value identical", () => {
+  test("quota-exhausted and balance-below-floor watches and park records are deterministic", async () => {
+    const RESET = "2026-11-13T20:00:00.000Z";
+    const seats = [
+      {
+        seat: "pm",
+        provider: "coding-plan",
+        model: "coding-plan/claude-opus",
+        profile: "profile-a",
+      },
+    ];
+    const watchLanes = [
+      { ref: "GH-900", providerProfile: "profile-a", sessionId: "s-900", seats },
+      { ref: "GH-901", providerProfile: "profile-a", sessionId: "s-901", seats },
+    ];
+    const quotaLookup = ({ profile }: { readonly profile?: string }) =>
+      profile === "profile-a" ? ({ kind: "quota-exhausted", resetAt: RESET } as const) : undefined;
+    const balanceLookup = ({ profile }: { readonly profile?: string }) =>
+      profile === "profile-a" ? ({ kind: "balance-below-floor" } as const) : undefined;
+    const decisionRun = (conditionsFor: typeof quotaLookup) => () => {
+      const episodes = episodeFactory();
+      return decidePeakWatch({
+        lanes: watchLanes,
+        rulesFor: () => undefined,
+        nowMs: Date.parse(OPEN_AT),
+        parkedRefs: [],
+        newEpisodeId: episodes.next,
+        nowIso: () => OPEN_AT,
+        conditionsFor,
+        seatSubstitute: () => undefined,
+      });
+    };
+    const quotaFirst = decisionRun(quotaLookup)();
+    const quotaSecond = decisionRun(quotaLookup)();
+    expect(JSON.stringify(quotaFirst)).toBe(JSON.stringify(quotaSecond));
+    expect(quotaFirst.stops).toHaveLength(2);
+    expect(quotaFirst.stops[0]).toMatchObject({
+      cause: "quota-exhausted",
+      until: RESET,
+      windowEnd: RESET,
+      conditionType: "provider-window",
+    });
+    const balanceFirst = decisionRun(balanceLookup)();
+    const balanceSecond = decisionRun(balanceLookup)();
+    expect(JSON.stringify(balanceFirst)).toBe(JSON.stringify(balanceSecond));
+    expect(balanceFirst.stops).toHaveLength(2);
+    expect(balanceFirst.stops[0]).toMatchObject({
+      cause: "balance-below-floor",
+      conditionType: "provider-quota",
+    });
+    expect(balanceFirst.stops[0]?.until).toBeUndefined();
+
+    const parkRun = async (conditionsFor: typeof quotaLookup) => {
+      const appended: QueueParkRecord[] = [];
+      await runPeakWatch({
+        lanes: watchLanes,
+        rulesFor: () => undefined,
+        nowMs: Date.parse(OPEN_AT),
+        parkedRefs: [],
+        newEpisodeId: episodeFactory().next,
+        conditionsFor,
+        stop: async () => "preserved",
+        appendPark: (record) => {
+          appended.push(record);
+          return true;
+        },
+        nowIso: () => OPEN_AT,
+        repository: "github.com/example/repo",
+      });
+      return appended;
+    };
+    expect(JSON.stringify(await parkRun(quotaLookup))).toBe(
+      JSON.stringify(await parkRun(quotaLookup)),
+    );
+    expect(JSON.stringify(await parkRun(balanceLookup))).toBe(
+      JSON.stringify(await parkRun(balanceLookup)),
+    );
+  });
+});
 
 describe("GH-421 paired switch decisions are byte-for-value identical", () => {
   test("decidePeakWatch switch decisions carry identical fields across paired runs", () => {

@@ -307,6 +307,7 @@ export const runSupervisionCycle = async (input: SupervisionInput): Promise<Supe
           nowMs: peak.nowMs(),
           nowIso: peak.nowIso,
           holdActive: peak.holdActive(),
+          ...(peak.conditionsFor === undefined ? {} : { conditionsFor: peak.conditionsFor }),
           sessionRefOf: peak.sessionRefOf,
           branchOf: peak.branchOf,
           restartCountOf: peak.restartCountOf,

@@ -407,6 +407,124 @@ describe("TC-PAUSE-044 an active owner hold outranks the window, including at wi
   });
 });
 
+describe("GH-421 quota exhaustion resumes at the reset while balance below floor never auto-resumes", () => {
+  const quotaPark = (reset: string): QueueParkRecord =>
+    parkedRecord({
+      cause: "quota-exhausted",
+      conditionType: "provider-window",
+      condition: { type: "provider-window", expiresAt: reset },
+      until: reset,
+      windowEnd: reset,
+    });
+  const balancePark = (): QueueParkRecord => ({
+    schema: "delivery.queue.park.v1",
+    ref: "GH-900",
+    repository: "github.com/example/repo",
+    cause: "balance-below-floor",
+    conditionType: "provider-quota",
+    condition: { type: "provider-quota" },
+    recheckMs: 300_000,
+    evaluatedAt: "2026-11-13T16:55:00.000Z",
+    recoveryState: "parked",
+    recordedAt: "2026-11-13T16:55:00.000Z",
+    providerProfile: "profile-a",
+    graceDeadline: "2026-11-13T16:57:00.000Z",
+    stoppedAt: "2026-11-13T16:55:00.000Z",
+    preservation: "preserved",
+    episodeId: "episode-balance",
+  });
+
+  test("a quota-exhausted park resumes preserved state at the reset, and an observed exhaustion defers it", async () => {
+    const quota = quotaPark(UNTIL);
+    const stillExhausted = decidePeakResumes({
+      parks: [quota],
+      nowMs: AFTER_END,
+      holdActive: false,
+      conditionsFor: ({ profile }) =>
+        profile === "profile-a" ? { kind: "quota-exhausted", resetAt: UNTIL } : undefined,
+    });
+    expect(stillExhausted.resumes).toEqual([]);
+
+    const resumedCalls: Array<{
+      readonly ref: string;
+      readonly sessionRef: string;
+      readonly branch: string;
+    }> = [];
+    const recoveries: QueueParkRecord[] = [];
+    const result = await runPeakResume({
+      parks: [quota],
+      nowMs: AFTER_END,
+      nowIso: () => "2026-11-13T18:06:00.000Z",
+      holdActive: false,
+      conditionsFor: () => undefined,
+      sessionRefOf: () => "session-GH-900",
+      branchOf: () => "feat/GH-421/lane-survives-provider-exhaustion",
+      restartCountOf: () => 0,
+      restartBound: () => 3,
+      economicsOf: () => ({ prefillCost: null, uniqueProgress: null }),
+      appendRecovery: (record) => {
+        recoveries.push(record);
+        return true;
+      },
+      resumeSession: async (input) => {
+        resumedCalls.push(input);
+        return true;
+      },
+      reenterLane: async () => true,
+      escalateExhaustion: () => {},
+    });
+    expect(result.resumed).toEqual(["GH-900"]);
+    expect(resumedCalls).toEqual([
+      {
+        ref: "GH-900",
+        sessionRef: "session-GH-900",
+        branch: "feat/GH-421/lane-survives-provider-exhaustion",
+      },
+    ]);
+    expect(recoveries).toHaveLength(1);
+    expect(recoveries[0]?.cause).toBe("quota-exhausted");
+    expect(recoveries[0]?.recoveryState).toBe("recovered");
+    expect(recoveries[0]?.until).toBe(UNTIL);
+  });
+
+  test("a balance-below-floor park never resumes automatically even after a long interval", async () => {
+    const resumedCalls: string[] = [];
+    const recoveries: QueueParkRecord[] = [];
+    const later = Date.parse("2026-12-01T00:00:00.000Z");
+    const decisions = decidePeakResumes({
+      parks: [balancePark()],
+      nowMs: later,
+      holdActive: false,
+    });
+    expect(decisions.resumes).toEqual([]);
+    expect(decisions.refusals).toEqual([]);
+    const result = await runPeakResume({
+      parks: [balancePark()],
+      nowMs: later,
+      nowIso: () => "2026-12-01T00:00:00.000Z",
+      holdActive: false,
+      sessionRefOf: () => "session-GH-900",
+      branchOf: () => "feat/GH-421/lane-survives-provider-exhaustion",
+      restartCountOf: () => 0,
+      restartBound: () => 3,
+      economicsOf: () => ({ prefillCost: null, uniqueProgress: null }),
+      appendRecovery: (record) => {
+        recoveries.push(record);
+        return true;
+      },
+      resumeSession: async (input) => {
+        resumedCalls.push(input.ref);
+        return true;
+      },
+      reenterLane: async () => true,
+      escalateExhaustion: () => {},
+    });
+    expect(result.resumed).toEqual([]);
+    expect(result.recovered).toEqual([]);
+    expect(resumedCalls).toEqual([]);
+    expect(recoveries).toEqual([]);
+  });
+});
 
 describe("GH-421 a switchable lane has no park episode", () => {
   test("decidePeakWatch returns the switch and no stop; runPeakWatch stops once, applies the switch, and appends no park", async () => {

@@ -4,15 +4,41 @@
  * NFR-2, DM-1, RSK-14, DEC-22, DEC-23).
  */
 import { describe, expect, test } from "bun:test";
+import { observeDispatchPeak } from "../../packages/core/src/app/dispatch-peak-pause";
 import {
   declareQueueEntry,
   queueParkRecordKey,
   recoverQueueParks,
 } from "../../packages/core/src/app/index";
-import type { QueueParkRecord } from "../../packages/core/src/contracts/index";
+import type { QueueParkRecord, StateRecord } from "../../packages/core/src/contracts/index";
+import {
+  decidePeakWatch,
+  type PeakConditionLookup,
+  runPeakWatch,
+} from "../../packages/core/src/domain/daemon-peak-pause";
+import { createEventProjector } from "../../packages/core/src/domain/event-projection";
 import { createPeakScenario } from "../fixtures/dispatch/golden/harness";
-import { atUtcHour, RULES_BY_PROFILE } from "../fixtures/provider/profile/gh413-rules";
+import {
+  atUtcHour,
+  RULES_BY_PROFILE,
+  SINGLE_WINDOW_RULES,
+} from "../fixtures/provider/profile/gh413-rules";
 import { makeAuditStore, removeRoot } from "../fixtures/state/harness";
+
+const projectParks = (parks: readonly QueueParkRecord[]) => {
+  const projector = createEventProjector();
+  projector.project([]);
+  return projector.project(
+    parks.map((park, index) => ({
+      schemaVersion: "delivery.state.record.v1",
+      kind: "queue.park",
+      key: `queue.parks:${park.ref}:${String(index)}`,
+      sequence: index + 1,
+      checksum: "",
+      payload: park as never,
+    })) as readonly StateRecord[],
+  );
+};
 
 const standingPark = (until: string): QueueParkRecord => ({
   schema: "delivery.queue.park.v1",
@@ -31,6 +57,213 @@ const standingPark = (until: string): QueueParkRecord => ({
   preservation: "preserved",
   episodeId: "episode-old",
   recordedAt: "2026-11-12T05:00:20.000Z",
+});
+
+describe("GH-421 TC-06 no eligible profile parks with the condition-specific cause; an eligible supplier switches", () => {
+  const seats = [
+    {
+      seat: "pm",
+      provider: "coding-plan",
+      model: "coding-plan/claude-opus",
+      profile: "delivery",
+    },
+  ];
+  const lane = {
+    ref: "GH-413",
+    sessionId: "session-1",
+    providerProfile: "delivery",
+    seats,
+  };
+  const closedRules = () => SINGLE_WINDOW_RULES;
+  const openRules = () => SINGLE_WINDOW_RULES;
+
+  test("quota exhaustion, balance below floor, and open peak window park with their own cause and mapping", () => {
+    const RESET = "2026-11-12T13:00:00.000Z";
+    const quota: PeakConditionLookup = ({ profile }) =>
+      profile === "delivery" ? { kind: "quota-exhausted", resetAt: RESET } : undefined;
+    const balance: PeakConditionLookup = ({ profile }) =>
+      profile === "delivery" ? { kind: "balance-below-floor" } : undefined;
+    const quotaPark = decidePeakWatch({
+      lanes: [lane],
+      rulesFor: closedRules,
+      nowMs: atUtcHour(11, 30),
+      parkedRefs: [],
+      newEpisodeId: () => "episode-quota",
+      conditionsFor: quota,
+      seatSubstitute: () => undefined,
+    });
+    expect(quotaPark.switches).toEqual([]);
+    expect(quotaPark.stops).toHaveLength(1);
+    expect(quotaPark.stops[0]).toMatchObject({
+      cause: "quota-exhausted",
+      conditionType: "provider-window",
+      until: RESET,
+      windowEnd: RESET,
+    });
+
+    const balancePark = decidePeakWatch({
+      lanes: [lane],
+      rulesFor: closedRules,
+      nowMs: atUtcHour(11, 30),
+      parkedRefs: [],
+      newEpisodeId: () => "episode-balance",
+      conditionsFor: balance,
+      seatSubstitute: () => undefined,
+    });
+    expect(balancePark.switches).toEqual([]);
+    expect(balancePark.stops).toHaveLength(1);
+    expect(balancePark.stops[0]).toMatchObject({
+      cause: "balance-below-floor",
+      conditionType: "provider-quota",
+      windowEnd: "",
+      topUp: "below-floor:top-up",
+    });
+    expect(balancePark.stops[0]?.until).toBeUndefined();
+
+    const peakPark = decidePeakWatch({
+      lanes: [lane],
+      rulesFor: openRules,
+      nowMs: atUtcHour(6, 30),
+      parkedRefs: [],
+      newEpisodeId: () => "episode-peak",
+      seatSubstitute: () => undefined,
+    });
+    expect(peakPark.switches).toEqual([]);
+    expect(peakPark.stops).toHaveLength(1);
+    expect(peakPark.stops[0]).toMatchObject({
+      cause: "peak-window",
+      conditionType: "provider-window",
+      until: "2026-11-12T10:00:00.000Z",
+      windowEnd: "2026-11-12T10:00:00.000Z",
+    });
+  });
+
+  test("a later eligible supplier switches the affected seat with no park for every condition", () => {
+    const RESET = "2026-11-12T13:00:00.000Z";
+    const quota: PeakConditionLookup = ({ profile }) =>
+      profile === "delivery" ? { kind: "quota-exhausted", resetAt: RESET } : undefined;
+    const substituteFor =
+      (cause: "peak-window" | "quota-exhausted" | "balance-below-floor") => () => ({
+        seat: "pm",
+        toProvider: "deepseek",
+        toModel: "deepseek/deepseek-reasoner",
+        toProfile: "backup",
+        cause,
+      });
+    const quotaSwitch = decidePeakWatch({
+      lanes: [lane],
+      rulesFor: closedRules,
+      nowMs: atUtcHour(11, 30),
+      parkedRefs: [],
+      newEpisodeId: () => "episode-quota-switch",
+      conditionsFor: quota,
+      seatSubstitute: substituteFor("quota-exhausted"),
+      newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}`,
+    });
+    expect(quotaSwitch.stops).toEqual([]);
+    expect(quotaSwitch.switches).toHaveLength(1);
+    expect(quotaSwitch.switches[0]).toMatchObject({
+      seat: "pm",
+      toProvider: "deepseek",
+      toProfile: "backup",
+      cause: "quota-exhausted",
+    });
+
+    const peakSwitch = decidePeakWatch({
+      lanes: [lane],
+      rulesFor: openRules,
+      nowMs: atUtcHour(6, 30),
+      parkedRefs: [],
+      newEpisodeId: () => "episode-peak-switch",
+      seatSubstitute: substituteFor("peak-window"),
+    });
+    expect(peakSwitch.stops).toEqual([]);
+    expect(peakSwitch.switches).toHaveLength(1);
+    expect(peakSwitch.switches[0]).toMatchObject({ cause: "peak-window" });
+  });
+
+  test("runPeakWatch appends the condition-specific park and projection frames; standing occupancy suppresses a duplicate", async () => {
+    const RESET = "2026-11-12T13:00:00.000Z";
+    const quota: PeakConditionLookup = ({ profile }) =>
+      profile === "delivery" ? { kind: "quota-exhausted", resetAt: RESET } : undefined;
+    const stops: string[] = [];
+    const quotaParks: QueueParkRecord[] = [];
+    await runPeakWatch({
+      lanes: [lane],
+      rulesFor: closedRules,
+      nowMs: atUtcHour(11, 30),
+      parkedRefs: [],
+      newEpisodeId: () => "episode-quota-run",
+      conditionsFor: quota,
+      stop: async ({ ref }) => {
+        stops.push(ref);
+        return "preserved";
+      },
+      appendPark: (record) => {
+        quotaParks.push(record);
+        return true;
+      },
+      nowIso: () => "2026-11-12T11:30:20.000Z",
+    });
+    expect(stops).toEqual(["GH-413"]);
+    expect(quotaParks).toHaveLength(1);
+    expect(quotaParks[0]?.cause).toBe("quota-exhausted");
+    expect(quotaParks[0]?.until).toBe(RESET);
+    expect(projectParks(quotaParks).map((frame) => `${frame.topic}/${frame.kind}`)).toEqual([
+      "dispatch.attempt/stop",
+      "dispatch.attempt/parked",
+      "queue.graph/park-edge",
+    ]);
+
+    const balance: PeakConditionLookup = ({ profile }) =>
+      profile === "delivery" ? { kind: "balance-below-floor" } : undefined;
+    const balanceParks: QueueParkRecord[] = [];
+    await runPeakWatch({
+      lanes: [lane],
+      rulesFor: closedRules,
+      nowMs: atUtcHour(11, 30),
+      parkedRefs: [],
+      newEpisodeId: () => "episode-balance-run",
+      conditionsFor: balance,
+      stop: async () => "preserved",
+      appendPark: (record) => {
+        balanceParks.push(record);
+        return true;
+      },
+      nowIso: () => "2026-11-12T11:30:20.000Z",
+    });
+    expect(balanceParks).toHaveLength(1);
+    expect(balanceParks[0]?.conditionType).toBe("provider-quota");
+    expect(projectParks(balanceParks).map((frame) => `${frame.topic}/${frame.kind}`)).toEqual([
+      "queue.graph/park-edge",
+    ]);
+
+    // Occupancy: an active park of any of the three causes suppresses a
+    // duplicate stop and appends nothing.
+    for (const park of [quotaParks[0], balanceParks[0]]) {
+      if (park === undefined) continue;
+      let stopCount = 0;
+      const observed = await observeDispatchPeak({
+        ref: "GH-413",
+        sessionId: "session-1",
+        providerProfile: "delivery",
+        rulesFor: closedRules,
+        conditionsFor: park.cause === "quota-exhausted" ? quota : balance,
+        nowMs: atUtcHour(11, 40),
+        nowIso: () => "2026-11-12T11:40:00.000Z",
+        killGraceMs: 20_000,
+        parks: () => [park],
+        newEpisodeId: () => "episode-duplicate",
+        stop: async () => {
+          stopCount += 1;
+          return "preserved";
+        },
+        appendPark: () => true,
+      });
+      expect(observed.outcome).toBe("already-parked");
+      expect(stopCount).toBe(0);
+    }
+  });
 });
 
 describe("TC-PEAK-038 an un-expired standing park refuses the resume before any session", () => {
