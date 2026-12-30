@@ -439,6 +439,18 @@ describe("TC-10 host-level evidence vault identity and command roles", () => {
       expect(errorOf(refusedExisting)?.code).toBe("state.write.failed");
       expect(readFileSync(existing, "utf8")).toBe("sentinel bytes\n");
 
+      // A destination resolving inside the configured vault root is refused change.schema.invalid with zero writes.
+      const archiveInside = join(
+        facts.facts.stateRoot,
+        "evidence",
+        "repo-1",
+        "GH-438",
+        "archive-inside.evidence-package.json",
+      );
+      const refusedInside = await call(runtime, ["archive", "GH-438"], { "--out": archiveInside });
+      expect(errorOf(refusedInside)?.code).toBe("change.schema.invalid");
+      expect(existsSync(archiveInside)).toBe(false);
+
       // Missing body is refused change.ref.unresolved naming the reference with no partial file.
       const storedBody = join(facts.facts.stateRoot, "evidence", "repo-1", "GH-438", "bodies", ref);
       const storedBodyBytes = readFileSync(storedBody);
