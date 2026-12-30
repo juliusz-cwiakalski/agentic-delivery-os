@@ -15,21 +15,25 @@ import {
   existsSync,
   mkdirSync,
   openSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import {
   EVIDENCE_LOCK_FILE_NAME,
   EVIDENCE_LOCK_MAX_ATTEMPTS,
   EVIDENCE_LOCK_RETRY_MS,
+  EVIDENCE_PACKAGE_FILE_SUFFIX,
   EVIDENCE_RECORD_FILE_SUFFIX,
   EVIDENCE_VAULT_DIRECTORY,
   type EvidenceRecord,
+  type EvidenceVaultArchiveResult,
   type EvidenceVaultContext,
+  type EvidenceVaultExportResult,
   type EvidenceVaultFailure,
   type EvidenceVaultGetResult,
   type EvidenceVaultKeepResult,
@@ -122,6 +126,35 @@ const removeTempQuietly = (path: string): void => {
     rmSync(path, { force: true });
   } catch {
     // The write that follows reports its own failure.
+  }
+};
+
+const resolvesInside = (root: string, candidate: string): boolean => {
+  const rel = relative(resolve(root), resolve(candidate));
+  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+};
+
+const writeExclusive = (
+  path: string,
+  data: Uint8Array,
+): { readonly ok: true } | EvidenceVaultFailure => {
+  const target = resolve(path);
+  let created = false;
+  try {
+    mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
+    const descriptor = openSync(target, "wx", 0o600);
+    created = true;
+    try {
+      writeSync(descriptor, data);
+    } finally {
+      closeSync(descriptor);
+    }
+    return { ok: true };
+  } catch (error) {
+    if (created) removeTempQuietly(target);
+    return writeFailed(
+      `the evidence output write to ${path} did not land (${error instanceof Error ? error.message : "unknown error"})`,
+    );
   }
 };
 
@@ -331,6 +364,87 @@ export const createNodeEvidenceVaultStore = (
     };
   };
 
+  const destinationRefusal = (destination: string): EvidenceVaultRefusal | undefined => {
+    if (destination.trim().length === 0) {
+      return {
+        code: "change.schema.invalid",
+        detail: "the evidence package destination is empty",
+      };
+    }
+    if (resolvesInside(vaultRoot, destination)) {
+      return {
+        code: "change.schema.invalid",
+        detail: `the evidence package destination ${destination} resolves inside the configured vault root`,
+      };
+    }
+    return undefined;
+  };
+
+  const buildPackage = (
+    context: EvidenceVaultContext,
+  ):
+    | {
+        readonly ok: true;
+        readonly bytes: Uint8Array;
+        readonly entries: number;
+        readonly bodyBytes: number;
+        readonly packageSha256: string;
+      }
+    | EvidenceVaultFailure => {
+    const directory = recordsDirectory(context);
+    const entries: { readonly record: EvidenceRecord; readonly body: Uint8Array }[] = [];
+    for (const name of listNames(directory)) {
+      if (!name.endsWith(EVIDENCE_RECORD_FILE_SUFFIX)) continue;
+      const reference = name.slice(0, name.length - EVIDENCE_RECORD_FILE_SUFFIX.length);
+      if (!CONTENT_HASH_PATTERN.test(reference)) {
+        return failure({
+          code: "state.store.torn",
+          detail: `the evidence record metadata for reference ${reference} has a malformed file name`,
+        });
+      }
+      const parsed = parseRecordFile(join(directory, name));
+      if (!parsed.ok) {
+        return failure({
+          code: "state.store.torn",
+          detail: `the evidence record metadata for reference ${reference} is corrupt: ${parsed.refusal.detail}`,
+        });
+      }
+      if (parsed.record.identity.contentHash !== reference) {
+        return failure({
+          code: "state.store.torn",
+          detail: `the evidence record ${reference} metadata failed its content hash integrity check (hash mismatch)`,
+        });
+      }
+      const state = availabilityFor(context, parsed.record, true);
+      const refusal = rules.readRefusal({
+        availability: state.availability,
+        ref: reference,
+        record: parsed.record,
+      });
+      if (refusal !== undefined) return failure(refusal);
+      if (state.bytes === undefined) {
+        return failure({
+          code: "state.store.torn",
+          detail: `the evidence body for reference ${reference} is unreadable`,
+        });
+      }
+      entries.push({ record: parsed.record, body: state.bytes });
+    }
+    const built = rules.packageBytes({
+      repositoryId: context.repositoryId,
+      changeRef: context.changeRef,
+      entries,
+    });
+    if (!built.ok) return failure(built.refusal);
+    return {
+      ok: true,
+      bytes: built.bytes,
+      entries: built.entries,
+      bodyBytes: built.bodyBytes,
+      packageSha256: built.packageSha256,
+    };
+  };
+
   const put = (request: Parameters<EvidenceVaultStore["put"]>[0]): EvidenceVaultPutResult => {
     const invalid = rules.validatePut(request);
     if (invalid !== undefined) return failure(invalid);
@@ -410,6 +524,27 @@ export const createNodeEvidenceVaultStore = (
     });
     if (refusal !== undefined) return failure(refusal);
     const bytes = state.bytes ?? new Uint8Array();
+    let outPath: string | undefined;
+    if (request.outPath !== undefined) {
+      if (request.outPath.trim().length === 0) {
+        return failure({
+          code: "change.schema.invalid",
+          detail: "the evidence output path is empty",
+        });
+      }
+      if (resolvesInside(vaultRoot, request.outPath)) {
+        return failure({
+          code: "change.schema.invalid",
+          detail: `the evidence output path ${request.outPath} resolves inside the configured vault root`,
+        });
+      }
+      if (existsSync(resolve(request.outPath))) {
+        return writeFailed(`the evidence output destination ${request.outPath} already exists`);
+      }
+      const write = writeExclusive(request.outPath, bytes);
+      if (!write.ok) return write;
+      outPath = request.outPath;
+    }
     return {
       ok: true,
       ref: request.ref,
@@ -417,6 +552,7 @@ export const createNodeEvidenceVaultStore = (
       body: new TextDecoder().decode(bytes),
       bodyBytes: bytes.byteLength,
       path: bodyPath(request.context, read.record.identity.contentHash),
+      ...(outPath === undefined ? {} : { outPath }),
     };
   };
 
@@ -466,5 +602,72 @@ export const createNodeEvidenceVaultStore = (
     }
   };
 
-  return { vaultRoot, put, show, get, list, keep };
+  const archive = (
+    request: Parameters<EvidenceVaultStore["archive"]>[0],
+  ): EvidenceVaultArchiveResult => {
+    const invalid = rules.validateContext(request.context);
+    if (invalid !== undefined) return failure(invalid);
+    const destinationIssue = destinationRefusal(request.destination);
+    if (destinationIssue !== undefined) return failure(destinationIssue);
+    if (existsSync(resolve(request.destination))) {
+      return writeFailed(`the evidence package destination ${request.destination} already exists`);
+    }
+    const built = buildPackage(request.context);
+    if (!built.ok) return built;
+    const write = writeExclusive(request.destination, built.bytes);
+    if (!write.ok) return write;
+    return {
+      ok: true,
+      packagePath: request.destination,
+      entries: built.entries,
+      bodyBytes: built.bodyBytes,
+      packageBytes: built.bytes.byteLength,
+      packageSha256: built.packageSha256,
+    };
+  };
+
+  const exportPackage = (
+    request: Parameters<EvidenceVaultStore["export"]>[0],
+  ): EvidenceVaultExportResult => {
+    const invalid = rules.validateContext(request.context);
+    if (invalid !== undefined) return failure(invalid);
+    if (request.destination.trim().length === 0) {
+      return failure({
+        code: "change.schema.invalid",
+        detail: "the evidence package destination is empty",
+      });
+    }
+    let target = request.destination;
+    if (existsSync(resolve(request.destination))) {
+      try {
+        if (statSync(resolve(request.destination)).isDirectory()) {
+          target = join(
+            request.destination,
+            `${request.context.changeRef}${EVIDENCE_PACKAGE_FILE_SUFFIX}`,
+          );
+        }
+      } catch {
+        // An unreadable destination is reported by the exclusive write below.
+      }
+    }
+    const destinationIssue = destinationRefusal(target);
+    if (destinationIssue !== undefined) return failure(destinationIssue);
+    if (existsSync(resolve(target))) {
+      return writeFailed(`the evidence package destination ${target} already exists`);
+    }
+    const built = buildPackage(request.context);
+    if (!built.ok) return built;
+    const write = writeExclusive(target, built.bytes);
+    if (!write.ok) return write;
+    return {
+      ok: true,
+      packagePath: target,
+      entries: built.entries,
+      bodyBytes: built.bodyBytes,
+      packageBytes: built.bytes.byteLength,
+      packageSha256: built.packageSha256,
+    };
+  };
+
+  return { vaultRoot, put, show, get, list, keep, archive, export: exportPackage };
 };
