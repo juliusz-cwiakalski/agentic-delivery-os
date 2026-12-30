@@ -98,10 +98,18 @@ affected seat (TDR-0103):
   carries `until: null` with the additive token
   `BOARD_BALANCE_BELOW_FLOOR_NO_RESUME = balance-below-floor-no-resume`.
 
-The production dispatch watch injects `seatSubstitute` and resolves profile
-context per spawn or seat switch; production injects no condition-observation
-seam and no daemon `peakPause` port, and its `unexpiredStandingPark` and resume
-`availabilityFor` closures read `peak-window` parks only. See
+The production dispatch watch injects `seatSubstitute`, `conditionsFor`,
+`availabilityFor` and `unexpiredStandingPark` and resolves profile context per
+spawn or seat switch, carrying the substituted seat model; `conditionsFor` is
+bound over the recorded provider ledger (active `provider.park` views and the
+latest verified `provider.observation` record per provider: `quota-exhausted`
+with its reset expiry, `balance-below-floor` with no expiry), and the
+`unexpiredStandingPark`, `parkedRefs` and resume `availabilityFor` closures
+cover all three causes. The resident daemon's production composition mounts
+`peakPause` through `daemon-compose` in supervise-only mode, carrying the watch
+half only: no `applySeatSwitch` restart callback and no window-end resume
+half-ports, so the restart on the substituted seat and the resume at window end
+or reset remain the dispatch-owned run composition's path. See
 [TDR-0103](../decisions/TDR-0103-lane-survives-provider-exhaustion-park-or-move.md).
 
 ## Budget conditions

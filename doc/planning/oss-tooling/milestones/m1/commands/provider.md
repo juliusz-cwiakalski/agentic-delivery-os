@@ -84,7 +84,13 @@ samples. The same admission seat-substitution function is injected as a seam int
 the shared switch-or-park lane watch (dispatch-owned and resident daemon, GH-421,
 TDR-0103): before parking a lane it asks whether a later eligible profile supplies
 a valid available seat, and the profile context is resolved per spawn or seat
-switch. `provider profile resolve` keeps answering the selection decision every
+switch, carrying the substituted seat model. Production binds the shared watch's
+`conditionsFor` over the recorded provider ledger (`provider.park` and
+`provider.observation`: `quota-exhausted` reset expiry, `balance-below-floor` no
+expiry), extends its standing-park and availability closures to all three
+causes, and mounts the resident daemon's `peakPause` port through
+`daemon-compose` in supervise-only mode carrying the watch half only.
+`provider profile resolve` keeps answering the selection decision every
 spawn runs; no new subcommand, flag, or surface is added.
 
 `provider simulate` replays one resolution from a bounded fixture with zero

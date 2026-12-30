@@ -488,10 +488,17 @@ a sibling enabled profile still parks at the same instant. The park carries the 
 `preserved | session-state-not-preserved`; a preservation failure never
 refuses the park and never extends the grace. Lanes on other providers are
 untouched: the decision reads the nomination, its seat bindings and that
-profile's window state only. The production composition mounts no `peakPause`
-port and injects no condition-observation seam, so the quota-exhausted and
-balance-below-floor arms are delivered over the seam and are not observed in
-production yet.
+profile's window state only. The production composition mounts
+`supervision.peakPause` through `daemon-compose` in supervise-only mode, with
+`conditionsFor` bound over the recorded provider ledger (active `provider.park`
+views and the latest verified `provider.observation` record per provider:
+`quota-exhausted` with its reset expiry, `balance-below-floor` with no expiry)
+and all-cause `parkedRefs` and `availabilityFor` closures. The mount carries the
+watch half of the port only: it has no `applySeatSwitch` restart callback and no
+window-end resume half-ports (`expiredPeakParks`), so a daemon-supervised lane
+stops and either records the switch on its lane record or parks, while the
+restart on the substituted seat and the resume at window end or reset remain the
+dispatch-owned run composition's path.
 
 At the effective window end (buffer included) or the limit reset, observed by
 read-time expiry, the resume half routes every lane parked for that window or

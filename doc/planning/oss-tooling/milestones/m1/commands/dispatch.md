@@ -65,10 +65,17 @@ a return to the bound provider between sessions when the condition clears — ne
 mid-session). Only when no profile supplies a substitute does the lane park:
 `peak-window` with `until` at the effective window end, `quota-exhausted` with
 `until` at the limit reset, or `balance-below-floor` with no expiry and no
-automatic resume. Production injects `seatSubstitute` and resolves profile
-context per spawn or seat switch; production injects no condition-observation seam
-or daemon `peakPause` port, and its standing-park and resume closures read
-`peak-window` parks only. `dispatch status` carries additive `switched` facts
+automatic resume. Production injects `seatSubstitute`, `conditionsFor`,
+`availabilityFor` and `unexpiredStandingPark` and resolves profile context per
+spawn or seat switch, carrying the substituted seat model; `conditionsFor` is
+bound over the recorded provider ledger (`provider.park` active views and the
+latest verified `provider.observation` record per provider: `quota-exhausted`
+with its reset expiry, `balance-below-floor` with no expiry) and its
+standing-park (`unexpiredStandingPark`, `parkedRefs`) and resume
+`availabilityFor` closures cover all three causes. The resident daemon's
+production composition mounts `peakPause` through `daemon-compose` in
+supervise-only mode carrying the watch half of the port only (no restart
+callback or window-end resume half-ports). `dispatch status` carries additive `switched` facts
 derived from open `seatSwitches` and the park fact over the lane park causes
 (`peak-window`, `quota-exhausted`, `balance-below-floor`).
 
