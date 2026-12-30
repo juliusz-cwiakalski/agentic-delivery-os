@@ -231,3 +231,28 @@ notes:
       revision 6.
     type: info
     date: "2026-12-30"
+  - text: >-
+      DoR pre-code reading round 2 (reader=pre-code-reader, round=2):
+      NOT_READY/FAIL (findings commit 99d91219b RFIND-11..13, resolves and
+      verdict recorded via the review family, record
+      readiness-review/readiness-iter-2.md). Round 1 RFIND-01..07 verified
+      addressed and closed; RFIND-08..10 remain accepted. New material
+      findings: RFIND-11 coverage (residual undeclared exact pins:
+      tests/types/queue-scheduling.type-test.ts pins QueueParkCause to six
+      literals, breaking ts-typecheck/ts-aggregate when extended to 8, and
+      tests/conformance/dispatch/dispatch-parity-lane-resume.test.ts pins exact
+      active/terminal lane keys without seatSwitches; both absent from phase
+      paths/commands/impactAnswers); RFIND-12 contract (PROOF-13/AC-13 declares
+      test TC-13, but TC-13 is board-lanes.test.ts for AC-08; AC-13's
+      doc-conformance test is TC-21 in doc-conformance.test.ts under cmd-docs,
+      so the proof is misjoined). Useful RFIND-13 accepted by PM with expiry
+      2027-03-31 (shared layer domain/daemon-peak-pause.ts cannot import
+      provider/profile.ts directly because of the tier-domain-not-provider
+      boundary pin; inject the seam from the app layer or name the path).
+      Reopened state contract (commit a6a138f57, reason RFIND-11). Round 3
+      allowed=yes via `review rounds allowed --allow --reason` (ceiling 3, two
+      material findings). Next: @contract-author revises contract addressing
+      RFIND-11/12 and aligning RFIND-13, then PM re-classifies, lints, validates
+      the plan and preflights, and runs targeted pre-code reading round 3.
+    type: info
+    date: "2026-12-30"
