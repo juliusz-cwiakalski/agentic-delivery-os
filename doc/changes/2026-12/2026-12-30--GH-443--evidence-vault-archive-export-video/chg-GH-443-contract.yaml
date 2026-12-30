@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-443"
-revision: 6
+revision: 7
 generatedBy: "contract revise@0.1.0"
 title: "Archive, export and unpack evidence packages with video support"
 kind: "feature"
@@ -157,6 +157,7 @@ work:
       criteria: ["AC-01", "AC-02", "AC-05"]
       paths:
         - "packages/adapters/src/host/evidence-vault.ts"
+        - "packages/core/src/contracts/evidence.ts"
         - "packages/cli/src/commands/evidence.ts"
         - "packages/cli/src/output/evidence-text.ts"
         - "packages/cli/src/help.ts"
@@ -191,6 +192,7 @@ work:
       criteria: ["AC-03", "AC-04"]
       paths:
         - "packages/adapters/src/host/evidence-vault.ts"
+        - "packages/core/src/contracts/evidence.ts"
         - "packages/cli/src/commands/evidence.ts"
         - "packages/cli/src/output/evidence-text.ts"
         - "tests/behaviour/evidence-vault-provenance.test.ts"
