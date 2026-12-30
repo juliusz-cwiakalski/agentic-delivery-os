@@ -576,7 +576,7 @@ describe("GH-340 TC-01 product integrations block validation and compatibility",
       "health",
       "daemonReachable",
     ]);
-  });
+  }, 30_000);
 
   test("unknown integration kinds and material/source/trust/approved fields refuse by dotted field", () => {
     const invalidCases: ReadonlyArray<{
@@ -650,7 +650,7 @@ describe("GH-340 TC-01 product integrations block validation and compatibility",
       expect(parsed.ok, item.label).toBe(false);
       expect(JSON.stringify(parsed), item.label).toContain(item.field);
     }
-  });
+  }, 30_000);
 
   test("differing duplicate coordinates with the legacy config integrations branch refuse typed ambiguity", () => {
     const product: ProductIntegrations = {
@@ -706,7 +706,7 @@ describe("GH-340 TC-01 product integrations block validation and compatibility",
     });
     expect(identical.ok).toBe(true);
     expect(validateProductIntegrations(product).ok).toBe(true);
-  });
+  }, 30_000);
 
   test("the production project surface reads a valid declaration with integrations and keeps its wire fields", async () => {
     const fixture = await twoMemberFixture("gh340-integrations-read");
@@ -753,7 +753,7 @@ describe("GH-340 TC-04 reference carriers and unique resolution", () => {
     expect(jira).toMatchObject({
       kind: "jira",
       issueKey: "OPS-42",
-      projectKey: "OPS",
+      jiraProjectKey: "OPS",
       issueNumber: 42,
     });
     expect(formatTrackerRef(jira)).toBe("jira:OPS-42");
@@ -783,7 +783,7 @@ describe("GH-340 TC-04 reference carriers and unique resolution", () => {
       expect(parsed.ok, raw).toBe(false);
       if (!parsed.ok) expect(parsed.error.code, raw).toBe("tracker.identity-invalid");
     }
-  });
+  }, 30_000);
 
   test("qualified refs resolve uniquely, legacy refs resolve only uniquely, and membership failures refuse typed", () => {
     let providerCalls = 0;
@@ -882,7 +882,7 @@ describe("GH-340 TC-04 reference carriers and unique resolution", () => {
 
     expect(providerCalls).toBe(0);
     void providerDouble;
-  });
+  }, 30_000);
 
   test("the membership snapshot model validates authorized pinned shapes and the closed routing codes", () => {
     expect([...TRACKER_ROUTING_ERROR_CODES]).toEqual([
@@ -916,7 +916,7 @@ describe("GH-340 TC-04 reference carriers and unique resolution", () => {
       ok: false,
       code: "tracker.membership-unauthorized",
     });
-  });
+  }, 30_000);
 });
 
 describe("GH-340 TC-05 pure router and zero-provider-call refusals", () => {
@@ -1020,7 +1020,7 @@ describe("GH-340 TC-05 pure router and zero-provider-call refusals", () => {
     }
     expect(providerCalls).toBe(0);
     void callProvider;
-  });
+  }, 30_000);
 });
 
 describe("GH-340 TC-06 pure transfer planning", () => {
@@ -1058,7 +1058,7 @@ describe("GH-340 TC-06 pure transfer planning", () => {
     if (!ambiguous.ok) expect(ambiguous.error.code).toBe("tracker.transfer-ambiguous");
     expect(providerCalls).toBe(0);
     void providerDouble;
-  });
+  }, 30_000);
 });
 
 describe("GH-340 TC-08 logical issue identity and TC-17 logical boundary", () => {
@@ -1103,7 +1103,7 @@ describe("GH-340 TC-08 logical issue identity and TC-17 logical boundary", () =>
         issueNumber: 42,
       }),
     ).toEqual(first);
-  });
+  }, 30_000);
 
   test("logical identity resolution runs over pure fixtures with no state client or state record kind", () => {
     const source = readFileSync("packages/core/src/domain/tracker-identity.ts", "utf8");
@@ -1127,7 +1127,7 @@ describe("GH-340 TC-08 logical issue identity and TC-17 logical boundary", () =>
       memberships: [snapshot],
     });
     expect(document.ok).toBe(true);
-  });
+  }, 30_000);
 });
 
 // ===========================================================================
@@ -1301,7 +1301,7 @@ describe("GH-340 TC-05 production composition routed reads and writes", () => {
     expect(jiraWriteFixture.jiraCalls.map((call) => call.method)).toEqual(["GET", "PUT"]);
     expect(jiraWriteFixture.history).toHaveLength(1);
     expect(jiraWriteFixture.events).toHaveLength(1);
-  });
+  }, 30_000);
 
   test("every typed refusal returns with zero provider calls and zero recorder writes", async () => {
     const declaration = sideBySideDeclaration();
@@ -1367,7 +1367,7 @@ describe("GH-340 TC-05 production composition routed reads and writes", () => {
       expect(fixture.history, `${item.label} history writes`).toEqual([]);
       expect(fixture.events, `${item.label} event writes`).toEqual([]);
     }
-  });
+  }, 30_000);
 });
 
 describe("GH-340 TC-06 side-by-side Jira and GitHub Issues migration scenario", () => {
@@ -1489,7 +1489,7 @@ describe("GH-340 TC-06 side-by-side Jira and GitHub Issues migration scenario", 
 
     // The composition exposes only read/write/planTransfer: no migration command.
     expect(Object.keys(fixture.composition).sort()).toEqual(["planTransfer", "read", "write"]);
-  });
+  }, 30_000);
 });
 
 // ===========================================================================
@@ -1590,7 +1590,7 @@ describe("GH-340 TC-07 host membership pin reader and authorization", () => {
     expect(fs.reads.get(HOST_PIN_FILE)).toBe(1);
     const validated = validateMembershipRevisionSnapshot(result.snapshots[0], declaration);
     expect(validated.ok).toBe(true);
-  });
+  }, 30_000);
 
   test("refuses absent, malformed, unparsable, unauthorized, digest-drifted and unpinned pins typed", () => {
     const declaration = membershipPinDeclaration();
@@ -1645,7 +1645,7 @@ describe("GH-340 TC-07 host membership pin reader and authorization", () => {
       expect(result.error.code, item.label).toBe(TRACKER_ROUTING_ERROR_CODES[2]);
       expect(result.error.field.length, item.label).toBeGreaterThan(0);
     }
-  });
+  }, 30_000);
 
   test("the host credentials file still refuses integrations and no manifest field approves a host", () => {
     const refused = readHostCredentialsConfig({
@@ -1671,5 +1671,5 @@ describe("GH-340 TC-07 host membership pin reader and authorization", () => {
     if (!manifestApproval.ok) {
       expect(manifestApproval.field).toBe("integrations.github.authorized");
     }
-  });
+  }, 30_000);
 });

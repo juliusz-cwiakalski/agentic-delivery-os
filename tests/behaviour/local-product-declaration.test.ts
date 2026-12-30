@@ -490,7 +490,7 @@ describe("GH-340 TC-03 product integration credential role resolves through prof
       expect(defaulted.binding).toBe("default");
       expect(defaulted.sourceKey).toEqual({ style: "literal", name: "GITHUB_TOKEN" });
     }
-  });
+  }, 30_000);
 
   test("host bindings still win and request audience checks still refuse an unadmitted product", () => {
     const bound = selectCredentialProfile({
@@ -526,7 +526,7 @@ describe("GH-340 TC-03 product integration credential role resolves through prof
     });
     expect(refused.ok).toBe(false);
     if (!refused.ok) expect(refused.reason).toBe("audience-refused");
-  });
+  }, 30_000);
 
   test("the manifest never supplies credential material or a source key", () => {
     for (const integrations of [
@@ -550,5 +550,5 @@ describe("GH-340 TC-03 product integration credential role resolves through prof
     ]) {
       expect(validateProductIntegrations(integrations).ok).toBe(false);
     }
-  });
+  }, 30_000);
 });

@@ -1170,7 +1170,11 @@ describe("GH-396 AC-12 acceptance-first ordering and guide/ADR/spec contract", (
       const text = repoText(path);
       expect(text).toContain("GH-396");
       expect(text).toContain("169");
-      expect(text).toMatch(/last_updated:\s*2026-12-29/);
+      const expectedDate =
+        path === "doc/spec/features/feature-vocabulary-conformance.md"
+          ? "2026-12-29"
+          : "2026-12-30";
+      expect(text).toMatch(new RegExp(`last_updated:\\s*${expectedDate}`));
       expect(text).toMatch(/related_changes:[^\n]*GH-396/);
     }
     const configLayer = repoText("doc/spec/features/feature-config-layer.md");

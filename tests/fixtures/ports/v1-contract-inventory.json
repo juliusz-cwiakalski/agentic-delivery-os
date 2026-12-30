@@ -8837,7 +8837,12 @@
       "TrackerRoutingError",
       "TrackerRoutingErrorCode",
       "TrackerTransferPlan",
-      "TrackerWorkItemResolution"
+      "TrackerWorkItemResolution",
+      "computeMembershipRevisionDigest",
+      "detectProductIntegrationLegacyAmbiguity",
+      "validateMembershipRevisionSnapshot",
+      "validateProductIntegrations",
+      "validateProductMembershipsDocument"
     ]
   },
   "v1Primitives": [

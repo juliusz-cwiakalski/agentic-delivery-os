@@ -86,12 +86,6 @@ export type TelemetryEventSchemaName = "delivery.event.v1";
  */
 export type TelemetryMetricSchemaName = "delivery.metric.v1";
 
-// GH-340: the pure membership/pin validators bridge to adapters through the
-// shared contracts subpath, exactly like the credential-layer model bridge.
-export {
-  validateMembershipRevisionSnapshot,
-  validateProductMembershipsDocument,
-} from "../domain/tracker-identity.js";
 // The retro action-registry vocabulary (GH-287 F-1..F-7; DEC-3..DEC-11): the
 // five-field filing contract plus its verification artifact, the verb and owner
 // vocabularies, the registry's own two-kind validated boundary, the aging basis
@@ -4452,6 +4446,8 @@ export {
   type TrackerRoutingErrorCode,
   type TrackerTransferPlan,
   type TrackerWorkItemResolution,
+  validateMembershipRevisionSnapshot,
+  validateProductMembershipsDocument,
 } from "./tracker-identity.js";
 // The `delivery.verify-deploy.v1` vocabulary (GH-225 F-6, DEC-10): the closed
 // verdict/reason enums, the one declared reason-to-identity map, the

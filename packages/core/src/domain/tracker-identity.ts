@@ -7,22 +7,12 @@
  */
 import { DEFAULT_CREDENTIAL_PROFILE_ROLE } from "../contracts/credentials.js";
 import {
-  type CodeHostProductIntegration,
+  computeMembershipRevisionDigest,
+  detectProductIntegrationLegacyAmbiguity,
   type IssueIdentity,
-  JIRA_PROJECT_KEY_PATTERN,
-  type JiraProductIntegration,
   LEGACY_WORK_ITEM_REF_PATTERN,
-  type LegacyIntegrationCoordinates,
-  MEMBERSHIP_REVISION_DIGEST_PATTERN,
-  type MembershipDocumentValidation,
   type MembershipRevisionSnapshot,
   type ParsedTrackerRef,
-  PRODUCT_INTEGRATION_KINDS,
-  PRODUCT_MEMBERSHIPS_DOCUMENT_ID,
-  type ProductIntegrationAmbiguity,
-  type ProductIntegrations,
-  type ProductIntegrationValidation,
-  type ProductIntegrationValidationFailure,
   QUALIFIED_GITHUB_REF_PATTERN,
   QUALIFIED_JIRA_REF_PATTERN,
   type RepositoryIdentity,
@@ -34,422 +24,20 @@ import {
   type TrackerRoutingError,
   type TrackerTransferPlan,
   type TrackerWorkItemResolution,
+  validateMembershipRevisionSnapshot,
+  validateProductIntegrations,
+  validateProductMembershipsDocument,
 } from "../contracts/tracker-identity.js";
-import { sha256Hex } from "./sha256.js";
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const nonEmpty = (value: unknown): value is string =>
-  typeof value === "string" && value.trim().length > 0;
+export {
+  computeMembershipRevisionDigest,
+  detectProductIntegrationLegacyAmbiguity,
+  validateMembershipRevisionSnapshot,
+  validateProductIntegrations,
+  validateProductMembershipsDocument,
+};
 
 const normalizeRoot = (root: string): string => root.replace(/[\\/]+$/u, "");
-
-const canonicalJson = (value: unknown): string => {
-  if (value === null) return "null";
-  if (Array.isArray(value)) return `[${value.map((entry) => canonicalJson(entry)).join(",")}]`;
-  if (isRecord(value)) {
-    const keys = Object.keys(value)
-      .filter((key) => value[key] !== undefined)
-      .sort();
-    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
-  }
-  if (value === undefined) return "null";
-  return JSON.stringify(value) ?? "null";
-};
-
-const integrationFailure = (
-  field: string,
-  message: string,
-): ProductIntegrationValidationFailure => ({
-  ok: false,
-  code: "projects.config-invalid",
-  field,
-  message,
-});
-
-const validateStringList = (
-  value: unknown,
-  field: string,
-  pattern?: RegExp,
-):
-  | { readonly ok: true; readonly value: string[] }
-  | { readonly ok: false; readonly message: string } => {
-  if (!Array.isArray(value) || value.length === 0) {
-    return { ok: false, message: `${field} must be a non-empty list` };
-  }
-  const seen = new Set<string>();
-  const items: string[] = [];
-  for (const entry of value) {
-    if (!nonEmpty(entry))
-      return { ok: false, message: `${field} entries must be non-empty strings` };
-    if (pattern !== undefined && !pattern.test(entry)) {
-      return {
-        ok: false,
-        message: `${field} entry "${entry}" does not match the declared grammar`,
-      };
-    }
-    if (seen.has(entry))
-      return { ok: false, message: `${field} declares duplicate entry "${entry}"` };
-    seen.add(entry);
-    items.push(entry);
-  }
-  return { ok: true, value: items };
-};
-
-const validateUnknownFields = (
-  raw: Record<string, unknown>,
-  allowed: readonly string[],
-  path: string,
-): ProductIntegrationValidationFailure | undefined => {
-  for (const key of Object.keys(raw)) {
-    if (!allowed.includes(key)) {
-      return integrationFailure(`${path}.${key}`, `${path}.${key} is not a declared field`);
-    }
-  }
-  return undefined;
-};
-
-const validateJiraIntegration = (
-  raw: unknown,
-  path: string,
-):
-  | { readonly ok: true; readonly value: JiraProductIntegration }
-  | ProductIntegrationValidationFailure => {
-  if (!isRecord(raw)) return integrationFailure(path, `${path} must be a mapping`);
-  const unknown = validateUnknownFields(raw, ["site", "projects", "credential"], path);
-  if (unknown !== undefined) return unknown;
-  const site = raw.site;
-  if (!nonEmpty(site))
-    return integrationFailure(`${path}.site`, `${path}.site must be a non-empty site`);
-  const projects = validateStringList(raw.projects, `${path}.projects`, JIRA_PROJECT_KEY_PATTERN);
-  if (!projects.ok) return integrationFailure(`${path}.projects`, projects.message);
-  const credential = raw.credential;
-  if (credential !== undefined && !nonEmpty(credential)) {
-    return integrationFailure(
-      `${path}.credential`,
-      `${path}.credential must be a non-empty profile role`,
-    );
-  }
-  return {
-    ok: true,
-    value: {
-      site,
-      projects: projects.value,
-      ...(credential === undefined ? {} : { credential }),
-    },
-  };
-};
-
-const validateCodeHostIntegration = (
-  raw: unknown,
-  path: string,
-):
-  | { readonly ok: true; readonly value: CodeHostProductIntegration }
-  | ProductIntegrationValidationFailure => {
-  if (!isRecord(raw)) return integrationFailure(path, `${path} must be a mapping`);
-  const unknown = validateUnknownFields(raw, ["host", "owner", "repos", "credential"], path);
-  if (unknown !== undefined) return unknown;
-  const host = raw.host;
-  if (!nonEmpty(host))
-    return integrationFailure(`${path}.host`, `${path}.host must be a non-empty host`);
-  const owner = raw.owner;
-  if (!nonEmpty(owner))
-    return integrationFailure(`${path}.owner`, `${path}.owner must be non-empty`);
-  const repos = validateStringList(raw.repos, `${path}.repos`);
-  if (!repos.ok) return integrationFailure(`${path}.repos`, repos.message);
-  const credential = raw.credential;
-  if (credential !== undefined && !nonEmpty(credential)) {
-    return integrationFailure(
-      `${path}.credential`,
-      `${path}.credential must be a non-empty profile role`,
-    );
-  }
-  return {
-    ok: true,
-    value: {
-      host,
-      owner,
-      repos: repos.value,
-      ...(credential === undefined ? {} : { credential }),
-    },
-  };
-};
-
-/**
- * Validate the optional per-product `integrations` block strictly: closed
- * kinds and fields only, non-empty coordinates, unique projects/repos, and a
- * credential role string that never carries material, a source or approval.
- */
-export const validateProductIntegrations = (
-  value: unknown,
-  pathPrefix = "integrations",
-): ProductIntegrationValidation => {
-  if (value === undefined) return { ok: true, value: {} };
-  if (!isRecord(value)) return integrationFailure(pathPrefix, `${pathPrefix} must be a mapping`);
-  for (const kind of Object.keys(value)) {
-    if (!(PRODUCT_INTEGRATION_KINDS as readonly string[]).includes(kind)) {
-      return integrationFailure(
-        `${pathPrefix}.${kind}`,
-        `${pathPrefix}.${kind} is not a declared integration kind`,
-      );
-    }
-  }
-  const result: {
-    jira?: JiraProductIntegration;
-    github?: CodeHostProductIntegration;
-    gitlab?: CodeHostProductIntegration;
-  } = {};
-  if (Object.hasOwn(value, "jira")) {
-    const jira = validateJiraIntegration(value.jira, `${pathPrefix}.jira`);
-    if (!jira.ok) return jira;
-    result.jira = jira.value;
-  }
-  for (const kind of ["github", "gitlab"] as const) {
-    if (!Object.hasOwn(value, kind)) continue;
-    const codeHost = validateCodeHostIntegration(value[kind], `${pathPrefix}.${kind}`);
-    if (!codeHost.ok) return codeHost;
-    if (kind === "github") result.github = codeHost.value;
-    else result.gitlab = codeHost.value;
-  }
-  return { ok: true, value: result };
-};
-
-/**
- * Refuse a differing duplicate coordinate or role between the per-product
- * manifest integrations and the legacy `integrations.<kind>` config branch.
- */
-export const detectProductIntegrationLegacyAmbiguity = (
-  product: ProductIntegrations,
-  legacy: LegacyIntegrationCoordinates,
-): ProductIntegrationAmbiguity => {
-  const ambiguous = (field: string, message: string): ProductIntegrationAmbiguity => ({
-    ok: false,
-    code: "tracker.ambiguous",
-    field,
-    message,
-  });
-  for (const kind of PRODUCT_INTEGRATION_KINDS) {
-    const legacyCoordinate = legacy[kind];
-    if (legacyCoordinate === undefined) continue;
-    const productHost =
-      kind === "jira"
-        ? product.jira?.site
-        : kind === "github"
-          ? product.github?.host
-          : product.gitlab?.host;
-    if (productHost === undefined) continue;
-    if (productHost !== legacyCoordinate.host) {
-      const field = kind === "jira" ? "integrations.jira.site" : `integrations.${kind}.host`;
-      return ambiguous(
-        field,
-        `${field} conflicts with the legacy config integrations branch host "${legacyCoordinate.host}"`,
-      );
-    }
-    const productRole =
-      kind === "jira"
-        ? product.jira?.credential
-        : kind === "github"
-          ? product.github?.credential
-          : product.gitlab?.credential;
-    if (
-      (productRole ?? DEFAULT_CREDENTIAL_PROFILE_ROLE) !==
-      (legacyCoordinate.credential ?? DEFAULT_CREDENTIAL_PROFILE_ROLE)
-    ) {
-      return ambiguous(
-        `integrations.${kind}.credential`,
-        `integrations.${kind}.credential conflicts with the legacy config integrations branch role`,
-      );
-    }
-  }
-  return { ok: true };
-};
-
-const membershipFailure = (
-  field: string,
-  message: string,
-): {
-  readonly ok: false;
-  readonly code: "tracker.membership-unauthorized";
-  readonly field: string;
-  readonly message: string;
-} => ({
-  ok: false,
-  code: "tracker.membership-unauthorized",
-  field,
-  message,
-});
-
-const parseRepositoryIdentity = (
-  raw: unknown,
-  path: string,
-):
-  | { readonly ok: true; readonly value: RepositoryIdentity }
-  | { readonly ok: false; readonly message: string } => {
-  if (!isRecord(raw)) return { ok: false, message: `${path} must be a mapping` };
-  for (const key of Object.keys(raw)) {
-    if (!["repositoryId", "name", "roots", "cloneKeys"].includes(key)) {
-      return { ok: false, message: `${path}.${key} is not a declared field` };
-    }
-  }
-  if (!nonEmpty(raw.repositoryId))
-    return { ok: false, message: `${path}.repositoryId must be non-empty` };
-  if (!nonEmpty(raw.name)) return { ok: false, message: `${path}.name must be non-empty` };
-  const rootsRaw = raw.roots ?? [];
-  if (!Array.isArray(rootsRaw) || !rootsRaw.every((entry) => nonEmpty(entry))) {
-    return { ok: false, message: `${path}.roots must be a list of non-empty paths` };
-  }
-  const cloneKeysRaw = raw.cloneKeys ?? [];
-  if (!Array.isArray(cloneKeysRaw) || !cloneKeysRaw.every((entry) => nonEmpty(entry))) {
-    return { ok: false, message: `${path}.cloneKeys must be a list of non-empty clone keys` };
-  }
-  return {
-    ok: true,
-    value: {
-      repositoryId: raw.repositoryId,
-      name: raw.name,
-      roots: rootsRaw,
-      cloneKeys: cloneKeysRaw,
-    },
-  };
-};
-
-const parseSnapshotShape = (
-  raw: unknown,
-  path: string,
-):
-  | { readonly ok: true; readonly value: MembershipRevisionSnapshot }
-  | { readonly ok: false; readonly field: string; readonly message: string } => {
-  if (!isRecord(raw)) return { ok: false, field: path, message: `${path} must be a mapping` };
-  for (const key of Object.keys(raw)) {
-    if (!["productKey", "revision", "authorized", "repositories", "integrations"].includes(key)) {
-      return {
-        ok: false,
-        field: `${path}.${key}`,
-        message: `${path}.${key} is not a declared field`,
-      };
-    }
-  }
-  if (!nonEmpty(raw.productKey))
-    return {
-      ok: false,
-      field: `${path}.productKey`,
-      message: `${path}.productKey must be non-empty`,
-    };
-  if (typeof raw.revision !== "string" || !MEMBERSHIP_REVISION_DIGEST_PATTERN.test(raw.revision)) {
-    return {
-      ok: false,
-      field: `${path}.revision`,
-      message: `${path}.revision must be a 64-hex revision digest`,
-    };
-  }
-  if (raw.authorized !== true) {
-    return {
-      ok: false,
-      field: `${path}.authorized`,
-      message: `${path}.authorized must be true: a membership revision is usable only when the worker authorized it`,
-    };
-  }
-  if (!Array.isArray(raw.repositories)) {
-    return {
-      ok: false,
-      field: `${path}.repositories`,
-      message: `${path}.repositories must be a list`,
-    };
-  }
-  const repositories: RepositoryIdentity[] = [];
-  for (let index = 0; index < raw.repositories.length; index += 1) {
-    const parsed = parseRepositoryIdentity(
-      raw.repositories[index],
-      `${path}.repositories[${index}]`,
-    );
-    if (!parsed.ok) return { ok: false, field: `${path}.repositories`, message: parsed.message };
-    repositories.push(parsed.value);
-  }
-  const integrations = validateProductIntegrations(raw.integrations, `${path}.integrations`);
-  if (!integrations.ok)
-    return { ok: false, field: integrations.field, message: integrations.message };
-  return {
-    ok: true,
-    value: {
-      productKey: raw.productKey,
-      revision: raw.revision,
-      authorized: true,
-      repositories,
-      integrations: integrations.value,
-    },
-  };
-};
-
-/** Validate the host-layer `delivery.products.memberships.v1` document. */
-export const validateProductMembershipsDocument = (
-  document: unknown,
-): MembershipDocumentValidation => {
-  if (!isRecord(document))
-    return membershipFailure("document", "the membership document is not a mapping");
-  for (const key of Object.keys(document)) {
-    if (key !== "schema" && key !== "memberships") {
-      return membershipFailure(`document.${key}`, `document.${key} is not a declared field`);
-    }
-  }
-  if (document.schema !== PRODUCT_MEMBERSHIPS_DOCUMENT_ID) {
-    return membershipFailure("schema", `schema must be ${PRODUCT_MEMBERSHIPS_DOCUMENT_ID}`);
-  }
-  if (!Array.isArray(document.memberships)) {
-    return membershipFailure("memberships", "memberships must be a list of pinned snapshots");
-  }
-  const snapshots: MembershipRevisionSnapshot[] = [];
-  for (let index = 0; index < document.memberships.length; index += 1) {
-    const parsed = parseSnapshotShape(document.memberships[index], `memberships[${index}]`);
-    if (!parsed.ok) return membershipFailure(parsed.field, parsed.message);
-    snapshots.push(parsed.value);
-  }
-  return { ok: true, value: snapshots };
-};
-
-/** Validate one pinned snapshot and, when a declaration is supplied, its digest and product key. */
-export const validateMembershipRevisionSnapshot = (
-  snapshot: unknown,
-  declaration?: unknown,
-):
-  | {
-      readonly ok: true;
-      readonly value: MembershipRevisionSnapshot;
-    }
-  | {
-      readonly ok: false;
-      readonly code: "tracker.membership-unauthorized";
-      readonly field: string;
-      readonly message: string;
-    } => {
-  const parsed = parseSnapshotShape(snapshot, "snapshot");
-  if (!parsed.ok) return membershipFailure(parsed.field, parsed.message);
-  if (declaration === undefined) return { ok: true, value: parsed.value };
-  if (!isRecord(declaration)) {
-    return membershipFailure("declaration", "the product declaration is not a mapping");
-  }
-  if (
-    typeof declaration.productKey === "string" &&
-    declaration.productKey !== parsed.value.productKey
-  ) {
-    return membershipFailure(
-      "snapshot.productKey",
-      "the pinned membership snapshot productKey does not match the product declaration",
-    );
-  }
-  const expected = computeMembershipRevisionDigest(declaration);
-  if (parsed.value.revision !== expected) {
-    return membershipFailure(
-      "snapshot.revision",
-      "the pinned membership revision digest does not match the product declaration",
-    );
-  }
-  return { ok: true, value: parsed.value };
-};
-
-/** Canonical deterministic SHA-256 digest of the product declaration. */
-export const computeMembershipRevisionDigest = (declaration: unknown): string =>
-  sha256Hex(canonicalJson(declaration));
 
 const identityError = (message: string, field = "ref"): TrackerRoutingError => ({
   code: "tracker.identity-invalid",
@@ -471,7 +59,7 @@ export const parseTrackerRef = (ref: unknown): TrackerRefParseResult => {
       return { ok: false, error: identityError(`malformed or unsupported jira carrier "${ref}"`) };
     }
     const issueKey = match[1] ?? "";
-    const projectKey = issueKey.slice(0, issueKey.lastIndexOf("-"));
+    const jiraProjectKey = issueKey.slice(0, issueKey.lastIndexOf("-"));
     const issueNumber = Number(issueKey.slice(issueKey.lastIndexOf("-") + 1));
     if (!Number.isSafeInteger(issueNumber) || issueNumber <= 0) {
       return {
@@ -479,7 +67,7 @@ export const parseTrackerRef = (ref: unknown): TrackerRefParseResult => {
         error: identityError(`the jira carrier "${ref}" carries no positive issue number`),
       };
     }
-    return { ok: true, kind: "jira", issueKey, projectKey, issueNumber };
+    return { ok: true, kind: "jira", issueKey, jiraProjectKey, issueNumber };
   }
   if (ref.startsWith("github:")) {
     const match = QUALIFIED_GITHUB_REF_PATTERN.exec(ref);
@@ -619,16 +207,16 @@ export const resolveTrackerWorkItem = (input: {
   let container: TrackerContainer | undefined;
   if (parsed.kind === "jira") {
     const jira = integrations.jira;
-    if (jira === undefined || !jira.projects.includes(parsed.projectKey)) {
+    if (jira === undefined || !jira.projects.includes(parsed.jiraProjectKey)) {
       return {
         ok: false,
         error: bindingError(
           "integrations.jira.projects",
-          `project "${parsed.projectKey}" is not declared in the pinned Jira integration`,
+          `project "${parsed.jiraProjectKey}" is not declared in the pinned Jira integration`,
         ),
       };
     }
-    container = { kind: "jira", host: jira.site, scope: parsed.projectKey };
+    container = { kind: "jira", host: jira.site, scope: parsed.jiraProjectKey };
   } else if (parsed.kind === "github") {
     const github = integrations.github;
     if (
