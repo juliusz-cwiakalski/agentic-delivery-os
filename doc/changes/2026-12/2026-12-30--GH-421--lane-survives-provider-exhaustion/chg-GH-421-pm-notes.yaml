@@ -615,3 +615,26 @@ notes:
       capability during contract design.
     type: retro
     date: "2026-12-30"
+
+  - text: >-
+      PH-07 completed (executor coder; contract revision 25): steps PH-07-S01
+      (commit b18f48e4366570bd8c956bef01eb28b8b629c0ab) and PH-07-S02 (commit
+      2af37e424259cf8705458a669f3b950871fd478a) landed. Production
+      conditionsFor reads the provider.park/provider.observation ledger
+      (quota-exhausted reset expiry, balance-below-floor no expiry),
+      unexpiredStandingPark/availabilityFor cover all causes, profile context
+      resolves per spawn/switch with the substituted seat model, and the daemon
+      peakPause mounts through daemon-compose in supervise-only mode. Added
+      TC-36..TC-40 regression cases across
+      tests/structure/daemon-production-composition.test.ts,
+      tests/behaviour/provider-profile-selection.test.ts,
+      tests/behaviour/dispatch-peak-preservation.test.ts and
+      tests/behaviour/dispatch-peak-result.test.ts killing RFIND-14..19, and
+      added createProductionPeakWatch to the production EXECUTABLE_ALLOWANCES
+      row. Verify: cmd-switch 322 pass 0 fail over 24 files; cmd-park 292 pass
+      0 fail over 25 files; pnpm typecheck exit 0; pnpm build exit 0; changed
+      files biome check 0 errors; content-inventory test 14 pass; jaiship lint
+      change GH-421 pass at rev 25. No blockers; next PH-08 doc-syncer
+      reconciliation.
+    type: info
+    date: "2026-12-30"
