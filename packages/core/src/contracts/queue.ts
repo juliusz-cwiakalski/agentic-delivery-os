@@ -28,6 +28,7 @@ import type {
   DispatchSeatBindingSessionCap,
   DispatchSeatBindingTruncation,
   DispatchSeatBindingWalkTruncation,
+  DispatchSwitchedFact,
 } from "./dispatch.js";
 import type { CiFailureClass } from "./merge.js";
 import type { OwnerHoldSource } from "./owner-hold.js";
@@ -1053,6 +1054,13 @@ export type QueueLane = {
   readonly seats?: DispatchLaneSeats;
   /** The stored verification's entries (GH-422 DM-9), on `lanes show` only. */
   readonly seatVerification?: QueueLaneSeatVerification;
+  /**
+   * The additive switched fact (GH-421 AC-08): derived from the open
+   * seat-switch entries of the newest dispatch.lane or daemon.lane record and
+   * the lane binding set. Absent when no switch is open, so pre-change lanes
+   * render byte-identically.
+   */
+  readonly switched?: DispatchSwitchedFact;
   readonly weightClass: QueueWeightClass;
 };
 

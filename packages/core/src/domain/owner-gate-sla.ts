@@ -32,6 +32,7 @@ import {
   BOARD_MAX_REF_CHARS,
   BOARD_MAX_UNTIL_CHARS,
   BOARD_MAX_WAIVED_BY_CHARS,
+  BOARD_PARKED_REASONS,
   BOARD_SCHEMA_VERSION,
   BOARD_SECTION_DROP_ORDER,
   type BoardActionRow,
@@ -52,6 +53,7 @@ import {
   type BoardRepositoryEvidence,
   type BoardRepositoryFacts,
   type BrandIdentity,
+  type DispatchSwitchedFact,
   OWNER_GATE_SLA_CLOCK_SOURCE,
   OWNER_GATE_SLA_DECISION_PAYLOAD_SCHEMA,
   OWNER_GATE_SLA_DEFAULTS,
@@ -547,6 +549,21 @@ const boundedProviderObservation = (
     : { source: boundedText(summary.source, BOARD_MAX_REASON_CHARS) }),
 });
 
+const boundedSwitchedFact = (fact: DispatchSwitchedFact): DispatchSwitchedFact => ({
+  switched: true,
+  seats: fact.seats.map((seat) => ({
+    seat: boundedText(seat.seat, BOARD_MAX_ID_CHARS),
+    provider: boundedText(seat.provider, BOARD_MAX_KIND_CHARS),
+    model: boundedText(seat.model, BOARD_MAX_KIND_CHARS),
+    profile: boundedText(seat.profile, BOARD_MAX_KIND_CHARS),
+    substituted: seat.substituted,
+    boundProvider: boundedText(seat.boundProvider, BOARD_MAX_KIND_CHARS),
+    ...(seat.boundModel === undefined
+      ? {}
+      : { boundModel: boundedText(seat.boundModel, BOARD_MAX_KIND_CHARS) }),
+  })),
+});
+
 const laneRow = (
   repository: string,
   fact: BoardLaneFact,
@@ -586,6 +603,7 @@ const laneRow = (
   ...(fact.providerObservation === undefined
     ? {}
     : { providerObservation: boundedProviderObservation(fact.providerObservation) }),
+  ...(fact.switched === undefined ? {} : { switched: boundedSwitchedFact(fact.switched) }),
 });
 
 const compareTextBy =
@@ -641,7 +659,16 @@ const repositoryFieldsClamped = (repository: BoardRepositoryFacts): boolean =>
       overCap(lane.leaseId, BOARD_MAX_ID_CHARS) ||
       overCap(lane.providerProfile, BOARD_MAX_KIND_CHARS) ||
       overCap(lane.providerObservation?.providerName, BOARD_MAX_KIND_CHARS) ||
-      overCap(lane.providerObservation?.source, BOARD_MAX_REASON_CHARS),
+      overCap(lane.providerObservation?.source, BOARD_MAX_REASON_CHARS) ||
+      (lane.switched?.seats ?? []).some(
+        (seat) =>
+          overCap(seat.seat, BOARD_MAX_ID_CHARS) ||
+          overCap(seat.provider, BOARD_MAX_KIND_CHARS) ||
+          overCap(seat.model, BOARD_MAX_KIND_CHARS) ||
+          overCap(seat.profile, BOARD_MAX_KIND_CHARS) ||
+          overCap(seat.boundProvider, BOARD_MAX_KIND_CHARS) ||
+          overCap(seat.boundModel, BOARD_MAX_KIND_CHARS),
+      ),
   ) ||
   repository.gates.some(
     (gate) =>
@@ -765,8 +792,8 @@ export const projectBoard = (input: BoardProjectionInput): BoardProjection => {
       });
     }
 
-    const laneParks = repository.parks.filter(
-      (park) => park.reason === "peak-window" || park.reason === "owner-hold",
+    const laneParks = repository.parks.filter((park) =>
+      (BOARD_PARKED_REASONS as readonly string[]).includes(park.reason),
     );
     const parkFacts = [...laneParks].sort(compareTextBy((fact) => fact.ref));
     for (const fact of parkFacts.slice(0, BOARD_MAX_PARKED))
@@ -880,7 +907,7 @@ export const renderBoardHuman = (data: BoardData, brand: BrandIdentity): string 
     (row) =>
       `${row.repository}  ${row.ref}  state=${row.state}  phase=${row.phase ?? row.phaseUnknownReason ?? "null"}  holder=${row.holder ?? "null"}${
         row.behind === undefined ? "" : `  behind=${String(row.behind)}`
-      }${row.providerProfile === undefined ? "" : `  providerProfile=${row.providerProfile}`}${
+      }${row.switched === undefined ? "" : `  switched=true  switchedSeats=${row.switched.seats.map((seat) => `${seat.seat}:${seat.provider}/${seat.model}@${seat.profile}:substituted=${String(seat.substituted)}:bound=${seat.boundProvider}${seat.boundModel === undefined ? "" : `/${seat.boundModel}`}`).join(",")}`}${row.providerProfile === undefined ? "" : `  providerProfile=${row.providerProfile}`}${
         row.providerObservation === undefined
           ? ""
           : `  provider=${row.providerObservation.providerName}` +

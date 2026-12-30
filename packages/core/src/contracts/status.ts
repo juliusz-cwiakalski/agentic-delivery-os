@@ -756,8 +756,13 @@ export type StatusProviderPark = {
   readonly expiresAt: string;
 };
 
-/** The closed lane park-reason vocabulary the park fields carry (GH-294 DEC-2). */
-export const STATUS_LANE_PARK_REASONS = ["peak-window", "owner-hold"] as const;
+/** The closed lane park-reason vocabulary the park fields carry (GH-294 DEC-2; GH-421 AC-09 extends it). */
+export const STATUS_LANE_PARK_REASONS = [
+  "peak-window",
+  "owner-hold",
+  "quota-exhausted",
+  "balance-below-floor",
+] as const;
 export type StatusLaneParkReason = (typeof STATUS_LANE_PARK_REASONS)[number];
 
 /** The park-fields bound for one digest (GH-294 NFR-8; mirrors the parks bound). */

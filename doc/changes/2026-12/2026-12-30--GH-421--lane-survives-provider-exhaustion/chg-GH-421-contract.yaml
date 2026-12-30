@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-421"
-revision: 16
+revision: 17
 generatedBy: "contract path-sync@0.1.0"
 title: "Keep a running lane alive through provider exhaustion and peak windows by moving affected seats, parking only when no profile is eligible"
 kind: "feature"
@@ -466,6 +466,7 @@ work:
         - "tests/structure/port-contract-inventory.test.ts"
         - "tests/fixtures/ports/v1-contract-inventory.json"
         - "packages/core/src/app/dispatch-lane-view.ts"
+        - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-03-S01"
           action: "Add additive optional switched facts to DispatchStatusData (packages/core/src/contracts/dispatch-operator.ts), QueueLane (contracts/queue.ts) and BoardLaneFact/BoardLaneRow (contracts/owner-gate-sla.ts) carrying switched true and the current effective seats list (seat, provider, model, profile, substituted, boundProvider, boundModel?) derived from open seatSwitches entries on the newest dispatch.lane or daemon.lane record and the lane binding set; wire the projections in packages/core/src/domain/dispatch-operator-view.ts, packages/core/src/domain/queue-lanes.ts, packages/core/src/domain/owner-gate-sla.ts, packages/cli/src/edge.ts and packages/cli/src/output/dispatch-text.ts; show the switched marker and current seats in JSON and human output; omit the fact when no switch is open so pre-change lanes render byte-identically; keep DISPATCH_LANE_STATES, QUEUE_LANE_STATES and BOARD_LANE_STATES unchanged."

@@ -22,12 +22,16 @@ import {
   type DispatchOperatorProbe,
   type DispatchOperatorRefsTruncation,
   type DispatchProbeVerdict,
+  type DispatchSeatSwitch,
   type DispatchSeatVerification,
   type DispatchSessionActivity,
   type DispatchStatusData,
   type DispatchStatusGateStopFact,
   type DispatchStatusLanePushFact,
   type DispatchStatusParkFact,
+  type DispatchSwitchedFact,
+  type DispatchSwitchedSeat,
+  type SeatBindingEntry,
 } from "#contracts";
 import { isRunInFlight, laterThan } from "./dispatch-resume-observation.js";
 
@@ -184,6 +188,42 @@ export const messageIsFinal = (input: {
   return laterThan(input.messageRecordedAt, input.acquisitionRecordedAt);
 };
 
+/**
+ * Derive the additive switched fact from a lane record's open seat switches
+ * (GH-421 AC-08): one effective seat per open switch entry, the latest open
+ * entry per seat winning, with the bound model falling back to the lane's own
+ * binding set when the switch entry omits it. Returns undefined when no switch
+ * is open so pre-change lanes and lanes without switches render identically.
+ */
+export const switchedFactOf = (input: {
+  readonly seatSwitches?: readonly DispatchSeatSwitch[];
+  readonly seats?: DispatchLaneSeats;
+}): DispatchSwitchedFact | undefined => {
+  const openBySeat = new Map<string, DispatchSeatSwitch>();
+  for (const entry of input.seatSwitches ?? []) {
+    if (entry.endedAt === undefined) openBySeat.set(entry.seat, entry);
+  }
+  if (openBySeat.size === 0) return undefined;
+  const bindingBySeat = new Map<string, SeatBindingEntry>();
+  for (const entry of input.seats?.entries ?? []) {
+    if (entry.seat !== null) bindingBySeat.set(entry.seat, entry);
+  }
+  const seats: DispatchSwitchedSeat[] = [...openBySeat.values()].map((entry) => {
+    const binding = bindingBySeat.get(entry.seat);
+    const boundModel = entry.fromModel ?? binding?.model ?? undefined;
+    return {
+      seat: entry.seat,
+      provider: entry.toProvider,
+      model: entry.toModel,
+      profile: entry.toProfile,
+      substituted: true,
+      boundProvider: entry.fromProvider,
+      ...(boundModel === undefined ? {} : { boundModel }),
+    };
+  });
+  return { switched: true, seats };
+};
+
 /** Build one `status` payload from an already-read lane record and its probe. */
 export const buildStatusData = (input: {
   readonly ref: string;
@@ -214,6 +254,16 @@ export const buildStatusData = (input: {
           readmissionCount: record.readmissionCount ?? 0,
         }
       : undefined;
+  // GH-421 AC-08: the additive switched fact from the lane's open seat
+  // switches; absent when no switch is open, so pre-change lanes render
+  // byte-identically.
+  const switched =
+    record === undefined
+      ? undefined
+      : switchedFactOf({
+          ...(record.seatSwitches === undefined ? {} : { seatSwitches: record.seatSwitches }),
+          ...(record.seats === undefined ? {} : { seats: record.seats }),
+        });
   return {
     query: "status",
     ref: input.ref,
@@ -262,6 +312,7 @@ export const buildStatusData = (input: {
     ...(record === undefined || record.versionWindowOrigin === undefined
       ? {}
       : { versionWindowOrigin: record.versionWindowOrigin }),
+    ...(switched === undefined ? {} : { switched }),
   };
 };
 
