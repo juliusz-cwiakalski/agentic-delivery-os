@@ -84,8 +84,8 @@ export type LegacyIntegrationCoordinate = {
 };
 export type LegacyIntegrationCoordinates = Readonly<Record<string, LegacyIntegrationCoordinate>>;
 
-/** The host-layer pinned membership document schema and artifact name. */
-export const PRODUCT_MEMBERSHIPS_CONFIG_SCHEMA = "delivery.products.memberships.v1" as const;
+/** The host-layer pinned membership document id and artifact name. */
+export const PRODUCT_MEMBERSHIPS_DOCUMENT_ID = "delivery.products.memberships.v1" as const;
 export const PRODUCT_MEMBERSHIPS_CONFIG_ARTIFACT_NAME = "product-memberships.yaml" as const;
 export const MEMBERSHIP_REVISION_DIGEST_PATTERN = /^[0-9a-f]{64}$/u;
 

@@ -415,7 +415,127 @@ describe("GH-396 TC-16 ADR-0016 credential layers", () => {
     expect(row, "ADR-0016 needs a register row").toBeDefined();
     expect(row ?? "").toContain("Proposed");
     expect(row ?? "").toContain("ADR-0016");
-    expect(register).toMatch(/^last_updated:\s*2026-12-29\s*$/mu);
+    expect(register).toMatch(/^last_updated:\s*2026-12-30\s*$/mu);
     expect(register).toContain("ADR-0014-credential-strategies-store-ownership.md");
+  });
+});
+
+/**
+ * GH-340 TC-13 — TDR-0103 lands Proposed with per-product composition, pinned
+ * authorized membership revision, logical issue identity, routing/refusals and
+ * the M7 physical-storage boundary, while TDR-0102 and prior records stay
+ * unedited and Proposed.
+ */
+const TDR_0103 = "doc/decisions/TDR-0103-multi-tracker-composition-and-identity.md";
+const TDR_0102 = "doc/decisions/TDR-0102-provider-observation-record-routing-and-durability.md";
+const GH340_PREDECESSORS = [
+  "doc/decisions/TDR-0095-daemon-owned-state-service-lifecycle-migrated-verdict.md",
+  "doc/decisions/TDR-0099-jira-mcp-transport-and-workflow-mapping.md",
+  "doc/decisions/ADR-0016-credential-layers.md",
+  "doc/decisions/TDR-0037-tracker-error-taxonomy-delivered-identities.md",
+  TDR_0102,
+] as const;
+
+describe("GH-340 TC-13 multi-tracker composition and identity decision record", () => {
+  test("TDR-0103 is Proposed with the required frontmatter and R2 body", () => {
+    expect(existsSync(join(ROOT, TDR_0103)), `${TDR_0103} must exist`).toBe(true);
+    const record = read(TDR_0103);
+    expect(record).toContain("id: TDR-0103");
+    expect(record).toContain("decision_type: tdr");
+    expect(record).toContain("status: Proposed");
+    expect(record).toContain("decision_date: null");
+    expect(record).toContain("created: 2026-12-30");
+    expect(record).toContain("last_updated: 2026-12-30");
+    expect(record).toContain("rigor: R2");
+    expect(record).toMatch(/^owners: \["Juliusz Ćwiąkalski"\]$/m);
+    expect(record).toContain('related_changes: ["GH-340"]');
+    expect(record).toContain("superseded_by: []");
+    for (const heading of R2_SECTIONS) {
+      const section = sectionBody(record, heading);
+      expect(section.length, `${TDR_0103} ${heading} must be non-empty`).toBeGreaterThan(120);
+    }
+  });
+
+  test("TDR-0103 records composition, carriers, routing refusals, pinned revision, logical identity, additive history, offline Jira and the M7 boundary", () => {
+    const lower = read(TDR_0103).toLowerCase();
+    const required = [
+      "per-product",
+      "integrations",
+      "data only",
+      "169-key",
+      "qualified",
+      "legacy",
+      "prefix-n",
+      "tracker.ambiguous",
+      "tracker.binding-missing",
+      "tracker.membership-unauthorized",
+      "tracker.identity-invalid",
+      "tracker.transfer-ambiguous",
+      "zero provider calls",
+      "host-pinned",
+      "delivery.products.memberships.v1",
+      "authorized",
+      "digest",
+      "issueidentity",
+      "clone",
+      "trackeridentity",
+      "delivery.capsule.event.v5",
+      "no migration",
+      "injected transports",
+      "offline",
+      "live m3 ec-5",
+      "2026-12-29 acceptance addendum",
+      "tdr-0095 c-11",
+      "one host service",
+      "logical database surface",
+      "physical sqlite",
+      "m7",
+      "packages/core/src/state/**",
+    ];
+    for (const phrase of required) {
+      expect({ phrase, present: lower.includes(phrase) }).toEqual({ phrase, present: true });
+    }
+  });
+
+  test("the index and register carry Proposed TDR-0103 rows dated 2026-12-30 preserving prior records", () => {
+    const index = read(INDEX);
+    const indexRow = index
+      .split("\n")
+      .find((line) => line.includes("(TDR-0103-multi-tracker-composition-and-identity.md)"));
+    expect(indexRow, "TDR-0103 needs an index row").toBeDefined();
+    expect(indexRow ?? "").toContain("TDR-0103");
+    expect(indexRow ?? "").toContain("Proposed");
+    expect(indexRow ?? "").toContain("2026-12-30");
+    expect(indexRow ?? "").toContain("Juliusz Ćwiąkalski");
+    const priorIndexRow = index
+      .split("\n")
+      .find((line) =>
+        line.includes("(TDR-0102-provider-observation-record-routing-and-durability.md)"),
+      );
+    expect(priorIndexRow, "TDR-0102 index row must stay").toBeDefined();
+    expect(priorIndexRow ?? "").toContain("Proposed");
+    expect(priorIndexRow ?? "").toContain("2026-12-29");
+
+    const register = read(REGISTER);
+    const registerRow = register
+      .split("\n")
+      .find((line) => line.includes("(TDR-0103-multi-tracker-composition-and-identity.md)"));
+    expect(registerRow, "TDR-0103 needs a register row").toBeDefined();
+    expect(registerRow ?? "").toContain("TDR-0103");
+    expect(registerRow ?? "").toContain("Proposed");
+    expect(register).toMatch(/^last_updated:\s*2026-12-30\s*$/mu);
+    expect(register).toMatch(/related_changes:[^\n]*"GH-340"/u);
+    expect(register).toMatch(/decisions:[^\n]*"TDR-0102"[^\n]*"TDR-0103"/u);
+
+    for (const relative of GH340_PREDECESSORS) {
+      expect(existsSync(join(ROOT, relative)), `${relative} must stay`).toBe(true);
+      const body = read(relative);
+      expect(body, `${relative} status`).toContain("status: Proposed");
+      expect(body, `${relative} decision_date`).toContain("decision_date: null");
+      const supersededBy = /^ {2}superseded_by: \[(.*)\]$/m.exec(body)?.[1] ?? "";
+      expect(supersededBy.trim(), `${relative} superseded_by must stay empty`).toBe("");
+    }
+    expect(read(TDR_0102)).toContain("provider.observation");
+    expect(register).toContain("(TDR-0102-provider-observation-record-routing-and-durability.md)");
   });
 });

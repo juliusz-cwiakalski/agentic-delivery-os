@@ -4429,7 +4429,7 @@ export {
   type ParsedTrackerRef,
   PRODUCT_INTEGRATION_KINDS,
   PRODUCT_MEMBERSHIPS_CONFIG_ARTIFACT_NAME,
-  PRODUCT_MEMBERSHIPS_CONFIG_SCHEMA,
+  PRODUCT_MEMBERSHIPS_DOCUMENT_ID,
   type ProductIntegrationAmbiguity,
   type ProductIntegrationKind,
   type ProductIntegrations,

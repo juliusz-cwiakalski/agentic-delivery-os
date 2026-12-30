@@ -34,7 +34,7 @@ import {
 import {
   type IssueIdentity,
   type MembershipRevisionSnapshot,
-  PRODUCT_MEMBERSHIPS_CONFIG_SCHEMA,
+  PRODUCT_MEMBERSHIPS_DOCUMENT_ID,
   type ProductIntegrations,
   TRACKER_ROUTING_ERROR_CODES,
 } from "../../packages/core/src/contracts/tracker-identity";
@@ -902,13 +902,13 @@ describe("GH-340 TC-04 reference carriers and unique resolution", () => {
       validateMembershipRevisionSnapshot({ ...snapshot, revision: "0".repeat(64) }, declaration),
     ).toMatchObject({ ok: false, code: "tracker.membership-unauthorized" });
     const document = validateProductMembershipsDocument({
-      schema: PRODUCT_MEMBERSHIPS_CONFIG_SCHEMA,
+      schema: PRODUCT_MEMBERSHIPS_DOCUMENT_ID,
       memberships: [snapshot],
     });
     expect(document.ok).toBe(true);
     expect(
       validateProductMembershipsDocument({
-        schema: PRODUCT_MEMBERSHIPS_CONFIG_SCHEMA,
+        schema: PRODUCT_MEMBERSHIPS_DOCUMENT_ID,
         memberships: [],
       }).ok,
     ).toBe(true);
@@ -1123,7 +1123,7 @@ describe("GH-340 TC-08 logical issue identity and TC-17 logical boundary", () =>
       expect(resolved.issueIdentity.issueNumber).toBe(42);
     }
     const document = validateProductMembershipsDocument({
-      schema: PRODUCT_MEMBERSHIPS_CONFIG_SCHEMA,
+      schema: PRODUCT_MEMBERSHIPS_DOCUMENT_ID,
       memberships: [snapshot],
     });
     expect(document.ok).toBe(true);
@@ -1548,7 +1548,7 @@ const membershipPinSnapshot = (declaration: ReturnType<typeof membershipPinDecla
 
 const membershipPinYaml = (snapshot: ReturnType<typeof membershipPinSnapshot>): string =>
   [
-    `schema: ${PRODUCT_MEMBERSHIPS_CONFIG_SCHEMA}`,
+    `schema: ${PRODUCT_MEMBERSHIPS_DOCUMENT_ID}`,
     "memberships:",
     `  - productKey: ${JSON.stringify(snapshot.productKey)}`,
     `    revision: ${JSON.stringify(snapshot.revision)}`,

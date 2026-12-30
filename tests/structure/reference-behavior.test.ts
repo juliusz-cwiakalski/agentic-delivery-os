@@ -806,7 +806,9 @@ const GH336_STATEMENTS: readonly Gh336Statement[] = [
       "`jira.workflows`",
       "config.value.invalid",
       "carrier-free comment write",
-      "No shipped command composes a GitLab or Jira client yet",
+      "GH-340 wires offline production tracker composition over injected transports",
+      "closed `tracker.*` error with zero provider calls",
+      "live end-to-end claim/phases/PR-link/done delivery remains owed by M3 EC-5",
     ],
   },
   {
@@ -843,7 +845,9 @@ const GH336_STATEMENTS: readonly Gh336Statement[] = [
       "Offline-vs-EC-5 boundary",
       "WORKFLOW_TRACKER_COLUMNS",
       "PR/MR link",
-      "M3-S6 and M3 EC-5",
+      "live M3 EC-5 end-to-end Jira delivery still owed",
+      "GH-340 wires offline production Jira tracker composition over injected transports through the production tracker composition alongside GitHub Issues routing",
+      "one physical SQLite database behind one host service remains M7 work under TDR-0095 C-11",
     ],
   },
   {
@@ -871,6 +875,9 @@ const GH336_STATEMENTS: readonly Gh336Statement[] = [
       "11 reference and 10 intersections",
       "Jira's tenant adds its carrier-free comment write",
       "Jira's MCP transport is proven offline over injected child runners and injected transports",
+      "GH-340 wires offline production tracker composition over injected transports (GitHub Issues and Jira backlog)",
+      "closed `tracker.*` refusal matrix with zero provider calls and zero event/history writes over counting transports",
+      "live end-to-end claim/phases/PR-link/done delivery remains owed by M3 EC-5",
     ],
   },
   {
@@ -893,6 +900,8 @@ const GH336_STATEMENTS: readonly Gh336Statement[] = [
       "Jira's `write-comment` support is adapter posture only",
       "no lifecycle consumer posts a PR/MR link",
       "no link-create operation is added",
+      "GH-340 wires offline production Jira tracker composition over injected transports through the production tracker composition alongside GitHub Issues routing",
+      "live end-to-end claim/phases/PR-link/done delivery remains owed by M3 EC-5",
     ],
   },
   {
@@ -943,10 +952,15 @@ const GH336_STATEMENTS: readonly Gh336Statement[] = [
       "per-issue-key-prefix `jira.workflows` mapping validated at startup",
       "carrier-free comment write",
       "child transport with a probe-gated native-`fetch` API fallback",
-      "no production composition constructs",
-      "wires a Jira client",
+      "offline production Jira tracker composition wired over injected transports by GH-340",
+      "GH-340 wires offline production Jira",
+      "tracker composition over injected transports alongside GitHub Issues routing",
+      "GH-340 production tracker composition routes each resolved tracker identity to exactly one GitHub Issues or Jira backlog adapter over injected transports with closed `tracker.*` refusals and zero provider calls",
       "WORKFLOW_TRACKER_COLUMNS",
-      "owed by M3-S6 and M3 EC-5",
+      "live end-to-end claim/phases/PR-link/done delivery remains",
+      "owed by M3 EC-5",
+      "one physical SQLite database behind one host service remains M7",
+      "work under TDR-0095 C-11",
     ],
   },
   {
@@ -956,8 +970,11 @@ const GH336_STATEMENTS: readonly Gh336Statement[] = [
       "Jira is an MCP-first backlog adapter (GH-336",
       "four supported operations and seven `provider-unsupported` gaps",
       "external MCP stdio child transport (`uvx mcp-atlassian`, fixed argv, no shell) preferred under `prefer-mcp`/`api-only`",
-      "no production Jira composition yet",
-      "live claim/phases/PR-link/done delivery are owed by M3-S6 and M3 EC-5",
+      "offline production Jira tracker",
+      "composition wired over injected transports (GH-340)",
+      "live end-to-end",
+      "claim/phases/PR-link/done delivery remains owed by M3 EC-5",
+      "physical SQLite database remains M7 work under TDR-0095 C-11",
     ],
   },
   {
@@ -973,15 +990,25 @@ const GH336_STATEMENTS: readonly Gh336Statement[] = [
 const GH336_BOUNDARY_FILES = [GH336_SEEDS, GH336_CONFORMANCE, GH336_CLOSEOUT] as const;
 
 const GH336_BOUNDARY_CARRIES = [
-  "No production composition constructs or wires a Jira client",
+  "GH-340 wires offline production",
   "workflow-state→delivery-alias lifecycle mirror consumes",
   "WORKFLOW_TRACKER_COLUMNS",
   "no lifecycle consumer posts a PR/MR link",
   "injected transports",
   "simulated stateful Jira tenant",
   "claim/phases/PR-link/done delivery",
-  "M3-S6 and M3 EC-5",
+  "live end-to-end claim/phases/PR-link/done delivery remains owed by M3 EC-5",
+  "M3 EC-5",
 ] as const;
+
+/** False no-production-composition claims that only GH-340's truthful boundary may replace. */
+const GH336_STALE_PRODUCTION_PATTERNS: readonly RegExp[] = [
+  /no production composition constructs or wires a Jira client/iu,
+  /no production composition constructs/iu,
+  /wires a Jira client/iu,
+  /no production Jira composition yet/iu,
+  /No shipped command composes a GitLab or Jira client yet/iu,
+];
 
 /** Stale claims that only GitHub and GitLab carry a child-invocation edge. */
 const GH336_STALE_ONLY_CHILD_PATTERNS: readonly RegExp[] = [
@@ -1109,6 +1136,12 @@ const gh336Failures = (readFile: Gh336Read = gh336LiveRead): string[] => {
         failures.push(`${page} [gh336.stale-only-child] retains "${match[0]}"`);
       }
     }
+    for (const pattern of GH336_STALE_PRODUCTION_PATTERNS) {
+      const match = text.match(pattern);
+      if (match !== null) {
+        failures.push(`${page} [gh336.stale-production] retains "${match[0]}"`);
+      }
+    }
   }
 
   for (const statement of GH336_STATEMENTS) {
@@ -1149,7 +1182,7 @@ const gh336Failures = (readFile: Gh336Read = gh336LiveRead): string[] => {
   const index = readFile(GH336_INDEX_PATH) ?? "";
   const indexRows = index
     .split("\n")
-    .filter((line) => line.startsWith("|") && line.includes("TDR-0099"));
+    .filter((line) => line.startsWith("|") && line.includes(`](${GH336_TDR_FILENAME})`));
   if (indexRows.length !== 1) {
     failures.push(
       `${GH336_INDEX_PATH} [gh336.index-row] expected 1 TDR-0099 row, found ${indexRows.length}`,
@@ -1166,7 +1199,7 @@ const gh336Failures = (readFile: Gh336Read = gh336LiveRead): string[] => {
   const register = readFile(GH336_REGISTER_PATH) ?? "";
   const registerRows = register
     .split("\n")
-    .filter((line) => line.startsWith("|") && line.includes("TDR-0099"));
+    .filter((line) => line.startsWith("|") && line.includes(`](${GH336_TDR_FILENAME})`));
   if (registerRows.length !== 1) {
     failures.push(
       `${GH336_REGISTER_PATH} [gh336.register-row] expected 1 TDR-0099 row, found ${registerRows.length}`,
@@ -1242,6 +1275,18 @@ describe("GH-336 TC-10 reconciled seven spec pages, three overview pages and TDR
     expect(report).toContain("Only `github` and `gitlab` additionally carry");
   });
 
+  test("a stale no-production-composition claim fails by name", () => {
+    const stale = gh336Failures(
+      withMutatedGh336File(
+        GH336_SEEDS,
+        (text) => `${text}\nNo production composition constructs or wires a Jira client.\n`,
+      ),
+    );
+    expect(stale.join("\n")).toContain(
+      `${GH336_SEEDS} [gh336.stale-production] retains "No production composition constructs or wires a Jira client"`,
+    );
+  });
+
   test("every offline-vs-EC-5 boundary statement fails by file when removed", () => {
     for (const file of GH336_BOUNDARY_FILES) {
       for (const fragment of GH336_BOUNDARY_CARRIES) {
@@ -1276,7 +1321,7 @@ describe("GH-336 TC-10 reconciled seven spec pages, three overview pages and TDR
       withMutatedGh336File(GH336_INDEX_PATH, (text) =>
         text
           .split("\n")
-          .filter((line) => !(line.startsWith("|") && line.includes("TDR-0099")))
+          .filter((line) => !(line.startsWith("|") && line.includes(`](${GH336_TDR_FILENAME})`)))
           .join("\n"),
       ),
     );
@@ -1288,7 +1333,7 @@ describe("GH-336 TC-10 reconciled seven spec pages, three overview pages and TDR
       withMutatedGh336File(GH336_REGISTER_PATH, (text) => {
         const row = text
           .split("\n")
-          .find((line) => line.startsWith("|") && line.includes("TDR-0099"));
+          .find((line) => line.startsWith("|") && line.includes(`](${GH336_TDR_FILENAME})`));
         return row === undefined ? text : `${text}\n${row}\n`;
       }),
     );

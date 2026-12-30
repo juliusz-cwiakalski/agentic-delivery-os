@@ -18,7 +18,7 @@ import {
   type MembershipRevisionSnapshot,
   type ParsedTrackerRef,
   PRODUCT_INTEGRATION_KINDS,
-  PRODUCT_MEMBERSHIPS_CONFIG_SCHEMA,
+  PRODUCT_MEMBERSHIPS_DOCUMENT_ID,
   type ProductIntegrationAmbiguity,
   type ProductIntegrations,
   type ProductIntegrationValidation,
@@ -392,8 +392,8 @@ export const validateProductMembershipsDocument = (
       return membershipFailure(`document.${key}`, `document.${key} is not a declared field`);
     }
   }
-  if (document.schema !== PRODUCT_MEMBERSHIPS_CONFIG_SCHEMA) {
-    return membershipFailure("schema", `schema must be ${PRODUCT_MEMBERSHIPS_CONFIG_SCHEMA}`);
+  if (document.schema !== PRODUCT_MEMBERSHIPS_DOCUMENT_ID) {
+    return membershipFailure("schema", `schema must be ${PRODUCT_MEMBERSHIPS_DOCUMENT_ID}`);
   }
   if (!Array.isArray(document.memberships)) {
     return membershipFailure("memberships", "memberships must be a list of pinned snapshots");
