@@ -38,6 +38,7 @@ import {
 import {
   obligationEnvironmentFingerprint,
   obligationGateRunEventKey,
+  resolveObligationRunCommand,
   resolveObligationTestPath,
 } from "./obligation-run.js";
 
@@ -196,11 +197,12 @@ export const parseMutationFaultSet = (
 };
 
 /**
- * Resolve one obligation by its `PROOF-<nn>` id and the command it cites.
+ * Resolve one obligation by its `PROOF-<nn>` id and the command it runs.
  *
- * An unknown id, an obligation with no command and a slot that names a
- * repository gate are refusals: this command runs a cited vector under the
- * policy, and a gate is not one.
+ * The command resolves through the same shared resolver obligation run uses,
+ * so an explicit spec or cited work command, a command-less method test proof
+ * resolved from its declared proofs.tests path or id to `bun test <testFile>`
+ * (cwd `.`, origin tool) and a gate refusal all match between the two paths.
  */
 export const resolveMutationObligation = (
   document: ContractDocument,
@@ -219,33 +221,9 @@ export const resolveMutationObligation = (
       `the stored contract declares no obligation ${obligationId}`,
     );
   }
-  const slot = obligation.command;
-  if (slot === undefined) {
-    return refusal(
-      "change.ref.unresolved",
-      `the obligation ${obligationId} cites no command; a mutation needs one to run`,
-    );
-  }
-  if (slot.kind === "gate") {
-    return refusal(
-      "change.ref.unresolved",
-      `the obligation ${obligationId} cites the repository gate ${slot.name}, which is not a policy vector`,
-    );
-  }
-  let command: ContractCommandSpec | undefined;
-  if (slot.kind === "spec") {
-    command = slot.spec;
-  } else {
-    const name = slot.name;
-    command = document.work.commands?.find((entry) => entry.name === name)?.spec;
-    if (command === undefined) {
-      return refusal(
-        "change.ref.unresolved",
-        `the obligation ${obligationId} cites the undefined command ${name}`,
-      );
-    }
-  }
-  return { ok: true, obligation, command };
+  const resolved = resolveObligationRunCommand(document, obligation);
+  if (!resolved.ok) return refusal(resolved.code, resolved.detail);
+  return { ok: true, obligation, command: resolved.command };
 };
 
 /** Fold one policy run into the mutation status it means. */

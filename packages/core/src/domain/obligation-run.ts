@@ -150,6 +150,10 @@ const resolveCommandSlot = (
   return undefined;
 };
 
+/** The proof shapes that can resolve to a runnable command under the policy. */
+const ACCEPTED_PROOF_SHAPES =
+  "accepted proof shapes are a method test obligation citing a declared proofs.tests path or id, or a method command obligation citing an inline command spec or named work command";
+
 /** Resolve the one command an obligation cites under the policy. */
 export const resolveObligationRunCommand = (
   document: ContractDocument,
@@ -168,12 +172,18 @@ export const resolveObligationRunCommand = (
   if (explicit !== undefined) {
     return { ok: true, command: explicit };
   }
+  if (slot?.kind === "cite" && obligation.method !== "test") {
+    return refusal(
+      "change.ref.unresolved",
+      `the obligation ${obligation.id} cites the undefined command ${slot.name}; ${ACCEPTED_PROOF_SHAPES}`,
+    );
+  }
   if (obligation.method === "test") {
     const testFile = resolveObligationTestPath(document, obligation);
     if (testFile === undefined) {
       return refusal(
         "change.ref.unresolved",
-        `the obligation ${obligation.id} cites the undefined test ${obligation.test ?? "(absent)"}`,
+        `the obligation ${obligation.id} cites the undefined test ${obligation.test ?? "(absent)"}; ${ACCEPTED_PROOF_SHAPES}`,
       );
     }
     return {
@@ -184,7 +194,7 @@ export const resolveObligationRunCommand = (
   }
   return refusal(
     "change.ref.unresolved",
-    `the obligation ${obligation.id} cites no runnable command under the policy`,
+    `the obligation ${obligation.id} cites no runnable command under the policy; ${ACCEPTED_PROOF_SHAPES}`,
   );
 };
 
