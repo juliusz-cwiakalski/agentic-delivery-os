@@ -1,10 +1,14 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-721"
-revision: 2
-generatedBy: "blockers sync@0.1.0"
+revision: 3
+generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-b321bfe6c79e0df318bbe19356e4394d"
+  key: "idem-9429c0ef05102ee5694a63955176b93c"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "Lane sync budget exhausted at PR state: branch fix/GH-721/review-round-start-stale-watch head fe98a29df162ad9bf4ca0f153bbee0a9e14f6f34 is behind main-tools daa69707f8949fdf252302161aec132d67079447 after one merge iteration was spent on 1999be387; jaiship sync GH-721 refused outcome=sync-budget-exhausted (consumed=true recorded=false, nothing appended). Owner/operator action needed: provide a fresh merge iteration, engine open-sync, or re-dispatch to absorb base daa69707, then re-run the PR tail (and CI rerun: prior run only had two pre-existing flaky failures, ci-checks fault 1 and verify-gates-lifecycle 4ms sampler flake). No PR created."
+    owner: "owner"
+    askedAt: "2026-12-30T00:23:18.686Z"
 decisions: []
