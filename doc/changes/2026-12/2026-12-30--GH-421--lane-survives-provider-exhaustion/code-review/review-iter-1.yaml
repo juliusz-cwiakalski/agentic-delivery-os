@@ -8,10 +8,10 @@ reviewed_head: "0d4c0b3ceb20f21be513b8f645050ec0369a411b"
 merge_base: fad74b3ca4defef6c5a7c1f158ad02de14fce52f
 contract_revision: 22
 summary: "The shared switch-or-park layer, taxonomy v3 `switched`, the bounded seatSwitches records, the two new park causes with release grammar in both layers, the switched/parked surfaces, the substituted-seat evidence in the PR report and merge preflight, TDR-0103 and the reconciled pages are delivered and green: all 14 obligations PASS on the candidate with available tool-observed evidence bodies, 18 of 18 declared steps carry step.done, every changed file is a declared phase path, and pnpm lint, format:check and typecheck exit 0. The round fails on one material code finding: the production composition never observes quota exhaustion or below-floor balance (no `conditionsFor` binding, peak-window-only `unexpiredStandingPark`, no daemon `peakPause` mount), so the ticket's headline behaviour passes its gates on injected-seam fixtures only; five further material coverage findings stand because five targeted mutations survived (RFIND-14..18, auto-recorded by `obligation mutate`). Six useful and two cosmetic findings round out the report."
-severity_breakdown:
+severity_breakdown:   # counts across the 12 findings[] entries; F-5 carries two RFINDs (RFIND-17, RFIND-18)
   critical: 0
-  high: 6
-  medium: 6
+  high: 5
+  medium: 5
   low: 2
   info: 0
 spec_compliance: FAIL
@@ -216,5 +216,17 @@ open_items:
   - "The review fault sets used for the nine targeted mutations were untracked tool inputs under .jaiship/mutation/ (gh421-r1-*.yaml), copied for the run and removed on exit; nothing was committed and the source tree is unchanged. Their content is kept under the change-local scratch (.local/review-r1/faultsets/) for a follow-up that declares them."
   - "`obligation mutate` needs its temporary root outside the worktree: with TMPDIR inside the checkout the copy is refused with state.write.failed (cp EINVAL, copy into a subdirectory of self); the round used the repository-shared local scope (~/.jaiship-state/projects/<cloneKey>/local/tmp/gh-421-review-r1)."
   - "The first removal attempt was refused four times with that same identity before the TMPDIR cause was understood; the retry with the corrected temporary root landed (four killed)."
-reviewed_at: "2026-12-30T21:40:00Z"
+round:
+  number: 1
+  verdict: fail
+  further_round_earned: true
+  verdict_event: events.jsonl sequence 197, review.verdict iteration 1
+  commits:
+    - 99193d134 feat(review): raise review findings (RFIND-19..26)
+    - 68d37786f feat(review): record fail review verdict
+  note: >-
+    RFIND-14..18 (the five survived mutations) were auto-recorded by `obligation mutate` under rounds 3
+    to 7 because packages/core/src/domain/obligation-mutate.ts:494-503 passes no round; they belong to
+    this round (RFIND-24) and are material, so they also keep the definition of done unmet.
+reviewed_at: "2026-12-30T21:36:26Z"
 next_step: RETURN_TO_DELIVERY
