@@ -1,0 +1,15 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-421"
+revision: 1
+generatedBy: "blockers add@0.1.0"
+receipt:
+  key: "idem-090aee864678266f9bb5d20cefae0452"
+  outcome: "applied"
+blockers:
+  - ref: 1
+    text: "PH-01 steps cannot land through jaiship step done: the contract action is rendered into the step.done commit body and every PH-01 step action exceeds the message limits (S01: rendered body 54 lines > 40-line cap, action 3085 chars; S02: rendered body 1849 chars > commitlint 1200-char cap; S03: rendered body 1943 chars > 1200-char cap). Contract-author/PM must shorten the PH-01-S01, PH-01-S02 and PH-01-S03 actions via a contract revision and re-run lint/preflight. S01/S02/S03 implementation and tests are complete and verified (cmd-switch 24 files 303 pass, cmd-taxonomy 16 files 88 pass, pnpm typecheck green); all changes are committed in c6d31f1e4 (contract path-sync added packages/core/src/domain/index.ts and packages/core/src/provider/index.ts to PH-01 paths)."
+    owner: "contract-author"
+    due: "PH-01"
+    raisedAt: "2026-12-30T17:18:03.394Z"
+questions: []
+decisions: []
