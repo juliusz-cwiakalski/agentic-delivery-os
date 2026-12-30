@@ -204,3 +204,30 @@ notes:
       plan and preflights, and runs targeted pre-code reading round 2.
     type: info
     date: "2026-12-30"
+  - text: >-
+      Contract revised to revision 6 (commits 5e8ac11c0 rev5, e4d296951 rev6;
+      workflow contract complete 477ff167e) addressing DoR round 1 material
+      findings RFIND-01..07 and lint RFIND-11 (added TC-35): shared
+      dispatch/daemon switch-or-park decision layer and daemon lane
+      seatSwitches; peak-window, quota-exhausted and balance-below-floor
+      no-eligible branches and event frames specified in AC-03/AC-05/AC-06/
+      API-02/PROOF-06/TC-06; taxonomy v3 switched plus all affected
+      fixtures/goldens/tests declared including projection-cases; affected
+      closed-vocabulary and export-inventory pins declared (closed-sets.json,
+      port/provider-profile contract inventories); packages/cli/src/commands/
+      queue.ts added to PH-02; production.ts per-spawn profile context named;
+      served M2 board page plus feature-scheduling-engine.md and
+      feature-supervise.md added to goal.docs and PH-05; impactAnswers corrected
+      across 143 declared paths; accepted useful RFIND-08..10 wording aligned.
+      Gates: `jaiship lint change GH-421` pass 0 findings, `jaiship plan
+      validate GH-421` valid tier=full readyForDevelopment=true, `jaiship
+      preflight GH-421` pass 8 checks 0 misses (log
+      .ai/local/contract-author/preflight4.out), impact scan missing 0. Active
+      flags unchanged (thin-coverage, contract, first-of-a-kind, irreversible);
+      classify over the 143 declared paths proposes no new mapped-path flags and
+      escalations are empty. State advanced contract -> pre_code_read (commit
+      477ff167e). Round 2 allowed=yes (material_findings=7, ceiling 3). Next:
+      targeted pre-code reading round 2 via @readiness-reviewer on contract
+      revision 6.
+    type: info
+    date: "2026-12-30"
