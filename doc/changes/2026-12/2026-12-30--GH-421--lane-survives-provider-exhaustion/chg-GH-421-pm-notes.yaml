@@ -396,3 +396,19 @@ notes:
       peak-window-only (undeclared PH-02 path).
     type: info
     date: "2026-12-30"
+
+  - text: >-
+      PH-02 completed (executor coder): steps PH-02-S01 (commit da14a720c),
+      PH-02-S02 (commit 1b6b641e5) and PH-02-S03 (commit 80eb58642) landed;
+      phase commit cb18cc0d8 `feat(commit): extend park causes and resume
+      exhausted lanes`. Verify: cmd-park 285 pass / 25 files; cmd-taxonomy 90
+      pass / 16 files; pnpm typecheck exit 0; jaiship preflight GH-421 exit 0
+      (green). No deviations; no blockers. Handover open risk: production.ts
+      `unexpiredStandingPark` remains peak-window-only (not a PH-02 declared
+      path; production.ts is declared in PH-04). PH-02 added only type exports,
+      so no new EXECUTABLE_ALLOWANCES rows were needed. Known path-only lint
+      red `change.paths.unmodified` remains non-clearable mid-delivery. Next:
+      PH-03 (Expose switched and parked states on surfaces, AC-08/AC-09)
+      dispatched to @coder.
+    type: info
+    date: "2026-12-30"
