@@ -7,20 +7,31 @@
  * the delivered refusal and appends nothing (GH-495 DEC-05).
  */
 import { describe, expect, test } from "bun:test";
+import { runDispatch, type DispatchPorts } from "../../packages/core/src/app/dispatch";
+import { readDispatchLanes } from "../../packages/core/src/app/dispatch-ledger";
 import type {
+  HarnessEvidence,
+  HarnessResult,
+  HarnessSessionHandle,
+  HarnessSessionPort,
   ProviderProfilePeakRules,
   QueueParkRecord,
   StateRecord,
 } from "../../packages/core/src/contracts/index";
 import { createEventProjector } from "../../packages/core/src/domain/event-projection";
+import { classifyHarnessEvidence } from "../../packages/core/src/domain/harness-classify";
 import {
   createCommandScenario,
   createPeakFixture,
   createPeakScenario,
   readsFrom,
 } from "../fixtures/dispatch/golden/harness";
-import { COMPLETED_EVIDENCE } from "../fixtures/dispatch/harness";
-import { atUtcHour, RULES_BY_PROFILE } from "../fixtures/provider/profile/gh413-rules";
+import { COMPLETED_EVIDENCE, createDispatchState } from "../fixtures/dispatch/harness";
+import {
+  atUtcHour,
+  RULES_BY_PROFILE,
+  SINGLE_WINDOW_RULES,
+} from "../fixtures/provider/profile/gh413-rules";
 
 const scenarioWithPeak = (
   label: string,
@@ -367,6 +378,367 @@ describe("GH-527 AC-05 the dispatch watch honors the weekday window and its Satu
       expect(peak.resumed()).toBe(0);
     } finally {
       scenario.dispose();
+    }
+  }, 30_000);
+});
+
+
+/* ------------------------------------------------------------------------- */
+/* GH-421 TC-01 — a peak-window seat switch at the next spawn                 */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * A direct `runDispatch` fixture over a recording harness port and an injected
+ * clock: the real engine, the real watch decision, and a deterministic seat
+ * substitution seam. Every spawn and resume call records its binding and the
+ * instant it happened, so the test can prove no call inside the window lands
+ * on the open-window provider.
+ */
+const createSeatSwitchFixture = (options: {
+  readonly label: string;
+  readonly startMs: number;
+  readonly rules: Readonly<Record<string, ProviderProfilePeakRules>>;
+  readonly nomination: string;
+}) => {
+  const state = createDispatchState(`gh421-${options.label}`);
+  let nowMs = options.startMs;
+  let resolveCollect: (() => void) | undefined;
+  let collectAutoResolves = false;
+  const calls: string[] = [];
+  const spawns: Array<{
+    readonly at: string;
+    readonly binding: string | undefined;
+  }> = [];
+  const resumes: Array<{
+    readonly at: string;
+    readonly binding: string | undefined;
+    readonly sessionId: string;
+    readonly workDirectory: string;
+  }> = [];
+  const stopCalls: { readonly graceMs: number }[] = [];
+  const substituteRequests: Array<{
+    readonly seat: string;
+    readonly provider: string;
+    readonly profile?: string;
+    readonly cause: string;
+  }> = [];
+  const parks: QueueParkRecord[] = [];
+  const switchesSeen: string[] = [];
+  const returnsSeen: string[] = [];
+  const handle: HarnessSessionHandle = {
+    harnessKind: "opencode",
+    sessionId: "session-switch-1",
+    treeRoot: "/tmp/session-switch-1",
+    workItemRef: "GH-413",
+  };
+  const evidence: HarnessEvidence = COMPLETED_EVIDENCE;
+  const harness: HarnessSessionPort = {
+    spawn: async (input) => {
+      calls.push("spawn");
+      spawns.push({
+        at: new Date(nowMs).toISOString(),
+        binding: input.binding?.resolvedModel,
+      });
+      return { ok: true, value: handle };
+    },
+    deliver: async () => ({ ok: true, value: handle }),
+    resume: async (input) => {
+      calls.push("resume");
+      resumes.push({
+        at: new Date(nowMs).toISOString(),
+        binding: input.binding?.resolvedModel,
+        sessionId: input.handle.sessionId,
+        workDirectory: input.descriptor?.workDirectory ?? "",
+      });
+      return { ok: true, value: input.handle };
+    },
+    collect: async (): Promise<HarnessResult<HarnessEvidence>> => {
+      calls.push("collect");
+      if (collectAutoResolves) return { ok: true, value: evidence };
+      return new Promise((resolve) => {
+        resolveCollect = () => resolve({ ok: true, value: evidence });
+      });
+    },
+    classify: (input) => classifyHarnessEvidence(input),
+    liveness: async () => {
+      calls.push("liveness");
+      return {
+        ok: true,
+        value: {
+          readings: [
+            {
+              kind: "session-traffic",
+              status: "sourced",
+              value: calls.length,
+              observedAt: new Date(nowMs).toISOString(),
+            },
+            {
+              kind: "process",
+              status: "sourced",
+              value: 1,
+              observedAt: new Date(nowMs).toISOString(),
+            },
+          ],
+        },
+      };
+    },
+    listSessions: async () => ({ ok: true, value: { handles: [handle] } }),
+  };
+  const finishCollect = (): void => {
+    collectAutoResolves = true;
+    const resolve = resolveCollect;
+    resolveCollect = undefined;
+    resolve?.();
+  };
+  const ports: DispatchPorts = {
+    store: state.store,
+    fenceToken: state.fenceToken,
+    harness,
+    harnessKind: "opencode",
+    descriptor: { kind: "host", workDirectory: state.root, environment: [] },
+    prompt: "deliver GH-413",
+    ref: "GH-413",
+    evidenceClass: "pilot",
+    repository: "github.com/owner/repo",
+    handoverState: "dual-run",
+    nowIso: () => new Date(nowMs).toISOString(),
+    newAttemptId: () => "attempt-gh421-switch",
+    newDivergenceId: () => "DIV-gh421-switch",
+    readTruth: async () => readsFrom(),
+    claimLease: () => ({ ok: true, leaseId: "lease-gh421" }),
+    releaseLease: () => true,
+    phaseLedger: { completed: 3, total: 9, variant: "full" },
+    laneOwner: { processId: 4242, startedAt: new Date(options.startMs).toISOString() },
+    harnessBinding: {
+      agent: "pm",
+      seat: "pm",
+      resolvedModel: "coding-plan/claude-opus",
+    },
+    nominate: () => ({ ok: true, profile: options.nomination }),
+    livenessIntervalMs: 30_000,
+    leaseTtlMs: 90_000,
+    killGraceMs: 20_000,
+    waitForCadence: (cadenceMs) => {
+      let cancelled = false;
+      const promise = Promise.resolve().then(() => {
+        if (!cancelled) nowMs += cadenceMs;
+      });
+      return {
+        promise,
+        cancel: () => {
+          cancelled = true;
+        },
+      };
+    },
+    peak: {
+      watchEnabled: true,
+      rulesFor: (profile) => options.rules[profile],
+      parks: () => parks,
+      recoverParks: () => ({ ok: true }),
+      unexpiredStandingPark: () => undefined,
+      stop: async ({ graceMs }) => {
+        stopCalls.push({ graceMs });
+        finishCollect();
+        return "preserved";
+      },
+      appendPark: (record) => {
+        parks.push(record);
+        return true;
+      },
+      appendRecovery: (record) => {
+        parks.push(record);
+        return true;
+      },
+      holdActive: () => false,
+      newEpisodeId: (ref) => `episode-${ref}-1`,
+      branch: () => "feat/GH-421/lane-survives-provider-exhaustion",
+      resumeSession: async () => true,
+      reenter: async () => true,
+      restartCount: () => 0,
+      restartBound: () => 3,
+      economics: () => ({ prefillCost: null, uniqueProgress: null }),
+      recoveryAdmission: "budget-only",
+      escalate: () => {},
+      seatsForLane: ({ profile }) => [
+        {
+          seat: "pm",
+          provider: "coding-plan",
+          model: "coding-plan/claude-opus",
+          ...(profile === undefined ? {} : { profile }),
+        },
+      ],
+      seatSubstitute: (request) => {
+        substituteRequests.push({
+          seat: request.seat,
+          provider: request.provider,
+          ...(request.profile === undefined ? {} : { profile: request.profile }),
+          cause: request.cause,
+        });
+        if (request.seat !== "pm" || request.provider !== "coding-plan") return undefined;
+        return {
+          seat: "pm",
+          toProvider: "deepseek",
+          toModel: "deepseek/deepseek-reasoner",
+          toProfile: "backup",
+          cause: request.cause,
+        };
+      },
+      newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}-1`,
+      onSeatSwitch: ({ decision }) => {
+        switchesSeen.push(decision.switchId);
+      },
+      onSeatReturn: ({ ref }) => {
+        returnsSeen.push(ref);
+      },
+    },
+  };
+  return {
+    state,
+    ports,
+    spawns,
+    resumes,
+    stopCalls,
+    substituteRequests,
+    parks,
+    switchesSeen,
+    returnsSeen,
+    calls,
+    dispose: () => state.dispose(),
+  };
+};
+
+const laneFrames = (records: readonly {
+  readonly state: "active" | "terminal";
+  readonly seatSwitches?: readonly unknown[];
+}[]) => {
+  const projector = createEventProjector();
+  projector.project([]);
+  return projector.project(
+    records.map((record, index) => ({
+      schemaVersion: "delivery.state.record.v1",
+      kind: "dispatch.lane",
+      key: "dispatch.lanes:GH-413",
+      sequence: index + 1,
+      checksum: "",
+      payload: record as never,
+    })) as readonly StateRecord[],
+  );
+};
+
+describe("GH-421 TC-01 a peak-window seat switch at the next spawn", () => {
+  test("the affected seat switches before the next call, emits one switched frame, and never calls the open-window provider inside the window", async () => {
+    const fixture = createSeatSwitchFixture({
+      label: "tc01-switch",
+      startMs: Date.parse("2026-11-12T05:59:30.000Z"),
+      rules: { delivery: SINGLE_WINDOW_RULES },
+      nomination: "delivery",
+    });
+    try {
+      const result = await runDispatch(fixture.ports);
+      expect(result.ok).toBe(true);
+      // One bounded-grace stop on the running session and no park record.
+      expect(fixture.stopCalls).toHaveLength(1);
+      expect(fixture.stopCalls[0]?.graceMs).toBe(20_000);
+      expect(fixture.parks).toHaveLength(0);
+      expect(fixture.substituteRequests).toEqual([
+        { seat: "pm", provider: "coding-plan", profile: "delivery", cause: "peak-window" },
+      ]);
+      // One spawn before the window; the restart resumes the same session with
+      // the substituted binding, never spawning a second session.
+      expect(fixture.spawns).toHaveLength(1);
+      expect(fixture.spawns[0]?.at).toBe("2026-11-12T05:59:30.000Z");
+      expect(fixture.spawns[0]?.binding).toBe("coding-plan/claude-opus");
+      expect(fixture.resumes.length).toBeGreaterThanOrEqual(1);
+      for (const call of fixture.resumes) {
+        expect(Date.parse(call.at)).toBeGreaterThanOrEqual(atUtcHour(6));
+        expect(call.binding).toBe("deepseek/deepseek-reasoner");
+        expect(call.sessionId).toBe("session-switch-1");
+      }
+      // The lane record carries the bounded switch and the active/terminal
+      // record, and the projection emits exactly one v3 switched frame.
+      const lanes = readDispatchLanes(fixture.state.store);
+      expect(lanes.ok).toBe(true);
+      if (!lanes.ok) return;
+      const latest = lanes.records.at(-1);
+      expect(latest?.seatSwitches).toHaveLength(1);
+      expect(latest?.seatSwitches?.[0]).toMatchObject({
+        switchId: "switch-GH-413-pm-1",
+        seat: "pm",
+        fromProvider: "coding-plan",
+        fromModel: "coding-plan/claude-opus",
+        fromProfile: "delivery",
+        toProvider: "deepseek",
+        toModel: "deepseek/deepseek-reasoner",
+        toProfile: "backup",
+        cause: "peak-window",
+        switchedAt: "2026-11-12T06:00:00.000Z",
+      });
+      expect(fixture.switchesSeen).toEqual(["switch-GH-413-pm-1"]);
+      const switched = laneFrames(lanes.records)
+        .filter((frame) => frame.topic === "dispatch.attempt" && frame.kind === "switched");
+      expect(switched).toHaveLength(1);
+      expect(switched[0]?.taxonomyVersion).toBe("v3");
+      expect(switched[0]?.payload).toMatchObject({
+        ref: "GH-413",
+        seat: "pm",
+        fromProvider: "coding-plan",
+        fromModel: "coding-plan/claude-opus",
+        toProvider: "deepseek",
+        toModel: "deepseek/deepseek-reasoner",
+        toProfile: "backup",
+        cause: "peak-window",
+      });
+    } finally {
+      fixture.dispose();
+    }
+  }, 30_000);
+
+  test("no-window control: a profile with no window stops, switches, and emits nothing", async () => {
+    const fixture = createSeatSwitchFixture({
+      label: "tc01-no-window",
+      startMs: atUtcHour(6, 30),
+      rules: {},
+      nomination: "delivery",
+    });
+    try {
+      // Resolve the collection on the first liveness poll so the watch makes
+      // at least one observation and the lane still ends cleanly.
+      let finishControl: (() => void) | undefined;
+      const harness = fixture.ports.harness;
+      const resolvedPorts: DispatchPorts = {
+        ...fixture.ports,
+        harness: {
+          ...harness,
+          collect: () =>
+            new Promise((resolve) => {
+              finishControl = () => resolve({ ok: true, value: COMPLETED_EVIDENCE });
+            }),
+          liveness: async (input) => {
+            const report = await harness.liveness(input);
+            finishControl?.();
+            return report;
+          },
+        },
+      };
+      const result = await runDispatch(resolvedPorts);
+      expect(result.ok).toBe(true);
+      expect(fixture.stopCalls).toEqual([]);
+      expect(fixture.substituteRequests).toEqual([]);
+      expect(fixture.parks).toEqual([]);
+      expect(fixture.spawns).toHaveLength(1);
+      expect(fixture.spawns[0]?.binding).toBe("coding-plan/claude-opus");
+      expect(fixture.resumes).toEqual([]);
+      expect(fixture.switchesSeen).toEqual([]);
+      const lanes = readDispatchLanes(fixture.state.store);
+      expect(lanes.ok).toBe(true);
+      if (!lanes.ok) return;
+      expect(
+        laneFrames(lanes.records).filter(
+          (frame) => frame.topic === "dispatch.attempt" && frame.kind === "switched",
+        ),
+      ).toEqual([]);
+    } finally {
+      fixture.dispose();
     }
   }, 30_000);
 });

@@ -11,7 +11,11 @@
  */
 import { describe, expect, test } from "bun:test";
 import type { ProviderProfilePeakRules } from "../../packages/core/src/contracts/index";
-import { decidePeakStops, type PeakWatchLane } from "../../packages/core/src/domain/index";
+import {
+  decidePeakStops,
+  decidePeakWatch,
+  type PeakWatchLane,
+} from "../../packages/core/src/domain/index";
 
 // Two disjoint windows: profile-a 17:00-18:00 UTC, profile-b 04:00-05:00 UTC.
 const WINDOW_A = {
@@ -166,5 +170,53 @@ describe("TC-PAUSE-031 the park decision reads only the nomination and that prof
       newEpisodeId: episodes.next,
     });
     expect(decisions.map((decision) => decision.ref)).toEqual(["GH-900"]);
+  });
+});
+
+
+describe("GH-421 a lane already switched off the open-window profile is not parked or re-switched", () => {
+  test("the effective seat follows the open switch and the open-window profile is not consulted", () => {
+    let substituteCalls = 0;
+    const openSwitch = {
+      switchId: "switch-GH-900-pm-1",
+      seat: "pm",
+      fromProvider: "coding-plan",
+      fromModel: "coding-plan/claude-opus",
+      fromProfile: "profile-a",
+      toProvider: "deepseek",
+      toModel: "deepseek/deepseek-reasoner",
+      toProfile: "profile-b",
+      cause: "peak-window" as const,
+      switchedAt: "2026-11-13T16:50:00.000Z",
+    };
+    const decision = decidePeakWatch({
+      lanes: [
+        {
+          ref: "GH-900",
+          providerProfile: "profile-a",
+          sessionId: "session-GH-900",
+          seats: [
+            {
+              seat: "pm",
+              provider: "coding-plan",
+              model: "coding-plan/claude-opus",
+              profile: "profile-a",
+            },
+          ],
+          seatSwitches: [openSwitch],
+        },
+      ],
+      rulesFor: (name: string) => (name === "profile-a" ? rules([WINDOW_A]) : undefined),
+      nowMs: NOW_IN_A,
+      parkedRefs: [],
+      newEpisodeId: () => "episode-1",
+      seatSubstitute: () => {
+        substituteCalls += 1;
+        return undefined;
+      },
+    });
+    expect(decision.switches).toEqual([]);
+    expect(decision.stops).toEqual([]);
+    expect(substituteCalls).toBe(0);
   });
 });

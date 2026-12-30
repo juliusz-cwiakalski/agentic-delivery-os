@@ -22,11 +22,12 @@ const appendRaw = (
   harness: Awaited<ReturnType<typeof createEventHarness>>,
   key: string,
   payload: Record<string, unknown>,
+  kind = "queue.park",
 ): void => {
   const acquired = harness.store.acquireFence(`episode-${key}`);
   if (!acquired.ok) throw new Error("fence refused");
   harness.store.append(acquired.value.handle, {
-    kind: "queue.park",
+    kind,
     recordKey: key,
     payload: payload as never,
   });
@@ -111,7 +112,7 @@ describe("TC-PAUSE-064 exactly-once episode evidence over real episodes", () => 
       expect(perKind.get("dispatch.attempt/parked")).toBe(1);
       expect(perKind.get("queue.graph/park-edge")).toBe(1);
       expect(perKind.get("dispatch.attempt/resumed")).toBe(1);
-      expect(all.every((frame) => frame.taxonomyVersion === "v2")).toBe(true);
+      expect(all.every((frame) => frame.taxonomyVersion === "v3")).toBe(true);
     } finally {
       await harness.stop();
       harness.close();
@@ -257,6 +258,183 @@ describe("TC-PAUSE-064 exactly-once episode evidence over real episodes", () => 
       expect(afterBare.map((frame) => `${frame.topic}/${frame.kind}`)).toEqual([
         "queue.graph/park-edge",
       ]);
+    } finally {
+      await harness.stop();
+      harness.close();
+    }
+  });
+
+  test("quota-exhausted projects stop, parked and resumed with until required; balance-below-floor emits only park-edge without until", async () => {
+    const harness = await createEventHarness({ label: "episode-v3-causes" });
+    try {
+      const client = await harness.connect();
+      client.subscribe("dispatch.attempt");
+      client.subscribe("queue.graph");
+      await Promise.resolve();
+      await harness.step();
+      client.drain();
+
+      appendRaw(
+        harness,
+        "queue.parks:GH-880:quota",
+        peakPark("GH-880", {
+          cause: "quota-exhausted",
+          until: "2026-11-12T12:00:00.000Z",
+          windowEnd: "2026-11-12T12:00:00.000Z",
+          condition: { type: "provider-window", expiresAt: "2026-11-12T12:00:00.000Z" },
+        }),
+      );
+      await harness.step();
+      const parked = eventFrames(client.drain());
+      expect(parked.map((frame) => `${frame.topic}/${frame.kind}`)).toEqual([
+        "dispatch.attempt/stop",
+        "dispatch.attempt/parked",
+        "queue.graph/park-edge",
+      ]);
+      expect(parked.find((frame) => frame.kind === "parked")?.payload).toMatchObject({
+        reason: "quota-exhausted",
+        until: "2026-11-12T12:00:00.000Z",
+      });
+
+      appendRaw(
+        harness,
+        "queue.parks:GH-880:quota",
+        peakPark("GH-880", {
+          cause: "quota-exhausted",
+          until: "2026-11-12T12:00:00.000Z",
+          windowEnd: "2026-11-12T12:00:00.000Z",
+          recoveryState: "recovered",
+          recoveredAt: "2026-11-12T12:00:01.000Z",
+          sessionRef: "session-GH-880",
+          branch: "feat/GH-421/lane-survives-provider-exhaustion",
+        }),
+      );
+      await harness.step();
+      expect(eventFrames(client.drain()).map((frame) => frame.kind)).toEqual(["resumed"]);
+
+      appendRaw(harness, "queue.parks:GH-881:floor", {
+        schema: "delivery.queue.park.v1",
+        ref: "GH-881",
+        repository: "github.com/example/repo",
+        cause: "balance-below-floor",
+        conditionType: "provider-quota",
+        condition: { type: "provider-quota" },
+        recheckMs: 60_000,
+        evaluatedAt: NOW,
+        recoveryState: "parked",
+        providerProfile: "profile-a",
+        graceDeadline: "2026-11-12T10:05:00.000Z",
+        windowEnd: "2026-11-12T10:05:00.000Z",
+        stoppedAt: NOW,
+        preservation: "preserved",
+        episodeId: "episode-GH-881",
+        recordedAt: NOW,
+      });
+      await harness.step();
+      const belowFloor = eventFrames(client.drain());
+      expect(belowFloor.map((frame) => `${frame.topic}/${frame.kind}`)).toEqual([
+        "queue.graph/park-edge",
+      ]);
+      expect(belowFloor[0]?.payload).toMatchObject({
+        ref: "GH-881",
+        cause: "balance-below-floor",
+      });
+      expect(Object.keys((belowFloor[0]?.payload ?? {}) as Record<string, unknown>)).not.toContain(
+        "until",
+      );
+    } finally {
+      await harness.stop();
+      harness.close();
+    }
+  });
+
+  test("a dispatch.lane record emits exactly one switched frame per new switchId across later records", async () => {
+    const harness = await createEventHarness({ label: "episode-switched-dedupe" });
+    try {
+      const client = await harness.connect();
+      client.subscribe("dispatch.attempt");
+      await Promise.resolve();
+      await harness.step();
+      client.drain();
+
+      const laneRecord = (
+        state: "active" | "terminal",
+        seatSwitches: readonly Record<string, unknown>[],
+      ): Record<string, unknown> => ({
+        schema: "delivery.dispatch.lane.v1",
+        ref: "GH-882",
+        repository: "github.com/example/repo",
+        attemptId: "ATT-882",
+        sessionId: "session-GH-882",
+        harnessKind: "opencode",
+        owner: { processId: 4242, startedAt: NOW },
+        iterationOrdinal: 1,
+        restartsConsumed: 0,
+        state,
+        seatSwitches,
+        recordedAt: NOW,
+      });
+      const firstSwitch = {
+        switchId: "switch-GH-882-impl-1",
+        seat: "implementation",
+        fromProvider: "provider-a",
+        fromModel: "provider-a/model-a",
+        fromProfile: "profile-a",
+        toProvider: "provider-b",
+        toModel: "anthropic/model-b",
+        toProfile: "profile-b",
+        cause: "peak-window",
+        switchedAt: NOW,
+      };
+      const secondSwitch = {
+        ...firstSwitch,
+        switchId: "switch-GH-882-impl-2",
+        seat: "review",
+        fromProvider: "provider-b",
+        fromModel: "anthropic/model-b",
+        toProvider: "provider-c",
+        toModel: "deepseek/model-c",
+        toProfile: "profile-c",
+        cause: "quota-exhausted",
+      };
+      appendRaw(
+        harness,
+        "dispatch.lanes:GH-882",
+        laneRecord("active", [firstSwitch]),
+        "dispatch.lane",
+      );
+      await harness.step();
+      const first = eventFrames(client.drain());
+      expect(first.map((frame) => frame.kind)).toEqual(["switched"]);
+      expect(first[0]?.payload).toMatchObject({
+        ref: "GH-882",
+        seat: "implementation",
+        fromProvider: "provider-a",
+        fromModel: "provider-a/model-a",
+        toProvider: "provider-b",
+        toModel: "anthropic/model-b",
+        toProfile: "profile-b",
+        cause: "peak-window",
+      });
+      expect(first[0]?.taxonomyVersion).toBe("v3");
+
+      // A later terminal record restates the first switch and adds one new one:
+      // only the new switchId emits, exactly once.
+      appendRaw(
+        harness,
+        "dispatch.lanes:GH-882",
+        laneRecord("terminal", [firstSwitch, secondSwitch]),
+        "dispatch.lane",
+      );
+      await harness.step();
+      for (let tick = 0; tick < 3; tick += 1) await harness.step();
+      const second = eventFrames(client.drain());
+      expect(second.map((frame) => frame.kind)).toEqual(["switched"]);
+      expect(second[0]?.payload).toMatchObject({
+        ref: "GH-882",
+        seat: "review",
+        cause: "quota-exhausted",
+      });
     } finally {
       await harness.stop();
       harness.close();

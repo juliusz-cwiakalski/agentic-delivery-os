@@ -11,6 +11,7 @@
  * decision for the same profile and instant.
  */
 import type {
+  DispatchSeatSwitch,
   HarnessSessionHandle,
   ProviderProfilePeakRules,
   QueueParkPreservation,
@@ -18,7 +19,11 @@ import type {
 } from "#contracts";
 import {
   decidePeakStops,
+  decidePeakWatch,
   type PeakRulesLookup,
+  type PeakSeatSubstituteSeam,
+  type PeakSeatSwitchDecision,
+  type PeakWatchSeatBinding,
   type PeakZoneFactsFor,
   peakWindowOpenAt,
   recoverInterruptedLane,
@@ -52,6 +57,11 @@ export type DispatchPeakObservation =
    */
   | { readonly outcome: "unconfirmed" }
   | { readonly outcome: "parked"; readonly park: QueueParkRecord }
+  | {
+      readonly outcome: "switched";
+      readonly switches: readonly PeakSeatSwitchDecision[];
+      readonly preservation: QueueParkPreservation;
+    }
   | { readonly outcome: "refused"; readonly code: string };
 
 /**
@@ -93,6 +103,11 @@ export const observeDispatchPeak = async (input: {
   readonly sessionId?: string;
   readonly providerProfile?: string;
   readonly repository?: string;
+  readonly seats?: readonly PeakWatchSeatBinding[];
+  readonly providers?: readonly string[];
+  readonly seatSwitches?: readonly DispatchSeatSwitch[];
+  readonly seatSubstitute?: PeakSeatSubstituteSeam;
+  readonly newSwitchId?: (input: { readonly ref: string; readonly seat: string }) => string;
   readonly rulesFor: PeakRulesLookup;
   readonly zoneFactsFor?: PeakZoneFactsFor;
   readonly nowMs: number;
@@ -114,16 +129,62 @@ export const observeDispatchPeak = async (input: {
     ref: input.ref,
     ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
     ...(input.providerProfile === undefined ? {} : { providerProfile: input.providerProfile }),
+    ...(input.seats === undefined ? {} : { seats: input.seats }),
+    ...(input.providers === undefined ? {} : { providers: input.providers }),
+    ...(input.seatSwitches === undefined ? {} : { seatSwitches: input.seatSwitches }),
   };
-  const decisions = decidePeakStops({
-    lanes: [lane],
-    rulesFor: input.rulesFor,
-    ...(input.zoneFactsFor === undefined ? {} : { zoneFactsFor: input.zoneFactsFor }),
-    nowMs: input.nowMs,
-    parkedRefs: [],
-    newEpisodeId: input.newEpisodeId,
-  });
-  const decision = decisions[0];
+  const watchActions =
+    input.seatSubstitute === undefined
+      ? undefined
+      : decidePeakWatch({
+          lanes: [lane],
+          rulesFor: input.rulesFor,
+          ...(input.zoneFactsFor === undefined ? {} : { zoneFactsFor: input.zoneFactsFor }),
+          nowMs: input.nowMs,
+          parkedRefs: [],
+          newEpisodeId: input.newEpisodeId,
+          seatSubstitute: input.seatSubstitute,
+          nowIso: input.nowIso,
+          ...(input.newSwitchId === undefined ? {} : { newSwitchId: input.newSwitchId }),
+        });
+  const firstSwitch = watchActions?.switches[0];
+  if (firstSwitch !== undefined) {
+    const remainingProfileGraceMs = Date.parse(firstSwitch.graceDeadline) - input.nowMs;
+    const timeToWindowEndMs = Date.parse(firstSwitch.windowEnd) - input.nowMs;
+    const graceMs = Math.max(
+      0,
+      Math.min(remainingProfileGraceMs, input.killGraceMs, timeToWindowEndMs),
+    );
+    let answer: DispatchPeakStopAnswer;
+    try {
+      answer = await input.stop({
+        ...(input.handle === undefined ? {} : { handle: input.handle }),
+        ...(firstSwitch.sessionId === undefined ? {} : { sessionId: firstSwitch.sessionId }),
+        graceMs,
+      });
+    } catch {
+      return { outcome: "refused", code: "dispatch.state-unverified" };
+    }
+    const preservation: QueueParkPreservation | undefined =
+      typeof answer === "string"
+        ? answer
+        : "absent" in answer && answer.absent === true
+          ? "session-state-not-preserved"
+          : undefined;
+    if (preservation === undefined) return { outcome: "unconfirmed" };
+    return { outcome: "switched", switches: watchActions?.switches ?? [], preservation };
+  }
+  const decision =
+    watchActions === undefined
+      ? decidePeakStops({
+          lanes: [lane],
+          rulesFor: input.rulesFor,
+          ...(input.zoneFactsFor === undefined ? {} : { zoneFactsFor: input.zoneFactsFor }),
+          nowMs: input.nowMs,
+          parkedRefs: [],
+          newEpisodeId: input.newEpisodeId,
+        })[0]
+      : watchActions.stops[0];
   if (decision === undefined) return { outcome: "none" };
   const remainingProfileGraceMs = Date.parse(decision.graceDeadline) - input.nowMs;
   const timeToWindowEndMs = Date.parse(decision.windowEnd) - input.nowMs;
@@ -170,6 +231,7 @@ export const observeDispatchPeak = async (input: {
     appendPark: input.appendPark,
     nowIso: input.nowIso,
     ...(input.repository === undefined ? {} : { repository: input.repository }),
+    ...(input.seatSubstitute === undefined ? {} : { seatSubstitute: input.seatSubstitute }),
   });
   const park = appended[0];
   return park === undefined ? { outcome: "none" } : { outcome: "parked", park };

@@ -42,11 +42,12 @@ export const optionalFields = (fields: readonly string[]): readonly string[] =>
 export const RECORDED_AT = "2026-11-12T10:00:00.000Z";
 
 /**
- * One record per declared source family, in one view, covering all sixteen
- * emitted kinds under v2. `remove` has no producer in v1, so no record here can
- * emit it (DEC-J). The peak-pause kinds project from seeded `queue.park`
- * episode records (GH-294): a parked-state peak-window record and its recovered
- * record, plus an owner-hold park for the classified-absence edge.
+ * One record per declared source family, in one view, covering all emitted
+ * kinds under v3. `remove` has no producer in v1, so no record here can emit it
+ * (DEC-J). The peak-pause kinds project from seeded `queue.park` episode records
+ * (GH-294): a parked-state peak-window record and its recovered record, plus an
+ * owner-hold park for the classified-absence edge; the v3 `switched` kind
+ * projects from a seeded `dispatch.lane` record carrying seatSwitches (GH-421).
  */
 export const projectionCaseRecords = (): readonly StateRecord[] => {
   ordinal = 0;
@@ -183,6 +184,35 @@ export const projectionCaseRecords = (): readonly StateRecord[] => {
     }),
     // GH-294 seeded episode records: the parked-state peak-window park emits
     // stop + parked + park-edge; the recovered record emits resumed.
+    // GH-421: a dispatch-owned lane record carrying a bounded seat switch emits
+    // exactly one `switched` frame naming seat, providers/models and cause.
+    record("dispatch.lane", "dispatch.lanes:GH-700", {
+      schema: "delivery.dispatch.lane.v1",
+      ref: "GH-700",
+      repository: "github.com/example/repo",
+      attemptId: "ATT-700-merged",
+      sessionId: "session-gh700",
+      harnessKind: "opencode",
+      owner: { processId: 4242, startedAt: RECORDED_AT },
+      iterationOrdinal: 1,
+      restartsConsumed: 0,
+      state: "active",
+      seatSwitches: [
+        {
+          switchId: "switch-GH-700-impl-1",
+          seat: "implementation",
+          fromProvider: "provider-a",
+          fromModel: "provider-a/model-a",
+          fromProfile: "profile-a",
+          toProvider: "provider-b",
+          toModel: "anthropic/model-b",
+          toProfile: "profile-b",
+          cause: "peak-window",
+          switchedAt: RECORDED_AT,
+        },
+      ],
+      recordedAt: RECORDED_AT,
+    }),
     record("queue.park", "queue.parks:GH-700:peak", {
       schema: "delivery.queue.park.v1",
       ref: "GH-700",
@@ -224,6 +254,35 @@ export const recoveredParkRecord = (): readonly StateRecord[] => {
   // recovery must carry a higher sequence than the parked-state record it
   // recovers, or the projection watermark would keep it pending.
   return [
+    // GH-421: a dispatch-owned lane record carrying a bounded seat switch emits
+    // exactly one `switched` frame naming seat, providers/models and cause.
+    record("dispatch.lane", "dispatch.lanes:GH-700", {
+      schema: "delivery.dispatch.lane.v1",
+      ref: "GH-700",
+      repository: "github.com/example/repo",
+      attemptId: "ATT-700-merged",
+      sessionId: "session-gh700",
+      harnessKind: "opencode",
+      owner: { processId: 4242, startedAt: RECORDED_AT },
+      iterationOrdinal: 1,
+      restartsConsumed: 0,
+      state: "active",
+      seatSwitches: [
+        {
+          switchId: "switch-GH-700-impl-1",
+          seat: "implementation",
+          fromProvider: "provider-a",
+          fromModel: "provider-a/model-a",
+          fromProfile: "profile-a",
+          toProvider: "provider-b",
+          toModel: "anthropic/model-b",
+          toProfile: "profile-b",
+          cause: "peak-window",
+          switchedAt: RECORDED_AT,
+        },
+      ],
+      recordedAt: RECORDED_AT,
+    }),
     record("queue.park", "queue.parks:GH-700:peak", {
       schema: "delivery.queue.park.v1",
       ref: "GH-700",

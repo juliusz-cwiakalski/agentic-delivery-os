@@ -8,7 +8,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { decidePeakStops } from "../../packages/core/src/domain/index";
+import { decidePeakStops, decidePeakWatch } from "../../packages/core/src/domain/index";
 import {
   bindZoneFacts,
   evaluatePeakWindow,
@@ -346,5 +346,62 @@ describe("GH-350 m2 TC-ZONE-007 the 3+3 fixture and the fourth-probe trap", () =
     expect(end).toBe(Date.parse("2026-01-01T23:58:00.000Z"));
     expect(port.counts.offsetSecondsAt).toBe(3);
     expect(port.counts.nextTransitionAtOrAfter).toBe(3);
+  });
+});
+
+
+describe("GH-421 the switch-or-park layer evaluates declared zones only", () => {
+  test("a UTC window switches with zone facts and does nothing when the zone is unknown", () => {
+    const rules = {
+      windows: [
+        {
+          timezone: "UTC",
+          startSecondsOfDay: 6 * 3_600,
+          endSecondsOfDay: 10 * 3_600,
+          multiplier: 2,
+          bufferBeforeSeconds: 0,
+          bufferAfterSeconds: 0,
+        },
+      ],
+      graceSecondsDefault: 20,
+      graceSecondsMax: 60,
+    };
+    const lane = {
+      ref: "GH-ZONE",
+      providerProfile: "profile-a",
+      sessionId: "session-zone",
+      seats: [
+        {
+          seat: "pm",
+          provider: "coding-plan",
+          model: "coding-plan/claude-opus",
+          profile: "profile-a",
+        },
+      ],
+    };
+    const decide = (zoneFactsFor: (zone: string) => typeof UTC_ZONE_FACTS | undefined) =>
+      decidePeakWatch({
+        lanes: [lane],
+        rulesFor: () => rules,
+        zoneFactsFor,
+        nowMs: Date.parse("2026-11-12T07:00:00.000Z"),
+        parkedRefs: [],
+        newEpisodeId: () => "episode-zone",
+        nowIso: () => "2026-11-12T07:00:00.000Z",
+        seatSubstitute: () => ({
+          seat: "pm",
+          toProvider: "deepseek",
+          toModel: "deepseek/deepseek-reasoner",
+          toProfile: "profile-b",
+          cause: "peak-window",
+        }),
+        newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}`,
+      });
+    const known = decide((zone) => (zone === "UTC" ? UTC_ZONE_FACTS : undefined));
+    expect(known.switches).toHaveLength(1);
+    expect(known.stops).toEqual([]);
+    const unknown = decide(() => undefined);
+    expect(unknown.switches).toEqual([]);
+    expect(unknown.stops).toEqual([]);
   });
 });

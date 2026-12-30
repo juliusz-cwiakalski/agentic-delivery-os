@@ -113,7 +113,7 @@ describe("TC-EVT-013 describe --json adds nothing to the machine shape", () => {
       const run = await probe.run(["events", "describe", name, "--json"]);
       expect(run.exitCode).toBe(0);
       expect(run.data?.command).toBe("events describe");
-      expect(run.data?.taxonomyVersion).toBe("v2");
+      expect(run.data?.taxonomyVersion).toBe("v3");
       expect(run.data?.topics).toHaveLength(1);
       expect(run.data?.envelope).toEqual(list.data?.envelope);
       const element = list.data?.topics.find((topic) => topic.name === name);

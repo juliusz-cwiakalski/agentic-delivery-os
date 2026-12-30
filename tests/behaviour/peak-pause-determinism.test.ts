@@ -9,6 +9,7 @@ import type { QueueParkRecord } from "../../packages/core/src/contracts/index";
 import {
   decidePeakResumes,
   decidePeakStops,
+  decidePeakWatch,
   recoverInterruptedLane,
   runPeakResume,
   runPeakWatch,
@@ -183,5 +184,69 @@ describe("TC-PAUSE-091 identical inputs produce identical decisions", () => {
       newEpisodeId: episodeFactory().next,
     });
     expect(JSON.stringify(first)).toBe(JSON.stringify(second));
+  });
+});
+
+
+describe("GH-421 paired switch decisions are byte-for-value identical", () => {
+  test("decidePeakWatch switch decisions carry identical fields across paired runs", () => {
+    const run = () => {
+      let episodes = 0;
+      return decidePeakWatch({
+        lanes: [
+          {
+            ref: "GH-900",
+            providerProfile: "profile-a",
+            sessionId: "s-900",
+            seats: [
+              {
+                seat: "pm",
+                provider: "coding-plan",
+                model: "coding-plan/claude-opus",
+                profile: "profile-a",
+              },
+            ],
+          },
+          {
+            ref: "GH-901",
+            providerProfile: "profile-a",
+            sessionId: "s-901",
+            seats: [
+              {
+                seat: "pm",
+                provider: "coding-plan",
+                model: "coding-plan/claude-opus",
+                profile: "profile-a",
+              },
+            ],
+          },
+        ],
+        rulesFor: (name: string) => (name === "profile-a" ? rules : undefined),
+        nowMs: Date.parse(OPEN_AT),
+        parkedRefs: [],
+        newEpisodeId: () => {
+          episodes += 1;
+          return `episode-${episodes}`;
+        },
+        nowIso: () => OPEN_AT,
+        seatSubstitute: () => ({
+          seat: "pm",
+          toProvider: "deepseek",
+          toModel: "deepseek/deepseek-reasoner",
+          toProfile: "profile-b",
+          cause: "peak-window",
+        }),
+        newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}`,
+      });
+    };
+    const first = run();
+    const second = run();
+    expect(JSON.stringify(first)).toBe(JSON.stringify(second));
+    expect(first.stops).toEqual([]);
+    expect(first.switches).toHaveLength(2);
+    expect(first.switches.map((entry) => entry.switchId)).toEqual([
+      "switch-GH-900-pm",
+      "switch-GH-901-pm",
+    ]);
   });
 });

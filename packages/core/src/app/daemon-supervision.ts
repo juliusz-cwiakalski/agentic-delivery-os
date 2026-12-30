@@ -11,6 +11,7 @@
 import type {
   DaemonLaneRecord,
   DaemonResumeIntent,
+  DispatchSeatSwitch,
   LaneCollectOutcome,
   LaneExecutorPort,
   LaneHandle,
@@ -20,7 +21,17 @@ import type {
   StateStorePort,
 } from "#contracts";
 import { classifyLaneProgress, nextSpawnOrdinal, shapeDaemonLane } from "../domain/daemon-lane.js";
-import { type PeakRulesLookup, runPeakResume, runPeakWatch } from "../domain/daemon-peak-pause.js";
+import {
+  appendBoundedSeatSwitch,
+  type PeakRulesLookup,
+  type PeakSeatSubstituteSeam,
+  type PeakSeatSwitchDecision,
+  type PeakWatchLane,
+  type PeakWatchSeatBinding,
+  reconcileSeatSwitches,
+  runPeakResume,
+  runPeakWatch,
+} from "../domain/daemon-peak-pause.js";
 import { appendDaemonLane, readDaemonLanes } from "./daemon.js";
 import type { DispatchNomination, DispatchNominationRefusal } from "./dispatch.js";
 
@@ -64,6 +75,21 @@ export type SupervisionPorts = {
     readonly appendPark: (record: QueueParkRecord) => boolean;
     readonly newEpisodeId: () => string;
     readonly repository?: string;
+    /** GH-421: the lane's seat bindings for the shared switch-or-park decision layer. */
+    readonly seatsForProfile?: (profile: string | undefined) => readonly PeakWatchSeatBinding[];
+    readonly providersForProfile?: (profile: string | undefined) => readonly string[] | undefined;
+    /** GH-421: the pure seat-substitution seam injected from the app layer. */
+    readonly seatSubstitute?: PeakSeatSubstituteSeam;
+    readonly newSwitchId?: (input: { readonly ref: string; readonly seat: string }) => string;
+    readonly availabilityFor?: (
+      profile: string | undefined,
+      provider: string,
+    ) => boolean | undefined;
+    /** GH-421: optional restart callback after a confirmed switch; the lane record always records it. */
+    readonly applySeatSwitch?: (input: {
+      readonly decision: PeakSeatSwitchDecision;
+      readonly lane: PeakWatchLane;
+    }) => boolean | Promise<boolean>;
     /**
      * The window-end resume half (GH-294 F-5): the latest peak-window park
      * records (read-time expiry already applied by the caller), the owner-hold
@@ -196,34 +222,69 @@ export const runSupervisionCycle = async (input: SupervisionInput): Promise<Supe
     if (lanes.ok) {
       const latest = new Map<string, DaemonLaneRecord>();
       for (const record of lanes.records) latest.set(record.ref, record);
+      const peak = input.ports.peakPause;
       const inFlight = [...latest.values()]
         .filter((record) => record.state === "delivering")
-        .map((record) => ({
-          ref: record.ref,
-          ...(record.providerProfile === undefined
-            ? {}
-            : { providerProfile: record.providerProfile }),
-          ...(record.sessionId === undefined ? {} : { sessionId: record.sessionId }),
-        }));
+        .map((record): PeakWatchLane => {
+          const seats = peak.seatsForProfile?.(record.providerProfile);
+          const providers = peak.providersForProfile?.(record.providerProfile);
+          return {
+            ref: record.ref,
+            ...(record.providerProfile === undefined
+              ? {}
+              : { providerProfile: record.providerProfile }),
+            ...(record.sessionId === undefined ? {} : { sessionId: record.sessionId }),
+            ...(seats === undefined ? {} : { seats }),
+            ...(providers === undefined ? {} : { providers }),
+            ...(record.seatSwitches === undefined ? {} : { seatSwitches: record.seatSwitches }),
+          };
+        });
       await runPeakWatch({
         lanes: inFlight,
-        rulesFor: input.ports.peakPause.rulesFor,
-        zoneFactsFor: input.ports.peakPause.zoneFactsFor,
-        nowMs: input.ports.peakPause.nowMs(),
-        parkedRefs: input.ports.peakPause.parkedRefs(),
-        newEpisodeId: input.ports.peakPause.newEpisodeId,
-        stop: input.ports.peakPause.stop,
-        appendPark: input.ports.peakPause.appendPark,
-        nowIso: input.ports.peakPause.nowIso,
-        ...(input.ports.peakPause.repository === undefined
-          ? {}
-          : { repository: input.ports.peakPause.repository }),
+        rulesFor: peak.rulesFor,
+        zoneFactsFor: peak.zoneFactsFor,
+        nowMs: peak.nowMs(),
+        parkedRefs: peak.parkedRefs(),
+        newEpisodeId: peak.newEpisodeId,
+        stop: peak.stop,
+        appendPark: peak.appendPark,
+        nowIso: peak.nowIso,
+        ...(peak.repository === undefined ? {} : { repository: peak.repository }),
+        ...(peak.seatSubstitute === undefined ? {} : { seatSubstitute: peak.seatSubstitute }),
+        ...(peak.newSwitchId === undefined ? {} : { newSwitchId: peak.newSwitchId }),
+        applySwitch: async ({ decision, lane }) => {
+          const previous = latestLaneFor(input.store, decision.ref);
+          if (previous === undefined) return false;
+          const entry: DispatchSeatSwitch = {
+            switchId: decision.switchId,
+            seat: decision.seat,
+            fromProvider: decision.fromProvider,
+            ...(decision.fromModel === undefined ? {} : { fromModel: decision.fromModel }),
+            ...(decision.fromProfile === undefined ? {} : { fromProfile: decision.fromProfile }),
+            toProvider: decision.toProvider,
+            toModel: decision.toModel,
+            toProfile: decision.toProfile,
+            cause: decision.cause,
+            switchedAt: decision.switchedAt,
+          };
+          const seatSwitches = appendBoundedSeatSwitch(previous.seatSwitches ?? [], entry);
+          const updated = shapeDaemonLane({
+            ...previous,
+            state: "delivering",
+            seatSwitches,
+            recordedAt: peak.nowIso(),
+          });
+          appendDaemonLane(input.store, input.fenceToken, updated);
+          if (peak.applySeatSwitch !== undefined) {
+            await peak.applySeatSwitch({ decision, lane });
+          }
+          return true;
+        },
       });
       // Window-end resume (GH-294 F-5): every expired peak-window episode
       // resumes through its delivered route in the same observation, guarded
       // by the owner-hold gate (DEC-8/DEC-12). Absent half-ports keep the
       // park-only watch.
-      const peak = input.ports.peakPause;
       if (
         peak.expiredPeakParks !== undefined &&
         peak.holdActive !== undefined &&
@@ -309,6 +370,27 @@ export const runSupervisionCycle = async (input: SupervisionInput): Promise<Supe
           ...(startMs === undefined ? {} : { leaderProcessStartMs: startMs }),
           ...(launchIdentityPort.root === undefined ? {} : { root: launchIdentityPort.root }),
         };
+  let carriedSeatSwitches: readonly DispatchSeatSwitch[] | undefined = previous?.seatSwitches;
+  const peakPorts = input.ports.peakPause;
+  if (peakPorts !== undefined && carriedSeatSwitches !== undefined) {
+    const reconciled = reconcileSeatSwitches({
+      lane: {
+        ref: previous?.ref ?? action.ref,
+        ...(previous?.providerProfile === undefined
+          ? {}
+          : { providerProfile: previous.providerProfile }),
+        seatSwitches: carriedSeatSwitches,
+      },
+      rulesFor: peakPorts.rulesFor,
+      ...(peakPorts.zoneFactsFor === undefined ? {} : { zoneFactsFor: peakPorts.zoneFactsFor }),
+      nowMs: peakPorts.nowMs(),
+      nowIso: peakPorts.nowIso,
+      ...(peakPorts.availabilityFor === undefined
+        ? {}
+        : { availabilityFor: peakPorts.availabilityFor }),
+    });
+    if (reconciled !== carriedSeatSwitches) carriedSeatSwitches = reconciled;
+  }
   const delivering = shapeDaemonLane({
     ref: action.ref,
     state: "delivering",
@@ -324,6 +406,7 @@ export const runSupervisionCycle = async (input: SupervisionInput): Promise<Supe
         ? {}
         : { providerProfile: nominatedProfile }),
     ...(executionIdentity === undefined ? {} : { executionIdentity }),
+    seatSwitches: carriedSeatSwitches ?? [],
     recordedAt: nowIso,
   });
   const recorded = appendDaemonLane(input.store, input.fenceToken, delivering);

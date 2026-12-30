@@ -9,7 +9,7 @@
  * live in the GH-350 zone suite; the UTC matrix here stays byte-identical.
  */
 import { describe, expect, test } from "bun:test";
-import { decidePeakStops } from "../../packages/core/src/domain/index";
+import { decidePeakStops, decidePeakWatch } from "../../packages/core/src/domain/index";
 import {
   peakWindowEndSeconds,
   peakWindowOpenSeconds,
@@ -188,5 +188,60 @@ describe("TC-PAUSE-090 the UTC boundary matrix flips exactly at the declared ins
         bufferBeforeSeconds: utc.rules.windows[0]?.bufferBeforeSeconds ?? 0,
       }),
     ).toBe(60_900);
+  });
+});
+
+
+describe("GH-421 the switch-or-park decision uses the same UTC boundary", () => {
+  test("the affected seat switches at the open bound and nothing switches at the effective end", () => {
+    const day = Date.parse("2026-11-13T00:00:00.000Z");
+    const openSecond = peakWindowOpenSeconds({
+      startSecondsOfDay: WINDOW.startSecondsOfDay,
+      bufferBeforeSeconds: WINDOW.bufferBeforeSeconds,
+    });
+    const endSecond = peakWindowEndSeconds({
+      endSecondsOfDay: WINDOW.endSecondsOfDay,
+      bufferAfterSeconds: WINDOW.bufferAfterSeconds,
+    });
+    const laneWithSeat = {
+      ref: "GH-900",
+      providerProfile: "profile-a",
+      sessionId: "s",
+      seats: [
+        {
+          seat: "pm",
+          provider: "coding-plan",
+          model: "coding-plan/claude-opus",
+          profile: "profile-a",
+        },
+      ],
+    };
+    const decide = (nowMs: number) =>
+      decidePeakWatch({
+        lanes: [laneWithSeat],
+        rulesFor: () => rules,
+        zoneFactsFor: () => UTC_ZONE_FACTS,
+        nowMs,
+        parkedRefs: [],
+        newEpisodeId: () => "e0",
+        nowIso: () => new Date(nowMs).toISOString(),
+        seatSubstitute: () => ({
+          seat: "pm",
+          toProvider: "deepseek",
+          toModel: "deepseek/deepseek-reasoner",
+          toProfile: "profile-b",
+          cause: "peak-window",
+        }),
+        newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}`,
+      });
+    const before = decide(day + (openSecond - 1) * 1_000);
+    expect(before.switches).toEqual([]);
+    expect(before.stops).toEqual([]);
+    const atOpen = decide(day + openSecond * 1_000);
+    expect(atOpen.switches).toHaveLength(1);
+    expect(atOpen.stops).toEqual([]);
+    const atEnd = decide(day + endSecond * 1_000);
+    expect(atEnd.switches).toEqual([]);
+    expect(atEnd.stops).toEqual([]);
   });
 });

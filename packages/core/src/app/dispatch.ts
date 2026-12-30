@@ -47,10 +47,12 @@ import {
   type DispatchPushParityReading,
   type DispatchResumeMode,
   type DispatchResumeNotStartedReason,
+  type DispatchSeatSwitch,
   type DispatchStopCause,
   type DispatchStopParkReason,
   type DispatchTranscriptRead,
   type DispatchWorktreeRecoveryRefusalReason,
+  DISPATCH_MAX_SEAT_SWITCHES,
   dispatchLaneSyncCauseEvidenceRef,
   dispatchLaneSyncEvidenceRef,
   dispatchPushEvidenceRef,
@@ -116,6 +118,13 @@ import {
   runObservationOf,
 } from "../domain/dispatch-resume-observation.js";
 import type { RecordedGateOutcome } from "../domain/gate-reuse.js";
+import {
+  appendBoundedSeatSwitch,
+  type PeakSeatSubstituteSeam,
+  type PeakSeatSwitchDecision,
+  type PeakWatchSeatBinding,
+  reconcileSeatSwitches,
+} from "../domain/daemon-peak-pause.js";
 import {
   appendDispatchAttempt,
   appendDispatchDivergence,
@@ -538,6 +547,31 @@ export type DispatchPeakWatchPorts = {
     readonly code: string;
     readonly ref: string;
     readonly restarts: number;
+  }) => void;
+  /** GH-421 DEC-01/DEC-06: the pure seat-substitution seam the app layer injects. */
+  readonly seatSubstitute?: PeakSeatSubstituteSeam;
+  /** The lane's current seat bindings for the shared switch-or-park decision layer. */
+  readonly seatsForLane?: (input: {
+    readonly ref: string;
+    readonly profile?: string;
+    readonly seatSwitches: readonly DispatchSeatSwitch[];
+  }) => readonly PeakWatchSeatBinding[];
+  /** Whether a bound provider/provider condition is clear at a session boundary. */
+  readonly availabilityFor?: (
+    profile: string | undefined,
+    provider: string,
+  ) => boolean | undefined;
+  /** Deterministic switch identity factory. */
+  readonly newSwitchId?: (input: { readonly ref: string; readonly seat: string }) => string;
+  /** Called after a seat switch lands so the app layer can update its binding context. */
+  readonly onSeatSwitch?: (input: {
+    readonly decision: PeakSeatSwitchDecision;
+    readonly switches: readonly DispatchSeatSwitch[];
+  }) => void;
+  /** Called when an open switch closes at a session boundary (no switch event). */
+  readonly onSeatReturn?: (input: {
+    readonly ref: string;
+    readonly seatSwitches: readonly DispatchSeatSwitch[];
   }) => void;
 };
 
@@ -1472,6 +1506,7 @@ const runDispatchOnce = async (
     // newest lane record for this repository and ref (absent 0), carried on
     // each later lane record and never reset by a prompt resume.
     let readmissionCount = 0;
+    let carriedSeatSwitches: readonly DispatchSeatSwitch[] = [];
     const laneRead = readDispatchLanes(ports.store);
     if (laneRead.ok) {
       for (let index = laneRead.records.length - 1; index >= 0; index -= 1) {
@@ -1482,10 +1517,73 @@ const runDispatchOnce = async (
           candidate.ref === ports.ref
         ) {
           readmissionCount = candidate.readmissionCount ?? 0;
+          carriedSeatSwitches = candidate.seatSwitches ?? [];
           break;
         }
       }
     }
+    let seatSwitches: readonly DispatchSeatSwitch[] = [...carriedSeatSwitches];
+    let activeBinding: HarnessSeatBinding | undefined = ports.harnessBinding;
+    const seatSwitchMembers = (): { readonly seatSwitches: readonly DispatchSeatSwitch[] } => ({
+      seatSwitches: [...seatSwitches].slice(-DISPATCH_MAX_SEAT_SWITCHES),
+    });
+    const baseSeatBindings = (): readonly PeakWatchSeatBinding[] => {
+      const binding = activeBinding;
+      if (binding === undefined) return [];
+      const slash = binding.resolvedModel.indexOf("/");
+      if (slash <= 0) return [];
+      const provider = binding.resolvedModel.slice(0, slash);
+      return [
+        {
+          seat: binding.seat,
+          provider,
+          model: binding.resolvedModel,
+          ...(nomination === undefined ? {} : { profile: nomination.profile }),
+        },
+      ];
+    };
+    const currentSeatBindings = (): readonly PeakWatchSeatBinding[] => {
+      const peak = ports.peak;
+      if (peak?.seatsForLane !== undefined) {
+        return peak.seatsForLane({
+          ref: ports.ref,
+          ...(nomination === undefined ? {} : { profile: nomination.profile }),
+          seatSwitches,
+        });
+      }
+      return baseSeatBindings();
+    };
+    const reconcileSeatReturn = (): void => {
+      const peak = ports.peak;
+      if (peak === undefined) return;
+      if (!seatSwitches.some((entry) => entry.endedAt === undefined)) return;
+      const reconciled = reconcileSeatSwitches({
+        lane: {
+          ref: ports.ref,
+          ...(nomination === undefined ? {} : { providerProfile: nomination.profile }),
+          seatSwitches,
+        },
+        rulesFor: peak.resumeRulesFor ?? peak.rulesFor,
+        ...(peak.zoneFactsFor === undefined ? {} : { zoneFactsFor: peak.zoneFactsFor }),
+        nowMs: Date.parse(ports.nowIso()),
+        nowIso: ports.nowIso,
+        ...(peak.availabilityFor === undefined ? {} : { availabilityFor: peak.availabilityFor }),
+      });
+      if (reconciled === seatSwitches) return;
+      const closed = reconciled.filter(
+        (entry) =>
+          entry.endedAt !== undefined &&
+          seatSwitches.some((open) => open.switchId === entry.switchId && open.endedAt === undefined),
+      );
+      seatSwitches = reconciled;
+      if (closed.length > 0) {
+        const closedSeats = new Set(closed.map((entry) => entry.seat));
+        if (activeBinding !== undefined && closedSeats.has(activeBinding.seat)) {
+          activeBinding = ports.harnessBinding;
+        }
+        peak.onSeatReturn?.({ ref: ports.ref, seatSwitches });
+      }
+    };
     /** The terminal stop fields of the final classification (non-env or the bound). */
     let terminalStop:
       | {
@@ -1709,6 +1807,7 @@ const runDispatchOnce = async (
           state: "terminal",
           ...(laneWorktreePath === undefined ? {} : { worktreePath: laneWorktreePath }),
           ...laneSeatsFact(),
+          ...seatSwitchMembers(),
           ...versionWindowMembers(ports.harnessFacts?.()),
           // GH-596: a stop-carrying terminal record keeps its typed cause,
           // reason and optional eligibleAt; readmissionCount rides whenever the
@@ -1957,10 +2056,11 @@ const runDispatchOnce = async (
       // iteration including a fresh spawn. This is separate from the ladder's
       // resume-only reference instant above.
       const gateStopReferenceInstant = ports.nowIso();
+      reconcileSeatReturn();
       const session = await (async () => {
         const propagation = {
           ...(ports.harnessAgent === undefined ? {} : { agent: ports.harnessAgent }),
-          ...(ports.harnessBinding === undefined ? {} : { binding: ports.harnessBinding }),
+          ...(activeBinding === undefined ? {} : { binding: activeBinding }),
         };
         if (handle !== undefined) {
           // A restart resumes the recorded session (a fresh spawn only when no
@@ -2063,6 +2163,7 @@ const runDispatchOnce = async (
           // `SEATS_MAX_ENTRIES` with a counted truncation. The one resolution
           // every consumer reads; a lane with no binding set appends none.
           ...laneSeatsFact(),
+          ...seatSwitchMembers(),
           ...versionWindowMembers(ports.harnessFacts?.()),
           ...(readmissionCount > 0 ? { readmissionCount } : {}),
           recordedAt: now,
@@ -2179,6 +2280,12 @@ const runDispatchOnce = async (
       let watcherDone: Promise<void> = Promise.resolve();
       let peakPark: QueueParkRecord | undefined;
       let peakObserveRefusal: string | undefined;
+      let pendingSeatSwitch:
+        | {
+            readonly switches: readonly PeakSeatSwitchDecision[];
+            readonly preservation: "preserved" | "session-state-not-preserved";
+          }
+        | undefined;
       if (ports.waitForCadence !== undefined && ports.livenessIntervalMs !== undefined) {
         watching = true;
         const livenessMs = ports.livenessIntervalMs;
@@ -2211,6 +2318,17 @@ const runDispatchOnce = async (
                   sessionId: session.value.sessionId,
                   ...(nomination === undefined ? {} : { providerProfile: nomination.profile }),
                   repository: ports.repository,
+                  seats: currentSeatBindings(),
+                  seatSwitches,
+                  ...(peak.seatSubstitute === undefined
+                    ? {}
+                    : { seatSubstitute: peak.seatSubstitute }),
+                  ...(peak.newSwitchId === undefined
+                    ? {}
+                    : {
+                        newSwitchId: (entry: { readonly ref: string; readonly seat: string }) =>
+                          peak.newSwitchId?.(entry) ?? `switch-${entry.ref}-${entry.seat}`,
+                      }),
                   rulesFor: peak.rulesFor,
                   ...(peak.zoneFactsFor === undefined ? {} : { zoneFactsFor: peak.zoneFactsFor }),
                   nowMs: Date.parse(ports.nowIso()),
@@ -2221,6 +2339,50 @@ const runDispatchOnce = async (
                   stop: peak.stop,
                   appendPark: peak.appendPark,
                 });
+                if (observed.outcome === "switched") {
+                  for (const decision of observed.switches) {
+                    const entry: DispatchSeatSwitch = {
+                      switchId: decision.switchId,
+                      seat: decision.seat,
+                      fromProvider: decision.fromProvider,
+                      ...(decision.fromModel === undefined
+                        ? {}
+                        : { fromModel: decision.fromModel }),
+                      ...(decision.fromProfile === undefined
+                        ? {}
+                        : { fromProfile: decision.fromProfile }),
+                      toProvider: decision.toProvider,
+                      toModel: decision.toModel,
+                      toProfile: decision.toProfile,
+                      cause: decision.cause,
+                      switchedAt: decision.switchedAt,
+                    };
+                    seatSwitches = appendBoundedSeatSwitch(seatSwitches, entry);
+                    if (activeBinding !== undefined && activeBinding.seat === decision.seat) {
+                      activeBinding = {
+                        ...activeBinding,
+                        seat: decision.seat,
+                        resolvedModel: decision.toModel,
+                      };
+                    } else if (activeBinding !== undefined) {
+                      activeBinding = {
+                        ...activeBinding,
+                        seat: decision.seat,
+                        resolvedModel: decision.toModel,
+                      };
+                    }
+                  }
+                  const first = observed.switches[0];
+                  if (first !== undefined) {
+                    peak.onSeatSwitch?.({ decision: first, switches: seatSwitches });
+                  }
+                  pendingSeatSwitch = {
+                    switches: observed.switches,
+                    preservation: observed.preservation,
+                  };
+                  stopped = true;
+                  return;
+                }
                 if (observed.outcome === "parked") {
                   peakPark = observed.park;
                   peakEpisode = {
@@ -2312,6 +2474,17 @@ const runDispatchOnce = async (
           }`,
           evidenceRefs: ["lease:not-owned"],
         });
+      }
+
+      // GH-421 AC-02: a confirmed seat switch stopped the affected session and
+      // restarts it from preserved state on the substituted seat in the same
+      // branch/worktree — resume the same handle next iteration, no terminal
+      // classification and no second session.
+      if (pendingSeatSwitch !== undefined) {
+        pendingSeatSwitch = undefined;
+        handle = session.value;
+        spawnPrompt = undefined;
+        continue;
       }
 
       // GH-413 F-9/DEC-15: the owning invocation withholds terminal
@@ -3069,6 +3242,7 @@ const runDispatchOnce = async (
                 ...(nomination === undefined ? {} : { providerProfile: nomination.profile }),
                 ...(ports.baseRef === undefined ? {} : { baseRef: ports.baseRef }),
                 ...laneSeatsFact(),
+                ...seatSwitchMembers(),
                 ...versionWindowMembers(ports.harnessFacts?.()),
                 stopCause: "environmental",
                 parkReason: "environmental",

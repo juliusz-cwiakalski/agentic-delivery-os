@@ -125,7 +125,7 @@ describe("TC-PAUSE-063 v1-consumer compatibility under taxonomy v2", () => {
       for (const frame of frames) {
         expect(Object.keys(frame)).toEqual([...EVENT_ENVELOPE_FIELDS]);
         expect(Object.keys(frame)).toEqual([...ENVELOPE_KEYS]);
-        expect(frame.taxonomyVersion).toBe("v2");
+        expect(frame.taxonomyVersion).toBe("v3");
       }
       // The stop payload records the bounded-grace deadline; parked carries
       // reason, profile, until, and the preservation classification.
@@ -248,7 +248,7 @@ describe("TC-PAUSE-063 v1-consumer compatibility under taxonomy v2", () => {
       const after = eventFrames(client.drain());
       expect(after.map((frame) => frame.kind)).toEqual(["resumed"]);
       expect(after[0]?.sequence).toBe(3);
-      expect(after[0]?.taxonomyVersion).toBe("v2");
+      expect(after[0]?.taxonomyVersion).toBe("v3");
     } finally {
       await harness.stop();
       harness.close();
@@ -282,7 +282,7 @@ describe("TC-PAUSE-063 v1-consumer compatibility under taxonomy v2", () => {
     }
   });
 
-  test("the bounded unix-socket variant keeps the statement: new kinds decode, sequence contiguous, stamp v2", async () => {
+  test("the bounded unix-socket variant keeps the statement: new kinds decode, sequence contiguous, stamp v3", async () => {
     const harness = await createEventHarness({ label: "v2compat-unix", realSocket: true });
     try {
       const client = await harness.connect();
@@ -312,7 +312,7 @@ describe("TC-PAUSE-063 v1-consumer compatibility under taxonomy v2", () => {
       ]);
       for (const frame of frames) {
         expect(Object.keys(frame)).toEqual([...ENVELOPE_KEYS]);
-        expect(frame.taxonomyVersion).toBe("v2");
+        expect(frame.taxonomyVersion).toBe("v3");
       }
       const { ignored } = consume(frames);
       expect(ignored).toEqual(["stop", "parked", "park-edge"]);

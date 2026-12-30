@@ -19,7 +19,7 @@ import type {
   ProviderProfilePeakRules,
   ProviderProfilePeakWindow,
 } from "../../packages/core/src/contracts/index";
-import { decidePeakStops } from "../../packages/core/src/domain/daemon-peak-pause";
+import { decidePeakStops, decidePeakWatch } from "../../packages/core/src/domain/daemon-peak-pause";
 import {
   peakWindowEndSeconds,
   peakWindowOpenSeconds,
@@ -256,4 +256,51 @@ describe("GH-420 TC-06 the committed subscription projection schedule", () => {
     expect(profiles.profiles.delivery?.peakWindows).toEqual(committedRules("delivery"));
     expect(profiles.profiles.paid?.peakWindows).toEqual(committedRules("paid"));
   });
+});
+
+
+describe("GH-421 the switch-or-park layer honors the committed window gap", () => {
+  for (const profile of PROFILES) {
+    test(`${profile}: the gap switches nothing and the late open switches the affected seat with no park`, () => {
+      const rules = committedRules(profile);
+      const lane = {
+        ref: "GH-476",
+        providerProfile: profile,
+        sessionId: "session-GH-476",
+        seats: [
+          {
+            seat: "pm",
+            provider: "coding-plan",
+            model: "coding-plan/claude-opus",
+            profile,
+          },
+        ],
+      };
+      const decide = (instant: string) =>
+        decidePeakWatch({
+          lanes: [lane],
+          rulesFor: (name) => (name === profile ? rules : undefined),
+          zoneFactsFor: (zone) => (zone === "UTC" ? UTC_ZONE_FACTS : undefined),
+          nowMs: Date.parse(instant),
+          parkedRefs: [],
+          newEpisodeId: () => `episode-${profile}-${instant}`,
+          nowIso: () => instant,
+          seatSubstitute: () => ({
+            seat: "pm",
+            toProvider: "deepseek",
+            toModel: "deepseek/deepseek-reasoner",
+            toProfile: "backup",
+            cause: "peak-window",
+          }),
+          newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}`,
+        });
+      const gap = decide(EARLY_EFFECTIVE_END);
+      expect(gap.switches).toEqual([]);
+      expect(gap.stops).toEqual([]);
+      const open = decide(LATE_OPEN);
+      expect(open.stops).toEqual([]);
+      expect(open.switches).toHaveLength(1);
+      expect(open.switches[0]?.windowEnd).toBe(LATE_END);
+    });
+  }
 });

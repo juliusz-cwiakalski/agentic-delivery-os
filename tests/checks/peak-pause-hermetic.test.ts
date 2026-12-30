@@ -9,7 +9,7 @@ import { describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
-import { decidePeakStops } from "../../packages/core/src/domain/index";
+import { decidePeakStops, decidePeakWatch } from "../../packages/core/src/domain/index";
 
 const ROOT = process.cwd();
 
@@ -291,5 +291,78 @@ describe("GH-382 TC-WDAY-035 the day predicate is pure and has one home", () => 
     } finally {
       guard.mockRestore();
     }
+  });
+});
+
+
+describe("GH-421 TC-PAUSE-092 the shared switch-or-park layer stays hermetic", () => {
+  test("the pure decision swaps the seat with no ambient reach when a substitute exists", () => {
+    const decision = decidePeakWatch({
+      lanes: [
+        {
+          ref: "GH-900",
+          providerProfile: "profile-a",
+          sessionId: "session-1",
+          seats: [
+            {
+              seat: "pm",
+              provider: "coding-plan",
+              model: "coding-plan/claude-opus",
+              profile: "profile-a",
+            },
+          ],
+        },
+      ],
+      rulesFor: () => ({
+        windows: [
+          {
+            timezone: "UTC",
+            startSecondsOfDay: 61_200,
+            endSecondsOfDay: 64_800,
+            multiplier: 2,
+            bufferBeforeSeconds: 300,
+            bufferAfterSeconds: 300,
+          },
+        ],
+        graceSecondsDefault: 120,
+        graceSecondsMax: 300,
+      }),
+      nowMs: Date.parse("2026-11-13T16:55:00.000Z"),
+      parkedRefs: [],
+      newEpisodeId: () => "episode-switch-1",
+      nowIso: () => "2026-11-13T16:55:00.000Z",
+      seatSubstitute: () => ({
+        seat: "pm",
+        toProvider: "deepseek",
+        toModel: "deepseek/deepseek-reasoner",
+        toProfile: "profile-b",
+        cause: "peak-window",
+      }),
+      newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}`,
+    });
+    expect(decision.switches).toHaveLength(1);
+    expect(decision.stops).toEqual([]);
+  });
+
+  test("both app watches inject the substitution seam into the shared decision layer", () => {
+    const dispatch = readFileSync(
+      join(ROOT, "packages/core/src/app/dispatch-peak-pause.ts"),
+      "utf8",
+    );
+    const daemon = readFileSync(
+      join(ROOT, "packages/core/src/app/daemon-supervision.ts"),
+      "utf8",
+    );
+    const domain = readFileSync(
+      join(ROOT, "packages/core/src/domain/daemon-peak-pause.ts"),
+      "utf8",
+    );
+    expect(dispatch).toContain("decidePeakWatch");
+    expect(dispatch).toContain("seatSubstitute");
+    expect(daemon).toContain("runPeakWatch");
+    expect(daemon).toContain("seatSubstitute");
+    expect(domain).toContain("export const decidePeakWatch");
+    expect(domain).toContain("export const effectivePeakSeats");
+    expect(domain).toContain("reconcileSeatSwitches");
   });
 });

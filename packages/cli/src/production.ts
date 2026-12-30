@@ -791,6 +791,7 @@ import {
   resolveSeatBindingSet,
   type SeatBindingRecordValues,
   selectProfile,
+  substituteSeat,
   UTC_ZONE_FACTS,
   validatedSeatBindingRecordValues,
 } from "@delivery-os/core/provider";
@@ -12504,22 +12505,31 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * an unresolvable context means a caller-supplied agent is refused, never
      * silently bound.
      */
-    // Resolved once per composition instance and reused for every spawn of the
-    // run, so the context the port resolves cannot drift from the one admission
-    // read (review F-8; the composition holds one dispatch per instance).
-    let dispatchProfileContext: HarnessProfileContext | undefined;
-    let profileContextResolved = false;
+    // GH-421 DEC-06: resolve profile context per spawn or seat switch instead
+    // of caching one context across switches. The active seat substitution is
+    // set by the dispatch watch's onSeatSwitch callback and cleared on return.
+    let activeSeatSubstitution:
+      | { readonly seat: string; readonly toModel: string; readonly toProfile: string }
+      | undefined;
     const resolveProfileContext = (): HarnessProfileContext | undefined => {
-      if (profileContextResolved) return dispatchProfileContext;
-      profileContextResolved = true;
       const acquired = acquireProjectConfiguration(gitRootForConfig());
       if (!acquired.ok) return undefined;
       const resolved = resolveConfig({ sources: acquired.sources });
       if (!resolved.ok) return undefined;
-      dispatchProfileContext = resolveProfileContextFrom(resolved.value.values, nowMs(), {
-        store,
-      });
-      return dispatchProfileContext;
+      const base = resolveProfileContextFrom(resolved.value.values, nowMs(), { store });
+      if (base === undefined) return undefined;
+      if (activeSeatSubstitution === undefined) return base;
+      if (base.profile.seats[activeSeatSubstitution.seat] === undefined) return base;
+      return {
+        ...base,
+        selection: {
+          ...base.selection,
+          seatModels: {
+            ...base.selection.seatModels,
+            [activeSeatSubstitution.seat]: activeSeatSubstitution.toModel,
+          },
+        },
+      };
     };
 
     const providerQuotaTransport = facts.providerQuotaTransport ?? createProviderQuotaTransport();
@@ -14211,6 +14221,81 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 askedAt: nowIso(),
               });
             }
+          },
+          // GH-421 DEC-06: the app layer injects the profile engine's pure
+          // seat-substitution seam; production re-reads configuration per
+          // switch and evaluates it over recorded availability and the clock.
+          seatSubstitute: (request) => {
+            const acquired = acquireProjectConfiguration(gitRootForConfig());
+            if (!acquired.ok) return undefined;
+            const resolved = resolveConfig({ sources: acquired.sources });
+            if (!resolved.ok) return undefined;
+            const providerParsed = parseAndValidateProviderConfiguration(resolved.value.values);
+            if (!providerParsed.ok) return undefined;
+            const profileParsed = parseAndValidateProfileConfiguration(
+              resolved.value.values,
+              providerParsed.config,
+            );
+            if (!profileParsed.ok) return undefined;
+            const zoneFactsFor = productionZoneFactsFor();
+            const baseProbe = createResolvedProviderProbe(
+              providerParsed.config.entries,
+              nowMs(),
+              zoneFactsFor,
+              {
+                store,
+                ...(profileParsed.config.watch === undefined
+                  ? {}
+                  : { watch: profileParsed.config.watch }),
+              },
+            );
+            const probe = {
+              probe: (providerName: string) =>
+                providerName === request.provider
+                  ? {
+                      available: false,
+                      condition: request.cause,
+                      blockers: [
+                        {
+                          kind: "condition" as const,
+                          value: request.cause,
+                          detail: `provider ${providerName} ${request.cause}`,
+                        },
+                      ],
+                      source: `watch:${request.cause}`,
+                      recordedUnavailable: true,
+                    }
+                  : baseProbe.probe(providerName),
+            };
+            const result = substituteSeat({
+              profiles: profileParsed.config,
+              probe,
+              nowMs: nowMs(),
+              seat: request.seat,
+              fromModel: request.model,
+              ...(request.profile === undefined ? {} : { fromProfile: request.profile }),
+              zoneFacts: zoneFactsFor,
+            });
+            return result === undefined
+              ? undefined
+              : {
+                  seat: result.seat,
+                  toProvider: result.toProvider,
+                  toModel: result.toModel,
+                  toProfile: result.toProfile,
+                  cause: request.cause,
+                };
+          },
+          newSwitchId: (entry) => `switch-${entry.ref}-${entry.seat}-${newFenceToken()}`,
+          onSeatSwitch: ({ decision }) => {
+            activeSeatSubstitution = {
+              seat: decision.seat,
+              toModel: decision.toModel,
+              toProfile: decision.toProfile,
+            };
+          },
+          onSeatReturn: () => {
+            activeSeatSubstitution = undefined;
           },
         };
       })(),

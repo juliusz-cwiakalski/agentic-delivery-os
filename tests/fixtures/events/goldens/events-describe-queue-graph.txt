@@ -4,7 +4,7 @@
 example-product events describe queue.graph
 
 topic=queue.graph
-version=v2
+version=v3
 shape=event
 parent=queue
 lane=ref

@@ -247,6 +247,8 @@ export type DaemonComposition = {
      * nomination predicate; absent keeps the delivered behavior.
      */
     readonly nominate?: Parameters<typeof runSupervisionCycle>[0]["ports"]["nominate"];
+    /** GH-421: the shared switch-or-park watch ports the supervision cycle consumes. */
+    readonly peakPause?: Parameters<typeof runSupervisionCycle>[0]["ports"]["peakPause"];
   };
   /** The daemon's effect-detection duty (one bounded query per unresolved effect). */
   readonly detectEffects?: () => Promise<unknown>;
@@ -1027,6 +1029,9 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
               ...(composition.supervision?.nominate === undefined
                 ? {}
                 : { nominate: composition.supervision.nominate }),
+              ...(composition.supervision?.peakPause === undefined
+                ? {}
+                : { peakPause: composition.supervision.peakPause }),
               nowIso,
               launchIdentity: {
                 newLaunchToken: () => `launch-${composition.newFenceToken()}`,

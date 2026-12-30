@@ -19,8 +19,10 @@ import type { QueueParkRecord } from "../../packages/core/src/contracts/index";
 import {
   decidePeakResumes,
   decidePeakStops,
+  decidePeakWatch,
   recoverInterruptedLane,
   runPeakResume,
+  runPeakWatch,
 } from "../../packages/core/src/domain/index";
 
 const UNTIL = "2026-11-13T18:05:00.000Z";
@@ -402,5 +404,102 @@ describe("TC-PAUSE-044 an active owner hold outranks the window, including at wi
     expect(result.refusals).toEqual([]);
     expect(result.resumed).toEqual(["GH-900"]);
     expect(resumed).toEqual(["GH-900"]);
+  });
+});
+
+
+describe("GH-421 a switchable lane has no park episode", () => {
+  test("decidePeakWatch returns the switch and no stop; runPeakWatch stops once, applies the switch, and appends no park", async () => {
+    const openAt = "2026-11-13T16:55:00.000Z";
+    const nowMs = Date.parse(openAt);
+    const rule = {
+      windows: [
+        {
+          startSecondsOfDay: 61_200,
+          endSecondsOfDay: 64_800,
+          multiplier: 2,
+          bufferBeforeSeconds: 300,
+          bufferAfterSeconds: 300,
+        },
+      ],
+      graceSecondsDefault: 120,
+      graceSecondsMax: 300,
+    };
+    const lane = {
+      ref: "GH-900",
+      providerProfile: "profile-a",
+      sessionId: "s-900",
+      seats: [
+        {
+          seat: "pm",
+          provider: "coding-plan",
+          model: "coding-plan/claude-opus",
+          profile: "profile-a",
+        },
+      ],
+    };
+    const substitute = () => ({
+      seat: "pm",
+      toProvider: "deepseek",
+      toModel: "deepseek/deepseek-reasoner",
+      toProfile: "profile-b",
+      cause: "peak-window" as const,
+    });
+    const rulesFor = (name: string) => (name === "profile-a" ? rule : undefined);
+    let episode = 0;
+    const newEpisodeId = () => {
+      episode += 1;
+      return `episode-${episode}`;
+    };
+    const decision = decidePeakWatch({
+      lanes: [lane],
+      rulesFor,
+      nowMs,
+      parkedRefs: [],
+      newEpisodeId,
+      nowIso: () => openAt,
+      seatSubstitute: substitute,
+      newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}`,
+    });
+    expect(decision.stops).toEqual([]);
+    expect(decision.switches).toHaveLength(1);
+    expect(decision.switches[0]).toMatchObject({
+      ref: "GH-900",
+      seat: "pm",
+      fromProvider: "coding-plan",
+      toProvider: "deepseek",
+      toModel: "deepseek/deepseek-reasoner",
+      toProfile: "profile-b",
+      cause: "peak-window",
+    });
+
+    const stopped: string[] = [];
+    const switched: string[] = [];
+    const parks: QueueParkRecord[] = [];
+    await runPeakWatch({
+      lanes: [lane],
+      rulesFor,
+      nowMs,
+      parkedRefs: [],
+      newEpisodeId,
+      stop: async ({ ref }) => {
+        stopped.push(ref);
+        return "preserved";
+      },
+      appendPark: (record) => {
+        parks.push(record);
+        return true;
+      },
+      nowIso: () => openAt,
+      seatSubstitute: substitute,
+      newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}`,
+      applySwitch: async ({ decision: switchedDecision }) => {
+        switched.push(switchedDecision.switchId);
+        return true;
+      },
+    });
+    expect(stopped).toEqual(["GH-900"]);
+    expect(switched).toEqual(["switch-GH-900-pm"]);
+    expect(parks).toEqual([]);
   });
 });

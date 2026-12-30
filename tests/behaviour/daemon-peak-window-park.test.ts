@@ -27,7 +27,11 @@ import type {
 } from "../../packages/core/src/contracts/index";
 import { QUEUE_PARK_RECORD_KIND } from "../../packages/core/src/contracts/index";
 import { shapeDaemonLane } from "../../packages/core/src/domain/daemon-lane";
-import { decidePeakStops } from "../../packages/core/src/domain/daemon-peak-pause";
+import {
+  decidePeakStops,
+  type PeakSeatSubstituteSeam,
+  type PeakWatchSeatBinding,
+} from "../../packages/core/src/domain/daemon-peak-pause";
 import { UTC_ZONE_FACTS } from "../../packages/core/src/provider/peak";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 
@@ -81,6 +85,9 @@ type FixtureOptions = {
   readonly preservation?: "preserved" | "session-state-not-preserved";
   readonly laneRefs?: readonly string[];
   readonly nominatedProfile?: string;
+  readonly seatsForProfile?: (profile: string | undefined) => readonly PeakWatchSeatBinding[];
+  readonly seatSubstitute?: PeakSeatSubstituteSeam;
+  readonly newSwitchId?: (input: { readonly ref: string; readonly seat: string }) => string;
 };
 
 const buildFixture = (label: string, options: FixtureOptions = {}) => {
@@ -172,6 +179,13 @@ const buildFixture = (label: string, options: FixtureOptions = {}) => {
             return `episode-${episodeOrdinal}`;
           },
           repository: REPOSITORY,
+          ...(options.seatsForProfile === undefined
+            ? {}
+            : { seatsForProfile: options.seatsForProfile }),
+          ...(options.seatSubstitute === undefined
+            ? {}
+            : { seatSubstitute: options.seatSubstitute }),
+          ...(options.newSwitchId === undefined ? {} : { newSwitchId: options.newSwitchId }),
         },
       },
     });
@@ -786,6 +800,57 @@ describe("GH-527 AC-05 the weekday window parks multiple live lanes and resumes 
       }
     } finally {
       monday.dispose();
+    }
+  });
+});
+
+
+/* ------------------------------------------------------------------------- */
+/* GH-421 — the shared switch-or-park layer on the resident daemon watch      */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-421 a later eligible profile switches the affected seat instead of parking", () => {
+  test("the daemon watch stops once, switches the seat, appends no park record, and records seatSwitches on the lane", async () => {
+    const fixture = buildFixture("switch-not-park", {
+      seatsForProfile: (profile) => [
+        {
+          seat: "pm",
+          provider: "coding-plan",
+          model: "coding-plan/claude-opus",
+          ...(profile === undefined ? {} : { profile }),
+        },
+      ],
+      seatSubstitute: () => ({
+        seat: "pm",
+        toProvider: "deepseek",
+        toModel: "deepseek/deepseek-reasoner",
+        toProfile: "backup",
+        cause: "peak-window",
+      }),
+      newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}-1`,
+    });
+    try {
+      fixture.clock.advanceTo(OPEN_AT);
+      await fixture.runCycle();
+      expect(fixture.stopCalls).toHaveLength(1);
+      expect(fixture.readParks()).toEqual([]);
+      const lanes = fixture.readLanes();
+      expect(lanes.ok).toBe(true);
+      if (!lanes.ok) return;
+      const latest = lanes.records.at(-1);
+      expect(latest?.seatSwitches).toHaveLength(1);
+      expect(latest?.seatSwitches?.[0]).toMatchObject({
+        switchId: "switch-GH-900-pm-1",
+        seat: "pm",
+        fromProvider: "coding-plan",
+        fromModel: "coding-plan/claude-opus",
+        toProvider: "deepseek",
+        toModel: "deepseek/deepseek-reasoner",
+        toProfile: "backup",
+        cause: "peak-window",
+      });
+    } finally {
+      fixture.dispose();
     }
   });
 });

@@ -26,6 +26,7 @@ import { PRODUCTION_DEFAULTS } from "../../packages/core/src/config/defaults";
 import {
   decidePeakResumes,
   decidePeakStops,
+  decidePeakWatch,
 } from "../../packages/core/src/domain/daemon-peak-pause";
 import {
   createProfileProbePort,
@@ -550,5 +551,75 @@ describe("GH-529 TC-03 the in-flight watch consumes the same effective policy ru
       },
     ]);
     expect(atEnd.refusals).toEqual([]);
+  });
+});
+
+
+describe("GH-421 the switch-or-park layer consumes the same effective rules", () => {
+  test("an open effective window switches an affected seat to a later eligible profile; a disabled profile switches and parks nothing", () => {
+    const rules: ProviderProfilePeakRules = {
+      windows: [
+        {
+          timezone: "UTC",
+          startSecondsOfDay: 6 * 3_600,
+          endSecondsOfDay: 10 * 3_600,
+          multiplier: 2,
+          bufferBeforeSeconds: 0,
+          bufferAfterSeconds: 0,
+        },
+      ],
+      graceSecondsDefault: 60,
+      graceSecondsMax: 60,
+    };
+    const lane = {
+      ref: "GH-1",
+      providerProfile: "p-enabled",
+      sessionId: "session-1",
+      seats: [
+        {
+          seat: "pm",
+          provider: "coding-plan",
+          model: "coding-plan/claude-opus",
+          profile: "p-enabled",
+        },
+      ],
+    };
+    const substitute = () => ({
+      seat: "pm",
+      toProvider: "deepseek",
+      toModel: "deepseek/deepseek-reasoner",
+      toProfile: "p-later",
+      cause: "peak-window" as const,
+    });
+    const enabled = decidePeakWatch({
+      lanes: [lane],
+      rulesFor: (profile) => (profile === "p-enabled" ? rules : undefined),
+      nowMs: Date.parse("2026-12-14T07:00:00.000Z"),
+      parkedRefs: [],
+      newEpisodeId: () => "episode-1",
+      nowIso: () => "2026-12-14T07:00:00.000Z",
+      seatSubstitute: substitute,
+      newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}`,
+    });
+    expect(enabled.stops).toEqual([]);
+    expect(enabled.switches).toHaveLength(1);
+    expect(enabled.switches[0]).toMatchObject({
+      ref: "GH-1",
+      toProfile: "p-later",
+      graceSeconds: 60,
+      windowEnd: "2026-12-14T10:00:00.000Z",
+    });
+    const disabled = decidePeakWatch({
+      lanes: [{ ...lane, providerProfile: "p-disabled" }],
+      rulesFor: () => undefined,
+      nowMs: Date.parse("2026-12-14T07:00:00.000Z"),
+      parkedRefs: [],
+      newEpisodeId: () => "episode-2",
+      nowIso: () => "2026-12-14T07:00:00.000Z",
+      seatSubstitute: substitute,
+      newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}`,
+    });
+    expect(disabled.switches).toEqual([]);
+    expect(disabled.stops).toEqual([]);
   });
 });

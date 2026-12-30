@@ -11,7 +11,15 @@
 /** The declared kind order per event topic (DEC-A; GH-294 TDR-0029 D2 for v2). */
 export const CONTRACT_KINDS = {
   "queue.graph": ["entry", "dependency-edge", "release", "remove", "park-edge"],
-  "dispatch.attempt": ["started", "refused", "completed", "stop", "parked", "resumed"],
+  "dispatch.attempt": [
+    "started",
+    "refused",
+    "completed",
+    "stop",
+    "parked",
+    "resumed",
+    "switched",
+  ],
   "phase.state": ["began", "completed", "reopened"],
   "blockers.state": ["published", "updated", "cleared"],
 } as const;
@@ -70,6 +78,18 @@ export const CONTRACT_PAYLOAD_FIELDS: Readonly<Record<string, Readonly<Record<st
         "episodeId",
       ],
       resumed: ["ref", "sessionRef", "branch", "reDispatched", "resumedAt", "episodeId"],
+      switched: [
+        "ref",
+        "seat",
+        "fromProvider",
+        "fromModel?",
+        "toProvider",
+        "toModel",
+        "toProfile",
+        "cause",
+        "switchedAt",
+        "episodeId?",
+      ],
     },
     "phase.state": {
       began: ["changeRef", "phaseId", "timestamp"],
@@ -90,7 +110,7 @@ export const CONTRACT_PAYLOAD_FIELDS: Readonly<Record<string, Readonly<Record<st
     },
   };
 
-/** The four S17 shapes, declared under taxonomy v2 (GH-294 DEC-3, TDR-0029 D2). */
+/** The four S17 shapes, declared under taxonomy v2 (GH-294 DEC-3, TDR-0029 D2); v3 adds `switched`. */
 export const S17_KIND_NAMES = ["stop", "parked", "resumed", "park-edge"] as const;
 
 /** One surface invocation in the exit decision table (TC-EVT-014). */

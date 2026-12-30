@@ -308,9 +308,9 @@ describe("TC-EVT-006 one declaration, two consumers", () => {
     const declared = declaredKindNames();
     const emitted = declaredEmittedNames();
     // `completed` is declared on two topics, so the distinct emitted NAME set
-    // is 16 under v2: the twelve delivered names plus the four peak-pause
-    // additions (GH-294 TDR-0029 D2).
-    expect(emitted.size).toBe(16);
+    // is 17 under v3: the twelve delivered names plus the four peak-pause
+    // additions and `switched` (GH-294 TDR-0029 D2).
+    expect(emitted.size).toBe(17);
     const projection = evidenceOf(PROJECTION_MODULE, declared);
     // Bidirectional: a kind the projection emits but the declaration does not
     // own fails, and a declared emitted kind the projection has no literal for

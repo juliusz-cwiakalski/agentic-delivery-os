@@ -135,6 +135,34 @@ describe("TC-EVT-027 emitted kind sets equal the declared emitted sets", () => {
         episodeId: "episode-700",
         recordedAt: "2026-11-12T10:00:06.000Z",
       });
+      // GH-421: a dispatch.lane record carrying a seat switch emits `switched`.
+      appendRaw(harness, "dispatch.lane", "dispatch.lanes:GH-700", {
+        schema: "delivery.dispatch.lane.v1",
+        ref: "GH-700",
+        repository: "github.com/example/repo",
+        attemptId: "ATT-700-merged",
+        sessionId: "session-GH-700",
+        harnessKind: "opencode",
+        owner: { processId: 4242, startedAt: "2026-11-12T10:00:00.000Z" },
+        iterationOrdinal: 1,
+        restartsConsumed: 0,
+        state: "active",
+        seatSwitches: [
+          {
+            switchId: "switch-GH-700-impl-1",
+            seat: "implementation",
+            fromProvider: "provider-a",
+            fromModel: "provider-a/model-a",
+            fromProfile: "profile-a",
+            toProvider: "provider-b",
+            toModel: "anthropic/model-b",
+            toProfile: "profile-b",
+            cause: "peak-window",
+            switchedAt: "2026-11-12T10:00:06.000Z",
+          },
+        ],
+        recordedAt: "2026-11-12T10:00:06.000Z",
+      });
       appendRaw(harness, "queue.park", "queue.parks:GH-701:hold", {
         schema: "delivery.queue.park.v1",
         ref: "GH-701",

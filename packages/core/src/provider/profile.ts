@@ -674,6 +674,112 @@ export const selectProfile = (
   return { ok: true, outcome: "selected", decision, events: [selectionEvent] };
 };
 
+/**
+ * The pure seat-substitution seam a running-lane watch injects (GH-421 DEC-01,
+ * DEC-06). It evaluates the preference chain over recorded availability and the
+ * injected instant only: no fetch, no write, no ambient clock, and it returns
+ * the first later eligible profile's seat for the affected seat, or undefined
+ * when no later profile supplies a valid available seat.
+ */
+export type SeatSubstitutionInput = {
+  readonly profiles: ProviderProfileConfiguration;
+  readonly probe: ProfileProbePort;
+  readonly nowMs: number;
+  readonly seat: string;
+  readonly fromModel?: string;
+  readonly fromProfile?: string;
+  readonly agent?: string;
+  readonly requireVision?: boolean;
+  readonly zoneFacts?: (zone: string) => ProviderZoneFacts | undefined;
+};
+
+export type SeatSubstitutionResult = {
+  readonly seat: string;
+  readonly fromProvider: string;
+  readonly fromModel: string;
+  readonly fromProfile?: string;
+  readonly toProvider: string;
+  readonly toModel: string;
+  readonly toProfile: string;
+};
+
+export const substituteSeat = (
+  input: SeatSubstitutionInput,
+): SeatSubstitutionResult | undefined => {
+  const chain = input.profiles.preferenceChain;
+  const order =
+    chain !== undefined && chain.order.length > 0
+      ? chain.order
+      : Object.keys(input.profiles.profiles);
+  if (order.length === 0) return undefined;
+  const memo = new Map<string, ProfileProviderAvailability>();
+  const availability = (providerName: string): ProfileProviderAvailability => {
+    const cached = memo.get(providerName);
+    if (cached !== undefined) return cached;
+    let verdict: ProfileProviderAvailability;
+    try {
+      verdict = input.probe.probe(providerName);
+    } catch {
+      verdict = unavailable(providerName);
+    }
+    memo.set(providerName, verdict);
+    return verdict;
+  };
+  const profileOf = (name: string | undefined): ProviderProfile | undefined =>
+    name === undefined ? undefined : input.profiles.profiles[name];
+  const baseProfileName =
+    input.fromProfile ??
+    (order.find((name) => profileOf(name)?.seats[input.seat] !== undefined) ?? order[0]);
+  const baseProfile = profileOf(baseProfileName);
+  const declaredModel = baseProfile?.seats[input.seat]?.model;
+  const fromModel = input.fromModel ?? declaredModel;
+  if (fromModel === undefined) return undefined;
+  const fromProvider = modelProvider(fromModel) ?? "";
+  const startIndex = baseProfileName === undefined ? 0 : order.indexOf(baseProfileName);
+  const start = startIndex < 0 ? 0 : startIndex + 1;
+  const zoneFactsFor = input.zoneFacts ?? utcOnlyZoneFacts;
+  const candidateEligible = (candidate: ProviderProfile): boolean => {
+    for (const providerName of candidate.providers) {
+      if (!availability(providerName).available) return false;
+    }
+    const peakRules = effectivePeakRulesFor(candidate);
+    if (peakRules !== undefined) {
+      for (const window of peakRules.windows) {
+        const facts = zoneFactsFor(normaliseZoneName(window.timezone));
+        if (facts === undefined) return false;
+        if (evaluateEffectivePeakWindow(window, input.nowMs, facts).open) return false;
+      }
+    }
+    return true;
+  };
+  for (let index = start; index < order.length; index += 1) {
+    const candidateName = order[index];
+    if (candidateName === undefined || candidateName === baseProfileName) continue;
+    const candidate = input.profiles.profiles[candidateName];
+    if (candidate === undefined) continue;
+    const seat = candidate.seats[input.seat];
+    if (seat === undefined) continue;
+    if (input.requireVision === true) {
+      const target = targetSeatName(candidate, input.agent);
+      if (target === input.seat && seat.capability !== "vision-capable") continue;
+    }
+    if (!candidateEligible(candidate)) continue;
+    const toProvider = modelProvider(seat.model);
+    if (toProvider === undefined || toProvider === fromProvider) continue;
+    if (!availability(toProvider).available) continue;
+    return {
+      seat: input.seat,
+      fromProvider,
+      fromModel,
+      ...(baseProfileName === undefined ? {} : { fromProfile: baseProfileName }),
+      toProvider,
+      toModel: seat.model,
+      toProfile: candidate.name,
+    };
+  }
+  return undefined;
+};
+
 /* ------------------------------------------------------------------------- *
  * Spawn-time resolution (GH-234 F-8, DEC-3, DEC-6).
  *

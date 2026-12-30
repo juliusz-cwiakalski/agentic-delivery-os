@@ -490,3 +490,13 @@ describe("TC-DAEMON-063/070 the production configuration-acquisition path", () =
     }
   }, 30_000);
 });
+
+
+describe("GH-421 daemon composition forwards the shared peak-pause watch", () => {
+  test("daemon-compose passes supervision.peakPause into runSupervisionCycle", () => {
+    const source = readFileSync(join(process.cwd(), "packages/cli/src/daemon-compose.ts"), "utf8");
+    expect(source).toContain("peakPause");
+    expect(source).toContain("runSupervisionCycle");
+    expect(source).toMatch(/supervision\.peakPause/);
+  });
+});
