@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-340"
-revision: 15
+revision: 16
 generatedBy: "contract revise@0.1.0"
 title: "M3-S6: Multi-tracker per product (M3)"
 kind: "feature"
@@ -205,8 +205,8 @@ work:
         - "packages/core/src/index.ts"
         - "tests/behaviour/projects-config.test.ts"
         - "tests/behaviour/local-product-declaration.test.ts"
-        - "tests/behaviour/config-schema.test.ts"
-        - "tests/structure/config-contract.test.ts"
+        - {path: "tests/behaviour/config-schema.test.ts", access: "read"}
+        - {path: "tests/structure/config-contract.test.ts", access: "read"}
         - "tests/structure/inventory.json"
         - "tests/structure/content-inventory.test.ts"
         - "tests/fixtures/ports/v1-contract-inventory.json"
@@ -242,8 +242,8 @@ work:
             - "tests/structure/inventory.json"
             - "tests/structure/content-inventory.test.ts"
             - "tests/fixtures/ports/v1-contract-inventory.json"
-            - "tests/behaviour/config-schema.test.ts"
-            - "tests/structure/config-contract.test.ts"
+            - {path: "tests/behaviour/config-schema.test.ts", access: "read"}
+            - {path: "tests/structure/config-contract.test.ts", access: "read"}
           verify: [{cite: "cmd-content-inventory"}, {cite: "cmd-contract-inventory"}, {cite: "cmd-config-schema"}, {cite: "cmd-config-contract"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}]
       verify: [{cite: "cmd-projects-config"}, {cite: "cmd-local-product"}, {cite: "cmd-credential-layers"}, {cite: "cmd-config-schema"}, {cite: "cmd-config-contract"}, {cite: "cmd-content-inventory"}, {cite: "cmd-contract-inventory"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}, {cite: "cmd-projects-groups-list"}, {cite: "cmd-projects-groups-envelope"}]
       dependsOn: ["PH-01"]
