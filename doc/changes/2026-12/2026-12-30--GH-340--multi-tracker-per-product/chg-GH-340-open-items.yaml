@@ -1,0 +1,16 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-340"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-be24fc00fa1e8b9df47c5d0e0b8e4417"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "Cross-lane hard path lock: live lane GH-397 held tests/behaviour/credential-layer-sources.test.ts, refusing GH-340 PH-03 phase commit (commit.path.hard-locked); GH-340 relocated TC-07 coverage to projects-config.test.ts and restored the shared suite."
+    owner: "pm"
+    askedAt: "2026-12-30T16:37:08.550Z"
+    expires: "2026-12-31T00:00:00Z"
+    default: "Relocation off the shared suite avoids the lock; no owner action required."
+decisions: []
