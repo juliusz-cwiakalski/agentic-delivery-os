@@ -426,3 +426,20 @@ notes:
       mid-delivery. Next: PH-04.
     type: info
     date: "2026-12-30"
+
+  - text: >-
+      PH-03 completed (executor coder): path-sync revisions 16 (a65d9fe8a,
+      added core/src/app/dispatch-lane-view.ts) and 17 (baa58afeb, added
+      tests/structure/content-inventory.test.ts); steps PH-03-S01 (commit
+      db2db7950), PH-03-S02 (commit 15afb67e9) and PH-03-S03 (commit
+      b4b1aa3a3) landed; phase commit 29ecc56a4 `feat(commit): expose switched
+      and parked states on surfaces`. Verify: cmd-surfaces 128 pass / 11 files;
+      pnpm typecheck exit 0; jaiship preflight GH-421 exit 0 (verdict=pass
+      checks=8 misses=0; log tmp/tmpdir/gh421-preflight.log). Deviations:
+      contract revisions 16/17 added two PH-03 paths via path-sync; handover
+      entry shortened for the phase-commit 1200-char cap. No blockers. Next:
+      PH-04 (Record substituted seats in PR and merge preflight, AC-10/AC-11)
+      dispatched to @coder; production.ts is declared in PH-04, note PH-02
+      handover risk that unexpiredStandingPark was peak-window-only.
+    type: info
+    date: "2026-12-30"
