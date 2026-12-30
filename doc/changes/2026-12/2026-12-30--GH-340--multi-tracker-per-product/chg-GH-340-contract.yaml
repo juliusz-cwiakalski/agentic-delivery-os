@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-340"
-revision: 2
-generatedBy: "contract add@0.1.0"
+revision: 3
+generatedBy: "contract revise@0.1.0"
 title: "M3-S6: Multi-tracker per product (M3)"
 kind: "feature"
 changeType: "feat"
@@ -217,7 +217,7 @@ work:
             - "packages/core/src/domain/project-groups.ts"
           verify: [{cite: "cmd-projects-config"}, {cite: "cmd-local-product"}, {cite: "cmd-config-schema"}, {cite: "cmd-config-contract"}, {cite: "cmd-typecheck"}]
         - id: "PH-02-S03"
-          action: "Extend tests/behaviour/projects-config.test.ts with TC-01 product integration validation/data-only rejection/legacy compatibility, TC-04 ref carrier and unique/typed resolution, TC-05 routing and transfer zero-provider-call cases, TC-08 logical issue identity distinct-repo/one-clone cases and TC-17 logical boundary case; extend tests/behaviour/local-product-declaration.test.ts with TC-02 live/legacy document integrations cases; extend tests/behaviour/credential-layers.test.ts with TC-03 credential role/default selection cases; keep existing base assertions green and never edit the declared acceptance path."
+          action: "Extend tests/behaviour/projects-config.test.ts with TC-01 product integration validation/data-only rejection/legacy compatibility, TC-04 ref carrier and unique/typed resolution, the pure-router TC-05 zero-provider-call refusal cases and pure-transfer-planner TC-06 cases that import only PH-02 core modules, TC-08 logical issue identity distinct-repo/one-clone cases and TC-17 logical boundary case; extend tests/behaviour/local-product-declaration.test.ts with TC-02 live/legacy document integrations cases; extend tests/behaviour/credential-layers.test.ts with TC-03 credential role/default selection cases; keep existing base assertions green and never edit the declared acceptance path."
           paths:
             - "tests/behaviour/projects-config.test.ts"
             - "tests/behaviour/local-product-declaration.test.ts"
@@ -239,7 +239,7 @@ work:
         nextInputs: ["Pure tracker identity, product integrations validation, ref/routing/identity model and extended suites from PH-02"]
     - id: "PH-03"
       title: "Wire tracker composition and identity history"
-      goal: "Deliver the host-layer membership pin reader and production tracker composition wiring GitHub Issues and Jira backlog adapters over injected transports and credential role selection, route reads/writes by resolved tracker identity with zero provider calls on every refusal, attach resolved trackerIdentity additively to closeout observation/history and capsule event payloads without schema bump or migration, extend existing base-green suites with GH-340 pin/history/capsule cases, keep packages/core/src/state/** and physical storage untouched, and never edit the declared acceptance path."
+      goal: "Deliver the host-layer membership pin reader and production tracker composition wiring GitHub Issues and Jira backlog adapters over injected transports and credential role selection, route reads/writes by resolved tracker identity with zero provider calls on every refusal, attach resolved trackerIdentity additively to closeout observation/history and capsule event payloads without schema bump or migration, extend existing base-green suites with GH-340 routing/migration, pin/history/capsule cases over counting and stateful doubles, keep packages/core/src/state/** and physical storage untouched, and never edit the declared acceptance path."
       criteria: ["AC-03", "AC-04", "AC-05", "AC-06", "AC-07", "AC-08", "AC-12"]
       paths:
         - {path: "packages/adapters/src/file/product-membership-config.ts", edit: "add"}
@@ -249,6 +249,7 @@ work:
         - "packages/core/src/contracts/capsule.ts"
         - "packages/core/src/contracts/closeout.ts"
         - "packages/core/src/contracts/index.ts"
+        - "tests/behaviour/projects-config.test.ts"
         - "tests/behaviour/credential-layer-sources.test.ts"
         - "tests/behaviour/closeout-members.test.ts"
         - "tests/behaviour/closeout-plan.test.ts"
@@ -267,10 +268,11 @@ work:
             - "tests/structure/content-inventory.test.ts"
           verify: [{cite: "cmd-credential-sources"}, {cite: "cmd-content-inventory"}, {cite: "cmd-typecheck"}]
         - id: "PH-03-S02"
-          action: "Add packages/cli/src/tracker-composition.ts and wire it in packages/cli/src/production.ts: resolve a work item ref through the pure tracker router and host membership pin before any adapter/provider call, select credentials by existing host binding/product request/default selection with the product integration credential role, construct GitHub Issues and Jira backlog tracker adapters over injected transports with configured jira site/workflows, route reads/writes only to the resolved tracker container with no cross-tracker fallback, refuse every typed tracker error with zero provider calls and no event/history write, and keep live network EC-5 end-to-end Jira delivery out of scope."
+          action: "Add packages/cli/src/tracker-composition.ts and wire it in packages/cli/src/production.ts: resolve a ref through the pure tracker router and host membership pin before any adapter/provider call, select credentials via existing binding/product request/default selection with the product integration credential role, construct GitHub Issues and Jira backlog adapters over injected transports with configured site/workflows, route reads/writes only to the resolved container with no cross-tracker fallback, refuse every typed error with zero provider calls and no event/history write, keep live EC-5 Jira delivery out of scope, and extend tests/behaviour/projects-config.test.ts with TC-05 routed read/write cases over counting transports and the TC-06 Jira+GitHub-Issues migration scenario over stateful doubles (ambiguous transfer tracker.transfer-ambiguous zero calls/no writes; history/events keep source and target identity; tests only, no migration command)."
           paths:
             - {path: "packages/cli/src/tracker-composition.ts", edit: "add"}
             - "packages/cli/src/production.ts"
+            - "tests/behaviour/projects-config.test.ts"
           verify: [{cite: "cmd-projects-config"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}]
         - id: "PH-03-S03"
           action: "In packages/core/src/contracts/capsule.ts add optional trackerIdentity only to CAPSULE_PAYLOAD_FIELDS for closeout.step and step.done, and in packages/core/src/contracts/closeout.ts add optional trackerIdentity to CrossRepositoryCloseoutObservation and CloseoutOperationRecord; keep delivery.capsule.event.v5, accepted v1-v5 ids, required fields, record kinds and payload schema constants unchanged, add no state-additivity baseline change or migration, and write resolved tracker identity only after unique resolution with refusals writing nothing and no secret/absolute host path."
