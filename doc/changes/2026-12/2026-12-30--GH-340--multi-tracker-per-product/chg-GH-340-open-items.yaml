@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-340"
-revision: 5
+revision: 6
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-12a5ac04379f60e34c58a69b7fd61aa5"
+  key: "idem-d74a3aeb08a28ad431982b87586db6f7"
   outcome: "applied"
 blockers: []
 questions:
@@ -19,8 +19,4 @@ questions:
     askedAt: "2026-12-30T17:29:32.838Z"
     expires: "2026-12-31T00:00:00Z"
     default: "Defer the locked decision index/register edits until GH-421 releases; reapply and commit the TDR-0103 rows then."
-  - ref: 4
-    text: "owner gate: data requires data sign-off (packages/core/src/contracts/capsule.ts is a data surface: additive optional trackerIdentity only, no state record kind/schema/migration)"
-    owner: "owner"
-    askedAt: "2026-12-30T18:18:59.943Z"
 decisions: []
