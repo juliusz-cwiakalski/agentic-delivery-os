@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-421"
-revision: 1
+revision: 2
 generatedBy: "step handover"
 handovers:
   - phase: "PH-02"
@@ -20,3 +20,11 @@ handovers:
         bytes: 180
         runId: "step-write"
         summary: "3 step event(s) recorded in PH-02"
+  - phase: "PH-03"
+    done:
+      - "PH-03: switched facts and extended park surfaces."
+    deviations: []
+    openRisks: []
+    nextInputs:
+      - "Switched seats and new park causes from PH-02"
+    evidence: []
