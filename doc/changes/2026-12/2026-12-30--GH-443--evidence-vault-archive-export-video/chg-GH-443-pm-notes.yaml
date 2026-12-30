@@ -43,3 +43,9 @@ notes:
   - text: "Pre-code read round 2 (reader=pre-code-reader, round=2, targeted rev 4->rev 7 delta, report readiness-review/readiness-iter-2.md): READY/PASS (verdict commit 85f281a85; RFIND-01..07 all confirmed FIXED and closed by the pass verdict). New RFIND-08 useful non-material (goal.docs includes the two doc/planning pages owned by coder PH-05) raised in commit 5ddcafdcd and accepted by PM with expiry 2027-03-31. All facets PASS; no material finding stands. Fold pre_code_read complete; next: workflow next to advance to delivery and execute PH-01 via @coder."
     type: info
     date: "2026-12-30"
+  - text: "PH-01-S03 and PH-01-S01 complete by @coder (commits 9e9b0a224 baseline 50 pass/7 files and b9f4b89a8 contracts/types; pnpm typecheck exit 0). PH-01-S02 blocked: step.done rendered body 1357 > 1200 cap because PH-01-S02 action was 1204 chars; contract-author shortened six over-budget step actions in contract revision 8 (commit 278b35837, actions now 769..898). Incident: contract revision 8's commit swept the coder's uncommitted PH-01-S02 source files into commit 278b35837 (commit primitive stages the whole worktree); the code is preserved in that commit and PH-01-S02 still needs its step.done event. Next: coder retries PH-01-S02 step done (verify green) and continues PH-02..PH-03."
+    type: info
+    date: "2026-12-30"
+  - text: "Retro: a coder left uncommitted PH-01-S02 work in the worktree while the PM dispatched @contract-author to shorten step actions; the contract write commit swept those files into the contract revision commit. Prevent recurrence by landing or stashing a coder step's working-tree changes before any other writer runs, and by measuring rendered step.done body length (action + ~153 chars) with <=900-char actions before delivery starts."
+    type: retro
+    date: "2026-12-30"
