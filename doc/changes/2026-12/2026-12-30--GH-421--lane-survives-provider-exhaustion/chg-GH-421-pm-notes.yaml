@@ -509,3 +509,29 @@ notes:
       PH-06-S03 compatibility/scope checks and allowances confirmation.
     type: info
     date: "2026-12-30"
+  - text: >-
+      PH-06 completed (executor coder): doc-conformance TC-21 extended with the
+      peak-window no-eligible park branch and condition mapping, daemon.lane
+      switched facts, status switched facts, the shared switch-or-park layer,
+      and a GH-421 changeset pin (five packages minor, testkit absent,
+      non-empty summary and Rollback); changeset verified as the single added
+      five-package minor changeset; .jaiship/config.yaml, CI workflows, package
+      versions, lockfile and pre-existing changesets untouched. Compatibility
+      gates fixed and verified: biome format on 23 GH-421 files; 27 per-test
+      timeouts declared; verify-gates domain uses a local substituted-seat
+      type (no messages import); production passes readSubstitutedSeats
+      through VerifyGatesRuntimeOptions; provider-profile construction census
+      5->6; verify-gates read budget 2->4 for the two lane-ledger reads;
+      pm-notes absolute path sanitized. Contract path-sync revisions 20-22
+      added the 23 formatting paths, 3 timeout paths, production.ts,
+      verify-gates.ts, verify-gates-read-budget.test.ts and
+      provider-profile-hermetic.test.ts to PH-06. Verify: cmd-docs 339 pass 0
+      fail 1653 expects; cmd-compat 577 pass 0 fail (19 files); pnpm
+      typecheck exit 0; pnpm check green (18656 pass 0 fail, 2001 files);
+      lint change pass at rev 22. Steps: PH-06-S01 d5e9cbff7 (work
+      1a34d0471), PH-06-S02 1563e3864, PH-06-S03 landed. Rollback is a normal
+      revert of the change commits including the changeset. Open risk:
+      production unexpiredStandingPark stays peak-window-only (TDR-0103 D-8;
+      out of PH-06 scope). Next: review.
+    type: info
+    date: "2026-12-30"

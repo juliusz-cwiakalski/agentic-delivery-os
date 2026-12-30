@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-421"
-revision: 4
+revision: 5
 generatedBy: "step handover"
 handovers:
   - phase: "PH-02"
@@ -51,4 +51,16 @@ handovers:
       - "Register last_updated pinned at 2026-12-29; production seam limits documented."
     nextInputs:
       - "Reconciled docs and TDR-0103 read back by PH-06."
+    evidence: []
+  - phase: "PH-06"
+    done:
+      - "PH-06-S01: doc-conformance pins; cmd-docs green."
+      - "PH-06-S02: changeset verified; cmd-compat green."
+      - "PH-06-S03: scope confirmed; typecheck+check green."
+    deviations:
+      - "path-sync rev 20-22 added fix paths to PH-06."
+      - "formatted 23 files; 27 timeouts; pins fixed."
+    openRisks:
+      - "production unexpiredStandingPark peak-window-only."
+    nextInputs: []
     evidence: []
