@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-421"
-revision: 24
-generatedBy: "contract revise@0.1.0"
+revision: 25
+generatedBy: "contract path-sync@0.1.0"
 title: "Keep a running lane alive through provider exhaustion and peak windows by moving affected seats, parking only when no profile is eligible"
 kind: "feature"
 changeType: "feat"
@@ -739,6 +739,8 @@ work:
         - "tests/behaviour/"
         - "tests/behaviour/dispatch-peak-preservation.test.ts"
         - "tests/behaviour/dispatch-peak-result.test.ts"
+        - "packages/core/src/app/daemon-supervision.ts"
+        - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-07-S01"
           action: "Bind production conditionsFor over provider.park/provider.observation (quota-exhausted reset expiry, balance-below-floor no expiry); extend unexpiredStandingPark and resume availabilityFor to all causes; keep profile context per spawn/switch with substituted seat model; mount daemon peakPause via daemon-compose. Details: note implementation-decision-details."
