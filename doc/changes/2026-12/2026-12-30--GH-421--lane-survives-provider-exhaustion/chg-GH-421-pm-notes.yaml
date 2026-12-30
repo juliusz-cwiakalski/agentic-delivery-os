@@ -638,3 +638,24 @@ notes:
       reconciliation.
     type: info
     date: "2026-12-30"
+
+  - text: >-
+      Remediation contract revision 24 (commits b23d72865, 686c5b7e4) added PH-07
+      (Wire production watch and close mutation gaps, executor coder, TC-36..TC-40)
+      and PH-08 (Reconcile TDR and docs with production wiring, executor doc-syncer);
+      lint change pass, plan validate valid, preflight pass 8 checks 0 misses.
+      PH-07 completed (executor coder): steps PH-07-S01 (commit b18f48e43) and
+      PH-07-S02 (commit 2af37e424) landed; phase commit fb1dce7c5 `feat(commit):
+      wire production watch and close mutation gaps`; contract path-sync rev 25
+      (23a2352e0). Verify: cmd-switch 322 pass 0 fail (24 files); cmd-park 292
+      pass 0 fail (25 files); pnpm typecheck exit 0; pnpm build exit 0; changed
+      biome check 0 errors; content-inventory 14 pass; lint change pass at rev 25.
+      Delivered: production conditionsFor over provider.park/provider.observation
+      (quota-exhausted reset expiry, balance-below-floor no expiry), all-cause
+      unexpiredStandingPark/parkedRefs/availabilityFor, per-spawn/switch profile
+      context with substituted seat model, daemon peakPause mounted through
+      daemon-compose supervise-only, balance-below-floor classified stop, TC-36..TC-40
+      killing RFIND-14..19. No blockers. Next: PH-08 doc-syncer reconciliation
+      (S01 TDR-0103 update via @decision-advisor dispatched, then S02/S03).
+    type: info
+    date: "2026-12-30"
