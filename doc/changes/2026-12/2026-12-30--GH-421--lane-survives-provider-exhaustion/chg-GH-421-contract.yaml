@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-421"
-revision: 12
-generatedBy: "contract set@0.1.0"
+revision: 13
+generatedBy: "contract revise@0.1.0"
 title: "Keep a running lane alive through provider exhaustion and peak windows by moving affected seats, parking only when no profile is eligible"
 kind: "feature"
 changeType: "feat"
@@ -261,6 +261,7 @@ work:
         - "tests/conformance/dispatch/dispatch-parity-lane-resume.test.ts"
         - "packages/core/src/domain/index.ts"
         - "packages/core/src/provider/index.ts"
+        - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-01-S01"
           action: "Implement shared switch-or-park watch in provider/profile.ts, domain/daemon-peak-pause.ts (boundary-pure; inject pure seat substitution from app callers), app/dispatch-peak-pause.ts, dispatch.ts, daemon-supervision.ts, cli/daemon-compose.ts and production.ts with lane/daemon contract fields and re-exports: switch seats for later spawns via injected seam, grace-stop and preserved-restart running sessions on same branch/worktree, return between sessions closing endedAt, record capped seatSwitches, resolve profile context per spawn/switch; update declared contract/export/parity tests; route no-eligible seats to PH-02. Details: note implementation-decision-details."
@@ -313,7 +314,7 @@ work:
             - "tests/golden/events-reference-page.test.ts"
           verify: [{cite: "cmd-taxonomy"}, {gate: "ts-typecheck"}]
         - id: "PH-01-S03"
-          action: "Extend declared peak-watch, preservation, return-to-bound, daemon/shared-decision and parity tests for TC-01/TC-02/TC-07: both watches share switch-or-park behavior, zero in-window calls, one grace stop with preserved restart on same branch/worktree, bounded seatSwitches and switched frames, parity exact keys, TC-32/TC-33 green. Details: note implementation-decision-details."
+          action: "Extend declared peak-watch, preservation, return-to-bound, daemon/shared-decision and parity tests for TC-01/TC-02/TC-07: shared switch-or-park behavior, zero in-window calls, one grace stop with preserved restart same branch/worktree, bounded seatSwitches and switched frames, parity exact keys, TC-32/TC-33 green; update EXECUTABLE_ALLOWANCES in tests/structure/content-inventory.test.ts for DISPATCH_MAX_SEAT_SWITCHES, DISPATCH_SEAT_SWITCH_CAUSES, effectivePeakSeats, appendBoundedSeatSwitch, reconcileSeatSwitches, decidePeakWatch and substituteSeat. Details: note implementation-decision-details."
           paths:
             - "tests/behaviour/dispatch-peak-watch.test.ts"
             - "tests/behaviour/dispatch-peak-preservation.test.ts"
@@ -334,6 +335,7 @@ work:
             - "tests/behaviour/daemon-lane-supervision.test.ts"
             - "tests/structure/daemon-production-composition.test.ts"
             - "tests/conformance/dispatch/dispatch-parity-lane-resume.test.ts"
+            - "tests/structure/content-inventory.test.ts"
           verify: [{cite: "cmd-switch"}, {gate: "ts-typecheck"}]
       verify: [{cite: "cmd-switch"}, {cite: "cmd-taxonomy"}, {gate: "ts-typecheck"}]
       dependsOn: []
@@ -381,7 +383,7 @@ work:
         - "tests/types/queue-scheduling.type-test.ts"
       steps:
         - id: "PH-02-S01"
-          action: "Extend packages/core/src/contracts/queue.ts QUEUE_PARK_CAUSES from 6 to 8 appending quota-exhausted and balance-below-floor after the delivered six and extend QUEUE_PARK_CAUSE_CONDITION_PAIRS mapping quota-exhausted to provider-window (expiry-carrying, until required equal to the limit reset) and balance-below-floor to provider-quota (no expiry, until absent, no automatic resume); update queue-park/queue-precedence/queue-lanes helpers and the queue release --park grammar in both packages/cli/src/edge.ts and packages/cli/src/commands/queue.ts (accepted cause list includes quota-exhausted and balance-below-floor, quota-exhausted requires --until and balance-below-floor refuses --until) while delivered causes keep their positions and rules; update the closed-vocabulary pins and fixtures (tests/fixtures/queue/vocabulary/closed-sets.json provider-window count 4 and provider-quota count 2, tests/structure/queue-scheduling-contract.test.ts, tests/structure/supervision-contract.test.ts, tests/structure/supervision-park-vocabulary.test.ts, tests/behaviour/supervision-park-writers.test.ts), update the type-level closed-union pin tests/types/queue-scheduling.type-test.ts ParkCauseUnion from its six literals to the eight literals adding quota-exhausted and balance-below-floor so pnpm typecheck/ts-typecheck compiles the extended QueueParkCause, and export inventory fixtures if any contract export changes; add no new park record field or provider vocabulary."
+          action: "Extend contracts/queue.ts QUEUE_PARK_CAUSES from 6 to 8 adding quota-exhausted and balance-below-floor; map quota-exhausted→provider-window (expiry-carrying, --until = limit reset) and balance-below-floor→provider-quota (no expiry, no --until, no auto resume); update queue-park/precedence/lanes helpers and queue release --park grammar in cli/edge.ts and commands/queue.ts (quota-exhausted requires --until; balance-below-floor refuses it; delivered causes unchanged); update closed-vocabulary pins/fixtures and ParkCauseUnion type-test to eight literals; refresh export fixtures if exports change; no new park field/provider vocabulary. Details: note implementation-decision-details."
           paths:
             - "packages/core/src/contracts/queue.ts"
             - "packages/core/src/domain/queue-park.ts"
@@ -401,7 +403,7 @@ work:
             - "tests/types/queue-scheduling.type-test.ts"
           verify: [{cite: "cmd-park"}, {gate: "ts-typecheck"}]
         - id: "PH-02-S02"
-          action: "Extend the shared switch-or-park decision layer and stop/park/resume machinery in packages/core/src/domain/daemon-peak-pause.ts, packages/core/src/app/dispatch-peak-pause.ts, packages/core/src/app/dispatch.ts, packages/core/src/app/daemon-supervision.ts and packages/cli/src/daemon-compose.ts for a no-eligible-seat condition under either the dispatch-owned or resident daemon watch: issue one bounded-grace stop request and append one complete episode park with cause peak-window and until equal to the effective window end, cause quota-exhausted and until equal to the limit reset, or cause balance-below-floor with no until and no automatic resume; peak-window and quota-exhausted parks map provider-window and emit stop, parked (reason equal to cause, until required) and park-edge frames and resume preserved state at window end or reset on the same branch and worktree with no second session (reDispatched false) and zero model calls to the open-window/exhausted provider between park and resume; balance-below-floor maps provider-quota, emits only park-edge with until absent and ends the run as a classified stop naming the top-up waited for; keep the watch over the providers the lane's seats use for its whole life; extend packages/core/src/domain/event-projection.ts accordingly and update projection tests and fixtures (tests/fixtures/events/projection-cases.ts, tests/behaviour/event-taxonomy-v2-compat.test.ts)."
+          action: "Extend shared switch-or-park layer and stop/park/resume (daemon-peak-pause.ts, dispatch-peak-pause.ts, dispatch.ts, daemon-supervision.ts/daemon-compose.ts) for no-eligible seats both watches: one grace stop/park as peak-window (until window end), quota-exhausted (until reset) or balance-below-floor (no until, no auto resume); peak-window/quota-exhausted emit stop/parked/park-edge and resume preserved state same branch/worktree, no second session, zero affected-provider calls; balance-below-floor maps provider-quota, only park-edge, ends classified stop naming top-up; whole-life watch; extend event-projection.ts and projection tests/fixtures. Details: note implementation-decision-details."
           paths:
             - "packages/core/src/app/dispatch-peak-pause.ts"
             - "packages/core/src/app/dispatch.ts"
@@ -413,7 +415,7 @@ work:
             - "tests/fixtures/events/projection-cases.ts"
           verify: [{cite: "cmd-park"}, {gate: "ts-typecheck"}]
         - id: "PH-02-S03"
-          action: "Extend tests/behaviour/dispatch-peak-episode.test.ts with TC-03 (quota exhaustion or peak window while running with no eligible profile: exactly one stop request, park until reset or effective window end, one stop and one parked frame plus park-edge), tests/behaviour/dispatch-peak-resume.test.ts with TC-04 (reset or window end resumes preserved state same branch/worktree, no second session, zero calls to the exhausted/open-window provider between park and resume), tests/behaviour/dispatch-peak-result.test.ts with TC-05 (below-floor classified stop naming top-up, no automatic resume, only park-edge) and tests/behaviour/dispatch-peak-standing-park.test.ts with TC-06 (no eligible profile parks with the condition-specific cause peak-window/quota-exhausted/balance-below-floor and frames, eligible supplier switches with no park, whole-life watch) and extend the resident-daemon and shared-decision tests (tests/behaviour/daemon-peak-window-park.test.ts, tests/behaviour/daemon-peak-window-resume.test.ts, tests/behaviour/daemon-peak-window-isolation.test.ts, tests/behaviour/dispatch-peak-parity.test.ts, tests/behaviour/peak-pause-determinism.test.ts, tests/checks/peak-pause-hermetic.test.ts) for the same no-eligible branches; keep the queue park suites, supervision writer/vocabulary pins and closed-sets fixture green."
+          action: "Extend dispatch-peak-episode/resume/result/standing-park.test.ts (TC-03/04/05/06) for no-eligible parks (one stop request, stop/parked/park-edge frames, until reset/window end, preserved resume same branch/worktree, no second session, zero affected-provider calls, below-floor classified stop naming top-up with only park-edge, condition causes, eligible supplier switches without park, whole-life watch); extend daemon/shared-decision tests (daemon-peak-window-park/resume/isolation, dispatch-peak-parity, peak-pause-determinism/hermetic) for no-eligible branches; keep queue park suites, supervision pins/closed-sets green. Details: note implementation-decision-details."
           paths:
             - "tests/behaviour/dispatch-peak-episode.test.ts"
             - "tests/behaviour/dispatch-peak-resume.test.ts"
@@ -601,14 +603,14 @@ work:
         - "doc/spec/features/feature-supervise.md"
       steps:
         - id: "PH-05-S01"
-          action: "PM dispatches @decision-advisor to author doc/decisions/TDR-0103-lane-survives-provider-exhaustion-park-or-move.md recording the owner-decided park-versus-move rule and its full specification (seat switch reuse of admission substitution by the shared switch-or-park decision layer used by both dispatch-owned and resident daemon watches, with the profile engine's pure seat-substitution seam injected from app-layer callers keeping packages/core/src/domain/daemon-peak-pause.ts's only domain-to-provider import ../provider/peak.js, so daemon-supervised lanes also move affected seats and park only when no profile is eligible, bounded-grace stop and preserved-state restart same branch/worktree no second session, one switched event and taxonomy v3, DISPATCH_MAX_SEAT_SWITCHES = 8 on dispatch and daemon lane records and return-between-sessions rule, park causes and condition mapping including the peak-window no-eligible branch with until equal to the effective window end, status/lanes/board facts and board no-expiry token, substituted-seat duration evidence in PR report and merge preflight, production per-spawn profile context, second-review out of scope as the coordinator's call), and add the matching rows to doc/decisions/00-index.md and doc/decisions/00-register.md."
+          action: "Dispatch @decision-advisor to author doc/decisions/TDR-0103-lane-survives-provider-exhaustion-park-or-move.md recording the park-versus-move rule/spec (shared switch-or-park layer, pure seat-substitution seam injected from app callers keeping ../provider/peak.js as daemon-peak-pause.ts's only domain-to-provider import, no-eligible park branch, grace stop/preserved restart, taxonomy v3, DISPATCH_MAX_SEAT_SWITCHES = 8, return between sessions, park causes/mapping, surfaces/no-expiry token, substitute duration evidence, per-spawn profile context, second review out of scope) and add matching rows to doc/decisions/00-index.md and 00-register.md. Details: note implementation-decision-details."
           paths:
             - {path: "doc/decisions/TDR-0103-lane-survives-provider-exhaustion-park-or-move.md", edit: "add"}
             - "doc/decisions/00-index.md"
             - "doc/decisions/00-register.md"
           verify: [{cite: "cmd-docs"}]
         - id: "PH-05-S02"
-          action: "Reconcile the declared current-truth feature specs, guides and served command pages with delivered truth: seat switching by both the dispatch-owned watch and the resident daemon watch through the shared decision layer, whole-life watch scope, park causes peak-window (until effective window end), quota-exhausted (until reset) and balance-below-floor (no auto resume) and condition mapping including peak-window no-eligible branch with stop/parked/park-edge/resumed frames, resume preserved state at window end or reset with no second session and zero calls to the affected provider, below-floor classified stop naming top-up, return to bound provider between sessions never mid-session, taxonomy v3 and dispatch.attempt switched, dispatch status/lanes/board switched facts and park visibility with the board no-expiry token, substituted-seat duration evidence in the PR report and merge preflight with second review out of scope, queue release grammar in edge and command layers, and TDR-0103; include feature-scheduling-engine.md and feature-supervise.md closed six-cause vocabulary/board PARKED updates and the served doc/planning/oss-tooling/milestones/m2/commands/board.md; preserve existing pinned phrases (including the declared no-production-peakPause-mount fact where it remains true) and front-matter distribution markers."
+          action: "Reconcile specs, guides and command pages to delivered truth: seat switching in both watches via shared layer, whole-life watch, park causes/mapping with no-eligible branch/frames, preserved resume, no second session, zero affected-provider calls, below-floor stop naming top-up, return between sessions, taxonomy v3 and dispatch.attempt switched, status/lanes/board switched/park facts and board no-expiry token, substituted-seat evidence in PR/merge preflight, second review out of scope, queue release grammar, TDR-0103; include feature-scheduling-engine.md, feature-supervise.md and M2 board.md; preserve pinned phrases/distribution markers. Details: note implementation-decision-details."
           paths:
             - "doc/spec/features/feature-provider-profiles.md"
             - "doc/spec/features/feature-provider-engine.md"
@@ -681,7 +683,7 @@ work:
             - {path: "doc/decisions/TDR-0103-lane-survives-provider-exhaustion-park-or-move.md", access: "read"}
           verify: [{cite: "cmd-compat"}, {gate: "ts-typecheck"}]
         - id: "PH-06-S03"
-          action: "Confirm compatibility and scope preservation across the completed branch: pre-change dispatch and daemon lane records without seatSwitches and pre-change events read unchanged with no migration, state routing stays 16 change-shard/47 group/65 routed kinds with no new record kind, provider contract and evidence bounds stay unchanged, new executable exports in modified source files (including DISPATCH_MAX_SEAT_SWITCHES, DISPATCH_SEAT_SWITCH_CAUSES, BOARD_BALANCE_BELOW_FLOOR_NO_RESUME, MESSAGE_SUBSTITUTED_SEAT_MAX and any other new executable exports) are added to the existing EXECUTABLE_ALLOWANCES rows in tests/structure/content-inventory.test.ts with no new source/test file, port and provider-profile export inventories and closed-vocabulary pins match, admission preflight order and the already-delivered change-artifact preflight re-run stay unchanged without duplication, review-round reviewer seat behavior and second-review policy stay untouched, queue release grammar accepts quota-exhausted only with --until and refuses --until for balance-below-floor in both edge and command layers; run all declared commands, ts-typecheck and ts-aggregate gates and record that rollback is a normal revert of the change commits including the changeset."
+          action: "Confirm compatibility/scope: pre-change lane records/events unchanged, no migration; state routing 16/47/65 kinds unchanged, no new kind; provider contract/evidence bounds unchanged; new executable exports join existing EXECUTABLE_ALLOWANCES rows in content-inventory.test.ts, no new source/test file; port/provider-profile inventories/vocabulary pins match; admission/change-artifact preflight unchanged; reviewer round/second-review policy untouched; queue release grammar: quota-exhausted requires --until, balance-below-floor refuses it in both layers; run declared commands, ts-typecheck/ts-aggregate; rollback is normal revert including changeset. Details: note implementation-decision-details."
           paths:
             - {path: "tests/checks/doc-conformance.test.ts", access: "read"}
             - {path: "tests/checks/privacy-release.test.ts", access: "read"}
