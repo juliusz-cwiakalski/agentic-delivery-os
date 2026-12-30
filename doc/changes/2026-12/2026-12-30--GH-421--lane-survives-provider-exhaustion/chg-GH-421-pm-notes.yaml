@@ -484,3 +484,28 @@ notes:
       reconciliation and doc-conformance (PH-05-S02/S03) and phase commit.
     type: info
     date: "2026-12-30"
+
+  - text: >-
+      PH-05 completed (executor doc-syncer, with @decision-advisor for
+      PH-05-S01): TDR-0103 + doc/decisions/00-index.md + 00-register.md authored
+      (PH-05-S01 landed in f3cea7ad1); 29 declared docs reconciled to delivered
+      truth and doc-conformance TC-21 refreshed (docs committed in 3db44437d);
+      contract path-sync reconciliation revision 19 (e39b38089, role
+      contract-author) removed unmodified declared write paths (PH-01 64->57,
+      PH-02 34->33, PH-04 16->15; PH-03 24, PH-05 32, PH-06 13 retained); steps
+      PH-05-S02 (commit 2e47acdbd) and PH-05-S03 (commit 3d76bf0d4, handover
+      confirmed) landed; phase commit --from-phase PH-05 reported
+      skipped-no-pending-work (all work already committed). Verify: cmd-docs 337
+      pass 0 fail 1647 expects; event conformance 24 pass; preflight GH-421
+      pass 8 checks 0 misses; lint change pass at rev 19; plan validate valid.
+      Deviations: step admission refused path-only lint red until the contract
+      path-sync --from-diff revision 19 cleared unmodified declared paths; docs
+      committed via commit primitive before step recording. TDR-0103 D-8 open
+      notes (documented as delivered limits): production injects no
+      conditionsFor seam and no daemon peakPause port (only peak-window switch
+      arm live in production); unexpiredStandingPark and return availabilityFor
+      are peak-window-only in production; register last_updated pinned at
+      2026-12-29 (two pins). No blockers. Next: PH-06 (executor coder) with
+      PH-06-S03 compatibility/scope checks and allowances confirmation.
+    type: info
+    date: "2026-12-30"
