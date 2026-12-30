@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-421"
-revision: 23
+revision: 24
 generatedBy: "contract revise@0.1.0"
 title: "Keep a running lane alive through provider exhaustion and peak windows by moving affected seats, parking only when no profile is eligible"
 kind: "feature"
@@ -736,7 +736,7 @@ work:
         - "packages/core/src/app/dispatch-peak-pause.ts"
         - "packages/core/src/domain/daemon-peak-pause.ts"
         - "tests/structure/daemon-production-composition.test.ts"
-        - "tests/behaviour/provider-profile-*.test.ts"
+        - "tests/behaviour/"
         - "tests/behaviour/dispatch-peak-preservation.test.ts"
         - "tests/behaviour/dispatch-peak-result.test.ts"
       steps:
