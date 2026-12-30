@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-443"
 revision: 2
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Archive, export and unpack evidence packages with video support"
 kind: "feature"
 changeType: "feat"
@@ -289,7 +289,7 @@ work:
     - {path: "tests/structure/branding-contract.test.ts", reason: "Existing reference to TelemetryEventSchemaName through packages/core/src/contracts/index.ts; this change preserves the branding contract and all existing telemetry exports, so this file needs no edit."}
     - {path: "doc/spec/features/feature-monorepo-scaffold-toolchain.md", reason: "Existing reference to RuntimeAdapters through packages/core/src/index.ts; this change only re-exports evidence package/kind helpers through the core barrel and preserves Runtime placeholder types and every existing export, so this file needs no edit."}
 flags:
-  active: []
+  active: ["irreversible"]
   removed: []
   risks: []
 notes:
