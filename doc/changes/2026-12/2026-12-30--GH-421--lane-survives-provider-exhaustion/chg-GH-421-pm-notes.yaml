@@ -277,3 +277,18 @@ notes:
       @readiness-reviewer on contract revision 7.
     type: info
     date: "2026-12-30"
+  - text: >-
+      DoR pre-code reading round 3 (reader=pre-code-reader, round=3, ceiling):
+      READY/PASS (resolves RFIND-11/RFIND-12 and pass verdict recorded via the
+      review family; record readiness-review/readiness-iter-3.md). RFIND-11
+      verified addressed in revision 7 (`tests/types/queue-scheduling.type-test.ts`
+      declared in PH-02-S01 with ParkCauseUnion extended to 8; `tests/conformance/dispatch/dispatch-parity-lane-resume.test.ts`
+      declared in PH-01-S01/S03 and cmd-switch with ACTIVE_KEYS/TERMINAL_KEYS
+      updated for seatSwitches; false impactAnswers removed) and closed;
+      RFIND-12 verified addressed (PROOF-13 retargeted to TC-21 in
+      tests/checks/doc-conformance.test.ts under cmd-docs) and closed;
+      RFIND-08..10 and RFIND-13 remain accepted/settled; no new findings.
+      Definition of done met; state pre_code_read leaves next. Next: advance to
+      delivery and dispatch PH-01 to @coder.
+    type: info
+    date: "2026-12-30"
