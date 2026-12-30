@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-340"
-revision: 3
+revision: 4
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-c2182d2c4cbcd4f027ff83f989a72d82"
+  key: "idem-b91559ba1486bc2c734a1e4623280262"
   outcome: "applied"
 blockers: []
 questions:
@@ -23,4 +23,8 @@ questions:
     text: "owner gate: irreversible requires irreversible sign-off (.changeset/gh-340-multi-tracker-per-product-minor.md is an irreversible surface; normal-revert rollback plan, no schema/state/data migration)"
     owner: "owner"
     askedAt: "2026-12-30T18:18:52.124Z"
+  - ref: 4
+    text: "owner gate: data requires data sign-off (packages/core/src/contracts/capsule.ts is a data surface: additive optional trackerIdentity only, no state record kind/schema/migration)"
+    owner: "owner"
+    askedAt: "2026-12-30T18:18:59.943Z"
 decisions: []
