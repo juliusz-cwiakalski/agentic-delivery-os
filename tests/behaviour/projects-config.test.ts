@@ -13,6 +13,15 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
+  readHostCredentialsConfig,
+  readProductMembershipsConfig,
+} from "@delivery-os/adapters/file";
+import {
+  createTrackerComposition,
+  type TrackerComposition,
+  type TrackerCompositionRecord,
+} from "../../packages/cli/src/tracker-composition";
+import {
   IMPLEMENTED_TRACKER_KINDS,
   PRODUCTS_ENTRY_FIELDS,
   PRODUCTS_LOCAL_CONFIG_SCHEMA,
@@ -1118,5 +1127,549 @@ describe("GH-340 TC-08 logical issue identity and TC-17 logical boundary", () =>
       memberships: [snapshot],
     });
     expect(document.ok).toBe(true);
+  });
+});
+
+// ===========================================================================
+// GH-340 PH-03: production tracker composition routing, refusals and migration.
+// ===========================================================================
+
+type CompositionTransportCall = { readonly url: string; readonly method: string };
+type CompositionResponse = { readonly status: number; readonly body: unknown };
+type CompositionRequest = {
+  readonly url: string;
+  readonly method: string;
+  readonly body?: string;
+};
+
+const compositionTransport = (
+  calls: CompositionTransportCall[],
+  respond: (request: CompositionRequest) => CompositionResponse,
+) => ({
+  send: async (request: CompositionRequest): Promise<CompositionResponse> => {
+    calls.push({ url: request.url, method: request.method });
+    return respond(request);
+  },
+});
+
+const compositionCredentials = (jiraWork: boolean) => ({
+  credentials: {
+    github: {
+      profiles: {
+        default: {
+          sourceKey: { style: "literal" as const, name: "GITHUB_TOKEN" },
+          audience: "*" as const,
+        },
+      },
+    },
+    jira: {
+      profiles: jiraWork
+        ? {
+            work: {
+              sourceKey: { style: "literal" as const, name: "JIRA_WORK_TOKEN" },
+              audience: "*" as const,
+            },
+          }
+        : {},
+    },
+  },
+  bindings: {},
+});
+
+const createCompositionFixture = (input: {
+  readonly declaration: unknown;
+  readonly snapshot: unknown;
+  readonly jiraWork?: boolean;
+  readonly respondGithub?: (request: CompositionRequest) => CompositionResponse;
+  readonly respondJira?: (request: CompositionRequest) => CompositionResponse;
+}) => {
+  const githubCalls: CompositionTransportCall[] = [];
+  const jiraCalls: CompositionTransportCall[] = [];
+  const history: TrackerCompositionRecord[] = [];
+  const events: TrackerCompositionRecord[] = [];
+  const credentialReferences: unknown[] = [];
+  const respondGithub =
+    input.respondGithub ??
+    (() => ({
+      status: 200,
+      body: { number: 42, title: "Acceptance issue", state: "open", labels: [] },
+    }));
+  const respondJira =
+    input.respondJira ??
+    (() => ({
+      status: 200,
+      body: {
+        key: "OPS-42",
+        fields: { summary: "Acceptance issue", status: { name: "To Do" }, labels: [] },
+      },
+    }));
+  const composition = createTrackerComposition({
+    declaration: input.declaration,
+    snapshot: input.snapshot,
+    root: "/w/alpha-clone-1",
+    hostCredentials: compositionCredentials(input.jiraWork !== false),
+    credentialPort: {
+      resolve: (reference) => {
+        credentialReferences.push(reference);
+        return { ok: true, material: { value: "gh340-canary" } };
+      },
+    },
+    transports: {
+      github: compositionTransport(githubCalls, respondGithub),
+      jira: compositionTransport(jiraCalls, respondJira),
+    },
+    jiraWorkflows: {},
+    recorder: {
+      history: (entry) => history.push(entry),
+      events: (entry) => events.push(entry),
+    },
+  });
+  return { composition, githubCalls, jiraCalls, history, events, credentialReferences };
+};
+
+describe("GH-340 TC-05 production composition routed reads and writes", () => {
+  test("unique reads and writes go to exactly one provider, use the requested role and record tracker identity", async () => {
+    const declaration = sideBySideDeclaration();
+    const snapshot = snapshotFor(declaration);
+
+    const githubReadFixture = createCompositionFixture({ declaration, snapshot });
+    const githubRead = await githubReadFixture.composition.read({ ref: "github:acme/alpha#42" });
+    expect(githubRead.ok).toBe(true);
+    if (!githubRead.ok) throw new Error("github read succeeds");
+    expect(githubReadFixture.githubCalls).toHaveLength(1);
+    expect(githubReadFixture.githubCalls[0]?.url).toContain("/repos/acme/alpha/issues/42");
+    expect(githubReadFixture.jiraCalls).toEqual([]);
+    expect(githubReadFixture.history).toHaveLength(1);
+    expect(githubReadFixture.events).toHaveLength(1);
+    expect(githubRead.trackerIdentity).toEqual({
+      kind: "github",
+      host: "github.com",
+      scope: "acme/alpha",
+      repositoryId: "repo-alpha",
+    });
+    expect(githubReadFixture.history[0]).toEqual({
+      operation: "read",
+      trackerIdentity: githubRead.trackerIdentity,
+    });
+    expect(githubReadFixture.events[0]).toEqual(githubReadFixture.history[0]);
+    expect(JSON.stringify(githubReadFixture.credentialReferences)).toContain("GITHUB_TOKEN");
+
+    const githubWriteFixture = createCompositionFixture({ declaration, snapshot });
+    const githubWrite = await githubWriteFixture.composition.write({
+      ref: "github:acme/alpha#42",
+      change: { assignee: "none" },
+    });
+    expect(githubWrite.ok).toBe(true);
+    expect(githubWriteFixture.githubCalls).toHaveLength(1);
+    expect(githubWriteFixture.githubCalls[0]?.method).toBe("PATCH");
+    expect(githubWriteFixture.githubCalls[0]?.url).toContain("/repos/acme/alpha/issues/42");
+    expect(githubWriteFixture.jiraCalls).toEqual([]);
+    expect(githubWriteFixture.history).toHaveLength(1);
+    expect(githubWriteFixture.events).toHaveLength(1);
+    if (githubWrite.ok) {
+      expect(githubWriteFixture.history[0]?.trackerIdentity).toEqual(githubWrite.trackerIdentity);
+    }
+
+    const jiraReadFixture = createCompositionFixture({ declaration, snapshot });
+    const jiraRead = await jiraReadFixture.composition.read({ ref: "jira:OPS-42" });
+    expect(jiraRead.ok).toBe(true);
+    if (!jiraRead.ok) throw new Error("jira read succeeds");
+    expect(jiraReadFixture.jiraCalls).toHaveLength(1);
+    expect(jiraReadFixture.jiraCalls[0]?.url).toContain("/rest/api/2/issue/OPS-42");
+    expect(jiraReadFixture.githubCalls).toEqual([]);
+    expect(jiraReadFixture.history).toHaveLength(1);
+    expect(jiraReadFixture.events).toHaveLength(1);
+    expect(jiraRead.trackerIdentity).toEqual({
+      kind: "jira",
+      host: "jira.example.test",
+      scope: "OPS",
+      repositoryId: "repo-alpha",
+    });
+    expect(jiraReadFixture.history[0]).toEqual({
+      operation: "read",
+      trackerIdentity: jiraRead.trackerIdentity,
+    });
+    expect(JSON.stringify(jiraReadFixture.credentialReferences)).toContain("JIRA_WORK_TOKEN");
+
+    const jiraWriteFixture = createCompositionFixture({ declaration, snapshot });
+    const jiraWrite = await jiraWriteFixture.composition.write({
+      ref: "jira:OPS-42",
+      change: { add: ["in-progress"] },
+    });
+    expect(jiraWrite.ok).toBe(true);
+    expect(jiraWriteFixture.githubCalls).toEqual([]);
+    expect(jiraWriteFixture.jiraCalls.map((call) => call.method)).toEqual(["GET", "PUT"]);
+    expect(jiraWriteFixture.history).toHaveLength(1);
+    expect(jiraWriteFixture.events).toHaveLength(1);
+  });
+
+  test("every typed refusal returns with zero provider calls and zero recorder writes", async () => {
+    const declaration = sideBySideDeclaration();
+    const snapshot = snapshotFor(declaration);
+    const cases: ReadonlyArray<{
+      readonly label: string;
+      readonly code: string;
+      readonly snapshot?: unknown;
+      readonly jiraWork?: boolean;
+      readonly run: (composition: TrackerComposition) => Promise<unknown> | unknown;
+    }> = [
+      {
+        label: "ambiguous",
+        code: "tracker.ambiguous",
+        run: (composition) => composition.read({ ref: "OPS-42" }),
+      },
+      {
+        label: "binding missing ref",
+        code: "tracker.binding-missing",
+        run: (composition) => composition.read({ ref: "github:acme/missing#42" }),
+      },
+      {
+        label: "identity invalid",
+        code: "tracker.identity-invalid",
+        run: (composition) => composition.read({ ref: "jira:ops-42" }),
+      },
+      {
+        label: "membership unauthorized",
+        code: "tracker.membership-unauthorized",
+        snapshot: { ...snapshot, authorized: false },
+        run: (composition) => composition.read({ ref: "github:acme/alpha#42" }),
+      },
+      {
+        label: "credential profile missing",
+        code: "tracker.binding-missing",
+        jiraWork: false,
+        run: (composition) => composition.read({ ref: "jira:OPS-42" }),
+      },
+      {
+        label: "transfer ambiguous",
+        code: "tracker.transfer-ambiguous",
+        run: (composition) =>
+          composition.planTransfer({
+            sourceRef: "jira:OPS-42",
+            targetRef: "OPS-42",
+          }),
+      },
+    ];
+    for (const item of cases) {
+      const fixture = createCompositionFixture({
+        declaration,
+        snapshot: item.snapshot ?? snapshot,
+        ...(item.jiraWork === undefined ? {} : { jiraWork: item.jiraWork }),
+      });
+      const result = (await item.run(fixture.composition)) as {
+        readonly ok: boolean;
+        readonly error?: { readonly code: string };
+      };
+      expect(result.ok, item.label).toBe(false);
+      expect(result.error?.code, item.label).toBe(item.code);
+      expect(fixture.githubCalls, `${item.label} github calls`).toEqual([]);
+      expect(fixture.jiraCalls, `${item.label} jira calls`).toEqual([]);
+      expect(fixture.history, `${item.label} history writes`).toEqual([]);
+      expect(fixture.events, `${item.label} event writes`).toEqual([]);
+    }
+  });
+});
+
+describe("GH-340 TC-06 side-by-side Jira and GitHub Issues migration scenario", () => {
+  test("stateful doubles route each ref to its own tracker, preserve identities in history and refuse ambiguous transfer", async () => {
+    const declaration = sideBySideDeclaration();
+    const snapshot = snapshotFor(declaration);
+    const githubIssue = {
+      number: 42,
+      title: "GitHub issue",
+      state: "open",
+      labels: [{ name: "ready" }] as { name: string }[],
+    };
+    const jiraIssue = {
+      key: "OPS-42",
+      fields: {
+        summary: "Jira issue",
+        status: { name: "To Do" },
+        labels: ["ready"] as string[],
+      },
+    };
+    const fixture = createCompositionFixture({
+      declaration,
+      snapshot,
+      respondGithub: (request) => {
+        if (request.method === "PATCH" && request.body !== undefined) {
+          const body = JSON.parse(request.body) as { readonly labels?: string[] };
+          if (body.labels !== undefined) {
+            githubIssue.labels = body.labels.map((name) => ({ name }));
+          }
+        }
+        return {
+          status: 200,
+          body: { ...githubIssue, labels: githubIssue.labels.map((label) => ({ ...label })) },
+        };
+      },
+      respondJira: (request) => {
+        if (request.method === "PUT" && request.body !== undefined) {
+          const body = JSON.parse(request.body) as {
+            readonly fields?: { readonly labels?: string[] };
+          };
+          if (body.fields?.labels !== undefined) {
+            jiraIssue.fields.labels = [...body.fields.labels];
+          }
+          return { status: 204, body: undefined };
+        }
+        return {
+          status: 200,
+          body: {
+            ...jiraIssue,
+            fields: { ...jiraIssue.fields, labels: [...jiraIssue.fields.labels] },
+          },
+        };
+      },
+    });
+
+    const jiraRead = await fixture.composition.read({ ref: "jira:OPS-42" });
+    expect(jiraRead.ok).toBe(true);
+    expect(fixture.jiraCalls).toHaveLength(1);
+    expect(fixture.githubCalls).toEqual([]);
+
+    const githubRead = await fixture.composition.read({ ref: "github:acme/alpha#42" });
+    expect(githubRead.ok).toBe(true);
+    expect(fixture.githubCalls).toHaveLength(1);
+    expect(fixture.jiraCalls).toHaveLength(1);
+
+    const githubWrite = await fixture.composition.write({
+      ref: "github:acme/alpha#42",
+      change: { add: ["in-progress"] },
+    });
+    expect(githubWrite.ok).toBe(true);
+    expect(githubIssue.labels.map((label) => label.name)).toEqual(["ready", "in-progress"]);
+    expect(fixture.githubCalls.length).toBeGreaterThan(1);
+    expect(fixture.githubCalls.at(-1)?.method).toBe("PATCH");
+    expect(fixture.githubCalls.at(-1)?.url).toContain("/repos/acme/alpha/issues/42");
+    expect(fixture.jiraCalls).toHaveLength(1);
+    const githubCallsBeforeJiraWrite = fixture.githubCalls.length;
+
+    const jiraWrite = await fixture.composition.write({
+      ref: "jira:OPS-42",
+      change: { add: ["in-progress"] },
+    });
+    expect(jiraWrite.ok).toBe(true);
+    expect(jiraIssue.fields.labels).toEqual(["ready", "in-progress"]);
+    expect(fixture.jiraCalls).toHaveLength(3);
+    expect(fixture.jiraCalls.at(-1)?.method).toBe("PUT");
+    expect(fixture.githubCalls).toHaveLength(githubCallsBeforeJiraWrite);
+
+    const callsBeforeTransfer = fixture.githubCalls.length + fixture.jiraCalls.length;
+    const historyBeforeTransfer = fixture.history.length;
+    const eventsBeforeTransfer = fixture.events.length;
+    const planned = fixture.composition.planTransfer({
+      sourceRef: "jira:OPS-42",
+      targetRef: "github:acme/alpha#42",
+    });
+    expect(planned.ok).toBe(true);
+    if (!planned.ok) throw new Error("transfer plans");
+    expect(planned.sourceTrackerIdentity.kind).toBe("jira");
+    expect(planned.targetTrackerIdentity.kind).toBe("github");
+    expect(planned.issueNumber).toBe(42);
+    expect(fixture.githubCalls.length + fixture.jiraCalls.length).toBe(callsBeforeTransfer);
+    expect(fixture.history).toHaveLength(historyBeforeTransfer + 1);
+    expect(fixture.events).toHaveLength(eventsBeforeTransfer + 1);
+    expect(fixture.history.at(-1)).toEqual({
+      operation: "transfer",
+      sourceTrackerIdentity: planned.sourceTrackerIdentity,
+      targetTrackerIdentity: planned.targetTrackerIdentity,
+    });
+    expect(fixture.events.at(-1)).toEqual(fixture.history.at(-1));
+
+    const ambiguous = fixture.composition.planTransfer({
+      sourceRef: "jira:OPS-42",
+      targetRef: "OPS-42",
+    });
+    expect(ambiguous.ok).toBe(false);
+    if (!ambiguous.ok) expect(ambiguous.error.code).toBe("tracker.transfer-ambiguous");
+    expect(fixture.githubCalls.length + fixture.jiraCalls.length).toBe(callsBeforeTransfer);
+    expect(fixture.history).toHaveLength(historyBeforeTransfer + 1);
+    expect(fixture.events).toHaveLength(eventsBeforeTransfer + 1);
+
+    // The composition exposes only read/write/planTransfer: no migration command.
+    expect(Object.keys(fixture.composition).sort()).toEqual(["planTransfer", "read", "write"]);
+  });
+});
+
+// ===========================================================================
+// GH-340 TC-07 host membership pin reader and authorization (moved from the
+// hard-locked credential-layer-sources suite).
+// ===========================================================================
+
+const HOST_PIN_ROOT = "/host-state";
+const HOST_PIN_FILE = `${HOST_PIN_ROOT}/product-memberships.yaml`;
+
+const membershipPinInjectedFs = (files: Readonly<Record<string, string>>) => {
+  const reads = new Map<string, number>();
+  return {
+    reads,
+    exists: (path: string) => Object.hasOwn(files, path),
+    readText: (path: string) => {
+      reads.set(path, (reads.get(path) ?? 0) + 1);
+      const content = files[path];
+      if (content === undefined) throw new Error(`missing injected file ${path}`);
+      return content;
+    },
+  };
+};
+
+const membershipPinDeclaration = (overrides: Record<string, unknown> = {}) => ({
+  productKey: "product-a",
+  name: "Product A",
+  members: [{ root: "/w/alpha-clone-1", trackerKind: "github" }],
+  integrations: {
+    jira: { site: "jira.example.test", projects: ["OPS"], credential: "work" },
+    github: { host: "github.com", owner: "acme", repos: ["alpha"] },
+  },
+  ...overrides,
+});
+
+const membershipPinSnapshot = (declaration: ReturnType<typeof membershipPinDeclaration>) => ({
+  productKey: declaration.productKey,
+  revision: computeMembershipRevisionDigest(declaration),
+  authorized: true,
+  repositories: [
+    {
+      repositoryId: "repo-alpha",
+      name: "acme/alpha",
+      roots: ["/w/alpha-clone-1", "/w/alpha-clone-2"],
+      cloneKeys: ["alpha-1a2b3c4d", "alpha-5e6f7a8b"],
+    },
+    {
+      repositoryId: "repo-beta",
+      name: "acme/beta",
+      roots: ["/w/beta"],
+      cloneKeys: ["beta-9c0d1e2f"],
+    },
+  ],
+  integrations: declaration.integrations,
+});
+
+const membershipPinYaml = (snapshot: ReturnType<typeof membershipPinSnapshot>): string =>
+  [
+    `schema: ${PRODUCT_MEMBERSHIPS_CONFIG_SCHEMA}`,
+    "memberships:",
+    `  - productKey: ${JSON.stringify(snapshot.productKey)}`,
+    `    revision: ${JSON.stringify(snapshot.revision)}`,
+    `    authorized: ${String(snapshot.authorized)}`,
+    "    repositories:",
+    ...snapshot.repositories.flatMap((repository) => [
+      `      - repositoryId: ${JSON.stringify(repository.repositoryId)}`,
+      `        name: ${JSON.stringify(repository.name)}`,
+      `        roots: ${JSON.stringify(repository.roots)}`,
+      `        cloneKeys: ${JSON.stringify(repository.cloneKeys)}`,
+    ]),
+    "    integrations:",
+    "      jira:",
+    `        site: ${snapshot.integrations.jira.site}`,
+    `        projects: ${JSON.stringify(snapshot.integrations.jira.projects)}`,
+    `        credential: ${snapshot.integrations.jira.credential}`,
+    "      github:",
+    `        host: ${snapshot.integrations.github.host}`,
+    `        owner: ${snapshot.integrations.github.owner}`,
+    `        repos: ${JSON.stringify(snapshot.integrations.github.repos)}`,
+    "",
+  ].join("\n");
+
+describe("GH-340 TC-07 host membership pin reader and authorization", () => {
+  test("reads delivery.products.memberships.v1 snapshots at the host artifact path with injected fs", () => {
+    const declaration = membershipPinDeclaration();
+    const snapshot = membershipPinSnapshot(declaration);
+    const fs = membershipPinInjectedFs({ [HOST_PIN_FILE]: membershipPinYaml(snapshot) });
+    const result = readProductMembershipsConfig({
+      hostStateRoot: HOST_PIN_ROOT,
+      fs,
+      declaration,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.path).toBe(HOST_PIN_FILE);
+    expect(result.snapshots).toHaveLength(1);
+    expect(result.snapshots[0]).toEqual(snapshot);
+    expect(fs.reads.get(HOST_PIN_FILE)).toBe(1);
+    const validated = validateMembershipRevisionSnapshot(result.snapshots[0], declaration);
+    expect(validated.ok).toBe(true);
+  });
+
+  test("refuses absent, malformed, unparsable, unauthorized, digest-drifted and unpinned pins typed", () => {
+    const declaration = membershipPinDeclaration();
+    const snapshot = membershipPinSnapshot(declaration);
+    const cases: readonly {
+      readonly label: string;
+      readonly files: Record<string, string>;
+      readonly declaration?: unknown;
+    }[] = [
+      { label: "absent", files: {} },
+      { label: "malformed", files: { [HOST_PIN_FILE]: "schema: [unterminated" } },
+      { label: "unparsable", files: { [HOST_PIN_FILE]: "not a mapping" } },
+      {
+        label: "unauthorized",
+        files: {
+          [HOST_PIN_FILE]: membershipPinYaml({ ...snapshot, authorized: false }),
+        },
+      },
+      {
+        label: "digest mismatch",
+        files: { [HOST_PIN_FILE]: membershipPinYaml(snapshot) },
+        declaration: membershipPinDeclaration({
+          integrations: {
+            jira: { site: "other.example.test", projects: ["OPS"], credential: "work" },
+            github: { host: "github.com", owner: "acme", repos: ["alpha"] },
+          },
+        }),
+      },
+      {
+        label: "unpinned product",
+        files: { [HOST_PIN_FILE]: membershipPinYaml(snapshot) },
+        declaration: membershipPinDeclaration({ productKey: "product-b" }),
+      },
+      {
+        label: "manifest approval field",
+        files: {
+          [HOST_PIN_FILE]: membershipPinYaml(snapshot).replace(
+            "    authorized: true",
+            "    authorized: true\n    approved: true",
+          ),
+        },
+      },
+    ];
+    for (const item of cases) {
+      const result = readProductMembershipsConfig({
+        hostStateRoot: HOST_PIN_ROOT,
+        fs: membershipPinInjectedFs(item.files),
+        ...(item.declaration === undefined ? {} : { declaration: item.declaration }),
+      });
+      expect(result.ok, item.label).toBe(false);
+      if (result.ok) continue;
+      expect(result.error.code, item.label).toBe(TRACKER_ROUTING_ERROR_CODES[2]);
+      expect(result.error.field.length, item.label).toBeGreaterThan(0);
+    }
+  });
+
+  test("the host credentials file still refuses integrations and no manifest field approves a host", () => {
+    const refused = readHostCredentialsConfig({
+      hostStateRoot: HOST_PIN_ROOT,
+      fs: membershipPinInjectedFs({
+        [`${HOST_PIN_ROOT}/credentials/config.yaml`]:
+          "integrations:\n  github:\n    host: github.com",
+      }),
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) {
+      expect(refused.error.key).toBe("integrations.github");
+    }
+    const manifestApproval = validateProductIntegrations({
+      github: {
+        host: "github.com",
+        owner: "acme",
+        repos: ["alpha"],
+        authorized: true,
+      },
+    });
+    expect(manifestApproval.ok).toBe(false);
+    if (!manifestApproval.ok) {
+      expect(manifestApproval.field).toBe("integrations.github.authorized");
+    }
   });
 });

@@ -19,6 +19,7 @@ import {
   canonicalCloseoutJson,
   closeoutStepDefinitions,
   deriveCloseoutOperationId,
+  foldCloseoutOutcomes,
   renderCloseoutHuman,
   runCloseout,
   summarizeCloseout,
@@ -35,6 +36,7 @@ import {
   makeGit,
   makeMergedRequest,
   makeProvider,
+  makeRecord,
   makeState,
   makeWorkItem,
   observed,
@@ -517,5 +519,64 @@ describe("TC-CLOSE-063/NFR-7 machine bound is measured in UTF-8 bytes", () => {
     expect(new TextEncoder().encode(JSON.stringify(bounded)).length).toBeLessThanOrEqual(
       CLOSEOUT_MAX_MACHINE_BYTES,
     );
+  });
+});
+
+// ===========================================================================
+// GH-340 TC-09 additive trackerIdentity in closeout plans and history records.
+// ===========================================================================
+
+const GH340_PLAN_TRACKER_IDENTITY = {
+  kind: "github",
+  host: "github.com",
+  scope: "acme/alpha",
+  repositoryId: "repo-alpha",
+} as const;
+
+describe("GH-340 TC-09 additive trackerIdentity in plans and operation history", () => {
+  test("a member observation carrying trackerIdentity preserves it through the plan while old observations stay without it", () => {
+    const withIdentity = memberCloseoutObservation(API_MEMBER, {
+      trackerIdentity: GH340_PLAN_TRACKER_IDENTITY,
+    });
+    const plan = buildCloseoutPlan(memberCloseoutFacts([withIdentity]));
+    expect(plan.members?.[0]?.observation.trackerIdentity).toEqual(GH340_PLAN_TRACKER_IDENTITY);
+    expect(JSON.stringify(plan)).toContain('"trackerIdentity"');
+    // Planning is deterministic with the additive field.
+    expect(JSON.stringify(buildCloseoutPlan(memberCloseoutFacts([withIdentity])))).toBe(
+      JSON.stringify(plan),
+    );
+
+    const legacy = memberCloseoutObservation(API_MEMBER);
+    const legacyPlan = buildCloseoutPlan(memberCloseoutFacts([legacy]));
+    const legacyObservation = legacyPlan.members?.[0]?.observation;
+    expect(legacyObservation).toBeDefined();
+    expect(Object.hasOwn(legacyObservation ?? {}, "trackerIdentity")).toBe(false);
+    expect(JSON.stringify(legacyPlan)).not.toContain('"trackerIdentity"');
+  });
+
+  test("operation history records preserve optional trackerIdentity across fold and state read while old records stay unchanged", () => {
+    const plan = buildCloseoutPlan(makeFacts());
+    const operation = stepById(plan.steps, "branch-cleanup").operations[0];
+    if (operation === undefined) throw new Error("branch-cleanup operation missing");
+    const withIdentity = makeRecord(operation, "applied", {
+      trackerIdentity: GH340_PLAN_TRACKER_IDENTITY,
+    });
+    const legacy = makeRecord(operation, "applied");
+    expect(Object.hasOwn(legacy, "trackerIdentity")).toBe(false);
+
+    const folded = foldCloseoutOutcomes([withIdentity, legacy]);
+    expect(folded[operation.operationId]?.trackerIdentity).toEqual(GH340_PLAN_TRACKER_IDENTITY);
+    const legacyFolded = foldCloseoutOutcomes([legacy]);
+    expect(Object.hasOwn(legacyFolded[operation.operationId] ?? {}, "trackerIdentity")).toBe(false);
+
+    const state = makeState({ records: [withIdentity, legacy] });
+    const history = state.runtime.readHistory(WORK_ITEM_REF);
+    expect(history.ok).toBe(true);
+    if (history.ok) {
+      expect(history.value).toHaveLength(2);
+      expect(history.value[0]?.trackerIdentity).toEqual(GH340_PLAN_TRACKER_IDENTITY);
+      expect(Object.hasOwn(history.value[1] ?? {}, "trackerIdentity")).toBe(false);
+    }
+    expect(JSON.parse(JSON.stringify(legacy))).toEqual(legacy);
   });
 });

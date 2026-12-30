@@ -471,3 +471,63 @@ describe("TC-XCLOSE-004 plan mode writes nothing and reports the member shape", 
     expect(run.provider.calls.some((call) => call.kind === "writeWorkItem")).toBe(false);
   });
 });
+
+// ===========================================================================
+// GH-340 TC-09 additive trackerIdentity on member observations and history.
+// ===========================================================================
+
+const GH340_TRACKER_IDENTITY = {
+  kind: "jira",
+  host: "jira.example.test",
+  scope: "OPS",
+  repositoryId: "repo-alpha",
+} as const;
+
+describe("GH-340 TC-09 additive trackerIdentity on member closeout observations", () => {
+  test("a resolved tracker identity attaches to the member observation and survives planning", () => {
+    const withIdentity = memberCloseoutObservation(API_MEMBER, {
+      trackerIdentity: GH340_TRACKER_IDENTITY,
+    });
+    const plan = buildCloseoutPlan(memberCloseoutFacts([withIdentity]));
+    expect(plan.members).toHaveLength(1);
+    expect(plan.members?.[0]?.observation.trackerIdentity).toEqual(GH340_TRACKER_IDENTITY);
+    // The six-field member report projection is unchanged and never leaks the field.
+    const report = buildCloseoutPlan(memberCloseoutFacts([withIdentity]));
+    expect(report.members?.[0]?.observation.cloneKey).toBe(API_MEMBER.cloneKey);
+  });
+
+  test("an old observation without trackerIdentity plans without adding the field", () => {
+    const legacy = memberCloseoutObservation(API_MEMBER);
+    expect(Object.hasOwn(legacy, "trackerIdentity")).toBe(false);
+    const plan = buildCloseoutPlan(memberCloseoutFacts([legacy]));
+    const observed = plan.members?.[0]?.observation;
+    expect(observed).toBeDefined();
+    expect(Object.hasOwn(observed ?? {}, "trackerIdentity")).toBe(false);
+  });
+
+  test("a refused apply writes no history record for a member observation carrying trackerIdentity", async () => {
+    const harness = await runMemberCloseout({
+      observations: [
+        memberCloseoutObservation(API_MEMBER, { trackerIdentity: GH340_TRACKER_IDENTITY }),
+      ],
+      apply: true,
+      state: { torn: true },
+    });
+    expect(harness.result.ok).toBe(false);
+    expect(harness.state.records).toEqual([]);
+    expect(harness.state.fence.appends).toBe(0);
+  });
+
+  test("an applied member closeout keeps the six-field member report regardless of trackerIdentity", async () => {
+    const harness = await runMemberCloseout({
+      observations: [
+        memberCloseoutObservation(API_MEMBER, { trackerIdentity: GH340_TRACKER_IDENTITY }),
+      ],
+      apply: true,
+    });
+    const data = applied(harness.result);
+    const member = memberOf(data, API_MEMBER.cloneKey);
+    expect(Object.keys(member).sort()).toEqual([...MEMBER_FIELDS].sort());
+    expect(Object.hasOwn(member, "trackerIdentity")).toBe(false);
+  });
+});

@@ -471,6 +471,7 @@
     "src/file/plan-artifact.ts",
     "src/file/pm-context.ts",
     "src/file/pm-notes-parser.ts",
+    "src/file/product-membership-config.ts",
     "src/file/project-identity.ts",
     "src/file/projects-config.ts",
     "src/file/provider-migrate-source.ts",
@@ -654,7 +655,8 @@
     "src/production-behind.ts",
     "src/production.ts",
     "src/projection.ts",
-    "src/service-main.ts"
+    "src/service-main.ts",
+    "src/tracker-composition.ts"
   ],
   "mcp": [
     "src/commands/catalog.ts",

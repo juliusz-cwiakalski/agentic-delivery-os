@@ -9,8 +9,12 @@ import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import {
+  CAPSULE_ACCEPTED_SCHEMA_IDS,
   CAPSULE_EVENT_KINDS,
   CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
+  CAPSULE_PAYLOAD_FIELDS,
+  CAPSULE_SCHEMA_ID,
+  CAPSULE_WRITERS,
   type CapsuleEvent,
   type CapsuleEventKind,
   type CapsulePayload,
@@ -18,7 +22,11 @@ import {
   type CapsuleRefusalCode,
   type CapsuleWriter,
 } from "../../packages/core/src/contracts/index";
-import { capsuleDigest, parseCapsuleEvents } from "../../packages/core/src/domain/capsule";
+import {
+  capsuleDigest,
+  parseCapsuleEvents,
+  payloadFieldViolations,
+} from "../../packages/core/src/domain/capsule";
 import {
   CAPSULE_REF,
   eventsText,
@@ -389,6 +397,123 @@ describe("GH-527 additive payload keys on read", () => {
       expect(stat(fixture.file)).toEqual(before);
     } finally {
       fixture.tree.cleanup();
+    }
+  });
+});
+
+// ===========================================================================
+// GH-340 TC-10 additive trackerIdentity on closeout.step and step.done.
+// ===========================================================================
+
+const GH340_CAPSULE_TRACKER_IDENTITY = {
+  kind: "jira",
+  host: "jira.example.test",
+  scope: "OPS",
+  repositoryId: "repo-alpha",
+} as const;
+
+describe("GH-340 TC-10 additive trackerIdentity payload compatibility", () => {
+  test("schema constants, event kinds and writers stay unchanged while optional trackerIdentity is declared", () => {
+    expect(CAPSULE_SCHEMA_ID).toBe("delivery.capsule.event.v5");
+    expect([...CAPSULE_ACCEPTED_SCHEMA_IDS]).toEqual([
+      "delivery.capsule.event.v1",
+      "delivery.capsule.event.v2",
+      "delivery.capsule.event.v3",
+      "delivery.capsule.event.v4",
+      "delivery.capsule.event.v5",
+    ]);
+    expect(CAPSULE_EVENT_KINDS).toHaveLength(17);
+    expect(CAPSULE_WRITERS).toHaveLength(8);
+    expect([...CAPSULE_PAYLOAD_FIELDS["closeout.step"].required]).toEqual(["stepId", "outcome"]);
+    expect([...CAPSULE_PAYLOAD_FIELDS["step.done"].required]).toEqual(["step", "phase", "role"]);
+    expect([...CAPSULE_PAYLOAD_FIELDS["closeout.step"].optional]).toContain("trackerIdentity");
+    expect([...CAPSULE_PAYLOAD_FIELDS["step.done"].optional]).toContain("trackerIdentity");
+  });
+
+  test("strict append field validation accepts trackerIdentity on the two kinds and keeps required fields enforced", () => {
+    expect(
+      payloadFieldViolations("closeout.step", {
+        stepId: "capsule",
+        outcome: "applied",
+        trackerIdentity: GH340_CAPSULE_TRACKER_IDENTITY,
+      }),
+    ).toEqual([]);
+    expect(
+      payloadFieldViolations("step.done", {
+        step: "PH-01-S01",
+        phase: "PH-01",
+        role: "acceptance-author",
+        trackerIdentity: GH340_CAPSULE_TRACKER_IDENTITY,
+      }),
+    ).toEqual([]);
+    expect(
+      payloadFieldViolations("closeout.step", { stepId: "capsule", outcome: "applied" }),
+    ).toEqual([]);
+    expect(
+      payloadFieldViolations("step.done", {
+        step: "PH-02-S01",
+        phase: "PH-02",
+        role: "coder",
+      }),
+    ).toEqual([]);
+    // The additive field is not admitted on any other event kind and never
+    // substitutes for a required payload field.
+    expect(
+      payloadFieldViolations("commit.landed", {
+        commitSha: "a".repeat(40),
+        trackerIdentity: GH340_CAPSULE_TRACKER_IDENTITY,
+      }),
+    ).toEqual(["undeclared payload key trackerIdentity"]);
+    expect(
+      payloadFieldViolations("closeout.step", {
+        stepId: "capsule",
+        trackerIdentity: GH340_CAPSULE_TRACKER_IDENTITY,
+      }),
+    ).toEqual(["missing required payload key outcome"]);
+  });
+
+  test("v1-v5 events parse closeout.step and step.done with optional trackerIdentity while old events stay unchanged", () => {
+    for (const schemaId of CAPSULE_ACCEPTED_SCHEMA_IDS) {
+      const oldStepPayload = { stepId: "ticket", outcome: "applied" };
+      const newStepPayload = {
+        stepId: "capsule",
+        outcome: "applied",
+        trackerIdentity: GH340_CAPSULE_TRACKER_IDENTITY,
+      };
+      const newDonePayload = {
+        step: "PH-01-S01",
+        phase: "PH-01",
+        role: "acceptance-author",
+        trackerIdentity: GH340_CAPSULE_TRACKER_IDENTITY,
+      };
+      const events = [
+        makeEvent(1, "capsule.opened", "contract", payloadFor("capsule.opened"), {
+          eventKey: `gh340-open-${schemaId}`,
+          schemaId,
+        }),
+        makeEvent(2, "closeout.step", "closeout", oldStepPayload, {
+          eventKey: `gh340-old-closeout-${schemaId}`,
+          schemaId,
+        }),
+        makeEvent(3, "closeout.step", "closeout", newStepPayload, {
+          eventKey: `gh340-new-closeout-${schemaId}`,
+          schemaId,
+        }),
+        makeEvent(4, "step.done", "step", newDonePayload, {
+          eventKey: `gh340-new-done-${schemaId}`,
+          schemaId,
+        }),
+      ];
+      const parsed = parseCapsuleEvents(eventsText(events));
+      expect(parsed.ok, schemaId).toBe(true);
+      if (!parsed.ok) continue;
+      expect(parsed.events).toHaveLength(4);
+      for (const event of parsed.events) expect(event.schemaId).toBe(schemaId);
+      const oldStep = parsed.events[1];
+      expect(oldStep?.payload).toEqual(oldStepPayload);
+      expect(Object.hasOwn(oldStep?.payload ?? {}, "trackerIdentity")).toBe(false);
+      expect(parsed.events[2]?.payload.trackerIdentity).toEqual(GH340_CAPSULE_TRACKER_IDENTITY);
+      expect(parsed.events[3]?.payload.trackerIdentity).toEqual(GH340_CAPSULE_TRACKER_IDENTITY);
     }
   });
 });

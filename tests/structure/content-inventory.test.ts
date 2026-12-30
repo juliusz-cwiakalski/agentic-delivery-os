@@ -4078,6 +4078,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "createProductionImpactFacts",
     "laneSeatSessionIds",
     "createProductionProviderComposition",
+    "createProductionTrackerComposition",
     "isMergeCompositionFamilyInstance",
     "resolveCompositionTransportSelection",
     "resolveGitlabCompositionTransportSelection",
@@ -4110,6 +4111,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "resolveAnchorInContent",
   ],
   "cli/src/production-behind.ts": ["createBehindClosures"],
+  "cli/src/tracker-composition.ts": ["createTrackerComposition"],
   "cli/src/output/push-text.ts": ["renderPushText"],
   "cli/src/output/sync-text.ts": ["renderOpenSyncText", "renderSyncText"],
   "cli/src/output/commit-text.ts": ["renderCommitHuman"],
@@ -4946,6 +4948,10 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "adapters/src/file/host-credentials-config.ts": [
     "nodeHostCredentialsFileSystem",
     "readHostCredentialsConfig",
+  ],
+  "adapters/src/file/product-membership-config.ts": [
+    "nodeProductMembershipsFileSystem",
+    "readProductMembershipsConfig",
   ],
   "adapters/src/file/yaml-parser.ts": [
     "duplicateKeyField",

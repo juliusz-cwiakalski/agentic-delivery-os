@@ -6245,6 +6245,8 @@
       "validateCredentialPlacement",
       "validateCredentialProfile",
       "validateDeclaredProductKeys",
+      "validateMembershipRevisionSnapshot",
+      "validateProductMembershipsDocument",
       "validateTaxonomy"
     ],
     "install.ts": [
@@ -8849,9 +8851,7 @@
     "WorkItemRelation",
     "WorkflowMap"
   ],
-  "credentialPort": [
-    "CredentialPort"
-  ],
+  "credentialPort": ["CredentialPort"],
   "envelope": [
     "DEGRADATION_REASONS",
     "DegradationReason",
