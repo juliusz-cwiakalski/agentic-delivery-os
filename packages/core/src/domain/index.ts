@@ -407,6 +407,12 @@ export {
   resolveChangeReadModel,
 } from "./contract-compatibility.js";
 export {
+  type CompileContractScopeInput,
+  type ContractConflictPhase,
+  compileContractScope,
+  evaluateContractConflict,
+} from "./contract-conflicts.js";
+export {
   type ContractParseOptions,
   type ContractYamlParse,
   type ContractYamlPort,
@@ -491,6 +497,25 @@ export {
   type ControlSubscriptionView,
   createControlSession,
 } from "./control-session.js";
+export {
+  CREDENTIAL_TARGET_DEFAULTS,
+  credentialDefaultsOrigin,
+  credentialFileOrigin,
+  credentialHostConfigPath,
+  credentialOriginLabel,
+  credentialProfileTargets,
+  DEFAULT_CREDENTIAL_PROFILE_ROLE,
+  duplicateBindingRefusal,
+  HOST_CREDENTIAL_LAYER,
+  HOST_CREDENTIALS_CONFIG_RELATIVE_PATH,
+  selectCredentialProfile,
+  validateCredentialBindings,
+  validateCredentialCredentials,
+  validateCredentialIntegrations,
+  validateCredentialPlacement,
+  validateCredentialProfile,
+  validateDeclaredProductKeys,
+} from "./credential-layers.js";
 export {
   buildHeartbeat,
   type DaemonHeartbeatInput,
@@ -869,7 +894,10 @@ export {
   harnessRegistryViolations,
   resolveHarnessInstance,
 } from "./harness-registry.js";
-export { buildHarnessSpawnEnvironment } from "./harness-spawn-env.js";
+export {
+  buildHarnessSpawnEnvironment,
+  providerCredentialEnvironmentEntries,
+} from "./harness-spawn-env.js";
 export {
   boundHarnessTelemetryCapture,
   renderHarnessTelemetryHuman,
@@ -938,6 +966,16 @@ export {
   phaseSubjectWarnings,
 } from "./lint-change.js";
 export {
+  effectiveLockClass,
+  effectiveLockClassOfDeclaration,
+  LOCK_CLASSES_DECLARATION_PATH,
+  type LockClassesRead,
+  type LockClassesResolution,
+  type LockClassesRevision,
+  lockClassInRead,
+  resolveLockClassesRead,
+} from "./lock-classes.js";
+export {
   type MeasurementMigrationResult,
   migrateMeasurementDocument,
 } from "./measurement-migration.js";
@@ -998,9 +1036,9 @@ export {
   isCiFailureEvidenceIncomplete,
   isHeldBudgetDue,
   isHeldEvidenceFresh,
-  matchingSystemicBaseFailures,
   MERGE_EVIDENCE_READ_ORDER,
   type MergeEvidenceRequestPlan,
+  matchingSystemicBaseFailures,
   mergeEvidenceRequestPlan,
   mergeSystemicBaseFailureEntries,
   normalizeSystemicFailureChecks,

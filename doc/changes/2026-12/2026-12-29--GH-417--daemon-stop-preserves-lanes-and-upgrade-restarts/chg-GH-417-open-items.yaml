@@ -1,0 +1,10 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-417"
+revision: 2
+generatedBy: "blockers sync@0.1.0"
+receipt:
+  key: "idem-30c3161b125422f0cad3a77ad3f6bf24"
+  outcome: "applied"
+blockers: []
+questions: []
+decisions: []

@@ -26,7 +26,7 @@ const COMMAND_DECLARATION_CONFIG = `github:
     sourceKey:
       style: command
       program: /usr/bin/gh
-      args: [auth, token, "--hostname", github.example.com]
+      args: [auth, token]
 provider:
   defaultChain: ch
   credentials:
@@ -219,7 +219,7 @@ describe("TC-COMP-001 tracker command declaration resolves through the real comp
     const request = recording.requests[0];
     if (request === undefined) throw new Error("the seam was not consulted");
     expect(request.argv[0]).toBe("/usr/bin/gh");
-    expect(request.argv.slice(1)).toEqual(["auth", "token", "--hostname", "github.example.com"]);
+    expect(request.argv.slice(1)).toEqual(["auth", "token"]);
     // Material registered at materialization is redacted at render time
     // through the live registry: the recorded material appears on no stream.
     expect(run.stdout).not.toContain("recorded-material");

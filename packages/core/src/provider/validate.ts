@@ -1054,6 +1054,9 @@ const parseWatchTarget = (
       "thresholdPercent",
       "maxAgeSeconds",
       "currency",
+      "headroomPercent",
+      "expirePercent",
+      "burnWindowSeconds",
     ],
     `watch.${name}`,
   );
@@ -1089,6 +1092,42 @@ const parseWatchTarget = (
   // narrowing keeps a non-number off the typed target; a string is already
   // refused by the configuration schema before this parser runs.
   const maxAgeSeconds = typeof value.maxAgeSeconds === "number" ? value.maxAgeSeconds : undefined;
+  const headroomPercent =
+    value.headroomPercent === undefined ? undefined : integer(value.headroomPercent);
+  if (
+    value.headroomPercent !== undefined &&
+    (headroomPercent === undefined || headroomPercent < 1 || headroomPercent > 99)
+  ) {
+    return profileInvalid(
+      `provider.profiles.watch.${name}.headroomPercent must be an integer 1..99`,
+      `watch.${name}.headroomPercent`,
+    );
+  }
+  const effectiveHeadroomPercent = headroomPercent ?? 80;
+  const expirePercent =
+    value.expirePercent === undefined ? undefined : integer(value.expirePercent);
+  const invalidExplicitExpire =
+    value.expirePercent !== undefined &&
+    (expirePercent === undefined ||
+      expirePercent < 0 ||
+      expirePercent > 99 ||
+      expirePercent > effectiveHeadroomPercent);
+  const defaultExpireExceedsHeadroom =
+    value.expirePercent === undefined && 50 > effectiveHeadroomPercent;
+  if (invalidExplicitExpire || defaultExpireExceedsHeadroom) {
+    return profileInvalid(
+      `provider.profiles.watch.${name}.expirePercent must be an integer 0..99 and <= headroomPercent (${effectiveHeadroomPercent})`,
+      `watch.${name}.expirePercent`,
+    );
+  }
+  const burnWindowSeconds =
+    value.burnWindowSeconds === undefined ? undefined : positiveInteger(value.burnWindowSeconds);
+  if (value.burnWindowSeconds !== undefined && burnWindowSeconds === undefined) {
+    return profileInvalid(
+      `provider.profiles.watch.${name}.burnWindowSeconds must be a positive integer`,
+      `watch.${name}.burnWindowSeconds`,
+    );
+  }
   const currency = value.currency === undefined ? undefined : nonEmptyString(value.currency);
   if (value.currency !== undefined && (currency === undefined || !/^[A-Z]{3}$/.test(currency))) {
     return profileInvalid(
@@ -1103,6 +1142,9 @@ const parseWatchTarget = (
     ...(floor === undefined ? {} : { floor }),
     ...(thresholdPercent === undefined ? {} : { thresholdPercent }),
     ...(maxAgeSeconds === undefined ? {} : { maxAgeSeconds }),
+    ...(headroomPercent === undefined ? {} : { headroomPercent }),
+    ...(expirePercent === undefined ? {} : { expirePercent }),
+    ...(burnWindowSeconds === undefined ? {} : { burnWindowSeconds }),
     ...(currency === undefined ? {} : { currency }),
   };
 };

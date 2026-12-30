@@ -10,12 +10,14 @@ import {
   CONTRACT_COMMAND_TIMEOUT_MS_MAX,
   CONTRACT_DEFAULT_ACCESS,
   CONTRACT_DEFAULT_EDIT,
+  CONTRACT_PATH_LOCK_VALUES,
   type ContractCommandDefinition,
   type ContractCommandSlot,
   type ContractCommandSpec,
   type ContractDocument,
   type ContractFailure,
   type ContractPath,
+  type ContractPathLock,
   type ContractWorkPhase,
   type ContractWorkStep,
 } from "#contracts";
@@ -33,10 +35,14 @@ export const effectivePath = (
   readonly path: string;
   readonly access: ContractPath["access"];
   readonly edit: ContractPath["edit"];
+  readonly lock?: ContractPathLock;
+  readonly lockReason?: string;
 } => ({
   path: entry.path,
   access: entry.access ?? CONTRACT_DEFAULT_ACCESS,
   edit: entry.edit ?? CONTRACT_DEFAULT_EDIT,
+  ...(entry.lock === undefined ? {} : { lock: entry.lock }),
+  ...(entry.lockReason === undefined ? {} : { lockReason: entry.lockReason }),
 });
 
 /**
@@ -53,7 +59,13 @@ export const checkPathEntry = (entry: ContractPath, field: string): ContractFail
 
 /** Rule 1: resolve a raw path record into its effective value, or refuse a redundant default. */
 export const resolvePathRecord = (
-  record: { readonly path: string; readonly access?: string; readonly edit?: string },
+  record: {
+    readonly path: string;
+    readonly access?: string;
+    readonly edit?: string;
+    readonly lock?: string;
+    readonly lockReason?: string;
+  },
   field: string,
 ):
   | { readonly ok: true; readonly entry: ContractPath }
@@ -68,6 +80,50 @@ export const resolvePathRecord = (
     return {
       ok: false,
       failure: invalid(`${field}.edit`, "a redundant default; a bare path already means modify"),
+    };
+  }
+  let lock: ContractPathLock | undefined;
+  if (record.lock !== undefined) {
+    if (!(CONTRACT_PATH_LOCK_VALUES as readonly string[]).includes(record.lock)) {
+      return {
+        ok: false,
+        failure: invalid(`${field}.lock`, "expected hard; a contract never declares soft"),
+      };
+    }
+    lock = "hard";
+  }
+  if (lock !== undefined) {
+    const reason = record.lockReason;
+    if (
+      typeof reason !== "string" ||
+      reason.length === 0 ||
+      reason.includes("\n") ||
+      reason.includes("\r") ||
+      reason.trim().length === 0
+    ) {
+      return {
+        ok: false,
+        failure: invalid(
+          `${field}.lockReason`,
+          "a lock escalation requires a non-empty single-line lockReason",
+        ),
+      };
+    }
+    return {
+      ok: true,
+      entry: {
+        path: record.path,
+        access: (record.access as ContractPath["access"] | undefined) ?? CONTRACT_DEFAULT_ACCESS,
+        edit: (record.edit as ContractPath["edit"] | undefined) ?? CONTRACT_DEFAULT_EDIT,
+        lock,
+        lockReason: reason,
+      },
+    };
+  }
+  if (record.lockReason !== undefined) {
+    return {
+      ok: false,
+      failure: invalid(`${field}.lockReason`, "lockReason requires lock: hard"),
     };
   }
   return {
@@ -363,5 +419,7 @@ const samePathSet = (left: readonly ContractPath[], right: readonly ContractPath
     (entry, index) =>
       entry.path === right[index]?.path &&
       entry.access === right[index]?.access &&
-      entry.edit === right[index]?.edit,
+      entry.edit === right[index]?.edit &&
+      entry.lock === right[index]?.lock &&
+      entry.lockReason === right[index]?.lockReason,
   );

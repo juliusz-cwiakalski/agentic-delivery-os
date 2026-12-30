@@ -67,7 +67,12 @@ export type RecordField = FieldMeta & {
   readonly type: "record";
   readonly value: CatalogField;
 } & Defaultable<Readonly<Record<string, ConfigValue>>>;
-export type CatalogField = ScalarField | ListField | MapField | RecordField;
+/** An additive union field: any one of the declared variants (GH-396 DEC-02). */
+export type UnionField = FieldMeta & {
+  readonly type: "union";
+  readonly variants: readonly CatalogField[];
+} & Defaultable<ConfigValue>;
+export type CatalogField = ScalarField | ListField | MapField | RecordField | UnionField;
 export type ConfigCatalog = Readonly<Record<string, CatalogField>>;
 
 /** Bootstrap identity is supplied before discovery; it is never a resolved key. */
@@ -305,6 +310,11 @@ const PROVIDER_WATCH_TARGET = {
     // bound carries no defaults-layer origin. Positivity is refused by the
     // consumer that honours the bound.
     maxAgeSeconds: { type: "number" },
+    // GH-420 headroom/expiration/burn-window policy; the defaults (80/50/3600)
+    // are applied policy-side, so the catalog declares shapes only.
+    headroomPercent: { type: "number" },
+    expirePercent: { type: "number" },
+    burnWindowSeconds: { type: "number" },
   },
 } as const satisfies CatalogField;
 
@@ -548,6 +558,39 @@ export const SURFACE_MAP_BRANCH = {
       type: "number",
       default: 0.6,
       defaultOrigin: { layer: "defaults", file: "core/src/config/catalog.ts", line: 457 },
+    },
+  },
+} as const satisfies CatalogField;
+
+/**
+ * The typed `lockClasses` branch (GH-439 PH-01; DEC-01, AC-01).
+ *
+ * The repository's path lock-class table: `schemaVersion` and one
+ * repository-relative pattern list per lock class (`hard` and `soft`). Like
+ * `surfaceMap` and `commandPolicy`, the consumer reads the declaration at the
+ * MERGE BASE, so a change cannot weaken the locks that classify it; this
+ * branch constrains whole-document validity, while the pure parser owns the
+ * pattern grammar, the schema identity and the closed keys.
+ */
+export const LOCK_CLASSES_BRANCH = {
+  type: "object",
+  fields: {
+    schemaVersion: {
+      type: "string",
+      default: "delivery.lock-classes.v1",
+      defaultOrigin: { layer: "defaults", file: "core/src/config/catalog.ts", line: 570 },
+    },
+    hard: {
+      type: "array",
+      items: { type: "string" },
+      default: [],
+      defaultOrigin: { layer: "defaults", file: "core/src/config/catalog.ts", line: 576 },
+    },
+    soft: {
+      type: "array",
+      items: { type: "string" },
+      default: [],
+      defaultOrigin: { layer: "defaults", file: "core/src/config/catalog.ts", line: 582 },
     },
   },
 } as const satisfies CatalogField;
@@ -948,6 +991,63 @@ const RESOURCES_BRANCH = {
 } as const satisfies CatalogField;
 
 /**
+ * The additive host-layer credential branches (GH-396 DEC-02, API-1).
+ *
+ * Record branches keep integration, product, role and kind names dynamic like
+ * existing provider maps. Layer placement is enforced by the pure placement
+ * validator and config source rather than narrowed in the shared catalog shape.
+ */
+const CREDENTIAL_AUDIENCE_FIELD = {
+  type: "union",
+  variants: [{ type: "string" }, { type: "array", items: { type: "string" } }],
+} as const satisfies CatalogField;
+
+const CREDENTIAL_PROFILE_VALUE = {
+  type: "object",
+  required: true,
+  fields: {
+    sourceKey: {
+      type: "object",
+      required: true,
+      fields: CREDENTIAL_SOURCE_KEY_FIELDS,
+    },
+    audience: CREDENTIAL_AUDIENCE_FIELD,
+    targets: { type: "array", items: { type: "string" } },
+  },
+} as const satisfies CatalogField;
+
+const CREDENTIALS_BRANCH = {
+  type: "record",
+  value: {
+    type: "object",
+    required: true,
+    fields: {
+      profiles: { type: "record", value: CREDENTIAL_PROFILE_VALUE },
+    },
+  },
+} as const satisfies CatalogField;
+
+const BINDINGS_BRANCH = {
+  type: "record",
+  value: {
+    type: "record",
+    value: { type: "string" },
+  },
+} as const satisfies CatalogField;
+
+const INTEGRATIONS_BRANCH = {
+  type: "record",
+  value: {
+    type: "object",
+    required: true,
+    fields: {
+      host: { type: "string", required: true },
+      credential: { type: "string" },
+    },
+  },
+} as const satisfies CatalogField;
+
+/**
  * The production catalog. `provider` is a typed branch (GH-182 F-1); its
  * dynamic-name maps use the additive record field kind (PD-F), while every
  * fixed branch keeps exact unknown-key discipline.
@@ -983,6 +1083,7 @@ export const PRODUCTION_CATALOG = {
   metrics: METRICS_BRANCH,
   message: MESSAGE_BRANCH,
   surfaceMap: SURFACE_MAP_BRANCH,
+  lockClasses: LOCK_CLASSES_BRANCH,
   lane: LANE_BRANCH,
   queue: QUEUE_BRANCH,
   daemon: DAEMON_BRANCH,
@@ -991,6 +1092,9 @@ export const PRODUCTION_CATALOG = {
   archive: ARCHIVE_BRANCH,
   compaction: COMPACTION_BRANCH,
   resources: RESOURCES_BRANCH,
+  credentials: CREDENTIALS_BRANCH,
+  bindings: BINDINGS_BRANCH,
+  integrations: INTEGRATIONS_BRANCH,
 } as const satisfies ConfigCatalog;
 
 export const fieldAt = (

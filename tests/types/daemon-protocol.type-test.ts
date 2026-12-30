@@ -36,7 +36,10 @@ type Instances = Expect<
   Equal<DaemonInstanceOperation, "acquired" | "taken-over" | "released" | "immediate-stop">
 >;
 type LaneStates = Expect<
-  Equal<DaemonLaneState, "delivering" | "detached" | "completed" | "failed" | "preempted">
+  Equal<
+    DaemonLaneState,
+    "delivering" | "detached" | "completed" | "failed" | "preempted" | "parked"
+  >
 >;
 type Preemption = Expect<Equal<DaemonPreemptionState, "pending" | "applied" | "withdrawn">>;
 type PrincipalShape = Expect<

@@ -12,6 +12,8 @@
 
 import {
   type CloseoutQueueRemovalData,
+  type CompiledContractScope,
+  type ContractConflictPayload,
   type CredentialFailureReason,
   DISPATCH_LANE_KEY_PREFIX,
   DISPATCH_LANE_SYNC_KEY_PREFIX,
@@ -109,6 +111,7 @@ const ownerHoldDetail = (hold: Extract<OwnerHoldFact, { readonly active: true }>
     ? `owner hold active (${hold.source})`
     : `owner hold active (${hold.source}): ${hold.reason}`;
 
+import { evaluateContractConflict } from "../domain/contract-conflicts.js";
 import { sessionActivityOf } from "../domain/dispatch-operator-view.js";
 import { runObservationOf } from "../domain/dispatch-resume-observation.js";
 import { isMemberRef, parseMemberRef } from "../domain/plan-members.js";
@@ -122,7 +125,6 @@ import {
   isLeaseStale,
   leaseConflict,
   leaseHeartbeatAgeMs,
-  liveLaneCount,
   makeLeaseId,
   newestOtherRefLease,
   type QueueClaimPrecondition,
@@ -265,7 +267,25 @@ const LEASE_KEYS = [
   "ttlMs",
   "recordedAt",
   "takeover",
+  "capacityBasis",
+  "effectId",
+  "releaseEvidence",
 ] as const;
+const LEASE_CAPACITY_BASIS_VALUES = ["process", "external-operation"] as const;
+const LEASE_RELEASE_EVIDENCE_KINDS = [
+  "confirmed-finish",
+  "kernel-identity-absent",
+  "service-manager-report",
+  "provider-evidence",
+] as const;
+const LEASE_RELEASE_EVIDENCE_KEYS = [
+  "kind",
+  "recordedAt",
+  "detail",
+  "effectId",
+  "evidence",
+] as const;
+const EFFECT_EVIDENCE_KEYS = ["key", "value"] as const;
 const TAKEOVER_KEYS = [
   "previousHolder",
   "leaseId",
@@ -344,6 +364,32 @@ const isTakeoverEvidence = (value: unknown): boolean =>
   isNonEmptyString(value.lastHeartbeatAt) &&
   isNonEmptyString(value.takenOverAt);
 
+const isEffectEvidence = (value: unknown): boolean =>
+  isPlainRecord(value) &&
+  hasOnlyKeys(value, EFFECT_EVIDENCE_KEYS) &&
+  isNonEmptyString(value.key) &&
+  typeof value.value === "string";
+
+const isLeaseReleaseEvidence = (value: unknown): boolean => {
+  if (!isPlainRecord(value) || !hasOnlyKeys(value, LEASE_RELEASE_EVIDENCE_KEYS)) return false;
+  if (
+    typeof value.kind !== "string" ||
+    !(LEASE_RELEASE_EVIDENCE_KINDS as readonly string[]).includes(value.kind)
+  ) {
+    return false;
+  }
+  if (!isNonEmptyString(value.recordedAt)) return false;
+  if (value.detail !== undefined && !isNonEmptyString(value.detail)) return false;
+  if (value.effectId !== undefined && !isNonEmptyString(value.effectId)) return false;
+  if (
+    value.evidence !== undefined &&
+    (!Array.isArray(value.evidence) || !value.evidence.every((entry) => isEffectEvidence(entry)))
+  ) {
+    return false;
+  }
+  return true;
+};
+
 const isLeaseRecord = (value: unknown): value is QueueLeaseRecord => {
   if (!isPlainRecord(value) || !hasOnlyKeys(value, LEASE_KEYS)) return false;
   if (value.schema !== QUEUE_LEASE_SCHEMA) return false;
@@ -373,6 +419,21 @@ const isLeaseRecord = (value: unknown): value is QueueLeaseRecord => {
   if (!isNonEmptyString(value.acquiredAt) || !isNonEmptyString(value.heartbeatAt)) return false;
   if (!isInteger(value.ttlMs) || value.ttlMs <= 0) return false;
   if (!isNonEmptyString(value.recordedAt)) return false;
+  if (
+    value.capacityBasis !== undefined &&
+    (typeof value.capacityBasis !== "string" ||
+      !(LEASE_CAPACITY_BASIS_VALUES as readonly string[]).includes(value.capacityBasis))
+  ) {
+    return false;
+  }
+  if (value.effectId !== undefined && !isNonEmptyString(value.effectId)) return false;
+  if (
+    value.releaseEvidence !== undefined &&
+    (!Array.isArray(value.releaseEvidence) ||
+      !value.releaseEvidence.every((entry) => isLeaseReleaseEvidence(entry)))
+  ) {
+    return false;
+  }
   return value.takeover === undefined || isTakeoverEvidence(value.takeover);
 };
 
@@ -3031,6 +3092,12 @@ export type QueueClaimOutcome = {
   readonly result: "claimed" | "renewed" | "taken-over";
   readonly lease: QueueLeaseRecord;
   readonly incident?: QueueIncidentRecord;
+  /** Soft same-repository overlaps admitted and reported (GH-439 PH-02). */
+  readonly softOverlaps?: readonly {
+    readonly ref: string;
+    readonly paths: readonly string[];
+    readonly conflict: ContractConflictPayload;
+  }[];
 };
 
 /** One release outcome: the landed record, or noop with no lease held. */
@@ -3113,7 +3180,15 @@ export type QueueReleaseResult =
  * retried pending rather than refused immediately.
  */
 export type QueueLiveDeclaredScope =
-  | { readonly ref: string; readonly status: "resolved"; readonly scope: PlanScope }
+  | {
+      readonly ref: string;
+      readonly status: "resolved";
+      readonly scope: PlanScope;
+      /** The compiled scope with effective lock classes and repository identity. */
+      readonly compiled?: CompiledContractScope;
+      /** The recorded queue lane/lease repository identity; absent compares conservative. */
+      readonly repository?: string;
+    }
   | { readonly ref: string; readonly status: "provisioning" }
   | { readonly ref: string; readonly status: "unreadable" };
 
@@ -3130,6 +3205,10 @@ export type QueueLiveDeclaredScope =
 export type QueueDeclaredScope = {
   readonly requestedScope: PlanScope;
   readonly live: readonly QueueLiveDeclaredScope[];
+  /** The requesting ref's compiled scope with effective lock classes. */
+  readonly requestedCompiled?: CompiledContractScope;
+  /** The requesting repository identity; absent compares conservatively as same. */
+  readonly requestedRepository?: string;
 };
 
 type StaleSessionState = "working" | "idle" | "unknown";
@@ -3382,8 +3461,14 @@ const conflictDetail = (lease: QueueActiveLease, options: ConflictDetailOptions 
  * nothing. The numeric cap is never consulted here: disjoint lanes are admitted
  * whatever the cap.
  */
+type QueueSoftOverlapEntry = {
+  readonly ref: string;
+  readonly paths: readonly string[];
+  readonly conflict: ContractConflictPayload;
+};
+
 type DeclaredScopeVerdict =
-  | { readonly kind: "ok" }
+  | { readonly kind: "ok"; readonly softOverlaps?: readonly QueueSoftOverlapEntry[] }
   | { readonly kind: "refusal"; readonly failure: QueueLeaseFailure }
   | {
       readonly kind: "mismatch";
@@ -3391,12 +3476,58 @@ type DeclaredScopeVerdict =
       readonly lease: QueueActiveLease;
     };
 
+const sameRepositoryIdentity = (left: string | undefined, right: string | undefined): boolean =>
+  left === undefined || right === undefined || left === right;
+
+const declaredLiveRepository = (
+  live: readonly QueueLiveDeclaredScope[],
+  ref: string,
+): string | undefined => {
+  const entry = live.find((candidate) => candidate.ref === ref);
+  return entry !== undefined && entry.status === "resolved" ? entry.repository : undefined;
+};
+
+/** Compile a legacy PlanScope into a hard-locked scope when no compiled scope was supplied. */
+const compiledScopeOfPlanScope = (
+  ref: string,
+  scope: PlanScope,
+  repository: string | undefined,
+): CompiledContractScope => {
+  const seen = new Set<string>();
+  const paths: { path: string; access: "write"; edit: "modify"; lockClass: "hard" }[] = [];
+  for (const descriptor of [
+    ...(scope.files ?? []),
+    ...(scope.folders ?? []),
+    ...(scope.packages ?? []),
+  ]) {
+    const path = descriptor.trim().replaceAll("\\", "/");
+    if (path.length === 0 || seen.has(path)) continue;
+    seen.add(path);
+    paths.push({ path, access: "write", edit: "modify", lockClass: "hard" });
+  }
+  return {
+    ref,
+    ...(repository === undefined ? {} : { repository }),
+    paths,
+  };
+};
+
 const declaredScopeVerdict = (
-  live: readonly QueueActiveLease[],
+  allLive: readonly QueueActiveLease[],
   scope: QueueDeclaredScope,
   ref: string,
   resuming: boolean,
 ): DeclaredScopeVerdict => {
+  // Same-repository filtering: a live lane in another recorded repository
+  // contributes no lock, while an absent identity compares conservatively same.
+  const live = allLive.filter(
+    (lease) =>
+      sameRepositoryIdentity(scope.requestedRepository, lease.repository) &&
+      sameRepositoryIdentity(
+        scope.requestedRepository,
+        declaredLiveRepository(scope.live, lease.ref) ?? lease.repository,
+      ),
+  );
   for (const lease of live) {
     if (lease.scope !== "repo-exclusive") continue;
     return {
@@ -3422,8 +3553,11 @@ const declaredScopeVerdict = (
     };
   }
   const requested = scope.requestedScope;
-  const requestedEmpty = scopeIsEmpty(requested);
+  const requestedCompiled =
+    scope.requestedCompiled ?? compiledScopeOfPlanScope(ref, requested, scope.requestedRepository);
+  const requestedEmpty = scopeIsEmpty(requested) && requestedCompiled.paths.length === 0;
   const overlapping: { readonly lease: QueueActiveLease; readonly paths: readonly string[] }[] = [];
+  const softOverlaps: QueueSoftOverlapEntry[] = [];
   const provisioning: QueueActiveLease[] = [];
   for (const lease of live) {
     const entry = scope.live.find((candidate) => candidate.ref === lease.ref);
@@ -3475,15 +3609,42 @@ const declaredScopeVerdict = (
       provisioning.push(lease);
       continue;
     }
-    if (requestedEmpty || scopeIsEmpty(entry.scope)) continue;
+    const entryCompiled =
+      entry.compiled ??
+      compiledScopeOfPlanScope(
+        lease.ref,
+        entry.scope,
+        entry.repository ?? lease.repository ?? scope.requestedRepository,
+      );
+    if (requestedEmpty || (scopeIsEmpty(entry.scope) && entryCompiled.paths.length === 0)) continue;
     const overlap = computePlanOverlap({
       refA: ref,
       planA: scopePlanOf(ref, requested),
       refB: lease.ref,
       planB: scopePlanOf(lease.ref, entry.scope),
     });
-    if (overlap.verdict !== "run-in-sequence") continue;
-    overlapping.push({ lease, paths: overlap.overlappingPaths });
+    const conflict = evaluateContractConflict(requestedCompiled, entryCompiled);
+    if (conflict.reason === "different-repository") continue;
+    const hard =
+      conflict.verdict === "serialize" ||
+      (conflict.reason === "no-overlap" && overlap.verdict === "run-in-sequence");
+    if (!hard) {
+      if (
+        conflict.overlappingPaths.length > 0 &&
+        (conflict.reason === "soft-overlap" || conflict.reason === "read-only-overlap")
+      ) {
+        softOverlaps.push({
+          ref: lease.ref,
+          paths: conflict.overlappingPaths,
+          conflict,
+        });
+      }
+      continue;
+    }
+    const paths = [...new Set([...conflict.overlappingPaths, ...overlap.overlappingPaths])].sort(
+      compareText,
+    );
+    overlapping.push({ lease, paths });
   }
   if (provisioning.length > 0) {
     const first = provisioning[0] as QueueActiveLease;
@@ -3493,7 +3654,11 @@ const declaredScopeVerdict = (
       lease: first,
     };
   }
-  if (overlapping.length === 0) return { kind: "ok" };
+  if (overlapping.length === 0) {
+    return softOverlaps.length === 0
+      ? { kind: "ok" }
+      : { kind: "ok", softOverlaps: [...softOverlaps].sort((a, b) => compareText(a.ref, b.ref)) };
+  }
   const first = overlapping[0] as (typeof overlapping)[number];
   const refs = [...new Set(overlapping.map((entry) => entry.lease.ref))].sort(compareText);
   const shared = [...new Set(overlapping.flatMap((entry) => entry.paths))].sort(compareText);
@@ -3630,6 +3795,9 @@ const newLeaseRecord = (input: {
   readonly leaseId?: string;
   readonly takeover?: QueueLeaseRecord["takeover"];
   readonly scope?: QueueLeaseScope;
+  readonly capacityBasis?: QueueLeaseRecord["capacityBasis"];
+  readonly effectId?: QueueLeaseRecord["effectId"];
+  readonly releaseEvidence?: QueueLeaseRecord["releaseEvidence"];
 }): QueueLeaseRecord => ({
   schema: QUEUE_LEASE_SCHEMA,
   leaseId: input.leaseId ?? makeLeaseId(input.repository, input.holder, input.nowIso),
@@ -3645,6 +3813,9 @@ const newLeaseRecord = (input: {
   ttlMs: input.ttlMs,
   recordedAt: input.nowIso,
   ...(input.takeover === undefined ? {} : { takeover: input.takeover }),
+  ...(input.capacityBasis === undefined ? {} : { capacityBasis: input.capacityBasis }),
+  ...(input.effectId === undefined ? {} : { effectId: input.effectId }),
+  ...(input.releaseEvidence === undefined ? {} : { releaseEvidence: input.releaseEvidence }),
 });
 
 /**
@@ -3842,12 +4013,19 @@ const claimQueueLeaseAttempt = (
     }
     const lane = request.lane;
     if (lane !== undefined) {
-      // Step 2: the per-repository cap. A live `repo-exclusive` lease fills
-      // every slot; the capacity text appears only above cap 1.
+      // Step 2: the per-repository cap. GH-417: stale leases stay counted as
+      // quarantined capacity until evidence releases them; only the requesting
+      // ref's own stale lease is excluded because its own renewal reuses that
+      // slot. A (live or quarantined) `repo-exclusive` lease fills every slot;
+      // the capacity text appears only above cap 1.
       const cap = lane.maxConcurrentLanes;
-      const liveCount = liveLaneCount(live, cap);
+      const capacityLeases = repositoryLeases.filter((lease) => lease.ref !== ref);
+      const liveCount = capacityLeases.some((lease) => lease.scope === "repo-exclusive")
+        ? cap
+        : capacityLeases.length;
       const declaredScope = request.declaredScope;
       const requestingScopeUnreadable = request.requestingScopeUnreadable === true;
+      let admittedSoftOverlaps: readonly QueueSoftOverlapEntry[] | undefined;
       if (declaredScope !== undefined && !requestingScopeUnreadable) {
         // GH-472 AC-03: declared-path overlap decides, independent of the cap.
         // GH-611 A-1: a missing live-lease entry is a mismatch resolved
@@ -3865,8 +4043,9 @@ const claimQueueLeaseAttempt = (
           };
         }
         if (verdict.kind === "refusal") return verdict.failure;
+        if (verdict.softOverlaps !== undefined) admittedSoftOverlaps = verdict.softOverlaps;
       } else if (liveCount >= cap) {
-        const named = newestOtherRefLease(live, ref) ?? live[0];
+        const named = newestOtherRefLease(capacityLeases, ref) ?? capacityLeases[0];
         if (named !== undefined) {
           const conflict = leaseConflict(named);
           const capacity = cap > 1 ? `; cap:${String(cap)}; live:${String(liveCount)}` : "";
@@ -3938,6 +4117,21 @@ const claimQueueLeaseAttempt = (
           };
         }
       }
+      // GH-417 DEC-06: a stale same-lane lease held by another holder is
+      // quarantined capacity, never a timeout-only takeover. It is released
+      // only through an evidence path, so admission refuses naming the holder.
+      if (staleSameLane !== undefined && staleSameLane.holder !== request.holder) {
+        const conflict = leaseConflict(staleSameLane);
+        return {
+          ok: false,
+          kind: "queue",
+          code: "queue.lease-conflict",
+          conflict,
+          detail: conflictDetail(staleSameLane, {
+            suffix: "; stale-lease; capacity-quarantined",
+          }),
+        };
+      }
       // NFR-1 cap-1 fidelity: the delivered claim RENEWS an own-holder lease for
       // the same ref (stale or not); the lane mode keeps that outcome instead of
       // turning a re-dispatch into a takeover.
@@ -3954,6 +4148,10 @@ const claimQueueLeaseAttempt = (
           acquiredAt: staleSameLane.acquiredAt,
           leaseId: staleSameLane.leaseId,
           scope: "worktree",
+          ...(staleSameLane.capacityBasis === undefined
+            ? {}
+            : { capacityBasis: staleSameLane.capacityBasis }),
+          ...(staleSameLane.effectId === undefined ? {} : { effectId: staleSameLane.effectId }),
         });
         const appended = append([
           {
@@ -3963,7 +4161,14 @@ const claimQueueLeaseAttempt = (
           },
         ]);
         if (!appended.ok) return appended;
-        return { ok: true, value: { result: "renewed", lease: renewed } };
+        return {
+          ok: true,
+          value: {
+            result: "renewed",
+            lease: renewed,
+            ...(admittedSoftOverlaps === undefined ? {} : { softOverlaps: admittedSoftOverlaps }),
+          },
+        };
       }
       const record = newLeaseRecord({
         operation: staleSameLane === undefined ? "acquired" : "taken-over",
@@ -3997,7 +4202,14 @@ const claimQueueLeaseAttempt = (
           },
         ]);
         if (!appended.ok) return appended;
-        return { ok: true, value: { result: "claimed", lease: record } };
+        return {
+          ok: true,
+          value: {
+            result: "claimed",
+            lease: record,
+            ...(admittedSoftOverlaps === undefined ? {} : { softOverlaps: admittedSoftOverlaps }),
+          },
+        };
       }
       const incident: QueueIncidentRecord = {
         schema: QUEUE_INCIDENT_SCHEMA,
@@ -4021,7 +4233,15 @@ const claimQueueLeaseAttempt = (
         },
       ]);
       if (!appended.ok) return appended;
-      return { ok: true, value: { result: "taken-over", lease: record, incident } };
+      return {
+        ok: true,
+        value: {
+          result: "taken-over",
+          lease: record,
+          incident,
+          ...(admittedSoftOverlaps === undefined ? {} : { softOverlaps: admittedSoftOverlaps }),
+        },
+      };
     }
     // The delivered `repo-exclusive` repository-key claim (operator `queue
     // claim`, the daemon, and the production dispatch binding until it supplies
@@ -4079,6 +4299,8 @@ const claimQueueLeaseAttempt = (
         nowIso: request.nowIso,
         acquiredAt: existing.acquiredAt,
         leaseId: existing.leaseId,
+        ...(existing.capacityBasis === undefined ? {} : { capacityBasis: existing.capacityBasis }),
+        ...(existing.effectId === undefined ? {} : { effectId: existing.effectId }),
       });
       const appended = append([
         {
@@ -4123,6 +4345,8 @@ const claimQueueLeaseAttempt = (
         lastHeartbeatAt: existing.heartbeatAt,
         takenOverAt: request.nowIso,
       },
+      ...(existing.capacityBasis === undefined ? {} : { capacityBasis: existing.capacityBasis }),
+      ...(existing.effectId === undefined ? {} : { effectId: existing.effectId }),
     });
     const incident: QueueIncidentRecord = {
       schema: QUEUE_INCIDENT_SCHEMA,
@@ -4368,6 +4592,8 @@ export const renewDispatchLease = (
       acquiredAt: existing.acquiredAt,
       leaseId: existing.leaseId,
       scope: existing.scope,
+      ...(existing.capacityBasis === undefined ? {} : { capacityBasis: existing.capacityBasis }),
+      ...(existing.effectId === undefined ? {} : { effectId: existing.effectId }),
     });
     const appended = appendLeaseRecords(
       store,
@@ -4441,7 +4667,17 @@ export const renewDispatchLease = (
  * `queue`. `holder` is present on `queue.single-flight`.
  */
 export type DispatchLeaseClaimOutcome =
-  | { readonly ok: true; readonly leaseId: string; readonly heartbeatAt: string }
+  | {
+      readonly ok: true;
+      readonly leaseId: string;
+      readonly heartbeatAt: string;
+      /** Soft same-repository overlaps admitted and reported (GH-439 PH-02). */
+      readonly softOverlaps?: readonly {
+        readonly ref: string;
+        readonly paths: readonly string[];
+        readonly conflict: ContractConflictPayload;
+      }[];
+    }
   | {
       readonly ok: false;
       readonly kind: "queue" | "state" | "input" | "internal";
@@ -4713,6 +4949,9 @@ export const claimDispatchLease = async (
         ok: true,
         leaseId: result.value.lease.leaseId,
         heartbeatAt: result.value.lease.heartbeatAt,
+        ...(result.value.softOverlaps === undefined
+          ? {}
+          : { softOverlaps: result.value.softOverlaps }),
       };
     const contention =
       result.kind === "state" &&
@@ -4745,6 +4984,14 @@ export const releaseQueueLease = (
       readonly cause: QueueParkCause;
       readonly condition: QueueParkCondition;
       readonly recheckMs?: number;
+    };
+    /**
+     * GH-417 DEC-06: process capacity releases only on an allowed evidence
+     * kind. Absent is the operator's explicit release as `confirmed-finish`.
+     */
+    readonly releaseEvidence?: {
+      readonly kind: "confirmed-finish" | "kernel-identity-absent" | "service-manager-report";
+      readonly detail?: string;
     };
     readonly nowIso: string;
     readonly nowMs: number;
@@ -4816,6 +5063,34 @@ export const releaseQueueLease = (
           detail: boundedConflictDetail({ holder: conflict.holder, leaseId: conflict.leaseId }),
         };
       }
+      if (existing.capacityBasis === "external-operation") {
+        // GH-417 DEC-06: external-operation capacity is owned by the effect
+        // owner and releases only through terminal provider evidence on the
+        // linked CommandReceiptRecord, never by an operator release.
+        const conflict = leaseConflict(existing);
+        return {
+          ok: false,
+          kind: "queue",
+          code: "queue.lease-conflict",
+          conflict,
+          detail: conflictDetail(existing, {
+            suffix: "; capacity-basis:external-operation; provider-evidence-required",
+          }),
+        };
+      }
+      const releaseKind = request.releaseEvidence?.kind ?? "confirmed-finish";
+      if (
+        releaseKind !== "confirmed-finish" &&
+        releaseKind !== "kernel-identity-absent" &&
+        releaseKind !== "service-manager-report"
+      ) {
+        return {
+          ok: false,
+          kind: "input",
+          code: "input.value.rejected",
+          detail: `release evidence kind ${String(releaseKind)} cannot release process capacity`,
+        };
+      }
       const record = newLeaseRecord({
         operation: "released",
         repository,
@@ -4827,6 +5102,17 @@ export const releaseQueueLease = (
         nowIso: request.nowIso,
         acquiredAt: existing.acquiredAt,
         leaseId: existing.leaseId,
+        ...(existing.capacityBasis === undefined ? {} : { capacityBasis: existing.capacityBasis }),
+        ...(existing.effectId === undefined ? {} : { effectId: existing.effectId }),
+        releaseEvidence: [
+          {
+            kind: releaseKind,
+            recordedAt: request.nowIso,
+            ...(request.releaseEvidence?.detail === undefined
+              ? {}
+              : { detail: request.releaseEvidence.detail }),
+          },
+        ],
       });
       if (request.park === undefined) {
         const appended = append([
@@ -5036,9 +5322,10 @@ export const reconcileQueueLeases = (
           compareText(left.ref, right.ref),
         )) {
           const hasEntry = entryOf(fold.value, lease.ref) !== undefined;
-          const stale = lease.heartbeatAgeMs >= lease.ttlMs;
           const laneLive = liveLaneRefs.has(lease.ref);
-          if (hasEntry || (laneLive && !stale)) {
+          // GH-417 DEC-06: an active lane keeps its slot even past TTL, and
+          // external-operation capacity stays quarantined for the effect owner.
+          if (hasEntry || laneLive || lease.capacityBasis === "external-operation") {
             retained.push(lease.ref);
             continue;
           }
@@ -5054,6 +5341,15 @@ export const reconcileQueueLeases = (
             acquiredAt: lease.acquiredAt,
             leaseId: lease.leaseId,
             scope: lease.scope,
+            ...(lease.capacityBasis === undefined ? {} : { capacityBasis: lease.capacityBasis }),
+            ...(lease.effectId === undefined ? {} : { effectId: lease.effectId }),
+            releaseEvidence: [
+              {
+                kind: "confirmed-finish",
+                recordedAt: request.nowIso,
+                detail: "orphan-lease-reconcile: no queue entry and no live lane",
+              },
+            ],
           });
           appends.push({
             kind: QUEUE_LEASE_RECORD_KIND,
@@ -5113,9 +5409,10 @@ export const reconcileQueueLeases = (
       compareText(left.ref, right.ref),
     )) {
       const hasEntry = entryOf(fold.value, lease.ref) !== undefined;
-      const stale = lease.heartbeatAgeMs >= lease.ttlMs;
       const laneLive = liveLaneRefs.has(lease.ref);
-      if (hasEntry || (laneLive && !stale)) {
+      // GH-417 DEC-06: an active lane keeps its slot even past TTL, and
+      // external-operation capacity stays quarantined for the effect owner.
+      if (hasEntry || laneLive || lease.capacityBasis === "external-operation") {
         retained.push(lease.ref);
         continue;
       }
@@ -5131,6 +5428,15 @@ export const reconcileQueueLeases = (
         acquiredAt: lease.acquiredAt,
         leaseId: lease.leaseId,
         scope: lease.scope,
+        ...(lease.capacityBasis === undefined ? {} : { capacityBasis: lease.capacityBasis }),
+        ...(lease.effectId === undefined ? {} : { effectId: lease.effectId }),
+        releaseEvidence: [
+          {
+            kind: "confirmed-finish",
+            recordedAt: request.nowIso,
+            detail: "orphan-lease-reconcile: no queue entry and no live lane",
+          },
+        ],
       });
       appends.push({
         kind: QUEUE_LEASE_RECORD_KIND,

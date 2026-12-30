@@ -4,6 +4,8 @@
  * (GH-413 F-6, AC-F6-1, AC-F6-5, DM-3, DEC-9, NFR-9).
  */
 import { describe, expect, test } from "bun:test";
+import { createDispatchOperatorRuntime } from "../../packages/cli/src/edge";
+import { renderDispatchStatusText } from "../../packages/cli/src/output/dispatch-text";
 import { readOperatorStatus } from "../../packages/core/src/app/dispatch-lane-view";
 import type { StateRecord, StateStorePort } from "../../packages/core/src/contracts/index";
 
@@ -135,5 +137,134 @@ describe("TC-PEAK-011 the status park fact and the three probe arms", () => {
   test("the park fact is absent, never null, when no park stands", async () => {
     const { data } = await statusOf("live", false);
     expect(Object.hasOwn(data, "park")).toBe(false);
+  });
+});
+
+const OBSERVED_AT_MS = Date.parse("2026-11-18T23:58:00.000Z");
+const NOW_MS = Date.parse(NOW);
+const RESET_MS = Date.parse("2026-11-19T06:00:00.000Z");
+
+const observationRecord = (overrides: Record<string, unknown> = {}, sequence = 3): StateRecord => ({
+  schemaVersion: "delivery.state.v1",
+  kind: "provider.observation",
+  key: "provider.observations:zai-coding-plan",
+  sequence,
+  checksum: "fixture",
+  payload: {
+    schemaVersion: "delivery.provider.observation.v1",
+    providerName: "zai-coding-plan",
+    observedAtMs: OBSERVED_AT_MS,
+    source: "watch-normalized",
+    condition: "clear",
+    limits: [
+      { type: "TOKENS_LIMIT", percentage: 84, resetEpochMs: RESET_MS },
+      { type: "TIME_LIMIT", percentage: 12 },
+    ],
+    ...overrides,
+  } as never,
+});
+
+const providerRuntime = (records: readonly StateRecord[], nowMs = NOW_MS) => {
+  const fixture = storeOf(records);
+  const operator = createDispatchOperatorRuntime({
+    store: fixture.store,
+    resolveRepository: () => REPOSITORY,
+    probe: () => "live",
+    nowMs: () => nowMs,
+  });
+  return { operator, reads: fixture.reads };
+};
+
+describe("GH-420 dispatch status provider profile and observation evidence", () => {
+  test("lane providerProfile plus latest observation yields the additive summary in JSON and human output", async () => {
+    const { operator } = providerRuntime([
+      laneRecord({ providerProfile: "delivery" }),
+      parkRecord(),
+      observationRecord(),
+    ]);
+    const result = await operator.status.read({ ref: "GH-413" });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.providerProfile).toBe("delivery");
+    expect(result.data.providerObservation).toEqual({
+      providerName: "zai-coding-plan",
+      observedAtMs: OBSERVED_AT_MS,
+      observedAt: "2026-11-18T23:58:00.000Z",
+      ageSeconds: 120,
+      maxAgeSeconds: 900,
+      condition: "clear",
+      source: "watch-normalized",
+      limits: [
+        { type: "TOKENS_LIMIT", percentage: 84, resetEpochMs: RESET_MS },
+        { type: "TIME_LIMIT", percentage: 12 },
+      ],
+    });
+    // Existing park facts stay intact beside the additive evidence.
+    expect(result.data.park?.until).toBe(UNTIL);
+    const human = renderDispatchStatusText(result.data);
+    expect(human).toContain("providerProfile=delivery");
+    expect(human).toContain("providerObservation=zai-coding-plan");
+    expect(human).toContain("providerObservedAt=2026-11-18T23:58:00.000Z");
+    expect(human).toContain("providerAgeSeconds=120");
+    expect(human).toContain("providerMaxAgeSeconds=900");
+    expect(human).toContain("providerCondition=clear");
+    expect(human).toContain(
+      "providerLimit type=TOKENS_LIMIT percentage=84 reset=2026-11-19T06:00:00.000Z",
+    );
+    expect(human).toContain("providerLimit type=TIME_LIMIT percentage=12 reset=none");
+    expect(human).toContain(`parkUntil=${UNTIL}`);
+  });
+
+  test("age is computed from the injected nowMs and the latest ledger record wins", async () => {
+    const newerObservedAtMs = Date.parse("2026-11-18T23:57:00.000Z");
+    const { operator } = providerRuntime(
+      [
+        laneRecord({ providerProfile: "delivery" }),
+        observationRecord({ observedAtMs: OBSERVED_AT_MS }, 3),
+        observationRecord(
+          {
+            observedAtMs: newerObservedAtMs,
+            condition: "quota-headroom",
+            limits: [{ type: "TOKENS_LIMIT", percentage: 91, resetEpochMs: RESET_MS }],
+          },
+          4,
+        ),
+      ],
+      NOW_MS + 180_000,
+    );
+    const result = await operator.status.read({ ref: "GH-413" });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.providerObservation?.observedAtMs).toBe(newerObservedAtMs);
+    expect(result.data.providerObservation?.ageSeconds).toBe(360);
+    expect(result.data.providerObservation?.condition).toBe("quota-headroom");
+    expect(result.data.providerObservation?.limits).toEqual([
+      { type: "TOKENS_LIMIT", percentage: 91, resetEpochMs: RESET_MS },
+    ]);
+  });
+
+  test("a pre-change lane omits providerProfile and providerObservation and keeps existing bytes", async () => {
+    const { operator } = providerRuntime([laneRecord(), observationRecord()]);
+    const result = await operator.status.read({ ref: "GH-413" });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(Object.hasOwn(result.data, "providerProfile")).toBe(false);
+    expect(Object.hasOwn(result.data, "providerObservation")).toBe(false);
+    const human = renderDispatchStatusText(result.data);
+    expect(human).not.toContain("providerProfile=");
+    expect(human).not.toContain("providerObservation=");
+    // The pre-change renderer output is the delivered key/value set.
+    expect(human).toContain("query=status");
+    expect(human).toContain("marker=active");
+    expect(human).toContain("probe=live");
+  });
+
+  test("a lane with providerProfile and no observation keeps the profile and omits the summary", async () => {
+    const { operator } = providerRuntime([laneRecord({ providerProfile: "delivery" })]);
+    const result = await operator.status.read({ ref: "GH-413" });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.providerProfile).toBe("delivery");
+    expect(Object.hasOwn(result.data, "providerObservation")).toBe(false);
   });
 });

@@ -2,7 +2,7 @@
  * GH-350 TC-MOUNT-001..003 — the family is reachable through the production
  * entrypoint, and the mount is load-bearing.
  *
- * The positive arm drives all seven member paths and all eight help surfaces
+ * The positive arm drives all eight member paths and all nine help surfaces
  * through `runEntrypoint` with the composer `packages/cli/src/production.ts`
  * builds, records exactly one production-composer construction per member
  * invocation, and fails structurally if this harness imports or calls the
@@ -199,6 +199,7 @@ const MEMBERS: readonly (readonly string[])[] = [
   ["provider", "parks", "list"],
   ["provider", "profile", "resolve"],
   ["provider", "watch", "status"],
+  ["provider", "explain"],
   ["provider", "simulate"],
   ["provider", "migrate", "legacy"],
 ];
@@ -210,6 +211,7 @@ const HELP_SURFACES: readonly (readonly string[])[] = [
   ["provider", "parks", "list"],
   ["provider", "profile", "resolve"],
   ["provider", "watch", "status"],
+  ["provider", "explain"],
   ["provider", "simulate"],
   ["provider", "migrate", "legacy"],
 ];
@@ -230,8 +232,8 @@ afterAll(() => {
   facts.dispose();
 });
 
-describe("TC-MOUNT-001 seven member paths reach the family handler through the production composer", () => {
-  test("7/7 answer their declared outcome, never fallback.internal or fallback.invocation", async () => {
+describe("TC-MOUNT-001 eight member paths reach the family handler through the production composer", () => {
+  test("8/8 answer their declared outcome, never fallback.internal or fallback.invocation", async () => {
     const harness = productionHarness(facts);
     for (const path of MEMBERS) {
       const before = harness.handlerCalls();
@@ -269,6 +271,9 @@ describe("TC-MOUNT-001 seven member paths reach the family handler through the p
     expect(profile.data?.outcome).toBe("selected");
     const watch = await invoke(harness.options, ["provider", "watch", "status", "--json"]);
     expect(watch.data?.providers).toEqual([]);
+    const explain = await invoke(harness.options, ["provider", "explain", "--json"]);
+    expect(Array.isArray(explain.data?.profiles)).toBe(true);
+    expect(explain.data?.nomination).toBeDefined();
     const simulate = await invoke(harness.options, memberArgv(["provider", "simulate"], facts));
     expect((simulate.data?.simulation as { stateWrites?: number } | undefined)?.stateWrites).toBe(
       0,
@@ -282,8 +287,8 @@ describe("TC-MOUNT-001 seven member paths reach the family handler through the p
   });
 });
 
-describe("TC-MOUNT-002 eight help surfaces resolve from the static inventory", () => {
-  test("8/8 exit 0 with the five declared sections and the M1 see-also pointer", async () => {
+describe("TC-MOUNT-002 nine help surfaces resolve from the static inventory", () => {
+  test("9/9 exit 0 with the five declared sections and the M1 see-also pointer", async () => {
     const harness = productionHarness(facts);
     for (const path of HELP_SURFACES) {
       const run = await invoke(harness.options, [...path, "--help"]);
@@ -309,7 +314,7 @@ describe("TC-MOUNT-002 eight help surfaces resolve from the static inventory", (
     expect(harness.handlerCalls()).toBe(0);
   });
 
-  test("the family entry lists exactly the seven members in their declared order", async () => {
+  test("the family entry lists exactly the eight members in their declared order", async () => {
     const harness = productionHarness(facts);
     const run = await invoke(harness.options, ["provider", "--help"]);
     const order = MEMBERS.map((path) => path.slice(1).join(" "));

@@ -7,7 +7,7 @@ last_updated: 2026-12-15
 owners: ["engineering"]
 summary: "Provider condition and park contract: the declared-zone basis, causes, resume times, budget ceilings, watch freshness, profile eligibility over recorded parks and freshness, fail-loud announcements, the configuration pointer, and this repository's adopted policy."
 links:
-  related_changes: ["GH-182", "GH-350", "GH-374", "GH-365", "GH-377", "GH-419", "GH-476", "GH-529"]
+  related_changes: ["GH-182", "GH-350", "GH-374", "GH-365", "GH-377", "GH-419", "GH-476", "GH-529", "GH-420"]
 ---
 # Provider Conditions and Parks
 
@@ -24,6 +24,9 @@ A provider entry is evaluated for these closed condition kinds:
   a declared IANA zone is evaluated in local seconds-of-day, so a policy never
   depends on the host's zone or on a shell profile.
 - `quota-exhausted` — a subscription token limit is at or above its threshold.
+- `quota-headroom` — a reusable provider observation projects usage to reach its
+  declared `headroomPercent` before the limit reset; the provider parks until
+  the latest strictly-future reset among the crossed limits.
 - `budget-exhausted` — a declared spend ceiling is measured at or above its
   limit; a trailing-window ceiling parks, a ticket-scope ceiling fails.
 - `provider-outage` — transport, HTTP, envelope, or parse failure.
@@ -32,8 +35,9 @@ A provider entry is evaluated for these closed condition kinds:
 
 Conditions are combined by the MAX rule: the later expiry wins, both kinds stay
 visible, and the single park cause is the condition that determines the expiry.
-The fixed tie order is `peak-window`, `quota-exhausted`, `budget-exhausted`,
-`provider-outage`, `credential-missing`, `credential-rejected`.
+The fixed tie order is `peak-window`, `quota-exhausted`, `quota-headroom`,
+`budget-exhausted`, `provider-outage`, `credential-missing`,
+`credential-rejected`.
 
 Every peak park and its announcement carry the `timezone` evidence field with
 the effective declared zone, including `UTC`.
@@ -44,6 +48,7 @@ Every park carries exactly one cause from the closed set:
 
 - `peak-window`
 - `quota-exhausted`
+- `quota-headroom`
 - `budget-exhausted`
 - `provider-outage`
 - `credential-missing`
@@ -104,7 +109,10 @@ A watch reading carries exactly one condition from the closed six-value set
 
 `watch-stale` is the watch-only freshness condition and adds no park cause,
 error identity, command, timer, cache, or state write. Each target declares
-`maxAgeSeconds`, a positive integer with the policy default `900`; the age is
+`maxAgeSeconds`, a positive integer with the policy default `900`, plus the
+GH-420 headroom/expiry/burn fields `headroomPercent` (`1..99`, default `80`),
+`expirePercent` (`0..99`, at most `headroomPercent`, default `50`) and
+`burnWindowSeconds` (positive integer, default `3600`); the age is
 `floor((nowMs − observedAtMs) / 1000)` and a reading is stale exactly when
 `ageSeconds >= maxAgeSeconds`. A park whose natural expiry is past the bound is
 clamped to `observedAtMs + maxAgeSeconds × 1000`, and when that instant is not
@@ -112,6 +120,59 @@ strictly in the future no park is created and the observation reports
 `watch-stale`. A live read observes at the read instant, so its age is `0` and
 it never reports `watch-stale`; staleness is demonstrated only by
 composition-supplied observations and by the clamp.
+
+## Observation ledger, projection, and explain (GH-420)
+
+A provider observation is stored as one additive group-store
+`provider.observation` record (schema `delivery.provider.observation.v1`, key
+prefix `provider.observations:`, durable as `sync-committed-before-ack` per
+TDR-0102) with a bounded, secret-free snapshot (`providerName`, `observedAtMs`,
+`source`, `condition`, `limits`, optional `balance`, `basis`, `floor`,
+`failureClass`, `observedFields`). Age is `floor((nowMs − observedAtMs) / 1000)`
+and freshness is stale at `ageSeconds >= maxAgeSeconds` (default `900`).
+Observation reuse is validity-aware: reusable only while `ageSeconds < maxAgeSeconds`
+AND condition valid — clear and floor failures to `maxAgeSeconds`, `provider-outage`
+below the 300s outage failure park TTL, credential failures below the 900s
+credential park TTL, and a parked quota token-limit only before its governing
+reset (an absent or non-future reset, including `reset_missing`, is stale) — so a failure past its park TTL or a parked
+observation at or after its governing reset is re-probed even while younger than
+`maxAgeSeconds`, recovering `clear` and resolving the expired failure/park. The
+shared refresh seam visits only providers of profiles on the preference chain,
+skips only reusable observations with zero fetch, fetches exactly once through
+the injected clock and transport when stale and persists the new observation,
+and fails closed on outage, auth, malformed or credential responses. Admission
+refreshes before nominating; the resident daemon invokes the same seam on its
+existing heartbeat cadence; `provider watch status` remains read-only with its
+six-value condition vocabulary unchanged.
+
+Projection follows the target's `headroomPercent`, `expirePercent` and
+`burnWindowSeconds`: `projected = used + burnRate × secondsToReset`
+integrated over the declared effective peak multiplier schedule (the enabled
+effective rules or a disabled policy's retained projection-only `override`,
+multiplier `1` when none is declared), with `burnRate` the positive percentage
+delta over samples within `burnWindowSeconds` sharing the latest reset (`0`
+with fewer than two samples). Samples are history-derived from persisted
+`provider.observation` history within `burnWindowSeconds` sharing the latest
+reset, excluding the evaluated observation, via one shared helper; refresh and
+admission resolve the profile's effective projection rules
+(`effectiveProjectionRulesOf`), and no production composition injects
+`projectionSamples` (tests only). The verdict is `will-exhaust` when projected
+usage reaches `headroomPercent`, `will-expire` when projected usage is below
+`expirePercent`, and `clear` otherwise. A `will-exhaust` provider is treated
+exactly as a `quota-headroom` park and the next eligible profile is nominated;
+a `will-expire` provider is not headroom-parked and its headroom rule is
+relaxed up to the exhaustion threshold `100` with the reason stated, while no
+seat moves against a capability, seat or profile binding.
+
+`provider explain [--profile <name>] [--provider <name>]` is the read-only
+surface over the ledger and projection: it prints for each profile and provider
+the latest observation with age, maxAgeSeconds and freshness, each limit's
+percentage, reset, burn rate and projected percentage at reset using the
+effective projection schedule computed from the same history-derived samples
+out of persisted `provider.observation` history (excluding the evaluated latest
+observation), the verdict and reason, and the resulting nomination. It performs
+zero state writes, zero live fetch, zero credential reads and zero park writes,
+and rejects unknown filters as classified invalid input.
 
 ## Profile eligibility and parks
 
@@ -218,18 +279,20 @@ reset (an absent or `null` reset) reports it, and both DeepSeek top-up refusals
 — `is_available: false` and a balance below the floor — reuse it under
 `provider.quota.exceeded` and the `quota-exhausted` condition with their own
 top-up failure class, never as an outage and never as a new code. Evidence is
-closed to the fifteen park fields (the delivered eight plus `timezone`, the five
-budget fields, and the governing `days`) plus `parkName`, `parkExpiresAt`, and
+closed to the seventeen park fields (the delivered eight plus `timezone`, the
+five budget fields, the governing `days`, and the GH-420 governing `limitType`
+and `limitPercentage`) plus `parkName`, `parkExpiresAt`, and
 `announcementCode`; announcement evidence is projected at runtime through that
-closed eighteen-field allowlist, so non-allowlisted keys are dropped. No raw
+closed twenty-field allowlist, so non-allowlisted keys are dropped. No raw
 body, authorization header, credential value, or endpoint userinfo is retained.
 
 ## Configuration
 
 Provider descriptors, credential references, and chains are declared under the
 `provider` configuration branch; spend ceilings are declared under
-`provider.budgets` and a watch target's freshness bound under
-`provider.profiles.watch.<name>.maxAgeSeconds`. The field-level contract, shipped
+`provider.budgets` and watch-target fields under
+`provider.profiles.watch.<name>.maxAgeSeconds` (beside `headroomPercent`,
+`expirePercent` and `burnWindowSeconds`). The field-level contract, shipped
 defaults, and evaluation semantics are documented in the provider engine
 specification (`doc/spec/features/feature-provider-engine.md`) and the provider
 profiles specification (`doc/spec/features/feature-provider-profiles.md`); this
@@ -246,10 +309,17 @@ are visible in review and to CI:
 - **Profiles.** A mixed base profile `delivery` serves both providers — the
   sunk-cost subscription and the pay-per-token rail — with one named seat per
   agent role; the paid fallback profile `paid` carries the same seats on the paid
-  rail, so a profile switch never costs a role its seat.
+  rail, so a profile switch never costs a role its seat; and the GH-420
+  subscription-only profile `subscription` serves provider `zai-coding-plan`
+  with the 24 roster seats resolved to Z.AI models and an explicit disabled
+  `peakPolicy` whose retained override supplies a projection-only multiplier
+  schedule (`UTC` weekday `01:00–04:00` multiplier 2 buffers `1800`/`300` and
+  `06:00–10:00` multiplier 3 buffers `300`/`600`, grace 300 s).
 - **Chains.** The default chain `subscription-first` walks the subscription entry
   first and allows the declared paid fallback; `subscription-only` is the
   never-pay chain — the subscription entry alone, with paid fallback disallowed.
+  The committed `preferenceChain` has base `delivery` with fallbacks
+  `[subscription, paid]`.
 - **Effective peak policy.** A profile's effective resolved peak policy is the
   single rule source for both dispatch admission and in-flight lane watch.
   Precedence is closed: `peakPolicy.enabled: false` selects `disabled`;
@@ -303,7 +373,11 @@ are visible in review and to CI:
   with a computed resume instant; a per-ticket cost ceiling of 30 **stops** the
   delivery with a classified refusal and cannot reopen.
 - **Watch targets.** The subscription quota windows and the DeepSeek balance floor
-  (2 USD) are declared watch targets, read-only. `provider profile resolve`
+  (2 USD) are declared watch targets, read-only. Both targets declare
+  `maxAgeSeconds: 900`, `headroomPercent: 80`, `expirePercent: 50` and
+  `burnWindowSeconds: 3600`; the shared observation refresh seam persists latest
+  observations into the `provider.observation` ledger and the blocked-by-headroom
+  or below-floor provider switches/refuses through the profile seam. `provider profile resolve`
   consumes recorded park state synchronously, so a provider the parks listing
   already shows as parked is also ineligible for profile selection before any
   spawn. The synchronous probe reads **no live quota or balance**; live verification belongs to the daemon path.

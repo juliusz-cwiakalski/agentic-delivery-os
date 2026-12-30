@@ -13,7 +13,14 @@
  * exists in this module.
  */
 
+import type {
+  ContractConflictClass,
+  ContractConflictLockClass,
+  ContractConflictReason,
+  ContractConflictVerdict,
+} from "./contract-conflicts.js";
 import type { CredentialFailureReason } from "./credentials.js";
+import type { EffectEvidence } from "./effects.js";
 import type {
   DispatchLaneSeats,
   DispatchSeatBindingCounts,
@@ -48,7 +55,34 @@ export type QueueImplementedLeaseScope = (typeof QUEUE_IMPLEMENTED_LEASE_SCOPES)
 export const QUEUE_LEASE_OPERATIONS = ["acquired", "renewed", "released", "taken-over"] as const;
 export type QueueLeaseOperation = (typeof QUEUE_LEASE_OPERATIONS)[number];
 
-/** The shipped lease TTL: heartbeat age at or beyond it is stale (Appendix E). */
+/**
+ * The closed lease-capacity basis set (GH-417 DEC-06): a process lease is
+ * released only by confirmed finish, kernel-checked identity absence or service
+ * manager report; an external-operation lease only by the effect owner's
+ * terminal provider evidence. Absence on older records means "process".
+ */
+const LEASE_CAPACITY_BASIS_VALUES = ["process", "external-operation"] as const;
+export type QueueLeaseCapacityBasis = (typeof LEASE_CAPACITY_BASIS_VALUES)[number];
+
+/** The closed release-evidence kind set (GH-417 DEC-06). */
+const LEASE_RELEASE_EVIDENCE_KIND_VALUES = [
+  "confirmed-finish",
+  "kernel-identity-absent",
+  "service-manager-report",
+  "provider-evidence",
+] as const;
+export type QueueLeaseReleaseEvidenceKind = (typeof LEASE_RELEASE_EVIDENCE_KIND_VALUES)[number];
+
+/** One bounded release-evidence record attached to a released lease. */
+export type QueueLeaseReleaseEvidence = {
+  readonly kind: QueueLeaseReleaseEvidenceKind;
+  readonly recordedAt: string;
+  readonly detail?: string;
+  readonly effectId?: string;
+  readonly evidence?: readonly EffectEvidence[];
+};
+
+/** The shipped lease TTL: heartbeat age at or beyond it quarantines capacity (Appendix E). */
 export const QUEUE_DEFAULT_LEASE_TTL_MS = 90_000 as const;
 
 /** Minimum derived renewal cadence (one third of the TTL, at least one second). */
@@ -70,6 +104,12 @@ export type QueueLeaseRecord = {
   readonly ttlMs: number;
   readonly recordedAt: string;
   readonly takeover?: QueueTakeoverEvidence;
+  /** GH-417 additive capacity basis; absent means "process". */
+  readonly capacityBasis?: QueueLeaseCapacityBasis;
+  /** GH-417 additive linkage to the external effect that owns this capacity. */
+  readonly effectId?: string;
+  /** GH-417 additive bounded release evidence recorded on the released record. */
+  readonly releaseEvidence?: readonly QueueLeaseReleaseEvidence[];
 };
 
 /** The always-recorded takeover evidence (NFR-4). */
@@ -95,6 +135,10 @@ export type QueueActiveLease = {
   readonly ttlMs: number;
   readonly heartbeatAgeMs: number;
   readonly takeover?: QueueTakeoverEvidence;
+  /** GH-417 additive capacity basis carried from the active lease record. */
+  readonly capacityBasis?: QueueLeaseCapacityBasis;
+  /** GH-417 additive effect linkage carried from the active lease record. */
+  readonly effectId?: string;
 };
 
 /* -------------------------------- weight --------------------------------- */
@@ -500,11 +544,15 @@ export const QUEUE_RECORD_DECLARATIONS = [
       "ttlMs",
       "recordedAt",
       "takeover",
+      "capacityBasis",
+      "effectId",
+      "releaseEvidence",
     ],
     vocabularies: {
       scope: QUEUE_LEASE_SCOPES,
       operation: QUEUE_LEASE_OPERATIONS,
       weightClass: QUEUE_WEIGHT_CLASSES,
+      capacityBasis: LEASE_CAPACITY_BASIS_VALUES,
     },
   },
   {
@@ -1149,6 +1197,16 @@ export type DeliveryMatrixRow = {
   readonly sharedPaths: readonly string[];
   readonly ordering?: string;
   readonly reason?: string;
+  /**
+   * The additive same-repository conflict verdict (GH-439 PH-02; AC-05): the
+   * closed `parallel|serialize|order` verdict, its conflict class, lock class
+   * and deterministic order consistent with `contract conflicts`.
+   */
+  readonly conflictVerdict?: ContractConflictVerdict;
+  readonly conflictClass?: ContractConflictClass;
+  readonly lockClass?: ContractConflictLockClass;
+  readonly conflictReason?: ContractConflictReason;
+  readonly order?: readonly string[];
 };
 
 /** One shared declared path with the refs that declare it. */
@@ -1170,6 +1228,11 @@ export type DeliveryOrderStep = {
   readonly wave: number;
   readonly reason: DeliveryOrderReason;
   readonly after: readonly string[];
+  /** The additive same-repository conflict summary for this order entry (GH-439 PH-02). */
+  readonly conflictVerdict?: ContractConflictVerdict;
+  readonly conflictClass?: ContractConflictClass;
+  readonly lockClass?: ContractConflictLockClass;
+  readonly order?: readonly string[];
 };
 
 /**

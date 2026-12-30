@@ -8,14 +8,20 @@ import {
   ANNOUNCEMENT_EVIDENCE_FIELDS,
   PARK_EVIDENCE_FIELDS,
   type ParkCause,
+  PROVIDER_CONDITION_KINDS,
+  PROVIDER_OBSERVATION_RECORD_KEY_PREFIX,
+  PROVIDER_OBSERVATION_SCHEMA_ID,
   PROVIDER_PARK_SCHEMA_ID,
   PROVIDER_QUOTA_DEFAULTS,
   type ProviderAnnouncementEvidence,
   type ProviderAnnouncementRecord,
   type ProviderConditionKind,
+  type ProviderObservationCondition,
+  type ProviderObservationRecord,
   type ProviderParkEvidence,
   type ProviderParkRecord,
   type ProviderParkView,
+  type QuotaLimit,
 } from "#contracts";
 
 const DAY_MS = 86_400_000;
@@ -384,6 +390,318 @@ export const providerParksProjection = (parks: readonly ProviderParkRecord[]): S
   schemaVersion: PROVIDER_PARKS_PROJECTION_SCHEMA_ID,
   parks: foldParks(parks) as unknown as StateJsonValue,
 });
+
+/* ------------------------------------------------------------------------- *
+ * GH-420 observation ledger: one bounded, secret-free latest-wins record per
+ * provider under the `provider.observations:<providerName>` group-store key
+ * (provider.observation kind, TDR-0102).
+ * ------------------------------------------------------------------------- */
+
+/** The store-scoped record key for one provider's latest observation. */
+export const providerObservationRecordKey = (providerName: string): string =>
+  `${PROVIDER_OBSERVATION_RECORD_KEY_PREFIX}${providerName}`;
+
+const OBSERVATION_MAX_SOURCE_CHARS = 512;
+const OBSERVATION_MAX_FIELD_CHARS = 128;
+const OBSERVATION_MAX_LIMITS = 64;
+const OBSERVATION_MAX_OBSERVED_FIELDS = 16;
+const OBSERVATION_MAX_OBSERVED_FIELD_CHARS = 64;
+
+const boundObservationText = (value: string, maxChars: number): string =>
+  value.length <= maxChars ? value : `${value.slice(0, Math.max(0, maxChars - 3))}...`;
+
+const observationConditions = new Set<string>(["clear", ...PROVIDER_CONDITION_KINDS]);
+
+const quotaLimitFromJson = (value: unknown): QuotaLimit | undefined => {
+  if (!isRecordValue(value)) return undefined;
+  if (typeof value.type !== "string") return undefined;
+  if (typeof value.percentage !== "number" || !Number.isFinite(value.percentage)) return undefined;
+  if (
+    value.resetEpochMs !== undefined &&
+    (typeof value.resetEpochMs !== "number" || !Number.isFinite(value.resetEpochMs))
+  ) {
+    return undefined;
+  }
+  return {
+    type: value.type,
+    percentage: value.percentage,
+    ...(value.resetEpochMs === undefined ? {} : { resetEpochMs: value.resetEpochMs }),
+  };
+};
+
+const observationFromJson = (value: unknown): ProviderObservationRecord | undefined => {
+  if (!isRecordValue(value)) return undefined;
+  if (value.schemaVersion !== PROVIDER_OBSERVATION_SCHEMA_ID) return undefined;
+  if (typeof value.providerName !== "string" || value.providerName.length === 0) return undefined;
+  if (typeof value.observedAtMs !== "number" || !Number.isFinite(value.observedAtMs)) {
+    return undefined;
+  }
+  if (typeof value.source !== "string") return undefined;
+  if (typeof value.condition !== "string" || !observationConditions.has(value.condition)) {
+    return undefined;
+  }
+  if (!Array.isArray(value.limits) || value.limits.length > OBSERVATION_MAX_LIMITS)
+    return undefined;
+  const limits: QuotaLimit[] = [];
+  for (const entry of value.limits) {
+    const parsed = quotaLimitFromJson(entry);
+    if (parsed === undefined) return undefined;
+    limits.push(parsed);
+  }
+  if (
+    value.balance !== undefined &&
+    (typeof value.balance !== "number" || !Number.isFinite(value.balance))
+  ) {
+    return undefined;
+  }
+  if (value.basis !== undefined && typeof value.basis !== "string") return undefined;
+  if (
+    value.floor !== undefined &&
+    (typeof value.floor !== "number" || !Number.isFinite(value.floor))
+  ) {
+    return undefined;
+  }
+  if (value.failureClass !== undefined && typeof value.failureClass !== "string") {
+    return undefined;
+  }
+  if (value.observedFields !== undefined) {
+    if (
+      !Array.isArray(value.observedFields) ||
+      value.observedFields.length > OBSERVATION_MAX_OBSERVED_FIELDS ||
+      value.observedFields.some((field) => typeof field !== "string")
+    ) {
+      return undefined;
+    }
+  }
+  return {
+    schemaVersion: PROVIDER_OBSERVATION_SCHEMA_ID,
+    providerName: value.providerName,
+    observedAtMs: value.observedAtMs,
+    source: value.source,
+    condition: value.condition as ProviderObservationCondition,
+    limits,
+    ...(value.balance === undefined ? {} : { balance: value.balance }),
+    ...(value.basis === undefined ? {} : { basis: value.basis }),
+    ...(value.floor === undefined ? {} : { floor: value.floor }),
+    ...(value.failureClass === undefined ? {} : { failureClass: value.failureClass }),
+    ...(value.observedFields === undefined
+      ? {}
+      : { observedFields: value.observedFields as readonly string[] }),
+  };
+};
+
+/** The bounded input of one observation record (GH-420 API-04). */
+export type CreateProviderObservationInput = {
+  readonly providerName: string;
+  readonly observedAtMs: number;
+  readonly source: string;
+  readonly condition: ProviderObservationCondition;
+  readonly limits?: readonly QuotaLimit[];
+  readonly balance?: number;
+  readonly basis?: string;
+  readonly floor?: number;
+  readonly failureClass?: string;
+  readonly observedFields?: readonly string[];
+};
+
+/** Construct one bounded, secret-free observation record payload. */
+export const createProviderObservationRecord = (
+  input: CreateProviderObservationInput,
+): ProviderObservationRecord => {
+  const limits = (input.limits ?? []).slice(0, OBSERVATION_MAX_LIMITS).map((limit) => ({
+    type: boundObservationText(limit.type, OBSERVATION_MAX_FIELD_CHARS),
+    percentage: limit.percentage,
+    ...(limit.resetEpochMs === undefined || !Number.isFinite(limit.resetEpochMs)
+      ? {}
+      : { resetEpochMs: limit.resetEpochMs }),
+  }));
+  const observedFields =
+    input.observedFields === undefined
+      ? undefined
+      : input.observedFields
+          .slice(0, OBSERVATION_MAX_OBSERVED_FIELDS)
+          .map((field) => boundObservationText(field, OBSERVATION_MAX_OBSERVED_FIELD_CHARS));
+  return {
+    schemaVersion: PROVIDER_OBSERVATION_SCHEMA_ID,
+    providerName: boundObservationText(input.providerName, OBSERVATION_MAX_FIELD_CHARS),
+    observedAtMs: input.observedAtMs,
+    source: boundObservationText(input.source, OBSERVATION_MAX_SOURCE_CHARS),
+    condition: input.condition,
+    limits,
+    ...(input.balance === undefined || !Number.isFinite(input.balance)
+      ? {}
+      : { balance: input.balance }),
+    ...(input.basis === undefined
+      ? {}
+      : { basis: boundObservationText(input.basis, OBSERVATION_MAX_FIELD_CHARS) }),
+    ...(input.floor === undefined || !Number.isFinite(input.floor) ? {} : { floor: input.floor }),
+    ...(input.failureClass === undefined
+      ? {}
+      : { failureClass: boundObservationText(input.failureClass, OBSERVATION_MAX_FIELD_CHARS) }),
+    ...(observedFields === undefined ? {} : { observedFields }),
+  };
+};
+
+/** Read one provider's latest verified observation, or undefined when none is recorded. */
+export const readProviderObservation = (
+  store: StateStorePort,
+  providerName: string,
+): StateResult<ProviderObservationRecord | undefined> => {
+  const probe = store.read({ requiredKeys: [] });
+  if (!probe.ok) return probe;
+  if (probe.value.evidence.verifiedEmpty) return { ok: true, value: undefined };
+  const key = providerObservationRecordKey(providerName);
+  const value = readKey(store, key);
+  if (!value.ok) return value;
+  if (value.value === undefined) return { ok: true, value: undefined };
+  const record = observationFromJson(value.value);
+  if (record === undefined) return stateFailure("state.store.torn", key);
+  return { ok: true, value: record };
+};
+
+/** Read the latest verified observation per provider, ordered by provider name. */
+export const readProviderObservations = (
+  store: StateStorePort,
+): StateResult<readonly ProviderObservationRecord[]> => {
+  const records = store.readRecords(PROVIDER_OBSERVATION_RECORD_KEY_PREFIX);
+  if (!records.ok) return records;
+  const latest = new Map<string, ProviderObservationRecord>();
+  for (const record of records.value.records) {
+    if (record.kind !== "provider.observation") continue;
+    if (!record.key.startsWith(PROVIDER_OBSERVATION_RECORD_KEY_PREFIX)) continue;
+    const parsed = observationFromJson(record.payload);
+    if (parsed === undefined) return stateFailure("state.store.torn", record.key);
+    latest.set(parsed.providerName, parsed);
+  }
+  const ordered = [...latest.values()].sort((left, right) =>
+    left.providerName < right.providerName ? -1 : left.providerName > right.providerName ? 1 : 0,
+  );
+  return { ok: true, value: ordered };
+};
+
+/** Read every persisted provider observation record in observation-time order (GH-420). */
+export const readProviderObservationHistory = (
+  store: StateStorePort,
+): StateResult<readonly ProviderObservationRecord[]> => {
+  const records = store.readRecords(PROVIDER_OBSERVATION_RECORD_KEY_PREFIX);
+  if (!records.ok) return records;
+  const history: ProviderObservationRecord[] = [];
+  for (const record of records.value.records) {
+    if (record.kind !== "provider.observation") continue;
+    if (!record.key.startsWith(PROVIDER_OBSERVATION_RECORD_KEY_PREFIX)) continue;
+    const parsed = observationFromJson(record.payload);
+    if (parsed === undefined) return stateFailure("state.store.torn", record.key);
+    history.push(parsed);
+  }
+  history.sort((left, right) =>
+    left.providerName === right.providerName
+      ? left.observedAtMs - right.observedAtMs
+      : left.providerName < right.providerName
+        ? -1
+        : 1,
+  );
+  return { ok: true, value: history };
+};
+
+/** One projection sample derived from a persisted provider observation (GH-420). */
+export type ProviderObservationProjectionSample = {
+  readonly observedAtMs: number;
+  readonly limits: readonly QuotaLimit[];
+};
+
+const sameObservationRecord = (
+  left: ProviderObservationRecord,
+  right: ProviderObservationRecord,
+): boolean =>
+  left.providerName === right.providerName &&
+  left.observedAtMs === right.observedAtMs &&
+  left.source === right.source &&
+  left.condition === right.condition &&
+  left.failureClass === right.failureClass &&
+  left.balance === right.balance &&
+  left.basis === right.basis &&
+  left.floor === right.floor &&
+  left.limits.length === right.limits.length &&
+  left.limits.every((limit, index) => {
+    const other = right.limits[index];
+    return (
+      other !== undefined &&
+      limit.type === other.type &&
+      limit.percentage === other.percentage &&
+      limit.resetEpochMs === other.resetEpochMs
+    );
+  });
+
+/**
+ * Derive projection samples for one provider from persisted observation history
+ * (GH-420, DEC-03): only records within burnWindowSeconds before nowMs and never
+ * the observation being evaluated.
+ */
+export const providerProjectionSamplesFromHistory = (input: {
+  readonly history: readonly ProviderObservationRecord[];
+  readonly providerName: string;
+  readonly evaluated?: ProviderObservationRecord;
+  readonly nowMs: number;
+  readonly burnWindowSeconds: number;
+}): readonly ProviderObservationProjectionSample[] => {
+  const windowStartMs = input.nowMs - input.burnWindowSeconds * 1_000;
+  return input.history
+    .filter((record) => record.providerName === input.providerName)
+    .filter(
+      (record) => input.evaluated === undefined || !sameObservationRecord(record, input.evaluated),
+    )
+    .filter((record) => record.observedAtMs >= windowStartMs && record.observedAtMs < input.nowMs)
+    .map((record) => ({ observedAtMs: record.observedAtMs, limits: record.limits }));
+};
+
+export type PersistProviderObservationInput = {
+  readonly store: StateStorePort;
+  readonly fenceToken: string;
+  readonly record: ProviderObservationRecord;
+};
+
+export type PersistProviderObservationOutcome = {
+  readonly record: ProviderObservationRecord;
+  readonly appended: boolean;
+};
+
+/**
+ * Persist one provider observation under the fence and verify the post-append
+ * read. The write is sync-committed-before-ack (TDR-0102): a refusal never
+ * returns a clear observation.
+ */
+export const persistProviderObservation = (
+  input: PersistProviderObservationInput,
+): StateResult<PersistProviderObservationOutcome> => {
+  const acquired = input.store.acquireFence(input.fenceToken);
+  if (!acquired.ok) return acquired;
+  const handle = acquired.value.handle;
+  const release = (): void => {
+    input.store.releaseFence(handle);
+  };
+  const key = providerObservationRecordKey(input.record.providerName);
+  const appended = input.store.append(handle, {
+    kind: "provider.observation",
+    recordKey: key,
+    payload: input.record as unknown as StateJsonValue,
+  });
+  if (!appended.ok) {
+    release();
+    return appended;
+  }
+  const verified = readProviderObservation(input.store, input.record.providerName);
+  release();
+  if (!verified.ok) return verified;
+  if (
+    verified.value === undefined ||
+    verified.value.providerName !== input.record.providerName ||
+    verified.value.observedAtMs !== input.record.observedAtMs ||
+    verified.value.condition !== input.record.condition
+  ) {
+    return stateFailure("state.store.torn", key);
+  }
+  return { ok: true, value: { record: input.record, appended: true } };
+};
 
 export type PersistResolutionInput = {
   readonly store: StateStorePort;

@@ -1367,13 +1367,20 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> provider parks list [--all] [--provider <name>]",
       "<binary> provider profile resolve [--agent <name>] [--for-spawn]",
       "<binary> provider watch status [--provider <name>]",
+      "<binary> provider explain [--profile <name>] [--provider <name>]",
       "<binary> provider simulate --fixture <path>",
       "<binary> provider migrate legacy [--profiles-dir <dir>] [--hook <path>] [--file <name>]... [--write]",
     ],
     [
       ["--chain <name>", "Resolve one declared chain instead of the default chain (`resolve`)"],
-      ["--profile <name>", "Scope the resolution to one named profile's providers (`resolve`)"],
-      ["--provider <name>", "Narrow `quota`, `parks list`, or `watch status` to one provider"],
+      [
+        "--profile <name>",
+        "Scope the resolution or explanation to one named profile's providers (`resolve`, `explain`)",
+      ],
+      [
+        "--provider <name>",
+        "Narrow `explain`, `quota`, `parks list`, or `watch status` to one provider",
+      ],
       ["--all", "Include cleared and expired parks (`parks list`)"],
       ["--agent <name>", "Select the seat for one agent (`profile resolve`)"],
       ["--for-spawn", "Emit the spawn env record (`profile resolve`)"],
@@ -1449,6 +1456,17 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     ["<binary> provider watch status [--provider <name>]"],
     [["--provider <name>", "Read one declared watch target instead of every target"]],
     ["<binary> provider watch status", "<binary> provider watch status --json"],
+    "provider",
+  ),
+  entry(
+    ["provider", "explain"],
+    "Explain the latest observation, projected quota and resulting nomination for each profile with zero writes, fetch, or credential reads",
+    ["<binary> provider explain [--profile <name>] [--provider <name>]"],
+    [
+      ["--profile <name>", "Explain one declared profile instead of every profile"],
+      ["--provider <name>", "Explain one declared provider instead of every chain provider"],
+    ],
+    ["<binary> provider explain", "<binary> provider explain --profile delivery --json"],
     "provider",
   ),
   entry(
@@ -1562,6 +1580,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> contract classify <ref> [--paths <path,...>] (--confirm <flags> | --remove <flag> --reason <text>) --role <role>",
       "<binary> contract show <ref> [--since-revision <n>]",
       "<binary> contract ids <ref>",
+      "<binary> contract conflicts <ref> <ref>",
     ],
     [
       ["--from-file <path>", "The form or item the write reads; never stdin"],
@@ -1590,6 +1609,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> contract classify GH-435 --paths packages/core/src/index.ts",
       "<binary> contract classify GH-435 --confirm contract --role pm",
       "<binary> contract show GH-435 --since-revision 4",
+      "<binary> contract conflicts GH-435 GH-436",
     ],
   ),
   // GH-435: the preflight documents itself in the M6 root, before the tail.

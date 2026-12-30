@@ -29,7 +29,11 @@ import {
 } from "#contracts";
 import { formatUtcIso } from "./parks.js";
 import { normaliseZoneName, UTC_ZONE_FACTS } from "./peak.js";
-import { effectivePeakRulesOf, evaluateEffectivePeakWindow } from "./peak-rules.js";
+import {
+  effectivePeakRulesOf,
+  effectiveProjectionRulesOf,
+  evaluateEffectivePeakWindow,
+} from "./peak-rules.js";
 import { buildProfileEnvRecord } from "./profile-env-record.js";
 
 export type ProfileSelectionInput = {
@@ -53,6 +57,19 @@ const utcOnlyZoneFacts = (zone: string): ProviderZoneFacts | undefined =>
 const effectivePeakRulesFor = (profile: ProviderProfile): ProviderProfilePeakRules | undefined =>
   profile.effectivePeakPolicy !== undefined
     ? effectivePeakRulesOf(profile.effectivePeakPolicy)
+    : profile.peakWindows;
+
+/**
+ * The projection multiplier schedule a profile contributes (GH-420, DEC-03):
+ * the attached resolved policy's enabled rules or a disabled policy's retained
+ * projection schedule, else the legacy `peakWindows` fallback. Never enables
+ * admission gating.
+ */
+export const effectiveProjectionRulesFor = (
+  profile: ProviderProfile,
+): ProviderProfilePeakRules | undefined =>
+  profile.effectivePeakPolicy !== undefined
+    ? effectiveProjectionRulesOf(profile.effectivePeakPolicy)
     : profile.peakWindows;
 
 /**
@@ -472,18 +489,32 @@ export const selectProfile = (
           ? "reviewer"
           : (targetSeatName(firstProfile, "reviewer") ?? "reviewer");
       const parkedProviders: string[] = [];
+      const recordedDetails: string[] = [];
+      const seenDetails = new Set<string>();
       const addParked = (providerName: string | undefined): void => {
         if (providerName === undefined || parkedProviders.includes(providerName)) return;
-        if (isRecordedUnavailable(availability(providerName))) parkedProviders.push(providerName);
+        const verdict = availability(providerName);
+        if (!isRecordedUnavailable(verdict)) return;
+        parkedProviders.push(providerName);
+        const conditionBlocker = verdict.blockers.find((blocker) => blocker.kind === "condition");
+        const detail = conditionBlocker?.detail ?? verdict.source;
+        const recorded = `${providerName} ${verdict.condition}: ${detail}`;
+        if (seenDetails.has(recorded)) return;
+        seenDetails.add(recorded);
+        recordedDetails.push(recorded);
       };
       for (const profile of chainProfiles) {
         for (const providerName of profile.providers) addParked(providerName);
         for (const seat of Object.values(profile.seats)) addParked(modelProvider(seat.model));
       }
       if (parkedProviders.length > 0) {
-        summary =
+        let enriched =
           `reviewer seat ${seatName} on provider ${parkedProviders.join(", ")} is recorded ` +
           `unavailable; ${baseMessage}`;
+        for (const recorded of recordedDetails) {
+          enriched = truncateToUtf8Bytes(`${enriched}; ${recorded}`, PROFILE_EVIDENCE_MAX_BYTES);
+        }
+        summary = truncateToUtf8Bytes(enriched, PROFILE_EVIDENCE_MAX_BYTES);
       }
     }
     const event = createProfileEvent({

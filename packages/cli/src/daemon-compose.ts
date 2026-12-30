@@ -22,6 +22,9 @@ import {
   daemonScopeDigest,
   decodeControlLine,
   detectDaemonEffects,
+  dispatchLogFileName,
+  dispatchLogsFamilyRoot,
+  dispatchLogsRefDirectory,
   encodeControlFrame,
   evaluateRestartBudget,
   readDaemonHeartbeat,
@@ -47,6 +50,7 @@ import {
   type ControlEnvelopeEventData,
   type ControlTopic,
   type ControlTransport,
+  type CredentialPort,
   DAEMON_HEARTBEAT_STATES,
   DAEMON_MAX_FRAME_BYTES,
   DAEMON_MAX_STATUS_LANES,
@@ -74,11 +78,17 @@ import {
   type HarnessExecutionEnvironmentDescriptor,
   type HarnessKind,
   type HarnessSessionPort,
+  type HarnessStreamContext,
+  type HarnessStreamKind,
   type LaneExecutorPort,
   type LaneHandle,
   type LaneLaunchRequest,
   LOCAL_CALLER_PRINCIPAL,
+  type ProviderConfiguration,
+  type ProviderProfileConfiguration,
+  type ProviderWatchMappingPort,
   QUEUE_MAX_ENTRIES,
+  type QuotaTransport,
   type Result,
   STATE_SERVICE_LOCK_NAME,
   type StateRecord,
@@ -87,9 +97,12 @@ import {
   type StateStorePort,
   type SupervisorPort,
 } from "@delivery-os/core/contracts";
+import { createProviderObservationRefresher } from "@delivery-os/core/provider";
 import {
   appendBlockerQuestion,
   appendEconomicsRestartEvent,
+  createNodeStateEdge,
+  createStateStore,
   ensureEconomicsExhaustionRecord,
   readBlockerLedger,
   readEconomicsRecords,
@@ -132,6 +145,22 @@ import type { StateServiceCommandRuntime } from "./commands/state-service.js";
 const SERVICE_START_TIMEOUT_MS = 5_000;
 const SERVICE_STOP_TIMEOUT_MS = 5_000;
 const SERVICE_POLL_MS = 50;
+
+type DaemonProviderObservationInput = {
+  readonly profiles: ProviderProfileConfiguration;
+  readonly credentials: ProviderConfiguration["credentials"];
+  readonly credentialPort: CredentialPort;
+  readonly transport: QuotaTransport;
+  readonly mappings: ProviderWatchMappingPort;
+};
+
+type DaemonProviderObservationComposition =
+  | (() => Promise<unknown> | unknown)
+  | { readonly resolve: () => DaemonProviderObservationInput | undefined };
+
+/** GH-417 API-2: the bounded wait for a fresh supervised daemon instance after start. */
+export const DAEMON_SUPERVISED_START_CONFIRM_TIMEOUT_MS = 5_000;
+export const DAEMON_SUPERVISED_START_CONFIRM_POLL_MS = 50;
 
 export type DaemonComposition = {
   readonly store: StateStorePort;
@@ -183,6 +212,12 @@ export type DaemonComposition = {
   readonly mergeCodePath?: "absent" | "present";
   /** The injected resident-daemon landing duty (GH-565 AC-13); absent keeps it uncomposed. */
   readonly landingPass?: () => Promise<unknown> | unknown;
+  /**
+   * The provider-observation duty (GH-420 AC-14): either a direct callback or
+   * the provider inputs composed through the shared refresh seam over the
+   * preference-chain providers with their declared maxAgeSeconds freshness.
+   */
+  readonly providerObservation?: DaemonProviderObservationComposition;
   readonly runtime?: ReturnType<typeof createDaemonRuntime>;
   /** The platform supervisor adapter; absent composes the real systemd adapter on Linux. */
   readonly supervisor?: SupervisorPort;
@@ -266,6 +301,72 @@ export type DaemonComposition = {
     readonly evidenceClass?: DispatchEvidenceClass;
     readonly readTruth: () => Promise<DispatchTruthReads>;
     readonly collectEvidence: (handle: LaneHandle) => Promise<HarnessEvidence | undefined>;
+    /** The dispatch-log family root the lane-owned output files live under. */
+    readonly dispatchLogFamilyRoot?: string;
+  };
+};
+
+/** The lane-owned file-backed output paths beneath the dispatch-log family root (GH-417 API-6). */
+const laneOutputPathsFor = (input: {
+  readonly familyRoot: string;
+  readonly ref: string;
+  readonly recordedAt: string;
+  readonly streamKind: HarnessStreamKind;
+  readonly attemptId?: string;
+  readonly iterationOrdinal?: number;
+}): { readonly stdoutPath: string; readonly stderrPath: string } => {
+  const directory = `${dispatchLogsRefDirectory(input.familyRoot, input.ref)}/lane-output`;
+  const stem = dispatchLogFileName({
+    recordedAt: input.recordedAt,
+    streamKind: input.streamKind,
+    segmentOrdinal: 1,
+    ...(input.attemptId === undefined ? {} : { attemptId: input.attemptId }),
+    ...(input.iterationOrdinal === undefined ? {} : { iterationOrdinal: input.iterationOrdinal }),
+  }).replace(/\.log$/u, "");
+  return {
+    stdoutPath: `${directory}/${stem}.stdout.log`,
+    stderrPath: `${directory}/${stem}.stderr.log`,
+  };
+};
+
+/** Compose lane-owned file-backed output paths into every lane session stream. */
+const withLaneOutputPaths = (
+  session: HarnessSessionPort,
+  input: { readonly familyRoot: string; readonly nowIso: () => string },
+): HarnessSessionPort => {
+  const outputFor = (
+    ref: string,
+    streamKind: HarnessStreamKind,
+    streamContext: HarnessStreamContext | undefined,
+  ): { readonly stdoutPath: string; readonly stderrPath: string } => {
+    const attemptId = streamContext?.attemptId;
+    const iterationOrdinal = streamContext?.iterationOrdinal;
+    return laneOutputPathsFor({
+      familyRoot: input.familyRoot,
+      ref,
+      recordedAt: input.nowIso(),
+      streamKind,
+      ...(attemptId === undefined ? {} : { attemptId }),
+      ...(iterationOrdinal === undefined ? {} : { iterationOrdinal }),
+    });
+  };
+  return {
+    ...session,
+    spawn: (spawnInput) =>
+      session.spawn({
+        ...spawnInput,
+        output: outputFor(spawnInput.workItemRef, "spawn", spawnInput.streamContext),
+      }),
+    deliver: (deliverInput) =>
+      session.deliver({
+        ...deliverInput,
+        output: outputFor(deliverInput.handle.workItemRef, "deliver", deliverInput.streamContext),
+      }),
+    resume: (resumeInput) =>
+      session.resume({
+        ...resumeInput,
+        output: outputFor(resumeInput.handle.workItemRef, "resume", resumeInput.streamContext),
+      }),
   };
 };
 
@@ -580,12 +681,16 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
   const supervisorKind =
     composition.supervisorKind ??
     (platform === "linux" ? "systemd-user" : platform === "darwin" ? "launchd" : "windows-service");
-  const scope = daemonScopeDigest(composition.stateDirectory);
   // The value the `<environmentName>` binding names. It is the composition's own
   // state directory unless a repository-scoped policy passes the host root, so a
   // re-entered child resolves the same project state root the parent did.
   const stateDirectoryBinding =
     composition.stateDirectoryEnvironmentValue ?? composition.stateDirectory;
+  const scope = daemonScopeDigest(composition.stateDirectory);
+  // GH-417 host-scoped service: the state service lock scope is the host root it
+  // serves (the same value the service-main host-scoped lock writes), so daemon
+  // composition recognises its own live service instead of a foreign root.
+  const serviceScope = daemonScopeDigest(stateDirectoryBinding);
   // The unit's working directory: a project-scoped state root is derived from the
   // checkout, so the unit must run where the checkout identity resolves.
   const workingDirectory = composition.workingDirectory;
@@ -623,7 +728,7 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
     if (current.record.scope === undefined) {
       return { kind: "unknown", record: current.record, cause: "scope-absent" };
     }
-    if (current.record.scope !== scope) return { kind: "foreign", record: current.record };
+    if (current.record.scope !== serviceScope) return { kind: "foreign", record: current.record };
     return { kind: "own", record: current.record };
   };
   const serviceLockConflictDetail = (
@@ -890,7 +995,12 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
     (composition.lane === undefined
       ? undefined
       : createLaneExecutor({
-          session: composition.lane.session,
+          session: withLaneOutputPaths(composition.lane.session, {
+            familyRoot:
+              composition.lane.dispatchLogFamilyRoot ??
+              dispatchLogsFamilyRoot(composition.stateDirectory, "default"),
+            nowIso,
+          }),
           planner: createLaneLaunchPlanner({
             declaredEnvironment: composition.lane.declaredEnvironment,
             lifecyclePrompt: composition.lane.lifecyclePrompt,
@@ -918,6 +1028,15 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
                 ? {}
                 : { nominate: composition.supervision.nominate }),
               nowIso,
+              launchIdentity: {
+                newLaunchToken: () => `launch-${composition.newFenceToken()}`,
+                root: composition.stateDirectory,
+                ...(processPort.startTimeMs === undefined
+                  ? {}
+                  : {
+                      processStartTimeMs: (pid: number) => processPort.startTimeMs?.(pid),
+                    }),
+              },
               ...(composition.lane === undefined
                 ? {}
                 : {
@@ -993,6 +1112,27 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
           });
   const mergeCodePath: "absent" | "present" =
     composition.mergeCodePath ?? (composition.landingPass === undefined ? "absent" : "present");
+  const providerObservation = (() => {
+    const duty = composition.providerObservation;
+    if (duty === undefined) return undefined;
+    if (typeof duty === "function") return async () => await duty();
+    return async () => {
+      const resolved = duty.resolve();
+      if (resolved === undefined) return { ok: true as const, skipped: true as const };
+      const refresher = createProviderObservationRefresher({
+        clock: { nowMs: clock.nowMs },
+        credentialPort: resolved.credentialPort,
+        transport: resolved.transport,
+        mappings: resolved.mappings,
+        stateStore: composition.store,
+        newFenceToken: composition.newFenceToken,
+      });
+      return await refresher.refresh({
+        profiles: resolved.profiles,
+        credentials: resolved.credentials,
+      });
+    };
+  })();
   const runtime =
     composition.runtime ??
     createDaemonRuntime({
@@ -1009,6 +1149,47 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
       ...(composition.wake === undefined ? {} : { wake: composition.wake }),
       ...(composition.executor === undefined ? {} : { executor: composition.executor }),
       ...(supervise === undefined ? {} : { supervision: supervise }),
+      evidence: (lane) => {
+        const identity = lane.executionIdentity;
+        if (identity?.processGroupId === undefined) return {};
+        // GH-417 AC-09: a re-presented launch has no production producer in
+        // this change. External harness sessions expose no callback or marker
+        // channel for a lane to present its launch token again, and a record
+        // the launcher writes itself would be self-vouching rather than a
+        // presentation by the lane. Production therefore recognises survivors
+        // by the launcher's process-group census only; a lane without census
+        // evidence stays parked with its capacity quarantined.
+        const census = processPort.processGroupCensus?.(identity.processGroupId);
+        const base = census === undefined ? {} : { census };
+        // GH-417 AC-10: the installed service manager's report that the unit
+        // process is gone is process-release evidence, used only when the
+        // recorded leader is no longer alive so a preserved lane is never
+        // released while it still runs.
+        const supervisor = composedSupervisor();
+        const inspection = supervisor.inspect();
+        if (
+          inspection.supported &&
+          inspection.descriptor.installed &&
+          supervisor.reportProcessGone !== undefined &&
+          !processPort.isAlive(identity.processGroupId)
+        ) {
+          const reported = supervisor.reportProcessGone({
+            unit: composition.unit,
+            pid: identity.processGroupId,
+            processGroupId: identity.processGroupId,
+          });
+          if (reported.ok && reported.gone) {
+            return {
+              ...base,
+              serviceManagerReport: {
+                confirmedGone: true,
+                ...(reported.detail === undefined ? {} : { detail: reported.detail }),
+              },
+            };
+          }
+        }
+        return base;
+      },
       ...(composition.livenessIntervalMs === undefined
         ? {}
         : { livenessIntervalMs: composition.livenessIntervalMs }),
@@ -1026,6 +1207,7 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
       ...(composition.landingPass === undefined
         ? {}
         : { landingPass: async () => await composition.landingPass?.() }),
+      ...(providerObservation === undefined ? {} : { providerObservation }),
       ...(composition.buildId === undefined ? {} : { buildId: composition.buildId }),
       ...(stateServiceLifecycle === undefined ? {} : { stateService: stateServiceLifecycle }),
       openServer: async () => {
@@ -1427,19 +1609,115 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
       if (!Number.isInteger(latest.pid) || latest.pid <= 0) {
         return failure("daemon.state-recovery-failed", "recorded-pid-invalid");
       }
+      // Capture the lanes a drain stop is expected to record detached before
+      // the signal, so the wait below can confirm those exact lanes became
+      // detached instead of guessing from unrelated durable records.
+      const deliveringBefore: string[] = [];
+      if (mode === "drain") {
+        const lanesBefore = readDaemonLanes(composition.store);
+        if (lanesBefore.ok) {
+          for (const lane of lanesBefore.records) {
+            if (lane.state === "delivering") deliveringBefore.push(lane.ref);
+          }
+        }
+      }
       const signalled = processPort.signal(latest.pid, mode === "drain" ? "SIGTERM" : "SIGINT");
       if (!signalled.ok) return failure("daemon.state-recovery-failed", signalled.detail);
+      // Wait for the daemon's own terminal release record and, on drain, the
+      // lanes it recorded detached, within the bounded stop timeout. Only
+      // durable evidence counts: a timeout is a typed failure and signals no
+      // lane, releases no capacity and claims no detach it did not read.
+      //
+      // The daemon stops the resident state service after it appends the
+      // release, so a socket-backed store can become unavailable mid-wait even
+      // though the terminal records are durable. Read through a fresh offline
+      // JSONL store over the same identity when the primary read fails, so the
+      // stop observes durable evidence instead of timing out on a dead socket.
+      let offlineEvidenceStore: StateStorePort | undefined;
+      let offlineEvidenceOpened = false;
+      const offlineEvidence = (): StateStorePort | undefined => {
+        if (offlineEvidenceOpened) return offlineEvidenceStore;
+        offlineEvidenceOpened = true;
+        try {
+          offlineEvidenceStore = createStateStore(composition.store.identity, {
+            driver: "jsonl",
+            edge: createNodeStateEdge(),
+          });
+        } catch {
+          offlineEvidenceStore = undefined;
+        }
+        return offlineEvidenceStore;
+      };
+      const readStopInstance = () => {
+        try {
+          const current = readDaemonInstance(composition.store);
+          if (current.ok) return current;
+        } catch {
+          // Fall through to the durable offline read below.
+        }
+        const offline = offlineEvidence();
+        if (offline === undefined) return undefined;
+        try {
+          return readDaemonInstance(offline);
+        } catch {
+          return undefined;
+        }
+      };
+      const readStopLanes = () => {
+        try {
+          const current = readDaemonLanes(composition.store);
+          if (current.ok) return current;
+        } catch {
+          // Fall through to the durable offline read below.
+        }
+        const offline = offlineEvidence();
+        if (offline === undefined) return undefined;
+        try {
+          return readDaemonLanes(offline);
+        } catch {
+          return undefined;
+        }
+      };
+      const releaseDeadline = clock.nowMs() + SERVICE_STOP_TIMEOUT_MS;
+      const stopEvidenceVisible = ():
+        | { readonly released: DaemonInstanceRecord; readonly detachedLanes: readonly string[] }
+        | undefined => {
+        const current = readStopInstance();
+        if (current === undefined || !current.ok || current.latest === undefined) return undefined;
+        const released = current.latest;
+        if (released.instanceId !== latest.instanceId) return undefined;
+        if (released.operation !== "released" && released.operation !== "immediate-stop") {
+          return undefined;
+        }
+        if (mode !== "drain") return { released, detachedLanes: [] };
+        const lanesNow = readStopLanes();
+        if (lanesNow === undefined || !lanesNow.ok) return undefined;
+        const latestByRef = new Map<string, DaemonLaneRecord>();
+        for (const lane of lanesNow.records) latestByRef.set(lane.ref, lane);
+        if (!deliveringBefore.every((ref) => latestByRef.get(ref)?.state === "detached")) {
+          return undefined;
+        }
+        return { released, detachedLanes: deliveringBefore };
+      };
+      let visible = stopEvidenceVisible();
+      while (visible === undefined && clock.nowMs() < releaseDeadline) {
+        await clock.sleep(SERVICE_POLL_MS, { cancelled: () => false });
+        visible = stopEvidenceVisible();
+      }
+      if (visible === undefined) {
+        return failure("daemon.state-recovery-failed", `missing-release:${latest.instanceId}`);
+      }
       return {
         data: {
           result: mode === "drain" ? "draining" : "stopped",
           instance: {
-            instanceId: latest.instanceId,
-            pid: latest.pid,
-            scope: latest.scope,
-            acquiredAt: latest.acquiredAt,
+            instanceId: visible.released.instanceId,
+            pid: visible.released.pid,
+            scope: visible.released.scope,
+            acquiredAt: visible.released.acquiredAt,
             mode: currentMode(),
           },
-          detachedLanes: [],
+          detachedLanes: [...visible.detachedLanes],
           degraded: [],
         },
       };

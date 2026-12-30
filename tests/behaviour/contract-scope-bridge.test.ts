@@ -32,9 +32,11 @@ import {
   PM_NOTES_REQUIRED_PHASES_BY_VARIANT,
 } from "../../packages/core/src/contracts/index";
 import {
+  compileContractScope,
   computeStagingPlan,
   deriveContractPlan,
   emitProjectedPlan,
+  evaluateContractConflict,
   validatePlanValue,
 } from "../../packages/core/src/domain/index";
 import { appendPhaseTransition } from "../../packages/core/src/state/index";
@@ -871,5 +873,270 @@ describe("TC-WRITE-006 the rehearsal is isolated", () => {
     } finally {
       rmSync(repository, { recursive: true, force: true });
     }
+  }, 30_000);
+});
+
+describe("GH-439 compiled contract scope and cross-repository conflict verdict", () => {
+  const softTable = {
+    schemaVersion: "delivery.lock-classes.v1" as const,
+    hard: ["packages/core/src/state/**"],
+    soft: ["packages/core/src/contracts/index.ts", "tests/shared/**"],
+  };
+
+  const work = {
+    phases: [
+      {
+        id: "PH-01",
+        paths: [
+          {
+            path: "packages/core/src/state/index.ts",
+            access: "write" as const,
+            edit: "modify" as const,
+          },
+          {
+            path: "packages/core/src/contracts/index.ts",
+            access: "read" as const,
+            edit: "modify" as const,
+          },
+        ],
+      },
+      {
+        id: "PH-02",
+        steps: [
+          {
+            paths: [
+              {
+                path: "packages/core/src/state/index.ts",
+                access: "read" as const,
+                edit: "modify" as const,
+              },
+              {
+                path: "packages/core/src/contracts/index.ts",
+                access: "write" as const,
+                edit: "modify" as const,
+              },
+              {
+                path: "schemas/contract.schema.json",
+                access: "write" as const,
+                edit: "modify" as const,
+                lock: "hard" as const,
+                lockReason: "shared contract schema",
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  test("phase paths and step-path fallback compile to one deduplicated scope with effective lock classes", () => {
+    const compiled = compileContractScope({
+      ref: "GH-439",
+      revision: 5,
+      work,
+      lockClasses: softTable,
+      repository: "github.com/example/repo",
+      storedWriteAt: "2026-12-29T10:00:00Z",
+    });
+    expect(compiled.ref).toBe("GH-439");
+    expect(compiled.repository).toBe("github.com/example/repo");
+    expect(compiled.paths).toEqual([
+      {
+        path: "packages/core/src/state/index.ts",
+        access: "write",
+        edit: "modify",
+        lockClass: "hard",
+      },
+      {
+        path: "packages/core/src/contracts/index.ts",
+        access: "write",
+        edit: "modify",
+        lockClass: "soft",
+      },
+      {
+        path: "schemas/contract.schema.json",
+        access: "write",
+        edit: "modify",
+        lockClass: "hard",
+      },
+    ]);
+  }, 30_000);
+
+  test("an absent repository identity stays absent and an absent lock table resolves hard", () => {
+    const compiled = compileContractScope({ ref: "GH-439", work });
+    expect(compiled.repository).toBeUndefined();
+    expect(compiled.paths.every((entry) => entry.lockClass === "hard")).toBe(true);
+  }, 30_000);
+
+  test("the same path in two different non-empty repositories is not a conflict", () => {
+    const left = compileContractScope({
+      ref: "GH-439",
+      work,
+      lockClasses: softTable,
+      repository: "github.com/example/one",
+      storedWriteAt: "2026-12-29T10:00:00Z",
+    });
+    const right = compileContractScope({
+      ref: "GH-440",
+      work,
+      lockClasses: softTable,
+      repository: "github.com/example/two",
+      storedWriteAt: "2026-12-29T09:00:00Z",
+    });
+    expect(evaluateContractConflict(left, right)).toMatchObject({
+      schemaVersion: "delivery.contract-conflicts.v1",
+      verdict: "parallel",
+      conflictClass: "disjoint",
+      lockClass: "none",
+      overlappingPaths: [],
+      reason: "different-repository",
+    });
+  }, 30_000);
+
+  test("the same repository identity and an absent identity both compare conservatively as same repository", () => {
+    const left = compileContractScope({
+      ref: "GH-439",
+      work,
+      lockClasses: softTable,
+      repository: "github.com/example/one",
+      storedWriteAt: "2026-12-29T10:00:00Z",
+    });
+    const same = compileContractScope({
+      ref: "GH-440",
+      work: {
+        phases: [
+          {
+            paths: [
+              {
+                path: "packages/core/src/state/index.ts",
+                access: "write",
+                edit: "modify",
+              },
+            ],
+          },
+        ],
+      },
+      lockClasses: softTable,
+      repository: "github.com/example/one",
+    });
+    expect(evaluateContractConflict(left, same)).toMatchObject({
+      verdict: "serialize",
+      conflictClass: "write-overlap",
+      lockClass: "hard",
+      overlappingPaths: ["packages/core/src/state/index.ts"],
+      reason: "hard-lock",
+    });
+    const absentLeft = compileContractScope({ ref: "GH-441", work });
+    const absentRight = compileContractScope({ ref: "GH-442", work });
+    expect(evaluateContractConflict(absentLeft, absentRight)).toMatchObject({
+      verdict: "serialize",
+      conflictClass: "write-overlap",
+      lockClass: "hard",
+      reason: "hard-lock",
+    });
+  }, 30_000);
+
+  test("the evaluator is symmetric and orders by earliest stored write then lexicographic ref", () => {
+    const left = compileContractScope({
+      ref: "GH-440",
+      work,
+      lockClasses: softTable,
+      repository: "github.com/example/one",
+      storedWriteAt: "2026-12-29T11:00:00Z",
+    });
+    const right = compileContractScope({
+      ref: "GH-439",
+      work,
+      lockClasses: softTable,
+      repository: "github.com/example/one",
+      storedWriteAt: "2026-12-29T10:00:00Z",
+    });
+    const forward = evaluateContractConflict(left, right);
+    const reverse = evaluateContractConflict(right, left);
+    expect(forward).toEqual(reverse);
+    expect(forward.order).toEqual(["GH-439", "GH-440"]);
+
+    const noTimes = (ref: string) =>
+      compileContractScope({
+        ref,
+        work,
+        lockClasses: softTable,
+        repository: "github.com/example/one",
+      });
+    expect(evaluateContractConflict(noTimes("GH-442"), noTimes("GH-441")).order).toEqual([
+      "GH-441",
+      "GH-442",
+    ]);
+  }, 30_000);
+
+  test("soft overlap, read-only overlap, test, generated and disjoint classes stay path-only", () => {
+    const scope = (
+      ref: string,
+      paths: readonly {
+        path: string;
+        access: "read" | "write";
+      }[],
+    ) =>
+      compileContractScope({
+        ref,
+        work: {
+          phases: [
+            {
+              paths: paths.map((entry) => ({ ...entry, edit: "modify" as const })),
+            },
+          ],
+        },
+        lockClasses: softTable,
+        repository: "github.com/example/one",
+        storedWriteAt: "2026-12-29T10:00:00Z",
+      });
+    const softLeft = scope("GH-439", [
+      { path: "packages/core/src/contracts/index.ts", access: "write" },
+    ]);
+    const softRight = scope("GH-440", [
+      { path: "packages/core/src/contracts/index.ts", access: "write" },
+    ]);
+    expect(evaluateContractConflict(softLeft, softRight)).toMatchObject({
+      verdict: "parallel",
+      conflictClass: "write-overlap",
+      lockClass: "soft",
+      reason: "soft-overlap",
+    });
+    const readRight = scope("GH-441", [
+      { path: "packages/core/src/contracts/index.ts", access: "read" },
+    ]);
+    expect(evaluateContractConflict(softLeft, readRight)).toMatchObject({
+      verdict: "parallel",
+      conflictClass: "read-only-overlap",
+      lockClass: "soft",
+      reason: "read-only-overlap",
+    });
+    const testLeft = scope("GH-442", [{ path: "tests/other/a.ts", access: "write" }]);
+    const testRight = scope("GH-443", [{ path: "tests/other/a.ts", access: "write" }]);
+    expect(evaluateContractConflict(testLeft, testRight)).toMatchObject({
+      verdict: "serialize",
+      conflictClass: "test-overlap",
+      lockClass: "hard",
+      reason: "hard-lock",
+    });
+    const lockLeft = scope("GH-444", [{ path: "pnpm-lock.yaml", access: "write" }]);
+    const lockRight = scope("GH-445", [{ path: "pnpm-lock.yaml", access: "write" }]);
+    expect(evaluateContractConflict(lockLeft, lockRight)).toMatchObject({
+      verdict: "serialize",
+      conflictClass: "generated-or-lockfile",
+      lockClass: "hard",
+    });
+    expect(
+      evaluateContractConflict(
+        scope("GH-446", [{ path: "packages/core/src/domain/brief.ts", access: "write" }]),
+        scope("GH-447", [{ path: "packages/core/src/domain/other.ts", access: "write" }]),
+      ),
+    ).toMatchObject({
+      verdict: "parallel",
+      conflictClass: "disjoint",
+      lockClass: "none",
+      overlappingPaths: [],
+      reason: "no-overlap",
+    });
   }, 30_000);
 });

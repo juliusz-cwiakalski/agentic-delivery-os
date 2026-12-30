@@ -284,7 +284,9 @@ Meeting agendas, minutes/summaries, and transcripts use a single combined `meeti
 - **`/guides/`**:
   Practical, step-by-step developer guides for common tasks. This is the home for "how-to" documentation, such as local
   environment setup, debugging procedures, and using repository-specific tooling (e.g., AI-powered MR helpers). While
-  `/ops/runbooks` are for on-call procedures, `/guides` are for day-to-day development workflows.
+  `/ops/runbooks` are for on-call procedures, `/guides` are for day-to-day development workflows. The
+  [Credentials guide](guides/credentials.md) covers the host-only credential layers, product bindings,
+  selection and origin model, per-integration setup, security model and troubleshooting.
 
 - **`/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`**:
   - `chg-<workItemRef>-contract.yaml` (required): The change contract under `change.contract.v1` — goal, criteria, facts, decisions, proofs, work and flags — written only through the `contract` family and read with `contract show`.

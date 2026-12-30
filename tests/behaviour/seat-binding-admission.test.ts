@@ -503,6 +503,43 @@ const runComposedDispatch = async (input: {
       status: 0,
       timedOut: false,
     }),
+    // GH-420: admission refreshes fresh quota observations before nomination;
+    // supply clear, deterministic observations so the seat-binding gate is reached.
+    credentials: {
+      resolve: () => ({ ok: true as const, material: { value: "synthetic-provider-key" } }),
+    },
+    providerQuotaTransport: {
+      send: async (request) => ({
+        status: 200,
+        bodyText: request.endpoint.includes("deepseek")
+          ? JSON.stringify({
+              is_available: true,
+              balance_infos: [
+                {
+                  currency: "USD",
+                  total_balance: "100.00",
+                  granted_balance: "0.00",
+                  topped_up_balance: "100.00",
+                },
+              ],
+            })
+          : JSON.stringify({
+              code: 200,
+              success: true,
+              data: {
+                limits: [
+                  {
+                    type: "TOKENS_LIMIT",
+                    unit: "tokens",
+                    number: 1000,
+                    percentage: 10,
+                    nextResetTime: Date.parse("2027-01-01T00:00:00Z"),
+                  },
+                ],
+              },
+            }),
+      }),
+    },
   });
   const exit = await runEntrypoint(["dispatch", "GH-422", "--json"], {
     streams: { stdout, stderr },

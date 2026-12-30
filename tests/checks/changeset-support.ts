@@ -79,6 +79,7 @@ export const createReleaseRepo = (options: ReleaseRepoOptions = {}): ReleaseRepo
   git(["symbolic-ref", "HEAD", "refs/heads/main"]);
   git(["config", "user.email", "fixture@example.invalid"]);
   git(["config", "user.name", "Release Fixture"]);
+  git(["config", "commit.gpgsign", "false"]);
   git(["add", "-A"]);
   git(["commit", "-qm", "baseline"]);
   const baseline = git(["rev-parse", "HEAD"]);

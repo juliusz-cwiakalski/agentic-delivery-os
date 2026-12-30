@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-VOCABULARY-CONFORMANCE
 status: Current
 created: 2026-11-30
-last_updated: 2026-12-03
+last_updated: 2026-12-29
 owners: ["engineering"]
 service: delivery-os
-summary: "The vocabulary-conformance fences: the new-code naming fence over the three bare tokens and the retired-noun identifier segment, with a pinned base, tracker-word exemption, a categorised reason-bearing shrink-only baseline and stale-entry failure; the whole-tree head proof and its four allow-list classes; the governed prose scan with its matcher and exclusions, registry allow-list, shrink-only occurrence baseline, `pnpm check` wiring and stale-entry failure; and the permanent live-name and legacy-alias boundary both fences protect."
+summary: "The vocabulary-conformance fences: the new-code naming fence over the three bare tokens and the retired-noun identifier segment, with a pinned base, tracker-word exemption, a categorised reason-bearing shrink-only baseline and stale-entry failure; the whole-tree head proof and its four allow-list classes; the governed prose scan with its matcher and exclusions, registry allow-list, shrink-only occurrence baseline, `pnpm check` wiring and stale-entry failure; the credential-layer vocabulary by product, productKey and cloneKey with declared product-key enforcement and the additive credential branches bringing the catalog to 169 keys; and the permanent live-name and legacy-alias boundary both fences protect."
 links:
-  related_changes: ["GH-408", "GH-418"]
+  related_changes: ["GH-408", "GH-418", "GH-396"]
   related_decisions: ["ODR-0007", "ODR-0006"]
   contracts:
     - "scripts/checks/new-code-naming.ts"
@@ -53,6 +53,7 @@ The checks protect a permanent compatibility boundary. The live names are `produ
 - **Capability 2 — Whole-tree head proof.** A dedicated suite scans the fence's entire `.ts`/`.tsx` file set at the change head and requires zero occurrences of the three bare tokens outside the exact allow-list. Every allow-list entry is classified into one of four categories and its count is reported as change evidence.
 - **Capability 3 — Governed prose scan.** `scripts/checks/vocabulary-prose.ts` scans the owner's declared prose surfaces for the retired noun and for the tool-meaning phrase, subtracts the registry allow-list and the committed occurrence baseline, and fails on an unlisted occurrence or a stale entry.
 - **Capability 4 — Permanent vocabulary boundary.** The two fences protect a fixed boundary of live names and permanent legacy aliases; the aliases are documented as aliases and are never retired by these checks.
+- **Capability 5 — Credential-layer vocabulary.** New credential-layer identifiers and fields (GH-396) use product, `productKey` and `cloneKey` vocabulary and avoid retired project identifier segments and bare `projectKey`, `repoKey` or `groupKey`. Credential bindings are keyed by a declared product key validated with `DECLARED_PRODUCT_KEY_PATTERN` and `isDeclaredProductKey` (refusing the reserved `unbound` and `projects` segments), duplicate declared product keys are refused naming the key and both products, and the clone identity is never a credential key. The additive `credentials`, `bindings` and `integrations` branches bring the configuration catalog to 169 keys; credential profiles and bindings live only in the host layer `<hostStateRoot>/credentials/config.yaml`.
 
 ### 3.2 User Flows
 

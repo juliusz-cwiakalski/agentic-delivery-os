@@ -358,11 +358,6 @@ const SYSTEM_MATRIX = `provider:
 `;
 
 const USER_MATRIX = `provider:
-  credentials:
-    c-user:
-      sourceKey:
-        style: literal
-        name: USER_KEY
   chains:
     ch-user:
       entries:
@@ -397,15 +392,10 @@ const LOCAL_MATRIX = `provider:
       w-local:
         mapping: coding-plan-windows
         endpoint: https://local.test/quota
-        credentialRef: c-user
+        credentialRef: zai
 `;
 
 const LOCAL_FIVE_KINDS = `provider:
-  credentials:
-    c:
-      sourceKey:
-        style: literal
-        name: LOCAL_KEY
   entries:
     p:
       class: subscription

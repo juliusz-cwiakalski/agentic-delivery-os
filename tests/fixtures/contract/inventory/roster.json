@@ -63,6 +63,11 @@
           "model": "deepseek/deepseek-flash",
           "pacingClass": "judgment",
           "capability": "text-only"
+        },
+        "subscription": {
+          "model": "zai-coding-plan/glm-5.4",
+          "pacingClass": "judgment",
+          "capability": "text-only"
         }
       },
       "acceptance-author": {
@@ -76,16 +81,18 @@
           "model": "deepseek/deepseek-flash",
           "pacingClass": "judgment",
           "capability": "text-only"
+        },
+        "subscription": {
+          "model": "zai-coding-plan/glm-5.4",
+          "pacingClass": "judgment",
+          "capability": "text-only"
         }
       }
     },
     "models": {
-      "delivery": [
-        "deepseek/deepseek-flash",
-        "zai-coding-plan/glm-5.3-flash",
-        "zai-coding-plan/glm-5.4"
-      ],
-      "paid": ["deepseek/deepseek-flash"]
+      "delivery": ["deepseek/deepseek-flash", "zai-coding-plan/glm-5.4"],
+      "paid": ["deepseek/deepseek-flash"],
+      "subscription": ["zai-coding-plan/glm-5.3-flash", "zai-coding-plan/glm-5.4"]
     }
   }
 }

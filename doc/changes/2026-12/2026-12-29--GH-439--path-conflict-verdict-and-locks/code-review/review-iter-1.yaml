@@ -1,0 +1,149 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-439
+branch: feat/GH-439/path-conflict-verdict-and-locks
+status: FAIL
+summary: "Round 1 reviewed candidate 84dd16f4b (contract revision 10, merge base 33b0f939e): 95 files, +5902/-412, every changed non-capsule file declared and every declared path changed. The lock table, path escalation, compiled scope, contract conflicts verb, commit fence, brief and push surfaces reproduce green (all 22 test-cited proof suites PASS with recorded evidence; lint, format, typecheck, boundaries and the sixteen non-test pnpm check scripts pass; removal mutants for PROOF-16 and PROOF-17 are killed). Three material findings stand: the admission hard decision is made per pair from an exact-string evaluator, so one shared soft path masks a concurrent hard glob or folder overlap and the lane is admitted (reproduced through claimQueueLease); the contract lint is red on the candidate (change.impact.undeclared at install.md through scripts/checks/error-table-sync.ts, unanswered after path-sync revision 8); and the resume-admission git invocation bound moved by +2 in the test while the current-truth spec still states the old bound."
+severity_breakdown:
+  critical: 0
+  high: 3
+  medium: 2
+  low: 7
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+plan_status: ALL_STEPS_DONE
+plan_gaps: []
+evidence:
+  candidate: "84dd16f4b017bc3349542162bddfa8459c3069eb"
+  merge_base: "33b0f939e189c698559008923365b0fe3a93e46f"
+  contract_revision: 10
+  obligation_runs: "PROOF-01..20 and PROOF-22 PASS on the candidate leg (recorded evidence); PROOF-21 refuses change.ref.unresolved (gate cite is not a policy vector, RFIND-18)"
+  mutation: "obligation mutate --removal: PROOF-16 killed, PROOF-17 killed; test-cited proofs refused (RFIND-17)"
+  reproduction: "bun test on every cited suite (TC-01..TC-19, cmd-error-pins 339 pass, cmd-inventory 138 pass, cmd-config-pins 121 pass, extra pins 53 pass); pnpm lint, format:check, typecheck, check:boundaries exit 0; sixteen non-test pnpm check scripts exit 0; scripts/lint-commit-range.sh --base main-tools PASS (59 commits)"
+  production_probes: "jaiship contract conflicts GH-439 GH-686|GH-666|GH-696 and swapped order byte-identical; brief change GH-439 renders conflicts; contract --help lists conflicts; jaiship plan validate GH-439 verdict=valid"
+  plan_diff: "jaiship plan diff GH-439 [--against main-tools] refused input.value.rejected; scope audited through read-only git diff (RFIND-16)"
+  lint_change: "jaiship lint change GH-439 refuses change.impact.undeclared (RFIND-10)"
+  environment_notes: "Full bun battery run locally: tests/checks/ci-baseline-parity.test.ts fails on a cross-device hardlink (git clone --local from ~/.jaiship-state to /tmp) and tests/conformance/pilot/j1-iteration.test.ts stalls on a missing commit name; neither file is in the diff; the aggregate gate remains the runner phase and CI authority"
+  scope_audit: "95 declared paths equal the 95 changed files outside the change folder; path-sync revisions 7-10 only removed one unchanged file from Work (change-brief-text.ts) and added genuinely touched pin, fixture and formatting sites"
+  watchlist: "no CI workflow or test configuration touch; ownerGateRequired=false"
+findings:
+  - id: F-1
+    rfind: RFIND-09
+    severity: high
+    confidence: high
+    category: correctness
+    materiality: material
+    location: "packages/core/src/app/queue.ts:3570"
+    message: "Admission hole (AC-05): declaredScopeVerdict decides hardness per pair from evaluateContractConflict, which shares paths by exact string only (contract-conflicts.ts:194). A live lane declaring a soft exact path plus a hard glob (packages/core/src/domain/**) and a requesting lane declaring that soft path plus a concrete hard path under the glob evaluate to parallel/soft-overlap, so the lane is admitted (leases 1 -> 2) while computePlanOverlap says run-in-sequence. `contract conflicts` likewise answers parallel/disjoint/no-overlap for a hard glob covering the other change's hard path, and the soft queue-plan row drops the glob path. Reproduced with /tmp/opencode/gh-439-review/repro-admission.ts."
+    suggestion: "Resolve overlap by glob and folder coverage inside evaluateContractConflict (the commit fence's fencePathCovers already does) or decide hardness per overlapping path in admission; add the mixed pair to TC-10 and TC-09."
+  - id: F-2
+    rfind: RFIND-10
+    severity: high
+    confidence: high
+    category: contract
+    materiality: material
+    location: "doc/changes/2026-12/2026-12-29--GH-439--path-conflict-verdict-and-locks/chg-GH-439-contract.yaml:1"
+    message: "jaiship lint change GH-439 refuses change.impact.undeclared at doc/planning/oss-tooling/milestones/m4/commands/install.md through identifier install.status.v1 from the declared scripts/checks/error-table-sync.ts (added at path-sync revision 8); work.impactAnswers carries no answer for it, so the contract guard (lint change passes) no longer holds. Reproduced on the installed b0cc129 and the repo-local build."
+    suggestion: "Answer the install.md pin in work.impactAnswers through contract revise (or declare the page) and re-run lint change. Escalation recorded by the tool: flag contract (active), add-ons the pre-code reader (delivery) and a consumer check (gates), command contract classify GH-439 --confirm contract --role pm."
+  - id: F-3
+    rfind: RFIND-11
+    severity: high
+    confidence: high
+    category: spec-compliance
+    materiality: material
+    location: "doc/spec/features/feature-dispatch-engine.md:341"
+    message: "tests/behaviour/dispatch-worktree-lifecycle.test.ts:1699 and :1782 now allow 6 + W + b + 2 and 7 + W + 2 local git invocations (one merge-base and one show for the lock table), while doc/spec/features/feature-dispatch-engine.md:341-343 and :1940 and doc/spec/nonfunctional.md:189 still state 6 + W + b and 7 + W; nonfunctional.md is undeclared and no decision records the relaxation (AC-10)."
+    suggestion: "State the +2 and its cause on both pages and path-sync nonfunctional.md, or reuse the existing merge-base read so the bound holds."
+  - id: F-4
+    rfind: RFIND-12
+    severity: medium
+    confidence: high
+    category: reliability
+    materiality: useful
+    location: "packages/cli/src/production.ts:16025"
+    message: "readConflicts (push at :16025, brief at :18134) catches every throw and returns [], so a failed conflict read is indistinguishable from no conflicts and a hard overlap can go undisclosed without a signal."
+    suggestion: "Disclose the failed read (missing entry or warning) instead of an empty list."
+  - id: F-5
+    rfind: RFIND-13
+    severity: low
+    confidence: high
+    category: contract
+    materiality: useful
+    location: "packages/core/src/domain/contract-conflicts.ts:148"
+    message: "Pair-level conflict-class precedence is unspecified in API-3/DEC-04; strongestWriteClass prefers generated-or-lockfile over test-overlap over write-overlap, reversing the design pack algorithm, so contract conflicts GH-439 GH-686 reports test-overlap for a pair overlapping on packages/core/src/app/queue.ts."
+    suggestion: "State the precedence in DEC-04 (write-overlap over test-overlap) and align strongestWriteClass."
+  - id: F-6
+    rfind: RFIND-14
+    severity: low
+    confidence: high
+    category: contract
+    materiality: useful
+    location: "doc/changes/2026-12/2026-12-29--GH-439--path-conflict-verdict-and-locks/chg-GH-439-contract.yaml:60"
+    message: "scope.interfaces API-6 surface still names packages/cli/src/output/change-brief-text.ts, which path-sync revision 7 removed from Work because the file is unchanged."
+    suggestion: "Align the interface surface with the compiled path list."
+  - id: F-7
+    rfind: RFIND-15
+    severity: medium
+    confidence: medium
+    category: correctness
+    materiality: useful
+    location: "packages/cli/src/production.ts:17248"
+    message: "sameRepositoryConflictEntriesFor takes every queue entry regardless of state plus every non-stale lease, while AC-06/AC-07 name live lanes and ready changes; on this workstation brief change GH-439 renders 20 serialize conflicts for a lane already in review."
+    suggestion: "Filter candidates to ready entries and live lanes, or state the wider set in the contract."
+  - id: F-8
+    rfind: RFIND-16
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: "packages/cli/src/commands/plan.ts:142"
+    message: "jaiship plan diff GH-439 (also --against main-tools) refuses input.value.rejected \"repository diff for GH-439 could not be read\" on both builds; outside this change, no open ticket."
+    suggestion: "File a ticket; scope was audited through read-only git diff."
+  - id: F-9
+    rfind: RFIND-17
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: "packages/core/src/domain/obligation-mutate.ts:226"
+    message: "obligation mutate --removal refuses every test-cited proof (\"cites no command; a mutation needs one to run\"), so only PROOF-16 and PROOF-17 carry a removal leg; outside this change, no open ticket."
+    suggestion: "File a ticket so test-method proofs can request the removal check."
+  - id: F-10
+    rfind: RFIND-18
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: "packages/core/src/domain/obligation-run.ts:164"
+    message: "obligation run --id PROOF-21 refuses change.ref.unresolved \"cites the repository gate ts-aggregate, which is not a policy vector\" although plan validate accepts the gate cite; outside this change, no open ticket."
+    suggestion: "File a ticket; the aggregate gate was reproduced locally through the pnpm check scripts."
+  - id: F-11
+    rfind: RFIND-19
+    severity: low
+    confidence: medium
+    category: correctness
+    materiality: cosmetic
+    location: "packages/core/src/domain/plan-overlap.ts:645"
+    message: "stepsWithConflict labels a step disjoint when its only incident rows are read-only-overlap, and the commit fence takes the first compiled entry covering a candidate for its lock class."
+    suggestion: "Carry the read-only-overlap row onto the order entry and prefer the most specific covering entry."
+  - id: F-12
+    rfind: RFIND-20
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: "packages/core/src/messages/registry.ts:168"
+    message: "review finding add-batch refused an eleven-finding batch with fallback.internal \"the trailer line is 118 characters\": its own Findings trailer exceeds trailerLineMax 100 at ten or more findings, so round 1 was raised as two batches of six (0f45b2d8a, 4b61bb0fe); outside this change, no open ticket."
+    suggestion: "File a ticket to wrap or bound the derived Findings trailer."
+reviewed_at: "2026-12-29T15:10:00Z"
+next_step: RETURN_TO_DELIVERY
+remediation: "RFIND-09 and RFIND-11 return to delivery through the PM (jaiship workflow reopen GH-439 delivery --reason RFIND-09) and ride a declared plan step; RFIND-10 is a revision request the PM hands to the contract author (jaiship contract revise GH-439 --reason RFIND-10 --from-file <form> --role contract-author). Useful and cosmetic findings are recorded and do not fail the round."
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false

@@ -1,0 +1,69 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-705
+branch: fix/GH-705/obligation-mutate-commandless-proofs
+status: FAIL
+summary: "Round 1 (reviewer seat zai-coding-plan/glm-5.4, receipt code-review/round-start-1.yaml at 88d29cd5e) reviewed the 39-commit branch against origin/main-tools (merge base 329383c5f, not behind). The diff is confined to the seven declared paths (obligation-mutate.ts delegates to resolveObligationRunCommand, obligation-run.ts names the accepted proof shapes in three refusal details, two regression test files, two spec pages, one five-package minor changeset); all six plan steps carry step.done events, PH-01/PH-02 pm-notes carry phase id, commits and test results, and the candidate leg at 88d29cd5e records PROOF-01..05 PASS with available evidence. The fix is reproduced end to end through the branch's own CLI: the installed binary (build 329383c, the merge base) refuses PROOF-01 and PROOF-02 with the ticket's wording, while the branch build resolves [bun, test, <testFile>] and runs --removal (PROOF-01 killed, PROOF-03 killed, PROOF-02 survived). The round fails on one material coverage finding: the PROOF-02 removal check survived (RFIND-04, recorded by the tool) because the removal copy keeps the candidate's packages/core/dist and the removal test reaches the resolver only through @delivery-os/core, so its red-on-base claim is not established by the designated check (AC-03 partially unproven; AC-01, AC-02 and AC-04 otherwise verify). pnpm check on this host exits 1 solely on the environment-bound ci-baseline-parity case (cross-device /tmp); every other component is green (18524 pass, 16 post-test checks exit 0)."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 2
+  low: 1
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    rfind: RFIND-04
+    severity: high
+    confidence: high
+    category: coverage
+    location: "tests/behaviour/obligation-mutate-removal.test.ts:552"
+    message: "The removal mutation survived PROOF-02: `obligation mutate GH-705 --id PROOF-02 --removal --role reviewer` (branch CLI) ran bun test tests/behaviour/obligation-mutate-removal.test.ts in the reverted copy and every case passed (exit 0, status survived, evidence 2abc290aa2644c8d28148ab04f3fa3b3742823b75e0eba0cd3f826c78b7df460). The file reaches runObligationMutation only via packages/cli/src/commands/obligation.ts -> @delivery-os/core -> packages/core/dist, so the reverted source was never loaded and the new command-less removal case did not prove its expectedOnBase red under the designated check. Recorded by the tool as material coverage, route coder."
+    suggestion: "Make the removal test file independently sensitive to the resolver (for example assert through the direct source import that resolveMutationObligation returns the resolved bun test command for the command-less proof), or have the PM accept RFIND-04 with the mechanism reason in F-2 and a filed ticket."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-05
+    severity: medium
+    confidence: high
+    category: process
+    location: "packages/adapters/src/host/mutation-runner.ts:218"
+    message: "The removal check is blind to built artifacts: copy (line 173) copies packages/*/dist as built from the candidate and revertToBase (line 218) reverts only declared source paths, so a proof whose test loads the changed code through package exports runs the candidate's compiled code in the reverted copy. PROOF-01 and PROOF-03 were killed only by the direct-source parity case; their own CLI-driven fault-set and refusal cases load dist. Pre-existing, outside GH-705's declared scope (NG-01); a ticket must be filed."
+    suggestion: "File a ticket so the removal check reverts, excludes or rebuilds built outputs before a dist-routed proof is judged; no change to GH-705."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-06
+    severity: medium
+    confidence: high
+    category: process
+    location: "tests/checks/ci-baseline-parity.test.ts:58"
+    message: "pnpm check (ts-aggregate) exits 1 on this host on exactly one environment-bound case: git clone --local of the worktree into /tmp dies with EXDEV because the object store (device 64513) and /tmp (device 52) are different filesystems (git 2.53.0); reproduced deterministically with bun test on the single file (0 pass, 1 fail). The file is unchanged by GH-705. Everything else is green: lint, format:check, typecheck, changeset-precheck, 18524 pass / 1 fail across 2001 files, and all 16 post-test checks exit 0."
+    suggestion: "File a ticket to make the hermetic partial clone tolerate a cross-device temp dir, or run the phase-9 battery with TMPDIR on the repository's device; no change to GH-705."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-07
+    severity: low
+    confidence: high
+    category: code
+    location: "packages/core/src/domain/obligation-mutate.ts:95"
+    message: "Stale wording after the resolver delegation: the ResolvedMutationObligation doc (line 95) still says \"the command it cites\" and the module header (line 6) \"an absent command\"; resolveMutationObligation (line 225) re-wraps the structurally identical shared refusal through refusal()."
+    suggestion: "Say \"the command it runs\" in both docs and return the shared refusal as is."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-29T20:48:54Z"
+next_step: RETURN_TO_DELIVERY

@@ -138,6 +138,7 @@ export const DAEMON_LANE_STATES = [
   "completed",
   "failed",
   "preempted",
+  "parked",
 ] as const;
 export type DaemonLaneState = (typeof DAEMON_LANE_STATES)[number];
 
@@ -160,6 +161,16 @@ export type DaemonResumeIntent = {
   readonly mode: "boundary-note" | "attach-continue" | "resume-prompt-reentry";
 };
 
+/** The launch identity a lane records so a restart can census or vouch for it (GH-417 AC-09). */
+export type DaemonLaneExecutionIdentity = {
+  readonly launchToken: string;
+  readonly processGroupId?: number;
+  readonly leaderProcessStartMs?: number;
+  readonly leaderStartMs?: number;
+  readonly processStartMs?: number;
+  readonly root?: string;
+};
+
 export type DaemonLaneRecord = {
   readonly schema: typeof DAEMON_LANE_PAYLOAD_SCHEMA;
   readonly ref: string;
@@ -175,6 +186,8 @@ export type DaemonLaneRecord = {
   readonly resumeIntent?: DaemonResumeIntent;
   /** The nominated provider profile recorded at admission (GH-294 DM-2); classified absence on pre-change records. */
   readonly providerProfile?: string;
+  /** The optional launch identity (GH-417 AC-09; absent on pre-change records). */
+  readonly executionIdentity?: DaemonLaneExecutionIdentity;
   readonly recordedAt: string;
 };
 
@@ -186,6 +199,7 @@ export const DAEMON_RECONCILIATION_ACTIONS = [
   "hold",
   "terminal-failed",
   "none",
+  "park",
 ] as const;
 export type DaemonReconciliationAction = (typeof DAEMON_RECONCILIATION_ACTIONS)[number];
 
@@ -493,6 +507,24 @@ export type DaemonProcessPort = {
    * time is `coordinator.process.capability-gap`, never a silent signal.
    */
   readonly startTimeMs?: (pid: number) => number | undefined;
+  /**
+   * GH-417 additive launcher census: inspect the process group the launcher
+   * started. `observable: false` means the host cannot census the group, so a
+   * lane carrying an execution identity is parked rather than assumed dead.
+   */
+  readonly processGroupCensus?: (processGroupId: number) => DaemonProcessGroupCensus;
+};
+
+export type DaemonProcessGroupCensusMember = {
+  readonly pid: number;
+  readonly processGroupId?: number;
+  readonly processStartMs?: number;
+};
+
+export type DaemonProcessGroupCensus = {
+  readonly observable: boolean;
+  readonly processGroupId: number;
+  readonly members: readonly DaemonProcessGroupCensusMember[];
 };
 
 /** The lane-executor availability fact; absence means supervise-only. */
@@ -579,15 +611,53 @@ export type SupervisorInstallOutcome =
       readonly detail: string;
     };
 
+/**
+ * GH-417: the service manager's report that the unit process is gone. `gone`
+ * is true only when the manager reports the unit not active and its main
+ * process absent; an unsupported platform is classified, never a guess.
+ */
+export type SupervisorProcessReport =
+  | { readonly ok: true; readonly gone: boolean; readonly detail?: string }
+  | {
+      readonly ok: false;
+      readonly code: string;
+      readonly platform: string;
+      readonly detail: string;
+    };
+
 /** The injected supervisor adapter seam; all filesystem/process calls are injected. */
 export type SupervisorPort = {
   readonly kind: DaemonSupervisorKind;
   readonly platform: string;
   readonly inspect: () => SupervisorInspection;
   readonly install: (request: SupervisorInstallRequest) => SupervisorInstallOutcome;
+  /**
+   * Start the installed unit through the service manager and confirm the unit
+   * reports active; success is returned only after the manager confirms it.
+   * An unsupported platform stays classified as `daemon.supervisor-unsupported`.
+   */
+  readonly start: (request: { readonly unit: string }) =>
+    | { readonly ok: true; readonly active: true; readonly unit: string }
+    | {
+        readonly ok: false;
+        readonly code: string;
+        readonly platform: string;
+        readonly detail: string;
+      };
   readonly uninstall: (request: {
     readonly unit: string;
   }) => { readonly removed: boolean } | { readonly code: string; readonly detail: string };
+  /**
+   * GH-417 additive manager report: whether the installed service manager
+   * reports the unit's process gone (unit inactive or failed with no live main
+   * process). Optional for compatibility with injected doubles; absent keeps
+   * the delivered behavior and never fabricates a report.
+   */
+  readonly reportProcessGone?: (request: {
+    readonly unit: string;
+    readonly pid?: number;
+    readonly processGroupId?: number;
+  }) => SupervisorProcessReport;
 };
 
 /** One bounded effect-state view for the daemon's detection duty. */

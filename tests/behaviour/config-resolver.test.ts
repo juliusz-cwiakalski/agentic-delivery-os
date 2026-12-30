@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseConfigYaml } from "../../packages/adapters/src/file/index";
@@ -10,6 +11,7 @@ import {
 } from "../../packages/core/src/config/index";
 import {
   type ConfigCatalog,
+  PRODUCTION_DEFAULTS,
   renderSystemdUnit,
   resolveConfig,
   resolveResourcesSettings,
@@ -661,6 +663,31 @@ describe("GH-593 TC-01 opt-in resource accounting configuration branch", () => {
     expect(resolved).toEqual({
       ok: true,
       value: { enabled: true, sampleIntervalMs: 500, retentionDays: 2, maxBytes: 8192 },
+    });
+  });
+});
+
+describe("GH-396 default-only credential layer identity", () => {
+  test("resolved default-only values stay byte-identical with no new branch defaults", () => {
+    const resolved = resolveConfig();
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    const digest = createHash("sha256").update(JSON.stringify(resolved.value.values)).digest("hex");
+    expect(digest).toBe("880b68fdade83935c6a3bc078a4e6502aeeeff7de8a48eb899b04c5e2491646b");
+    expect(Object.hasOwn(resolved.value.values, "credentials")).toBe(false);
+    expect(Object.hasOwn(resolved.value.values, "bindings")).toBe(false);
+    expect(Object.hasOwn(resolved.value.values, "integrations")).toBe(false);
+    expect(Object.hasOwn(PRODUCTION_DEFAULTS, "credentials")).toBe(false);
+    expect(Object.hasOwn(PRODUCTION_DEFAULTS, "bindings")).toBe(false);
+    expect(Object.hasOwn(PRODUCTION_DEFAULTS, "integrations")).toBe(false);
+    expect(resolved.value.origins["provider.credentials.zai.sourceKey.name"]).toMatchObject({
+      layer: "defaults",
+    });
+    expect(resolved.value.origins["github.credential.sourceKey.name"]).toMatchObject({
+      layer: "defaults",
+    });
+    expect(resolved.value.origins["jira.credential.sourceKey.name"]).toMatchObject({
+      layer: "defaults",
     });
   });
 });

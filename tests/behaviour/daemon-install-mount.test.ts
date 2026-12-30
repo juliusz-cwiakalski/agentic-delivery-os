@@ -89,6 +89,10 @@ const createInstallRecorder = (): InstallRecorder => {
         },
       };
     },
+    start: () => {
+      installed = true;
+      return { ok: true, active: true, unit: "example-product-daemon.service" };
+    },
     uninstall: () => {
       const removed = installed;
       installed = false;

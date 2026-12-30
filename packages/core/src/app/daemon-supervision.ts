@@ -15,9 +15,9 @@ import type {
   LaneExecutorPort,
   LaneHandle,
   LaneObservation,
+  ProviderZoneFacts,
   QueueParkRecord,
   StateStorePort,
-  ProviderZoneFacts,
 } from "#contracts";
 import { classifyLaneProgress, nextSpawnOrdinal, shapeDaemonLane } from "../domain/daemon-lane.js";
 import { type PeakRulesLookup, runPeakResume, runPeakWatch } from "../domain/daemon-peak-pause.js";
@@ -39,7 +39,9 @@ export type SupervisionPorts = {
    * admission predicate, running before the lease claim and identical to the
    * one-shot path's refusal identities. Absent keeps the delivered behavior.
    */
-  readonly nominate?: (action: SupervisionAction) => DispatchNomination;
+  readonly nominate?: (
+    action: SupervisionAction,
+  ) => DispatchNomination | Promise<DispatchNomination>;
   /**
    * The profile-window watch ports (GH-294 F-3): the parked-peak read, the
    * parsed rule lookup, the cooperative stop seam, and the park append. The
@@ -99,6 +101,15 @@ export type SupervisionPorts = {
     cause: "completed" | "failed" | "preempted",
   ) => boolean;
   readonly nowIso: () => string;
+  /**
+   * GH-417 AC-09: the launcher identity source recorded on each launched lane.
+   * Absent keeps pre-change lane records without an execution identity.
+   */
+  readonly launchIdentity?: {
+    readonly newLaunchToken?: () => string;
+    readonly root?: string;
+    readonly processStartTimeMs?: (pid: number) => number | undefined;
+  };
   /**
    * The delivered restart-admission/economics seam for a corroborated stall.
    * Absent means the cycle reports `restart-admission-unavailable` instead of
@@ -251,7 +262,7 @@ export const runSupervisionCycle = async (input: SupervisionInput): Promise<Supe
   // no lease, lane, or attempt record, no event, no executor start.
   let nominatedProfile: string | undefined;
   if (input.ports.nominate !== undefined) {
-    const nominated = input.ports.nominate(action);
+    const nominated = await input.ports.nominate(action);
     if (!nominated.ok) {
       return {
         mode: "nomination-refused",
@@ -281,6 +292,23 @@ export const runSupervisionCycle = async (input: SupervisionInput): Promise<Supe
   }
   const previous = latestLaneFor(input.store, action.ref);
   const nowIso = input.ports.nowIso();
+  const spawnOrdinal = nextSpawnOrdinal(previous);
+  const launchIdentityPort = input.ports.launchIdentity;
+  const startMs =
+    started.processId === undefined
+      ? undefined
+      : launchIdentityPort?.processStartTimeMs?.(started.processId);
+  const executionIdentity: DaemonLaneRecord["executionIdentity"] =
+    launchIdentityPort === undefined
+      ? undefined
+      : {
+          launchToken:
+            launchIdentityPort.newLaunchToken?.() ??
+            `launch-${action.ref}-${String(spawnOrdinal)}-${nowIso}`,
+          ...(started.processId === undefined ? {} : { processGroupId: started.processId }),
+          ...(startMs === undefined ? {} : { leaderProcessStartMs: startMs }),
+          ...(launchIdentityPort.root === undefined ? {} : { root: launchIdentityPort.root }),
+        };
   const delivering = shapeDaemonLane({
     ref: action.ref,
     state: "delivering",
@@ -288,13 +316,14 @@ export const runSupervisionCycle = async (input: SupervisionInput): Promise<Supe
     sessionId: started.sessionId,
     ...(started.processId === undefined ? {} : { processId: started.processId }),
     ...(previous?.ledgerPosition === undefined ? {} : { ledgerPosition: previous.ledgerPosition }),
-    spawnOrdinal: nextSpawnOrdinal(previous),
+    spawnOrdinal,
     ...(previous?.resumeIntent === undefined ? {} : { resumeIntent: previous.resumeIntent }),
     ...(previous?.providerProfile !== undefined
       ? { providerProfile: previous.providerProfile }
       : nominatedProfile === undefined
         ? {}
         : { providerProfile: nominatedProfile }),
+    ...(executionIdentity === undefined ? {} : { executionIdentity }),
     recordedAt: nowIso,
   });
   const recorded = appendDaemonLane(input.store, input.fenceToken, delivering);

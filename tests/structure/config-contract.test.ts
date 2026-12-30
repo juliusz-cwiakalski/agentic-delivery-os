@@ -49,6 +49,8 @@ describe("TC-CONFIG-023 pure root API and unchanged composition declaration", ()
       "message",
       // GH-437 DEC-01: the per-repository surface map.
       "surfaceMap",
+      // GH-439 DEC-01: the per-repository path lock-class table.
+      "lockClasses",
       "lane",
       "queue",
       "daemon",
@@ -58,6 +60,10 @@ describe("TC-CONFIG-023 pure root API and unchanged composition declaration", ()
       "archive",
       "compaction",
       "resources",
+      // GH-396: the additive host-only credential layer branches.
+      "credentials",
+      "bindings",
+      "integrations",
     ]);
     expect(PRODUCTION_CATALOG.provider.type).toBe("object");
     expect(PRODUCTION_CATALOG.commit.type).toBe("object");
@@ -145,6 +151,8 @@ describe("TC-BACKLOG-009 no configuration surface is added for the mapping or th
       "message",
       // GH-437 DEC-01: the per-repository surface map.
       "surfaceMap",
+      // GH-439 DEC-01: the per-repository path lock-class table.
+      "lockClasses",
       "lane",
       "queue",
       "daemon",
@@ -154,6 +162,10 @@ describe("TC-BACKLOG-009 no configuration surface is added for the mapping or th
       "archive",
       "compaction",
       "resources",
+      // GH-396: the additive host-only credential layer branches.
+      "credentials",
+      "bindings",
+      "integrations",
     ]);
     expect(Object.keys(PRODUCTION_CATALOG).filter((key) => /adapter/iu.test(key))).toEqual([]);
   });
@@ -338,7 +350,13 @@ describe("GH-546 archive config branch contract", () => {
     expect(keys.indexOf("archive")).toBeGreaterThan(-1);
     expect(keys.indexOf("archive")).toBeLessThan(keys.indexOf("compaction"));
     expect(keys.indexOf("compaction")).toBeLessThan(keys.indexOf("resources"));
-    expect(keys.at(-1)).toBe("resources");
+    expect(keys.indexOf("resources")).toBeLessThan(keys.indexOf("credentials"));
+    expect(Object.keys(PRODUCTION_CATALOG).slice(-4)).toEqual([
+      "resources",
+      "credentials",
+      "bindings",
+      "integrations",
+    ]);
     const branch = PRODUCTION_CATALOG.archive;
     expect(branch.type).toBe("object");
     if (branch.type !== "object") return;
@@ -375,8 +393,8 @@ describe("GH-568 PH-02-S00 characterization: delivered merge configuration branc
 });
 
 describe("GH-565 PH-02 characterization: landing.engine-owned configuration baseline", () => {
-  test("landing.engine-owned is a typed boolean defaulting false, invalid values refuse config.value.invalid and the key count is 162", () => {
-    expect(catalogPaths(PRODUCTION_CATALOG).length).toBe(162);
+  test("landing.engine-owned is a typed boolean defaulting false, invalid values refuse config.value.invalid and the key count is 169", () => {
+    expect(catalogPaths(PRODUCTION_CATALOG).length).toBe(169);
     expect(Object.keys(PRODUCTION_CATALOG)).toContain("landing");
     const landing = PRODUCTION_CATALOG.landing;
     expect(landing.type).toBe("object");

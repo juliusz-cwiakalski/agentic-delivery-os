@@ -207,11 +207,17 @@ export const CONTRACT_DEFAULT_ACCESS = "write" as const;
 /** The default edit a bare path means (compact rule 1). */
 export const CONTRACT_DEFAULT_EDIT = "modify" as const;
 
+/** The only lock escalation a contract path may declare (GH-439 API-2, DEC-02). */
+export const CONTRACT_PATH_LOCK_VALUES = ["hard"] as const;
+
 /** One declared access value. */
 export type ContractAccess = (typeof CONTRACT_ACCESS_VALUES)[number];
 
 /** One declared edit value. */
 export type ContractEdit = (typeof CONTRACT_EDIT_VALUES)[number];
+
+/** The only declared lock escalation value: a contract never demotes to soft. */
+export type ContractPathLock = (typeof CONTRACT_PATH_LOCK_VALUES)[number];
 
 /** A command's declared origin (F-6). */
 export const CONTRACT_COMMAND_ORIGINS = ["tracker", "author", "tool"] as const;
@@ -261,6 +267,10 @@ export type ContractPath = {
   readonly path: string;
   readonly access: ContractAccess;
   readonly edit: ContractEdit;
+  /** Optional escalation to `hard`; absent inherits the configured class. */
+  readonly lock?: ContractPathLock;
+  /** Required non-empty reason whenever `lock` is declared. */
+  readonly lockReason?: string;
 };
 
 /** A command specification a contract or a repository gate defines once (compact rule 3). */

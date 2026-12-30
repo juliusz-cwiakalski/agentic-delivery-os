@@ -1,0 +1,118 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-417
+branch: fix/GH-417/daemon-stop-preserves-lanes-and-upgrade-restarts
+status: FAIL
+summary: "Round 2 reviewed the remediation delta since the round-1 verdict e96c289c5 (candidate 7097a9ea1, source identical to b73279438; 9 source and test files, +601/-10; contract revision 22) targeted on RFIND-10 and RFIND-11. Both material round-1 findings are resolved and reproduced: a verifiably gone identified lane now terminates and releases its lease with kernel-identity-absent evidence, parked lanes are re-evaluated, the service-manager report is composed end to end, the production /proc census reader was probed directly and classifies a live leader as a survivor and a killed one as absent, the vouched re-presented launch is recorded honestly as having no production producer (VFACT-12, verified), and TC-03 executes and passes under the scrubbed runner environment with all 19 candidate obligations recorded PASS at tree 67ca6d64. One new material finding was introduced by the remediation itself: the absence predicate treats a census whose members carry no recorded leader start identity as proof of death although the leader pid is still a live member of the group, and that identity is derived from /proc/stat btime, which the kernel recomputes as now-minus-uptime on every read, so an NTP step or slew since launch turns a live survivor into process-group-absent, a terminal failed lane and a released slot - reproduced at the domain boundary and contradicting AC-10, AC-09/NG-05 and TDR-0095 C-12/D-5.3, with no test covering the leader-present mismatched case. Five useful or cosmetic findings cover the untested production census reader and external-lease tolerance, a remediation that rode no declared plan step, current-truth pages and the changeset still presenting re-presented launch without the rev-22 limitation, the unrecorded no-resume outcome for a proven-dead identified lane, and an empty MainPID reply read as gone."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 2
+  low: 2
+  info: 1
+spec_compliance: FAIL
+plan_compliance: PASS
+plan_gaps: []
+test_coverage_gaps:
+  - "No test covers an observable census whose leader pid is present with a mismatched start identity (RFIND-22); no test exercises readLinuxProcessGroupCensus, the composed census pass-through, or reconcileDaemon's external-operation provider-evidence-required tolerance (RFIND-23)."
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+round_1_closure:
+  RFIND-10: "RESOLVED - confirmed. censusProvesProcessAbsent -> terminal-failed (state failed) and releaseQueueLease with kernel-identity-absent in reconcileDaemon (app/daemon-reconcile.ts:270-288), parked lanes in the in-flight set (:243-248), adapter reportProcessGone (adapters/daemon/supervisor.ts:297-328) composed as service-manager-report evidence behind an isAlive guard (cli/daemon-compose.ts:1123-1146), lane-executor forwards processId; tests: daemon-reconciliation 13/13 (parked survivor reattaches; verifiably gone parked lane fails, releases with kernel-identity-absent and frees the cap slot; service-manager report releases), daemon-crash-restart composed service-manager case, adapter report unit case; direct probe with the production reader: live leader -> reattach, SIGKILLed leader -> terminal-failed kernel-identity-absent. Contract rev 22 (a7268b1f4/b73279438) records census-only production recognition with VFACT-12; no DaemonPresentedLaunch producer exists under packages/*/src. Residual defect in the new predicate is tracked as RFIND-22 (new root cause)."
+  RFIND-11: "RESOLVED - confirmed. tests/behaviour/daemon-supervisor-install.test.ts derives XDG_RUNTIME_DIR from /run/user/<uid>, DBUS_SESSION_BUS_ADDRESS from it and the config home from HOME; under env -i PATH HOME TMPDIR the filtered TC-03 run passes (1 pass, 12 filtered, 0 fail) and the full file passes 13/13 with 0 skip. Recorded evidence at tree 67ca6d64 (candidate b73279438): PROOF-01/02/03 13 selected/13 executed/13 passed/0 skipped (evidence 0406d448, 8b6d866c, 4f1b53d7), PROOF-16 129/129 (3652d969, dcb768db)."
+obligations:
+  candidate_leg: "19 PASS (PROOF-01..19) at candidate b73279438, tree 67ca6d64, recorded 12:36-12:42Z; no source delta between b73279438 and HEAD outside doc/changes; all bodies available, tool-observed; summary tmp/run-logs-runner/2026-12-29/obligation-candidate-summary.json"
+  acceptance_base_leg: "PROOF-18 base FAIL (evidence aa4d051e) and PROOF-19 base FAIL (evidence 848625fa) at tree 7c6aba0e - expected red on base, bodies available; an earlier base attempt at tree dbd047c7 recorded ERROR for both (02806b68, 12be3b13); PROOF-01..17 base leg not in the acceptance scope (unchanged from round 1)"
+  mutation: "Not requested this round: PROOF-09/PROOF-10 are method:test with no command and obligation mutate refuses them (RFIND-18 accepted); the PROOF-16/17 mutants killed in round 1 still stand"
+  direct_observation: "bun test supervisor-install + reconciliation + crash-restart + queue-lane-lease = 44 pass/0 fail; env -i PATH HOME TMPDIR TC-03 = 1 pass; acceptance two files = 56 pass/0 fail/1731 expects (113.9 s); PROOF-16 twelve files + docs + decision-record + changeset = 170 pass/0 fail; census probe /tmp/opencode/gh417-r2/census-probe.ts"
+  evidence_log: "/tmp/opencode/gh417-r2/direct-1.log, direct-2.log, acceptance.log"
+flags_addons:
+  thin-coverage: "PROOF-16 baseline 129/129 recorded PASS at 67ca6d64; RFIND-22 sits on packages/core/src/domain/daemon-reconcile.ts, a packages/**/src/** surface already under the active thin-coverage flag, so no new flag and no misclassification finding"
+  contract: "PROOF-17 consumer check 293/293 recorded PASS; packages/core/src/contracts/daemon.ts additive reportProcessGone under the active contract flag"
+  data: "PH-01 acceptance first; PROOF-18/19 candidate PASS 49/49 and 7/7, base FAIL expected red; acceptance 56/56 reproduced"
+  irreversible: "five-package minor changeset present with rollback body, testkit absent, no hand-edited package version (changeset-additivity 16/16 in the 170 run)"
+  first-of-a-kind: "adapters/daemon/supervisor.ts, lane-executor.ts and process.ts under the active first-of-a-kind pattern packages/adapters/src/**"
+watchlist: "46 touch paths, ownerGateRequired=false, ownerGatePaths=[]; remediation delta touches watchlist imports domain/daemon-reconcile.ts (PROOF-09/10/11), app/daemon-reconcile.ts, adapters/daemon/supervisor.ts and process.ts, cli/daemon-compose.ts and the TC-01/02/03/16 test file; no CI workflow or test configuration path"
+contract_rev_22_audit: "Goal, scope, API-4, AC-09, DEC-05, VFACT-12 and PH-06 steps consistently record production census-only survivor recognition, a domain-validated and test-pinned vouched re-presented-launch rule with no production producer, parked-lane re-evaluation and kernel-identity-absent or service-manager-report release; verified against the code. Residual: current-truth pages and the changeset do not carry the no-producer limitation (RFIND-25, non-material); contract silent on the outcome of a proven-dead identified lane (RFIND-26, non-material)."
+residuals:
+  - "Pre-existing queue add then second service-backed append failure (wal.ts:139) and aggregate host-load flakes - RFIND-20, accepted, not re-raised"
+lifecycle_note: "Fold state review; plan validate valid/full/ready; contract classify proposes only the five active flags for the remediation paths (history-based proposals for doc/decisions/00-index.md predate round 1 and are the PM's call). jaiship verify change returns verify.ledger.incomplete because the pm-notes legacy phases block is all null, the same shape delivered changes GH-542/GH-585/GH-596 carry - tool shape, not a change defect. The verdict closes the resolved RFIND-10 and RFIND-11 by the verdict rule; RFIND-22 is the material residual and returns the change to delivery through the PM."
+findings:
+  - id: F-1
+    rfind: RFIND-22
+    severity: high
+    confidence: high
+    category: correctness
+    location: "packages/core/src/domain/daemon-reconcile.ts:108"
+    message: "censusProvesProcessAbsent treats an observable census with no member carrying the recorded leader start identity as proof of death, so reconcileDaemon marks the lane terminal-failed and releases its lease with kernel-identity-absent while the leader pid is still a live member of the group. The identity is round(btime*1000 + ticks*10) and /proc/stat btime is recomputed as now-minus-uptime on every read (psutil #2526: a live process reads as not running after a clock change), so an NTP step or slew since launch flips a live survivor into process-group-absent in production (daemon-compose.ts:1117 returns the census with no isAlive guard). Reproduced at the domain boundary with the production reader; contradicts AC-10, AC-09/NG-05 and TDR-0095 C-12/D-5.3; no test covers the leader-present mismatched case."
+    suggestion: "Require the leader pid to be absent from the census members (and/or record the stable raw starttime ticks as the identity) before classifying absence, park on mismatch, and pin the negative case alongside the existing release tests."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-23
+    severity: medium
+    confidence: high
+    category: coverage
+    location: "packages/adapters/src/daemon/process.ts:61"
+    message: "No test exercises the production process-group census reader, the composed census pass-through, or reconcileDaemon's external-operation provider-evidence-required tolerance; every composed test injects a process port without a census. A direct probe shows the reader correct on this host, so this is a coverage gap."
+    suggestion: "Add one host test that spawns a detached child and pins reattach, kernel-identity-absent after kill, and the external-lease tolerance."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-24
+    severity: low
+    confidence: high
+    category: process
+    location: "doc/changes/2026-12/2026-12-29--GH-417--daemon-stop-preserves-lanes-and-upgrade-restarts/chg-GH-417-contract.yaml:1"
+    message: "The remediation landed with no step.done event: RFIND-10 was resolved by note, commit a168cb605 is typed fix(contract): contract path-sync but carries the whole code remediation, and PH-06's recorded phase commit and test result predate the code its rev-22 step actions now describe."
+    suggestion: "Record the step landing under PH-06 with a168cb605/01b0cf538 and the fresh PROOF-09/10 results, or a pm-notes entry naming them."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-25
+    severity: low
+    confidence: high
+    category: contract
+    location: "doc/spec/features/feature-resident-daemon.md:39"
+    message: "feature-resident-daemon.md (:39, :283-291), test-spec-resident-daemon.md (:144-146, :315) and the changeset present the vouched re-presented launch as a recognition path without rev 22's no-production-producer limitation; the rule itself is enforced by the domain validator, so no behaviour contradicts."
+    suggestion: "Doc-syncer carries the limitation on the pages; the changeset sentence follows."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-26
+    severity: medium
+    confidence: medium
+    category: design
+    location: "packages/core/src/domain/daemon-reconcile.ts:168"
+    message: "A census- or service-manager-proven-dead identified lane becomes terminal failed without the restart-budget check, restart record, exhaustion record or typed question the legacy interrupted path applies; the contract, TDR-0095 and the spec page state no outcome for this case, so the choice is unrecorded."
+    suggestion: "Record the choice in DEC-05/API-4 or route proven death through the budget."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-27
+    severity: info
+    confidence: high
+    category: correctness
+    location: "packages/adapters/src/daemon/supervisor.ts:320"
+    message: "reportProcessGone reads an empty MainPID reply with exit 0 as pid 0 and reports gone true with detail main-pid-unknown; unreachable alone because the composition requires the leader pid dead first, and the adapter test pins no empty-output case."
+    suggestion: "Treat an empty reply as not gone and pin it."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-29T13:09:25Z"
+next_step: RETURN_TO_DELIVERY
+next_commands:
+  - "jaiship review verdict GH-417 --reader reviewer --round 2 --verdict fail (recorded by this review)"
+  - "PM: jaiship workflow reopen GH-417 delivery --reason RFIND-22 and dispatch @coder for the leader-pid-absent guard plus the negative and host census tests (RFIND-22, RFIND-23); decide RFIND-24..27 by acceptance or a doc-syncer/contract-author pass (RFIND-25, RFIND-26)"
+  - "after remediation: fresh candidate obligations for PROOF-09/PROOF-10/PROOF-16, then jaiship review rounds allowed GH-417 --reader reviewer --round 3 and jaiship review round-start GH-417 --round 3 --role reviewer"

@@ -8,7 +8,8 @@
  * `raisedAt` and the projection must not forward it.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { parse, parseDocument } from "yaml";
 import type { ChangeBriefRuntime } from "../../packages/cli/src/commands/brief";
 import { createBriefCommandDefinition } from "../../packages/cli/src/commands/brief";
@@ -21,6 +22,7 @@ import {
   createProductionReviewSeatReader,
   type ProductionReviewSeatReader,
 } from "../../packages/cli/src/production";
+import { declareQueueEntry } from "../../packages/core/src/app/index";
 import {
   CHANGE_OPEN_ITEMS_SCHEMA_ID,
   type ChangeOpenItemsDocument,
@@ -31,6 +33,7 @@ import {
 } from "../../packages/core/src/contracts/index";
 import { changeBriefProjection, ownerAddOnsOf } from "../../packages/core/src/domain/change-brief";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
+import { createParityHarness } from "../fixtures/dispatch/parity/harness";
 
 const port: ContractYamlPort = {
   parse: (text) => {
@@ -441,3 +444,170 @@ const produceSeatArtifact = async (input: {
   if (artifact === undefined) throw new Error("the review artifact was not written");
   return artifact;
 };
+
+describe("GH-439 AC-06 brief carries additive same-repository conflict verdicts", () => {
+  const HARD_CONFLICT = {
+    ref: "GH-998",
+    refs: ["GH-998", "GH-999"],
+    verdict: "serialize" as const,
+    conflictClass: "write-overlap" as const,
+    lockClass: "hard" as const,
+    overlappingPaths: ["packages/core/src/contracts/queue.ts"],
+    reason: "hard-lock" as const,
+    order: ["GH-998", "GH-999"],
+  };
+  const SOFT_CONFLICT = {
+    ref: "GH-997",
+    refs: ["GH-997", "GH-999"],
+    verdict: "parallel" as const,
+    conflictClass: "write-overlap" as const,
+    lockClass: "soft" as const,
+    overlappingPaths: ["packages/cli/src/production.ts"],
+    reason: "soft-overlap" as const,
+    order: ["GH-997", "GH-999"],
+  };
+
+  test("same-repository hard and soft conflicts render in the payload and human output while existing surfaces stay intact", async () => {
+    const runtime: ChangeBriefRuntime = {
+      ...runtimeOf("delivery"),
+      readConflicts: async () => [HARD_CONFLICT, SOFT_CONFLICT],
+    };
+    const result = await runChangeBrief("delivery", runtime);
+    expect(result.error).toBeUndefined();
+    const data = result.data as Record<string, unknown>;
+    expect(data.conflicts).toEqual([HARD_CONFLICT, SOFT_CONFLICT]);
+    const legacy = await runChangeBrief("delivery");
+    const { conflicts: _conflicts, ...withoutConflicts } = data;
+    expect(withoutConflicts).toEqual(legacy.data as Record<string, unknown>);
+    expect(data.openItems as readonly unknown[]).toHaveLength(2);
+    expect(data.handover).toEqual({
+      state: "present",
+      phase: "PH-01",
+      done: ["The fixture parses."],
+      deviations: ["None."],
+    });
+
+    const text = renderChangeBriefText(result.data, { binaryName: "jaiship" } as never);
+    expect(text).toBeDefined();
+    expect(text).toContain("conflicts:");
+    expect(text).toContain("GH-998");
+    expect(text).toContain("verdict=serialize");
+    expect(text).toContain("class=write-overlap");
+    expect(text).toContain("lock=hard");
+    expect(text).toContain("reason=hard-lock");
+    expect(text).toContain("refs=GH-998, GH-999");
+    expect(text).toContain("paths=packages/core/src/contracts/queue.ts");
+    expect(text).toContain("order=GH-998, GH-999");
+    expect(text).toContain("GH-997");
+    expect(text).toContain("verdict=parallel");
+    expect(text).toContain("lock=soft");
+    expect(text).toContain("reason=soft-overlap");
+    expect(text).toContain("paths=packages/cli/src/production.ts");
+    expect(text).toContain("state  delivery");
+    expect(text).toContain("next  workflow next GH-999");
+    expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}T/u);
+  });
+
+  test("no same-repository conflict (including an other-repository-only pair) adds no verdict field or lines", async () => {
+    const runtime: ChangeBriefRuntime = {
+      ...runtimeOf("delivery"),
+      readConflicts: async () => [],
+    };
+    const result = await runChangeBrief("delivery", runtime);
+    expect(result.error).toBeUndefined();
+    const data = result.data as Record<string, unknown>;
+    expect(data).not.toHaveProperty("conflicts");
+    const legacy = await runChangeBrief("delivery");
+    expect(JSON.stringify(data)).toBe(JSON.stringify(legacy.data));
+    const text = renderChangeBriefText(result.data, { binaryName: "jaiship" } as never);
+    expect(text).toBeDefined();
+    expect(text).not.toContain("conflicts:");
+    expect(text).not.toContain("verdict=");
+  });
+
+  test("the projection omits an empty conflict list and includes supplied entries", () => {
+    const omitted = changeBriefProjection({
+      document: documentOf(),
+      state: "delivery",
+      conflicts: [],
+    });
+    expect(omitted).not.toHaveProperty("conflicts");
+    const included = changeBriefProjection({
+      document: documentOf(),
+      state: "delivery",
+      conflicts: [HARD_CONFLICT, SOFT_CONFLICT],
+    });
+    expect(included.conflicts).toEqual([HARD_CONFLICT, SOFT_CONFLICT]);
+  });
+});
+
+describe("GH-439 AC-06 production brief filters conflicts to the same repository", () => {
+  const SHARED = "packages/core/src/shared-brief.ts";
+  const contractFor = (ref: string): string =>
+    readFileSync("tests/fixtures/contract/valid/minimal.yaml", "utf8")
+      .replaceAll("GH-999", ref)
+      .replace('- "tests/fixtures/contract/valid/minimal.yaml"', `- ${JSON.stringify(SHARED)}`);
+  const writeContract = (checkout: string, ref: string, slug: string): void => {
+    const folder = join(checkout, "doc", "changes", "2026-11", `2026-11-19--${ref}--${slug}`);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, `chg-${ref}-contract.yaml`), contractFor(ref), "utf8");
+  };
+
+  test("a same-repository ready change is rendered while an other-repository change is omitted", async () => {
+    const same = createParityHarness({ label: "gh439-brief-same-repo", extraRefs: ["GH-348"] });
+    try {
+      writeContract(same.checkout, "GH-347", "parity-fixture");
+      writeContract(same.checkout, "GH-348", "other");
+      const run = await same.run(["brief", "change", "GH-347", "--json"]);
+      expect(run.exit, run.stderr).toBe(0);
+      const data = (run.envelope?.data ?? {}) as Record<string, unknown>;
+      expect(data.conflicts).toEqual([
+        {
+          ref: "GH-348",
+          refs: ["GH-347", "GH-348"],
+          verdict: "serialize",
+          conflictClass: "write-overlap",
+          lockClass: "hard",
+          overlappingPaths: [SHARED],
+          reason: "hard-lock",
+          order: ["GH-347", "GH-348"],
+        },
+      ]);
+      const human = await same.run(["brief", "change", "GH-347"]);
+      expect(human.exit, human.stderr).toBe(0);
+      expect(human.stdout).toContain("conflicts:");
+      expect(human.stdout).toContain(
+        "GH-348  verdict=serialize  class=write-overlap  lock=hard  reason=hard-lock",
+      );
+      expect(human.stdout).toContain(`paths=${SHARED}`);
+      expect(human.stdout).toContain("order=GH-347, GH-348");
+    } finally {
+      same.dispose();
+    }
+
+    const other = createParityHarness({ label: "gh439-brief-other-repo" });
+    try {
+      writeContract(other.checkout, "GH-347", "parity-fixture");
+      writeContract(other.checkout, "GH-349", "other-repo");
+      const seeded = declareQueueEntry(other.store, {
+        ref: "GH-349",
+        repository: "github.com/owner/other",
+        repositoryRoot: "/other",
+        priority: 1,
+        recordedAt: new Date(other.clock.nowMs()).toISOString(),
+        fenceToken: "seed-other-repo",
+      });
+      expect(seeded.ok).toBe(true);
+      const run = await other.run(["brief", "change", "GH-347", "--json"]);
+      expect(run.exit, run.stderr).toBe(0);
+      const data = (run.envelope?.data ?? {}) as Record<string, unknown>;
+      expect(data).not.toHaveProperty("conflicts");
+      const human = await other.run(["brief", "change", "GH-347"]);
+      expect(human.exit, human.stderr).toBe(0);
+      expect(human.stdout).not.toContain("conflicts:");
+      expect(human.stdout).not.toContain("verdict=");
+    } finally {
+      other.dispose();
+    }
+  }, 30_000);
+});

@@ -939,6 +939,17 @@ export const ERROR_TABLE = [
     summary: "The atomic phase completion aborted and restored both sides.",
   },
   {
+    code: "commit.path.hard-locked",
+    domainKind: "commit",
+    category: "user",
+    retryable: false,
+    consequence: "not_landed",
+    remediationHint:
+      "Wait for the live lane holding the hard lock on the named path to release it, or remove the path from the candidate staging set, then retry the commit; nothing was staged or committed.",
+    projectionClass: "user-validation",
+    summary: "A candidate commit path is hard-locked by a same-repository live lane.",
+  },
+  {
     code: "status.collector.tracker.unavailable",
     domainKind: "status",
     category: "platform",
@@ -1481,7 +1492,7 @@ export const ERROR_TABLE = [
     retryable: true,
     consequence: "not_landed",
     remediationHint:
-      "Wait for the named holder to release the repository lease or for its heartbeat age to reach the lease TTL, then retry; the live lease was not taken over.",
+      "Wait for the named holder to release the repository lease with confirmed-finish, kernel-identity-absent or service-manager-report evidence, or for the effect owner to record terminal applied or failed provider evidence for an external-operation lease; the lease was not taken over and capacity stays quarantined until evidence.",
     projectionClass: "user-validation",
     summary: "The repository is leased by another holder.",
   },

@@ -207,6 +207,75 @@ describe("TC-PROFILE-002 fail-closed validation matrix", () => {
   });
 });
 
+describe("GH-420 TC-PROFILE-006 watch headroom policy keys", () => {
+  const watchDocument = (fields: Record<string, unknown>) => ({
+    provider: {
+      profiles: {
+        watch: {
+          p: {
+            mapping: "deepseek-balance",
+            endpoint: "https://example.test/balance",
+            credentialRef: "deepseek",
+            ...fields,
+          },
+        },
+      },
+    },
+  });
+  const parseWatch = (fields: Record<string, unknown>) => {
+    const parsed = parseProfileConfiguration(watchDocument(fields));
+    if (!parsed.ok) throw new Error(parsed.error.detail);
+    return parsed.config.watch?.p;
+  };
+
+  test("the three keys parse, are omitted when absent, and keep expire <= headroom", () => {
+    expect(parseWatch({})).toEqual({
+      mapping: "deepseek-balance",
+      endpoint: "https://example.test/balance",
+      credentialRef: "deepseek",
+    });
+    expect(
+      parseWatch({ headroomPercent: 85, expirePercent: 60, burnWindowSeconds: 1800 }),
+    ).toMatchObject({
+      headroomPercent: 85,
+      expirePercent: 60,
+      burnWindowSeconds: 1800,
+    });
+    expect(parseWatch({ headroomPercent: 40, expirePercent: 20 })).toMatchObject({
+      headroomPercent: 40,
+      expirePercent: 20,
+    });
+  });
+
+  test("invalid ranges, types and ordering refuse naming the field", () => {
+    const cases: ReadonlyArray<readonly [Record<string, unknown>, string]> = [
+      [{ headroomPercent: 0 }, "watch.p.headroomPercent"],
+      [{ headroomPercent: 100 }, "watch.p.headroomPercent"],
+      [{ headroomPercent: 80.5 }, "watch.p.headroomPercent"],
+      [{ headroomPercent: "80" }, "watch.p.headroomPercent"],
+      [{ expirePercent: -1 }, "watch.p.expirePercent"],
+      [{ expirePercent: 100 }, "watch.p.expirePercent"],
+      [{ expirePercent: 80.5 }, "watch.p.expirePercent"],
+      [{ headroomPercent: 60, expirePercent: 70 }, "watch.p.expirePercent"],
+      [{ headroomPercent: 40 }, "watch.p.expirePercent"],
+      [{ burnWindowSeconds: 0 }, "watch.p.burnWindowSeconds"],
+      [{ burnWindowSeconds: -5 }, "watch.p.burnWindowSeconds"],
+      [{ burnWindowSeconds: 3.5 }, "watch.p.burnWindowSeconds"],
+      [{ burnWindowSeconds: "3600" }, "watch.p.burnWindowSeconds"],
+    ];
+    for (const [fields, field] of cases) {
+      const parsed = parseProfileConfiguration(watchDocument(fields));
+      expect(parsed.ok, JSON.stringify(fields)).toBe(false);
+      if (parsed.ok) continue;
+      expect([JSON.stringify(fields), parsed.error.code]).toEqual([
+        JSON.stringify(fields),
+        "provider.profile.invalid",
+      ]);
+      expect([JSON.stringify(fields), parsed.error.field]).toEqual([JSON.stringify(fields), field]);
+    }
+  });
+});
+
 describe("TC-PROFILE-004 configuration-only tuning", () => {
   const base = (): ConfigValue => structuredClone(validValues() as ConfigValue);
 

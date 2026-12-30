@@ -13,7 +13,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { stringify } from "yaml";
 import type {
   CredentialPort,
   ProviderClock,
@@ -24,11 +23,14 @@ import {
   PROVIDER_ANNOUNCEMENT_RECORD_KEY,
   PROVIDER_PARK_RECORD_KEY,
 } from "@delivery-os/core/contracts";
+import { parse, stringify } from "yaml";
 import { createConfigProgram } from "../../packages/cli/src/edge";
 import { type CliDependencies, runCli } from "../../packages/cli/src/index";
 import {
   createAnnouncementRecord,
   createParkRecord,
+  createProviderObservationRecord,
+  persistProviderObservation,
   persistProviderResolution,
 } from "../../packages/core/src/provider/parks";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
@@ -177,6 +179,7 @@ type Harness = {
   readonly setNow: (value: number) => void;
   readonly contentReads: string[];
   readonly existenceProbes: string[];
+  readonly transportCalls: readonly string[];
 };
 
 type HarnessOptions = {
@@ -194,21 +197,25 @@ const harness = (options: HarnessOptions = {}): Harness => {
   const clock: ProviderClock = { nowMs: () => now };
   const contentReads: string[] = [];
   const existenceProbes: string[] = [];
+  const transportCalls: string[] = [];
   let counter = 0;
   const credentialPort: CredentialPort = {
     resolve: () => ({ ok: true, material: { value: "CANARY-SECRET" } }),
   };
   const transport: QuotaTransport = {
-    send: async () => ({
-      status: 200,
-      bodyText: JSON.stringify({
-        is_available: true,
-        balance_infos: [{ currency: "USD", total_balance: "12.50" }],
-      }),
-    }),
+    send: async (request) => {
+      transportCalls.push(request.endpoint);
+      return {
+        status: 200,
+        bodyText: JSON.stringify({
+          is_available: true,
+          balance_infos: [{ currency: "USD", total_balance: "12.50" }],
+        }),
+      };
+    },
   };
   const program = createConfigProgram({
-    workingName: "synthetic",
+    workingName: "jaiship",
     environment: {},
     cwd: "/repo",
     homeDirectory: "/home/synthetic",
@@ -216,11 +223,11 @@ const harness = (options: HarnessOptions = {}): Harness => {
     fs: {
       exists: (path) => {
         existenceProbes.push(path);
-        return path === "/repo/.synthetic/config.yaml";
+        return path === "/repo/.jaiship/config.yaml";
       },
       readText: (path) => {
         contentReads.push(path);
-        if (path !== "/repo/.synthetic/config.yaml") throw new Error("missing file");
+        if (path !== "/repo/.jaiship/config.yaml") throw new Error("missing file");
         return configText;
       },
     },
@@ -263,6 +270,7 @@ const harness = (options: HarnessOptions = {}): Harness => {
     },
     contentReads,
     existenceProbes,
+    transportCalls,
   };
 };
 
@@ -345,9 +353,89 @@ describe("GH-377 TC-PROFILE-059/060 recorded parks drive the production profile 
     const envRecord = envelope.envRecord as {
       readonly entries: readonly Record<string, unknown>[];
     };
-    expect(envRecord.entries.map((entry) => entry.value)).toContain(
-      "zai-coding-plan/glm-5.3-flash",
+    const byName = new Map(
+      envRecord.entries.map((entry) => [String(entry.name), String(entry.value)]),
     );
+    expect(byName.get("OC_JAISHIP_AGENT_PM_MODEL")).toBe("deepseek/deepseek-flash");
+    expect(byName.get("OC_JAISHIP_AGENT_EDITOR_MODEL")).toBe("deepseek/deepseek-flash");
+    expect(envRecord.entries.some((entry) => entry.value === "zai-coding-plan/glm-5.3-flash")).toBe(
+      false,
+    );
+  });
+});
+
+describe("GH-414 committed-policy resolve for pm and editor and the 24-seat regression", () => {
+  for (const agent of ["pm", "editor"] as const) {
+    test(`--agent ${agent} resolves deepseek/deepseek-flash from committed policy alone`, async () => {
+      const { run, setNow } = harness({ config: COMMITTED_CONFIG });
+      setNow(OUTSIDE_PEAKS);
+      const result = await run(["profile", "resolve", "--agent", agent, "--for-spawn", "--json"]);
+      expect(result.exitCode).toBe(0);
+      const envelope = data(result.stdout);
+      expect(envelope.outcome).toBe("selected");
+      expect(envelope.profile).toBe("delivery");
+      const envRecord = envelope.envRecord as {
+        readonly entries: readonly Record<string, unknown>[];
+      };
+      const byName = new Map(
+        envRecord.entries.map((entry) => [String(entry.name), String(entry.value)]),
+      );
+      expect(byName.get(`OC_JAISHIP_AGENT_${agent.toUpperCase()}_MODEL`)).toBe(
+        "deepseek/deepseek-flash",
+      );
+      expect(
+        envRecord.entries.some((entry) => entry.value === "zai-coding-plan/glm-5.3-flash"),
+      ).toBe(false);
+    });
+  }
+
+  test("all 24 env-record values equal the committed delivery table and write no state", async () => {
+    const before = createHash("sha256").update(COMMITTED_CONFIG).digest("hex");
+    const { run, setNow, store } = harness({ config: COMMITTED_CONFIG });
+    setNow(OUTSIDE_PEAKS);
+    const beforeState = store.read({ requiredKeys: [] });
+    if (!beforeState.ok) throw new Error("store read failed");
+    const beforeKeys = Object.keys(beforeState.value.values).sort();
+    const result = await run(["profile", "resolve", "--agent", "pm", "--for-spawn", "--json"]);
+    expect(result.exitCode).toBe(0);
+    const envelope = data(result.stdout);
+    expect(envelope.outcome).toBe("selected");
+    expect(envelope.profile).toBe("delivery");
+    const envRecord = envelope.envRecord as {
+      readonly entries: readonly Record<string, unknown>[];
+    };
+    expect(envRecord.entries).toHaveLength(24);
+    const parsed = parse(COMMITTED_CONFIG) as {
+      readonly provider: {
+        readonly profiles: {
+          readonly profiles: {
+            readonly delivery: { readonly seats: Record<string, { readonly model: string }> };
+          };
+        };
+      };
+    };
+    const deliverySeats = parsed.provider.profiles.profiles.delivery.seats;
+    const byName = new Map(
+      envRecord.entries.map((entry) => [String(entry.name), String(entry.value)]),
+    );
+    for (const [seat, declaration] of Object.entries(deliverySeats)) {
+      const variable = `OC_JAISHIP_AGENT_${seat.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}_MODEL`;
+      expect([seat, byName.get(variable)]).toEqual([seat, declaration.model]);
+    }
+    const models = envRecord.entries.map((entry) => String(entry.value));
+    expect(models.filter((model) => model === "zai-coding-plan/glm-5.4")).toHaveLength(10);
+    expect(models.filter((model) => model === "deepseek/deepseek-flash")).toHaveLength(14);
+    expect(models.filter((model) => model === "zai-coding-plan/glm-5.3-flash")).toHaveLength(0);
+    expect(byName.get("OC_JAISHIP_AGENT_PM_MODEL")).toBe("deepseek/deepseek-flash");
+    expect(byName.get("OC_JAISHIP_AGENT_EDITOR_MODEL")).toBe("deepseek/deepseek-flash");
+    expect(byName.get("OC_JAISHIP_AGENT_BOOTSTRAPPER_MODEL")).toBe("zai-coding-plan/glm-5.4");
+    expect(byName.get("OC_JAISHIP_AGENT_ACCEPTANCE_AUTHOR_MODEL")).toBe("deepseek/deepseek-flash");
+    expect(byName.get("OC_JAISHIP_AGENT_IMAGE_REVIEWER_MODEL")).toBe("zai-coding-plan/glm-5.4");
+    expect(byName.get("OC_JAISHIP_AGENT_RUNNER_MODEL")).toBe("deepseek/deepseek-flash");
+    const afterState = store.read({ requiredKeys: [] });
+    if (!afterState.ok) throw new Error("store read failed");
+    expect(Object.keys(afterState.value.values).sort()).toEqual(beforeKeys);
+    expect(createHash("sha256").update(COMMITTED_CONFIG).digest("hex")).toBe(before);
   });
 });
 
@@ -706,5 +794,108 @@ describe("GH-377 TC-PROFILE-079 the read writes no park, announcement or cleared
     expect(afterAnnouncements.ok && JSON.stringify(afterAnnouncements.value.values)).toBe(
       JSON.stringify(beforeAnnouncements.value.values),
     );
+  });
+});
+
+describe("GH-420 edge composition reads the fresh observation ledger without fetching", () => {
+  const seedObservation = (
+    store: StateStorePort,
+    input: Parameters<typeof createProviderObservationRecord>[0],
+  ): void => {
+    const persisted = persistProviderObservation({
+      store,
+      fenceToken: "seed-provider-observation",
+      record: createProviderObservationRecord(input),
+    });
+    if (!persisted.ok) throw new Error(`observation seed failed: ${persisted.error.code}`);
+  };
+
+  test("a fresh below-floor ledger observation switches to fallback with floor-path evidence and zero fetch", async () => {
+    const observedAtMs = PEAK_CLEAR - 1_000;
+    const { run, setNow, transportCalls } = harness({
+      config: CONFIG,
+      seed: (store) =>
+        seedObservation(store, {
+          providerName: "p0",
+          observedAtMs,
+          source: "balance 1.25 USD vs floor 5.00",
+          condition: "quota-exhausted",
+          limits: [],
+          balance: 1.25,
+          basis: "USD",
+          floor: 5,
+          failureClass: "below-floor:top-up",
+        }),
+    });
+    setNow(PEAK_CLEAR);
+    const result = await run(["profile", "resolve", "--agent", "pm", "--json"]);
+    expect(result.exitCode).toBe(0);
+    const envelope = data(result.stdout);
+    expect(envelope.outcome).toBe("switched");
+    expect(envelope.profile).toBe("fallback");
+    const events = envelope.events as readonly Record<string, unknown>[];
+    const switched = events.find((event) => event.code === "profile.switched");
+    expect(switched?.evidence).toMatchObject({
+      previousProfile: "base",
+      newProfile: "fallback",
+      providerName: "p0",
+      floor: "5",
+      balance: "1.25",
+      failureClass: "below-floor:top-up",
+    });
+    for (const forbidden of ["limitType", "limitPercentage", "resetEpochMs", "projectionVerdict"]) {
+      expect(switched?.evidence).not.toHaveProperty(forbidden);
+    }
+    expect(transportCalls).toEqual([]);
+  });
+
+  test("a fresh clear observation selects base and a stale one reports watch-stale, both with zero fetch", async () => {
+    const fresh = harness({
+      config: CONFIG,
+      seed: (store) =>
+        seedObservation(store, {
+          providerName: "p0",
+          observedAtMs: PEAK_CLEAR - 1_000,
+          source: "balance 12.50 USD vs floor 5.00",
+          condition: "clear",
+          limits: [],
+          balance: 12.5,
+          basis: "USD",
+          floor: 5,
+        }),
+    });
+    fresh.setNow(PEAK_CLEAR);
+    const freshResult = await fresh.run(["profile", "resolve", "--agent", "pm", "--json"]);
+    expect(freshResult.exitCode).toBe(0);
+    const freshEnvelope = data(freshResult.stdout);
+    expect(freshEnvelope.profile).toBe("base");
+    expect(freshEnvelope.outcome).toBe("selected");
+    expect(fresh.transportCalls).toEqual([]);
+
+    const stale = harness({
+      config: CONFIG,
+      seed: (store) =>
+        seedObservation(store, {
+          providerName: "p0",
+          observedAtMs: PEAK_CLEAR - 901_000,
+          source: "balance 12.50 USD vs floor 5.00",
+          condition: "clear",
+          limits: [],
+          balance: 12.5,
+          basis: "USD",
+          floor: 5,
+        }),
+    });
+    stale.setNow(PEAK_CLEAR);
+    const staleResult = await stale.run(["profile", "resolve", "--agent", "pm", "--json"]);
+    expect(staleResult.exitCode).toBe(0);
+    const staleEnvelope = data(staleResult.stdout);
+    expect(staleEnvelope.profile).toBe("fallback");
+    const eligibility = staleEnvelope.eligibility as readonly Record<string, unknown>[];
+    const base = eligibility.find((entry) => entry.profile === "base");
+    expect(base?.verdict).toBe("ineligible");
+    const blockers = (base?.blockers ?? []) as readonly Record<string, unknown>[];
+    expect(blockers[0]).toMatchObject({ kind: "condition", value: "watch-stale" });
+    expect(stale.transportCalls).toEqual([]);
   });
 });

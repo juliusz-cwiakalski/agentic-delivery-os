@@ -440,6 +440,11 @@ describe("GH-286 install-identity mutation controls", () => {
           requests.push({ binary: request.binary });
           return { ok: true, descriptor };
         },
+        start: () => ({
+          ok: true as const,
+          active: true as const,
+          unit: "example-product-daemon.service",
+        }),
         uninstall: () => ({ removed: false }),
       };
       return { port, requests };
@@ -529,6 +534,11 @@ describe("GH-286 install-identity mutation controls", () => {
                 },
               };
             },
+            start: () => ({
+              ok: true as const,
+              active: true as const,
+              unit: "example-product-daemon.service",
+            }),
             uninstall: () => ({ removed: false }),
           },
         }),

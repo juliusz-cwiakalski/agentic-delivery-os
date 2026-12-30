@@ -1,0 +1,44 @@
+findings:
+  - category: contract
+    materiality: material
+    summary: "plan_code_area_coverage / plan_doc_update_coverage / cross_artifact_consistency: the 162 -> 166 configuration-key movement misses two gate- and structure-pinned sites: `doc/spec/features/feature-adapter-reference-behavior.md:203` states `162 configuration keys on the config-layer page` and `tests/structure/reference-behavior.test.ts:842,882,1320` pins `162 configuration keys` (GH336_REFERENCE carries and GH593_REFERENCE_PINS), while `tests/checks/doc-conformance.test.ts:18931` GH593 row also requires it. Neither file is in any phase's paths, `goal.docs` or `work.impactAnswers`. `bun` import confirmed `catalogPaths(PRODUCTION_CATALOG).length` is 162 today and PH-01-S01 adds the 4-key lockClasses branch to 166; PH-05-S01 moves doc-conformance pins and the 14 current-truth docs only. If PH-05 updates the GH593 row to 166, doc-conformance fails on the undeclared page still saying 162; if the page is edited, `tests/structure/reference-behavior.test.ts` fails under ts-aggregate because its 162 pins and the test file are undeclared; if neither, the page falsely cites a 162 count after feature-config-layer.md moves to 166."
+    path: doc/spec/features/feature-adapter-reference-behavior.md
+    line: 203
+    cites: [VFACT-03, AC-01, AC-09, AC-10, PROOF-01, PROOF-18, PROOF-21, PH-01, PH-04, PH-05]
+  - category: contract
+    materiality: material
+    summary: "plan_coverage / cross_artifact_consistency: PH-03-S02's `cmd-error-pins` verify cannot go green because the pin suites it updates and runs read documentation that is only written in PH-04/PH-05. `tests/structure/error-table.test.ts:3446-3550` asserts the moved totals on `doc/spec/features/feature-result-contract.md`, `feature-metrics.md` and `feature-ceremony-runner.md`; `scripts/checks/error-table-sync.ts:520-600` fails when an ERROR_TABLE row is undocumented; PH-03-S01 adds `commit.path.hard-locked` to ERROR_TABLE and PH-03-S02 updates those tests to 231/230/+197/6 commit rows, yet PH-03 paths exclude all three docs and PH-04-S01 explicitly keeps `230 identities`, `229 delivered rows` and `BASELINE_ROWS.length + 196` unchanged. Delivery stalls at PH-03-S02 unless a doc outside PH-03's declared paths and executor is edited prematurely."
+    path: tests/checks/error-table-sync.test.ts
+    line: 1886
+    cites: [AC-09, PROOF-16, PROOF-21, PH-03, PH-04, PH-05]
+  - category: contract
+    materiality: material
+    summary: "plan_coverage / dod_defined: the step-done commit messages for PH-04-S01 and PH-05-S01 exceed `COMMIT_MAX_BODY_CHARS` 1200, so `jaiship step done GH-439 PH-04-S01` and `PH-05-S01` refuse to land. Rendering contract revision 3 through the shipped `composeMessage`/`stepDonePayload` path yields body lengths 1301 and 1262 characters (actions 1265 and 1226). `packages/core/src/messages/registry.ts:219-240` renders the full action paragraph plus verify evidence; `packages/cli/src/commands/step.ts:724-755` passes the declared action and verify; `packages/core/src/domain/commit-message.ts:128` rejects body > 1200 as commit.commitlint-failed. The first step of PH-04 and PH-05 cannot start as written."
+    path: doc/changes/2026-12/2026-12-29--GH-439--path-conflict-verdict-and-locks/chg-GH-439-contract.yaml
+    line: 398
+    cites: [PH-04, PH-05, AC-10, PROOF-18, PROOF-21]
+  - category: contract
+    materiality: material
+    summary: "plan_coverage / cross_artifact_consistency: PH-02-S02's action text at chg-GH-439-contract.yaml:293 names foreign tracker reference `GH-686`, so its step-done commit message is refused by `message.refs.foreign` and the step cannot land. Rendering PH-02-S02 through the shipped `composeMessage`/`stepDonePayload` path returns `message.refs.foreign: the message names foreign tracker references: GH-686` (`packages/core/src/messages/validate.ts:231-240`, default tracker prefix GH; `packages/cli/src/production.ts:16479` composeMessage). The action cannot be rewritten during delivery because the contract stays byte-identical, so PH-02 stalls on its second step."
+    path: doc/changes/2026-12/2026-12-29--GH-439--path-conflict-verdict-and-locks/chg-GH-439-contract.yaml
+    line: 293
+    cites: [AC-05, NG-03, PROOF-10, PH-02]
+  - category: contract
+    materiality: material
+    summary: "ac_quality / test_traceability / cross_artifact_consistency: AC-04, PROOF-07 and TC-07 require `jaiship contract conflicts <ref> <ref>` on two contracts carrying different repository identities, but no stored contract or production CLI seam carries a repository identity. `ContractDocument` has no repository field (`packages/core/src/contracts/contract.ts:474-496`), `contractRead` resolves both refs from the single current `contractStore` (`packages/cli/src/production.ts:16756-16796`), `ContractCommandRuntime` exposes one `read(changeRef)` (`packages/cli/src/commands/contract.ts:98-120`) and API-4 says the runtime reads one repository identity. The cross-repository CLI case in `contract-cli-show.test.ts` therefore cannot be produced by production code; only the pure evaluator (PROOF-05) can see two identities. Define how repository identity is represented and read per contract, or narrow AC-04/PROOF-07 to the pure evaluator and real same-repository CLI cases."
+    path: doc/changes/2026-12/2026-12-29--GH-439--path-conflict-verdict-and-locks/chg-GH-439-contract.yaml
+    line: 71
+    cites: [AC-02, AC-04, API-3, API-4, PROOF-05, PROOF-07, TC-07]
+  - category: contract
+    materiality: material
+    summary: "ac_quality / test_traceability / plan_coverage: AC-01, PROOF-01 and TC-01 require the shipped `.jaiship/config.yaml` lockClasses table to encode master-plan section 7, but the soft set is not specified. `doc/planning/oss-tooling/delivery-master-plan.md:505-532` enumerates lifecycle-core paths as hard and says fifteen shared paths outside the core are soft, naming only three (`packages/cli/src/production.ts`, `tests/checks/doc-conformance.test.ts`, `packages/core/src/contracts/index.ts`) and noting the list moves with each landing. No file in the repo lists the fifteen (grep), the contract never enumerates them, and RSK-01's mitigation `Encode master-plan section 7 precisely` cannot be executed from the artifacts. TC-01 can pass on almost any soft list, so ticket part 1 and the core deliverable are underdetermined."
+    path: doc/planning/oss-tooling/delivery-master-plan.md
+    line: 526
+    cites: [AC-01, API-1, PROOF-01, TC-01, RSK-01, DEC-01]
+  - category: contract
+    materiality: useful
+    nonMaterialReason: "Material only if the intermediate stale count prose survived to delivery or a gate required moved counts in PH-04 before PH-05; PH-04's cmd-docs stays green because the pins stay live and PH-05 updates all pin tables and the fourteen docs together before the aggregate gate."
+    summary: "cross_artifact_consistency: PH-04-S01 at chg-GH-439-contract.yaml:398 tells doc-syncer to reconcile the moved error-table and configuration contracts while keeping every pinned count expression (`230 identities`, `229 delivered rows`, `BASELINE_ROWS.length + 196`, `162 configuration keys`, `Seven verbs`) unchanged and to introduce no stale phrase; the reconciled pages therefore state delivered lock and error behavior beside pre-change counts between PH-04 and PH-05. The deferral is explained in the action, but keeping a `162 configuration keys` sentence the same phase's config reconciliation makes false contradicts introduce no stale phrase."
+    path: doc/changes/2026-12/2026-12-29--GH-439--path-conflict-verdict-and-locks/chg-GH-439-contract.yaml
+    line: 398
+    cites: [AC-10, PROOF-18, PH-04, PH-05]

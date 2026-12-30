@@ -864,7 +864,7 @@ describe("GH-660 AC-02 two fresh worktrees resolve cap one and contended across 
 
 describe("GH-660 AC-03 canary exclusion and unrelated lane-local preservation", () => {
   const canaryCredential = ["CANARY", "CREDENTIAL", "660"].join("_");
-  const CANARY_SOURCE = `# CANARY-COMMENT-660\nverify:\n  ${CAP_FIELD}: 987654\n  preflight-max-concurrent-commands: 7\n  quality-gates-bound-ms: 660660\ngithub:\n  credential:\n    sourceKey:\n      style: literal\n      name: ${canaryCredential}\nlane:\n  liveness-interval: 660660\n`;
+  const CANARY_SOURCE = `# CANARY-COMMENT-660\n# github.credential.sourceKey: ${canaryCredential}\nverify:\n  ${CAP_FIELD}: 987654\n  preflight-max-concurrent-commands: 7\n  quality-gates-bound-ms: 660660\nlane:\n  liveness-interval: 660660\n`;
 
   test("a fresh admission writes only the allowlisted cap and never copies or logs source canaries", async () => {
     const harness = await makeHarness({ label: "ac3-fresh" });

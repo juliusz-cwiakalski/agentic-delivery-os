@@ -550,7 +550,7 @@ export {
   type SupervisionWritePort,
 } from "./app/supervise.js";
 export { type WatchInput, type WatchRead, watchLines } from "./app/watch.js";
-export { SURFACE_MAP_BRANCH } from "./config/catalog.js";
+export { LOCK_CLASSES_BRANCH, SURFACE_MAP_BRANCH } from "./config/catalog.js";
 export {
   BOOTSTRAP_DESCRIPTOR,
   type CatalogField,
@@ -592,6 +592,22 @@ export {
   resolveQueueSettings,
   serializeProductionSchema,
 } from "./config/index.js";
+// The conflict-verdict vocabulary (GH-439 PH-01; DEC-04, AC-03, AC-04): the
+// closed verdict, class, lock-class and reason sets and compiled-scope types.
+export {
+  CONTRACT_CONFLICT_CLASSES,
+  CONTRACT_CONFLICT_LOCK_CLASSES,
+  CONTRACT_CONFLICT_REASONS,
+  CONTRACT_CONFLICT_VERDICTS,
+  CONTRACT_CONFLICTS_SCHEMA_VERSION,
+  type CompiledContractScope,
+  type CompiledScopePath,
+  type ContractConflictClass,
+  type ContractConflictLockClass,
+  type ContractConflictPayload,
+  type ContractConflictReason,
+  type ContractConflictVerdict,
+} from "./contracts/contract-conflicts.js";
 // The host-level evidence vault vocabulary (GH-438 PH-03; AC-10, AC-11, AC-12).
 export {
   EVIDENCE_AVAILABILITY_STATES,
@@ -663,6 +679,35 @@ export {
   type VerifyTiersDeclaration,
 } from "./contracts/gate-tier.js";
 export type {
+  CredentialBindings,
+  CredentialBindingsValidation,
+  CredentialCredentials,
+  CredentialCredentialsValidation,
+  CredentialIntegrationCoordinate,
+  CredentialIntegrationProfiles,
+  CredentialIntegrations,
+  CredentialIntegrationsValidation,
+  CredentialOrigin,
+  CredentialOriginLayer,
+  CredentialPlacementFailure,
+  CredentialPlacementInput,
+  CredentialPlacementLayer,
+  CredentialPlacementValidation,
+  CredentialProfile,
+  CredentialProfileAudience,
+  CredentialProfileParseOptions,
+  CredentialProfileParseResult,
+  CredentialProfiles,
+  CredentialSelection,
+  CredentialSelectionBinding,
+  CredentialSelectionFailure,
+  CredentialSelectionInput,
+  CredentialSelectionRefusalReason,
+  CredentialSelectionSuccess,
+  CredentialValidationFailure,
+  DeclaredProductKeyFailure,
+  DeclaredProductKeyValidation,
+  DeclaredProductReference,
   VerifyGatesAdmissionEvaluation,
   VerifyGatesAdmissionEvidenceFact,
   VerifyGatesAdmissionFacts,
@@ -823,6 +868,20 @@ export {
   type InstallStatusPayload,
   type InstallTargetStability,
 } from "./contracts/install.js";
+// The lock-class table schema (GH-439 PH-01; DEC-01, AC-01): the schema
+// identity, closed key set, pattern grammar and pure parser.
+export {
+  LOCK_CLASS_VALUES,
+  LOCK_CLASSES_CONFIG_KEY,
+  LOCK_CLASSES_KEYS,
+  LOCK_CLASSES_PATTERN_GRAMMAR,
+  LOCK_CLASSES_SCHEMA_VERSION,
+  type LockClass,
+  type LockClasses,
+  type LockClassesFailure,
+  type LockClassesParseResult,
+  parseLockClasses,
+} from "./contracts/lock-classes.js";
 // The message context and template vocabulary (GH-521 PH-02). The closed
 // context, its operation kinds and payloads, the area and transform names, the
 // trailer vocabulary and the limits are re-exported from the one composition
@@ -1156,6 +1215,31 @@ export {
   ceremonyTierIntake,
   evaluateCeremonyTier,
 } from "./domain/ceremony-tier.js";
+export {
+  type CompileContractScopeInput,
+  type ContractConflictPhase,
+  compileContractScope,
+  evaluateContractConflict,
+} from "./domain/contract-conflicts.js";
+export {
+  CREDENTIAL_TARGET_DEFAULTS,
+  credentialDefaultsOrigin,
+  credentialFileOrigin,
+  credentialHostConfigPath,
+  credentialOriginLabel,
+  credentialProfileTargets,
+  DEFAULT_CREDENTIAL_PROFILE_ROLE,
+  duplicateBindingRefusal,
+  HOST_CREDENTIAL_LAYER,
+  HOST_CREDENTIALS_CONFIG_RELATIVE_PATH,
+  selectCredentialProfile,
+  validateCredentialBindings,
+  validateCredentialCredentials,
+  validateCredentialIntegrations,
+  validateCredentialPlacement,
+  validateCredentialProfile,
+  validateDeclaredProductKeys,
+} from "./domain/credential-layers.js";
 export {
   buildHeartbeat,
   type DaemonHeartbeatInput,
@@ -2207,10 +2291,10 @@ export {
   parseQualityGatesDiagnostics,
   parseQualityGatesRunDurations,
   parseReviewSeatRecord,
-  parseSystemicBaseFailureRecord,
   parseStateApplyOperations,
   parseStaticCheckCitations,
   parseStepIdentifier,
+  parseSystemicBaseFailureRecord,
   pathOf,
   payloadFieldViolations,
   persistedTickVerdict,
@@ -2258,6 +2342,7 @@ export {
   projectReservedSlotQuestions,
   promptNamesPrimitives,
   protectedTouches,
+  providerCredentialEnvironmentEntries,
   QUEUE_DEPLOY_READ_BUDGET,
   QUEUE_NEXT_DEFAULT,
   QUEUE_SCHEDULER_CONDITION_ORDER,
@@ -2678,6 +2763,16 @@ export {
   parentDirectory,
   resolveLaneWorktreeRoot,
 } from "./domain/lane-worktree-plan.js";
+export {
+  effectiveLockClass,
+  effectiveLockClassOfDeclaration,
+  LOCK_CLASSES_DECLARATION_PATH,
+  type LockClassesRead,
+  type LockClassesResolution,
+  type LockClassesRevision,
+  lockClassInRead,
+  resolveLockClassesRead,
+} from "./domain/lock-classes.js";
 // GH-422 DEC-3/DM-2: the agent-keyed binding variable derivation (the same
 // token rule the seat-keyed name uses), exported at the package root for the
 // invariant and the composition.
@@ -2693,9 +2788,9 @@ export {
   isCiFailureEvidenceIncomplete,
   isHeldBudgetDue,
   isHeldEvidenceFresh,
-  matchingSystemicBaseFailures,
   MERGE_EVIDENCE_READ_ORDER,
   type MergeEvidenceRequestPlan,
+  matchingSystemicBaseFailures,
   mergeEvidenceRequestPlan,
   mergeSystemicBaseFailureEntries,
   normalizeSystemicFailureChecks,

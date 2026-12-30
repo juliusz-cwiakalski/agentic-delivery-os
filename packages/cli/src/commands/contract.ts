@@ -13,11 +13,15 @@ import {
   type ContractYamlPort,
   type CoverageFileFact,
   collectContractIdentifiers,
+  compileContractScope,
   contractNextCommand,
   type DeliveredChangeFact,
   deriveChangeIdempotencyKey,
+  evaluateContractConflict,
+  type LockClassesRead,
   parseContractWriteForm,
   proposeFlags,
+  resolveLockClassesRead,
   type StateApplyOperation,
   type StateApplyOutcome,
   type StateApplyRequest,
@@ -36,6 +40,7 @@ import type { CommandDefinition } from "../index.js";
 import {
   CONTRACT_SHOW_MACHINE_MAX_BYTES,
   contractFormTemplate,
+  renderContractConflictsText,
   renderContractFormText,
   renderContractIdsText,
   renderContractProposalText,
@@ -97,6 +102,16 @@ export type ContractFlagProposalRuntime = {
   readonly coverage?: (touchedPaths: readonly string[]) => Promise<readonly CoverageFileFact[]>;
 };
 
+/** The conflict read's injected repository identity, lock table and write-order facts. */
+export type ContractConflictContext = {
+  /** The merge-base lock-class read; absent resolves every path hard. */
+  readonly lockClasses?: LockClassesRead;
+  /** The single invocation repository identity; absent compares conservatively same. */
+  readonly repository?: string;
+  /** The first stored contract write instant for a ref, for deterministic order. */
+  readonly storedWriteAt?: (ref: string) => string | undefined;
+};
+
 /** Everything the contract handlers read or write; all I/O is injected. */
 export type ContractCommandRuntime = {
   readonly readFile: (path: string) => string | undefined;
@@ -117,6 +132,8 @@ export type ContractCommandRuntime = {
   readonly parseYaml?: (
     text: string,
   ) => { readonly ok: true; readonly value: unknown } | { readonly ok: false };
+  /** The conflict read's repository identity, lock table and write-order facts. */
+  readonly conflictContext?: () => ContractConflictContext | Promise<ContractConflictContext>;
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
@@ -870,6 +887,48 @@ const showHandler = (
   };
 };
 
+/**
+ * `contract conflicts <ref> <ref>`: a read-only compiled-scope conflict verdict
+ * (GH-439 PH-02; AC-03, AC-04; DEC-04). Exactly two refs, no write, no event.
+ */
+const conflictsHandler = async (
+  runtime: ContractCommandRuntime,
+  positionals: readonly string[],
+): Promise<Record<string, unknown>> => {
+  const leftRef = positionals[1];
+  const rightRef = positionals[2];
+  if (positionals.length !== 3 || !isChangeRef(leftRef) || !isChangeRef(rightRef)) {
+    return invocationFailure("contract conflicts requires: conflicts <ref> <ref>");
+  }
+  const left = runtime.read(leftRef);
+  if (!left.ok) return changeFailure(left.code, left.detail, left.remediationHint);
+  const right = runtime.read(rightRef);
+  if (!right.ok) return changeFailure(right.code, right.detail, right.remediationHint);
+  const context = (await runtime.conflictContext?.()) ?? {};
+  const lockClasses = resolveLockClassesRead(context.lockClasses).table;
+  const repository = context.repository;
+  const leftAt = context.storedWriteAt?.(leftRef);
+  const rightAt = context.storedWriteAt?.(rightRef);
+  const leftScope = compileContractScope({
+    ref: leftRef,
+    revision: left.document.revision,
+    work: left.document.work,
+    ...(lockClasses === undefined ? {} : { lockClasses }),
+    ...(repository === undefined ? {} : { repository }),
+    ...(leftAt === undefined ? {} : { storedWriteAt: leftAt }),
+  });
+  const rightScope = compileContractScope({
+    ref: rightRef,
+    revision: right.document.revision,
+    work: right.document.work,
+    ...(lockClasses === undefined ? {} : { lockClasses }),
+    ...(repository === undefined ? {} : { repository }),
+    ...(rightAt === undefined ? {} : { storedWriteAt: rightAt }),
+  });
+  const conflict = evaluateContractConflict(leftScope, rightScope);
+  return { data: { arm: "contract-conflicts", ...conflict } };
+};
+
 const KIND_OF_PREFIX: Readonly<Record<string, string>> = {
   AC: "criterion",
   VFACT: "verified fact",
@@ -1024,6 +1083,7 @@ const VERBS = [
   "classify",
   "show",
   "ids",
+  "conflicts",
   "add-batch",
 ] as const;
 
@@ -1060,9 +1120,11 @@ export const createContractCommandDefinition = (
     "--expect-generation",
     "--since-revision",
   ],
-  positionals: { max: 2 },
+  positionals: { max: 3 },
   humanSuccess: true,
   humanText: (data) => {
+    const conflicts = renderContractConflictsText(data);
+    if (conflicts !== undefined) return conflicts;
     const show = renderContractShowText(data);
     if (show !== undefined) return show;
     const ids = renderContractIdsText(data);
@@ -1087,6 +1149,7 @@ export const createContractCommandDefinition = (
     if (verb === "classify") return classifyHandler(runtime, flags, positionals);
     if (verb === "show") return showHandler(runtime, flags, positionals);
     if (verb === "ids") return idsHandler(runtime, positionals);
+    if (verb === "conflicts") return conflictsHandler(runtime, positionals);
     return invocationFailure(`contract requires one of: ${VERBS.join(", ")}`);
   },
 });

@@ -1,6 +1,6 @@
 /**
  * TC-DOCTOR-008 / TC-DOCTOR-009 / TC-DOCTOR-010 — provider wiring: the ok
- * path and five wiring-neutral parks, announcements, credential-caused parks,
+ * path and six wiring-neutral parks, announcements, credential-caused parks,
  * the tolerant configuration failures, every wiring defect, and quota safety.
  */
 import { describe, expect, test } from "bun:test";
@@ -49,7 +49,7 @@ describe("TC-DOCTOR-008 provider ok path and wiring-neutral parks", () => {
     expect(run.counts.fold).toBe(1);
   });
 
-  test("each of the five wiring-neutral parks stays ok with cause, expiry, and the quota directive", async () => {
+  test("each of the six wiring-neutral parks stays ok with cause, expiry, and the quota directive", async () => {
     for (const cause of DOCTOR_WIRING_NEUTRAL_CONDITIONS) {
       const run = await runDoctorCli(["doctor", "--json"], {
         provider: { fold: foldWith([parkFor(cause)]) },

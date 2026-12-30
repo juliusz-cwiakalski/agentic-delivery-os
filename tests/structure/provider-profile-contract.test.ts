@@ -144,6 +144,7 @@ describe("TC-PROFILE-039 contract inventory", () => {
 
   test("evidence is bounded and drawn from the closed allowlist", () => {
     expect([...PROFILE_EVIDENCE_FIELDS]).toEqual(INVENTORY.evidence.fields);
+    expect(PROFILE_EVIDENCE_FIELDS).toHaveLength(17);
     expect(PROFILE_EVIDENCE_FIELDS.length).toBeLessThanOrEqual(PROFILE_EVIDENCE_MAX_FIELDS);
     expect(PROFILE_EVIDENCE_MAX_FIELDS).toBe(20);
     expect(PROFILE_EVIDENCE_MAX_BYTES).toBe(1024);
@@ -241,10 +242,14 @@ describe("GH-377 TC-PROFILE-065 the closed vocabularies are unchanged", () => {
     ]) {
       expect(set).not.toContain("watch-stale");
     }
-    expect([...PROVIDER_RECORD_KINDS]).toEqual(["provider.park", "provider.announcement"]);
-    expect(PROVIDER_CONDITION_KINDS).toHaveLength(6);
-    expect(PARK_CAUSES).toHaveLength(8);
-    expect(PROVIDER_SKIP_REASONS).toHaveLength(9);
+    expect([...PROVIDER_RECORD_KINDS]).toEqual([
+      "provider.park",
+      "provider.announcement",
+      "provider.observation",
+    ]);
+    expect(PROVIDER_CONDITION_KINDS).toHaveLength(7);
+    expect(PARK_CAUSES).toHaveLength(9);
+    expect(PROVIDER_SKIP_REASONS).toHaveLength(10);
     expect(PROFILE_EVENT_CODES).toHaveLength(5);
   });
 });

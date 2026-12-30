@@ -131,8 +131,11 @@ import {
   type CloseoutRunInput,
   type CloseoutTelemetryRuntime,
   type CommitActOutcome,
+  type CommitActPorts,
   type CommitActRequest,
   type CommitTransportPorts,
+  type CompiledContractScope,
+  type CompiledScopePath,
   type ConfigCatalog,
   callerAudienceVariableName,
   canonicalChangeRef,
@@ -150,6 +153,7 @@ import {
   closeoutSpendRowAsyncIntent,
   closeRetroAction,
   collectRetro,
+  compileContractScope,
   compileTrustedSchema,
   computeDbCutoffMs,
   computeDbLiveBoundaryMs,
@@ -176,6 +180,7 @@ import {
   deriveCapsuleEventKey,
   deriveContractPlan,
   dispatchLogByteLength,
+  effectiveLockClassOfDeclaration,
   emitProjectedPlan,
   emptyIngestTally,
   evaluateCeremonyTier,
@@ -193,6 +198,8 @@ import {
   isLiveDbSession,
   isMemberRef,
   joinAttributionSubstrates,
+  type LockClasses,
+  type LockClassesRead,
   laneSeatFacts,
   latestDispatchSeatBindingFor,
   listRetroActions,
@@ -236,8 +243,8 @@ import {
   readDaemonLanes,
   readDispatchAttemptHistory,
   readDispatchAttempts,
-  readDispatchLaneWorktrees,
   readDispatchLanes,
+  readDispatchLaneWorktrees,
   readDispatchLastMessage,
   readDispatchLog,
   readDispatchSeatBindings,
@@ -260,6 +267,7 @@ import {
   resolveConfig,
   resolveDispatchDivergenceEvidence,
   resolveHostStateRoot,
+  resolveLockClassesRead,
   resolveMergeGateSet,
   resolveMetricsBurnRate,
   resolveMetricsWindow,
@@ -303,10 +311,10 @@ import type { BrandingInputError, ResolverInput } from "@delivery-os/core/brandi
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import type {
   ClonesListData,
-  DispatchCleanupDecision,
-  DispatchFailureProvisioningFact,
   CredentialFailureProjection,
   CredentialFailureReason,
+  DispatchCleanupDecision,
+  DispatchFailureProvisioningFact,
   OutboxEffectRecord,
   PlanScope,
   ProviderZoneFacts,
@@ -429,6 +437,8 @@ import {
   type ProviderAnnouncementRecord,
   type ProviderClock,
   type ProviderConfiguration,
+  type ProviderObservationRecord,
+  type ProviderObservationSummary,
   type ProviderParkRecord,
   type ProviderParkView,
   type ProviderProfileConfiguration,
@@ -442,6 +452,7 @@ import {
   QUEUE_OVERLAP_MAX_REFS,
   type QueueDegradationReason,
   type QueueTrackerRead,
+  type QuotaLimit,
   type QuotaTransport,
   RETRO_CONTEXT_BUNDLE_ROLE_BY_AGENT,
   type Result,
@@ -485,15 +496,26 @@ import {
   createProviderWatchStatus,
   effectivePeakPolicyZoneNames,
   effectivePeakRulesOf,
+  effectiveProjectionRulesFor,
   evaluateEffectivePeakWindow,
   evaluateProfileLifecycle,
+  formatUtcIso,
+  isProviderObservationReusable,
   isWatchObservationStale,
+  normaliseProviderPathEvidence,
   normaliseZoneName,
+  projectQuotaLimits,
+  providerProjectionSamplesFromHistory,
   PROVIDER_MIGRATE_TARGET_NAME,
+  PROVIDER_WATCH_DEFAULT_BURN_WINDOW_SECONDS,
+  PROVIDER_WATCH_DEFAULT_EXPIRE_PERCENT,
+  PROVIDER_WATCH_DEFAULT_HEADROOM_PERCENT,
   PROVIDER_WATCH_DEFAULT_MAX_AGE_SECONDS,
+  type ProviderAdmissionPathEvidence,
   type ProviderMigrateAssignment,
   type ProviderMigrateRefusalReason,
   type ProviderMigrateSourceState,
+  type QuotaProjectionSample,
   parseAndValidateProfileConfiguration,
   parseAndValidateProviderConfiguration,
   parseProfileConfiguration,
@@ -504,6 +526,8 @@ import {
   providerMigrateRefusalSummary,
   readProfileTarget,
   readProviderLedger,
+  readProviderObservationHistory,
+  readProviderObservations,
   readProviderParkViews,
   resolveEffectivePeakPolicy,
   resolveProfileForSpawn,
@@ -511,6 +535,7 @@ import {
   simulateProviderResolution,
   UTC_ZONE_FACTS,
   watchObservationAgeSeconds,
+  withProviderPathEvidence,
 } from "@delivery-os/core/provider";
 import {
   appendAuditInvocation,
@@ -683,6 +708,11 @@ import {
 import {
   createProviderCommandDefinition,
   type ProviderCommandRuntime,
+  type ProviderExplainData,
+  type ProviderExplainLimit,
+  type ProviderExplainObservation,
+  type ProviderExplainProfile,
+  type ProviderExplainProvider,
 } from "./commands/provider.js";
 import { createPushCommandDefinition, type PushCommandRuntime } from "./commands/push.js";
 import {
@@ -987,6 +1017,11 @@ export type CommitRuntimeOptions = {
       }
     | undefined;
   /**
+   * GH-439 PH-03 (AC-08): the same-repository live-lock and compiled-scope
+   * fence read; absent leaves the commit path fence uncomposed.
+   */
+  readonly readPathFence?: CommitActPorts["readPathFence"];
+  /**
    * Additive redrive evidence source (TDR-0014 INV-8): the durable DM-18 receipt
    * for the change ref and phase, supplying the proven discovered SHA.
    */
@@ -1178,7 +1213,14 @@ const declaredScopeOfPlanValues = (planDocument: Record<string, unknown>): PlanS
  * and declares no paths.
  */
 export type DeclaredScopeRead =
-  | { readonly status: "resolved"; readonly scope: PlanScope }
+  | {
+      readonly status: "resolved";
+      readonly scope: PlanScope;
+      /** The compiled declared scope with effective lock classes and repository identity. */
+      readonly compiled: CompiledContractScope;
+      /** The recorded repository identity; absent compares conservatively as same. */
+      readonly repository?: string;
+    }
   | {
       readonly status: "unreadable";
       /** GH-585: the bounded relative artifact source that could not be read. */
@@ -1187,10 +1229,89 @@ export type DeclaredScopeRead =
       readonly rootAbsent?: true;
     };
 
+/** The caller-supplied lock table and repository identity for a declared-scope read. */
+export type DeclaredScopeOptions = {
+  readonly lockClasses?: LockClasses;
+  readonly lockClassesRead?: LockClassesRead;
+  readonly repository?: string;
+};
+
+const lockClassesTableOf = (options: DeclaredScopeOptions): LockClasses | undefined => {
+  if (options.lockClasses !== undefined) return options.lockClasses;
+  return resolveLockClassesRead(options.lockClassesRead).table;
+};
+
+/** Compile one PlanScope descriptor set into a hard-or-table-classified scope. */
+const compiledScopeOfPlanScope = (
+  ref: string,
+  scope: PlanScope,
+  table: LockClasses | undefined,
+  repository: string | undefined,
+): CompiledContractScope => {
+  const seen = new Set<string>();
+  const paths: CompiledScopePath[] = [];
+  for (const descriptor of [
+    ...(scope.files ?? []),
+    ...(scope.folders ?? []),
+    ...(scope.packages ?? []),
+  ]) {
+    const path = descriptor.trim().replaceAll("\\", "/");
+    if (path.length === 0 || seen.has(path)) continue;
+    seen.add(path);
+    paths.push({
+      path,
+      access: "write",
+      edit: "modify",
+      lockClass: effectiveLockClassOfDeclaration(path, table),
+    });
+  }
+  return {
+    ref,
+    ...(repository === undefined ? {} : { repository }),
+    paths,
+  };
+};
+
+/** Compile a stored contract's Work section into its declared scope. */
+const compiledScopeOfContractArtifact = (
+  options: Pick<CommitRuntimeOptions, "changesDirectory" | "fs">,
+  changeRef: string,
+  table: LockClasses | undefined,
+  repository: string | undefined,
+): CompiledContractScope | undefined => {
+  const folder = locateChangeFolder({
+    changeRef,
+    changesDirectory: options.changesDirectory,
+    fs: options.fs,
+  });
+  if (folder === undefined) return undefined;
+  const contractPath = `chg-${changeRef}${CONTRACT_FILE_SUFFIX}`;
+  const contractFile = `${folder}/${contractPath}`;
+  if (!options.fs.exists(contractFile)) return undefined;
+  try {
+    const text = options.fs.readText(contractFile);
+    const parsed = parseContractYaml(text, "repository-committed", contractFile);
+    const contract = parsed.ok ? parseContractValue(parsed.facts.values) : undefined;
+    if (contract === undefined || !contract.ok) return undefined;
+    return compileContractScope({
+      ref: changeRef,
+      revision: contract.document.revision,
+      work: contract.document.work,
+      ...(table === undefined ? {} : { lockClasses: table }),
+      ...(repository === undefined ? {} : { repository }),
+    });
+  } catch {
+    return undefined;
+  }
+};
+
 export const readDeclaredScopePaths = (
   options: Pick<CommitRuntimeOptions, "changesDirectory" | "fs">,
   changeRef: string,
+  scopeOptions: DeclaredScopeOptions = {},
 ): DeclaredScopeRead => {
+  const repository = scopeOptions.repository;
+  const table = lockClassesTableOf(scopeOptions);
   // A source root that is absent on disk cannot be read as "prep": a recorded
   // lane worktree whose checkout is gone must fail closed (RFIND-22).
   if (!options.fs.exists(options.changesDirectory)) {
@@ -1199,7 +1320,12 @@ export const readDeclaredScopePaths = (
   const read = resolvePlanRead(options, changeRef);
   if (!read.ok) {
     return read.reason === "absent"
-      ? { status: "resolved", scope: {} }
+      ? {
+          status: "resolved",
+          scope: {},
+          compiled: compiledScopeOfPlanScope(changeRef, {}, table, repository),
+          ...(repository === undefined ? {} : { repository }),
+        }
       : { status: "unreadable", source: read.path ?? "doc/changes" };
   }
   if (read.artifact.kind !== "yaml") {
@@ -1207,7 +1333,18 @@ export const readDeclaredScopePaths = (
   }
   const parsed = parseConfigYaml(read.text, "repository-committed", read.artifact.path);
   if (!parsed.ok) return { status: "unreadable", source: read.artifact.path };
-  return { status: "resolved", scope: declaredScopeOfPlanValues(parsed.facts.values) };
+  const scope = declaredScopeOfPlanValues(parsed.facts.values);
+  const compiled =
+    read.origin === "contract-projection"
+      ? (compiledScopeOfContractArtifact(options, changeRef, table, repository) ??
+        compiledScopeOfPlanScope(changeRef, scope, table, repository))
+      : compiledScopeOfPlanScope(changeRef, scope, table, repository);
+  return {
+    status: "resolved",
+    scope,
+    compiled,
+    ...(repository === undefined ? {} : { repository }),
+  };
 };
 
 /**
@@ -1233,6 +1370,11 @@ export const readLiveDeclaredScope = (input: {
   readonly acquiredAt?: string;
   /** GH-686: the newest durable lane-record instant for the ref, when supplied. */
   readonly recordedAt?: string;
+  /** GH-439: the merge-base lock-class table read for effective classes. */
+  readonly lockClasses?: LockClasses;
+  readonly lockClassesRead?: LockClassesRead;
+  /** GH-439: the lane's recorded repository identity. */
+  readonly repository?: string;
 }): QueueLiveDeclaredScope => {
   const { ref, lane, checkoutRoot, fs } = input;
   if (lane === undefined) return { ref, status: "provisioning" };
@@ -1254,9 +1396,19 @@ export const readLiveDeclaredScope = (input: {
     }
     return { ref, status: "unreadable" };
   }
-  const read = readDeclaredScopePaths({ changesDirectory: `${sourceRoot}/doc/changes`, fs }, ref);
+  const read = readDeclaredScopePaths({ changesDirectory: `${sourceRoot}/doc/changes`, fs }, ref, {
+    ...(input.lockClasses === undefined ? {} : { lockClasses: input.lockClasses }),
+    ...(input.lockClassesRead === undefined ? {} : { lockClassesRead: input.lockClassesRead }),
+    ...(input.repository === undefined ? {} : { repository: input.repository }),
+  });
   return read.status === "resolved"
-    ? { ref, status: "resolved", scope: read.scope }
+    ? {
+        ref,
+        status: "resolved",
+        scope: read.scope,
+        compiled: read.compiled,
+        ...(read.repository === undefined ? {} : { repository: read.repository }),
+      }
     : { ref, status: "unreadable" };
 };
 
@@ -1277,6 +1429,7 @@ const commitActPorts = (options: CommitRuntimeOptions): Parameters<typeof runCom
   availability: options.availability,
   nowIso: options.nowIso,
   ...(options.nowMs === undefined ? {} : { nowMs: options.nowMs }),
+  ...(options.readPathFence === undefined ? {} : { readPathFence: options.readPathFence }),
   appendTelemetry: async (record: CommitTelemetryRecord) => {
     const appended = appendCommitTelemetry(options.store, options.newFenceToken(), record);
     return appended.ok ? { ok: true } : { ok: false, detail: appended.error.code };
@@ -1443,7 +1596,10 @@ const createCommitActRunner = (
         attempt: 1,
         queryVerdict: applied ? "found" : "not-found",
         status: applied ? "applied" : "failed",
-        evidence: [{ key: "check", value: "query-by-log-since" }],
+        evidence: [
+          { key: "check", value: "query-by-log-since" },
+          { key: "provider", value: "git" },
+        ],
         ...(appliedSha === undefined ? {} : { discoveredSha: appliedSha }),
         baselineHead: head,
         recordedAt: options.nowIso(),
@@ -1794,6 +1950,7 @@ export type ProductionCommitRuntimeOptions = {
     phaseId: string,
   ) => Promise<PhaseCommitFacts | undefined> | PhaseCommitFacts | undefined;
   readonly readAcceptancePathGuard?: CommitRuntimeOptions["readAcceptancePathGuard"];
+  readonly readPathFence?: CommitActPorts["readPathFence"];
   readonly transports?: CommitTransportPorts;
   readonly availability?: CommitTransportAvailability;
 };
@@ -1825,6 +1982,7 @@ export const createProductionCommitRuntimeOptions = (
   ...(options.readAcceptancePathGuard === undefined
     ? {}
     : { readAcceptancePathGuard: options.readAcceptancePathGuard }),
+  ...(options.readPathFence === undefined ? {} : { readPathFence: options.readPathFence }),
 });
 
 /** Compose the standalone `commit` surface (GH-227 F-1..F-5). */
@@ -2617,6 +2775,13 @@ export type ProviderComposition = {
    * which is the delivered production steady state.
    */
   readonly availabilityObservations?: Readonly<Record<string, ProviderAvailabilityObservation>>;
+  /**
+   * Optional historical observation samples keyed by provider name for the
+   * read-only `provider explain` projection (GH-420, API-08). Absent means the
+   * burn rate is computed from the latest observation alone (zero under two
+   * samples); never fetched or persisted.
+   */
+  readonly projectionSamples?: Readonly<Record<string, readonly QuotaProjectionSample[]>>;
   /**
    * The zone seam the peak evaluation binds through (GH-350 F-1/F-8, ADR-0013).
    * Absent means the engine's zone-unaware default: a non-UTC window refuses
@@ -4118,10 +4283,15 @@ export const createProviderSpendTotalsPort = (store: StateStorePort): ProviderSp
   },
 });
 
-/** A composition-supplied per-provider watch observation (GH-377 DM-7). */
+/** A composition-supplied per-provider watch observation (GH-377 DM-7; GH-420 evidence). */
 export type ProviderAvailabilityObservation = {
   readonly condition: string;
   readonly observedAtMs: number;
+  readonly source?: string;
+  readonly limits?: readonly QuotaLimit[];
+  readonly balance?: number;
+  readonly floor?: number;
+  readonly failureClass?: string;
 };
 
 /**
@@ -4159,6 +4329,83 @@ const CHAIN_LEVEL_PARK_CAUSES: ReadonlySet<string> = new Set([
   "reevaluation-cap",
 ]);
 
+const watchTargetMaxAgeSeconds = (target: ProviderWatchTarget): number =>
+  target.maxAgeSeconds ?? PROVIDER_WATCH_DEFAULT_MAX_AGE_SECONDS;
+
+type ObservationLike = {
+  readonly condition: string;
+  readonly observedAtMs: number;
+  readonly source?: string;
+  readonly limits?: readonly QuotaLimit[];
+  readonly balance?: number;
+  readonly floor?: number;
+  readonly failureClass?: string;
+};
+
+const observationPathEvidenceFor = (
+  providerName: string,
+  observation: ObservationLike,
+  target: ProviderWatchTarget | undefined,
+  nowMs: number,
+): ProviderAdmissionPathEvidence | undefined => {
+  const floorPath =
+    observation.failureClass !== undefined &&
+    (observation.failureClass.startsWith("below-floor") ||
+      observation.failureClass.startsWith("account-unavailable"));
+  const floorEvidence =
+    observation.condition === "quota-exhausted" &&
+    observation.floor !== undefined &&
+    observation.balance !== undefined;
+  if (floorPath || floorEvidence) {
+    return normaliseProviderPathEvidence({
+      providerName,
+      ...(observation.floor === undefined ? {} : { floor: observation.floor }),
+      ...(observation.balance === undefined ? {} : { balance: observation.balance }),
+      ...(observation.failureClass === undefined ? {} : { failureClass: observation.failureClass }),
+    });
+  }
+  if (observation.condition !== "quota-headroom" && observation.condition !== "quota-exhausted") {
+    return undefined;
+  }
+  const thresholdPercent = target?.thresholdPercent ?? 100;
+  const headroomPercent = target?.headroomPercent ?? PROVIDER_WATCH_DEFAULT_HEADROOM_PERCENT;
+  const tokens = (observation.limits ?? []).filter((limit) => limit.type === "TOKENS_LIMIT");
+  const crossed =
+    observation.condition === "quota-exhausted"
+      ? tokens.filter((limit) => limit.percentage >= thresholdPercent)
+      : tokens.filter(
+          (limit) => limit.percentage >= headroomPercent && limit.percentage < thresholdPercent,
+        );
+  const future = crossed
+    .map((limit) => limit.resetEpochMs)
+    .filter((reset): reset is number => reset !== undefined && reset > nowMs);
+  const governing =
+    observation.condition === "quota-exhausted"
+      ? future.length > 0
+        ? (crossed.find((limit) => limit.resetEpochMs === Math.min(...future)) ?? crossed[0])
+        : (crossed[0] ?? tokens[0])
+      : future.length > 0
+        ? (crossed.find((limit) => limit.resetEpochMs === Math.max(...future)) ?? crossed[0])
+        : (crossed[0] ?? tokens[0]);
+  if (governing === undefined) return undefined;
+  return normaliseProviderPathEvidence({
+    providerName,
+    limitType: governing.type,
+    limitPercentage: governing.percentage,
+    ...(governing.resetEpochMs === undefined ? {} : { resetEpochMs: governing.resetEpochMs }),
+    projectionVerdict: "will-exhaust",
+  });
+};
+
+const conditionBlockers = (
+  value: string,
+  detail: string,
+  pathEvidence?: ProviderAdmissionPathEvidence,
+): readonly import("@delivery-os/core/contracts").ProfileBlocker[] => {
+  const blocker = { kind: "condition" as const, value, detail };
+  return pathEvidence === undefined ? [blocker] : [withProviderPathEvidence(blocker, pathEvidence)];
+};
+
 export const createResolvedProviderProbe = (
   entries: ProviderConfiguration["entries"],
   nowMs: number,
@@ -4184,6 +4431,34 @@ export const createResolvedProviderProbe = (
       }
     }
   }
+  let ledgerObservations: StateResult<ReadonlyMap<string, ProviderObservationRecord>> | undefined;
+  const ledgerObservationFor = (
+    providerName: string,
+  ):
+    | { readonly ok: true; readonly record?: ProviderObservationRecord }
+    | {
+        readonly ok: false;
+        readonly code: string;
+      } => {
+    if (ledgerObservations === undefined) {
+      if (facts.store === undefined) {
+        ledgerObservations = { ok: true, value: new Map() };
+      } else {
+        const read = readProviderObservations(facts.store);
+        ledgerObservations = read.ok
+          ? {
+              ok: true,
+              value: new Map(read.value.map((record) => [record.providerName, record])),
+            }
+          : read;
+      }
+    }
+    if (!ledgerObservations.ok) {
+      return { ok: false, code: ledgerObservations.error.code };
+    }
+    const record = ledgerObservations.value.get(providerName);
+    return record === undefined ? { ok: true } : { ok: true, record };
+  };
 
   return createProfileProbePort((providerName): ProviderAvailabilityVerdict => {
     if (recordedParkFailure !== undefined) {
@@ -4192,13 +4467,10 @@ export const createResolvedProviderProbe = (
       return {
         available: false,
         condition: "provider-outage",
-        blockers: [
-          {
-            kind: "condition",
-            value: "provider-outage",
-            detail: `provider ${providerName}: park state unreadable (${recordedParkFailure})`,
-          },
-        ],
+        blockers: conditionBlockers(
+          "provider-outage",
+          `provider ${providerName}: park state unreadable (${recordedParkFailure})`,
+        ),
         source: `provider ${providerName}: park state unreadable`,
         recordedUnavailable: true,
       };
@@ -4208,13 +4480,7 @@ export const createResolvedProviderProbe = (
       return {
         available: false,
         condition: "provider-outage",
-        blockers: [
-          {
-            kind: "condition",
-            value: "provider-outage",
-            detail: `provider ${providerName} is not declared`,
-          },
-        ],
+        blockers: conditionBlockers("provider-outage", `provider ${providerName} is not declared`),
         source: `provider ${providerName}: undeclared`,
       };
     }
@@ -4222,31 +4488,56 @@ export const createResolvedProviderProbe = (
       return {
         available: false,
         condition: "disabled",
-        blockers: [
-          {
-            kind: "condition",
-            value: "disabled",
-            detail: `provider ${providerName} is disabled`,
-          },
-        ],
+        blockers: conditionBlockers("disabled", `provider ${providerName} is disabled`),
         source: `provider ${providerName}: disabled`,
       };
     }
+    const watchTarget = facts.watch?.[providerName];
     // Recorded provider truth outranks the declared peak window (RSK-10): a
     // recorded peak-window park and a declared peak produce the same blocker
     // value, but only the recorded one is seat-level unavailability.
     const recordedPark = activeProviderParks.get(providerName);
     if (recordedPark !== undefined) {
+      let pathEvidence: ProviderAdmissionPathEvidence | undefined;
+      if (recordedPark.cause === "quota-headroom" || recordedPark.cause === "quota-exhausted") {
+        const parkEvidence = recordedPark.evidence;
+        const direct = normaliseProviderPathEvidence({
+          providerName,
+          ...(parkEvidence.limitType === undefined ? {} : { limitType: parkEvidence.limitType }),
+          ...(parkEvidence.limitPercentage === undefined
+            ? {}
+            : { limitPercentage: parkEvidence.limitPercentage }),
+          ...(parkEvidence.resetEpochMs === undefined
+            ? {}
+            : { resetEpochMs: parkEvidence.resetEpochMs }),
+          ...(recordedPark.cause === "quota-headroom" ? { projectionVerdict: "will-exhaust" } : {}),
+        });
+        const hasLimitEvidence =
+          direct?.limitType !== undefined ||
+          direct?.limitPercentage !== undefined ||
+          direct?.resetEpochMs !== undefined;
+        if (hasLimitEvidence) {
+          pathEvidence = direct;
+        } else if (watchTarget !== undefined && facts.store !== undefined) {
+          const ledger = ledgerObservationFor(providerName);
+          if (ledger.ok && ledger.record !== undefined) {
+            pathEvidence = observationPathEvidenceFor(
+              providerName,
+              ledger.record,
+              watchTarget,
+              nowMs,
+            );
+          }
+        }
+      }
       return {
         available: false,
         condition: recordedPark.cause,
-        blockers: [
-          {
-            kind: "condition",
-            value: recordedPark.cause,
-            detail: `provider ${providerName}: recorded ${recordedPark.cause} park`,
-          },
-        ],
+        blockers: conditionBlockers(
+          recordedPark.cause,
+          `provider ${providerName}: recorded ${recordedPark.cause} park`,
+          pathEvidence,
+        ),
         source: `provider ${providerName}: recorded ${recordedPark.cause} park`,
         recordedUnavailable: true,
       };
@@ -4254,13 +4545,9 @@ export const createResolvedProviderProbe = (
     // GH-529 DEC-04: provider entry peaks are folded into the candidate
     // profile's effective policy (or bypassed by override/disabled), so the
     // probe reports only recorded provider state and watch freshness here.
-    // Only freshness is consumed at the observation seam (§8.6): a fresh
-    // observation contributes nothing, whatever condition it carries, and a
-    // provider with no declared watch target is never stale.
-    const watchTarget = facts.watch?.[providerName];
     const observation = facts.observations?.[providerName];
     if (watchTarget !== undefined && observation !== undefined) {
-      const maxAgeSeconds = watchTarget.maxAgeSeconds ?? PROVIDER_WATCH_DEFAULT_MAX_AGE_SECONDS;
+      const maxAgeSeconds = watchTargetMaxAgeSeconds(watchTarget);
       const ageSeconds = watchObservationAgeSeconds({
         nowMs,
         observedAtMs: observation.observedAtMs,
@@ -4269,18 +4556,118 @@ export const createResolvedProviderProbe = (
         return {
           available: false,
           condition: "watch-stale",
-          blockers: [
-            {
-              kind: "condition",
-              value: "watch-stale",
-              detail:
-                `provider ${providerName}: watch target ${providerName} observed ` +
-                `${ageSeconds}s ago (max ${maxAgeSeconds}s)`,
-            },
-          ],
+          blockers: conditionBlockers(
+            "watch-stale",
+            `provider ${providerName}: watch target ${providerName} observed ` +
+              `${ageSeconds}s ago (max ${maxAgeSeconds}s)`,
+          ),
           source: `provider ${providerName}: watch target ${providerName} stale`,
           recordedUnavailable: true,
         };
+      }
+    }
+    // Persisted observation ledger truth (GH-420): a fresh recorded observation
+    // drives admission availability by its path-specific evidence.
+    if (watchTarget !== undefined && facts.store !== undefined) {
+      const ledger = ledgerObservationFor(providerName);
+      if (!ledger.ok) {
+        return {
+          available: false,
+          condition: "provider-outage",
+          blockers: conditionBlockers(
+            "provider-outage",
+            `provider ${providerName}: observation state unreadable (${ledger.code})`,
+          ),
+          source: `provider ${providerName}: observation state unreadable`,
+          recordedUnavailable: true,
+        };
+      }
+      if (ledger.record !== undefined) {
+        const maxAgeSeconds = watchTargetMaxAgeSeconds(watchTarget);
+        const ageSeconds = watchObservationAgeSeconds({
+          nowMs,
+          observedAtMs: ledger.record.observedAtMs,
+        });
+        const reusable = isProviderObservationReusable({
+          record: ledger.record,
+          nowMs,
+          maxAgeSeconds,
+          headroomPercent: watchTarget.headroomPercent ?? PROVIDER_WATCH_DEFAULT_HEADROOM_PERCENT,
+          thresholdPercent: watchTarget.thresholdPercent ?? 100,
+        });
+        if (!reusable) {
+          return {
+            available: false,
+            condition: "watch-stale",
+            blockers: conditionBlockers(
+              "watch-stale",
+              `provider ${providerName}: watch target ${providerName} observed ` +
+                `${ageSeconds}s ago (max ${maxAgeSeconds}s)`,
+            ),
+            source: `provider ${providerName}: watch target ${providerName} stale`,
+            recordedUnavailable: true,
+          };
+        }
+        if (ledger.record.condition === "clear") {
+          return {
+            available: true,
+            condition: "clear",
+            blockers: [],
+            source: ledger.record.source,
+          };
+        }
+        const pathEvidence = observationPathEvidenceFor(
+          providerName,
+          ledger.record,
+          watchTarget,
+          nowMs,
+        );
+        const detail =
+          ledger.record.source.length > 0
+            ? `provider ${providerName}: ${ledger.record.source}`
+            : `provider ${providerName}: observed ${ledger.record.condition}`;
+        return {
+          available: false,
+          condition: ledger.record.condition,
+          blockers: conditionBlockers(ledger.record.condition, detail, pathEvidence),
+          source: detail,
+          recordedUnavailable: true,
+        };
+      }
+    }
+    // Composition-supplied rich observations (tests/compositions) follow the
+    // same classification; a bare condition+instant preserves the delivered
+    // freshness-only behavior (GH-377).
+    if (observation !== undefined) {
+      const rich =
+        observation.limits !== undefined ||
+        observation.balance !== undefined ||
+        observation.floor !== undefined ||
+        observation.failureClass !== undefined;
+      if (rich && watchTarget !== undefined) {
+        const richObserved: ObservationLike = {
+          ...observation,
+          ...(observation.source === undefined ? {} : { source: observation.source }),
+        };
+        if (observation.condition !== "clear") {
+          const pathEvidence = observationPathEvidenceFor(
+            providerName,
+            richObserved,
+            watchTarget,
+            nowMs,
+          );
+          const detail =
+            observation.source === undefined
+              ? `provider ${providerName}: observed ${observation.condition}`
+              : `provider ${providerName}: ${observation.source}`;
+          return {
+            available: false,
+            condition: observation.condition,
+            blockers: conditionBlockers(observation.condition, detail, pathEvidence),
+            source: detail,
+            recordedUnavailable: true,
+          };
+        }
       }
     }
     return {
@@ -5220,6 +5607,42 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
         boardDispatchWorktreePaths[`${repository}|${ref}`] = path;
       }
     }
+    const newestLaneByRef = new Map<
+      string,
+      import("@delivery-os/core/contracts").DispatchLaneRecord
+    >();
+    if (laneRead.ok) {
+      for (const record of laneRead.records) newestLaneByRef.set(record.ref, record);
+    }
+    const providerObservationByRef = new Map<string, ProviderObservationSummary>();
+    if (
+      laneRead.ok &&
+      [...newestLaneByRef.values()].some(
+        (record) =>
+          record.providerProfile !== undefined || record.providerObservation !== undefined,
+      )
+    ) {
+      const observations = readProviderObservations(store);
+      if (observations.ok) {
+        const nowMs = composition.nowMs();
+        for (const [ref, record] of newestLaneByRef) {
+          if (record.providerProfile === undefined && record.providerObservation === undefined) {
+            continue;
+          }
+          const summary = providerObservationSummaryFor({
+            records: observations.value,
+            ...(record.providerObservation === undefined
+              ? {}
+              : { laneObservation: record.providerObservation }),
+            ...(record.providerProfile === undefined
+              ? {}
+              : { providerNameHint: record.providerProfile }),
+            nowMs,
+          });
+          if (summary !== undefined) providerObservationByRef.set(ref, summary);
+        }
+      }
+    }
     // The board's actions surface reads the repository's own action registry
     // once (GH-287 F-6): a failed read is disclosed and fabricates no row.
     const actionFacts = boardActionsFrom(store, composition.nowMs());
@@ -5334,6 +5757,8 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
         };
       }
       const lease = candidate.lease;
+      const laneRecord = newestLaneByRef.get(candidate.ref);
+      const providerObservation = providerObservationByRef.get(candidate.ref);
       lanes.push({
         ref: candidate.ref,
         laneId: candidate.ref,
@@ -5348,6 +5773,10 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
                 : { phaseUnknownReason: phase.phaseUnknownReason }),
             }
           : { phase: phase.phase }),
+        ...(laneRecord?.providerProfile === undefined
+          ? {}
+          : { providerProfile: laneRecord.providerProfile }),
+        ...(providerObservation === undefined ? {} : { providerObservation }),
       });
     }
 
@@ -6797,7 +7226,14 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
           zoneFacts: provider.zoneFactsFor ?? providerZoneFactsFor,
           ...(input.agent === undefined ? {} : { agent: input.agent }),
         });
-        if (!selection.ok) return selection;
+        if (!selection.ok) {
+          const failedLifecycle = evaluateProfileLifecycle({
+            profiles: profileParsed.config,
+            selection,
+            nowMs,
+          });
+          return failedLifecycle.selection;
+        }
         const baseProfileName = profileParsed.config.preferenceChain?.base;
         const baseProfile =
           baseProfileName === undefined
@@ -7147,6 +7583,244 @@ export const createConfigProgram = (options: ConfigProgramOptions): ConfigProgra
             ? {}
             : { observedAtMs: provider.watchObservedAtMs() }),
         });
+      },
+      explain: async (input) => {
+        const snapshot = resolve({});
+        if (!snapshot.ok) {
+          return {
+            ok: false,
+            code: snapshot.error.code,
+            summary: `configuration rejected (${snapshot.error.code})`,
+          };
+        }
+        const providerParsed = parseAndValidateProviderConfiguration(snapshot.value.config.values);
+        if (!providerParsed.ok) {
+          return {
+            ok: false,
+            code: providerParsed.error.code,
+            summary: providerParsed.error.detail,
+          };
+        }
+        const profileParsed = parseAndValidateProfileConfiguration(
+          snapshot.value.config.values,
+          providerParsed.config,
+        );
+        if (!profileParsed.ok) {
+          return {
+            ok: false,
+            code: profileParsed.error.code,
+            summary: profileParsed.error.detail,
+          };
+        }
+        if (
+          input.profile !== undefined &&
+          profileParsed.config.profiles[input.profile] === undefined
+        ) {
+          return {
+            ok: false,
+            code: "input.value.rejected",
+            summary: `profile ${input.profile} is not declared`,
+          };
+        }
+        if (
+          input.providerName !== undefined &&
+          providerParsed.config.entries[input.providerName] === undefined
+        ) {
+          return {
+            ok: false,
+            code: "input.value.rejected",
+            summary: `provider ${input.providerName} is not declared`,
+          };
+        }
+        const nowMs = provider.clock.nowMs();
+        const zoneFactsFor = provider.zoneFactsFor ?? providerZoneFactsFor;
+        const observationsRead = readProviderObservationHistory(provider.stateStore);
+        if (!observationsRead.ok) {
+          return {
+            ok: false,
+            code: observationsRead.error.code,
+            summary: `observation ledger read failed (${observationsRead.error.code})`,
+          };
+        }
+        const observationHistory = observationsRead.value;
+        const observationsByProvider = new Map(
+          observationHistory.map((record) => [record.providerName, record] as const),
+        );
+        const probe = createResolvedProviderProbe(
+          providerParsed.config.entries,
+          nowMs,
+          zoneFactsFor,
+          {
+            store: provider.stateStore,
+            ...(profileParsed.config.watch === undefined
+              ? {}
+              : { watch: profileParsed.config.watch }),
+            ...(provider.availabilityObservations === undefined
+              ? {}
+              : { observations: provider.availabilityObservations }),
+          },
+        );
+        const selection = selectProfile({
+          profiles: profileParsed.config,
+          probe,
+          nowMs,
+          zoneFacts: zoneFactsFor,
+        });
+        const nomination: ProviderExplainData["nomination"] = selection.ok
+          ? {
+              outcome: "selected",
+              profile: selection.decision.profile,
+              tier: selection.decision.tier,
+              summary: `selected profile ${selection.decision.profile}`,
+              eligibility: selection.decision.eligibility,
+            }
+          : {
+              outcome: "refused",
+              code: selection.code,
+              summary: selection.summary,
+              eligibility: selection.eligibility,
+            };
+        const selectionEligibility = selection.ok
+          ? selection.decision.eligibility
+          : selection.eligibility;
+        const eligibilityByProfile = new Map(
+          selectionEligibility.map((entry) => [entry.profile, entry] as const),
+        );
+        const eligibilityFor = (profileName: string) => {
+          const found = eligibilityByProfile.get(profileName);
+          if (found !== undefined) return found;
+          const derived = selectProfile({
+            profiles: {
+              ...profileParsed.config,
+              preferenceChain: { base: profileName, fallbacks: [], order: [profileName] },
+            },
+            probe,
+            nowMs,
+            zoneFacts: zoneFactsFor,
+          });
+          const derivedEligibility = derived.ok
+            ? derived.decision.eligibility
+            : derived.eligibility;
+          return (
+            derivedEligibility.find((entry) => entry.profile === profileName) ?? {
+              profile: profileName,
+              verdict: derived.ok ? ("eligible" as const) : ("ineligible" as const),
+              blockers: [],
+            }
+          );
+        };
+        const chainOrder = profileParsed.config.preferenceChain?.order ?? [];
+        const declaredNames = Object.keys(profileParsed.config.profiles);
+        const orderedNames: string[] = [];
+        for (const name of [...chainOrder, ...[...declaredNames].sort()]) {
+          if (declaredNames.includes(name) && !orderedNames.includes(name)) orderedNames.push(name);
+        }
+        const profileNames = input.profile === undefined ? orderedNames : [input.profile];
+        const profiles: ProviderExplainProfile[] = [];
+        for (const profileName of profileNames) {
+          const profile = profileParsed.config.profiles[profileName];
+          if (profile === undefined) continue;
+          let providers = profile.providers;
+          if (input.providerName !== undefined) {
+            if (!providers.includes(input.providerName)) continue;
+            providers = [input.providerName];
+          }
+          const projectionRules = effectiveProjectionRulesFor(profile);
+          const explainedProviders: ProviderExplainProvider[] = [];
+          for (const providerName of providers) {
+            const target = profileParsed.config.watch?.[providerName];
+            const maxAgeSeconds =
+              target === undefined
+                ? PROVIDER_WATCH_DEFAULT_MAX_AGE_SECONDS
+                : watchTargetMaxAgeSeconds(target);
+            const headroomPercent =
+              target?.headroomPercent ?? PROVIDER_WATCH_DEFAULT_HEADROOM_PERCENT;
+            const expirePercent = target?.expirePercent ?? PROVIDER_WATCH_DEFAULT_EXPIRE_PERCENT;
+            const burnWindowSeconds =
+              target?.burnWindowSeconds ?? PROVIDER_WATCH_DEFAULT_BURN_WINDOW_SECONDS;
+            const record = observationsByProvider.get(providerName);
+            let observation: ProviderExplainObservation | undefined;
+            const limits: ProviderExplainLimit[] = [];
+            if (record !== undefined) {
+              const ageSeconds = watchObservationAgeSeconds({
+                nowMs,
+                observedAtMs: record.observedAtMs,
+              });
+              observation = {
+                providerName,
+                source: record.source,
+                observedAtMs: record.observedAtMs,
+                observedAt: formatUtcIso(record.observedAtMs),
+                ageSeconds,
+                maxAgeSeconds,
+                freshness: isWatchObservationStale({ ageSeconds, maxAgeSeconds })
+                  ? "stale"
+                  : "fresh",
+                condition: record.condition,
+              };
+              const samples =
+                provider.projectionSamples?.[providerName] ??
+                providerProjectionSamplesFromHistory({
+                  history: observationHistory,
+                  providerName,
+                  evaluated: record,
+                  nowMs,
+                  burnWindowSeconds,
+                });
+              const projections = projectQuotaLimits({
+                observation: { limits: record.limits },
+                samples,
+                nowMs,
+                headroomPercent,
+                expirePercent,
+                burnWindowSeconds,
+                ...(projectionRules === undefined ? {} : { projectionRules }),
+                zoneFacts: zoneFactsFor,
+              });
+              let tokenIndex = 0;
+              for (const limit of record.limits) {
+                const base = {
+                  type: limit.type,
+                  percentage: limit.percentage,
+                  ...(limit.resetEpochMs === undefined ? {} : { resetEpochMs: limit.resetEpochMs }),
+                };
+                if (limit.type !== "TOKENS_LIMIT") {
+                  limits.push(base);
+                  continue;
+                }
+                const projection = projections[tokenIndex];
+                tokenIndex += 1;
+                limits.push(
+                  projection === undefined
+                    ? base
+                    : {
+                        ...base,
+                        burnRate: projection.burnRate,
+                        projectedAtReset: projection.projectedAtReset,
+                        verdict: projection.verdict,
+                        reason: projection.reason,
+                      },
+                );
+              }
+            }
+            explainedProviders.push({
+              providerName,
+              ...(observation === undefined ? {} : { observation }),
+              limits,
+              maxAgeSeconds,
+              headroomPercent,
+              expirePercent,
+              burnWindowSeconds,
+            });
+          }
+          profiles.push({
+            profile: profileName,
+            tier: profile.tier,
+            eligibility: eligibilityFor(profileName),
+            providers: explainedProviders,
+          });
+        }
+        return { ok: true, data: { profiles, nomination } };
       },
     };
     commands.provider = createProviderCommandDefinition(providerRuntime);
@@ -9863,6 +10537,78 @@ export type DispatchOperatorComposition = {
    * byte-identical.
    */
   readonly seatFacts?: import("@delivery-os/core/contracts").DispatchSeatFactsPort;
+  /** The injected clock in epoch milliseconds (GH-420 API-09); defaults to wall clock. */
+  readonly nowMs?: () => number;
+};
+
+const selectLatestProviderObservation = (
+  records: readonly ProviderObservationRecord[],
+  preferredProviderName?: string,
+): ProviderObservationRecord | undefined => {
+  if (records.length === 0) return undefined;
+  if (preferredProviderName !== undefined) {
+    const match = records.find((record) => record.providerName === preferredProviderName);
+    if (match !== undefined) return match;
+  }
+  let best = records[0];
+  for (const candidate of records.slice(1)) {
+    if (candidate !== undefined && candidate.observedAtMs > (best?.observedAtMs ?? 0)) {
+      best = candidate;
+    }
+  }
+  return best;
+};
+
+const providerObservationSummaryFromRecord = (
+  record: ProviderObservationRecord,
+  nowMs: number,
+  maxAgeSeconds: number = PROVIDER_WATCH_DEFAULT_MAX_AGE_SECONDS,
+): ProviderObservationSummary => ({
+  providerName: record.providerName,
+  observedAtMs: record.observedAtMs,
+  observedAt: formatUtcIso(record.observedAtMs),
+  ageSeconds: watchObservationAgeSeconds({ nowMs, observedAtMs: record.observedAtMs }),
+  maxAgeSeconds,
+  condition: record.condition,
+  limits: record.limits.map((limit) => ({
+    type: limit.type,
+    percentage: limit.percentage,
+    ...(limit.resetEpochMs === undefined ? {} : { resetEpochMs: limit.resetEpochMs }),
+  })),
+  ...(record.source.length === 0 ? {} : { source: record.source }),
+});
+
+const providerObservationSummaryFromLane = (
+  summary: ProviderObservationSummary,
+  nowMs: number,
+  maxAgeSeconds: number = summary.maxAgeSeconds,
+): ProviderObservationSummary => ({
+  ...summary,
+  observedAt: formatUtcIso(summary.observedAtMs),
+  ageSeconds: watchObservationAgeSeconds({ nowMs, observedAtMs: summary.observedAtMs }),
+  maxAgeSeconds,
+});
+
+const providerObservationSummaryFor = (input: {
+  readonly records: readonly ProviderObservationRecord[];
+  readonly laneObservation?: ProviderObservationSummary;
+  readonly providerNameHint?: string;
+  readonly nowMs: number;
+  readonly maxAgeSeconds?: number;
+}): ProviderObservationSummary | undefined => {
+  const maxAgeSeconds = input.maxAgeSeconds ?? input.laneObservation?.maxAgeSeconds;
+  const preferredProviderName = input.laneObservation?.providerName ?? input.providerNameHint;
+  const record = selectLatestProviderObservation(input.records, preferredProviderName);
+  if (record !== undefined) {
+    return providerObservationSummaryFromRecord(
+      record,
+      input.nowMs,
+      maxAgeSeconds ?? PROVIDER_WATCH_DEFAULT_MAX_AGE_SECONDS,
+    );
+  }
+  return input.laneObservation === undefined
+    ? undefined
+    : providerObservationSummaryFromLane(input.laneObservation, input.nowMs, maxAgeSeconds);
 };
 
 /**
@@ -9917,7 +10663,24 @@ export const createDispatchOperatorRuntime = (
             : { supportsSessionIntrospection: composition.supportsIntrospection }),
         });
         if (!read.ok) return failureOf(read, `dispatch lane read failed (${read.code})`);
-        return { ok: true as const, data: read.data };
+        let data = read.data;
+        if (data.providerProfile !== undefined || data.providerObservation !== undefined) {
+          const observations = readProviderObservations(composition.store);
+          if (observations.ok) {
+            const summary = providerObservationSummaryFor({
+              records: observations.value,
+              ...(data.providerObservation === undefined
+                ? {}
+                : { laneObservation: data.providerObservation }),
+              ...(data.providerProfile === undefined
+                ? {}
+                : { providerNameHint: data.providerProfile }),
+              nowMs: (composition.nowMs ?? Date.now)(),
+            });
+            if (summary !== undefined) data = { ...data, providerObservation: summary };
+          }
+        }
+        return { ok: true as const, data };
       },
     },
     delivering: {

@@ -235,7 +235,7 @@ describe("PH-06 the current truth states the async outbox", () => {
       "delivery.outbox.effect.async.v1",
       "every delivered external effect under `outbox.effects:` keeps the repository group store",
       "outbox.async:<REF>:",
-      "The routed kind count stays 63",
+      "The routed kind count stays 64 for the base routing vocabulary",
       "TDR-0093",
     ]);
   });
@@ -281,7 +281,7 @@ describe("PH-06 the current truth states the async outbox", () => {
       "outbox.async:<canonicalRef>:<effectId>",
       "outbox.effects:",
       "TDR-0093",
-      "routed kind count stays 63",
+      "The routed kind count stays 64 for the base routing vocabulary",
       "never a taxonomy topic",
       "state outbox",
     ]);
@@ -487,13 +487,13 @@ describe("PH-06 the current truth pins the GH-542 daemon-owned lifecycle, verdic
       "a live same-build service is left alone",
       "a live different-build service receives one pid-targeted `SIGTERM`",
       "The daemon stop in either mode stops the service after its own terminal work",
-      "one pid-targeted `SIGTERM` to the service lock holder only when that holder serves the daemon's own project root and is alive by pid and process start time",
+      "one pid-targeted `SIGTERM` to the service lock holder only when that holder is the host service of the daemon's host root (the lock scope is the host root digest) and is alive by pid and process start time",
       "The lifecycle never signals a process group, never addresses a lane's pid, cannot signal a lane, and names no escalation past `SIGTERM`",
       "a lane stop or a lane kill signals no service process",
       "The install-to-restart chain is stated honestly",
-      "stop it through the delivered stop path — which also stops the resident state service cleanly — and restart nothing",
-      "The daemon unit is then brought up by something outside the product",
-      "the daemon start ensures the service on the new build with no manual start",
+      "After a successful artifact-replacing `install` swap that stopped a live daemon, `install` asks the recorded supervisor to start the unit and confirms the start through the installed service manager, waits for a fresh daemon instance and reports `drained and started again`",
+      "When no supervisor manages the stopped daemon, `install` starts nothing, claims no live daemon, and reports `stopped, not managed by a supervisor`",
+      "the fresh daemon start ensures the state service on the new build with no manual start",
     ]);
     expect(daemon).not.toContain("explicit foreground act");
 
@@ -502,7 +502,7 @@ describe("PH-06 the current truth pins the GH-542 daemon-owned lifecycle, verdic
       "The process stays in the foreground (`state service start --foreground`) under its own unit and stops with `state service stop`",
       "under TDR-0095 D-1 the dispatch daemon owns its lifecycle",
       "ensuring a service on its own build at daemon start",
-      "a live same-build service is left alone, a live different-build service receives one pid-targeted `SIGTERM` and a bounded wait before the daemon build starts",
+      "a live same-build host service is left alone, a live different-build host service receives one pid-targeted `SIGTERM` and a bounded wait before the daemon build starts",
       "The daemon stops it cleanly with one pid-targeted `SIGTERM` and a bounded wait after the daemon's terminal work on drain and immediate stop, signalling no lane",
       "An ensure that cannot make the service ready fails the daemon start, releases its lock and names the remedy",
     ]);
@@ -514,15 +514,15 @@ describe("PH-06 the current truth pins the GH-542 daemon-owned lifecycle, verdic
     expectTokens(RESIDENT_DAEMON, daemon, [
       "At daemon start, the adapter reads the real `state-service.lock` record and the socket status probe only — no pre-spawn or post-listen full status verdict read and no backup hash",
       "One lock-liveness rule applies to every reader: a record is live only when its pid is alive and the recorded process start time is the live process's own, so any other record — dead, or a reused pid under a different start time — is stale, is not a holder, is replaced at the next acquire, is read as no live service on the file path and is never signalled.",
-      "a foreign or unknown holder is never signalled, adopted or replaced and no service is spawned beside it — ensure fails with `state.lock.busy` naming the holder's pid and build, stating that the host lock is held by a state service for another project root or by one this daemon cannot identify, with the remedy stop that project's daemon or run `state service stop` then retry, and the daemon lock is released",
-      "Readiness means an own-root live lock (scope equal, alive pid with matching `processStartMs`, and build id equal to the daemon's) AND the service answering a status probe over its socket on that build whose status reply root equals the daemon's project root",
+      "a foreign or unknown holder is never signalled, adopted or replaced and no service is spawned beside it — ensure fails with `state.lock.busy` naming the holder's pid and build, stating that the host lock is held by a state service that is not a host service of this host root or by one this daemon cannot identify, with the remedy stop that holder's project daemon or run `state service stop` then retry, and the daemon lock is released",
+      "Readiness means a live host-scoped lock (scope equal to the host root digest, alive pid with matching `processStartMs`, and build id equal to the daemon's) AND the service answering a status probe over its socket on that build for the daemon's canonical root (the host service is serving that root)",
       "a lock alone is not readiness, and readiness reads no migration verdict or backup",
       "Wait classes: a spawned service that is alive and holds the lock is waited without `SERVICE_START_TIMEOUT_MS` until readiness, process exit or lock release",
-      "the 5,000 ms `SERVICE_START_TIMEOUT_MS` bound applies only to a pre-existing same-build own-root holder that never answers",
+      "the 5,000 ms `SERVICE_START_TIMEOUT_MS` bound applies only to a pre-existing same-build host-service holder that never answers",
       "a same-build service whose live lock never answers within the bound fails the ensure with the remedy `state service stop` then retry, without signalling or replacing that service",
       "A reused pid (alive pid with a different start time) is stale, not a holder: it is replaced at the next acquire, read as no live service on the file path and never signalled, so a daemon start under it succeeds and writes through the ensured service.",
       "The detached daemon start child readiness window is derived from the child lifecycle, settled on expiry and repeats cleanly across repeated starts.",
-      "a foreign or unknown holder is left running and reported, and a SIGTERM whose lock does not release within the bound is reported as a bounded stop failure without escalation",
+      "a holder that is not the host service of this host root or is unknown is left running and reported, and a SIGTERM whose lock does not release within the bound is reported as a bounded stop failure without escalation",
       "An ensure that cannot make the service ready fails daemon start: the runtime releases its instance and daemon lock and returns failure carrying the service's own refusal and the operator remedy",
       "`state service migrate` once the cause is removed",
       "moving a corrupt or foreign backup aside first then `state service migrate`",
@@ -607,9 +607,8 @@ describe("PH-06 the current truth pins the GH-542 daemon-owned lifecycle, verdic
       "one human service line (`service: <state>[ — next <next>][ (pid <pid>)]`) and shard line (`shard: <state>[ — next <next>]`)",
       "the groups are absent when the reader is not supplied, so the absent-fact payload and exit code are unchanged",
       "The facts come from one shared read-only full-depth verdict read — one leading-extent byte digest and record count plus at most one backup byte count and digest, not two verified chain loads — that writes no state, never starts a service, never migrates, and leaves the exit code unchanged",
-      'The running fact is per project root: under a live holder serving another project root the service group is `{ state: "not-running" }` without `pid` and the next hint is unchanged',
-      "with optional `pid` when running and no `pid` when not running for this root",
-      "records the cross-project vectors",
+      'The running fact is for the host-scoped service of the host root: a live identified host service (lock scope host root digest) reports `{ state: "running" }` with its `pid` for every canonical root under that host, while a holder that is not this host root\'s host service reports `{ state: "not-running" }` without `pid` and the next hint unchanged.',
+      "records the host-scoped vectors",
     ]);
   });
 
@@ -618,15 +617,15 @@ describe("PH-06 the current truth pins the GH-542 daemon-owned lifecycle, verdic
     expectTokens(DOCTOR, doctor, [
       "It is the forty-third prompt-required family, composed unconditionally by the production composer with the complete `DoctorComposition`",
       "the shared state-service verdict reader",
-      "when service and shard facts are present the service is `running` for this project root and the shard is `migrated`",
-      "under a live holder serving another project root the service fact for this root is not running",
-      "a store verdict that is otherwise ok but service not running for this project root (`state.service-not-running`); shard not migrated (`state.shard-not-migrated`)",
+      "when service and shard facts are present the host-scoped service is `running` for this host root and the shard is `migrated`",
+      "a live holder that is not this host root's host service (a one-root or other host-root holder) reports the service fact for this root not running",
+      "with facts present, a store verdict that is otherwise ok but service not running for this host root (`state.service-not-running`); shard not migrated (`state.shard-not-migrated`)",
       "start the state service with state service start (or start the daemon), then re-run doctor",
       "migrate the state shard with state service migrate, then re-run doctor",
       "the state check appends `service running` and/or `shard migrated` once each when those facts are present",
-      "The service fact is per project root: under a live holder serving another project root the check fails `state.service-not-running` with its existing fix hint and no shape or next-hint change.",
+      "The service fact is for the host-scoped service of the host root: a live identified host-scoped holder reports running for every canonical root under that host, while a live holder that is not this host root's host service (a one-root or other host-root holder) fails the check `state.service-not-running` with its existing fix hint and no shape or next-hint change.",
       "absent facts keep the delivered detail and verdict byte-identical",
-      "one shared read-only full-depth verdict read for the additive service and shard facts: one leading-extent byte digest and record count plus at most one backup byte count and digest read of the named backup file, not two verified chain loads, with the running fact per project root, no state write, and never a service start or migration, within the doctor read budget and the 200-character detail and hint caps",
+      "one shared read-only full-depth verdict read for the additive service and shard facts: one leading-extent byte digest and record count plus at most one backup byte count and digest read of the named backup file, not two verified chain loads, with the running fact for the host service of the host root, no state write, and never a service start or migration, within the doctor read budget and the 200-character detail and hint caps",
       "the state check reads the verdict within its one bounded read-only read",
       "the production composer supplies the complete `DoctorComposition`",
       "production binary registers `doctor` and annotates the provider check",
@@ -642,7 +641,7 @@ describe("PH-06 the current truth pins the GH-542 daemon-owned lifecycle, verdic
 
     const nonfunctional = read(NONFUNCTIONAL);
     expectWrappedTokens(NONFUNCTIONAL, nonfunctional, [
-      "one shared read-only full-depth verdict read for the additive service and shard facts — one leading-extent byte digest and record count plus at most one backup byte count and digest, not two chain verifications, with the running fact per project root",
+      "one shared read-only full-depth verdict read for the additive service and shard facts — one leading-extent byte digest and record count plus at most one backup byte count and digest, not two chain verifications, with the running fact for the host service of the host root",
       "doctor derive their service and shard facts from one shared read-only",
       "file untouched under the delivered non-retryable platform identity `state.schema.mismatch`, with detail naming the file, expected byte count and digest and the remedy move it aside then `state service migrate`",
     ]);
@@ -693,11 +692,11 @@ describe("PH-06 the current truth pins the GH-542 daemon-owned lifecycle, verdic
     expectTokens(RESIDENT_DAEMON, read(RESIDENT_DAEMON), [
       "Each readiness poll reads only the lock record and the socket status probe, not a full composed verdict or backup hash.",
       "a same-build service whose live lock never answers within the bound fails the ensure with the remedy `state service stop` then retry, without signalling or replacing that service",
-      "a foreign or unknown holder is left running and reported, and a SIGTERM whose lock does not release within the bound is reported as a bounded stop failure without escalation",
+      "a holder that is not the host service of this host root or is unknown is left running and reported, and a SIGTERM whose lock does not release within the bound is reported as a bounded stop failure without escalation",
     ]);
     expectWrappedTokens(NONFUNCTIONAL, read(NONFUNCTIONAL), [
-      "daemon build with readiness that reads only the lock record and the socket status probe — an own-root live lock (optional lock-record `scope` equal to the daemon project root's digest, pid alive with matching `processStartMs`, build id equal) plus a socket status answer on that build whose root equals the daemon project root",
-      "a foreign or unknown holder is refused `state.lock.busy` and never signalled or replaced",
+      "daemon build with readiness that reads only the lock record and the socket status probe — a live host-scoped lock (optional lock-record `scope` equal to the host root's digest, pid alive with matching `processStartMs`, build id equal) plus a socket status answer on that build for the daemon's canonical root",
+      "a holder that is not this host root's host service or is unknown is refused `state.lock.busy` and never signalled or replaced",
       "reports a bounded stop failure without escalation",
       "without signalling any lane",
     ]);
@@ -766,11 +765,11 @@ describe("PH-06 the current truth pins the GH-542 daemon-owned lifecycle, verdic
 describe("PH-11 the pins match the review-round-one revised truth", () => {
   test("the lock's optional scope, ownership classification and stop outcome are pinned on the pages", () => {
     expectTokens(STATE_LAYER, read(STATE_LAYER), [
-      "The lock record carries the served root's optional `scope` digest; a daemon owns (adopts, replaces or stops) only the holder that serves its own project root and is alive by pid and process start time, and a foreign or unknown holder is neither adopted nor signalled.",
+      "The lock record carries the host root's optional `scope` digest; every daemon under that host root owns (adopts, replaces or stops) the holder that is that host service and is alive by pid and process start time, while a holder that is not this host root's host service, or is unknown, is neither adopted nor signalled.",
       "One lock-liveness rule applies to every reader — acquire, composition, status, stop and lifecycle: a record is live only when its pid is alive and the recorded process start time is the live process's own, the lock refuses a second start while its holder is live, and any other record — dead or a reused pid under a different start time — is stale, is replaced at the next acquire, is read as no live service on the file path and is never signalled; where no process start time can be observed the record reads live and unidentified with the manual remedy.",
       "`state service stop` answers `noop` for an absent, dead or stale lock and signals only the process named by the pid and start time; the socket is bound `0600` inside the verified root and refuses a path outside it.",
-      "a daemon owns only the holder that serves its own project root",
-      "a foreign or unknown holder is left running and reported, and a bounded stop failure is reported without escalation",
+      "every daemon under that host owns that host service, while a holder that is not this host root's host service is foreign or unknown and is never signalled, adopted or replaced",
+      "a holder that is not this host root's host service or is unknown is left running and reported, and a bounded stop failure is reported without escalation",
     ]);
     expectWrappedTokens(STATE_REF, read(STATE_REF), [
       "The lock record carries an optional `scope` digest of the served project root; classification against the daemon project root's digest is own (scope equal), foreign (different scope) or unknown (no scope, or an unobservable start time with no root answer); where no process start time can be observed, the record reads live and unidentified: `state service stop` signals nothing and answers `noop` naming the pid and the manual remedy — confirm the holder with the host's process tools, stop it by its pid, or remove `<host root>/state-service.lock` once it is gone — and the composition and lifecycle refuse naming the same manual remedy, never naming `state service stop` where it cannot verify.",
@@ -781,12 +780,12 @@ describe("PH-11 the pins match the review-round-one revised truth", () => {
 
   test("the foreign-root file-path arbitration and per-root not-running status, install status and doctor are pinned", () => {
     expectWrappedTokens(STATE_LAYER, read(STATE_LAYER), [
-      "the running fact is per project root, so under a live holder serving another project root it reports `running=false` for this root",
-      "A live lock whose service answers for another project root leaves the invoking root on the O(1) file path with that same warning line, because such a service writes nothing to this root (TDR-0095 D-1.8; TDR-0090 D6 amended for that case); a live lock whose holder's root cannot be established is read as unreachable.",
-      "With a live lock of this root whose socket is unreachable, a gating write and an unreadable read are refused `state.service.unavailable` and never fall back, because two writers must never share one shard.",
+      "the running fact is for the host service of the host root: a live identified host-scoped holder (lock scope host root digest) reports `running=true` for every canonical root under that host, while a holder that is not this host root's host service reports `running=false` for this root",
+      "While a host-scoped service is live (identified lock scope host root digest), every canonical root under that host is served: the invoking composition uses that one host service with its root selector and takes neither a foreign-root refusal nor the O(1) file path, and no second per-root service, lock or socket is started. A live holder that is not this host root's host service (a one-root or other host-root holder) is never adopted, replaced or signalled by the host lifecycle; a root it cannot answer for is refused `state.service.unavailable` and neither a foreign-root file fallback nor a second writer is taken. A live lock whose holder's scope cannot be established is read as unreachable.",
+      "With a live host service whose socket is unreachable or does not answer for this root, a gating write and an unreadable read are refused `state.service.unavailable` and never fall back, because no root may be served by two writers while the host service is live.",
     ]);
     expectWrappedTokens(NONFUNCTIONAL, read(NONFUNCTIONAL), [
-      "when the live lock is this root's own holder but its socket is unreachable, or when the holder's served root cannot be established, is refused `state.service.unavailable` rather than falling back, so two writers never share one shard, while a live holder that serves another project root is not this root's writer and leaves the invoking composition on the O(1) file path behind the same warning line (TDR-0095 D-1.8; TDR-0090 D6 amended for that case)",
+      "while a live host-scoped service (lock scope host root digest) holds the lock, every canonical root under that host is served by that one service with its root selector and takes neither a foreign-root fallback nor the O(1) file path, and a gating write when its socket is unreachable or does not answer for this root, or when the holder's scope cannot be established, is refused `state.service.unavailable` rather than falling back, so no root is served by two writers while the host service is live",
     ]);
     expectWrappedTokens(STATE_REF, read(STATE_REF), [
       "the running fact is per project root, so under a live holder serving another project root it reports `running=false` for this root",
@@ -794,11 +793,11 @@ describe("PH-11 the pins match the review-round-one revised truth", () => {
       "**A live lock of this root with an unreachable socket, or a live lock whose holder's root cannot be established** refuses a gating write and an unreadable read with `state.service.unavailable` and never falls back, because two writers must never share one shard.",
     ]);
     expectWrappedTokens(INSTALL_LIFECYCLE, read(INSTALL_LIFECYCLE), [
-      'The running fact is per project root: under a live holder serving another project root the service group is `{ state: "not-running" }` without `pid` and the next hint is unchanged.',
+      'The running fact is for the host-scoped service of the host root: a live identified host service (lock scope host root digest) reports `{ state: "running" }` with its `pid` for every canonical root under that host, while a holder that is not this host root\'s host service reports `{ state: "not-running" }` without `pid` and the next hint unchanged.',
       "with optional `pid` when running and no `pid` when not running for this root",
     ]);
     expectWrappedTokens(DOCTOR, read(DOCTOR), [
-      "The service fact is per project root: under a live holder serving another project root the check fails `state.service-not-running` with its existing fix hint and no shape or next-hint change.",
+      "The service fact is for the host-scoped service of the host root: a live identified host-scoped holder reports running for every canonical root under that host, while a live holder that is not this host root's host service (a one-root or other host-root holder) fails the check `state.service-not-running` with its existing fix hint and no shape or next-hint change.",
     ]);
     expectWrappedTokens(DOCTOR_PAGE, read(DOCTOR_PAGE), [
       "The service fact is per project root: under a live holder serving another project root the state check reports `state.service-not-running` with its existing fix hint and no shape or next-hint change.",
@@ -858,13 +857,13 @@ describe("PH-11 the pins match the review-round-one revised truth", () => {
       read("doc/spec/features/feature-autonomous-delivery.md"),
       [
         "its state check reports the per-root resident state service running fact and shard facts from one shared read-only full-depth verdict read and names the start or migrate fix",
-        "observes the cross-project check with a daemon and its service live for one project (a read-only command in a second project answers on the file path behind the one warning line and not `state.service.unavailable`, the served project's command answers over the socket with no warning, the second project's `state service status` and `install status` report the service not running and its doctor reports `state.service-not-running` with its existing fix hint, and the second project's daemon start is refused with the named conflict while the first service is untouched)",
+        "confirms the units render `KillMode=process` with no unit dependency and `state service status` reports `running=true` and `shards=migrated` without manual start for every canonical repository and product root under the host root (one host-scoped service, lock and socket over isolated per-root ledgers, no foreign-root file fallback while live, root-addressed clients and lazy admission)",
       ],
     );
     expectWrappedTokens(DELIVERY_MODES, read(DELIVERY_MODES), [
-      "the per-root resident state service running fact and shard facts from one bounded read-only full-depth verdict read",
-      "a foreign or unknown holder is left running and reported",
-      "with a daemon and its service live for one root (a read-only command in a second root answers on the file path behind the one warning line and not `state.service.unavailable`, the served root's command answers over the socket with no warning, the second root's `state service status` and `install status` report the service not running and its doctor reports `state.service-not-running` with its existing fix hint, and the second root's daemon start is refused with the named conflict while the first service is untouched)",
+      "the host-scoped resident state service running fact and shard facts from one bounded read-only full-depth verdict read",
+      "a holder that is not this host root's host service, or an unknown holder, is left running and reported",
+      "confirms `state service status` reports `running=true` and `shards=migrated` without manual start for every canonical repository and product root under the host root (one host-scoped service, lock and socket over isolated per-root ledgers, with lazy root admission, root-addressed clients and no foreign-root file fallback while live)",
     ]);
   });
 });
@@ -875,7 +874,7 @@ describe("PH-16 the pins match the review-round-two revised truth", () => {
       "A daemon start takes the daemon lock, ensures the service, binds its store to it and only then writes its first record, so the daemon's records cross the service's socket and no process writes a root offline beside a live service of that root (TDR-0095 C-10, D-1.9); the daemon's store is a late-bound port holding one identity, rebound inside a successful ensure only, so no holder keeps a pre-ensure store, and an ensure failure releases the daemon lock and writes nothing — no instance record, no reconciliation, no control server and no acquired-then-released pair.",
       "The start order is lock decision, lock acquisition, ensure, bind, instance record, reconciliation, control server, first heartbeat and loop, and a runtime composed without the lifecycle port keeps the delivered single composition.",
       "One lock-liveness rule applies to every reader: a record is live only when its pid is alive and the recorded process start time is the live process's own, so any other record — dead, or a reused pid under a different start time — is stale, is not a holder, is replaced at the next acquire, is read as no live service on the file path and is never signalled.",
-      "The lock record carries an optional `scope` digest of the served project root; classification is own (scope equal to the daemon project root's digest), foreign (different scope) or unknown (no scope, or unobservable start time with no root answer), and where no process start time can be observed the record reads live and unidentified: `state service stop` signals nothing and answers `noop` naming the pid and the manual remedy — confirm the holder with the host's process tools, stop it by its pid, or remove `<host root>/state-service.lock` once it is gone — and the composition and lifecycle refuse with the same manual remedy, never naming `state service stop` where it cannot verify.",
+      "The lock record carries an optional `scope` digest of the host root it serves; for a daemon under that host root classification is own (scope equal to the host root's digest, so the one host service is every daemon's own under the host), foreign (a one-root or other host root's holder, scope different) or unknown (no scope, or unobservable start time with no root answer), and where no process start time can be observed the record reads live and unidentified: `state service stop` signals nothing and answers `noop` naming the pid and the manual remedy — confirm the holder with the host's process tools, stop it by its pid, or remove `<host root>/state-service.lock` once it is gone — and the composition and lifecycle refuse with the same manual remedy, never naming `state service stop` where it cannot verify.",
       "A reused pid (alive pid with a different start time) is stale, not a holder: it is replaced at the next acquire, read as no live service on the file path and never signalled, so a daemon start under it succeeds and writes through the ensured service.",
       "A stale record is read as no live service and never signalled, and a capability-gap record is read as live and unidentified with no signal and a `noop` naming the pid and the manual remedy.",
       "The reported depth is two constant-time byte digests over bytes as read — the leading extent and the backup, never a `readText` of the extent — through one core FNV-1a digest, and a reported read over an 8 MiB migrated store completes within 1,000 ms (TDR-0095 D-2.2).",
@@ -907,7 +906,7 @@ describe("PH-16 the pins match the review-round-two revised truth", () => {
       "The daemon's store follows its ensured service: a daemon start takes the daemon lock, ensures the service, binds its store to it and only then writes its first record, so no process appends on the file path while a service for its root is live (TDR-0095 C-10, D-1.9). A state-service.lock record is live only when its pid is alive and the recorded process start time is the live process's own; any other record is stale and is replaced at the next acquire (TDR-0095 D-1.8; TDR-0090 D6 liveness read as coordinator's lease). The reported depth is two constant-time byte digests over bytes as read and a reported read over 8 MiB completes within 1,000 ms (TDR-0095 D-2.2).",
       "`state-service.lock` decides liveness-first: a lock record is live only when its pid is alive and the recorded process start time is the live process's own, so a second start is refused while its holder is live and any other record — dead, or a reused pid under a different start time — is stale and is replaced at the next acquire, read as no live service on the file path and signalled never by `state service stop` (TDR-0095 D-1.8; TDR-0090 D6 liveness read as coordinator's lease).",
       "the full consistency verdict (the leading `byteCount` bytes of the composed extent yield its record count and source digest through two constant-time byte digests over bytes as read — the leading extent and the backup, never a readText of the extent — and a reported read over 8 MiB completes within 1,000 ms (TDR-0095 D-2.2), and when backup facts are present the relative backup file exists and hashes to the recorded digest)",
-      "where no process start time can be observed the record reads live and unidentified: `state service stop` signals nothing and answers `noop` naming the pid and the manual remedy — confirm the holder with the host's process tools, stop it by its pid, or remove `<host root>/state-service.lock` once it is gone — and the composition and lifecycle refuse naming the same remedy, never naming `state service stop` where it cannot verify; every composition and lifecycle refusal names the holder's pid and build, whether it serves this root, and the remedy, so no daemon verb meets the lock as a bare `daemon.state-recovery-failed`.",
+      "where no process start time can be observed the record reads live and unidentified: `state service stop` signals nothing and answers `noop` naming the pid and the manual remedy — confirm the holder with the host's process tools, stop it by its pid, or remove `<host root>/state-service.lock` once it is gone — and the composition and lifecycle refuse naming the same remedy, never naming `state service stop` where it cannot verify; every composition and lifecycle refusal names the holder's pid and build, whether it is this host root's host service, and the remedy, so no daemon verb meets the lock as a bare `daemon.state-recovery-failed`.",
     ]);
   });
 

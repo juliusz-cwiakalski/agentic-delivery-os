@@ -32,9 +32,10 @@ jaiship contract path-sync <ref> (--from-file <form> | --from-diff) --role <role
 jaiship contract classify <ref> [--paths <path,...>] [--confirm <flags> | --remove <flag> --reason <text>] --role <role>
 jaiship contract show <ref> [--since-revision <n>]
 jaiship contract ids <ref>
+jaiship contract conflicts <ref> <ref>
 ```
 
-Seven verbs, one work-item reference and one declared `--role` on every write. No
+Eight verbs, one work-item reference and one declared `--role` on every write. No
 verb reads stdin and none prompts. The global `--json`, `--verbose` and
 `--pretty` flags are accepted. Every write lands one commit whose message is
 rendered from a `delivery.message.context.v1` object by the one message service:
@@ -48,6 +49,7 @@ timestamp in the context, and `Refs`, `Contract-Revision`, `Role`, `Areas` and
 ## Inputs
 
 - `<ref>` — the tracker work-item reference whose change folder holds the contract.
+- `<ref> <ref>` for `contract conflicts` — exactly two tracker work-item references whose stored current-repository contracts are compared; a missing or unreadable contract refuses with the existing classified identities.
 - `--from-file <path>` — the form, item, list or write pass a write reads. It is
   a file path, never stdin.
 - `--role <role>` — `contract-author`, `acceptance-author`, `pm`, `owner` or
@@ -160,6 +162,24 @@ timestamp in the context, and `Refs`, `Contract-Revision`, `Role`, `Areas` and
   none.
 - `contract ids` prints every identifier with its kind, status, home and
   revision. Neither reader writes a byte.
+- `contract conflicts <ref> <ref>` is the read-only same-repository conflict
+  verdict: it accepts exactly two refs, reads both stored current-repository
+  contracts, stamps both compiled scopes with the single current invocation
+  repository identity and the merge-base `lockClasses` table, and returns
+  `delivery.contract-conflicts.v1` (`verdict`, `conflictClass`, `lockClass`,
+  `reason`, `overlappingPaths`, `order`) with no file, event or commit written.
+  A hard overlap returns `serialize` with deterministic order (earliest stored
+  contract write first, lexicographic ref tie-break; argument order never
+  changes the result), a soft write overlap returns `parallel` with advisory
+  order, a one-writer/one-reader soft overlap returns
+  `parallel`/`read-only-overlap`, and disjoint or different-repository pairs
+  return `parallel`/`disjoint`; shared writes under `tests/` classify as
+  `test-overlap`, lockfiles and generated inventories as `generated-or-lockfile`,
+  and the rest as `write-overlap`. Identical relative paths in unrelated
+  repositories are not a conflict. Every contract path accepts the optional
+  additive `lock: hard` and required non-empty `lockReason` escalation fields;
+  a declaration naming `soft` or omitting or blanking `lockReason` is refused
+  at schema and parse time naming the field, and a hard path is never demoted.
 
 ## Path-sync from the diff
 

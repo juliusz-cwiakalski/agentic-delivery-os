@@ -91,7 +91,11 @@ describe("TC-WFRESH-004 watch-stale is watch-only in the closed sets", () => {
     ] as const) {
       expect(set as readonly string[], label).not.toContain("watch-stale");
     }
-    expect([...PROVIDER_RECORD_KINDS]).toEqual(["provider.park", "provider.announcement"]);
+    expect([...PROVIDER_RECORD_KINDS]).toEqual([
+      "provider.park",
+      "provider.announcement",
+      "provider.observation",
+    ]);
   });
 
   test("a stale reading produces no announcement and no park", async () => {
@@ -154,6 +158,7 @@ describe("TC-WFRESH-008 the watch path adds no cache, timer, refresher, schedule
 
   test("the provider family keeps exactly its declared subcommands", () => {
     expect(providerSubcommands(sourceOf(COMMANDS))).toEqual([
+      "explain",
       "migrate",
       "parks",
       "profile",

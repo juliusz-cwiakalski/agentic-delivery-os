@@ -52,10 +52,21 @@ export type StateServiceCommitOutcome = {
 /** The injected handlers the server routes to. */
 export type StateServiceServerHandlers = {
   readonly buildId: string;
-  /** The shard reads and writes target; the map still holds every served root. */
+  /** The shard reads and writes target when a frame carries no root selector. */
   readonly primaryRoot: string;
-  /** Every served shard root; the hello reply advertises them. */
+  /** Every initially served root; the hello reply advertises them. */
   readonly servedRoots: readonly string[];
+  /**
+   * Every canonical root currently under the host root (GH-417 AC-08): hello
+   * refreshes the served set from this so a root directory appearing after
+   * listen is advertised without a restart.
+   */
+  readonly listRoots?: () => readonly string[];
+  /**
+   * Admit one canonical root named by an explicit selector before serving it;
+   * true admits the root, false refuses it as unserved.
+   */
+  readonly admitRoot?: (root: string) => boolean;
   readonly now: () => number;
   /** Load (once) the group store's engine; a torn ledger refuses `state.store.torn`. */
   readonly load: (root: string) => StateServiceResult<StateServiceEngine>;
@@ -219,6 +230,23 @@ export const createStateServiceServer = (
   type ShardTarget = { readonly root: string; readonly shard: string };
   const engines = new Map<string, StateServiceEngine>();
   const loaded = new Set<string>();
+  // The dynamically served roots (GH-417 AC-08): initial roots plus every root
+  // discovered under the host root or lazily admitted from a root selector.
+  const served = new Set<string>(handlers.servedRoots);
+  const servedRoots = (): readonly string[] => {
+    for (const root of handlers.listRoots?.() ?? []) served.add(root);
+    return [...served].sort();
+  };
+  const ensureRoot = (root: string): boolean => {
+    if (served.has(root)) return true;
+    for (const listed of handlers.listRoots?.() ?? []) served.add(listed);
+    if (served.has(root)) return true;
+    if (handlers.admitRoot?.(root) === true) {
+      served.add(root);
+      return true;
+    }
+    return false;
+  };
   const keyOf = (target: ShardTarget): string => `${target.root}\u0000${target.shard}`;
 
   const ensureEngine = (target: ShardTarget): StateServiceEngine | undefined => {
@@ -249,7 +277,7 @@ export const createStateServiceServer = (
     readonly seq: number;
     readonly shard?: string;
   }[] =>
-    handlers.servedRoots.flatMap((root) =>
+    servedRoots().flatMap((root) =>
       servedShardKeys(root).map((shard) => ({
         root,
         shard,
@@ -264,15 +292,37 @@ export const createStateServiceServer = (
     return [];
   };
 
+  /** The root a frame explicitly names, and whether it named one. */
+  const explicitRootOf = (
+    frame: StateServiceRequestFrame,
+  ): { readonly root: string; readonly explicit: boolean } => {
+    if (frame.shard !== undefined) return { root: frame.shard.root, explicit: true };
+    switch (frame.operation) {
+      case "fence":
+      case "recoverFence":
+        return { root: frame.fence.root, explicit: true };
+      case "readStoreArtifact":
+      case "ensureStoreArtifact":
+        return { root: frame.artifact.root, explicit: true };
+      case "replaceDocument":
+        return { root: frame.document.root, explicit: true };
+      default:
+        return { root: handlers.primaryRoot, explicit: false };
+    }
+  };
+
   /**
    * The target a frame names: an explicit `{root, shard}` selector wins, an
-   * append whose requests all name one canonical ref targets that change shard,
-   * and everything else targets the primary group store.
+   * admin payload root targets that root's group store, an append whose requests
+   * all name one canonical ref targets that change shard, and everything else
+   * targets the primary group store.
    */
   const targetOf = (frame: StateServiceRequestFrame): ShardTarget => {
     if (frame.shard !== undefined) {
       return { root: frame.shard.root, shard: frame.shard.shard ?? "group" };
     }
+    const explicit = explicitRootOf(frame);
+    if (explicit.explicit) return { root: explicit.root, shard: "group" };
     const refs = new Set(
       requestsOf(frame)
         .map((request) => request.workItemRef)
@@ -386,7 +436,7 @@ export const createStateServiceServer = (
     readonly oldestAgeMs?: number;
   }[] => {
     const wanted = selector ?? "all";
-    const roots = handlers.servedRoots;
+    const roots = servedRoots();
     const facts: {
       shard: string;
       state: "known" | "unknown";
@@ -526,11 +576,22 @@ export const createStateServiceServer = (
       return { frame: "response", requestId, operation, body };
     };
 
+    const rootRefusal = (requestId: number, root: string): StateServiceFrame | undefined =>
+      ensureRoot(root)
+        ? undefined
+        : refusalFrame(
+            requestId,
+            refusalReason("service-unavailable", `the root ${root} is not served by this host`),
+          );
+
     const route = (frame: StateServiceRequestFrame): StateServiceFrame => {
       const requestId = frame.requestId;
       switch (frame.operation) {
         case "read": {
-          const engine = ensureEngine(targetOf(frame));
+          const target = targetOf(frame);
+          const refused = rootRefusal(requestId, target.root);
+          if (refused !== undefined) return refused;
+          const engine = ensureEngine(target);
           if (engine === undefined) {
             return refusalFrame(
               requestId,
@@ -546,7 +607,10 @@ export const createStateServiceServer = (
             : refusalFrame(requestId, read.error);
         }
         case "readRecords": {
-          const engine = ensureEngine(targetOf(frame));
+          const target = targetOf(frame);
+          const refused = rootRefusal(requestId, target.root);
+          if (refused !== undefined) return refused;
+          const engine = ensureEngine(target);
           if (engine === undefined) {
             return refusalFrame(
               requestId,
@@ -562,7 +626,10 @@ export const createStateServiceServer = (
             : refusalFrame(requestId, read.error);
         }
         case "fold": {
-          const engine = ensureEngine(targetOf(frame));
+          const target = targetOf(frame);
+          const refused = rootRefusal(requestId, target.root);
+          if (refused !== undefined) return refused;
+          const engine = ensureEngine(target);
           if (engine === undefined) {
             return refusalFrame(
               requestId,
@@ -576,11 +643,15 @@ export const createStateServiceServer = (
         }
         case "append": {
           const target = targetOf(frame);
+          const refused = rootRefusal(requestId, target.root);
+          if (refused !== undefined) return refused;
           const guarded = routeGuard(requestId, [frame.append], target);
           return guarded ?? commitRequests(requestId, "append", [frame.append], target);
         }
         case "appendBatch": {
           const target = targetOf(frame);
+          const refused = rootRefusal(requestId, target.root);
+          if (refused !== undefined) return refused;
           const guarded = routeGuard(requestId, frame.appendBatch.requests, target);
           return (
             guarded ?? commitRequests(requestId, "appendBatch", frame.appendBatch.requests, target)
@@ -588,6 +659,8 @@ export const createStateServiceServer = (
         }
         case "status": {
           const target = targetOf(frame);
+          const refused = rootRefusal(requestId, target.root);
+          if (refused !== undefined) return refused;
           const engine = ensureEngine(target);
           if (engine === undefined) {
             return refusalFrame(
@@ -639,10 +712,21 @@ export const createStateServiceServer = (
                 : frame.operation === "replaceDocument"
                   ? frame.document.root
                   : frame.shard.root;
+          const refusedRoot = rootRefusal(requestId, root);
+          if (refusedRoot !== undefined) return refusedRoot;
+          const target = targetOf(frame);
+          if (target.root !== root) {
+            return refusalFrame(
+              requestId,
+              refusalReason(
+                "service-unavailable",
+                "the root selector does not match the request target root",
+              ),
+            );
+          }
           if (auditedAdminOperation(frame.operation)) {
             auditWrite(frame.operation, root, requestId);
           }
-          const target = targetOf(frame);
           const shardAdminOperation =
             frame.operation === "verify" || frame.operation === "checkIntegrity";
           if (
@@ -720,19 +804,13 @@ export const createStateServiceServer = (
       if (closed) return [];
       buffer = concat(buffer, bytes);
       const output: Uint8Array[] = [];
+      const frames: Uint8Array[] = [];
+      let oversize: number | undefined;
       for (;;) {
         const declared = declaredLength(buffer);
         if (declared === undefined) break;
         if (declared > STATE_SERVICE_MAX_FRAME_BYTES) {
-          output.push(
-            encodeRefusalFrame(
-              lastRequestId + 1,
-              refusalReason(
-                "frame-oversize",
-                `the declared frame length ${declared} is above the ${STATE_SERVICE_MAX_FRAME_BYTES}-byte bound`,
-              ),
-            ),
-          );
+          oversize = declared;
           buffer = new Uint8Array(0);
           break;
         }
@@ -740,7 +818,28 @@ export const createStateServiceServer = (
         if (buffer.length < frameLength) break;
         const frameBytes = buffer.slice(0, frameLength);
         buffer = buffer.slice(frameLength);
-        output.push(processOne(frameBytes));
+        frames.push(frameBytes);
+      }
+      // Admit every canonical root an explicit selector names in this receive
+      // batch before a hello reply is built, so a client naming a newly created
+      // or not-yet-observed root sees it advertised in the same exchange.
+      for (const frameBytes of frames) {
+        const decoded = decodeStateServiceFrame(frameBytes);
+        if (!decoded.ok || decoded.value.frame !== "request") continue;
+        const explicit = explicitRootOf(decoded.value);
+        if (explicit.explicit) ensureRoot(explicit.root);
+      }
+      for (const frameBytes of frames) output.push(processOne(frameBytes));
+      if (oversize !== undefined) {
+        output.push(
+          encodeRefusalFrame(
+            lastRequestId + 1,
+            refusalReason(
+              "frame-oversize",
+              `the declared frame length ${oversize} is above the ${STATE_SERVICE_MAX_FRAME_BYTES}-byte bound`,
+            ),
+          ),
+        );
       }
       return output;
     };

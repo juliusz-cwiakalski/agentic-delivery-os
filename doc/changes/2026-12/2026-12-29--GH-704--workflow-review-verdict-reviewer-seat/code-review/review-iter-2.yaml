@@ -1,0 +1,122 @@
+iteration: 2
+version: 1
+mode: local
+work_item_ref: GH-704
+branch: fix/GH-704/workflow-review-verdict-reviewer-seat
+status: PASS
+summary: >-
+  Round 2 (reviewer seat, candidate de746780f, contract revision 6). RFIND-07 is confirmed fixed and closed by this verdict. The
+  remediation scopes the earned-round findings to the reviewer seat at both callers of reviewRoundsAllowed: noFurtherRound in
+  packages/cli/src/production.ts (raisedBy === "reviewer") and reviewRoundsAnswerOf in packages/cli/src/commands/review.ts for
+  reader === "reviewer", so the guard and the command agree. Verified through the worktree source (the installed jaiship is the
+  merge-base build 41961f1 and lacks the fix): a large-change mirror of GH-704's capsule answers review rounds allowed --reader
+  reviewer --round 2 with materialFindings 1 (only the reviewer's own finding; 4 before), a clean reviewer round-1 pass completes review
+  despite closed pre-code-reader material findings (allowed false, materialFindings 0, noFurtherRound true, state gates), and a
+  reviewer-raised material finding still earns round 2 and refuses completion; after a round-2 pass the round-3 request is refused and
+  review completes. The delivered TC-02 large-change arm and TC-05 command arm assert exactly these values and were red on the
+  round-1 source (round-1 probe R1-S stayed in review); the removal mutant at this head is killed. Candidate legs PROOF-01..06, 08, 09
+  PASS at de746780f with available evidence; guard suite 52/0, doc-conformance 347/0, privacy-release 7/0, typecheck 0, commit-range
+  lint PASS; 11/11 declared steps done, five source paths exactly as declared. Two non-material findings recorded: the reconciled spec
+  sentence over-generalizes the command scoping (the pre-code-reader query still counts every seat's findings by decision, and the
+  reviewer answer's escalation flag is now scoped too), and the PH-04 source edit sits in history under a docs-path commit subject.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 1
+  low: 1
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    rfind: RFIND-11
+    severity: medium
+    confidence: high
+    category: spec-compliance
+    materiality: useful
+    location: doc/spec/features/feature-workflow-family.md:107
+    message: >-
+      The section 3.4 sentence says the `review rounds allowed --reader` answer counts only findings raised by that reader seat, but
+      reviewRoundsAnswerOf (review.ts 945-948) scopes only reader === "reviewer"; reproduced: `--reader pre-code-reader --round 2` over
+      a reviewer-raised round-1 material finding answers allowed=true, materialFindings=1. Behaviour matches DEC-06/NG-02/API-3, so
+      this is spec precision, not a defect. The reviewer answer's `escalation` flag is likewise derived from reviewer-raised findings
+      only (mirror capsule: escalation=false despite pre-code-reader contract material findings); unpinned and unconsumed by any guard.
+    suggestion: >-
+      Reword to "`review rounds allowed --reader reviewer` and `review verdict --reader reviewer` count only reviewer-raised findings
+      for the round before and report escalation over them; the pre-code-reader query keeps counting every seat's findings", and add the
+      escalation clause to API-3.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-12
+    severity: low
+    confidence: high
+    category: process
+    materiality: cosmetic
+    location: packages/cli/src/commands/review.ts:946
+    message: >-
+      The PH-04 source edit (review.ts +7/-1, production.ts +17/-6) landed in 7718a32cf under the subject
+      `feat(GH-704): update doc/changes/2026-12/...`, while the PH-04-S01 step landing 99581f280 carries only the step event, so history
+      attributes the fix to a docs commit. Cause recorded in the PH-04 note: step admission reads the committed diff and rejected the
+      newly declared review.ts as unmodified.
+    suggestion: >-
+      History readability only. If it recurs, a tooling ticket so a reopened phase that adds a path can land its edit in the step
+      landing commit.
+    suppressed: false
+    published_url: null
+    published_at: null
+rfind_07_verification:
+  status: fixed and closed (verdict commit 07c377d27)
+  arm_command: "large-change mirror of GH-704's capsule (closed pre-code-reader RFIND-01..06, reviewer RFIND-07 material round 1, reviewer verdicts r1 fail / r2 pass): review rounds allowed --reader reviewer --round 2 -> allowed true, materialFindings 1 (RFIND-07 only; 4 on the round-1 source); closed pre-code-reader findings alone -> allowed false, materialFindings 0, reason 'round 2 is not earned'"
+  arm_guard_clean_pass: "reviewer round-1 pass + closed pre-code-reader material findings on a large change -> noFurtherRound true, workflow next completed review, state gates, reviewVerdictStands true"
+  arm_guard_reviewer_material: "reviewer round-1 pass + closed reviewer-raised round-1 material finding -> noFurtherRound false, completed undefined, state review, event count unchanged (delivered TC-02 second arm)"
+  arm_after_round_2_pass: "noFurtherRound true ('the round after the latest verdict (round 2) is refused'), workflow next completes review to gates"
+  delivered_tests: "TC-02 large-change arm and TC-05 command arm green on the candidate; removal mutant killed at de746780f (TC-01 red with production.ts and review.ts reverted); the same scenarios inverted on the round-1 source (R1-S stayed in review)"
+verification:
+  reviewed_candidate: de746780f05dcb84597588e5c14c4406586f871d
+  merge_base: 41961f18e8b87a73e6104ff5dd942f97258e17be
+  candidate_leg: "PROOF-01..03 and 09 PASS (31 tests), PROOF-04 PASS (21), PROOF-05 PASS (52), PROOF-06 PASS (347), PROOF-08 PASS (7) on candidate de746780f, tree 7d533fb1f, evidence bodies available; PROOF-07 is the manual-method obligation (no runnable command), discharged by reading the section 3.4 paragraph."
+  base_leg: "PROOF-01..06 and 09 ERROR unresolved-import, PROOF-08 FAIL (environment): the accepted RFIND-08 tooling limit; all attempted and non-stale at this head."
+  mutation: "obligation mutate GH-704 --id PROOF-05 --removal --role reviewer at de746780f: killed, exit 1 (evidence 09d73ba9). No declared fault set isolates the earned-round filter; isolation rests on the round-1 versus round-2 reproduction on the real source."
+  commands:
+    - "bun test tests/behaviour/workflow-guard-completion.test.ts tests/behaviour/review-finding-lifecycle.test.ts -> 52 pass, 0 fail (5 GH-704 cases)"
+    - "bun test tests/checks/doc-conformance.test.ts tests/checks/t5-current-truth.test.ts -> 347 pass, 0 fail"
+    - "bun test tests/checks/privacy-release.test.ts -> 7 pass, 0 fail"
+    - "pnpm typecheck -> exit 0"
+    - "./scripts/lint-commit-range.sh --base main-tools -> VERDICT PASS, 67 commits, 0 offending"
+    - "jaiship plan validate GH-704 -> valid (contract rev 6, tier full); jaiship lint change GH-704 -> pass (warnings: ci-mirror-missing on cited commands, criteria 81 words avg)"
+    - "scratch probes through the worktree source: .local/review-r2/repro-r2.log (R2-A, R2-B, R2-C)"
+  environment_note: "The installed jaiship is build 41961f1 (merge base) and lacks both fixes; live CLI reads still show the round-1 behaviour (review rounds allowed --reader reviewer --round 2 -> materialFindings 4). Verification ran through the branch source; the binary must be rebuilt and installed from this branch for the lane's own guard to use the fix."
+  owner_gate: "open item 1 'owner gate: irreversible requires sign-off' (owner, asked 2026-12-29T19:30:12Z) is unanswered; reported, not cleared by the reviewer. Bundle watchlist: ownerGateRequired false (touches: review.ts and production.ts import, workflow-guard-completion.test.ts test)."
+  staleness_note: "Candidate-leg evidence is recorded at de746780f; the findings (2be738293) and verdict (07c377d27) commits are evidence-only but move the head, so dod needs a fresh candidate-leg run at the final head."
+plan_audit:
+  declared_steps: 11
+  step_done_events: 11
+  gaps: []
+  scope: "diff touches exactly packages/cli/src/production.ts, packages/cli/src/commands/review.ts, tests/behaviour/workflow-guard-completion.test.ts, doc/spec/features/feature-workflow-family.md, .changeset/gh-704-workflow-review-verdict-reviewer-seat-minor.md plus the change folder; no SCOPE_DEVIATION"
+  evidence: "PH-04 step landings 99581f280/6666009ca/9cbcb35ce/6f0e5e805 (source edit in 7718a32cf, format fix b5fb5b082), phase commit refused as nothing stageable, recorded as deviation; PH-05 step landing cdd11f693 (doc-syncer), same deviation; delivery reopen (seq 78) and complete (seq 94) recorded; RFIND-07 resolved via PH-04-S01 in 93c472ee2"
+spec_audit:
+  AC-01: "PASS (TC-01, unchanged)"
+  AC-02: "PASS (TC-02 clean seed and the large-change arm with closed pre-code-reader finding complete review; reviewer-raised material finding refuses)"
+  AC-03: "PASS (TC-03, unchanged)"
+  AC-04: "PASS (review-finding-lifecycle 21 pass; payload keys and nextReviewerRound unchanged)"
+  AC-05: "PASS (candidate 52 pass; base legs ERROR on the accepted tooling limit; removal mutant killed)"
+  AC-06: "PASS (347 pass; section 3.4 carries both scoping rules and the pinned phrases; wording precision is RFIND-11)"
+  AC-07: "PASS (changeset names both scoping rules and a rollback covering production.ts, review.ts, the test file and the spec; privacy-release 7 pass)"
+  AC-08: "PASS (TC-05: reviewer query allowed false / materialFindings 0 over closed pre-code-reader finding; allowed true / materialFindings 1 over a reviewer-raised finding)"
+round_verdict: pass
+closed: [RFIND-07]
+reviewed_at: 2026-12-29T20:45:52Z
+next_step: PROCEED
+follow_ups: >-
+  PM: settle RFIND-11 (useful fact; a one-sentence spec/API-3 wording fix by doc-syncer or contract-author, or accept with expiry as for
+  RFIND-08..10) and RFIND-12 (cosmetic process) so the dod guard's findingsClosed fact is met; the irreversible owner gate remains
+  unsigned. Reviewer round 3 is not earned (round 2 carries no material finding).

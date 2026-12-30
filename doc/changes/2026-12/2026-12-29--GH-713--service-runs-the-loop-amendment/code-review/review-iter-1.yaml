@@ -1,0 +1,202 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-713
+branch: docs/GH-713/service-runs-the-loop-amendment
+status: PASS
+summary: "Docs-only plan amendment verified byte for byte. Section 11 of doc/planning/oss-tooling/delivery-master-plan.md carries the second dated 2026-12-29 entry at line 739, directly after the GH-703 2026-12-29 entry (lines 671-738) and before \"## 12. Kickoff and resume prompt\" (line 776), in the tight column-0 list form of the six entries above it; the entry is the ticket's 36-line code block with only the top-level marker moved to column 0 (reconstructed entry and delivered entry share sha256 aaee234e5965f47cba9dd7a65438cb55f852676fd9bb4b668555857015775321). The base plan with those 36 lines inserted after line 738 equals the delivered plan byte for byte (git diff --no-index exit 0), so every other line and all 13 top-level headings are identical to base, and the branch diff names only the plan outside the GH-713 change folder (36 insertions, 0 deletions, one hunk). All ten proofs record a fresh PASS on the merge candidate with evidence bodies; PROOF-01's removal mutation is killed. No material finding; the two useful findings record a base-leg tooling limitation outside this change and a disclosure gap in AC-03's proof set."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 2
+  info: 0
+materiality_breakdown:
+  material: 0
+  useful: 2
+  cosmetic: 0
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+criteria:
+  - id: AC-01
+    verdict: PASS
+    evidence: "Entry at plan line 739 with column-0 marker \"- 2026-12-29:\"; 35 continuation lines byte-identical to the ticket code block (2-space indent, no nested bullets, no whitespace-only line); placement after the GH-703 entry and before section 12; base plan + 36-line insert == delivered plan (exit 0). Design points enumerated by AC-01 are present verbatim (GH-562, GH-706..712 named; ask.route, landing.merge-policy, landing.engine-owned, jaiship status keys present). Proofs PROOF-01, PROOF-02, PROOF-03 PASS."
+  - id: AC-02
+    verdict: PASS
+    evidence: "git diff --stat origin/main-tools...HEAD: 6 files, 5 inside the GH-713 change folder and doc/planning/oss-tooling/delivery-master-plan.md (+36/-0, single hunk @@ -736,6 +736,42 @@); top-level heading list identical to base. Proofs PROOF-03, PROOF-04, PROOF-05 PASS."
+  - id: AC-03
+    verdict: PASS
+    evidence: "Candidate leg: PROOF-06 forbidden-literals 30/30, PROOF-07 privacy-literals 39/39, PROOF-08 planning-truth + doc-conformance 339/339, all exit 0. Direct scans on the delivered tree: pnpm check:forbidden-literals OK 7/7 classes 0 violations (userFacingDocs 289 files incl. the plan); pnpm check:privacy-literals OK 7807 files 0 violations. Reviewer attestation: no personal name, private path or prior-namespace label in the entry (grep probes over the 36 lines return no hit). See RFIND-01 (base leg) and RFIND-02 (proof disclosure)."
+  - id: AC-04
+    verdict: PASS
+    evidence: "cmd-06 (PROOF-09) exit 0 over doc/spec; independent case-insensitive grep for \"master plan\" over 86 tracked doc/spec files returns nothing; no doc/spec path in the diff (PROOF-04, PROOF-10 exit 0); doc-syncer reconciliation recorded by PH-02-S01 (commit 93e93e015, step.done by role doc-syncer)."
+proofs:
+  candidate_leg:
+    PROOF-01:
+      status: PASS
+      counts: "1/1"
+      evidence: "8d42b34e18289266e0629aa714a81954b7d8b2c860458b8e310b2239ad43e497"
+    PROOF-02:
+      status: PASS
+      counts: "1/1"
+      evidence: "0e4a4b6d3668edf73442b4aa92f261ff37560d4645cb4a5dfe1ee32a00a4a70a"
+    PROOF-03:
+      status: PASS
+      counts: "1/1"
+      evidence: "6ec5dbf01ccd736a407fa8c32adff3b3b91ff93d40917d07165697bb9f1009a6"
+    PROOF-04:
+      status: PASS
+      counts: "1/1"
+      evidence: "2d4ffe1fc8cc4aede18e1483ac2d662dcf60b72277ca15e640ee77bf135f45a1"
+    PROOF-05:
+      status: PASS
+      counts: "1/1"
+      evidence: e78dd3db5c68e7370d7d2bb462201f37c5a1e4c6e2537651f90d62c7aa7c2986
+    PROOF-06:
+      status: PASS
+      counts: "30/30"
+      evidence: fac348da8350e54e598a0f38977d948c46230f5d41b435a49583064e7390046d
+    PROOF-07:
+      status: PASS
+      counts: "39/39"
+      evidence: "1df0d32a9f749388493c01a4d8017961392106bd618b59b8d993d6d1c4df3410"
+    PROOF-08:
+      status: PASS
+      counts: "339/339"
+      evidence: f8fd70b95e23225597bbd8a8a3a9c37b00bc704bf4547d6c42d0760debbd4f3c
+    PROOF-09:
+      status: PASS
+      counts: "1/1"
+      evidence: "9b6d133b45565d58e47f901b7769219a087f4830ba1c45cf3ef1fde0f47bc181"
+    PROOF-10:
+      status: PASS
+      counts: "1/1"
+      evidence: "757accf39c7cb7483499e86d6fbd9c5066f1d35221023254157ac0a0622f0063"
+  base_leg:
+    PROOF-01:
+      status: FAIL
+      redKind: assertion-failure
+      expectedOnBase: red
+      note: "matches the declared expectation (snapshot absent on the merge base)"
+    PROOF-05:
+      status: FAIL
+      redKind: assertion-failure
+      expectedOnBase: red
+      note: "same command as PROOF-01"
+    PROOF-02:
+      status: PASS
+      expectedOnBase: green
+    PROOF-03:
+      status: PASS
+      expectedOnBase: green
+    PROOF-04:
+      status: PASS
+      expectedOnBase: green
+    PROOF-06:
+      status: PASS
+      counts: "30/30"
+      expectedOnBase: green
+    PROOF-07:
+      status: PASS
+      counts: "39/39"
+      expectedOnBase: green
+    PROOF-08:
+      status: ERROR
+      redKind: unresolved-import
+      expectedOnBase: green
+      note: "2 of 2 attempts: Cannot find package 'yaml' (tests/checks/doc-conformance.test.ts:10) in the materialized merge-base tree; not red, not a pass; see RFIND-01"
+    PROOF-09:
+      status: PASS
+      expectedOnBase: green
+    PROOF-10:
+      status: PASS
+      expectedOnBase: green
+    acceptance_scope:
+      status: REFUSED
+      code: change.ref.unresolved
+      note: "no obligation matches leg base scope acceptance; the change declares no acceptance tests (no security or data flag)"
+  mutation:
+    - id: PROOF-01
+      mode: removal
+      outcome: killed
+      exit: 1
+      evidence: "55f3e58893f22d2ad220a1140f6ede6b3f8758c688438f152a87da36e2ecd5ff"
+      note: "killed by the snapshot's absence in the reverted copy; cmd-04 content discrimination verified independently (base plan vs delivered plan exit 1)"
+    - id: PROOF-02
+      mode: scratch-discrimination
+      outcome: discriminating
+      note: "cmd-08 exits 1 on a file with a two-space-indented marker and 0 without; no plan fault set exists under .jaiship/mutation/"
+plan_audit:
+  artifact: "yaml:chg-GH-713-contract.yaml"
+  plan_validate: "verdict=valid tier=full readyForDevelopment=true"
+  lint_change: pass
+  steps:
+    PH-01-S01:
+      step_done: true
+      role: coder
+      commit: c624a20e2
+    PH-01-S02:
+      step_done: true
+      role: coder
+      commit: de7dd0a30
+      tests: "30/0, 39/0, 339/0"
+    PH-02-S01:
+      step_done: true
+      role: doc-syncer
+      commit: "93e93e015"
+  phase_evidence:
+    PH-01:
+      notes: present
+      phase_commit: "902c232b6"
+      test_result: present
+    PH-02:
+      notes: present
+      phase_commit: none
+      test_result: "cmd-05/06/04/07/08 exit 0"
+      note: "jaiship commit --from-phase PH-02 returned commit.staging-blocked-untracked because the step commit left the tree clean; the step commit 93e93e015 carries the phase's work and the deviation is disclosed in pm-notes"
+  gaps:
+    OPEN_PHASES: none
+    EVIDENCE_MISSING: none
+    SCOPE_DEVIATION: none
+watchlist:
+  touches: []
+  owner_gate_required: false
+other_observations:
+  - "jaiship verify change GH-713 reports verify.ledger.incomplete (result=partial, variant=lite, missing clarify_scope, specification, delivery, quality_gates, dod_check, pr_creation): the expected mid-lifecycle reading at state review; the pm-notes phase timestamps stay null by design under the typed workflow family."
+  - "Named tickets GH-703 (closed), GH-562 and GH-706..GH-712 (open) all show updatedAt before this change's delivery window (14:52-15:10 UTC), so no issue edit from this change is observed; tracker state is not machine-checked by any proof."
+  - "Ticket GH-713 updatedAt 10:44:12Z precedes delivery; the live ticket code block sha256 892b2a2ddcd24a577e68706dcb5039615f92a416efe01ee08978645a3d2ef120 equals the block the entry was compared against."
+  - "Bundle warning words-per-criterion (criteria 277 words, served whole) and missing handover section: both phases declare handsOver.required false, so no handover is owed."
+findings:
+  - id: F-1
+    rfind: RFIND-01
+    severity: low
+    confidence: high
+    category: process
+    materiality: useful
+    location: "packages/adapters/src/host/obligation-runner.ts:178"
+    message: "Base leg of PROOF-08 records ERROR unresolved-import on 2 of 2 attempts (Cannot find package 'yaml'): the merge base is materialized with git worktree add and carries no node_modules, so any bun suite importing an external package cannot record the declared expectedOnBase green. AC-03 remains established by the candidate PASS (339/339)."
+    suggestion: "File a ticket against the base-leg materialization to link or install dependencies in the materialized tree (or to record NOT_APPLICABLE with a named reason); until then read a base-leg unresolved-import as an environment result, never as a pass."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-02
+    severity: low
+    confidence: high
+    category: contract
+    materiality: useful
+    location: doc/changes/2026-12/2026-12-29--GH-713--service-runs-the-loop-amendment/chg-GH-713-contract.yaml
+    message: "The AC-03 clause on private labels, private paths and personal names is not mechanically established by its proofs: forbidden-literals scans only the prior-namespace seeds and privacy-literals' private-literal class is vacuous by design, yet PROOF-07's notProven does not say so; the clause is reviewer-attested (this round: no hit)."
+    suggestion: "Add to PROOF-07's notProven that the personal-name and private-path half of AC-03 is attested by the reviewer while the private-literal population is out-of-band, so no later round reads PROOF-07 as proof of that half."
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: "2026-12-29T15:20:00Z"
+next_step: PROCEED

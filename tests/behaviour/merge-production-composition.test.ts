@@ -3119,7 +3119,7 @@ describe("GH-565 AC-03 flag-off landing classification writes one shadow decisio
       const transactionsAfter = readMergeTransactions(harness.store, VG_PROD_REF);
       expect(transactionsAfter.ok && transactionsAfter.records).toEqual([]);
 
-      expect(STATE_ROUTED_KIND_COUNT).toBe(64);
+      expect(STATE_ROUTED_KIND_COUNT).toBe(65);
       expect(STATE_CHANGE_SHARD_KINDS).toHaveLength(16);
       expect(STATE_CHANGE_SHARD_KINDS).toContain("merge.landing-decision");
       expect(guard.calls).toEqual([]);

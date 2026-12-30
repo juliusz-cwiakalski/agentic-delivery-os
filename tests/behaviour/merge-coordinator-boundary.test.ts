@@ -54,7 +54,8 @@ const boundaryViolations = (root: string): string[] => {
   for (const file of sourceFiles(root)) {
     const lines = readFileSync(join(root, file), "utf8").split("\n");
     lines.forEach((line, index) => {
-      if (/\.(squashLand|refresh)\(/u.test(line)) {
+      // The provider-observation refresher is not the merge seam's refresh capability.
+      if (/\.squashLand\(|(?<!refresher)\.refresh\(/u.test(line)) {
         violations.push(`${file}:${index + 1} calls the local landing or refresh`);
       }
     });

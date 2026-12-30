@@ -43,7 +43,11 @@ import {
   resolveCredentialSourceKey,
   runHarnessExport,
 } from "@delivery-os/adapters/credentials";
-import { createNodeProcessPort, createUnixTransport } from "@delivery-os/adapters/daemon";
+import {
+  createNodeProcessPort,
+  createSupervisorAdapter,
+  createUnixTransport,
+} from "@delivery-os/adapters/daemon";
 import {
   acquireFileConfig,
   changeLockFilePath,
@@ -184,7 +188,10 @@ import {
   probeJiraMcp,
   resolveJiraTransportSelection,
 } from "@delivery-os/adapters/jira";
-import { createProviderQuotaTransport } from "@delivery-os/adapters/provider-quota";
+import {
+  createProviderQuotaTransport,
+  createProviderWatchMappings,
+} from "@delivery-os/adapters/provider-quota";
 import {
   findGitRoot,
   nodeRepositoryIo,
@@ -239,7 +246,12 @@ import {
   bundleReadReport,
   CHANGE_SECRET_PATTERNS,
   type ChangeRegisterGrammarValue,
+  type CompiledContractScope,
   type ContextBundleTicket,
+  type ContractConflictClass,
+  type ContractConflictLockClass,
+  type ContractConflictReason,
+  type ContractConflictVerdict,
   type CoordinatorSettings,
   type CoverageFileFact,
   changeFolderRecoveryGuidance,
@@ -249,6 +261,7 @@ import {
   classifyReviewSeatRound,
   classifyVerifyDocument,
   compareSeatBinding,
+  compileContractScope,
   composeMessage,
   computeDeliveryOrder,
   computeSpendReport,
@@ -288,11 +301,14 @@ import {
   deriveMessageAreas,
   deriveWorkflowShape,
   detectPriorNamespace,
+  dispatchLogFileName,
   dispatchLogsFamilyRoot,
+  dispatchLogsRefDirectory,
   EvaluateVerifyChange,
   emptyHandoverGate,
   emptyOpenItemsDocument,
   encodeStateServiceFrame,
+  evaluateContractConflict,
   evaluateCoordinatorRestartAdmission,
   evaluateHarnessModeAvailability,
   evaluateHeadCi,
@@ -356,6 +372,7 @@ import {
   LINT_CHANGE_GATE_SET,
   type LintChangeOutcome,
   type LintChangeRuntime,
+  type LockClassesRead,
   type LoopDelay,
   type LoopLogSink,
   type LoopSessionFacts,
@@ -410,6 +427,7 @@ import {
   parseHostIndexDocument,
   parseInstallRecord,
   parseLcovCoverage,
+  parseLockClasses,
   parseMutationFaultSet,
   parseOpenItemsValue,
   parsePlanMembers,
@@ -432,6 +450,7 @@ import {
   projectStateRoot,
   proposeFlags,
   protectedTouches,
+  providerCredentialEnvironmentEntries,
   queueParkRecordKey,
   type RecordedGateOutcome,
   rankBlockerQuestions,
@@ -613,7 +632,6 @@ import {
   type GateBatteryProcessTreeIdentity,
   HARNESS_KINDS,
   HARNESS_SUPPORTED_VERSION_WINDOW,
-  SUPPORTED_HARNESS_MODES,
   type HandoverState,
   type HarnessCapabilityDeclaration,
   type HarnessEnvironmentBuilder,
@@ -630,6 +648,7 @@ import {
   type HarnessSessionPort,
   type HarnessSpawnRunner,
   type HarnessSpawnStarter,
+  type HarnessStreamKind,
   type HarnessVersionProbe,
   type HarnessVersionVerdict,
   type HarnessVersionWindowOrigin,
@@ -721,6 +740,7 @@ import {
   type StateServiceClientTransportPort,
   type StateStoreIdentity,
   type StateStorePort,
+  SUPPORTED_HARNESS_MODES,
   type SupervisorPort,
   SYSTEMIC_BASE_FAILURE_CONFIRM_TIMEOUT_MS,
   SYSTEMIC_BASE_FAILURE_FILE_MAX_BYTES,
@@ -757,12 +777,17 @@ import {
   bindZoneFacts,
   effectivePeakRulesOf,
   evaluateEffectivePeakWindow,
+  evaluateProfileLifecycle,
+  evaluateProviderAdmissionObservations,
   nominateProviderProfile,
   normaliseZoneName,
   parseAndValidateProfileConfiguration,
   parseAndValidateProviderConfiguration,
   parseCredentialSourceKey,
+  persistProfileTarget,
   persistProviderResolution,
+  readProfileTarget,
+  refreshProviderObservations,
   resolveSeatBindingSet,
   type SeatBindingRecordValues,
   selectProfile,
@@ -823,7 +848,12 @@ import type {
   VerifyGatesBatteryGuardAcquisition,
   VerifyGatesCommandRuntime,
 } from "./commands/verify-gates.js";
-import { createDaemonCommandRuntime, resolveProjectDaemonSettings } from "./daemon-compose.js";
+import {
+  createDaemonCommandRuntime,
+  DAEMON_SUPERVISED_START_CONFIRM_POLL_MS,
+  DAEMON_SUPERVISED_START_CONFIRM_TIMEOUT_MS,
+  resolveProjectDaemonSettings,
+} from "./daemon-compose.js";
 import {
   type ConfigProgramOptions,
   type CoordinatorComposition,
@@ -1130,7 +1160,9 @@ export const composeProductionStateStore = (
   const lockRecord = availability.record;
   const serviceLockLive = availability.live && lockRecord !== undefined;
   const identified = availability.identified === true;
-  const ownScope = daemonScopeDigest(facts.identity.stateDirectory);
+  // GH-417 AC-08: the host-scoped service lock names the host root; every
+  // canonical project root under it is served by that one service.
+  const ownScope = daemonScopeDigest(facts.hostRoot);
   const servedRootOf = (record: NonNullable<typeof lockRecord>): "own" | "foreign" | "unknown" =>
     record.scope === undefined ? "unknown" : record.scope === ownScope ? "own" : "foreign";
   const servedRootPhrase = (root: "own" | "foreign" | "unknown"): string =>
@@ -1155,8 +1187,10 @@ export const composeProductionStateStore = (
     buildId: facts.buildId,
   };
   const unidentified = serviceLockLive && !identified;
+  // While the host service is live, every canonical root composes onto it; no
+  // root takes the file path or a foreign-root refusal (GH-417 AC-08).
   const serviceTransport =
-    serviceLockLive && identified && !facts.noService && lockServedRoot !== "foreign"
+    serviceLockLive && identified && !facts.noService
       ? (() => {
           try {
             return (
@@ -1899,6 +1933,8 @@ export type ProductionCompositionFacts = {
    * tests inject a port so a missing credential is proven without ambient state.
    */
   readonly credentials?: CredentialPort;
+  /** Optional provider quota transport seam (GH-420); production constructs the HTTP transport. */
+  readonly providerQuotaTransport?: QuotaTransport;
   /**
    * The injected git child runner. Production spawns the git binary; tests
    * inject branch and history facts without touching a checkout.
@@ -5400,6 +5436,33 @@ export const composeProductionResourceWorkerSpans = (input: {
   return { port: guard.ok ? guard.port : input.port };
 };
 
+/**
+ * The lane-owned file-backed output destinations beneath the dispatch-log
+ * family root (GH-417 API-6). The lane-output directory is a sibling of the
+ * observed log files so the operator log read keeps listing only its own files.
+ */
+const laneOutputPathsFor = (input: {
+  readonly familyRoot: string;
+  readonly ref: string;
+  readonly recordedAt: string;
+  readonly streamKind: HarnessStreamKind;
+  readonly attemptId?: string;
+  readonly iterationOrdinal?: number;
+}): { readonly stdoutPath: string; readonly stderrPath: string } => {
+  const directory = `${dispatchLogsRefDirectory(input.familyRoot, input.ref)}/lane-output`;
+  const stem = dispatchLogFileName({
+    recordedAt: input.recordedAt,
+    streamKind: input.streamKind,
+    segmentOrdinal: 1,
+    ...(input.attemptId === undefined ? {} : { attemptId: input.attemptId }),
+    ...(input.iterationOrdinal === undefined ? {} : { iterationOrdinal: input.iterationOrdinal }),
+  }).replace(/\.log$/u, "");
+  return {
+    stdoutPath: `${directory}/${stem}.stdout.log`,
+    stderrPath: `${directory}/${stem}.stderr.log`,
+  };
+};
+
 export const createProductionComposer = (facts: ProductionCompositionFacts): EntrypointComposer => {
   return (brand: BrandIdentity, invocation?: EntrypointInvocationFact) => {
     const environment = facts.environment;
@@ -6226,6 +6289,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         frame: "request",
         requestId: 2,
         operation: "status",
+        shard: { root: stateDirectory, shard: "group" },
       });
       if (!hello.ok || !request.ok) return { ok: false };
       const frames = await new Promise<readonly Uint8Array[] | undefined>((resolve) => {
@@ -6504,6 +6568,28 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         nowIso,
         landingPass: async () =>
           runDaemonLandingDuty === undefined ? { ok: true } : await runDaemonLandingDuty(),
+        providerObservation: {
+          resolve: () => {
+            const acquired = acquireProjectConfiguration(gitRootForConfig());
+            if (!acquired.ok) return undefined;
+            const resolved = resolveConfig({ sources: acquired.sources });
+            if (!resolved.ok) return undefined;
+            const providerParsed = parseAndValidateProviderConfiguration(resolved.value.values);
+            if (!providerParsed.ok) return undefined;
+            const profileParsed = parseAndValidateProfileConfiguration(
+              resolved.value.values,
+              providerParsed.config,
+            );
+            if (!profileParsed.ok) return undefined;
+            return {
+              profiles: profileParsed.config,
+              credentials: providerParsed.config.credentials,
+              credentialPort: credentials,
+              transport: providerQuotaTransport,
+              mappings: createProviderWatchMappings(),
+            };
+          },
+        },
       });
       // With no absolute `XDG_CONFIG_HOME` and no home the user configuration
       // root is unresolvable: `install` AND `uninstall` refuse with
@@ -7077,6 +7163,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       nowMs,
       newFenceToken,
       readChangeFolder,
+      // GH-439 PH-03 (AC-08): the commit path fence reads the committing
+      // change's compiled contract scope and the same-repository live lanes'
+      // compiled scopes against the merge-base lock class table before staging.
+      readPathFence: (input) => commitPathFenceFor(input),
       // GH-436 F-8: the shipped `commit --from-phase` reads the stored phase's
       // title and criteria from the contract and its confirmed handover entry,
       // so the derived message is served through the production composition and
@@ -8188,12 +8278,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ...(map === undefined ? {} : { protected: [...map.protected] }),
             ...(map === undefined ? {} : { contract: [...(map.flags.contract ?? [])] }),
           };
+          const lockClassesRead = await readLockClassesAtBase();
+          const repository = resolveProductionRepository(undefined, { persist: false });
+          const lockClasses =
+            lockClassesRead.status === "read" ? lockClassesRead.base.table : undefined;
           const entries = refs.map((ref) => {
-            const read = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, ref);
+            const read = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, ref, {
+              lockClassesRead,
+              ...(repository === undefined ? {} : { repository }),
+            });
             const stored = contractRead(ref);
             const contractFlags = contractConflictFlagsOf(
               stored.ok ? stored.document.flags.active : [],
             );
+            const storedWriteAt = storedContractWriteAt(ref);
             if (read.status === "unreadable") {
               return { ref, declaration: "unreadable" as const, scope: {}, contractFlags };
             }
@@ -8203,6 +8301,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               declaration: paths.length === 0 ? ("missing" as const) : ("declared" as const),
               scope: read.scope,
               contractFlags,
+              compiledScope: read.compiled,
+              ...(repository === undefined ? {} : { repository }),
+              ...(storedWriteAt === undefined ? {} : { storedWriteAt }),
             };
           });
           return {
@@ -8212,6 +8313,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               laneCap: resolved.lane.maxConcurrentLanes,
               patterns,
               surfaceMap: map === undefined ? "unreadable" : "read",
+              ...(lockClasses === undefined ? {} : { lockClasses }),
+              ...(repository === undefined ? {} : { repository }),
             }),
           };
         },
@@ -11472,11 +11575,32 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
     };
 
+    /**
+     * The declared provider credential environment entries (GH-721 AC-04),
+     * derived from the memoized project configuration so resolvable literal and
+     * environment-prefixed provider credentials pass into the harness child
+     * environment. An unreadable or invalid configuration yields no entries.
+     */
+    const providerCredentialEntries = (
+      existingNames: readonly string[],
+    ): readonly HarnessEnvironmentEntry[] => {
+      const { acquired, resolved } = projectConfigurationOnce;
+      if (!acquired.ok || resolved === undefined || !resolved.ok) return [];
+      const providerParsed = parseAndValidateProviderConfiguration(resolved.value.values);
+      if (!providerParsed.ok) return [];
+      return providerCredentialEnvironmentEntries(
+        providerParsed.config.credentials,
+        brand.environmentPrefix,
+        existingNames,
+        (reference) => credentials.resolve(reference).ok,
+      );
+    };
+
     /** Map the resolved allowlist onto descriptor entries (names and references only). */
     const harnessEnvironmentEntries = (
       settings: HarnessSettings,
-    ): readonly HarnessEnvironmentEntry[] =>
-      settings.environment.map((entry) =>
+    ): readonly HarnessEnvironmentEntry[] => {
+      const declared = settings.environment.map((entry) =>
         "credentialRef" in entry
           ? {
               kind: "credential" as const,
@@ -11496,6 +11620,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               ...(entry.valueFrom === "record" ? { valueFrom: "record" as const } : {}),
             },
       );
+      return [...declared, ...providerCredentialEntries(declared.map((entry) => entry.name))];
+    };
 
     /** The absolute temporary directory a session environment records; created mode 0700. */
     const ensureHarnessTemporaryDirectory = (): string | undefined => {
@@ -11723,6 +11849,20 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                       : { iterationOrdinal: context.iterationOrdinal }),
                   },
                   fs: dispatchLogFs,
+                }),
+              // GH-417 API-6/AC-12: production lanes inherit lane-owned files as
+              // stdout/stderr descriptors, so no daemon or state-service pipe
+              // carries lane output and writes continue across a stop/restart.
+              streamOutputFor: (context) =>
+                laneOutputPathsFor({
+                  familyRoot: dispatchLogRoot,
+                  ref: context.workItemRef,
+                  recordedAt: context.recordedAt,
+                  streamKind: context.streamKind,
+                  ...(context.attemptId === undefined ? {} : { attemptId: context.attemptId }),
+                  ...(context.iterationOrdinal === undefined
+                    ? {}
+                    : { iterationOrdinal: context.iterationOrdinal }),
                 }),
             })
           : createClaudeSession({
@@ -12382,7 +12522,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return dispatchProfileContext;
     };
 
-    const nominationPredicate = (): ReturnType<typeof nominateProviderProfile> => {
+    const providerQuotaTransport = facts.providerQuotaTransport ?? createProviderQuotaTransport();
+
+    const nominationPredicate = async (): Promise<ReturnType<typeof nominateProviderProfile>> => {
       const closedSet = [
         "provider.profile.absent",
         "provider.profile.invalid",
@@ -12428,16 +12570,85 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return { ok: false, refusal: { code, summary: profileParsed.error.detail } };
       }
       const zoneFactsFor = productionZoneFactsFor();
-      return nominateProviderProfile({
-        profiles: profileParsed.config,
-        probe: createResolvedProviderProbe(providerParsed.config.entries, nowMs(), zoneFactsFor, {
+      const evaluated = await evaluateProviderAdmissionObservations(
+        {
+          clock: { nowMs },
+          credentialPort: credentials,
+          transport: providerQuotaTransport,
+          mappings: createProviderWatchMappings(),
+          stateStore: store,
+          newFenceToken,
+        },
+        {
+          profiles: profileParsed.config,
+          credentials: providerParsed.config.credentials,
+          zoneFacts: zoneFactsFor,
+        },
+      );
+      if (!evaluated.ok) {
+        return {
+          ok: false,
+          refusal: {
+            code: "provider.profile.unavailable",
+            summary: `provider observation refresh failed (${evaluated.error.code})`,
+          },
+        };
+      }
+      const probe = createResolvedProviderProbe(
+        providerParsed.config.entries,
+        nowMs(),
+        zoneFactsFor,
+        {
           store,
           ...(profileParsed.config.watch === undefined
             ? {}
             : { watch: profileParsed.config.watch }),
-        }),
+        },
+      );
+      const selection = selectProfile({
+        profiles: profileParsed.config,
+        probe,
         nowMs: nowMs(),
         zoneFacts: zoneFactsFor,
+      });
+      const persisted = readProfileTarget(store);
+      if (!persisted.ok) {
+        return {
+          ok: false,
+          refusal: {
+            code: "provider.profile.unavailable",
+            summary: `profile target read failed (${persisted.error.code})`,
+          },
+        };
+      }
+      const lifecycle = evaluateProfileLifecycle({
+        profiles: profileParsed.config,
+        selection,
+        ...(persisted.value === undefined ? {} : { persisted: persisted.value }),
+        nowMs: nowMs(),
+      });
+      if (lifecycle.append && lifecycle.target !== undefined) {
+        const written = persistProfileTarget({
+          store,
+          fenceToken: newFenceToken(),
+          record: lifecycle.target,
+        });
+        if (!written.ok) {
+          return {
+            ok: false,
+            refusal: {
+              code: "provider.profile.unavailable",
+              summary: `profile target write failed (${written.error.code})`,
+            },
+          };
+        }
+      }
+      return nominateProviderProfile({
+        profiles: profileParsed.config,
+        probe,
+        nowMs: nowMs(),
+        zoneFacts: zoneFactsFor,
+        selection: lifecycle.selection,
       });
     };
 
@@ -13403,7 +13614,14 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * unreadable (RFIND-09): a read failure never establishes the "no durable
      * record" provisioning-pending fact.
      */
-    const liveDeclaredScopeOf = (ref: string, acquiredAt: string | undefined) => {
+    const liveDeclaredScopeOf = (
+      ref: string,
+      acquiredAt: string | undefined,
+      scopeOptions: {
+        readonly lockClassesRead?: LockClassesRead;
+        readonly repository?: string;
+      } = {},
+    ) => {
       const fact = durableLaneFactOf(ref);
       if (!fact.ok) return { ref, status: "unreadable" as const };
       return readLiveDeclaredScope({
@@ -13413,6 +13631,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         fs: notesFs,
         ...(acquiredAt === undefined ? {} : { acquiredAt }),
         ...(fact.recordedAt === undefined ? {} : { recordedAt: fact.recordedAt }),
+        ...(scopeOptions.lockClassesRead === undefined
+          ? {}
+          : { lockClassesRead: scopeOptions.lockClassesRead }),
+        ...(scopeOptions.repository === undefined ? {} : { repository: scopeOptions.repository }),
       });
     };
     /**
@@ -13422,17 +13644,31 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * still holds as provisioning pending (GH-686), re-resolving each
      * claim-fence round until readable.
      */
-    const resolveLiveDeclaredScopes = (refs: readonly string[]) => {
+    const resolveLiveDeclaredScopes = (
+      refs: readonly string[],
+      scopeOptions: {
+        readonly lockClassesRead?: LockClassesRead;
+        readonly repository?: string;
+      } = {},
+    ) => {
       const activeRead = readActiveLeases(store, nowMs());
-      const acquiredAtOf = (ref: string): string | undefined => {
+      const leaseOf = (ref: string) => {
         if (!activeRead.ok) return undefined;
-        const lease = activeRead.active.find(
+        return activeRead.active.find(
           (candidate) =>
             candidate.ref === ref && !isLeaseStale(candidate.heartbeatAgeMs, candidate.ttlMs),
         );
-        return lease?.acquiredAt;
       };
-      return refs.map((ref) => liveDeclaredScopeOf(ref, acquiredAtOf(ref)));
+      return refs.map((ref) => {
+        const lease = leaseOf(ref);
+        const repository = lease?.repository ?? scopeOptions.repository;
+        return liveDeclaredScopeOf(ref, lease?.acquiredAt, {
+          ...(scopeOptions.lockClassesRead === undefined
+            ? {}
+            : { lockClassesRead: scopeOptions.lockClassesRead }),
+          ...(repository === undefined ? {} : { repository }),
+        });
+      });
     };
     /**
      * The admission declared-scope facts (GH-472 AC-03, DEC-05/PROOF-03).
@@ -13447,11 +13683,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * scope keeps the delivered numeric-cap admission rather than admitting on
      * a scope nobody could read.
      */
-    const laneDeclaredScope = (
+    const laneDeclaredScope = async (
       repository: string,
       requestingRef: string,
       resume: boolean,
-    ):
+      lockClassesRead?: LockClassesRead,
+    ): Promise<
       | {
           readonly ok: true;
           readonly snapshot?: QueueDeclaredScope;
@@ -13463,7 +13700,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           readonly kind: "queue";
           readonly code: "queue.lease-conflict";
           readonly detail: string;
-        } => {
+        }
+    > => {
       const activeRead = resume
         ? readActiveLeases(store, nowMs(), { resuming: { repository, ref: requestingRef } })
         : readActiveLeases(store, nowMs());
@@ -13475,7 +13713,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         (lease) =>
           lease.repository === repository && !isLeaseStale(lease.heartbeatAgeMs, lease.ttlMs),
       );
-      const requested = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, requestingRef);
+      const requested = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, requestingRef, {
+        ...(lockClassesRead === undefined ? {} : { lockClassesRead }),
+        repository,
+      });
       if (requested.status === "unreadable") {
         if (!resume) return { ok: true, requestingScopeUnreadable: true };
         if (requested.rootAbsent === true) return { ok: true, requestingScopeUnreadable: false };
@@ -13495,11 +13736,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         requestingScopeUnreadable: false,
         snapshot: {
           requestedScope: requested.scope,
+          requestedCompiled: requested.compiled,
+          requestedRepository: repository,
           // GH-686: a live lane with no durable record yet, or a newly claimed
           // re-provisioning lease whose recorded worktree is absent, resolves
           // provisioning pending; a genuinely unreadable existing lane fails
           // closed. An in-checkout lane reads the invoking checkout (RFIND-22).
-          live: live.map((lease) => liveDeclaredScopeOf(lease.ref, lease.acquiredAt)),
+          live: live.map((lease) =>
+            liveDeclaredScopeOf(lease.ref, lease.acquiredAt, {
+              ...(lockClassesRead === undefined ? {} : { lockClassesRead }),
+              repository: lease.repository ?? repository,
+            }),
+          ),
         },
       };
     };
@@ -13733,9 +13981,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const ttlMs = leaseTtlMs;
         const isRetryableStateCode = (code: string): boolean =>
           code === "state.store.torn" || code === "state.lock.busy";
+        const lockClassesRead = await readLockClassesAtBase();
         let waitedMs = 0;
         for (;;) {
-          const scopeResult = laneDeclaredScope(repository, ref, resume);
+          const scopeResult = await laneDeclaredScope(repository, ref, resume, lockClassesRead);
           if (!scopeResult.ok) {
             if (scopeResult.kind === "queue") {
               return {
@@ -13784,7 +14033,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             },
             ...(scopeResult.snapshot === undefined ? {} : { declaredScope: scopeResult.snapshot }),
             ...(scopeResult.requestingScopeUnreadable ? { requestingScopeUnreadable: true } : {}),
-            resolveDeclaredScopes: (refs) => resolveLiveDeclaredScopes(refs),
+            resolveDeclaredScopes: (refs) =>
+              resolveLiveDeclaredScopes(refs, { lockClassesRead, repository }),
             sessionActivityRead: sessionActivityReadFor(settings),
             supportsSessionIntrospection: supportsSessionIntrospectionFor(),
           });
@@ -14277,6 +14527,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             harnessDeclaration(kind).lifecycleCapabilities.includes("session-introspection")),
         // GH-422 DM-8, DEC-8: the live seat read of `dispatch status`.
         seatFacts: statusSeatFacts,
+        // GH-420 API-09: the injected clock for observation age in status.
+        nowMs,
       }),
     };
 
@@ -14767,7 +15019,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 newestDaemon === undefined
                   ? null
                   : {
-                      state: newestDaemon.state,
+                      // A parked lane is non-delivering for the corroborator,
+                      // the same M2 evidence class as a detached lane.
+                      state: newestDaemon.state === "parked" ? "detached" : newestDaemon.state,
                       pid: newestDaemon.processId ?? null,
                       liveness:
                         newestDaemon.processId === undefined
@@ -15957,6 +16211,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               return { ok: appended.ok };
             },
             nowIso,
+            readConflicts: async (ref) => {
+              try {
+                return await sameRepositoryConflictEntriesFor(ref);
+              } catch {
+                return [];
+              }
+            },
           },
           { ref: changeRef },
         );
@@ -16839,6 +17100,57 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       return { ok: true, map: map.map, source: "merge-base" };
     };
     /**
+     * The lock-class table read at the merge base (GH-439 PH-02; DEC-01): the
+     * committed `.jaiship/config.yaml` at the merge base, never the working
+     * tree, so a change cannot widen the locks that classify it. An absent
+     * branch is a readable revision without a table; an unresolvable base, an
+     * absent declaration, an unparseable declaration or an invalid table is
+     * reported unreadable and resolves every declared path hard.
+     */
+    const readLockClassesAtBase = async (): Promise<LockClassesRead> => {
+      const mergeBase = await mergeBaseOf();
+      if (mergeBase === undefined) {
+        return {
+          status: "unreadable",
+          detail: "the merge base is unreadable; every declared path resolves hard",
+        };
+      }
+      let text: string | undefined;
+      try {
+        text = await gitBranches.readCommittedBlobAt({
+          ref: mergeBase,
+          path: COMMAND_POLICY_DECLARATION_PATH,
+          maxBytes: 256 * 1024,
+        });
+      } catch {
+        text = undefined;
+      }
+      if (text === undefined) {
+        return {
+          status: "unreadable",
+          detail: `no ${COMMAND_POLICY_DECLARATION_PATH} is readable at the merge base ${mergeBase}`,
+        };
+      }
+      const parsed = parseConfigYaml(text, "repository-committed", mergeBase);
+      if (!parsed.ok) {
+        return {
+          status: "unreadable",
+          detail: `${COMMAND_POLICY_DECLARATION_PATH} at the merge base ${mergeBase} does not parse`,
+        };
+      }
+      const declared = parsed.facts.values.lockClasses;
+      if (declared === undefined) return { status: "read", base: { ref: mergeBase } };
+      const lock = parseLockClasses(declared);
+      if (!lock.ok) {
+        const first = lock.failures[0];
+        return {
+          status: "unreadable",
+          detail: `the lock-class table at the merge base ${mergeBase} is invalid: ${first?.field ?? "lockClasses"} ${first?.detail ?? "is invalid"}`,
+        };
+      }
+      return { status: "read", base: { ref: mergeBase, table: lock.lockClasses } };
+    };
+    /**
      * One committed surface-map revision for the lint's map rules (GH-437
      * AC-04, AC-05): the declaration at `ref` through the delivered git read,
      * never the working tree. A ref that declares no `surfaceMap` branch is a
@@ -17066,6 +17378,198 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       } finally {
         rmSync(directory, { recursive: true, force: true });
       }
+    };
+    /** The first stored contract write instant for deterministic conflict order (DEC-04). */
+    const storedContractWriteAt = (ref: string): string | undefined => {
+      const located = contractStore.resolve(ref);
+      if (!located.ok) return undefined;
+      const event = readContractEvents(located.folder).find(
+        (candidate) => candidate.kind === "contract.written",
+      );
+      return event?.occurredAt;
+    };
+    type ProductionConflictEntry = {
+      readonly ref: string;
+      readonly refs: readonly string[];
+      readonly verdict: ContractConflictVerdict;
+      readonly conflictClass: ContractConflictClass;
+      readonly lockClass: ContractConflictLockClass;
+      readonly overlappingPaths: readonly string[];
+      readonly reason: ContractConflictReason;
+      readonly order: readonly string[];
+    };
+    /**
+     * GH-439 AC-06, AC-07: recompute same-repository conflict verdicts concerning
+     * one change from current stored contracts against live lanes and queue-ready
+     * changes. Read-only: no state, event or contract write; another-repository
+     * lane or entry is excluded, and a pair without an overlap is omitted.
+     */
+    const sameRepositoryConflictEntriesFor = async (
+      changeRef: string,
+    ): Promise<readonly ProductionConflictEntry[]> => {
+      const currentRead = contractRead(changeRef);
+      if (!currentRead.ok) return [];
+      const repository = resolveProductionRepository(undefined, { persist: false });
+      const lockClassesRead = await readLockClassesAtBase();
+      const lockClasses =
+        lockClassesRead.status === "read" ? lockClassesRead.base.table : undefined;
+      const currentStoredAt = storedContractWriteAt(changeRef);
+      const currentScope: CompiledContractScope = compileContractScope({
+        ref: changeRef,
+        revision: currentRead.document.revision,
+        work: currentRead.document.work,
+        ...(lockClasses === undefined ? {} : { lockClasses }),
+        ...(repository === undefined ? {} : { repository }),
+        ...(currentStoredAt === undefined ? {} : { storedWriteAt: currentStoredAt }),
+      });
+      const candidates = new Map<string, string | undefined>();
+      const addCandidate = (ref: string, candidateRepository: string | undefined): void => {
+        if (ref === changeRef || candidates.has(ref)) return;
+        candidates.set(ref, candidateRepository);
+      };
+      const active = readActiveLeases(store, nowMs());
+      if (active.ok) {
+        for (const lease of active.active) {
+          if (lease.heartbeatAgeMs > lease.ttlMs) continue;
+          addCandidate(lease.ref, lease.repository);
+        }
+      }
+      const queueEntries = readQueueEntries(store);
+      if (queueEntries.ok) {
+        for (const entry of queueEntries.latest) addCandidate(entry.ref, entry.repository);
+      }
+      const orderedCandidates = [...candidates.entries()].sort((left, right) =>
+        left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0,
+      );
+      const conflicts: ProductionConflictEntry[] = [];
+      for (const [otherRef, recordedRepository] of orderedCandidates) {
+        if (
+          repository !== undefined &&
+          recordedRepository !== undefined &&
+          recordedRepository !== repository
+        ) {
+          continue;
+        }
+        const otherRead = contractRead(otherRef);
+        if (!otherRead.ok) continue;
+        const otherRepository = recordedRepository ?? repository;
+        const otherStoredAt = storedContractWriteAt(otherRef);
+        const otherScope = compileContractScope({
+          ref: otherRef,
+          revision: otherRead.document.revision,
+          work: otherRead.document.work,
+          ...(lockClasses === undefined ? {} : { lockClasses }),
+          ...(otherRepository === undefined ? {} : { repository: otherRepository }),
+          ...(otherStoredAt === undefined ? {} : { storedWriteAt: otherStoredAt }),
+        });
+        const payload = evaluateContractConflict(currentScope, otherScope);
+        if (payload.reason === "different-repository" || payload.reason === "no-overlap") {
+          continue;
+        }
+        const refs = changeRef < otherRef ? [changeRef, otherRef] : [otherRef, changeRef];
+        conflicts.push({
+          ref: otherRef,
+          refs,
+          verdict: payload.verdict,
+          conflictClass: payload.conflictClass,
+          lockClass: payload.lockClass,
+          overlappingPaths: payload.overlappingPaths,
+          reason: payload.reason,
+          order: payload.order,
+        });
+      }
+      return conflicts;
+    };
+    /**
+     * GH-439 PH-03 (AC-08, DEC-07): read the committing change's compiled
+     * scope and every same-repository live lane's compiled paths for the commit
+     * path fence, excluding the change's own lane and other repositories. The
+     * read is read-only: no state, event or contract write.
+     */
+    const commitPathFenceFor = async (input: {
+      readonly changeRef: string;
+      readonly candidatePaths: readonly string[];
+      readonly declaredPaths: readonly string[];
+    }) => {
+      const { changeRef, declaredPaths } = input;
+      const repository = resolveProductionRepository(undefined, { persist: false });
+      const lockClassesRead = await readLockClassesAtBase();
+      const lockClasses =
+        lockClassesRead.status === "read" ? lockClassesRead.base.table : undefined;
+      const currentRead = contractRead(changeRef);
+      let compiled:
+        | readonly {
+            readonly path: string;
+            readonly access: "read" | "write";
+            readonly lockClass: "hard" | "soft";
+          }[]
+        | undefined;
+      if (currentRead.ok) {
+        const scope = compileContractScope({
+          ref: changeRef,
+          revision: currentRead.document.revision,
+          work: currentRead.document.work,
+          ...(lockClasses === undefined ? {} : { lockClasses }),
+          ...(repository === undefined ? {} : { repository }),
+        });
+        compiled = scope.paths.map((entry) => ({
+          path: entry.path,
+          access: entry.access === "write" ? "write" : "read",
+          lockClass: entry.lockClass === "soft" ? "soft" : "hard",
+        }));
+      }
+      const liveLocks: {
+        readonly ref: string;
+        readonly repository?: string;
+        readonly paths: readonly {
+          readonly path: string;
+          readonly access: "read" | "write";
+          readonly lockClass: "hard" | "soft";
+        }[];
+      }[] = [];
+      const activeRead = readActiveLeases(store, nowMs());
+      if (activeRead.ok) {
+        for (const lease of activeRead.active) {
+          if (lease.ref === changeRef) continue;
+          if (lease.heartbeatAgeMs > lease.ttlMs) continue;
+          if (
+            repository !== undefined &&
+            lease.repository !== undefined &&
+            lease.repository !== repository
+          ) {
+            continue;
+          }
+          const leaseRepository = lease.repository ?? repository;
+          const resolved = liveDeclaredScopeOf(lease.ref, lease.acquiredAt, {
+            lockClassesRead,
+            ...(leaseRepository === undefined ? {} : { repository: leaseRepository }),
+          });
+          let paths = resolved.status === "resolved" ? resolved.compiled?.paths : undefined;
+          if (paths === undefined) {
+            const read = readDeclaredScopePaths({ changesDirectory, fs: notesFs }, lease.ref, {
+              lockClassesRead,
+              ...(leaseRepository === undefined ? {} : { repository: leaseRepository }),
+            });
+            if (read.status === "resolved") paths = read.compiled?.paths;
+          }
+          if (paths === undefined || paths.length === 0) continue;
+          liveLocks.push({
+            ref: lease.ref,
+            ...(leaseRepository === undefined ? {} : { repository: leaseRepository }),
+            paths: paths.map((entry) => ({
+              path: entry.path,
+              access: entry.access === "write" ? "write" : "read",
+              lockClass: entry.lockClass === "soft" ? "soft" : "hard",
+            })),
+          });
+        }
+      }
+      return {
+        ...(repository === undefined ? {} : { repository }),
+        ...(compiled === undefined ? {} : { compiled }),
+        declared: declaredPaths,
+        liveLocks,
+      };
     };
     const contractRuntime: import("./commands/contract.js").ContractCommandRuntime = {
       readFile: (path) => {
@@ -17300,6 +17804,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         } catch {
           return false;
         }
+      },
+      // GH-439 PH-02 (AC-03, AC-04; DEC-03, DEC-04): both stored contracts are
+      // read under one invocation repository identity and the merge-base lock
+      // table; an unresolved identity compares conservatively as same.
+      conflictContext: async () => {
+        const repository = resolveProductionRepository(undefined, { persist: false });
+        return {
+          lockClasses: await readLockClassesAtBase(),
+          ...(repository === undefined ? {} : { repository }),
+          storedWriteAt: storedContractWriteAt,
+        };
       },
       // GH-437 PH-02 (AC-02, AC-15; DEC-03, DEC-04): the proposal's injected
       // sources. The map and the review diff are read at the merge base; the
@@ -17805,6 +18320,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       state: (ref) => foldedStateOf(ref),
       ownerAddOns: (ref) => ownerAddOnReportOf(ref),
       readReviewSeats: (changeRef: string) => reviewSeatReaderFor(changeRef),
+      readConflicts: async (ref) => {
+        try {
+          return await sameRepositoryConflictEntriesFor(ref);
+        } catch {
+          return [];
+        }
+      },
       // GH-436 DEC-17, AC-32: the brief reports the fetch rate per role and
       // phase and the served-read amplification from the host-local store. Both
       // are reported signals against their targets, never a gate; a missing or
@@ -17910,6 +18432,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           return verdict === "pass" || verdict === "skipped";
         });
       };
+      // GH-704: only reviewer-seat verdicts keyed by the real review-command
+      // identity count. A pre-code-reader, legacy or closeout-ingested verdict
+      // is ignored, so no reviewer-seat verdict leaves both facts unknown and
+      // fails closed.
       const latestReviewRound = (():
         | { readonly round: number; readonly pass: boolean }
         | undefined => {
@@ -17920,6 +18446,15 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           const iteration = payload?.iteration;
           const verdict = payload?.verdict;
           if (typeof iteration !== "number" || typeof verdict !== "string") continue;
+          const reviewerKey = deriveCapsuleEventKey([
+            changeRef,
+            "review.verdict",
+            "reviewer",
+            "round",
+            String(iteration),
+            verdict,
+          ]);
+          if (event.eventKey !== reviewerKey) continue;
           if (latest === undefined || iteration >= latest.round) {
             latest = { round: iteration, pass: verdict === "pass" };
           }
@@ -18291,17 +18826,22 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return changed.length > 0;
       })();
       // `noFurtherRound`: `review rounds allowed` refuses the round after the
-      // latest recorded verdict. No verdict is unknown, never "no further round".
+      // latest recorded verdict. Only reviewer-seat findings (raisedBy
+      // reviewer) earn the reviewer's next round, so a closed pre-code-reader
+      // material finding never earns it. No verdict is unknown, never "no
+      // further round".
       const noFurtherRound = ((): boolean | undefined => {
         if (latestReviewRound === undefined) return undefined;
         const answer = reviewRoundsAllowed({
           reader: "reviewer",
           round: latestReviewRound.round + 1,
-          findings: foldedFindings.map((finding) => ({
-            ...(finding.materiality === undefined ? {} : { materiality: finding.materiality }),
-            ...(finding.category === undefined ? {} : { category: finding.category }),
-            ...(finding.round === undefined ? {} : { round: finding.round }),
-          })),
+          findings: foldedFindings
+            .filter((finding) => finding.raisedBy === "reviewer")
+            .map((finding) => ({
+              ...(finding.materiality === undefined ? {} : { materiality: finding.materiality }),
+              ...(finding.category === undefined ? {} : { category: finding.category }),
+              ...(finding.round === undefined ? {} : { round: finding.round }),
+            })),
           largeChange: isLargeChange(document),
         });
         return !answer.allowed;
@@ -18897,11 +19437,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         const parsed = contractYamlParse(text);
         return parsed.ok ? { ok: true as const, value: parsed.value } : { ok: false as const };
       },
-      // GH-599: the reviewer-seat resolution seam for `review round-start`.
-      // Pure local resolution over the current provider configuration and the
-      // delivered recorded-unavailability probe: no live quota fetch, watch
-      // transport call, credential read or state write.
-      resolveReviewerSeat: (input) => {
+      // The reviewer-seat resolution seam for `review round-start`: refresh
+      // stale or absent chain provider observations through the shared refresh
+      // seam before the synchronous recorded-unavailability probe and pure
+      // selection. Fresh observations reuse with zero fetch and zero write.
+      resolveReviewerSeat: async (input) => {
         const acquired = acquireProjectConfiguration(gitRootForConfig());
         if (!acquired.ok) {
           return {
@@ -18953,6 +19493,27 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             ok: false as const,
             code: "provider.profile.invalid",
             summary: `peak zone ${knownZone} cannot be resolved by this composition`,
+          };
+        }
+        const refreshed = await refreshProviderObservations(
+          {
+            clock: { nowMs },
+            credentialPort: credentials,
+            transport: providerQuotaTransport,
+            mappings: createProviderWatchMappings(),
+            stateStore: store,
+          },
+          {
+            profiles: profileParsed.config,
+            credentials: providerParsed.config.credentials,
+            zoneFacts: zoneFactsFor,
+          },
+        );
+        if (!refreshed.ok) {
+          return {
+            ok: false as const,
+            code: "provider.profile.unavailable",
+            summary: `provider observation refresh failed (${refreshed.error.code})`,
           };
         }
         const probe = createResolvedProviderProbe(
@@ -19384,7 +19945,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       provider: createProductionProviderComposition({
         clock: { nowMs },
         credentialPort: credentials,
-        transport: createProviderQuotaTransport(),
+        transport: providerQuotaTransport,
         sleep: {
           sleep: (milliseconds) =>
             new Promise<void>((resolve) => {
@@ -20120,35 +20681,107 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // The definitions source reads (GH-415 DM-7): the two local reads over
       // the injected runner, composed here so no install surface names a spawn.
       const installSourceRead = createInstallSourceRead({ runner: processGitRunner });
+      const installPlatform =
+        process.platform === "darwin" ? "darwin" : process.platform === "win32" ? "win32" : "linux";
+      const installUnit = `${brand.binaryName}-daemon.service`;
+      const installStartCommand = `${brand.binaryName} daemon start`;
+      const installSupervisorConfigDirectory = supervisorConfigDirectoryFor({
+        environment,
+        homeDirectory,
+      });
+      const installSupervisor = () =>
+        facts.supervisor ??
+        createSupervisorAdapter({
+          platform: installPlatform,
+          configDirectory: installSupervisorConfigDirectory ?? daemonDirectory,
+          unit: installUnit,
+          scope: daemonScopeDigest(daemonDirectory),
+          environmentName: stateScopeEnvironmentName(brand.environmentPrefix),
+          stateDirectory: hostRoot,
+        });
+      const installSupervisorFacts = (): { readonly supervised: boolean } => {
+        try {
+          const inspection = installSupervisor().inspect();
+          return { supervised: inspection.supported && inspection.descriptor.installed };
+        } catch {
+          return { supervised: false };
+        }
+      };
+      const readDaemonInstallStatus = async (): Promise<{
+        readonly running: boolean;
+        readonly instanceId?: string;
+        readonly pid?: number;
+      }> => {
+        const read = await daemonRuntime.status({ live: false });
+        if (typeof read !== "object" || read === null || !("data" in read)) {
+          return { running: false };
+        }
+        const data = (read as { readonly data?: unknown }).data;
+        if (typeof data !== "object" || data === null) return { running: false };
+        const snapshot = data as {
+          readonly instance?: { readonly instanceId?: unknown; readonly pid?: unknown };
+          readonly heartbeat?: { readonly state?: unknown };
+        };
+        const running = snapshot.heartbeat?.state === "running";
+        const instance = snapshot.instance;
+        if (!running) return { running: false };
+        return {
+          running: true,
+          ...(typeof instance?.instanceId === "string" ? { instanceId: instance.instanceId } : {}),
+          ...(typeof instance?.pid === "number" ? { pid: instance.pid } : {}),
+        };
+      };
+      let stoppedInstanceId: string | undefined;
       const daemonPort: InstallDaemonPort = {
         status: async () => {
-          const read = await daemonRuntime.status({ live: false });
-          if (typeof read !== "object" || read === null || !("data" in read)) {
-            return { running: false };
-          }
-          const data = (read as { readonly data?: unknown }).data;
-          if (typeof data !== "object" || data === null) return { running: false };
-          const snapshot = data as {
-            readonly instance?: { readonly instanceId?: unknown; readonly pid?: unknown };
-            readonly heartbeat?: { readonly state?: unknown };
+          const snapshot = await readDaemonInstallStatus();
+          const supervisor = installSupervisorFacts();
+          return {
+            ...snapshot,
+            supervised: supervisor.supervised,
+            startCommand: installStartCommand,
           };
-          const running = snapshot.heartbeat?.state === "running";
-          const instance = snapshot.instance;
-          return running
-            ? {
-                running: true,
-                ...(typeof instance?.instanceId === "string"
-                  ? { instanceId: instance.instanceId }
-                  : {}),
-                ...(typeof instance?.pid === "number" ? { pid: instance.pid } : {}),
-              }
-            : { running: false };
         },
         stop: async () => {
+          const before = await readDaemonInstallStatus();
           const stopped = await daemonRuntime.stop({ mode: "drain" });
-          return typeof stopped === "object" && stopped !== null && "data" in stopped
-            ? { ok: true }
-            : { ok: false };
+          if (typeof stopped !== "object" || stopped === null || !("data" in stopped)) {
+            return { ok: false };
+          }
+          stoppedInstanceId = before.instanceId;
+          return { ok: true };
+        },
+        startSupervised: async () => {
+          const started = installSupervisor().start({ unit: installUnit });
+          if (!started.ok) {
+            return { ok: false, code: started.code, detail: started.detail };
+          }
+          const deadline =
+            (facts.clock?.nowMs() ?? Date.now()) + DAEMON_SUPERVISED_START_CONFIRM_TIMEOUT_MS;
+          for (;;) {
+            const snapshot = await readDaemonInstallStatus();
+            if (
+              snapshot.running &&
+              snapshot.instanceId !== undefined &&
+              snapshot.instanceId !== stoppedInstanceId &&
+              snapshot.pid !== undefined
+            ) {
+              return {
+                ok: true,
+                instance: { instanceId: snapshot.instanceId, pid: snapshot.pid },
+              };
+            }
+            if ((facts.clock?.nowMs() ?? Date.now()) >= deadline) {
+              return {
+                ok: false,
+                code: "daemon.state-recovery-failed",
+                detail: "no-fresh-daemon-instance",
+              };
+            }
+            await new Promise<void>((resolve) => {
+              setTimeout(resolve, DAEMON_SUPERVISED_START_CONFIRM_POLL_MS);
+            });
+          }
         },
       };
       const stateServiceStatus: NonNullable<

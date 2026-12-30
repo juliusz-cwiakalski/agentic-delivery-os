@@ -3,11 +3,11 @@ ados_distribution: internal
 id: TEST-SPEC-RESIDENT-DAEMON
 status: Current
 created: 2026-11-08
-last_updated: 2026-12-07
+last_updated: 2026-12-29
 owners: ["engineering"]
 service: delivery-os
 links:
-  related_changes: ["GH-238", "GH-286", "GH-290", "GH-294", "GH-436"]
+  related_changes: ["GH-238", "GH-286", "GH-290", "GH-294", "GH-436", "GH-420", "GH-417"]
   feature_spec: doc/spec/features/feature-resident-daemon.md
 ---
 
@@ -30,6 +30,8 @@ blocks, or claims a false all-clear; if a watch emits a silent empty stream; if
 the resident poller exceeds its configured rate; if `install` silently no-ops on
 an unsupported platform; or if a merge invocation becomes reachable from the
 daemon composition.
+
+The suite also protects the GH-417 guarantees: both daemon renderers carry `KillMode=process` with no unit dependency and supervisor start confirms active state through the service manager; repeated stop/start cycles keep one daemon owner and leave healthy lane process trees alive; cross-process and in-process `drain` stops report the detached lanes (`detached_lanes=<count>` and each `detached_lane=<ref>`) and `daemon status` lists them; an `install --stop-daemon` swap restarts only a supervised daemon (fresh instance, `drained-and-started-again`) and reports `stopped-not-supervised` with `jaiship daemon start` when unsupervised; one host-scoped state service, lock, socket and logical database serve every canonical root under the host root with lazy admission and no foreign-root fallback while live; startup reconciliation recognizes survivors by census or vouched launch identity, parks unvouchable lanes without relaunch and quarantines claimed capacity; process capacity releases only on confirmed finish, kernel-checked identity absence or service-manager report, and external-operation capacity only on effect-owner terminal provider evidence; and lane output is file-backed with no parent pipe.
 
 The suite also protects the production mount: the family is prompt-required and
 composed unconditionally, so an absent optional input degrades one shape instead
@@ -92,7 +94,12 @@ derived from durable state at every projection.
   commit `logSince` path-set match and its fail-closed `unknown` outcomes
   (a mismatch is `not-found`, multiple commits are `unreadable`, neither carries
   a SHA), the DM-18 `attempt: 0` redrive detection, replay idempotency of the
-  intent append, and the concurrent same-key dedupe under one fence.
+  intent append, and the concurrent same-key dedupe under one fence; GH-417
+  covers external-operation capacity releasing only on a terminal applied or
+  failed `CommandReceiptRecord` with provider evidence for the linked `effectId`,
+  through both receipt append and the outbox drainer, while timeout, lane
+  finish, process absence, empty evidence and another `effectId` keep the
+  capacity quarantined.
 - `tests/behaviour/config-resolver.test.ts` — the daemon and poll branches plus
   the state-directory scope: the production brand prefix shape
   (`<PREFIX>_STATE_DIR`, one separator), the installed unit's `Environment=`
@@ -133,11 +140,27 @@ derived from durable state at every projection.
   classification, evidence-insufficient hold, ledger resume, one restart per
   interruption, terminal budget exhaustion, typed question, unreadable-state
   refusal, the folded active park count, the measured duplicate count, and zero
-  duplicated artifacts.
+  duplicated artifacts; GH-417 covers recorded execution identity, process-group
+  census recognition, vouched re-presented launch recognition, parking an
+  unvouchable lane without relaunch or assumed death, and capacity quarantine
+  until census evidence.
 - `tests/behaviour/daemon-lane-supervision.test.ts` — claim/spawn/record/observe/
   release, no in-process delivery work, the supervise-only degradation, prefill
   safety, corroborated-stall handling with restart admission, and the distinct
-  lane execution set.
+  lane execution set; also the GH-420 resident-daemon provider-observation duty:
+  the optional `providerObservation` runtime port runs only on the existing
+  heartbeat-cycle cadence with no new cadence configuration key, invokes the
+  shared refresh seam over preference-chain providers using validity-aware reuse
+  (clear and floor failures to `maxAgeSeconds`, `provider-outage` below the 300s
+  failure park TTL, credential failures below the 900s credential park TTL, a
+  parked quota token-limit only before its governing reset, with `reset_missing`
+  stale), re-probes after the failure park TTL or a passed governing reset and
+  recovers `clear`, derives history-derived projection samples from persisted
+  `provider.observation` history with the effective projection rules and no
+  injected samples (daemon and admission deriving identical will-exhaust parks),
+  fetches and persists exactly once when stale, and persists only bounded
+  `provider.observation` records and `quota-headroom` parks, while watch status
+  stays write-free and fetch-free.
 - `tests/behaviour/daemon-preemption.test.ts` — pending active-session
   preemption, boundary apply, restart re-evaluation, immediate no-session apply,
   and single-flight.
@@ -152,7 +175,10 @@ derived from durable state at every projection.
 - `tests/behaviour/daemon-supervisor-install.test.ts` — scoped systemd unit,
   linger enablement and rollback, uninstall scoping, unsupported platforms, and
   a composition with no supported adapter refusing instead of reporting
-  installed.
+  installed; GH-417 covers `KillMode=process` with no unit dependency on both
+  renderers, supervisor start confirming active state, and repeated drain and
+  immediate stop and start cycles signalling only owned daemon pids, keeping
+  healthy lane process trees alive and keeping one daemon owner.
 - `tests/behaviour/commit-act.test.ts`, `commit-convergence.test.ts`,
   `phase-atomic.test.ts` — the additive `logSince` read, the production
   atomic phase-mode wrapper writing the intent before the commit, the owner's
@@ -190,7 +216,11 @@ derived from durable state at every projection.
   acquisition), and the bounded stop latency.
 - `tests/behaviour/daemon-stop-safety.test.ts` — zero signals for a non-positive
   recorded pid with the classified refusal, and exactly one signal for an
-  addressable record.
+  addressable record; GH-417 covers the cross-process drain stop waiting for the
+  terminal release and detached lane, rendering `detached_lanes=<count>` and
+  each `detached_lane=<ref>`, the same `detachedLanes` shape in-process, and a
+  typed timeout refusal naming the missing release with no lane signal and no
+  capacity release.
 - `tests/behaviour/daemon-degradation-projection.test.ts`,
   `daemon-degradation-read-cost.test.ts` — the marker resolved per queue and lanes
   projection in both directions, agreement with the status fold on the shared
@@ -203,12 +233,27 @@ derived from durable state at every projection.
   any inspection or write), and the single supervisor inspection per install.
 - `tests/behaviour/daemon-status.test.ts` — the composed control plane, the plain
   versus `--live` split, durable-state reads through a fresh handle, and the
-  status p95.
+  status p95; GH-417 covers `lane=<ref>:detached` listing after a completed drain
+  stop.
 - `tests/structure/daemon-degradation-wiring.test.ts` — production supplies the
   durable resolver and the hardcoded marker cannot return.
 - `tests/checks/daemon-privacy.test.ts` — canary-free envelopes, the declared
   re-entry environment set, the unit text's two external values, and the lock
   token absent from every rendered surface.
+- `tests/checks/install-lifecycle-daemon.test.ts` (GH-417) — a supervised
+  `install --stop-daemon` swap starts the unit again through the recorded
+  supervisor, reports `drained-and-started-again` with a fresh instance, and an
+  unsupervised daemon reports `stopped-not-supervised` with the exact
+  `jaiship daemon start` command and starts no process.
+- `tests/behaviour/state-service-process.test.ts`, `state-service-routing.test.ts`,
+  `tests/acceptance/resident-state-service-lifecycle.acceptance.test.ts`,
+  `tests/acceptance/state-service-client-reply-flush.acceptance.test.ts` (GH-417)
+  — one host-scoped service serves multiple canonical roots and lazily admits a
+  third under one lock and socket, refuses a second start, isolates root-addressed
+  reads, writes and shard maps with no cross-root write, reconciles every root on
+  restart, reports `running=true` for every canonical root under the host root,
+  keeps an unreachable live host socket refused without file-path fallback, and
+  proves the lane-output files carry no service-held pipe.
 - `tests/conformance/daemon-mount/real-reentry.test.ts` — one bounded real
   detached re-entry of a `#!/usr/bin/env bun` fixture entry, reaped in `finally`.
 - `tests/types/daemon-mount.type-test.ts` — every added composition input is
@@ -267,6 +312,20 @@ derived from durable state at every projection.
   position, and exactly one restart is consumed through the delivered gate,
 - **And** zero tickets, comments, or commits are duplicated; a detected commit
   produces a DM-18 redrive request and the owner restores the phase binding.
+
+### Scenario: Detached lanes survive stop and supervised upgrade
+
+- **Given** a running daemon with an in-flight delivering lane whose stdout and stderr are lane-owned files inherited as descriptors,
+- **When** a second process runs `daemon stop --mode drain` or `install --stop-daemon` with a new artifact,
+- **Then** the lane keeps running and writing across the stop, the stop reports `detached_lanes=<count>` and each `detached_lane=<ref>`, and `daemon status` lists `lane=<ref>:detached`,
+- **And** both daemon and state-service units render `KillMode=process` with no unit dependency, a supervised daemon is started again through its supervisor with manager-confirmed active state and a fresh instance, and an unsupervised stopped daemon reports `stopped-not-supervised` with `jaiship daemon start` without claiming a live daemon.
+
+### Scenario: Host-scoped state service and survivor census
+
+- **Given** one host root with several canonical repository roots,
+- **When** the host-scoped state service starts and a daemon restarts,
+- **Then** one process, one lock and one socket lazily admit every canonical root under the host with root-addressed reads and isolated per-root ledgers, and no root falls back to the file path while the host service is live,
+- **And** startup reconciliation recognises a survivor only by process-group census with kernel-checked identity or a vouched re-presented launch, parks an unvouchable lane without relaunching it, and keeps both process and external-operation capacity quarantined until allowed evidence releases it.
 
 ### Scenario: Single-instance ownership
 
@@ -467,6 +526,8 @@ transport, clock, and wake are injected.
 | Detached re-entry and one state scope | `daemon-start-detached`, `daemon-start-env-stripped`, `daemon-state-scope`, `tests/conformance/daemon-mount/real-reentry` |
 | Signal-owned foreground lifetime | `daemon-foreground-lifetime`, `daemon-foreground-stop-latency` |
 | Real pid and fail-closed stop | `daemon-stop-safety` |
+| GH-417 detached-lane stop, lane survival and supervised upgrade | `daemon-stop-safety`, `daemon-status`, `daemon-supervisor-install`, `install-lifecycle-daemon` |
+| GH-417 host-scoped state service, survivor census and evidence-only capacity | `state-service-process`, `state-service-routing`, `resident-state-service-lifecycle`, `state-service-client-reply-flush`, `daemon-reconciliation`, `daemon-effects`, `queue-lane-lease`, `harness-host-stream` |
 | Derived degradation | `daemon-degradation-projection`, `daemon-degradation-read-cost`, `daemon-degradation-wiring`, `daemon-state-mediation` |
 | Brand-derived install identity | `daemon-install-mount`, `daemon-supervisor-install`, `daemon-install` golden |
 | Mount privacy and additivity | `daemon-privacy`, `daemon-mount.type-test` |
@@ -476,7 +537,7 @@ transport, clock, and wake are injected.
 | F-4 protocol v1 | `control-codec`, `control-session`, `control-conformance` |
 | F-5 layered transport | `control-transport`, `daemon-hermetic` |
 | F-6 connection concurrency | `control-connection`, `control-conformance` |
-| F-7 heartbeat and status | `daemon-heartbeat`, `daemon-lifecycle` |
+| F-7 heartbeat and status | `daemon-heartbeat`, `daemon-lifecycle`, `daemon-lane-supervision` (GH-420 provider-observation duty) |
 | F-8 reconciliation | `daemon-reconciliation`, `daemon-reconciliation-crash` |
 | F-9 lane supervision | `daemon-lane-supervision` |
 | F-10 external effects | `daemon-effects`, `commit-act` |

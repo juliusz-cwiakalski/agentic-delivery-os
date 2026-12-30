@@ -652,6 +652,7 @@ describe("GH-377 TC-PROFILE-085 chain resolution with no parks and the closed sk
       "disabled",
       "peak-window",
       "quota-exhausted",
+      "quota-headroom",
       "budget-exhausted",
       "provider-outage",
       "credential-missing",
@@ -662,6 +663,7 @@ describe("GH-377 TC-PROFILE-085 chain resolution with no parks and the closed sk
     expect([...PARK_CAUSES]).toEqual([
       "peak-window",
       "quota-exhausted",
+      "quota-headroom",
       "budget-exhausted",
       "provider-outage",
       "credential-missing",

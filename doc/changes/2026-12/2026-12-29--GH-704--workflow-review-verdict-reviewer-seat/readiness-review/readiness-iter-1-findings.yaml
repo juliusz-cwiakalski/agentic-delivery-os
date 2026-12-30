@@ -1,0 +1,32 @@
+findings:
+  - category: coverage
+    materiality: material
+    path: tests/behaviour/workflow-guard-completion.test.ts
+    line: 303
+    cites: [AC-02, AC-04, PROOF-02, PROOF-03, PROOF-04, TC-02, TC-03, PH-01-S03, DEC-01, API-01]
+    summary: "test_traceability / cross_artifact_consistency: the regression proofs seed review.verdict events with a test-computed eventKey and no proof ties that key to the real producers buildReviewVerdict (packages/core/src/domain/finding-lifecycle.ts:815-849) or nextReviewerRound (packages/cli/src/commands/review.ts:752-780). PROOF-02/TC-02 and PROOF-03/TC-03 hand-seed keys through the updated reviewVerdict helper (tests/behaviour/workflow-guard-completion.test.ts:200-211,303-304), while review-finding-lifecycle.test.ts:744-762 asserts only payload keys and replay equality, not the exact key; existing capsules carry 506 review.verdict events whose keys match reviewer 6-part (229), pre-code-reader 6-part (255) or legacy 4-part (22) derivations. A wrong guard key formula duplicated in the helper passes every gate test while a real `jaiship review verdict --reader reviewer` event never satisfies noFurtherRound or reviewVerdictStands. The contract also does not name the other review.verdict producer at packages/core/src/domain/closeout.ts:2531-2536, which appends key `${workItemRef}:review:${verdict.iteration}`; under the new filter those ingested reviewer verdicts are silently ignored, while RSK-01 states only generic legacy/unmatched keys."
+  - category: contract
+    materiality: material
+    path: doc/changes/2026-12/2026-12-29--GH-704--workflow-review-verdict-reviewer-seat/chg-GH-704-contract.yaml
+    line: 103
+    cites: [PH-01-S02, PH-01-S03, AC-04, PROOF-05, VFACT-04]
+    summary: "plan_coverage / cross_artifact_consistency: PH-01-S02 verifies cmd-guard-suite before PH-01-S03 updates the reviewVerdict seed helper. Changing latestReviewRound in S02 to require derived reviewer-seat keys makes existing seeded tests fail: tests/behaviour/workflow-guard-completion.test.ts:200-211 sets eventKey seed-${sequence}, :303-304 reviewVerdict uses it, and passingEvents (:323), gatesReadyEvents (:364) and e2eFacts (:1050) rely on those verdicts for gates/dod completion. .opencode/agents/coder.md turn discipline requires every declared step verify to pass before `jaiship step done`, so PH-01-S02 cannot land as ordered without editing the test helper outside its action or failing verify. Move the reviewVerdict helper update into PH-01-S02 (or merge S02/S03), or drop cmd-guard-suite from S02 verify (keep cmd-typecheck) and run cmd-guard-suite at S03."
+  - category: fact
+    materiality: material
+    path: doc/changes/2026-12/2026-12-29--GH-704--workflow-review-verdict-reviewer-seat/chg-GH-704-contract.yaml
+    line: 50
+    cites: [VFACT-05, AC-06, PROOF-07, PH-02-S01]
+    summary: "system_spec_consistency / fact: VFACT-05 asserts that doc/spec/features/feature-workflow-family.md section 3.4 declares review requires diffComplete and noFurtherRound and gates requires reviewVerdictStands and gatesGreen. The page contains no such statements: grep for noFurtherRound, reviewVerdictStands or diffComplete in doc/spec/features/feature-workflow-family.md returns no matches; section 3.4 (lines 101-113) names only preflight, dod and pr facts plus gatesGreen, and the guard table exists only in packages/core/src/domain/workflow-state.ts:489-490. AC-06, PROOF-07 and PH-02-S01 therefore direct doc-syncer to preserve existing review/gates guard statements and pinned phrases that do not exist; the change must add the review and gates guard facts while scoping them to reviewer-seat events. Correct VFACT-05 check/observed to state the page does not enumerate review/gates guard facts, and reword AC-06/PROOF-07/PH-02-S01 to add those facts with reviewer-seat scoping while preserving existing page pins."
+  - category: contract
+    materiality: useful
+    nonMaterialReason: "Material only if the obligation base leg required each new regression case individually to fail on base or if the base leg did not accept a whole-file red; PROOF-02/PROOF-03 state the base leg fails the whole file due to sibling cases and PROOF-05 expects the unmodified base suite green."
+    path: doc/changes/2026-12/2026-12-29--GH-704--workflow-review-verdict-reviewer-seat/chg-GH-704-contract.yaml
+    line: 38
+    cites: [AC-05, PROOF-02, PROOF-05, TC-02]
+    summary: "ac_quality: AC-05 states 'the new regression cases fail against base source and pass with the fix', but TC-02 reviewer-seat pass is already green on base source because base latestReviewRound (packages/cli/src/production.ts:18307-18322) ignores eventKey and accepts a reviewer pass at iteration 1. Only TC-01 and TC-03 fail individually on base; PROOF-02/PROOF-03 rely on the copied whole-file base leg going red because of sibling cases. Reword AC-05 to say the new test file's base leg is red while the reviewer-pass case is green on base by itself."
+  - category: fact
+    materiality: useful
+    path: doc/changes/2026-12/2026-12-29--GH-704--workflow-review-verdict-reviewer-seat/chg-GH-704-contract.yaml
+    line: 58
+    cites: [VFACT-09]
+    summary: "fact: VFACT-09 says the change branch HEAD, main-tools and origin/main-tools all point at 41961f18e8b87a73e6104ff5dd942f97258e17be. `git rev-parse HEAD main-tools origin/main-tools` now reads fe32cc37134a9d9aaf51b225ef7a01a033c1565c for HEAD and 41961f18e8b87a73e6104ff5dd942f97258e17be for main-tools/origin/main-tools after contract commits fc7cb7b0f..fe32cc371. State the base anchor rather than claiming HEAD equals it."

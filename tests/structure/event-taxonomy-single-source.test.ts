@@ -74,6 +74,12 @@ const NON_TAXONOMY_GROUPS: Readonly<Record<string, KindGroupAllowance>> = {
     reason: "pm-notes field vocabulary",
     objects: [["completed", "started"]],
   },
+  // The daemon lane lifecycle vocabulary; `completed` and `parked` collide
+  // with taxonomy kind names but are lane states, not event kinds.
+  "packages/core/src/contracts/daemon.ts": {
+    reason: "daemon lane lifecycle vocabulary, not event kinds",
+    arrays: [["completed", "parked"]],
+  },
   // The loop stop transitions (`requested`/`cleared`) are a durable-record
   // vocabulary, not event kinds.
   "packages/core/src/contracts/loop.ts": {

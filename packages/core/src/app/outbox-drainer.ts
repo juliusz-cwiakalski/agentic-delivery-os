@@ -14,6 +14,8 @@
  */
 import {
   type AsyncEffectIntent,
+  COMMAND_RECEIPT_PAYLOAD_SCHEMA,
+  type CommandReceiptRecord,
   COMMIT_TELEMETRY_RECORD_KEY_PREFIX,
   COMMIT_TELEMETRY_RECORD_KIND,
   COMMIT_TELEMETRY_SCHEMA_ID,
@@ -25,6 +27,7 @@ import {
   OUTBOX_ASYNC_MAX_ATTEMPTS,
   OUTBOX_ASYNC_MAX_IN_FLIGHT,
   OUTBOX_EFFECT_RECORD_KIND,
+  type EffectEvidence,
   outboxAsyncRecordKey,
   READ_TELEMETRY_SCHEMA_ID,
   type ReadTelemetryRecord,
@@ -32,11 +35,21 @@ import {
   type StateStorePort,
 } from "#contracts";
 import { afterAsyncApply, claimAsyncEffect, foldOutboxLag } from "../domain/outbox-async.js";
+import { appendCommandReceipt } from "./effects.js";
 
 /** The idempotent consumer's bounded answer for one effect. */
 export type OutboxConsumerOutcome =
-  | { readonly status: "applied" | "already-applied" }
-  | { readonly status: "failed"; readonly failure: string };
+  | {
+      readonly status: "applied" | "already-applied";
+      /** GH-417: bounded provider evidence for the terminal receipt. */
+      readonly evidence?: readonly EffectEvidence[];
+    }
+  | {
+      readonly status: "failed";
+      readonly failure: string;
+      /** GH-417: bounded provider evidence for the terminal receipt. */
+      readonly evidence?: readonly EffectEvidence[];
+    };
 
 /** The injected consumer port: one apply per effect, idempotent by key. */
 export type OutboxConsumerPort = {
@@ -47,6 +60,11 @@ export type OutboxConsumerPort = {
 export type OutboxShardPort = {
   readonly records: () => readonly { readonly kind: string; readonly payload: unknown }[];
   readonly append: (intent: AsyncEffectIntent) => boolean;
+  /**
+   * GH-417: append one terminal applied/failed CommandReceiptRecord carrying
+   * provider evidence, releasing any linked external-operation lease capacity.
+   */
+  readonly recordReceipt?: (receipt: CommandReceiptRecord) => boolean;
 };
 
 export type OutboxDrainInput = {
@@ -112,6 +130,25 @@ export const drainOutboxOnce = async (input: OutboxDrainInput): Promise<OutboxDr
         failure: thrown instanceof Error ? thrown.message : String(thrown),
       };
     }
+    // GH-417 DEC-06: a terminal applied/failed consumer outcome carrying
+    // non-empty provider evidence records a CommandReceiptRecord so the effect
+    // owner releases any external-operation lease linked by effectId.
+    const providerEvidence = outcome.evidence ?? [];
+    if (
+      (outcome.status === "applied" || outcome.status === "failed") &&
+      providerEvidence.length > 0 &&
+      input.shard.recordReceipt !== undefined
+    ) {
+      input.shard.recordReceipt({
+        schema: COMMAND_RECEIPT_PAYLOAD_SCHEMA,
+        effectId: claimed.effectId,
+        attempt: claimed.attempts,
+        queryVerdict: "found",
+        status: outcome.status,
+        evidence: providerEvidence,
+        recordedAt: new Date(now).toISOString(),
+      });
+    }
     const transitioned =
       outcome.status === "failed"
         ? afterAsyncApply(claimed, { status: "failed", failure: outcome.failure }, input.nowMs())
@@ -172,6 +209,7 @@ export const storeShardPort = (
     store.releaseFence(handle);
     return appended.ok;
   },
+  recordReceipt: (receipt) => appendCommandReceipt(store, newFenceToken(), receipt).ok,
 });
 
 /** The lag one shard reports, folded from its durable intents. */

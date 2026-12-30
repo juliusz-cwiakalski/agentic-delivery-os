@@ -21,6 +21,30 @@ setDefaultTimeout(120_000);
 const ROOT = process.cwd();
 const SPEC = "doc/changes/2026-11/2026-11-07--GH-242--agent-integration/chg-GH-242-spec.md";
 
+/** The GH-439 reconciled pages (sixteen spec/guide pages and the M4 push page) carry 2026-12-29. */
+const GH439_RECONCILED_DATE = "2026-12-29";
+const GH439_RECONCILED_PAGES = new Set([
+  "doc/spec/features/feature-contract.md",
+  "doc/spec/features/feature-adapter-reference-behavior.md",
+  "doc/spec/features/feature-cli-entrypoint.md",
+  "doc/spec/features/feature-change-write-transaction.md",
+  "doc/spec/features/feature-commit-primitive.md",
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/spec/features/feature-queue-ready.md",
+  "doc/spec/features/feature-delivery-order.md",
+  "doc/spec/features/feature-brief.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-result-contract.md",
+  "doc/spec/features/feature-ceremony-runner.md",
+  "doc/spec/features/feature-install-lifecycle.md",
+  "doc/spec/features/feature-metrics.md",
+  "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md",
+  "doc/guides/change-lifecycle.md",
+  "doc/planning/oss-tooling/milestones/m4/commands/push.md",
+]);
+const expectedReconciledDate = (page: string, fallback: string): string =>
+  GH439_RECONCILED_PAGES.has(page) ? GH439_RECONCILED_DATE : fallback;
+
 type PhraseRow = {
   readonly page?: string;
   readonly stale: readonly string[];
@@ -70,16 +94,51 @@ const GH242_REPINNED_ROWS: readonly PhraseRow[] = [
     page: "feature-pm-notes-lint-and-phase-transitions.md",
     stale: [
       "The phase command refuses a `complete` invocation inside a delivery session with `commit.session.context-refused`",
-      "the six `commit.*` identities",
+      "the five `commit.*` identities",
       "session refusal",
       "the phase command runs inside a delivery session",
     ],
     required: [
       "the retained transition form runs inside a delivery session",
-      "the five `commit.*` identities",
+      "the six `commit.*` identities",
       "the completion carries no session refusal",
     ],
     owner: "Phase 3 (ordering/staging); Phase 2 co-owns session/five-row text",
+  },
+  {
+    page: "feature-commit-primitive.md",
+    stale: [
+      "create the commit object, append the transition record with durable intent `atomic` in the same ledger append, then write the pm-notes entry",
+      "the staging scope is the plan phases the lifecycle phase maps to",
+      "refuses to run inside a delivery session",
+      "`commit.session.context-refused`",
+      "five `commit` rows",
+    ],
+    required: [
+      "the pm-notes transition is written before the commit act and the pre-write bytes are restored if the act fails",
+      "the staging set is the mapped plan-phase scope union the change folder; a plan-absent standalone commit may stage the change folder; unrelated strays are never staged",
+      "the commit surface runs inside a delivery session",
+      "six `commit` rows",
+    ],
+    owner: "Phase 3 (ordering/staging); Phase 2 co-owns session/five-row text",
+  },
+  {
+    page: "feature-result-contract.md",
+    stale: [
+      "five `commit` rows",
+      "five commit-primitive rows",
+      "the five `commit.*` rows",
+      "`commit.session.context-refused`",
+      "session refusal",
+    ],
+    required: [
+      "the six `commit` rows",
+      "six commit-primitive rows",
+      "the six `commit.*` rows",
+      "the retired row is absent",
+      "`fallback.internal` remains the documented containment identity",
+    ],
+    owner: "Phase 2 (edit); Phase 10 (full scan)",
   },
   {
     page: "feature-delivery-lifecycle.md",
@@ -242,11 +301,8 @@ describe("TC-DOCREC-004 scope: behavior-spec phrase-table rows", () => {
     const reconciled = reconciledRowsOf(read(SPEC));
     expect(reconciled.map((row) => row.page)).toEqual(frozen.map((row) => row.page));
     for (const row of reconciled) {
-      if (
-        row.page === "feature-pm-notes-lint-and-phase-transitions.md" ||
-        row.page === "feature-delivery-lifecycle.md"
-      ) {
-        expect(row).toEqual(REPINNED_BY_PAGE.get(row.page as string));
+      if (row.page !== undefined && REPINNED_BY_PAGE.has(row.page)) {
+        expect(row).toEqual(REPINNED_BY_PAGE.get(row.page));
       } else {
         expect(row).toEqual(frozen.find((entry) => entry.page === row.page));
       }
@@ -1007,10 +1063,11 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "allowlist of 77 declared identities",
       "the thirteen concrete `merge` rows",
       "The table declares 229 machine identities",
+      "The table declares 230 machine identities",
     ],
     required: [
       "install | user | false | not_landed | Build and install from the main checkout",
-      "The table declares 230 machine identities",
+      "The table declares 231 machine identities",
       "allowlist of 79 declared identities",
       "the ten `install` rows",
       "the thirteen `harness` rows",
@@ -1036,8 +1093,9 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "204 identities",
       "77-entry allowlist",
       "229 identities",
+      "230 identities",
     ],
-    required: ["230 identities", "79-entry allowlist"],
+    required: ["231 identities", "79-entry allowlist"],
   },
   {
     page: "doc/spec/features/feature-metrics.md",
@@ -1087,12 +1145,15 @@ const GH346_ROWS: readonly PageClaimRow[] = [
       "229 entries",
       "228 delivered rows",
       "BASELINE_ROWS.length + 195",
-    ],
-    required: [
       "230 entries",
       "229 delivered rows",
-      "79 allowlisted two-segment codes",
       "BASELINE_ROWS.length + 196",
+    ],
+    required: [
+      "231 entries",
+      "230 delivered rows",
+      "79 allowlisted two-segment codes",
+      "BASELINE_ROWS.length + 197",
       "family count (40)",
     ],
   },
@@ -1222,10 +1283,10 @@ describe("GH-346 TC-INST-111/112 the page set states the delivered truth", () =>
     );
     const withoutRequired = (page: string): string | undefined =>
       page === "doc/spec/features/feature-ceremony-runner.md"
-        ? (pageText(page) ?? "").replaceAll("230 identities", "the moved count")
+        ? (pageText(page) ?? "").replaceAll("231 identities", "the moved count")
         : pageText(page);
     expect(pageClaimViolations(GH346_ROWS, withoutRequired).join("\n")).toContain(
-      "missing required phrase: 230 identities",
+      "missing required phrase: 231 identities",
     );
   });
 
@@ -1321,12 +1382,15 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "229 machine identities",
       "the same 229 identities",
       "BASELINE_ROWS.length + 195",
-    ],
-    required: [
       "230 machine identities",
       "the same 230 identities",
-      "delivered-rows metric",
       "BASELINE_ROWS.length + 196",
+    ],
+    required: [
+      "231 machine identities",
+      "the same 231 identities",
+      "delivered-rows metric",
+      "BASELINE_ROWS.length + 197",
       "the sixteen `provider` rows",
       "provider.peak.zone-unknown",
       "provider.budget.exceeded",
@@ -1347,8 +1411,9 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "204 identities",
       "77-entry allowlist",
       "229 identities",
+      "230 identities",
     ],
-    required: ["230 identities", "79-entry allowlist"],
+    required: ["231 identities", "79-entry allowlist"],
   },
   {
     page: "doc/spec/features/feature-metrics.md",
@@ -1380,8 +1445,11 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "229 entries",
       "228 delivered rows",
       "BASELINE_ROWS.length + 195",
+      "230 entries",
+      "229 delivered rows",
+      "BASELINE_ROWS.length + 196",
     ],
-    required: ["230 entries", "229 delivered rows", "BASELINE_ROWS.length + 196"],
+    required: ["231 entries", "230 delivered rows", "BASELINE_ROWS.length + 197"],
   },
   {
     page: "doc/spec/features/feature-install-lifecycle.md",
@@ -1399,8 +1467,9 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "declared table total at 204 machine identities",
       "77 declared identities",
       "declared table total at 229 machine identities",
+      "declared table total at 230 machine identities",
     ],
-    required: ["declared table total at 230 machine identities", "79 declared identities"],
+    required: ["declared table total at 231 machine identities", "79 declared identities"],
   },
   {
     page: "doc/spec/features/feature-provider-engine.md",
@@ -1418,16 +1487,21 @@ const GH350_PHASE1_ROWS: readonly GH350Row[] = [
       "the 17-field allowlist",
     ],
     required: [
-      "nine skip reasons",
-      "the closed nine-value set",
-      "fifteen-field park allowlist",
-      "closed eighteen-field allowlist",
+      "ten skip reasons",
+      "the closed ten-value set",
+      "seventeen-field park allowlist",
+      "closed twenty-field allowlist",
       "carries sixteen rows while the engine family's own count stays five",
-      "15 park fields; 15 base plus 3 announcement fields",
-      "the 18-field allowlist",
+      "17 park fields; 17 base plus 3 announcement fields",
+      "the 20-field allowlist",
       "provider.budget.parked",
       "provider.budget.crossed",
-      "`peak-window`, `quota-exhausted`, `budget-exhausted`, `provider-outage`, `credential-missing`, `credential-rejected`",
+      "`peak-window`, `quota-exhausted`, `quota-headroom`, `budget-exhausted`, `provider-outage`, `credential-missing`, `credential-rejected`",
+      "three state record kinds",
+      "provider.observation",
+      "quota-headroom",
+      "provider explain",
+      "six wiring-neutral causes",
     ],
   },
 ];
@@ -1483,10 +1557,10 @@ describe("GH-350 the phase-1 count and vocabulary pages state the delivered trut
     );
     const missing = (page: string): string | undefined =>
       page === "doc/spec/features/feature-provider-engine.md"
-        ? (pageText(page) ?? "").replace("nine skip reasons", "eight skip reasons")
+        ? (pageText(page) ?? "").replace("ten skip reasons", "nine skip reasons")
         : pageText(page);
     expect(gh350Phase1Violations(GH350_PHASE1_ROWS, missing).join("\n")).toContain(
-      "missing required phrase: nine skip reasons",
+      "missing required phrase: ten skip reasons",
     );
   });
 });
@@ -4334,10 +4408,14 @@ const GH526_PAGES = [
 const GH526_ROWS: readonly Gh526Row[] = [
   {
     page: "doc/spec/features/feature-contract.md",
-    stale: ["Six verbs and no interactive mode", "The section-rights table, the four write verbs"],
+    stale: [
+      "Six verbs and no interactive mode",
+      "Seven verbs",
+      "The section-rights table, the four write verbs",
+    ],
     required: [
       "The write-time invariant gate",
-      "Seven verbs",
+      "Eight verbs",
       "CONTRACT_PATH_SYNC_MAX_ENTRIES",
       "contract path-sync@0.1.0",
       "no automatic declaration policy",
@@ -4357,10 +4435,14 @@ const GH526_ROWS: readonly Gh526Row[] = [
   },
   {
     page: "doc/spec/features/feature-cli-entrypoint.md",
-    stale: ["| `contract` | `set`, `add`, `revise`, `classify`, `show`, `ids` |"],
-    required: [
+    stale: [
+      "| `contract` | `set`, `add`, `revise`, `classify`, `show`, `ids` |",
       "| `contract` | `set`, `add`, `revise`, `path-sync`, `classify`, `show`, `ids` |",
       "`contract set`, `add`, `revise`, `path-sync`, `classify`, `show` and `ids` reach their handler",
+    ],
+    required: [
+      "| `contract` | `set`, `add`, `revise`, `path-sync`, `classify`, `conflicts`, `show`, `ids` |",
+      "`contract set`, `add`, `revise`, `path-sync`, `classify`, `conflicts`, `show` and `ids` reach their handler",
       "`contract path-sync <ref> --from-file <form> --role <contract-author|coder>`",
       "shared write-time invariant gate refuses `PH-00`",
     ],
@@ -4405,8 +4487,8 @@ const GH526_ROWS: readonly Gh526Row[] = [
   },
   {
     page: "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
-    stale: ["Six verbs, one work-item reference"],
-    required: ["## Write-time invariant gate", "## Owner gates", "Seven verbs"],
+    stale: ["Six verbs, one work-item reference", "Seven verbs"],
+    required: ["## Write-time invariant gate", "## Owner gates", "Eight verbs"],
   },
   {
     page: "doc/planning/oss-tooling/cli-command-registry.md",
@@ -6241,7 +6323,7 @@ describe("GH-571 TC-DOCREC-006 the current truth states the per-child-step provi
         "a retry path naming re-running `jaiship dispatch <ref>`",
         "The advice to raise `lane.provisioning-bound` is timedOut-gated: it appears only when the child's `ran.timedOut` is true and is omitted for a non-timeout exit failure.",
         "The lane lease is claimed before provisioning and is not renewed between claim and the first post-spawn wake",
-        "Operators must set `queue.lease-ttl` above that provisioning worst case",
+        "Operators should set `queue.lease-ttl` above that provisioning worst case",
         "A lease renewal after fresh provisioning is recorded as a proposed follow-up only, with no ticket created in this change; core dispatch lease behaviour is unchanged and `packages/core/src/app/dispatch.ts` stays unchanged.",
       ],
       [
@@ -6433,8 +6515,11 @@ const GH568_ROWS: readonly Gh568Row[] = [
       "merge.held-landing",
       "merge.held-landing:",
       "delivery.merge.held-landing.v1",
-      "63",
-      "15",
+      "64",
+      "16",
+      "47",
+      "65",
+      "provider.observation",
       "change shard",
       "delivery.merge.waiver.v1",
       "checks",
@@ -6455,7 +6540,7 @@ const GH568_ROWS: readonly Gh568Row[] = [
   },
   {
     page: "doc/spec/features/feature-config-layer.md",
-    required: ["merge.held-landing-budget", "1800", "162", "config.value.invalid"],
+    required: ["merge.held-landing-budget", "1800", "169", "config.value.invalid"],
   },
   {
     page: "doc/spec/features/feature-coordinator-supervision.md",
@@ -6500,8 +6585,12 @@ const GH568_ROWS: readonly Gh568Row[] = [
       "merge.held-landing",
       "delivery.merge.held-landing.v1",
       "merge.held-landing:",
-      "63",
-      "15",
+      "64",
+      "16",
+      "47",
+      "65",
+      "provider.observation",
+      "TDR-0102",
       "change shard",
       "delivery.merge.waiver.v1",
     ],
@@ -6723,7 +6812,7 @@ describe("GH-568 TC-12 the reconciled pages and changeset state the held-landing
 /**
  * GH-544 TC-07 — the current-truth reconciliation for the contract write-time
  * impact scan, `work.impactAnswers`, the lint step 4 and eighth preflight
- * `impact` check, and the moved 230/27/229 error-table counts. A self-contained
+ * `impact` check, and the moved 231/27/230 error-table counts. A self-contained
  * page-claim table in the GH-526/GH-530 idiom.
  */
 type Gh544Row = {
@@ -6835,8 +6924,8 @@ const GH544_ROWS: readonly Gh544Row[] = [
     page: "doc/spec/features/feature-result-contract.md",
     required: [
       "| change.impact.undeclared | change | user | false | not_landed |",
-      "The table holds 230 identities across 27 change rows and 229 delivered rows, with 79 allowlisted two-segment codes and the sync-suite arithmetic `BASELINE_ROWS.length + 196`.",
-      "the documented table declares the same 230 identities",
+      "The table holds 231 identities across 27 change rows and 230 delivered rows, with 79 allowlisted two-segment codes and the sync-suite arithmetic `BASELINE_ROWS.length + 197`.",
+      "the documented table declares the same 231 identities",
       "the twenty-seven `change` rows",
       "`lint change` step 4 and the preflight impact check",
       "The scan derives only locally declared exported symbols and three-or-more-segment dotted contractual-code literals (including generator declarations)",
@@ -6848,7 +6937,14 @@ const GH544_ROWS: readonly Gh544Row[] = [
       "one answer type declaration is aliased as `ContractImpactAnswer` and `ImpactAnswer`",
       "emits the non-gating `change.impact.bounded` warning when diagnostics report truncation or oversized skips",
     ],
-    stale: gh544Stale(["229 machine identities"]),
+    stale: gh544Stale([
+      "229 machine identities",
+      "The table holds 230 identities across 27 change rows and 229 delivered rows, with 79 allowlisted two-segment codes and the sync-suite arithmetic `BASELINE_ROWS.length + 196`.",
+      "the documented table declares the same 230 identities",
+      "230 machine identities",
+      "the same 230 identities",
+      "BASELINE_ROWS.length + 196",
+    ]),
   },
   {
     page: "doc/spec/features/feature-change-write-transaction.md",
@@ -6891,8 +6987,8 @@ const GH544_ROWS: readonly Gh544Row[] = [
     page: "doc/spec/features/feature-metrics.md",
     required: [
       "including 27 change rows and the additive `change.impact.undeclared` row",
-      "230 entries, 229 delivered rows, and 79 allowlisted two-segment codes",
-      "`BASELINE_ROWS.length + 196`",
+      "231 entries, 230 delivered rows, and 79 allowlisted two-segment codes",
+      "`BASELINE_ROWS.length + 197`",
       "locally declared exported symbols and three-or-more-segment dotted contractual-code literals, including generator declarations, three-file ubiquity cutoff, deterministic bounded scan",
       "declared source paths are read without the 256 KiB cap while corpus files keep the 5000-file/256 KiB bounds",
       "non-gating `change.impact.bounded` lint warning and the preflight `impact` check detail",
@@ -6900,34 +6996,42 @@ const GH544_ROWS: readonly Gh544Row[] = [
       "trimmed non-empty one-line text with no leading or trailing whitespace",
       "shared `impactInputOf`/`impactPinDetail` helpers with one answer type aliased `ContractImpactAnswer`/`ImpactAnswer`",
     ],
-    stale: gh544Stale(),
+    stale: gh544Stale([
+      "230 entries, 229 delivered rows, and 79 allowlisted two-segment codes",
+      "BASELINE_ROWS.length + 196",
+    ]),
   },
   {
     page: "doc/spec/features/feature-ceremony-runner.md",
     required: [
       "with 27 change rows including the additive `change.impact.undeclared` identity",
-      "230 identities and a 79-entry reserved two-segment allowlist",
-      "230 identities, 79-entry allowlist",
+      "231 identities and a 79-entry reserved two-segment allowlist",
+      "231 identities, 79-entry allowlist",
       "narrowed impact derivation (locally declared exported symbols and three-or-more-segment dotted contractual-code literals, including generator declarations, three-file ubiquity cutoff, deterministic bounded scan)",
       "uncapped declared-source reads and the 5000-file/256 KiB bounded corpus with `ImpactScanDiagnostics` rendered as the non-gating `change.impact.bounded` lint warning and preflight impact detail",
       "(derived lazily through `impactBoundsDetail`)",
       "trimmed non-empty `work.impactAnswers` reasons with no leading or trailing whitespace",
       "shared `impactInputOf`/`impactPinDetail` helpers with one answer type aliased `ContractImpactAnswer`/`ImpactAnswer`",
     ],
-    stale: gh544Stale(),
+    stale: gh544Stale([
+      "230 identities and a 79-entry reserved two-segment allowlist",
+      "230 identities, 79-entry allowlist",
+    ]),
   },
   {
     page: "doc/spec/features/feature-install-lifecycle.md",
     required: [
       "across 27 change rows including `change.impact.undeclared`",
-      "closed two-segment allowlist at 79 declared identities and the declared table total at 230 machine identities",
+      "closed two-segment allowlist at 79 declared identities and the declared table total at 231 machine identities",
       "narrowed impact scan (locally declared exported symbols and three-or-more-segment dotted contractual-code literals, including generator declarations, three-file ubiquity cutoff, deterministic bounded scan)",
       "over uncapped declared-source reads and the 5000-file/256 KiB bounded corpus with `ImpactScanDiagnostics` rendered as the non-gating `change.impact.bounded` lint warning and preflight impact detail",
       "(derived lazily through `impactBoundsDetail`)",
       "trimmed non-empty `work.impactAnswers` reasons with no leading or trailing whitespace",
       "shared `impactInputOf`/`impactPinDetail` helpers with one answer type aliased `ContractImpactAnswer`/`ImpactAnswer`",
     ],
-    stale: gh544Stale(),
+    stale: gh544Stale([
+      "closed two-segment allowlist at 79 declared identities and the declared table total at 230 machine identities",
+    ]),
   },
   {
     page: "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
@@ -7942,7 +8046,7 @@ const GH591_HEADER_PHRASES: readonly string[] = [
 ];
 
 const gh591ExpectedLastUpdated = (page: string): string =>
-  page === "doc/spec/nonfunctional.md" ? "2026-12-26" : "2026-12-19";
+  page === "doc/spec/nonfunctional.md" ? "2026-12-29" : "2026-12-19";
 
 const gh591FrontMatterViolations = (page: string, text: string): string[] => {
   const failures: string[] = [];
@@ -8224,8 +8328,10 @@ describe("GH-569 TC-04 the renderer spec states the hard-split rule", () => {
     expect(failures).toEqual([]);
   });
 
-  test("the frozen GH-242 required phrases for feature-commit-primitive.md remain present", () => {
-    const row = rowsOf(read(SPEC)).find((entry) => entry.page === "feature-commit-primitive.md");
+  test("the reconciled GH-242 required phrases for feature-commit-primitive.md remain present", () => {
+    const row = reconciledRowsOf(read(SPEC)).find(
+      (entry) => entry.page === "feature-commit-primitive.md",
+    );
     expect(row).toBeDefined();
     const text = read("doc/spec/features/feature-commit-primitive.md").toLowerCase();
     const missing = (row?.required ?? []).filter((phrase) => !text.includes(phrase.toLowerCase()));
@@ -8326,11 +8432,13 @@ const GH611_CONFLICT_PAIRS = [
   },
   {
     condition: "repo-exclusive lease",
-    remedy: "wait for the operator or daemon holder to release or expire",
+    remedy:
+      "wait for the named holder to release the repository lease with confirmed-finish, kernel-identity-absent or service-manager-report evidence, or for the effect owner to record terminal applied or failed provider evidence for an external-operation lease (capacity stays quarantined until evidence)",
   },
   {
     condition: "lane cap",
-    remedy: "wait for a lane to end, raise lane.max-concurrent-lanes, or close out a merged lane",
+    remedy:
+      "wait for a lane to release with evidence, raise lane.max-concurrent-lanes, or close out a merged lane",
   },
 ] as const;
 
@@ -8367,12 +8475,12 @@ const GH611_DISPATCH_ROWS = [
 const GH611_SCHEDULING_PINS = [
   "the claim resolves a live lease absent from the pre-fence snapshot between fence holds inside one claim invocation and never reads files under the fence",
   "a renewal refused `state.lock.busy` retries one derived step (`queue.lease-ttl / 8`) after the refusal returns",
-  "a stale same-ref lease younger than two TTLs with a run in flight refuses `queue.single-flight` under either holder; otherwise the lease is renewed or taken over as delivered",
+  "a stale same-ref lease younger than two TTLs with a run in flight refuses `queue.single-flight` under either holder; otherwise the same holder's stale same-ref lease renews its identity and another holder's stale same-ref lease refuses quarantined capacity as above",
 ] as const;
 
 const GH611_SCHEDULING_ROWS = [
   "| dispatch family | a stale same-ref lease younger than two TTLs whose recorded session's run is in flight",
-  "| dispatch family | live lane count at or above the cap",
+  "| dispatch family | capacity count (every repository lease for other refs, live or stale/quarantined, until evidence releases it) at or above the cap, work item not live (claim composed without a live-scope reader), or a requesting ref whose own declared scope is unreadable",
 ] as const;
 
 const gh611Flat = (text: string): string => text.replace(/\s+/g, " ").trim();
@@ -8461,11 +8569,13 @@ describe("GH-611 TC-05 the guide rows and reconciled specs pin every condition, 
     const removedRemedy = gh611Violations({
       ...base,
       guideText: base.guideText.replace(
-        "wait for a lane to end, raise lane.max-concurrent-lanes, or close out a merged lane",
+        "wait for a lane to release with evidence, raise lane.max-concurrent-lanes, or close out a merged lane",
         "",
       ),
     });
-    expect(removedRemedy.join("\n")).toContain("lane cap: wait for a lane to end");
+    expect(removedRemedy.join("\n")).toContain(
+      "lane cap: wait for a lane to release with evidence",
+    );
     const removedDispatch = gh611Violations({
       ...base,
       dispatchText: base.dispatchText.replaceAll("claim-fence", "claim-WAIT"),
@@ -9632,7 +9742,7 @@ const GH615_FRONT_MATTER_PAGES = [
     lastUpdated: "2026-12-26",
     relatedDecisions: true,
   },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26", relatedDecisions: false },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-29", relatedDecisions: false },
 ] as const;
 
 const gh615DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
@@ -11896,7 +12006,7 @@ const GH565_ROWS: readonly Gh565Row[] = [
       "boolean",
       "default false",
       "config.value.invalid",
-      "162",
+      "169",
       "landing branch",
     ],
   },
@@ -11908,9 +12018,12 @@ const GH565_ROWS: readonly Gh565Row[] = [
       "merge.landing-decision:",
       "change shard",
       "STATE_ROUTED_KIND_COUNT",
+      "65",
       "64",
       "STATE_CHANGE_SHARD_KINDS",
       "16",
+      "47",
+      "provider.observation",
       "recordedAt",
       "questionId",
       "brief",
@@ -11936,8 +12049,12 @@ const GH565_ROWS: readonly Gh565Row[] = [
       "merge.landing-decision",
       "delivery.merge.landing-decision.v1",
       "merge.landing-decision:",
+      "65",
       "64",
       "16",
+      "47",
+      "provider.observation",
+      "TDR-0102",
       "change shard",
       "no new capsule event kind",
     ],
@@ -13734,7 +13851,7 @@ const GH639_FRONT_MATTER: readonly {
     lastUpdated: "2026-12-26",
     relatedDecisions: true,
   },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26", relatedDecisions: false },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-29", relatedDecisions: false },
   { page: "doc/guides/change-lifecycle.md", relatedDecisions: false },
 ];
 
@@ -14636,7 +14753,7 @@ const GH658_FRONT_MATTER: readonly {
   },
   {
     page: "doc/spec/features/feature-state-layer.md",
-    lastUpdated: "2026-12-26",
+    lastUpdated: "2026-12-29",
     keepsRelatedChanges: ["GH-586", "GH-614"],
     needsTdr0098: false,
   },
@@ -14799,12 +14916,12 @@ describe("GH-658 TC-08 the three specs state the durable run identity, ownership
       const original = pageText(row.page) ?? "";
       const staleDate = (target: string): string | undefined =>
         target === row.page
-          ? original.replace("last_updated: 2026-12-26", "last_updated: 2026-12-23")
+          ? original.replace(`last_updated: ${row.lastUpdated}`, "last_updated: 2026-12-23")
           : pageText(target);
       if (
         !gh658FrontMatterViolations(staleDate)
           .join("\n")
-          .includes(`${row.page}: last_updated is not 2026-12-26`)
+          .includes(`${row.page}: last_updated is not ${row.lastUpdated}`)
       ) {
         failures.push(`${row.page}: a stale last_updated was not detected`);
       }
@@ -15057,7 +15174,7 @@ const GH599_FRONT_MATTER: readonly {
   {
     page: "doc/spec/features/feature-brief.md",
     distribution: "internal",
-    lastUpdated: "2026-12-23",
+    lastUpdated: "2026-12-29",
     tracesChange: true,
   },
   {
@@ -15338,11 +15455,16 @@ const GH546_PAGE_ROWS: readonly Gh546PageRow[] = [
       "## The archive configuration branch",
       "archive.enabled",
       "archive.sign",
-      "162 configuration keys",
+      "169 configuration keys",
       "`archive`, and `compaction` branches",
       "A wrong type or an unknown key under `archive` is refused `config.value.invalid`",
     ],
-    stale: ["135 configuration keys", "143 configuration keys", "154 configuration keys"],
+    stale: [
+      "135 configuration keys",
+      "143 configuration keys",
+      "154 configuration keys",
+      "162 configuration keys",
+    ],
   },
   {
     page: "doc/spec/features/feature-commit-primitive.md",
@@ -16052,7 +16174,7 @@ const GH586_PAGES = [
 const GH586_ROWS: readonly Gh586Row[] = [
   {
     page: "doc/guides/engine-first-operations.md",
-    lastUpdated: "2026-12-27",
+    lastUpdated: "2026-12-29",
     required: [
       "**Closeout of a merged dirty lane.**",
       "`<state root>/closeout-lane-files/<ref>/`",
@@ -16131,7 +16253,7 @@ const GH586_ROWS: readonly Gh586Row[] = [
   },
   {
     page: "doc/spec/features/feature-state-layer.md",
-    lastUpdated: "2026-12-26",
+    lastUpdated: "2026-12-29",
     required: [
       "**Closeout lane-file destination:**",
       "`<state root>/closeout-lane-files/<workItemRef>/`",
@@ -16822,7 +16944,7 @@ const GH661_FRONT_MATTER: readonly {
   },
   { page: "doc/spec/features/feature-verify-gates.md", lastUpdated: "2026-12-26" },
   { page: "doc/spec/features/feature-peak-pausing.md", lastUpdated: "2026-12-26" },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26" },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-29" },
   {
     page: "doc/spec/features/feature-monorepo-scaffold-toolchain.md",
     lastUpdated: "2026-12-26",
@@ -17193,7 +17315,7 @@ const GH672_FRONT_MATTER: readonly {
     page: GH672_ADAPTER_PORTS_SPEC,
     distribution: "internal",
     metadata: true,
-    lastUpdated: "2026-12-24",
+    lastUpdated: "2026-12-29",
   },
   {
     page: GH672_PROVIDER_SEEDS_SPEC,
@@ -17528,7 +17650,7 @@ const GH677_ROWS: readonly Gh677Row[] = [
       "verification checks the target SHA and the create-path read-back message",
     ],
     distribution: "internal",
-    lastUpdated: "2026-12-24",
+    lastUpdated: "2026-12-29",
     relatedChanges: ["GH-496", "GH-336", "GH-672", "GH-677"],
   },
 ];
@@ -17837,7 +17959,7 @@ const GH665_FRONT_MATTER: readonly {
     lastUpdated: "2026-12-26",
   },
   { page: "doc/spec/features/feature-verify-gates.md", lastUpdated: "2026-12-26" },
-  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-26" },
+  { page: "doc/spec/nonfunctional.md", lastUpdated: "2026-12-29" },
   { page: "doc/spec/features/feature-quality-gates-and-pr.md", lastUpdated: "2026-12-26" },
   { page: "doc/spec/features/feature-peak-pausing.md", lastUpdated: "2026-12-26" },
   { page: "doc/guides/change-lifecycle.md" },
@@ -18296,7 +18418,7 @@ const GH669_ROWS: readonly Gh669Row[] = [
     ],
     distribution: "internal",
     metadata: true,
-    lastUpdated: "2026-12-26",
+    lastUpdated: "2026-12-29",
   },
   {
     page: GH669_PREFLIGHT_SPEC,
@@ -18319,7 +18441,7 @@ const GH669_ROWS: readonly Gh669Row[] = [
     ],
     distribution: "internal",
     metadata: true,
-    lastUpdated: "2026-12-27",
+    lastUpdated: "2026-12-29",
   },
   {
     page: GH669_VERIFY_GATES_SPEC,
@@ -18611,7 +18733,7 @@ const GH593_GLOBAL_STALE = [
 const GH593_ROWS: readonly Gh593Row[] = [
   {
     page: "doc/spec/features/feature-state-layer.md",
-    lastUpdated: "2026-12-26",
+    lastUpdated: "2026-12-29",
     required: [
       "Resource accounting is not a state record",
       "`<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`",
@@ -18771,7 +18893,7 @@ const GH593_ROWS: readonly Gh593Row[] = [
   },
   {
     page: "doc/spec/features/feature-harness-adapters.md",
-    lastUpdated: "2026-12-27",
+    lastUpdated: "2026-12-29",
     required: [
       "## 6a. Opt-in resource accounting worker spans",
       "delivery.resource.span.v1",
@@ -18799,6 +18921,7 @@ const GH593_ROWS: readonly Gh593Row[] = [
   },
   {
     page: "doc/spec/features/feature-session-lifecycle-economics.md",
+    lastUpdated: "2026-12-29",
     required: [
       "There is no CPU field in the shape, no CPU-derived value in the evaluation, and no CPU signal source.",
       "No CPU field exists in the signal shape, no adapter maps a CPU fact, and a CPU-only reading cannot classify a verdict.",
@@ -18847,6 +18970,7 @@ const GH593_ROWS: readonly Gh593Row[] = [
   },
   {
     page: "doc/spec/features/feature-metrics.md",
+    lastUpdated: "2026-12-29",
     required: [
       "exactly ten keys",
       "additive tenth `resources`",
@@ -18890,7 +19014,7 @@ const GH593_ROWS: readonly Gh593Row[] = [
   },
   {
     page: "doc/spec/features/feature-config-layer.md",
-    lastUpdated: "2026-12-27",
+    lastUpdated: "2026-12-29",
     required: [
       "## The resources configuration branch",
       "`resources.enabled`",
@@ -18903,8 +19027,8 @@ const GH593_ROWS: readonly Gh593Row[] = [
       "`16777216`",
       "`config.value.invalid`",
       "`resources.<field>`",
-      "162 configuration keys",
-      "162 `catalogPaths`",
+      "169 configuration keys",
+      "169 `catalogPaths`",
       "`resources` after `compaction`",
       "single core declaration",
       "one shared sampler",
@@ -18928,8 +19052,9 @@ const GH593_ROWS: readonly Gh593Row[] = [
   },
   {
     page: "doc/spec/features/feature-adapter-reference-behavior.md",
+    lastUpdated: "2026-12-29",
     required: [
-      "162 configuration keys",
+      "169 configuration keys",
       "additive `resources` branch after `compaction`",
       "tenth `resources` metrics key",
       "production tier runner and battery entries resolve it before work",
@@ -19169,7 +19294,7 @@ const GH663_FRONT_MATTER: readonly {
 }[] = [
   {
     page: "doc/spec/nonfunctional.md",
-    lastUpdated: "2026-12-26",
+    lastUpdated: "2026-12-29",
     distribution: "internal",
     keepsRelatedChanges: ["GH-591", "GH-615", "GH-639", "GH-661", "GH-665"],
     needsTdr0098: false,
@@ -19514,13 +19639,13 @@ const GH660_FRONT_MATTER: readonly {
 }[] = [
   {
     page: "doc/spec/features/feature-config-layer.md",
-    lastUpdated: "2026-12-27",
+    lastUpdated: "2026-12-29",
     keepsRelatedChanges: ["GH-173", "GH-669"],
     needsTdr0098: true,
   },
   {
     page: "doc/spec/features/feature-dispatch-engine.md",
-    lastUpdated: "2026-12-26",
+    lastUpdated: "2026-12-29",
     keepsRelatedChanges: ["GH-239", "GH-565"],
     needsTdr0098: true,
   },
@@ -19674,10 +19799,10 @@ describe("GH-660 TC-20 both overlay specs state the admission projection and the
     const failures: string[] = [];
     const staleDate = (target: string): string | undefined =>
       target === page
-        ? original.replace("last_updated: 2026-12-27", "last_updated: 2026-12-23")
+        ? original.replace("last_updated: 2026-12-29", "last_updated: 2026-12-23")
         : pageText(target);
     if (
-      !gh660FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-27")
+      !gh660FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-29")
     ) {
       failures.push("a stale last_updated was not detected");
     }
@@ -19924,7 +20049,7 @@ const GH667_FRONT_MATTER: readonly {
   },
   {
     page: GH667_STATE_LAYER_PAGE,
-    lastUpdated: "2026-12-26",
+    lastUpdated: "2026-12-29",
     distribution: "internal",
     keepsRelatedChanges: ["GH-568", "GH-586"],
     needsTdr0098: false,
@@ -20296,7 +20421,7 @@ const GH659_ROWS: readonly Gh659Row[] = [
     page: "doc/guides/engine-first-operations.md",
     distribution: "redistributable",
     keepsRelatedChanges: ["GH-293", "GH-586", "GH-565"],
-    lastUpdated: "2026-12-27",
+    lastUpdated: "2026-12-29",
   },
 ];
 
@@ -20405,6 +20530,16 @@ export const gh659Violations = (
   return failures;
 };
 
+const gh659ExpectedLastUpdated = (page: string): string =>
+  [
+    "doc/spec/features/feature-dispatch-engine.md",
+    "doc/spec/features/feature-autonomous-delivery.md",
+    "doc/spec/features/feature-scheduling-engine.md",
+    "doc/guides/engine-first-operations.md",
+  ].includes(page)
+    ? "2026-12-29"
+    : "2026-12-26";
+
 export const gh659FrontMatterViolations = (
   rows: readonly Gh659Row[],
   pageText: (page: string) => string | undefined,
@@ -20431,7 +20566,10 @@ export const gh659FrontMatterViolations = (
     if (String(parsed.ados_distribution) !== row.distribution) {
       failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
     }
-    const expectedLastUpdated = row.lastUpdated ?? "2026-12-26";
+    const expectedLastUpdated = expectedReconciledDate(
+      row.page,
+      gh659ExpectedLastUpdated(row.page),
+    );
     if (String(parsed.last_updated) !== expectedLastUpdated) {
       failures.push(`${row.page}: last_updated is not ${expectedLastUpdated}`);
     }
@@ -20535,15 +20673,15 @@ describe("GH-659 TC-15 the ten reconciled pages and guide state the bounded PR-t
     for (const row of GH659_ROWS) {
       const page = row.page;
       const original = pageText(page) ?? "";
-      const expectedLastUpdated = row.lastUpdated ?? "2026-12-26";
+      const expectedDate = expectedReconciledDate(page, gh659ExpectedLastUpdated(page));
       const staleDate = (target: string): string | undefined =>
         target === page
-          ? original.replace(`last_updated: ${expectedLastUpdated}`, "last_updated: 2026-12-18")
+          ? original.replace(`last_updated: ${expectedDate}`, "last_updated: 2026-12-18")
           : pageText(target);
       if (
         !gh659FrontMatterViolations(GH659_ROWS, staleDate)
           .join("\n")
-          .includes(`${page}: last_updated is not ${expectedLastUpdated}`)
+          .includes(`${page}: last_updated is not ${expectedDate}`)
       ) {
         failures.push(`${page}: a stale last_updated was not detected`);
       }
@@ -20713,10 +20851,6 @@ const GH664_KEEP_PHRASES: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
-const GH664_RECONCILED_LAST_UPDATED: Readonly<Record<string, string>> = {
-  "doc/spec/features/feature-config-layer.md": "2026-12-27",
-};
-
 const GH664_REVERT_PHRASES: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
   GH664_SPEC_PAGES.map((page) => [
     page,
@@ -20752,7 +20886,7 @@ export const gh664DocViolations = (
       failures.push(`${page}: front matter is missing or does not parse`);
       continue;
     }
-    const expectedLastUpdated = GH664_RECONCILED_LAST_UPDATED[page] ?? "2026-12-26";
+    const expectedLastUpdated = expectedReconciledDate(page, "2026-12-26");
     if (String(parsed.last_updated) !== expectedLastUpdated) {
       failures.push(`${page}: last_updated is not ${expectedLastUpdated}`);
     }
@@ -20926,8 +21060,9 @@ export const gh553FrontMatterViolations = (
     if (String(parsed.ados_distribution) !== row.distribution) {
       failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
     }
-    if (String(parsed.last_updated) !== "2026-12-26") {
-      failures.push(`${row.page}: last_updated is not 2026-12-26`);
+    const expectedLastUpdated = expectedReconciledDate(row.page, "2026-12-26");
+    if (String(parsed.last_updated) !== expectedLastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${expectedLastUpdated}`);
     }
     const links = (parsed.links ?? {}) as Record<string, unknown>;
     const related = Array.isArray(links.related_changes) ? links.related_changes.map(String) : [];
@@ -21042,14 +21177,15 @@ describe("GH-553 the reconciled specs, guide, review-aid example and changeset s
     for (const row of GH553_FRONT_MATTER) {
       const page = row.page;
       const original = pageText(page) ?? "";
+      const expectedDate = expectedReconciledDate(page, "2026-12-26");
       const staleDate = (target: string): string | undefined =>
         target === page
-          ? original.replace("last_updated: 2026-12-26", "last_updated: 2026-12-24")
+          ? original.replace(`last_updated: ${expectedDate}`, "last_updated: 2026-12-24")
           : pageText(target);
       if (
         !gh553FrontMatterViolations(staleDate)
           .join("\n")
-          .includes(`${page}: last_updated is not 2026-12-26`)
+          .includes(`${page}: last_updated is not ${expectedDate}`)
       ) {
         failures.push(`${page}: a stale last_updated was not detected`);
       }
@@ -21461,11 +21597,6 @@ const GH566_FRONT_MATTER_PAGES = [
   "doc/guides/change-lifecycle.md",
 ] as const;
 
-const GH566_RECONCILED_LAST_UPDATED: Readonly<Record<string, string>> = {
-  "doc/spec/features/feature-config-layer.md": "2026-12-27",
-  "doc/spec/features/feature-harness-adapters.md": "2026-12-27",
-};
-
 const GH566_TDR = "doc/decisions/TDR-0101-lifecycle-compaction-policy-declaration.md";
 const GH566_INDEX = "doc/decisions/00-index.md";
 const GH566_REGISTER = "doc/decisions/00-register.md";
@@ -21696,6 +21827,12 @@ export const gh566DocViolations = (
   return failures;
 };
 
+const GH566_FRONT_MATTER_DATES: Readonly<Record<string, string>> = {
+  "doc/spec/features/feature-config-layer.md": "2026-12-29",
+  "doc/spec/features/feature-harness-adapters.md": "2026-12-29",
+  "doc/spec/features/feature-doctor.md": "2026-12-29",
+};
+
 export const gh566FrontMatterViolations = (
   pages: readonly string[],
   pageText: (page: string) => string | undefined,
@@ -21712,7 +21849,10 @@ export const gh566FrontMatterViolations = (
       failures.push(`${page}: missing front matter`);
       continue;
     }
-    const expectedLastUpdated = GH566_RECONCILED_LAST_UPDATED[page] ?? "2026-12-26";
+    const expectedLastUpdated = expectedReconciledDate(
+      page,
+      GH566_FRONT_MATTER_DATES[page] ?? "2026-12-26",
+    );
     if (!fm.includes(`last_updated: ${expectedLastUpdated}`)) {
       failures.push(`${page}: last_updated is not ${expectedLastUpdated}`);
     }
@@ -21974,10 +22114,10 @@ describe("GH-566 TC-09 the reconciled docs, pins and changeset state the declare
     const original = read(target);
     const stale = (page: string): string | undefined =>
       page === target
-        ? original.replace("last_updated: 2026-12-27", "last_updated: 2026-12-25")
+        ? original.replace("last_updated: 2026-12-29", "last_updated: 2026-12-25")
         : pageText(page);
     expect(gh566FrontMatterViolations(GH566_FRONT_MATTER_PAGES, stale).join("\n")).toContain(
-      `${target}: last_updated is not 2026-12-27`,
+      `${target}: last_updated is not 2026-12-29`,
     );
     const withoutGh566 = (page: string): string | undefined =>
       page === target ? original.replace('"GH-566"', '"GH-999"') : pageText(page);
@@ -22218,14 +22358,14 @@ const GH567_RECONCILED_DOCS: readonly Gh567ReconciledDoc[] = [
   {
     page: "doc/spec/features/feature-harness-adapters.md",
     distribution: "internal",
-    lastUpdated: "2026-12-27",
+    lastUpdated: "2026-12-29",
     keepsRelatedChanges: ["GH-528", "GH-593"],
     checksRelated: true,
   },
   {
     page: "doc/spec/features/feature-config-layer.md",
     distribution: "internal",
-    lastUpdated: "2026-12-27",
+    lastUpdated: "2026-12-29",
     keepsRelatedChanges: ["GH-528", "GH-660"],
     checksRelated: true,
   },
@@ -22239,7 +22379,7 @@ const GH567_RECONCILED_DOCS: readonly Gh567ReconciledDoc[] = [
   {
     page: "doc/guides/engine-first-operations.md",
     distribution: "redistributable",
-    lastUpdated: "2026-12-27",
+    lastUpdated: "2026-12-29",
     keepsRelatedChanges: ["GH-528", "GH-586"],
     checksRelated: true,
   },
@@ -22464,7 +22604,7 @@ describe("GH-567 TC-06/TC-10 the current shared host shell-output, allowed-locat
     expect(failures).toEqual([]);
   });
 
-  test("reconciled docs preserve ados_distribution and prior related_changes entries with amended last_updated 2026-12-27", () => {
+  test("reconciled docs preserve ados_distribution and prior related_changes entries with reconciled last_updated dates", () => {
     expect(gh567FrontMatterViolations(GH567_RECONCILED_DOCS, pageText)).toEqual([]);
   });
 
@@ -22473,12 +22613,12 @@ describe("GH-567 TC-06/TC-10 the current shared host shell-output, allowed-locat
     const harness = "doc/spec/features/feature-harness-adapters.md";
     const staleDate = (target: string): string | undefined =>
       target === harness
-        ? (pageText(harness) ?? "").replace("last_updated: 2026-12-27", "last_updated: 2026-12-23")
+        ? (pageText(harness) ?? "").replace("last_updated: 2026-12-29", "last_updated: 2026-12-23")
         : pageText(target);
     if (
       !gh567FrontMatterViolations(GH567_RECONCILED_DOCS, staleDate)
         .join("\n")
-        .includes(`${harness}: last_updated is not 2026-12-27`)
+        .includes(`${harness}: last_updated is not 2026-12-29`)
     ) {
       failures.push("a stale last_updated was not detected");
     }
@@ -22612,7 +22752,7 @@ const GH555_ROWS: readonly Gh555Row[] = [
   {
     page: "doc/spec/features/feature-config-layer.md",
     distribution: "internal",
-    lastUpdated: "2026-12-27",
+    lastUpdated: "2026-12-29",
     required: [
       "harness.mode | string | managed-background-service",
       "The declared integration mode; the closed set is per-invocation-private-server (--standalone), managed-background-service (client run/session without --standalone, reusing the harness-owned shared background service), and running-server-client (--server/api)",
@@ -22629,7 +22769,7 @@ const GH555_ROWS: readonly Gh555Row[] = [
   {
     page: "doc/spec/features/feature-harness-adapters.md",
     distribution: "internal",
-    lastUpdated: "2026-12-27",
+    lastUpdated: "2026-12-29",
     required: [
       "omitted resolves the delivered default (managed-background-service, invoking client run and session forms without --standalone so lane sessions reuse the harness-owned shared background service)",
       "managed-background-service and per-invocation-private-server (selectable with the delivered --standalone forms) are the supported modes",
@@ -22765,6 +22905,16 @@ export const gh555Violations = (
   return failures;
 };
 
+const gh555ExpectedLastUpdated = (page: string): string =>
+  [
+    "doc/spec/features/feature-config-layer.md",
+    "doc/spec/features/feature-harness-adapters.md",
+    "doc/spec/features/feature-dispatch-engine.md",
+    "doc/spec/features/feature-result-contract.md",
+  ].includes(page)
+    ? "2026-12-29"
+    : "2026-12-26";
+
 export const gh555FrontMatterViolations = (
   rows: readonly Gh555Row[],
   pageText: (page: string) => string | undefined,
@@ -22784,7 +22934,10 @@ export const gh555FrontMatterViolations = (
     if (String(parsed.ados_distribution) !== row.distribution) {
       failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
     }
-    const expectedLastUpdated = row.lastUpdated ?? "2026-12-26";
+    const expectedLastUpdated = expectedReconciledDate(
+      row.page,
+      row.lastUpdated ?? gh555ExpectedLastUpdated(row.page),
+    );
     if (String(parsed.last_updated) !== expectedLastUpdated) {
       failures.push(`${row.page}: last_updated is not ${expectedLastUpdated}`);
     }
@@ -22855,15 +23008,18 @@ describe("GH-555 the reconciled specs and glossary state the shared background s
           failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
         }
       }
-      const expectedLastUpdated = row.lastUpdated ?? "2026-12-26";
+      const expectedDate = expectedReconciledDate(
+        row.page,
+        row.lastUpdated ?? gh555ExpectedLastUpdated(row.page),
+      );
       const staleDate = (target: string): string | undefined =>
         target === row.page
-          ? original.replace(`last_updated: ${expectedLastUpdated}`, "last_updated: 2026-12-20")
+          ? original.replace(`last_updated: ${expectedDate}`, "last_updated: 2026-12-20")
           : pageText(target);
       if (
         !gh555FrontMatterViolations(GH555_ROWS, staleDate)
           .join("\n")
-          .includes(`${row.page}: last_updated is not ${expectedLastUpdated}`)
+          .includes(`${row.page}: last_updated is not ${expectedDate}`)
       ) {
         failures.push(`${row.page}: a stale last_updated was not detected`);
       }
@@ -23003,5 +23159,1202 @@ describe("GH-664 TC-08 the four specs carry the delivered outcome, related_chang
       );
       expect(gh664DocViolations(pageText, "revert").length).toBeGreaterThan(0);
     }
+  });
+});
+
+/* GH-420 — provider choice follows quota headroom: current-truth docs,
+ * guide and command pages state the delivered observation/projection/explain
+ * behavior, counts and changeset without stale provider vocabulary. */
+const GH420_DOC_ROWS: readonly { readonly page: string; readonly required: readonly string[] }[] = [
+  {
+    page: "doc/spec/features/feature-provider-engine.md",
+    required: [
+      "ten skip reasons",
+      "the closed ten-value set",
+      "quota-headroom",
+      "seventeen-field park allowlist",
+      "closed twenty-field allowlist",
+      "three state record kinds",
+      "provider.observation",
+      "provider explain",
+      "six wiring-neutral causes",
+      "sync-committed-before-ack",
+      "closed seven condition kinds",
+      "13".replace("13", "thirteen announcement codes"),
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production composition injects `projectionSamples`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-provider-profiles.md",
+    required: [
+      "headroomPercent",
+      "expirePercent",
+      "burnWindowSeconds",
+      "provider.observation",
+      "provider explain",
+      "will-exhaust",
+      "will-expire",
+      "effectiveProjectionRulesOf",
+      "seventeen profile/park fields",
+      "TDR-0102",
+      "subscription-only profile `subscription`",
+      "preferenceChain",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production composition injects `projectionSamples`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-peak-pausing.md",
+    required: [
+      "quota-headroom",
+      "will-exhaust",
+      "will-expire",
+      "effectiveProjectionRulesOf",
+      "provider.observation",
+      "heartbeat cadence",
+      "subscription-only profile",
+      "decision 54",
+      "ports.preflight",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production composition injects `projectionSamples`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    required: [
+      "providerObservation",
+      "provider.observation",
+      "ports.preflight",
+      "decision 54",
+      "quota-headroom",
+      "subscription-only profile",
+      "providerProfile",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production composition injects `projectionSamples`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-resident-daemon.md",
+    required: [
+      "providerObservation",
+      "heartbeat",
+      "provider.observation",
+      "quota-headroom",
+      "maxAgeSeconds",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "headroomPercent",
+      "expirePercent",
+      "burnWindowSeconds",
+      "provider.observation",
+      "TDR-0102",
+      "subscription-only `subscription`",
+      "preferenceChain",
+      "169 configuration keys",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production composition injects `projectionSamples`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-board.md",
+    required: [
+      "providerProfile",
+      "providerObservation",
+      "dispatch.lane",
+      "provider.observation",
+      "validity-aware",
+      "history-derived",
+      "no production injection",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-doctor.md",
+    required: [
+      "six wiring-neutral causes",
+      "quota-headroom",
+      "after `quota-exhausted`",
+      "without flipping the verdict",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    required: [
+      "65",
+      "64",
+      "47",
+      "16",
+      "provider.observation",
+      "delivery.provider.observation.v1",
+      "TDR-0102",
+      "sync-committed-before-ack",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-event-taxonomy.md",
+    required: [
+      "65",
+      "64",
+      "47",
+      "16",
+      "provider.observation",
+      "TDR-0102",
+      "sync-committed-before-ack",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
+    ],
+  },
+  {
+    page: "doc/guides/provider-conditions-and-parks.md",
+    required: [
+      "quota-headroom",
+      "provider explain",
+      "will-exhaust",
+      "will-expire",
+      "subscription-only profile",
+      "headroomPercent",
+      "burnWindowSeconds",
+      "preferenceChain",
+      "TDR-0102",
+      "seventeen park fields",
+      "twenty-field allowlist",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production composition injects `projectionSamples`",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/provider.md",
+    required: [
+      "provider explain",
+      "eighth subcommand",
+      "ninth help surface",
+      "quota-headroom",
+      "provider.observation",
+      "headroomPercent",
+      "burnWindowSeconds",
+      "subscription-only",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md",
+    required: [
+      "providerObservation",
+      "providerProfile",
+      "provider.observation",
+      "decision 54",
+      "subscription-only",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/board.md",
+    required: [
+      "providerProfile",
+      "providerObservation",
+      "provider.observation",
+      "dispatch.lane",
+      "validity-aware",
+      "history-derived",
+      "no production injection",
+    ],
+  },
+  {
+    page: "doc/00-index.md",
+    required: ["validity-aware", "history-derived", "no production injection"],
+  },
+  {
+    page: "doc/guides/engine-first-operations.md",
+    required: [
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
+    ],
+  },
+  {
+    page: "doc/overview/architecture-overview.md",
+    required: [
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
+    ],
+  },
+  {
+    page: "doc/overview/glossary.md",
+    required: [
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-dispatch-engine.md",
+    required: [
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no injected samples",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-resident-daemon.md",
+    required: [
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no injected samples",
+    ],
+  },
+  {
+    page: "doc/quality/test-specs/test-spec-state-layer.md",
+    required: [
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-cli-entrypoint.md",
+    required: ["validity-aware", "history-derived", "no production injection", "provider explain"],
+  },
+];
+
+const GH420_STALE_PHRASES = [
+  "nine skip reasons",
+  "the closed nine-value set",
+  "fifteen-field park allowlist",
+  "closed eighteen-field allowlist",
+  "five wiring-neutral causes",
+  "seven-member `provider` CLI family",
+  "two state record kinds",
+  "skips fresh observations",
+  "skips observations younger than `maxAgeSeconds`",
+  "fresh observation reuses with zero fetch",
+] as const;
+
+const GH420_CHANGESET = ".changeset/gh-420-provider-choice-follows-quota-minor.md";
+
+describe("GH-420 the reconciled docs, guide, command pages and changeset state the delivered quota-headroom behavior", () => {
+  test("every listed page carries the GH-420 vocabulary and counts and no stale provider count", () => {
+    const failures: string[] = [];
+    for (const row of GH420_DOC_ROWS) {
+      const text = read(row.page);
+      const flat = text.replace(/\s+/gu, " ");
+      for (const phrase of row.required) {
+        if (!flat.includes(phrase.replace(/\s+/gu, " ")))
+          failures.push(`${row.page}: missing ${phrase}`);
+      }
+      for (const phrase of GH420_STALE_PHRASES) {
+        if (flat.includes(phrase)) failures.push(`${row.page}: stale ${phrase}`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("the changeset names exactly the five packages at minor, omits testkit and states rollback", () => {
+    const text = read(GH420_CHANGESET);
+    const front = text.split("---")[1] ?? "";
+    const expected = [
+      '"@delivery-os/core": minor',
+      '"@delivery-os/adapters": minor',
+      '"@delivery-os/cli": minor',
+      '"@delivery-os/mcp": minor',
+      '"@delivery-os/opencode": minor',
+    ];
+    for (const line of expected) expect(front).toContain(line);
+    expect(front).not.toContain("@delivery-os/testkit");
+    const body = text.split("---").slice(2).join("---");
+    for (const phrase of [
+      "Rollback",
+      "removes the changeset",
+      "no destructive state or schema migration",
+      "inert when",
+    ]) {
+      expect(body.toLowerCase()).toContain(phrase.toLowerCase());
+    }
+  });
+});
+
+/**
+ * GH-439 TC-16 — the reconciled specs, guide, planning pages and registry state
+ * the delivered lock-class table, escalation, compiled scope, same-repository
+ * verdict, hard-exclusive admission, brief/push disclosure, commit fence,
+ * out-of-scope/undeclared rules, moved counts and master-plan corrections with
+ * no stale undelivered claim.
+ */
+type Gh439DocRow = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH439_DOC_ROWS: readonly Gh439DocRow[] = [
+  {
+    page: "doc/spec/features/feature-contract.md",
+    required: [
+      "`delivery.contract-conflicts.v1`",
+      "`parallel|serialize|order`",
+      "`disjoint|read-only-overlap|write-overlap|test-overlap|generated-or-lockfile`",
+      "Every contract path accepts the optional additive `lock` and `lockReason` fields",
+      "can never demote a hard path to soft",
+      "Eight verbs",
+      "compiled scopes",
+      "single current invocation repository identity",
+      "argument order never changes the result",
+      "Comparison is same-repository only",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-adapter-reference-behavior.md",
+    required: [
+      "**Path lock-class table.**",
+      "`delivery.lock-classes.v1`",
+      "read at the merge base, never the working tree",
+      "can never demote a hard path to soft",
+      "compiled scope carries the effective lock class and a caller-supplied repository identity",
+      "169 configuration keys",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-cli-entrypoint.md",
+    required: [
+      "| `contract` | `set`, `add`, `revise`, `path-sync`, `classify`, `conflicts`, `show`, `ids` |",
+      "`contract set`, `add`, `revise`, `path-sync`, `classify`, `conflicts`, `show` and `ids` reach their handler",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-queue-ready.md",
+    required: [
+      "hard-locked overlapping path refuses `queue.lease-conflict`",
+      "soft overlap is admitted and reported non-gating in `softOverlaps`",
+      "a lane recorded in another repository contributes no lock",
+      "merge-base `lockClasses` table",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    required: [
+      "hard-locked by a same-repository live lane refuses `queue.lease-conflict`",
+      "reported non-gating on the claim outcome (`softOverlaps`)",
+      "`conflictVerdict`, `conflictClass`, `lockClass`, `conflictReason` and `order`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-delivery-order.md",
+    required: [
+      "`conflictVerdict`, `conflictClass`, `lockClass`, `conflictReason` and `order`",
+      "Only a hard-locked overlapping path serializes and refuses at admission",
+      "a soft overlap is admitted and reported non-gating",
+      "a live lane recorded in another repository contributes no lock",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-brief.md",
+    required: [
+      "additive optional `conflicts` list",
+      "`conflicts:` block",
+      "same-repository conflict read",
+      "writes no state, event or contract",
+      "`verdict` (`parallel|serialize|order`)",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "169 configuration keys",
+      "`delivery.lock-classes.v1`",
+      "thirty patterns",
+      "fifteen soft shared-file paths",
+      "non-empty `lockReason`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-result-contract.md",
+    required: [
+      "231 machine identities",
+      "entry count minus the single `spend` row — is 230",
+      "closed two-segment allowlist is 79",
+      "`BASELINE_ROWS.length + 197`",
+      "`commit.path.hard-locked`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-commit-primitive.md",
+    required: [
+      "Six rows sit under the `commit` domain kind",
+      "`commit.path.hard-locked`",
+      "zero staged files and no commit created",
+      "`softOverlaps`",
+      "`change.paths.out-of-scope` scope finding",
+      "`change.paths.undeclared` warning that never gates",
+      "six `commit.*` error identities",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-change-write-transaction.md",
+    required: [
+      "`commit.path.hard-locked`",
+      "zero staged or committed work",
+      "`change.paths.out-of-scope` scope finding",
+      "`change.paths.undeclared` warning",
+    ],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    required: [
+      "`delivery.lock-classes.v1`",
+      "thirty patterns",
+      "fifteen soft shared-file paths",
+      "`lock: hard`",
+      "never demoted",
+      "single current invocation repository identity",
+      "recomputed before pull-request creation with no state writes",
+      "`commit.path.hard-locked`",
+      "`change.paths.out-of-scope` scope finding",
+      "`change.paths.undeclared` warning",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m6/commands/contract.md",
+    required: [
+      "jaiship contract conflicts <ref> <ref>",
+      "Eight verbs",
+      "## Write-time invariant gate",
+      "## Owner gates",
+      "--help",
+      "--version",
+      "delivery.contract-conflicts.v1",
+      "lockReason",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/brief.md",
+    required: [
+      "`brief change <ref>` carries `conflicts[]`",
+      "`verdict` (`parallel|serialize|order`)",
+      "`conflicts:` block",
+      "writes no state, event or contract",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/queue.md",
+    required: [
+      "same-repository hard-locked overlap refuses `queue.lease-conflict`",
+      "soft overlap is admitted and reported non-gating in the claim outcome's `softOverlaps`",
+      "another repository contributes no lock",
+      "`conflictVerdict`, `conflictClass`, `lockClass`, `conflictReason` and `order`",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/commit.md",
+    required: [
+      "`commit.path.hard-locked`",
+      "zero staged files, no commit created",
+      "`softOverlaps`",
+      "`change.paths.out-of-scope` scope finding",
+      "`change.paths.undeclared` warning",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m4/commands/push.md",
+    required: [
+      "Same-repository conflict verdicts",
+      "Before pull-request creation",
+      "`conflicts` list",
+      "writes no state, event or contract",
+      "a hard overlap is `serialize` with its deterministic order",
+      "a soft overlap is disclosed non-gating",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/cli-command-registry.md",
+    required: [
+      "`contract conflicts` is delivered by GH-439",
+      "`conflicts <ref> <ref>` is the read-only same-repository conflict verdict",
+      "GH-439 delivers `conflicts <ref> <ref>`",
+      "GH-439 adds the additive same-repository conflict verdicts",
+      "GH-439 adds the same-repository path fence",
+      "GH-439 adds same-repository hard/soft lock admission",
+      "GH-439 adds the recomputed same-repository conflict verdicts",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/delivery-master-plan.md",
+    required: [
+      "**Which verdict stands: the delivered lock-class table.**",
+      "**30 hard lifecycle-core patterns:**",
+      "**15 soft shared-file paths:**",
+      "A hard lock is exclusive at queue and dispatch admission and in the commit fence",
+      "`jaiship contract conflicts <ref> <ref>` is delivered and read-only",
+      "| GH-439 | It is A1 of line A and has landed",
+    ],
+  },
+];
+
+const GH439_FROZEN_HARD = [
+  "packages/cli/src/commands/contract.ts",
+  "packages/cli/src/commands/state.ts",
+  "packages/cli/src/commands/state-service.ts",
+  "packages/cli/src/commands/workflow.ts",
+  "packages/cli/src/commands/step.ts",
+  "packages/cli/src/commands/brief.ts",
+  "packages/cli/src/commands/blockers.ts",
+  "packages/cli/src/commands/decisions.ts",
+  "packages/core/src/domain/contract-*.ts",
+  "packages/core/src/domain/state-apply.ts",
+  "packages/core/src/domain/blockers.ts",
+  "packages/core/src/domain/brief.ts",
+  "packages/core/src/domain/change-brief.ts",
+  "packages/core/src/domain/workflow-state.ts",
+  "packages/core/src/domain/step-state.ts",
+  "packages/core/src/domain/change-write-transaction.ts",
+  "packages/core/src/domain/change-lock.ts",
+  "packages/core/src/domain/change-generation.ts",
+  "packages/core/src/domain/change-open-items.ts",
+  "packages/core/src/domain/contract-write.ts",
+  "packages/core/src/state/index.ts",
+  "packages/core/src/state/ledger.ts",
+  "packages/core/src/state/shard/**",
+  "packages/core/src/state/driver/**",
+  "packages/core/src/state/service/**",
+  ".opencode/agents/pm.md",
+  ".opencode/agents/coder.md",
+  ".opencode/agents/reviewer.md",
+  ".opencode/agents/contract-author.md",
+  "doc/guides/change-lifecycle.md",
+] as const;
+
+const GH439_FROZEN_SOFT = [
+  "packages/cli/src/production.ts",
+  "tests/checks/doc-conformance.test.ts",
+  "tests/structure/content-inventory.test.ts",
+  "tests/fixtures/ports/v1-contract-inventory.json",
+  "packages/core/src/contracts/index.ts",
+  "packages/core/src/index.ts",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-workflow-family.md",
+  "tests/fixtures/dispatch/operator/contract-baseline.ts",
+  "packages/core/src/domain/index.ts",
+  "packages/cli/src/help.ts",
+  "doc/spec/features/feature-config-layer.md",
+  "packages/core/src/config/catalog.ts",
+  "doc/spec/features/feature-dispatch-engine.md",
+  "tests/structure/inventory.json",
+] as const;
+
+const GH439_STALE_UNDELIVERED = [
+  "`contract conflicts` is T6 and not delivered",
+  "contract conflicts is not delivered",
+  "`contract conflicts` is not delivered",
+  "When GH-439 has landed",
+  "holds until GH-439 lands",
+] as const;
+
+export const gh439DocViolations = (
+  pageText: (page: string) => string | undefined,
+  rows: readonly Gh439DocRow[] = GH439_DOC_ROWS,
+): string[] => {
+  const failures: string[] = [];
+  const master = pageText("doc/planning/oss-tooling/delivery-master-plan.md");
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const stale of GH439_STALE_UNDELIVERED) {
+      if (normalized.includes(flatDocText(stale))) {
+        failures.push(`${row.page}: stale undelivered phrase present: ${stale}`);
+      }
+    }
+  }
+  if (master !== undefined) {
+    const normalized = flatDocText(master);
+    if (GH439_FROZEN_HARD.length !== 30)
+      failures.push("the frozen hard set is not thirty patterns");
+    if (GH439_FROZEN_SOFT.length !== 15) failures.push("the frozen soft set is not fifteen paths");
+    for (const pattern of GH439_FROZEN_HARD) {
+      if (!normalized.includes(flatDocText(`\`${pattern}\``))) {
+        failures.push(
+          `doc/planning/oss-tooling/delivery-master-plan.md: missing frozen hard pattern: ${pattern}`,
+        );
+      }
+    }
+    for (const path of GH439_FROZEN_SOFT) {
+      if (!normalized.includes(flatDocText(`\`${path}\``))) {
+        failures.push(
+          `doc/planning/oss-tooling/delivery-master-plan.md: missing frozen soft path: ${path}`,
+        );
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-439 TC-16 the reconciled pages state the delivered locks, verdict, fence and moved counts", () => {
+  const pageText = (page: string): string | undefined =>
+    existsSync(join(ROOT, page)) ? read(page) : undefined;
+
+  test("every declared page states the delivered behavior and no page claims contract conflicts is undelivered", () => {
+    expect(gh439DocViolations(pageText)).toEqual([]);
+  });
+
+  test("the master plan carries the exact frozen hard and soft sets and section 8 row", () => {
+    const master = pageText("doc/planning/oss-tooling/delivery-master-plan.md") ?? "";
+    const normalized = flatDocText(master);
+    expect(normalized).toContain(flatDocText("**30 hard lifecycle-core patterns:**"));
+    expect(normalized).toContain(flatDocText("**15 soft shared-file paths:**"));
+    for (const pattern of GH439_FROZEN_HARD) {
+      expect(normalized).toContain(flatDocText(`\`${pattern}\``));
+    }
+    for (const path of GH439_FROZEN_SOFT) {
+      expect(normalized).toContain(flatDocText(`\`${path}\``));
+    }
+    expect(normalized).toContain(
+      flatDocText(
+        "| GH-439 | It is A1 of line A and has landed (its body says A10, after T5). Its lock-class table encodes section 7: the thirty lifecycle-core patterns are `hard` and the fifteen shared-file paths are `soft`, and `contract conflicts <ref> <ref>` is delivered |",
+      ),
+    );
+  });
+
+  test("mutation controls fail by name for a missing phrase, stale undelivered claim and dropped frozen pattern", () => {
+    const original = read("doc/spec/features/feature-contract.md");
+    const removed = (page: string): string | undefined =>
+      page === "doc/spec/features/feature-contract.md"
+        ? withoutPhrase(original, "Eight verbs")
+        : pageText(page);
+    expect(gh439DocViolations(removed).join("\n")).toContain(
+      "missing required phrase: Eight verbs",
+    );
+
+    const stale = (page: string): string | undefined =>
+      page === "doc/planning/oss-tooling/cli-command-registry.md"
+        ? `${pageText(page) ?? ""}\n\`contract conflicts\` is T6 and not delivered\n`
+        : pageText(page);
+    expect(gh439DocViolations(stale).join("\n")).toContain(
+      "stale undelivered phrase present: `contract conflicts` is T6 and not delivered",
+    );
+
+    const dropped = (page: string): string | undefined =>
+      page === "doc/planning/oss-tooling/delivery-master-plan.md"
+        ? (pageText(page) ?? "").split("`.opencode/agents/pm.md`").join("REMOVED")
+        : pageText(page);
+    expect(gh439DocViolations(dropped).join("\n")).toContain(
+      "missing frozen hard pattern: .opencode/agents/pm.md",
+    );
+  });
+});
+
+/**
+ * GH-396 TC-12 — the credentials guide, documentation handbook link, registry
+ * entry, Proposed ADR-0016, six reconciled current-truth specs and the
+ * five-package minor changeset state the host-only credential layers.
+ */
+const GH396_GUIDE = "doc/guides/credentials.md";
+const GH396_ADR = "doc/decisions/ADR-0016-credential-layers.md";
+const GH396_SPECS = [
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-adapter-ports.md",
+  "doc/spec/features/feature-projects.md",
+  "doc/spec/features/feature-project-groups.md",
+  "doc/spec/features/feature-vocabulary-conformance.md",
+  "doc/spec/features/feature-adapter-reference-behavior.md",
+] as const;
+const GH396_CHANGESET = ".changeset/gh-396-credential-layers-minor.md";
+const GH396_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+export const gh396GuideViolations = (pageText: (page: string) => string | undefined): string[] => {
+  const failures: string[] = [];
+  const guide = pageText(GH396_GUIDE);
+  if (guide === undefined) {
+    failures.push(`missing credentials guide: ${GH396_GUIDE}`);
+  } else {
+    if (!/^---\r?\n[\s\S]*?ados_distribution:\s*redistributable\s*$/mu.test(guide)) {
+      failures.push(`${GH396_GUIDE}: ados_distribution is not redistributable`);
+    }
+    if (guide.slice(0, 400).includes("Copyright")) {
+      failures.push(`${GH396_GUIDE}: carries a license header`);
+    }
+    const flat = flatDocText(guide).replace(/`/gu, "");
+    for (const phrase of [
+      "Layers select the declaration",
+      "no project-local credential layer",
+      "credentials/config.yaml",
+      "ubiquitous-language.md#the-delivery-vocabulary",
+      "Credential styles, cost, and when to choose",
+      "Per-integration setup",
+      "GitHub",
+      "Jira",
+      "GitLab",
+      "AI providers",
+      "Security model",
+      "jaiship auth list",
+      "jaiship doctor",
+      "Troubleshooting",
+      "Stale layer override",
+      "Missing",
+      "gh",
+      "Locked keyring",
+      "opencode",
+    ]) {
+      if (!flat.includes(phrase))
+        failures.push(`${GH396_GUIDE}: missing required phrase: ${phrase}`);
+    }
+  }
+  const index = pageText("doc/00-index.md");
+  if (index === undefined || !index.includes("guides/credentials.md")) {
+    failures.push("doc/00-index.md: missing credentials guide link");
+  }
+  const handbook = pageText("doc/documentation-handbook.md");
+  if (handbook === undefined || !handbook.includes("credentials.md")) {
+    failures.push("doc/documentation-handbook.md: missing credentials guide link");
+  }
+  const registry = pageText("scripts/checks/forbidden-literals.registry.json");
+  if (registry === undefined || !registry.includes(`"${GH396_GUIDE}"`)) {
+    failures.push("forbidden-literals registry: missing credentials guide registration");
+  }
+  return failures;
+};
+
+export const gh396DecisionViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const adr = pageText(GH396_ADR);
+  if (adr === undefined) {
+    failures.push(`missing decision record: ${GH396_ADR}`);
+  } else {
+    for (const pattern of [
+      /^id:\s*ADR-0016\s*$/mu,
+      /^decision_type:\s*adr\s*$/mu,
+      /^status:\s*Proposed\s*$/mu,
+      /^decision_date:\s*null\s*$/mu,
+      /^created:\s*2026-12-29\s*$/mu,
+      /^last_updated:\s*2026-12-29\s*$/mu,
+    ]) {
+      if (!pattern.test(adr)) failures.push(`${GH396_ADR}: missing ${String(pattern)}`);
+    }
+    const normalized = flatDocText(adr).toLowerCase();
+    for (const phrase of [
+      "host-only",
+      "every-layer placement",
+      "credentials.",
+      "bindings.",
+      "integrations.",
+      "binding=host",
+      "binding-supplied",
+      "host slot",
+      "adr-0015",
+      "batch-landing-policy",
+      "does not exist",
+      "mismatch",
+    ]) {
+      if (!normalized.includes(phrase)) {
+        failures.push(`${GH396_ADR}: missing required phrase: ${phrase}`);
+      }
+    }
+  }
+  const index = pageText("doc/decisions/00-index.md") ?? "";
+  const indexRow = index.split("\n").find((line) => line.includes("ADR-0016"));
+  if (
+    indexRow === undefined ||
+    !indexRow.includes("Proposed") ||
+    !indexRow.includes("2026-12-29")
+  ) {
+    failures.push("decision index: missing Proposed ADR-0016 row dated 2026-12-29");
+  }
+  if (!index.includes("ADR-0015-batch-landing-policy.md")) {
+    failures.push("decision index: ADR-0015 batch-landing-policy row is not preserved");
+  }
+  const register = pageText("doc/decisions/00-register.md") ?? "";
+  const registerRow = register
+    .split("\n")
+    .find((line) => line.includes("(ADR-0016-credential-layers.md)"));
+  if (
+    registerRow === undefined ||
+    !registerRow.includes("Proposed") ||
+    !/host-only|credential layer/iu.test(registerRow)
+  ) {
+    failures.push("decision register: missing Proposed ADR-0016 binding row");
+  }
+  if (!/^last_updated:\s*2026-12-29\s*$/mu.test(register)) {
+    failures.push("decision register: last_updated is not 2026-12-29");
+  }
+  const adr15 = pageText("doc/decisions/ADR-0015-batch-landing-policy.md");
+  if (adr15 === undefined || !/batch/iu.test(adr15) || adr15.includes("ADR-0016")) {
+    failures.push("ADR-0015 batch-landing-policy record is missing or edited");
+  }
+  return failures;
+};
+
+export const gh396SpecViolations = (pageText: (page: string) => string | undefined): string[] => {
+  const failures: string[] = [];
+  for (const page of GH396_SPECS) {
+    const text = pageText(page);
+    if (text === undefined) {
+      failures.push(`${page}: page does not exist`);
+      continue;
+    }
+    if (!text.includes("GH-396")) failures.push(`${page}: missing GH-396 reference`);
+    if (!text.includes("169")) failures.push(`${page}: missing 169 configuration-key count`);
+    if (!/^last_updated:\s*2026-12-29\s*$/mu.test(text)) {
+      failures.push(`${page}: last_updated is not 2026-12-29`);
+    }
+    if (!/related_changes:[^\n]*GH-396/u.test(text)) {
+      failures.push(`${page}: related_changes does not include GH-396`);
+    }
+  }
+  const configLayer = pageText("doc/spec/features/feature-config-layer.md") ?? "";
+  for (const phrase of ["credentials", "bindings", "integrations", "no project-local"]) {
+    if (!configLayer.includes(phrase)) {
+      failures.push(`doc/spec/features/feature-config-layer.md: missing ${phrase}`);
+    }
+  }
+  const ports = pageText("doc/spec/features/feature-adapter-ports.md") ?? "";
+  for (const phrase of ["profile-missing", "CREDENTIAL_FAILURE_REASONS"]) {
+    if (!ports.includes(phrase)) {
+      failures.push(`doc/spec/features/feature-adapter-ports.md: missing ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+export const gh396ChangesetViolations = (text: string | undefined): string[] => {
+  if (text === undefined) return [`missing changeset: ${GH396_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
+  if (match === null) return [`${GH396_CHANGESET}: malformed front matter`];
+  const parsed: Record<string, string> = {};
+  for (const line of (match[1] ?? "").split(/\r?\n/)) {
+    if (line.trim().length === 0) continue;
+    const entry = /^"([^"]+)":\s*(minor|patch|major)\s*$/.exec(line);
+    if (entry === null) return [`${GH396_CHANGESET}: malformed front matter line: ${line}`];
+    parsed[entry[1] as string] = entry[2] as string;
+  }
+  const failures: string[] = [];
+  for (const pkg of GH396_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`${GH396_CHANGESET}: ${pkg} is not minor`);
+  }
+  for (const pkg of Object.keys(parsed)) {
+    if (pkg === "@delivery-os/testkit") {
+      failures.push(`${GH396_CHANGESET}: declares @delivery-os/testkit`);
+    } else if (!(GH396_PACKAGES as readonly string[]).includes(pkg)) {
+      failures.push(`${GH396_CHANGESET}: unexpected package ${pkg}`);
+    }
+  }
+  const body = (match[2] ?? "").trim();
+  if (body.length === 0) {
+    failures.push(`${GH396_CHANGESET}: body is empty`);
+  } else if (!/\brevert\b/iu.test(body) && !/\brollback\b/iu.test(body)) {
+    failures.push(`${GH396_CHANGESET}: body does not name a normal-revert rollback`);
+  }
+  return failures;
+};
+
+describe("GH-396 TC-12 credentials guide, ADR-0016, reconciled specs and changeset", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the credentials guide carries its marker, links, sections and registry entry", () => {
+    expect(gh396GuideViolations(pageText)).toEqual([]);
+  });
+
+  test("ADR-0016 is Proposed with index/register rows and ADR-0015 stays unedited", () => {
+    expect(gh396DecisionViolations(pageText)).toEqual([]);
+  });
+
+  test("the six reconciled specs carry GH-396, 169 keys and 2026-12-29 dates", () => {
+    expect(gh396SpecViolations(pageText)).toEqual([]);
+  });
+
+  test("the five-package minor changeset declares a normal-revert rollback body", () => {
+    expect(gh396ChangesetViolations(pageText(GH396_CHANGESET))).toEqual([]);
+  });
+
+  test("missing guide, registry entry, ADR, spec date or changeset fails by name", () => {
+    expect(
+      gh396GuideViolations((page) => (page === GH396_GUIDE ? undefined : pageText(page))).join(
+        "\n",
+      ),
+    ).toContain(`missing credentials guide: ${GH396_GUIDE}`);
+    expect(
+      gh396GuideViolations((page) =>
+        page === "scripts/checks/forbidden-literals.registry.json"
+          ? (pageText(page) ?? "").replace(`"${GH396_GUIDE}"`, '""')
+          : pageText(page),
+      ).join("\n"),
+    ).toContain("forbidden-literals registry: missing credentials guide registration");
+    expect(
+      gh396DecisionViolations((page) => (page === GH396_ADR ? undefined : pageText(page))).join(
+        "\n",
+      ),
+    ).toContain(`missing decision record: ${GH396_ADR}`);
+    expect(
+      gh396SpecViolations((page) =>
+        page === "doc/spec/features/feature-config-layer.md"
+          ? (pageText(page) ?? "").replace("last_updated: 2026-12-29", "last_updated: 2026-12-26")
+          : pageText(page),
+      ).join("\n"),
+    ).toContain("doc/spec/features/feature-config-layer.md: last_updated is not 2026-12-29");
+    expect(gh396ChangesetViolations(undefined).join("\n")).toContain(
+      `missing changeset: ${GH396_CHANGESET}`,
+    );
+  });
+});
+
+/**
+ * GH-721 — the four reconciled current-truth specs pin the production review
+ * round-start refresh-before-resolution wording, the stale watch refusal
+ * distinctness from credential-missing, and the declared provider credential
+ * harness environment pass-through, while the stale round-start live-fetch
+ * phrase stays absent and the existing pinned phrases stay green.
+ */
+const GH721_PAGES = [
+  "doc/spec/features/feature-provider-profiles.md",
+  "doc/spec/features/feature-local-code-review.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/spec/features/feature-config-layer.md",
+] as const;
+
+type Gh721Row = {
+  readonly page: (typeof GH721_PAGES)[number];
+  readonly required: readonly string[];
+  readonly stale: readonly string[];
+};
+
+export const GH721_ROWS: readonly Gh721Row[] = [
+  {
+    page: "doc/spec/features/feature-provider-profiles.md",
+    required: [
+      "Production review round-start first refreshes stale or absent chain provider observations through the shared refresh seam before invoking the synchronous probe and pure selection: a fresh observation is reused with zero fetch and zero write, a stale or absent observation is fetched once and persisted, and a refresh failure refuses `provider.profile.unavailable` naming the refresh error code in the summary.",
+      "the resolution performs no live quota fetch, no watch transport call, no credential read and no state write.",
+      "The reviewer-seat refusal summary names each recorded-unavailable provider with its probe condition and detail in chain order (deduped), so a stale recorded observation reports `watch-stale` with `ageSeconds` and `maxAgeSeconds` distinct from `credential-missing`",
+      "Production review round-start refreshes stale or absent chain provider observations through the shared refresh seam before invoking its synchronous probe and pure selection, so a fresh observation is reused with zero fetch and zero write while a stale or absent observation is fetched once",
+      "`providerCredentialEnvironmentEntries` derives ordered, deduped credential entries for declared `provider.credentials` whose `sourceKey` is literal (the declared environment variable name) or environment-prefixed (the branded environment prefix plus the declared suffix) and whose reference resolves through the credential port, skipping unresolvable declarations and the command and harness-store source styles",
+      "production `harnessEnvironmentEntries(settings)` appends those entries after the declared settings entries, and `buildHarnessSpawnEnvironment` resolves them through the credential port so the admission probe and lane session child environments carry the resolved key value under the declared variable name. The shipped five-entry `harness.environment` default stays unchanged",
+    ],
+    stale: ["the round-start resolution performs a live quota fetch"],
+  },
+  {
+    page: "doc/spec/features/feature-local-code-review.md",
+    required: [
+      "Production review round-start first refreshes stale or absent chain provider observations through the shared refresh seam before invoking the synchronous recorded-unavailability probe and pure local selection: a fresh observation is reused with zero fetch and zero write, a stale or absent observation is fetched once and persisted, and a refresh failure refuses `provider.profile.unavailable` naming the refresh error code.",
+      "(the resolution itself performs no live quota fetch, no watch transport call, no credential read, no state write)",
+      "The bounded refusal summary names each recorded-unavailable provider with its probe condition and detail, so a stale recorded observation reports `watch-stale` with `ageSeconds` and `maxAgeSeconds` distinct from `credential-missing`.",
+      "Declared literal and environment-prefixed provider credentials that resolve through the credential port are appended by `harnessEnvironmentEntries` as harness environment credential entries, so the lane's `jaiship` CLI resolves them from its child environment without shell workarounds.",
+    ],
+    stale: ["the round-start resolution performs a live quota fetch"],
+  },
+  {
+    page: "doc/spec/features/feature-harness-adapters.md",
+    required: [
+      '{name: "GITHUB_TOKEN", credentialRef: "github-read"}',
+      "`harnessEnvironmentEntries(settings)` also appends credential entries for declared literal and environment-prefixed `provider.credentials` whose reference resolves through the credential port",
+      "deduped against the existing declared names and skipping unresolvable declarations and the command and harness-store source styles",
+      "so the admission probe and lane session child environments carry the resolved key value under the declared variable name and the lane's `jaiship` CLI resolves it without shell workarounds; the shipped five-entry default stays unchanged.",
+    ],
+    stale: ["the round-start resolution performs a live quota fetch"],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    required: [
+      "is invoked on demand at dispatch admission, at production review round-start before its synchronous recorded-unavailability probe and pure selection, and on the resident daemon's heartbeat cadence",
+      "The reviewer-seat refusal summary reports each recorded-unavailable provider's condition and detail, so a stale recorded observation reads `watch-stale` with `ageSeconds` and `maxAgeSeconds` distinct from `credential-missing`.",
+      "At composition, `harnessEnvironmentEntries(settings)` appends credential entries for declared literal and environment-prefixed `provider.credentials` whose reference resolves through the credential port, deduped against the existing declared names and skipping unresolvable declarations and the command and harness-store source styles, so the admission probe and lane session child environments carry the resolved key value under the declared variable name while the shipped five-entry `harness.environment` default stays unchanged.",
+    ],
+    stale: ["the round-start resolution performs a live quota fetch"],
+  },
+];
+
+export const gh721DocViolations = (
+  rows: readonly Gh721Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  if (JSON.stringify(declared) !== JSON.stringify([...GH721_PAGES].sort())) {
+    failures.push("GH-721 page set is not the declared four");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    if (row.stale.length === 0) failures.push(`${row.page}: no stale phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of row.stale) {
+      if (normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh721FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const page of GH721_PAGES) {
+    const text = pageText(page);
+    if (text === undefined) {
+      failures.push(`${page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.ados_distribution) !== "internal") {
+      failures.push(`${page}: ados_distribution is not internal`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const relatedChanges = Array.isArray(links.related_changes)
+      ? links.related_changes.map(String)
+      : [];
+    if (!relatedChanges.includes("GH-721")) {
+      failures.push(`${page}: related_changes does not include GH-721`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-721 the reconciled specs pin round-start refresh, stale distinctness and credential pass-through", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the four reconciled specs carry every required phrase, no stale live-fetch phrase, and preserved front matter", () => {
+    expect(GH721_PAGES.length).toBe(4);
+    expect(gh721DocViolations(GH721_ROWS, pageText)).toEqual([]);
+    expect(gh721FrontMatterViolations(pageText)).toEqual([]);
+  });
+
+  test("a removed required phrase or injected stale live-fetch phrase fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH721_ROWS) {
+      const original = pageText(row.page) ?? "";
+      const flatOriginal = flatDocText(original);
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(flatOriginal, flatDocText(phrase)) : pageText(page);
+        const found = gh721DocViolations(GH721_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of row.stale) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh721DocViolations(GH721_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
   });
 });

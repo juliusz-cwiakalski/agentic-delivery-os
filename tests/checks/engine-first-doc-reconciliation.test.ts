@@ -812,13 +812,13 @@ const GH567_FORBIDDEN_CLAUSES = [
   "security flag is left unconfirmed",
   "history-only",
 ] as const;
-const GH567_AMENDED_DATED_DOCS = [
-  "doc/spec/features/feature-harness-adapters.md",
-  "doc/spec/features/feature-config-layer.md",
-  "doc/spec/features/feature-context-bundle.md",
-  "doc/guides/engine-first-operations.md",
-  GH567_TDR,
-] as const;
+const GH567_AMENDED_DATED_DOCS: readonly (readonly [string, string])[] = [
+  ["doc/spec/features/feature-harness-adapters.md", "2026-12-29"],
+  ["doc/spec/features/feature-config-layer.md", "2026-12-29"],
+  ["doc/spec/features/feature-context-bundle.md", "2026-12-27"],
+  ["doc/guides/engine-first-operations.md", "2026-12-29"],
+  [GH567_TDR, "2026-12-27"],
+];
 const GH567_TDR_TOKENS = [
   "last_updated: 2026-12-27",
   "status: Proposed",
@@ -905,10 +905,10 @@ describe("GH-567 TC-08 the engineering docs, TDR amendment, index row and change
     }
   });
 
-  test("amended docs with last_updated fields carry 2026-12-27 and GH-567 in related_changes while preserving prior entries", () => {
-    for (const page of GH567_AMENDED_DATED_DOCS) {
+  test("amended docs with last_updated fields carry their reconciled date and GH-567 in related_changes while preserving prior entries", () => {
+    for (const [page, date] of GH567_AMENDED_DATED_DOCS) {
       const frontMatter = gh567FrontMatter(read(page));
-      expect({ page, dated: frontMatter.includes("last_updated: 2026-12-27") }).toEqual({
+      expect({ page, dated: frontMatter.includes(`last_updated: ${date}`) }).toEqual({
         page,
         dated: true,
       });
@@ -916,15 +916,15 @@ describe("GH-567 TC-08 the engineering docs, TDR amendment, index row and change
     }
     const lifecycle = gh567FrontMatter(read("doc/guides/change-lifecycle.md"));
     expect(lifecycle.includes('"GH-567"')).toBe(true);
-    expect(lifecycle).toContain("last_updated: 2026-12-26");
+    expect(lifecycle).toContain("last_updated: 2026-12-29");
     expect(read("doc/spec/features/feature-harness-adapters.md")).toContain(
-      "last_updated: 2026-12-27",
+      "last_updated: 2026-12-29",
     );
-    expect(read("doc/spec/features/feature-config-layer.md")).toContain("last_updated: 2026-12-27");
+    expect(read("doc/spec/features/feature-config-layer.md")).toContain("last_updated: 2026-12-29");
     expect(read("doc/spec/features/feature-context-bundle.md")).toContain(
       "last_updated: 2026-12-27",
     );
-    expect(read("doc/guides/engine-first-operations.md")).toContain("last_updated: 2026-12-27");
+    expect(read("doc/guides/engine-first-operations.md")).toContain("last_updated: 2026-12-29");
   });
 
   test("TDR-0089 and its 00-index row record the GH-567 amendment status preserving GH-528 tokens", () => {

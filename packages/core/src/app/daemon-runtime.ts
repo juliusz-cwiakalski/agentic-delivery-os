@@ -67,6 +67,11 @@ export type DaemonRuntimePorts = {
   /** The daemon's effect-detection duty; called on the heartbeat-cycle cadence. */
   readonly detectEffects?: () => Promise<unknown>;
   /**
+   * The optional provider-observation duty (GH-420 AC-14); called on the
+   * existing heartbeat-cycle cadence through the shared refresh seam.
+   */
+  readonly providerObservation?: () => Promise<unknown> | unknown;
+  /**
    * The session-free landing duty (GH-565 AC-13); called on the heartbeat-cycle
    * cadence beside `detectEffects`, serialized per change by its implementation.
    */
@@ -126,6 +131,7 @@ export type DaemonTickResult =
       readonly heartbeat?: DaemonHeartbeatRecord;
       readonly supervision?: unknown;
       readonly effects?: unknown;
+      readonly providerObservation?: unknown;
       readonly landing?: unknown;
       readonly blockerAnswers?: unknown;
     }
@@ -159,7 +165,7 @@ const laneCounts = (lanes: readonly DaemonLaneRecord[]): DaemonLaneCounts => {
   for (const lane of latest.values()) {
     if (lane.state === "delivering") counts.delivering += 1;
     else if (lane.state === "failed") counts.failed += 1;
-    else if (lane.state === "detached") counts.parked += 1;
+    else if (lane.state === "detached" || lane.state === "parked") counts.parked += 1;
     else counts.idle += 1;
   }
   return counts;
@@ -173,6 +179,7 @@ export const createDaemonRuntime = (ports: DaemonRuntimePorts): DaemonRuntime =>
   let lastHeartbeatAtMs = 0;
   let lastSupervisionAtMs = 0;
   let lastEffectsAtMs = 0;
+  let lastProviderObservationAtMs = 0;
   let lastLandingPassAtMs = 0;
   let lastBlockerAnswersAtMs = 0;
   let loopRunning = false;
@@ -266,6 +273,14 @@ export const createDaemonRuntime = (ports: DaemonRuntimePorts): DaemonRuntime =>
       effects = await ports.detectEffects();
       lastEffectsAtMs = now;
     }
+    let providerObservation: unknown;
+    if (
+      ports.providerObservation !== undefined &&
+      now - lastProviderObservationAtMs >= Math.max(1, ports.settings.heartbeatCycleMs)
+    ) {
+      providerObservation = await ports.providerObservation();
+      lastProviderObservationAtMs = now;
+    }
     let landing: unknown;
     if (
       ports.landingPass !== undefined &&
@@ -283,6 +298,7 @@ export const createDaemonRuntime = (ports: DaemonRuntimePorts): DaemonRuntime =>
       ...(heartbeat === undefined ? {} : { heartbeat }),
       ...(supervision === undefined ? {} : { supervision }),
       ...(effects === undefined ? {} : { effects }),
+      ...(providerObservation === undefined ? {} : { providerObservation }),
       ...(landing === undefined ? {} : { landing }),
       ...(blockerAnswers === undefined ? {} : { blockerAnswers }),
     };
@@ -468,6 +484,7 @@ export const createDaemonRuntime = (ports: DaemonRuntimePorts): DaemonRuntime =>
       lastHeartbeatAtMs = startedAtMs;
       lastSupervisionAtMs = startedAtMs;
       lastEffectsAtMs = startedAtMs;
+      lastProviderObservationAtMs = startedAtMs;
       lastLandingPassAtMs = startedAtMs;
       lastBlockerAnswersAtMs = startedAtMs;
       if (ports.processBlockerAnswers !== undefined) ports.processBlockerAnswers();

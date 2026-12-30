@@ -1,0 +1,108 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-420
+branch: feat/GH-420/provider-choice-follows-quota
+status: PASS
+summary: "Reviewer round 2 (re-review after remediation iteration 1) over the complete diff main-tools...9e20e878a (119 files outside doc/changes, every one inside a declared phase path; contract revision 21). Both round-1 material findings are verified fixed on the candidate by re-running the unchanged round-1 reproduction scripts plus clock-aware recovery and end-to-end explain checks over the real store: the burn projection now derives its samples from persisted observation history through one shared helper used by admission, the refresh seam (admission fetch and daemon duty) and provider explain, with no production composition injecting projectionSamples (RFIND-09), and reuse is validity-aware through one shared predicate so an outage observation is re-probed after its 300s park TTL and a parked observation at/after its governing reset, recovering clear and clearing the park on both the admission and daemon paths (RFIND-10). All 17 proof obligations record fresh PASS on 9e20e878a with available tool-observed evidence bodies; plan validate is valid, typecheck/lint/format are green, doc-conformance 318/318 and state-shard current truth 8/8 pass. Three non-material findings are recorded (daemon refresh omits zoneFacts; a provider shared by profiles with different schedules is projected with the first chain profile's schedule; the history read parses the whole append-only ledger per tick). The acceptance base leg is refused by the contract (no obligation declared for it) and the removal mutation stays refused (RFIND-14, accepted), so neither is claimed as evidence. The owner gate for protected-path and irreversible remains unsigned."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 3
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    rfind: RFIND-16
+    severity: low
+    confidence: high
+    category: correctness
+    location: "packages/cli/src/daemon-compose.ts:1035"
+    message: "The daemon duty's refresh supplies no zoneFacts (DaemonProviderObservationInput has no such field; production.ts:6516 composes none), so the shared seam projects with UTC-only facts and skips a window declared in a named non-UTC zone while admission and explain resolve it. Unreachable in the committed configuration, whose windows are all timezone UTC; established by reading, not reproduced."
+    suggestion: "Add an optional zoneFacts to DaemonProviderObservationInput, forward it at daemon-compose.ts:1035 and compose productionZoneFactsFor() at production.ts:6516."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-17
+    severity: low
+    confidence: high
+    category: design
+    location: "packages/core/src/provider/engine.ts:399"
+    message: "A provider shared by two profiles is projected once with the first preference-chain profile's schedule (admissionProfileForProvider engine.ts:399 and the byte-identical profileForChainProvider quota.ts:805), so a non-leading profile's own declared schedule is not applied at admission while explain projects per profile. Reproduced with .local/review-r2/probe-shared-provider.ts: admission clear (68.8% under x2) and nomination subscription, explain subscription 83.2% will-exhaust beside eligible. The committed delivery and subscription profiles declare identical x2/x3 windows, so it does not arise there."
+    suggestion: "Decide the governing schedule for a shared provider in the contract and have the refresh seam reuse admissionProfileForProvider instead of a duplicate."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-18
+    severity: low
+    confidence: high
+    category: performance
+    location: "packages/core/src/provider/parks.ts:583"
+    message: "readProviderObservationHistory parses and sorts every provider.observation record under the prefix on each call (twice per admission, once per daemon tick, once per explain) although only burnWindowSeconds 3600s of samples are used; the ledger is append-only and sealing preserves every byte, so the per-tick cost grows with the whole history. Established by reading; no stall reproduced."
+    suggestion: "Bound the read to the window (filter on observedAtMs before parsing, or walk in reverse sequence order and stop at the boundary) and/or bound retained history per provider."
+    suppressed: false
+    published_url: null
+    published_at: null
+verification:
+  - command: "bun .local/review-r2/repro-burn.ts (unchanged round-1 reproduction, real store, production runtime shape, no projectionSamples)"
+    result: "NOT REPRODUCED — admission#2 available=false condition=quota-headroom projectionVerdict=will-exhaust; active quota-headroom park; store holds 34%@T-1000s and 40%@T; retainedSampleCount 2, burnRate 0.006, projected 83.2 (RFIND-09 fixed)"
+  - command: "bun .local/review-r2/repro-outage.ts (unchanged round-1 reproduction)"
+    result: "NOT REPRODUCED — at T+600s the reset-passed headroom observation is re-probed (fetched=true, 1 transport call) instead of reused with zero fetch (RFIND-10 fixed)"
+  - command: "bun .local/review-r2/verify-recovery.ts (clock-aware vendor; admission and the shared seam the daemon duty calls)"
+    result: "27 PASS / 0 FAIL — outage T -> healthy T+600s re-probed, clear, available, park cleared (admission and daemon seam); outage reused with 0 calls at T+200s and T+299s, re-probed at T+300s; headroom 85% reset T+300s reused at T+200s (still parked), re-probed at T+400s -> clear, no errorCode/reset_missing, park cleared (admission and daemon seam); clear reused to T+899s and fetched at T+900s; credential reused to T+899s and re-probed at T+900s; predicate probes (reset_missing never reusable, quota-exhausted until earliest reset, below-floor to maxAge)"
+  - command: "bun .local/review-r2/verify-explain-e2e.ts (two real refreshes, then the real explain program over the same store with no projectionSamples option)"
+    result: "9 PASS / 0 FAIL — admission#2 quota-headroom/will-exhaust; explain burnRate 0.01, projectedAtReset 94 (x3 disabled-policy override), verdict will-exhaust, nomination fallback with primary ineligible on the recorded park, record count unchanged, human output shows burnRate and will-exhaust"
+  - command: "grep -rn projectionSamples packages/ (non-test, non-dist)"
+    result: "Only the optional type fields (engine.ts:355, edge.ts:2648) and reads with ?? providerProjectionSamplesFromHistory fallback (engine.ts:522, edge.ts:7626); no production composition injects samples"
+  - command: "grep -rn isWatchObservationStale packages/ (non-test)"
+    result: "Remaining direct calls are age displays (quota.ts:663 watch-stale view, edge.ts:4419 facts-observation check, edge.ts:7620 explain freshness); the ledger paths use isProviderObservationReusable (quota.ts:891 refresh seam, edge.ts:4455 resolve probe)"
+  - command: "./dist/jaiship obligation run GH-420 --leg candidate"
+    result: "17/17 PASS on candidate 9e20e878a (tree 5fe26be52), 0 failed, 0 skipped; evidence bodies available (tool-observed) for all 17; gate.run events seq 204-220"
+  - command: "./dist/jaiship obligation run GH-420 --leg base --scope acceptance"
+    result: "REFUSED change.ref.unresolved 'no obligation matches leg base scope acceptance' (exit 1) — the acceptance base leg is not declared for this change's proofs; reported, not claimed as evidence"
+  - command: "./dist/jaiship obligation mutate GH-420 --id PROOF-08|PROOF-03|PROOF-02 --removal --role reviewer"
+    result: "REFUSED change.ref.unresolved 'the obligation cites no command; a mutation needs one to run' (exit 1) for all three — RFIND-14 (accepted) stands; no mutation evidence claimed and no file edited to simulate a removal"
+  - command: "./dist/jaiship plan validate GH-420"
+    result: "verdict=valid artifact=yaml:chg-GH-420-contract.yaml tier=full readyForDevelopment=true"
+  - command: "pnpm typecheck && pnpm lint && pnpm format:check"
+    result: "exit 0 / exit 0 (warnings and infos only) / exit 0"
+  - command: "bun test tests/checks/doc-conformance.test.ts; bun test tests/checks/state-shard-spec-current-truth.test.ts"
+    result: "318 pass / 0 fail; 8 pass / 0 fail"
+  - command: "bunx biome check <7 RFIND-15 files> <4 remediation source files>"
+    result: "The seven RFIND-15 sites are unchanged; one further organizeImports site of the same cause at packages/core/src/provider/index.ts:86 (type CreateProviderObservationInput, present since the original delivery) — grouped under RFIND-15 (accepted), no new finding"
+  - command: "scope audit: git diff --name-only 33b0f939e..HEAD vs the contract's 119 declared path patterns (.local/review-r2/scope-audit.txt)"
+    result: "119 changed files outside doc/changes, 0 uncovered — the round-1 SCOPE_DEVIATION (RFIND-13) is closed by the revision-21 path-sync"
+  - command: "plan audit: step.done events folded from events.jsonl; pm-notes notes: entries; jaiship workflow status GH-420"
+    result: "16/16 declared steps landed (17 step.done events incl. the reopened remediation steps PH-02-S03, PH-03-S03, PH-04-S03, PH-05-S02, PH-06-S03); pm-notes carry revision 20/21 decisions, every step commit and verify counts (cmd-docs 318, cmd-pins 598, typecheck) and the post-remediation doc-syncer GAPS_CLOSED; state=review"
+plan_status: ALL_STEPS_DONE
+plan_gaps: []
+test_coverage_gaps: []
+re_verified:
+  - rfind: RFIND-09
+    category: code
+    materiality: material
+    verdict: fixed
+    evidence: "repro-burn NOT REPRODUCED; verify-explain-e2e 9/9; PROOF-08 40/40, PROOF-09/10 32/32, PROOF-11 15/15 PASS on 9e20e878a; no production projectionSamples"
+  - rfind: RFIND-10
+    category: design
+    materiality: material
+    verdict: fixed
+    evidence: "repro-outage NOT REPRODUCED; verify-recovery 27/27; PROOF-02 23/23, PROOF-03 24/24, PROOF-14 16/16 PASS on 9e20e878a; one shared predicate on the refresh seam and resolve probe"
+owner_gate:
+  protected-path: unsigned
+  irreversible: unsigned
+  note: "Reported, not cleared by the reviewer; contract classify GH-420 --confirm protected-path|irreversible --role owner remains the owner's act."
+escalation: []
+reviewed_at: "2026-12-29T11:30:00Z"
+next_step: PROCEED

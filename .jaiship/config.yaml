@@ -142,13 +142,13 @@ provider:
           decision-critic: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
           designer: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: vision-capable }
           doc-syncer: { model: deepseek/deepseek-flash, pacingClass: execution, capability: text-only }
-          editor: { model: zai-coding-plan/glm-5.3-flash, pacingClass: execution, capability: text-only }
+          editor: { model: deepseek/deepseek-flash, pacingClass: execution, capability: text-only }
           external-researcher: { model: deepseek/deepseek-flash, pacingClass: execution, capability: text-only }
           fixer: { model: deepseek/deepseek-flash, pacingClass: judgment, capability: text-only }
           image-generator: { model: deepseek/deepseek-flash, pacingClass: execution, capability: text-only }
           image-reviewer: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: vision-capable }
           meeting-organizer: { model: deepseek/deepseek-flash, pacingClass: execution, capability: text-only }
-          pm: { model: zai-coding-plan/glm-5.3-flash, pacingClass: judgment, capability: text-only }
+          pm: { model: deepseek/deepseek-flash, pacingClass: judgment, capability: text-only }
           pr-manager: { model: deepseek/deepseek-flash, pacingClass: execution, capability: text-only }
           readiness-reviewer: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
           review-feedback-applier: { model: deepseek/deepseek-flash, pacingClass: judgment, capability: text-only }
@@ -193,21 +193,63 @@ provider:
           windows:
             - { timezone: UTC, startSecondsOfDay: 3600, endSecondsOfDay: 14400, multiplier: 2, bufferBeforeSeconds: 1800, bufferAfterSeconds: 300, days: [mon, tue, wed, thu, fri] }
             - { timezone: UTC, startSecondsOfDay: 21600, endSecondsOfDay: 36000, multiplier: 2, bufferBeforeSeconds: 300, bufferAfterSeconds: 600, days: [mon, tue, wed, thu, fri] }
+      subscription:
+        tier: delivery
+        providers: [zai-coding-plan]
+        seats:
+          acceptance-author: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          bootstrapper: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          ceo: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          ceo-assistant: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: text-only }
+          coder: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          committer: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: text-only }
+          contract-author: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          decision-advisor: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          decision-critic: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          designer: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: vision-capable }
+          doc-syncer: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: text-only }
+          editor: { model: zai-coding-plan/glm-5.3-flash, pacingClass: execution, capability: text-only }
+          external-researcher: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: text-only }
+          fixer: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          image-generator: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: text-only }
+          image-reviewer: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: vision-capable }
+          meeting-organizer: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: text-only }
+          pm: { model: zai-coding-plan/glm-5.3-flash, pacingClass: judgment, capability: text-only }
+          pr-manager: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: text-only }
+          readiness-reviewer: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          review-feedback-applier: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          reviewer: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+          runner: { model: zai-coding-plan/glm-5.4, pacingClass: execution, capability: text-only }
+          toolsmith: { model: zai-coding-plan/glm-5.4, pacingClass: judgment, capability: text-only }
+        peakPolicy:
+          enabled: false
+          override:
+            graceSeconds: 300
+            windows:
+              - { timezone: UTC, startSecondsOfDay: 3600, endSecondsOfDay: 14400, multiplier: 2, bufferBeforeSeconds: 1800, bufferAfterSeconds: 300, days: [mon, tue, wed, thu, fri] }
+              - { timezone: UTC, startSecondsOfDay: 21600, endSecondsOfDay: 36000, multiplier: 3, bufferBeforeSeconds: 300, bufferAfterSeconds: 600, days: [mon, tue, wed, thu, fri] }
     preferenceChain:
       base: delivery
-      fallbacks: [paid]
+      fallbacks: [subscription, paid]
     watch:
       zai-coding-plan:
         mapping: coding-plan-windows
         endpoint: https://api.z.ai/api/monitor/usage/quota/limit
         credentialRef: zai
         thresholdPercent: 100
+        maxAgeSeconds: 900
+        headroomPercent: 80
+        expirePercent: 50
+        burnWindowSeconds: 3600
       deepseek:
         mapping: deepseek-balance
         endpoint: https://api.deepseek.com/user/balance
         credentialRef: deepseek
         floor: 2
         maxAgeSeconds: 900
+        headroomPercent: 80
+        expirePercent: 50
+        burnWindowSeconds: 3600
 
 # GH-435 F-6, DM-6: the command policy's per-repository allowlist. Every vector a
 # cited command runs must match one prefix exactly at an argument boundary, and
@@ -294,3 +336,59 @@ surfaceMap:
     - .opencode/commands/**
     - .opencode/skills/**
   thinCoverageBelow: 0.6
+
+# GH-439 PH-01, DEC-01, AC-01: the repository path lock-class table. Patterns
+# are repository-relative and read from the MERGE BASE, so a change cannot
+# weaken the locks that classify it. Hard lifecycle-core paths serialize; the
+# shared files outside the core are soft and only escalate to hard through a
+# contract path's `lock: hard` with a required `lockReason`. Unmatched paths
+# resolve hard, and an absent or unreadable table falls back to all-hard.
+lockClasses:
+  schemaVersion: delivery.lock-classes.v1
+  hard:
+    - packages/cli/src/commands/contract.ts
+    - packages/cli/src/commands/state.ts
+    - packages/cli/src/commands/state-service.ts
+    - packages/cli/src/commands/workflow.ts
+    - packages/cli/src/commands/step.ts
+    - packages/cli/src/commands/brief.ts
+    - packages/cli/src/commands/blockers.ts
+    - packages/cli/src/commands/decisions.ts
+    - packages/core/src/domain/contract-*.ts
+    - packages/core/src/domain/state-apply.ts
+    - packages/core/src/domain/blockers.ts
+    - packages/core/src/domain/brief.ts
+    - packages/core/src/domain/change-brief.ts
+    - packages/core/src/domain/workflow-state.ts
+    - packages/core/src/domain/step-state.ts
+    - packages/core/src/domain/change-write-transaction.ts
+    - packages/core/src/domain/change-lock.ts
+    - packages/core/src/domain/change-generation.ts
+    - packages/core/src/domain/change-open-items.ts
+    - packages/core/src/domain/contract-write.ts
+    - packages/core/src/state/index.ts
+    - packages/core/src/state/ledger.ts
+    - packages/core/src/state/shard/**
+    - packages/core/src/state/driver/**
+    - packages/core/src/state/service/**
+    - .opencode/agents/pm.md
+    - .opencode/agents/coder.md
+    - .opencode/agents/reviewer.md
+    - .opencode/agents/contract-author.md
+    - doc/guides/change-lifecycle.md
+  soft:
+    - packages/cli/src/production.ts
+    - tests/checks/doc-conformance.test.ts
+    - tests/structure/content-inventory.test.ts
+    - tests/fixtures/ports/v1-contract-inventory.json
+    - packages/core/src/contracts/index.ts
+    - packages/core/src/index.ts
+    - doc/spec/features/feature-state-layer.md
+    - doc/spec/features/feature-workflow-family.md
+    - tests/fixtures/dispatch/operator/contract-baseline.ts
+    - packages/core/src/domain/index.ts
+    - packages/cli/src/help.ts
+    - doc/spec/features/feature-config-layer.md
+    - packages/core/src/config/catalog.ts
+    - doc/spec/features/feature-dispatch-engine.md
+    - tests/structure/inventory.json

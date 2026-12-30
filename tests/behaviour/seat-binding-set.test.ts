@@ -99,9 +99,12 @@ describe("TC-SEATB-BIND-001 one pure, total binding set", () => {
     expect(set.entries).toEqual(expectedBindings(profiles, "delivery", agents));
   });
 
-  test("pm carries the committed seat table's model", () => {
+  test("pm and editor carry the committed seat table's model", () => {
     expect(set.entries.find((entry) => entry.agent === "pm")?.model).toBe(
-      "zai-coding-plan/glm-5.3-flash",
+      "deepseek/deepseek-flash",
+    );
+    expect(set.entries.find((entry) => entry.agent === "editor")?.model).toBe(
+      "deepseek/deepseek-flash",
     );
   });
 
@@ -432,6 +435,6 @@ describe("TC-SEATB-BIND-004 the delivered rule is unchanged beside the narrower 
     const delivery = profiles.profiles.delivery;
     if (delivery === undefined) throw new Error("the delivery profile is absent");
     expect(targetSeatName(delivery, "pm")).toBe("pm");
-    expect(delivery.seats.pm?.model).toBe("zai-coding-plan/glm-5.3-flash");
+    expect(delivery.seats.pm?.model).toBe("deepseek/deepseek-flash");
   });
 });

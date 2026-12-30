@@ -6,6 +6,7 @@
   "stale": false,
   "marker": "active",
   "probe": "live",
+  "providerProfile": "delivery",
   "pid": 4242,
   "sessionId": "session-422",
   "lane": {
@@ -87,7 +88,7 @@
       {
         "agent": "editor",
         "seat": "editor",
-        "model": "zai-coding-plan/glm-5.3-flash",
+        "model": "deepseek/deepseek-flash",
         "variable": "OC_JAISHIP_AGENT_EDITOR_MODEL"
       },
       {
@@ -123,7 +124,7 @@
       {
         "agent": "pm",
         "seat": "pm",
-        "model": "zai-coding-plan/glm-5.3-flash",
+        "model": "deepseek/deepseek-flash",
         "variable": "OC_JAISHIP_AGENT_PM_MODEL"
       },
       {

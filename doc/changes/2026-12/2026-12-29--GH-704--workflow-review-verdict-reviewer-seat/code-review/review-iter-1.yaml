@@ -1,0 +1,149 @@
+iteration: 1
+version: 1
+mode: local
+work_item_ref: GH-704
+branch: fix/GH-704/workflow-review-verdict-reviewer-seat
+status: FAIL
+summary: >-
+  Round 1 (reviewer seat, candidate bac0f02e8). The 13-line latestReviewRound scoping in packages/cli/src/production.ts is correct
+  and well tested: only review.verdict events keyed deriveCapsuleEventKey([changeRef, review.verdict, reviewer, round, iteration,
+  verdict]) count, the key shape equals buildReviewVerdict's producer, and the three regression cases (TC-01 pre-code-reader pass +
+  closeout legacy key fail closed, TC-02 reviewer pass completes review, TC-03 masking) are green on the candidate while the removal
+  mutant (production.ts reverted) is killed with TC-01 red. One material gap remains in the same guard fact the contract names:
+  noFurtherRound now reads the reviewer-seat verdict round but still feeds reviewRoundsAllowed every seat's findings, so a CLOSED
+  pre-code-reader round-1 material finding earns the reviewer seat round 2 and a clean reviewer round-1 pass cannot complete review
+  on a large change. Reproduced on GH-704's own capsule (review rounds allowed --reader reviewer --round 2: allowed=yes,
+  material_findings=3, all pre-code-reader and closed) and on the delivered harness (control completes review; the same seed plus one
+  closed pre-code-reader round-1 material finding stays in review with noFurtherRound=false). Ticket acceptance (2) therefore fails in
+  the configuration the ticket was filed for; direction is fail-closed (one forced spurious reviewer round), never fail-open. Also
+  recorded: the base leg cannot run workspace tests (tooling, reported not accepted), and two non-blocking display/test-helper nits.
+  Plan and scope are clean (six declared steps done, three phases evidenced, exactly the four declared source paths changed).
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 2
+  low: 1
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    rfind: RFIND-07
+    severity: high
+    confidence: high
+    category: correctness
+    materiality: material
+    location: packages/cli/src/production.ts:18706
+    message: >-
+      noFurtherRound is only half seat-scoped: latestReviewRound (18310-18334) reads reviewer-seat keys, but the earned-round input
+      (18703-18712) hands reviewRoundsAllowed every seat's findings (raisedBy and open dropped), and review-rounds.ts:96-98 filters only
+      round === N-1 && material. A CLOSED pre-code-reader round-1 material finding therefore earns the reviewer seat round 2 and a clean
+      reviewer round-1 pass cannot complete the review state on a large change (reviewer ceiling 3). Reproduced: `jaiship review rounds
+      allowed GH-704 --reader reviewer --round 2` -> allowed=yes material_findings=3 (RFIND-01..03, pre-code-reader, closed); scratch probe
+      on the delivered harness with a large change: control noFurtherRound=true and review completes, same seed + one closed
+      pre-code-reader round-1 material finding -> noFurtherRound=false, completed=undefined, state review. AC-02/PROOF-02/TC-02 hold only
+      in a finding-free seed.
+    suggestion: >-
+      Scope the earned-round findings input to the reviewer seat (raisedBy === "reviewer") in production.ts noFurtherRound and in
+      review.ts reviewRoundsAnswerOf (933-954) so the command and the guard agree; add the regression case (reviewer round-1 pass + closed
+      pre-code-reader round-1 material finding completes review); extend AC-02/PROOF-02/TC-02 and the feature-workflow-family.md 3.4
+      sentence. packages/cli/src/commands/review.ts is outside the declared paths (thin-coverage pattern packages/**/src/** still covers
+      it), so the contract needs the added path and proof first.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-08
+    severity: medium
+    confidence: high
+    category: process
+    materiality: useful
+    location: packages/adapters/src/host/obligation-runner.ts:178
+    message: >-
+      Verification tooling limit, reported and not accepted silently: materializeBase (160-210) provisions no node_modules in the
+      merge-base worktree, so base legs for PROOF-01..06 recorded ERROR/unresolved-import (0 tests run) and PROOF-08 base recorded FAIL
+      on TC-RELEASE-002's spawned audit checks (environment). The contract's expectedOnBase values are not tool-demonstrated;
+      discrimination rests on the coder's manual baseline (47 pass 0 fail before edits) and the recorded removal mutant (killed).
+      Same limit as GH-628 RFIND-07; GH-684 tracks a different base-leg cause.
+    suggestion: >-
+      File a tooling ticket for base-leg workspace resolution (or extend GH-684); `obligation mutate` also refuses test-method proofs
+      ("cites no command"). Not a defect of this change; never fails the round.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-09
+    severity: medium
+    confidence: high
+    category: correctness
+    materiality: useful
+    location: packages/cli/src/production.ts:20899
+    message: >-
+      deliveryEvidence renders "review round N: verdict" for every seat without naming the reader, so a PR body lists the
+      pre-code-reader's rounds beside the reviewer's indistinguishably. Display only; outside the declared scope.
+    suggestion: >-
+      Name the seat in the rendered line, deriving the reader from the event key as nextReviewerRound does, in a follow-up.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-10
+    severity: low
+    confidence: high
+    category: correctness
+    materiality: cosmetic
+    location: tests/behaviour/workflow-guard-completion.test.ts:309
+    message: >-
+      ReviewVerdictSeed.eventKey (309, used at 324) is never passed by any caller; TC-01 seeds the closeout legacy key through seedLine
+      directly, so the override branch is dead code.
+    suggestion: >-
+      Drop the option, or seed the legacy key through the helper so TC-01 and TC-03 derive keys the same way.
+    suppressed: false
+    published_url: null
+    published_at: null
+verification:
+  reviewed_candidate: bac0f02e80f55de1465f4bc09704fdf7269dbc7a
+  merge_base: 41961f18e8b87a73e6104ff5dd942f97258e17be
+  candidate_leg: "PROOF-01..06, PROOF-08 PASS on candidate bac0f02e8 (tree ea4f277c491f), evidence bodies available; PROOF-07 is the manual-method obligation (no runnable command, requiredForMerge false), discharged by reading the section 3.4 paragraph."
+  base_leg: "PROOF-01..06 ERROR unresolved-import and PROOF-08 FAIL (environment), all attempted and non-stale; see F-2. No acceptance-scope set exists (no security/data flag)."
+  mutation: "obligation mutate GH-704 --id PROOF-05 --removal --role reviewer: killed, exit 1, TC-01 red with production.ts reverted (evidence 3d168855). mutate on PROOF-01..03 refused: test-method proofs cite no command."
+  commands:
+    - "bun test tests/behaviour/workflow-guard-completion.test.ts tests/behaviour/review-finding-lifecycle.test.ts -> 50 pass, 0 fail (3 GH-704 cases pass)"
+    - "bun test tests/checks/doc-conformance.test.ts tests/checks/t5-current-truth.test.ts -> 347 pass, 0 fail"
+    - "bun test tests/checks/privacy-release.test.ts -> 7 pass, 0 fail"
+    - "pnpm typecheck -> exit 0"
+    - "./scripts/lint-commit-range.sh --base main-tools -> VERDICT PASS, 45 commits, 0 offending"
+    - "jaiship plan validate GH-704 -> valid (artifact chg-GH-704-contract.yaml, tier full); jaiship lint change GH-704 -> pass (warnings: ci-mirror-missing on cited commands, criteria 63 words avg)"
+    - "jaiship verify change GH-704 -> verify.ledger.incomplete: the pm-notes phases ledger is the null scaffold the typed lane leaves to capsule events; observation only, not a finding"
+  owner_gate: "open item 1 'owner gate: irreversible requires sign-off' (owner, asked 2026-12-29T19:30:12Z) is unanswered; reported, not cleared by the reviewer. Bundle watchlist: ownerGateRequired false (touches: production.ts import, workflow-guard-completion.test.ts test)."
+  staleness_note: "Candidate-leg evidence is recorded at bac0f02e8; the findings (f6b74fcae) and verdict (a81d4457a) commits are evidence-only but move the head, so dod will need a fresh candidate-leg run at the final head."
+plan_audit:
+  declared_steps: 6
+  step_done_events: 6
+  gaps: []
+  scope: "diff touches exactly packages/cli/src/production.ts, tests/behaviour/workflow-guard-completion.test.ts, doc/spec/features/feature-workflow-family.md, .changeset/gh-704-workflow-review-verdict-reviewer-seat-minor.md plus the change folder; no SCOPE_DEVIATION"
+  evidence: "PH-01 step commits b31520464/b959447e9/83a847406, phase commit f3b3b0766 (hash absent from the PH-01 note, found in history); PH-02 step landing cea48678c with no separate phase commit, recorded as a deviation; PH-03 step landings 1fa38bd45/4578cf12c, phase commit e08dba2dd"
+spec_audit:
+  AC-01: "PASS (TC-01)"
+  AC-02: "FAIL in the realistic configuration (F-1); passes only in a finding-free seed"
+  AC-03: "PASS (TC-03)"
+  AC-04: "PASS (review-finding-lifecycle 21 pass; payload keys unchanged)"
+  AC-05: "PASS (candidate 50 pass; base legs ERROR on tooling, see F-2; removal mutant killed)"
+  AC-06: "PASS (347 pass; section 3.4 sentence present and pinned phrases preserved; sentence incomplete once F-1 is fixed)"
+  AC-07: "PASS (changeset: five packages minor, testkit absent, rollback body; privacy-release 7 pass)"
+round_verdict: fail
+reviewed_at: 2026-12-29T19:57:02Z
+next_step: RETURN_TO_DELIVERY
+remediation: >-
+  PM: contract revision via @contract-author (jaiship contract revise GH-704 --reason RFIND-07 ...) adding packages/cli/src/commands/review.ts
+  to PH-01 paths and extending AC-02/PROOF-02/TC-02 with the pre-code-reader-findings case, then jaiship workflow reopen GH-704 delivery
+  --reason RFIND-07 for the coder. Reviewer round 2 is earned (RFIND-07 material) and requested through jaiship review rounds allowed
+  GH-704 --reader reviewer --round 2 before it starts. RFIND-08 routes to the PM (open item / ticket); RFIND-09 and RFIND-10 never fail
+  the round and earn no further round.

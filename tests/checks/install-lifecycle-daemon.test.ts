@@ -4,9 +4,15 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { createNodeInstallFilePort } from "../../packages/adapters/src/file/index";
 import { createInstallCommandDefinition } from "../../packages/cli/src/commands/install";
+import { renderInstallOutcome } from "../../packages/cli/src/output/install-text";
 import { resolveBrandIdentity } from "../../packages/core/src/branding";
+import type {
+  InstallDaemonPort,
+  InstallFilePort,
+  InstallOutcome,
+} from "../../packages/core/src/contracts/install";
 import {
   createFixtureArtifact,
   type FixtureArtifact,
@@ -65,7 +71,14 @@ afterAll(() => {
 });
 
 const fresh = (): InstallScratch => createInstallScratch("daemon");
-const live = () => createRecordingDaemon({ running: true, instanceId: "live-1", pid: 4242 });
+const live = (supervised = false) =>
+  createRecordingDaemon({
+    running: true,
+    instanceId: "live-1",
+    pid: 4242,
+    supervised,
+    startCommand: "jaiship daemon start",
+  });
 
 const seeded = async (target: InstallScratch): Promise<void> => {
   await invoke(
@@ -141,9 +154,10 @@ describe("TC-INST-081 --stop-daemon stops before the swap or removal", () => {
       });
       const outcome = await invoke(runtime, [], { "--stop-daemon": true });
       expect(outcome.error).toBeUndefined();
-      expect(dataOf(outcome).daemon).toBe("stopped");
+      expect(dataOf(outcome).daemon).toBe("stopped-not-supervised");
+      expect(dataOf(outcome).daemonStartCommand).toBe("jaiship daemon start");
       expect(daemon.log()).toEqual(["status:running", "stop"]);
-      // The removal paths share the same ordered guard.
+      // The removal paths share the same ordered guard and stay stop-only.
       const removalDaemon = live();
       const removal = await invoke(
         createInstallRuntime({
@@ -157,6 +171,7 @@ describe("TC-INST-081 --stop-daemon stops before the swap or removal", () => {
         { "--stop-daemon": true },
       );
       expect(removal.error).toBeUndefined();
+      expect(dataOf(removal).daemon).toBe("stopped");
       expect(removalDaemon.log()).toEqual(["status:running", "stop"]);
       expect(existsSync(target.destinationPath)).toBe(false);
     } finally {
@@ -216,7 +231,13 @@ describe("TC-INST-081 --stop-daemon stops before the swap or removal", () => {
           error: undefined,
         });
         expect(daemon.log()).toEqual([]);
-        expect(daemon.state()).toEqual({ running: true, instanceId: "live-1", pid: 4242 });
+        expect(daemon.state()).toEqual({
+          running: true,
+          instanceId: "live-1",
+          pid: 4242,
+          supervised: false,
+          startCommand: "jaiship daemon start",
+        });
         expect(snapshotTree(target.base)).toEqual(before);
         // The plan still reports the daemon disposition, as "not acted upon".
         expect(dataOf(outcome).daemon).toBe("unchecked");
@@ -230,4 +251,130 @@ describe("TC-INST-081 --stop-daemon stops before the swap or removal", () => {
       }
     }
   });
+});
+
+describe("GH-417 install --stop-daemon swaps then resumes only a supervised daemon", () => {
+  test("TC-05 starts the unit again through the recorded supervisor after the swap and reports the fresh instance", async () => {
+    const target = fresh();
+    try {
+      await seeded(target);
+      const daemon = live(true);
+      daemon.setStartResult({
+        ok: true,
+        instance: { instanceId: "fresh-77", pid: 5252 },
+      });
+      const events: string[] = [];
+      const baseFs = createNodeInstallFilePort();
+      const recordingFs: InstallFilePort = {
+        ...baseFs,
+        writeStaged: (path, bytes, mode) => {
+          events.push("write");
+          return baseFs.writeStaged(path, bytes, mode);
+        },
+        copyStaged: (path, sourcePath, mode) => {
+          events.push("write");
+          return baseFs.copyStaged(path, sourcePath, mode);
+        },
+        rename: (from, to) => {
+          events.push(`rename:${to}`);
+          return baseFs.rename(from, to);
+        },
+        mkdirp: (path) => {
+          events.push("mkdirp");
+          return baseFs.mkdirp(path);
+        },
+      };
+      const recordingDaemon: InstallDaemonPort = {
+        status: async () => {
+          events.push("status");
+          return daemon.port.status();
+        },
+        stop: async () => {
+          events.push("stop");
+          return daemon.port.stop();
+        },
+        startSupervised: async () => {
+          events.push("start-supervised");
+          return daemon.port.startSupervised();
+        },
+      };
+      const runtime = createInstallRuntime({
+        scratch: target,
+        runningArtifactPath: running.path,
+        identity: fixtureIdentity({ commit: "cccccccccccccccccccccccccccccccccccccccc" }),
+        environment: { HOME: target.home },
+        daemon: recordingDaemon,
+        fs: recordingFs,
+      });
+      const outcome = await invoke(runtime, [], { "--stop-daemon": true });
+      expect(outcome.error).toBeUndefined();
+      const data = dataOf(outcome);
+      expect(data.daemon).toBe("drained-and-started-again");
+      expect(data.daemonInstance).toEqual({ instanceId: "fresh-77", pid: 5252 });
+      expect(daemon.log()).toEqual(["status:running", "stop", "start-supervised"]);
+
+      const stopIndex = events.indexOf("stop");
+      const startIndex = events.indexOf("start-supervised");
+      const writeIndices = events
+        .map((event, index) => ({ event, index }))
+        .filter(
+          ({ event }) => event === "write" || event === "mkdirp" || event.startsWith("rename:"),
+        )
+        .map(({ index }) => index);
+      expect(stopIndex).toBeGreaterThanOrEqual(0);
+      expect(writeIndices.length).toBeGreaterThan(0);
+      expect(Math.min(...writeIndices)).toBeGreaterThan(stopIndex);
+      expect(startIndex).toBeGreaterThan(Math.max(...writeIndices));
+
+      const rendered = renderInstallOutcome(data as unknown as InstallOutcome);
+      expect(rendered).toContain("drained and started again");
+      expect(rendered).toContain("fresh-77");
+      expect(rendered).toContain("5252");
+    } finally {
+      target.dispose();
+    }
+  }, 30_000);
+
+  test("TC-06 reports stopped, not managed by a supervisor with the exact start command and starts no process", async () => {
+    const target = fresh();
+    try {
+      await seeded(target);
+      const daemon = live(false);
+      const runtime = createInstallRuntime({
+        scratch: target,
+        runningArtifactPath: running.path,
+        identity: fixtureIdentity({ commit: "cccccccccccccccccccccccccccccccccccccccc" }),
+        environment: { HOME: target.home },
+        daemon: daemon.port,
+      });
+      const outcome = await invoke(runtime, [], { "--stop-daemon": true });
+      expect(outcome.error).toBeUndefined();
+      const data = dataOf(outcome);
+      expect(data.daemon).toBe("stopped-not-supervised");
+      expect(data.daemonStartCommand).toBe("jaiship daemon start");
+      expect(data.daemonInstance).toBeUndefined();
+      expect(daemon.log()).toEqual(["status:running", "stop"]);
+      const rendered = renderInstallOutcome(data as unknown as InstallOutcome);
+      expect(rendered).toContain("stopped, not managed by a supervisor");
+      expect(rendered).toContain("jaiship daemon start");
+
+      // An absent daemon stays absent and starts nothing.
+      const absent = createRecordingDaemon({ running: false });
+      const absentOutcome = await invoke(
+        createInstallRuntime({
+          scratch: target,
+          runningArtifactPath: target.destinationPath,
+          identity: fixtureIdentity({ commit: "cccccccccccccccccccccccccccccccccccccccc" }),
+          environment: { HOME: target.home },
+          daemon: absent.port,
+        }),
+        [],
+      );
+      expect(absentOutcome.error).toBeUndefined();
+      expect(dataOf(absentOutcome).daemon).toBe("absent");
+      expect(absent.log()).toEqual(["status:absent"]);
+    } finally {
+      target.dispose();
+    }
+  }, 30_000);
 });

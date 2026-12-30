@@ -180,8 +180,8 @@ runs the retrospective's host sampler over each check window.
 
 Six notes on the rungs.
 
-- **The surface check by hand (section 7) holds until GH-439 lands.** GH-439 is not in the gate of rung 8 and
-  is the first ticket of the lines, so in practice it starts at rung 8.
+- **The surface check is the delivered lock-class verdict (section 7).** GH-439 has landed: the `lockClasses`
+  table and the same-repository verdict replace the comparison by hand, and GH-439 was not in the gate of rung 8.
 - **The state reads are measured on the loaded host, which is stricter than the ticket.** The bounds of GH-594
   are a median under 2.0 s and a peak memory under 400 MiB on the idle store; rung 8 reads them on the loaded
   host. The loaded time is the retrospective's median of `workflow status`. The loaded memory is the peak
@@ -465,8 +465,10 @@ Two comparisons decide whether a ticket may start.
 
 **The engine's, at the dispatch and at every resume.** It is not changed by this plan. It reads each live
 lane's declared paths from that lane's worktree and the requesting ticket's from the invoking checkout. A
-dispatch or a resume whose paths overlap a live lane's is refused with `queue.lease-conflict`, whatever the
-path; a disjoint one is admitted at any count. A ref whose contract is not in the invoking checkout declares
+dispatch or a resume whose scope shares a hard-locked path with a same-repository live lane refuses
+`queue.lease-conflict`; a soft overlap is admitted and reported non-gating, a live lane recorded in another
+repository contributes no lock (an absent repository identity compares conservatively as the same repository),
+and a disjoint scope is admitted at any count. A ref whose contract is not in the invoking checkout declares
 no path for the engine: that is every ticket at its first dispatch (the lane writes its contract in its
 worktree) and every resume run from the main checkout (the contract stays in the lane's worktree until it
 lands), so the overlap rule refuses neither, and the check below is the only check of paths before either;
@@ -488,48 +490,60 @@ regardless of any `dispatch.lane-worktree` record), and only when no `dispatch.l
 the newest pre-session `dispatch.lane-worktree` record's `worktreePath` supply the worktree. The absent-record arm requires a readable empty durable ledger: a failed or torn `dispatch.lane` ledger read, or a failed or torn `dispatch.lane-worktree` ledger read when no `dispatch.lane` record exists for the ref, is not an absent record and fails a fresh dispatch closed at once with `scope:unreadable; ref:<ref>` and zero `claim-fence` waits; a decisive `dispatch.lane` record is read alone so a failed or torn `dispatch.lane-worktree` ledger read never overrides it, and a resuming lane keeps its `queue.lease-conflict` overlap refusal on a readable decisive record while still tolerating another lane's genuinely unreadable or provisioning record. A lane that
 edits a file without declaring it meets the collision at its sync or its review.
 
-**Which verdict stands: the engine's.** A refused dispatch or resume starts no lane, whatever the check
-found. When every path the refusal names is a shared file outside the lifecycle core, the CEO records the
-refusal on the ticket and takes one of two acts: to wait for the holder to land, or, at a dispatch, to
-brief the ticket with the shared files out of its declared paths, the lane adding one when it first edits
-it. The CEO waits when the holder holds an open pull request; otherwise the second act is taken. A refusal
-that names no path is recorded on the ticket: the lane is passed over in the order of section 3, and its
-resume is tried again after the next lane of the order.
+**Which verdict stands: the delivered lock-class table.** The table declared under `lockClasses` in
+`.jaiship/config.yaml` (`delivery.lock-classes.v1`, closed keys `schemaVersion`, `hard` and `soft`) is read at the
+merge base, never the working tree: a hard pattern match wins over a soft match, an unmatched path resolves hard,
+a declared glob or folder is conservatively hard unless only soft can match, a working-tree table edit changes no
+class, and an absent or unreadable table at the merge base falls back to all hard with a non-gating warning. The
+shipped table encodes the frozen sets at the 2026-12-18T17:32Z snapshot (the 30 merged pull requests before that
+snapshot):
 
-**The CEO's, before the dispatch and before every resume (the surface check).** The CEO compares the paths
-the ticket declares (the paths its body names before its lane starts, its contract's work section from the
-lane on) with those of the other lanes in flight, parked ones included, and records the result on the ticket.
-A ticket the check finds not ready waits for that lane to land; a lane skips it, takes the next ready ticket
-of its stream or line, and returns to it when it is ready (section 6.1). The check has two rules:
+- **30 hard lifecycle-core patterns:** `packages/cli/src/commands/contract.ts`, `packages/cli/src/commands/state.ts`,
+  `packages/cli/src/commands/state-service.ts`, `packages/cli/src/commands/workflow.ts`,
+  `packages/cli/src/commands/step.ts`, `packages/cli/src/commands/brief.ts`,
+  `packages/cli/src/commands/blockers.ts`, `packages/cli/src/commands/decisions.ts`,
+  `packages/core/src/domain/contract-*.ts`, `packages/core/src/domain/state-apply.ts`,
+  `packages/core/src/domain/blockers.ts`, `packages/core/src/domain/brief.ts`,
+  `packages/core/src/domain/change-brief.ts`, `packages/core/src/domain/workflow-state.ts`,
+  `packages/core/src/domain/step-state.ts`, `packages/core/src/domain/change-write-transaction.ts`,
+  `packages/core/src/domain/change-lock.ts`, `packages/core/src/domain/change-generation.ts`,
+  `packages/core/src/domain/change-open-items.ts`, `packages/core/src/domain/contract-write.ts`,
+  `packages/core/src/state/index.ts`, `packages/core/src/state/ledger.ts`,
+  `packages/core/src/state/shard/**`, `packages/core/src/state/driver/**`,
+  `packages/core/src/state/service/**`, `.opencode/agents/pm.md`, `.opencode/agents/coder.md`,
+  `.opencode/agents/reviewer.md`, `.opencode/agents/contract-author.md`, `doc/guides/change-lifecycle.md`.
+- **15 soft shared-file paths:** `packages/cli/src/production.ts`, `tests/checks/doc-conformance.test.ts`,
+  `tests/structure/content-inventory.test.ts`, `tests/fixtures/ports/v1-contract-inventory.json`,
+  `packages/core/src/contracts/index.ts`, `packages/core/src/index.ts`,
+  `doc/spec/features/feature-state-layer.md`, `doc/spec/features/feature-workflow-family.md`,
+  `tests/fixtures/dispatch/operator/contract-baseline.ts`, `packages/core/src/domain/index.ts`,
+  `packages/cli/src/help.ts`, `doc/spec/features/feature-config-layer.md`,
+  `packages/core/src/config/catalog.ts`, `doc/spec/features/feature-dispatch-engine.md`,
+  `tests/structure/inventory.json`.
 
-- **Inside the lifecycle core an overlapping path blocks.** The core is the state fold and the write
-  transaction, the command families `contract`, `state`, `workflow`, `step`, `brief`, `blockers` and
-  `decisions`, the prompts of `pm`, `coder`, `reviewer` and the contract author, and the change-lifecycle
-  guide. A declared path is inside it when it is one of these: the files of those families under
-  `packages/cli/src/commands/` (`contract.ts`, `state.ts`, `state-service.ts`, `workflow.ts`, `step.ts`,
-  `brief.ts`, `blockers.ts`, `decisions.ts`) and their modules under `packages/core/src/domain/`
-  (`contract-*.ts`, `state-apply.ts`, `blockers.ts`, `brief.ts`, `change-brief.ts`); the fold
-  (`packages/core/src/domain/workflow-state.ts` and `step-state.ts`), the write transaction in that
-  directory (`change-write-transaction.ts`, `change-lock.ts`, `change-generation.ts`,
-  `change-open-items.ts`, `contract-write.ts`) and the store it writes through (`index.ts`, `ledger.ts`,
-  `shard/`, `driver/` and `service/` under `packages/core/src/state/`); `pm.md`, `coder.md`, `reviewer.md`
-  and `contract-author.md` under `.opencode/agents/`; and `doc/guides/change-lifecycle.md`. A path of the
-  core that this list misses is inside it all the same, and the CEO adds it by amendment the day he sees
-  it. Two lanes may edit the core at once only on paths that do not overlap. This narrows the first
-  edition, which made the core exclusive as a whole (the entry of 2026-12-07 in section 11); it is the
-  CEO's proposal of 2026-12-18.
-- **Outside the core a shared file does not block, and any other path a lane in flight declares does.** A
-  shared file is a path that 7 or more of the last 30 merged pull requests touched. It is edited in most
-  changes, so two lanes on it is the normal case, and each syncs with the tip before its review. Any other
-  path is edited rarely, so two lanes on it is a collision nobody expects, and the second waits.
+A path of the core that this list misses is inside it all the same, and the table is amended the day he sees it. A
+contract path may only escalate a soft path to hard with `lock: hard` and a required non-empty `lockReason`; a
+declaration naming `soft` or omitting or blanking `lockReason` is refused, so a hard path is never demoted. The Work
+section compiles to one deduplicated path list carrying write-if-any access, edit, effective lock class and a
+caller-supplied repository identity that is never stored in the contract.
 
-By the 30 pull requests merged before 2026-12-18T17:32Z, fifteen paths were shared files, the most shared
-`packages/cli/src/production.ts` (18), `tests/checks/doc-conformance.test.ts` (14) and
-`packages/core/src/contracts/index.ts` (13); `doc/guides/change-lifecycle.md` (8) is inside the core, where
-it blocks. The list moves with every landing: the CEO reads it again from the last 30 before each dispatch.
-A ticket that can keep its change out of the shared files does.
+`jaiship contract conflicts <ref> <ref>` is delivered and read-only: it accepts exactly two refs, reads both stored
+current-repository contracts under the single current invocation repository identity, writes no file, event or
+commit, and returns the closed verdict (`parallel|serialize|order`), conflict class, lock class, overlapping paths,
+reason and deterministic order (earliest stored contract write first, lexicographic ref tie-break; argument order
+never changes the result). Shared writes under `tests/` classify as `test-overlap`, lockfiles and generated
+inventories as `generated-or-lockfile`, and the rest as `write-overlap`; a hard overlap returns `serialize`, a soft
+write overlap returns `parallel` with advisory order, a one-writer/one-reader soft path returns
+`parallel`/`read-only-overlap`, and two reads or no overlap returns `disjoint`. Identical relative paths in unrelated
+repositories are not a conflict.
 
-When GH-439 has landed, its lock classes replace the comparison by hand (section 8).
+A hard lock is exclusive at queue and dispatch admission and in the commit fence: an overlapping same-repository hard
+lock refuses `queue.lease-conflict` at admission with zero lease appended and refuses a candidate commit with
+`commit.path.hard-locked` and zero staged or committed work, while a soft overlap is admitted and reported non-gating
+in `softOverlaps`. `brief change <ref>` and `push <ref>` (recomputed before pull-request creation with no state
+writes) report the same-repository conflict verdicts; a commit records an out-of-scope write as a
+`change.paths.out-of-scope` scope finding and an undeclared path inside a declared folder or glob as a never-gating
+`change.paths.undeclared` warning. The comparison by hand is retired: the lock-class table replaces it.
 
 ## 8. What the earlier epic changes in the tickets still open
 
@@ -550,7 +564,7 @@ A ticket's body keeps the words of its day. This table is the correction the bri
 | GH-594 | Its "once GH-572 lands" is void: GH-572 is closed as superseded, not delivered |
 | GH-398, GH-399 | Both need GH-396 and GH-397 only; the one-line order of line D is a preference |
 | GH-582 | Its brief adds one record: the wait of each call for a slot, in seconds, on its gate outcome |
-| GH-439 | It is A1 of line A in this edition (its body says A10, after T5). Its lock-class table encodes section 7: the paths of the lifecycle core are `hard` and the shared files outside it are `soft` |
+| GH-439 | It is A1 of line A and has landed (its body says A10, after T5). Its lock-class table encodes section 7: the thirty lifecycle-core patterns are `hard` and the fifteen shared-file paths are `soft`, and `contract conflicts <ref> <ref>` is delivered |
 
 ## 9. What is not a lane
 
@@ -668,6 +682,110 @@ Append only. An amendment names what it changes, why, and who authorized it.
   lines and all other sections stay byte-identical. Why: the owner instruction of 2026-12-19 and the
   owner priority note of 2026-12-20. Authorized by the owner; CEO-agent authorized under
   user-delegated autonomous authority.
+- 2026-12-29: **One service and one database per host, for every product and repository.** The
+  acceptance the owners of the store's issues are held to is filed as one addendum on each: GH-340
+  routing, GH-399 credentials, GH-367 scheduling, GH-407 freshness, GH-439 conflicts, GH-417
+  survival, GH-395 launch, GH-393 ownership, GH-401 import and GH-368 reporting. GH-583 takes a
+  pointer only and closes when the ticket that absorbs it is filed and names it.
+  Three edges inside the order of section 6.3. Queue and launch work (GH-367, GH-395) runs against
+  injected ports before any service exists; GH-395 closes on a lane launched without its forge
+  credential on typed reads and keeps its delivery credential for sends, and the switch off that
+  credential, with its tests, is GH-393's exit once typed reads and sends work for a single product.
+  GH-401 follows the registry and gates the activation of further products, and no scheduling work.
+  At the storage switch ordinary file access to the store ends and a locked maintenance export
+  stays; the one-shot path's code is retired after the switch.
+  Four rules supersede earlier decisions of the store's design: readiness means writes accepted; a
+  caller's authority is a grant the service issues; a restore sits behind a barrier; a rollback is
+  maintenance. From this amendment on, no issue with an addendum is dispatched without it in the
+  lane's brief, and a lane already delivering one takes it at its next resume. Authorized by the
+  owner (his answer that the addenda are filed without a further check); worded by the CEO agent
+  under the owner's delegated authority.
+
+  **Rehearsal cases for the ticket that absorbs GH-583,** in three groups, each owned by the step it
+  precedes; the fixture generator and harness of GH-601 are reused. The ticket closes on its first
+  group; the other two are gates of the steps they precede. Every scenario that is not a declared
+  limit passes or fails with a follow-up; 'unsupported' is one pre-declared configuration, never the
+  name of a failed run.
+  - *Before the storage switch (the storage and client owners), on injected launcher records and an
+  injected provider.* The existing cases: a lost acknowledgement; an expired cursor; a provider
+  outage; a saturated slot; a resumed second clone; the loss of a worker. A killed writer with a
+  committed reply lost on its way back and a live lane: the lane's retry with its original request
+  id is answered from the committed receipt, and its grant still stands. A kill at each publication
+  boundary, after which one whole generation is live and its grants stand. A stale guard of the same
+  identity offered under an unchanged marker, which takes recovery. A restart of a recovered
+  service, after which its barrier's epoch stands.
+  - *Before the scheduler handover (the effect and process owners), on a candidate with the real
+  launcher and provider.* A stop and restart with lanes in flight; a kill that the watchdog detects;
+  two compatible upgrades in a row with one lane in flight through both, and one incompatible
+  upgrade, in which every lane drains or is parked with a checkpoint before the swap, the installer
+  refusing an upgrade that would drop a protocol a live lane speaks and the incompatible one beside
+  a live lane when the daemon was not stopped and drained. A lane presenting a launch the launcher
+  does not vouch for, and a holder that presents nothing, neither of which frees or takes a slot. A
+  lane that started after the snapshot, sent, and died before the corruption: its target is held
+  until its send is resolved. A restore over a database in recovery and, mid-recovery, from an image
+  that is itself in recovery, after which no hold, ask or elapsed bound is lost; a replaced database
+  that cannot be read, after which sends stay held across every scope the worker could have touched
+  until each unknown is resolved. After a restore, one logical reconciliation per effect in flight,
+  each request charged to the meter: a comment found by its marker observed and one missing from a
+  complete listing asked about, never posted twice; a branch absent at its ref sent once for an
+  open, approved change, and a creation whose change is closed asked about; one ask for each change
+  still unreconciled at the bound; a listing longer than the recovery's share, continued from its
+  persisted position across a restart and parked as an ask at the declared limit. An approval
+  withdrawn in the change's record, after which the change sends nothing; one lane's release beside
+  a live sibling, whose grant survives; a branch deleted between the read and the send: an ask,
+  never a recreated branch; a status set A, B, A: the last is applied; a late retry of the first
+  occurrence: answered from its record, never sent; a rejected action authorized again: a new
+  intent; an operation whose provider offers no usable condition: refused before the send. After a
+  change is approved, in separate cases its checkout's head is moved and a push hook is planted:
+  only the approved commit reaches the bound endpoint and no hook of the lane runs; in a third its
+  remote is re-pointed: a typed refusal and zero sends. A lane's direct push is tried once with a
+  credential helper configured in its checkout and once with a synthetic default SSH identity in the
+  account's `.ssh`: the first is a refusal, the second is the declared limit unless refused. A lane
+  shell reading the database file is the declared limit under a shared identity and a refusal under
+  a service identity of its own. Mixed load, simultaneous full commits, a checkpoint, the guard and
+  hosted lanes at once, with a budget table of the service's and each command's time, CPU and
+  memory: the overhead baseline's workload, run again here.
+  - *After the handover (the operations owner): sustained live evidence.* Continuous higher-ranked
+  arrivals and all-refused spare capacity, with the cohort frozen at the wrap and no product passed
+  over K turns in a row while it had eligible entries; the whole outage of a restart at real size; a
+  share whose bound is not yet set reported, not passed. Distinguish clients from running lanes and
+  completed from censored attempts. A throughput claim needs quality and coverage alongside it.
+- 2026-12-29: **The service runs the loop: control without a resident session.** From a declared
+  queue the service runs each ticket end to end: admit, dispatch, wait, land, re-sync the open
+  lanes, close out, take the next. The service runs queue coordination without a resident AI
+  session. Delivery roles run by state. Both merge policies use the same post-merge steps.
+  Owner-reserved questions always go to the owner, and `ask.route` selects the recipient of other
+  eligible questions. The policy is two keys. `landing.merge-policy` is `engine` or `ceo`, with
+  unset default `ceo`; an explicit pin is never moved. The delivered `landing.engine-owned` is the
+  `engine` value of `landing.merge-policy`, not a second switch: a legacy `true` maps to `engine`,
+  an explicit `false` pins `ceo`, and conflicting declarations are refused. Outside opted-in loop
+  control the shadow-only behavior and rollback switch stay unchanged. Promotion of the unset
+  default to `engine` needs a complete, non-empty window of paired decisions on identical inputs
+  under one policy revision (a proposal: 20 landings or 7 days, zero disagreements); missing,
+  truncated, stale or unreadable evidence blocks it, rejected proposals count as disagreements,
+  and the comparison and atomic policy change are recorded as events. Under `ceo` the service
+  issues a coordinator decision, distinct from the owner's `q-landing` and `q-held`, with answers
+  approve, defer and return for work; the CEO session holds a coordinator grant scoped to that
+  ask, and the service consumes an authorized answer once, rechecks head, target, policy,
+  approvals and a fresh verdict before the guarded merge, and rejects a stale answer. Owner gates
+  and waivers stay the owner's. Every ask is bound to repository, change, cause and occurrence,
+  upgrade failures included; the owner's durable channel is the typed question on `jaiship status`
+  and the board's asks. On a confirmed merge one landing tail per repository and merge identity
+  sets any upgrade hold atomically, schedules scoped sync work, closes out the landed change and
+  notifies the scheduler; only the scheduler admits, subject to all holds. GH-706 owns the
+  controller contract: the state table, persisted wakes and budgets, the tail order and the
+  durable ask producer with the owner fallback until the CEO launch exists. GH-707 owns
+  closeout after landing. GH-708 owns scoped re-sync after a landing. GH-709 owns the
+  recoverable self-upgrade: admission hold, desired revision, a bounded job that survives a
+  daemon stop, verification before release and a verified recovery state. GH-710 owns tracker
+  priorities and links in the queue projection, with admission keeping the live union. GH-711
+  owns the conflict ladder from the typed refusal reason through bounded sync, untrusted brief,
+  bounded episodes and the ask. GH-712 owns the merge policy, the coordinator decision, single
+  consumption and recheck, and the promotion rule. The addendum on GH-562 carries only the
+  bounded CEO launch: seat, peak window, refusal and exit tests. From this amendment on, no
+  ticket named here that has an addendum is dispatched without it in the lane's brief, and a lane
+  already delivering one takes it at its next resume. Authorized by the owner (instruction of 29
+  December 2026); worded by the CEO agent under the owner's delegated authority.
 
 ## 12. Kickoff and resume prompt
 

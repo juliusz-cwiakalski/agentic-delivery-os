@@ -48,9 +48,17 @@ describe("PH-05 the current truth states the delivered shard container and reten
     expectTokens(STATE_LAYER, read(STATE_LAYER), [
       "<root>/changes/<canonicalRef>/",
       "repository group store",
-      "63 delivered",
-      "15 change-shard kinds",
-      "46 group-store kinds",
+      "65 delivered",
+      "64 delivered kinds of the base routing vocabulary",
+      "16 change-shard kinds",
+      "47 group-store kinds",
+      "provider.observation",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
       "state.salvage",
       "document:phase-state.<REF>.json",
       "queue-graph.json",
@@ -100,26 +108,41 @@ describe("PH-05 the current truth states the delivered shard container and reten
       "repository group store",
       "change shard",
       "per shard",
-      "one in-memory engine per shard",
+      "isolated per-root engines",
+      "with its own sequence, chain and fence",
       "composed `readRecords()`",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
     ]);
   });
 
   test("the event-taxonomy page names the shard homes of the state kinds it observes", () => {
     expectTokens(EVENT_TAXONOMY, read(EVENT_TAXONOMY), [
-      "63 delivered kinds",
+      "65 delivered kinds",
+      "64 delivered kinds of the base routing vocabulary",
       "repository group store",
       "phase.transition",
       "change shard",
       "phase-state.<REF>.json",
       "dispatch-authority.json",
+      "validity-aware",
+      "300s",
+      "900s",
+      "reset_missing",
+      "history-derived",
+      "no production injection",
     ]);
   });
 
   test("the non-functional page replaces the falsified writer, migration and retention sentences", () => {
     const text = read(NONFUNCTIONAL);
     expectTokens(NONFUNCTIONAL, text, [
-      "two writers never share one shard",
+      "no root is served by two writers while the host service is live",
+      "each with its own fence",
       "one-time `state split`",
       "pre-split",
       "group-scoped records",

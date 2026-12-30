@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-DELIVERY-ORDER
 status: Current
 created: 2026-12-12
-last_updated: 2026-12-12
+last_updated: 2026-12-29
 owners: ["engineering"]
 service: delivery-os
 summary: "The declared-path overlap read and the prep wave: `queue plan --overlap [<ref>...]` reports the pairwise declared-path matrix, the shared files with their declaring refs and the conflict-prone flags, then one deterministic delivery order and cap-bounded concurrency waves with reasons; a missing, unreadable or empty declaration is reported and serialized alone rather than treated as no-overlap; the order and the delivered lane admission resolve the same declared-scope source and compare with the same pairwise engine; `dispatch wave <ref>...` starts contract-only prep lanes bounded by `lane.max-concurrent-lanes` and reports the remainder held; and declared paths stay advisory, with a changed path outside the declaration a contract revision and never a silent widening."
 links:
-  related_changes: ["GH-497", "GH-472", "GH-496"]
+  related_changes: ["GH-497", "GH-472", "GH-496", "GH-439"]
   related_decisions: ["ADR-0003", "TDR-0050", "TDR-0080"]
   contracts:
     - "packages/core/src/contracts/queue.ts"
@@ -62,6 +62,8 @@ declared path and a `run-in-sequence` verdict carries the shared paths, the
 ordering and the reason the engine recorded. A pair with an unreadable side is
 `unknown`, never `parallel`.
 
+Each pairwise matrix row and order entry also carries the additive same-repository conflict fields `conflictVerdict`, `conflictClass`, `lockClass`, `conflictReason` and `order` for the compiled scopes stamped with the merge-base `lockClasses` table and the single invocation repository identity: a hard overlap yields `serialize`/`hard-lock` with its deterministic order, a soft shared write overlap yields `parallel` with advisory order and lock class `soft`, and two different non-empty repository identities yield `parallel`/`disjoint`/`different-repository` even for identical relative paths. Identical relative paths in another repository are never a conflict and never serialize the order.
+
 Three conflict-prone classes are reported with the refs and the paths that
 raised them:
 
@@ -102,7 +104,7 @@ The read and GH-472 admission read the same declared scope (the contract
 projection or plan artifact under the change folder) and compare with the same
 pairwise engine. A pair the read calls `parallel` is admitted when both refs
 claim a lane; a pair it serializes is refused `queue.lease-conflict` naming the
-shared paths. The read adds no enforcement of its own: admission is decided at
+shared paths. Only a hard-locked overlapping path serializes and refuses at admission: a soft overlap is admitted and reported non-gating, and a live lane recorded in another repository contributes no lock. The read adds no enforcement of its own: admission is decided at
 claim time, and a declaration that changed between the read and the claim is
 observed at the claim.
 

@@ -60,6 +60,8 @@ export type ConfigErrorCode =
 export type ConfigFailure = ConfigLocation & {
   readonly kind: "config";
   readonly code: ConfigErrorCode;
+  /** Additive fixed guidance for a refused field; never carries source text. */
+  readonly message?: string;
 };
 
 export type ConfigSourceFacts = {

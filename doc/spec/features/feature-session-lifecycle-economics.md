@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-SESSION-LIFECYCLE-ECONOMICS
 status: Current
 created: 2026-11-07
-last_updated: 2026-12-25
+last_updated: 2026-12-29
 owners: ["engineering"]
 service: delivery-os
 summary: "Session lifecycle economics: adapter-sourced progress signals (heartbeat age, session traffic, token delta) projected into the unchanged watchdog signal shape with the exact-three liveness-kind vocabulary untouched, source-less lanes still classifying `watchdog.signals-absent` and no CPU signal anywhere; prefill/resume safety so a rising token delta or traffic classifies `progressing` and a stall requires the full corroboration; the classified `watchdog.liveness-stalled` refusal at exit 1; capability-driven attach-and-continue versus classified uneconomical re-entry; a durable per-delivery restart budget consumed by supervised-style and one-shot-style compositions through one gate, with the budget gate evaluated before evidence completeness, a loud `dispatch.restart-budget-exceeded` refusal, a terminal exhaustion record carrying the restart history, and a failed terminal append surfaced as `terminalAppendError`; the capability-gated harness `terminate` operation that ends a stalled session before an in-process restart, with the borrowed `coordinator.kill-grace`, idempotence, and the exact-identity reap; additive `economics.restart` and `economics.budget-exhaustion` record kinds with no schema-version bump, the in-process restart producing one `economics.restart` with reason `watchdog.liveness-stalled`; a rebuildable per-delivery economics view deriving restart count, ordered history, and the resume-amplification signal with null-with-warning degradation; and the typed `lane.liveness-interval` and `lane.restart-budget` configuration branch beside the lane worktree settings that branch also carries; the dispatch engine composes the restart gate and resume admission for one-shot lanes with the pinned failure tokens; the liveness signal shape keeps no CPU field and opt-in host-local resource accounting is a separate non-liveness telemetry plane."
 links:
-  related_changes: ["GH-235", "GH-237", "GH-238", "GH-239", "GH-241", "GH-291", "GH-295", "GH-347", "GH-404", "GH-426", "GH-596", "GH-593"]
+  related_changes: ["GH-235", "GH-237", "GH-238", "GH-239", "GH-241", "GH-291", "GH-295", "GH-347", "GH-404", "GH-426", "GH-596", "GH-593", "GH-417"]
   related_decisions: ["ADR-0003", "ADR-0008", "TDR-0004", "TDR-0005", "TDR-0051", "TDR-0052", "TDR-0088", "TDR-0097"]
   contracts:
     - "packages/core/src/contracts/economics.ts"
@@ -389,7 +389,7 @@ budget rule, and no amplification rule of its own. See
 
 ## GH-238 supervision
 
-The daemon is a supervised consumer of the restart gate: reconciliation consumes exactly one restart per interruption through the delivered gate, reattaches alive lanes with no increment, and applies prefill-safe liveness (rising token delta or traffic is never stalled).
+The daemon is a supervised consumer of the restart gate: reconciliation consumes exactly one restart per interruption through the delivered gate when a lane is gone with no failure record, reattaches a survivor with no increment only by recognizing its recorded execution identity through a process-group census with kernel-checked process identity or a vouched re-presented launch token and process identity (the lane keeps its identity and is reattached or explicitly parked), records a lane it cannot vouch for `parked` — never relaunching it and never assuming it dead, with its capacity quarantined until a census accounts for it — and applies prefill-safe liveness (rising token delta or traffic is never stalled).
 
 ## GH-239 dispatch integration
 

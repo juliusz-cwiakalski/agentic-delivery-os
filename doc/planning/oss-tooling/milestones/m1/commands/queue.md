@@ -285,6 +285,38 @@ same pairwise engine, so a pair the read calls parallel is admitted and a pair i
 serializes is refused `queue.lease-conflict`. See the
 [delivery order specification](../../../../../spec/features/feature-delivery-order.md).
 
+## Lock-class admission and conflict verdicts (GH-439)
+
+Admission compares each live lane's compiled scope against the requesting
+compiled scope with the merge-base `lockClasses` table (the typed
+`delivery.lock-classes.v1` branch in `.jaiship/config.yaml`: thirty hard
+lifecycle-core patterns and fifteen soft shared-file paths, a hard match winning
+over a soft match, an unmatched path resolving hard) and each lane's recorded
+repository identity. A same-repository hard-locked overlap refuses
+`queue.lease-conflict` with the existing bounded `overlap:<refs>;
+shared:<paths>` detail and zero lease appended; a soft overlap is admitted and
+reported non-gating in the claim outcome's `softOverlaps`; and a live lane
+recorded in another repository contributes no lock (an absent repository
+identity compares conservatively as the same repository). A contract path may
+escalate a soft path to hard only with `lock: hard` and a non-empty
+`lockReason`; a declaration naming `soft` or omitting or blanking `lockReason`
+is refused, so a hard path is never demoted.
+
+`queue plan --overlap [<ref>...]` reports the pairwise verdict over
+same-repository ready or queued changes with additive `conflictVerdict`,
+`conflictClass`, `lockClass`, `conflictReason` and `order` fields on each matrix
+row and order entry: a hard overlap is `serialize` with deterministic order
+(earliest stored contract write first, lexicographic ref tie-break; argument
+order never changes the result), a soft write overlap is `parallel` with
+advisory order, a soft one-writer/one-reader overlap is
+`parallel`/`read-only-overlap`, and two reads or no overlap is disjoint. Shared
+writes under `tests/` classify as `test-overlap`, lockfiles and generated
+inventories as `generated-or-lockfile`, and the rest as `write-overlap`; the
+same relative path in unrelated repositories is not a conflict
+(`different-repository`). The existing fail-closed unreadable-scope,
+`repo-exclusive`, single-flight, numeric-cap, budget, sync-budget and GH-686
+provisioning verdicts stay unchanged.
+
 ## SEE ALSO
 
 [lanes.md](lanes.md), [status.md](status.md),

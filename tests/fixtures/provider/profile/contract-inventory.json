@@ -105,7 +105,14 @@
       "revertCondition",
       "providerName",
       "conditionKinds",
-      "blockers"
+      "blockers",
+      "limitType",
+      "limitPercentage",
+      "resetEpochMs",
+      "projectionVerdict",
+      "floor",
+      "balance",
+      "failureClass"
     ],
     "maxBytes": 1024,
     "maxFields": 20

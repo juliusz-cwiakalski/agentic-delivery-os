@@ -225,3 +225,30 @@ describe("GH-478 TC-HELP-003 the declared target inventory", () => {
     );
   });
 });
+
+describe("GH-439 TC-17 the contract conflicts verb in help and the M6 page", () => {
+  test("the contract family help declares contract conflicts <ref> <ref>", () => {
+    const entry = familyEntry("contract");
+    expect(joinedHelpText(entry)).toContain("contract conflicts <ref> <ref>");
+    expect(entry.usage.join("\n")).toContain("contract conflicts <ref> <ref>");
+  });
+
+  test("the M6 contract page documents conflicts, Eight verbs, --help and --version", () => {
+    const page = readFileSync(
+      join(process.cwd(), "doc/planning/oss-tooling/milestones/m6/commands/contract.md"),
+      "utf8",
+    );
+    expect(page).toContain("contract conflicts <ref> <ref>");
+    expect(page).toContain("Eight verbs");
+    expect(page).toContain("--help");
+    expect(page).toContain("--version");
+  });
+
+  test("the existing target fixture stays eight targets on seven families", () => {
+    const inventory = JSON.parse(
+      readFileSync(join(process.cwd(), "tests/fixtures/help-guide/coverage.json"), "utf8"),
+    ) as { targets: unknown };
+    expect(inventory.targets).toEqual(TARGETS);
+    expect(new Set(TARGETS.map((target) => target.family)).size).toBe(7);
+  });
+});

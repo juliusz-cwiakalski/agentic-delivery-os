@@ -6,9 +6,13 @@
 import { describe, expect, test } from "bun:test";
 import {
   appendDaemonLane,
+  claimQueueLease,
+  declareQueueEntry,
   readDaemonLanes,
   readDaemonReconciliations,
+  readQueueLeases,
   reconcileDaemon,
+  releaseQueueLease,
 } from "../../packages/core/src/app/index";
 import {
   DAEMON_LANE_PAYLOAD_SCHEMA,
@@ -341,6 +345,542 @@ describe("GH-238 startup reconciliation", () => {
         recover: recovery().port,
       });
       expect(result).toMatchObject({ ok: false, code: "daemon.state-recovery-failed" });
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+describe("GH-417 AC-09 survivor identity, census, vouch, park and quarantine", () => {
+  const identityOf = (ref: string, processGroupId: number, startMs: number, root: string) => ({
+    launchToken: `launch-${ref}`,
+    processGroupId,
+    leaderProcessStartMs: startMs,
+    root,
+  });
+
+  const latestLane = (store: StateStorePort, ref: string): DaemonLaneRecord | undefined => {
+    const read = readDaemonLanes(store);
+    if (!read.ok) throw new Error("lane read failed");
+    return read.records.filter((record) => record.ref === ref).at(-1);
+  };
+
+  test("a census-recognised survivor reattaches with its identity while an unobservable census parks", () => {
+    const { root, store } = fixture();
+    try {
+      seed(store, "CENSUS", {
+        processId: 4000,
+        executionIdentity: identityOf("CENSUS", 4242, 1_000, "/survivor-root"),
+      });
+      seed(store, "UNOBSERVED", {
+        processId: 4001,
+        executionIdentity: identityOf("UNOBSERVED", 4243, 2_000, "/parked-root"),
+      });
+      const rec = recovery();
+      const result = reconcileDaemon({
+        store,
+        fenceToken: "recon-ac09-census",
+        instanceId: "instance-ac09-census",
+        nowIso: NOW,
+        restartBound: 3,
+        reconcileMaxLanes: 200,
+        recover: rec.port,
+        evidence: (record) =>
+          record.ref === "CENSUS"
+            ? {
+                census: {
+                  observable: true,
+                  processGroupId: 4242,
+                  members: [{ pid: 5000, processGroupId: 4242, processStartMs: 1_000 }],
+                },
+              }
+            : {
+                processObservable: true,
+                sessionObservable: true,
+                census: { observable: false, processGroupId: 4243, members: [] },
+              },
+      });
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      const byRef = new Map(result.decisions.map((decision) => [decision.ref, decision]));
+      expect(byRef.get("CENSUS")).toMatchObject({
+        classification: "alive",
+        action: "reattach",
+        restarts: 0,
+      });
+      expect(byRef.get("UNOBSERVED")).toMatchObject({ action: "park", restarts: 0 });
+      const censusLane = latestLane(store, "CENSUS");
+      expect(censusLane).toMatchObject({
+        state: "delivering",
+        executionIdentity: identityOf("CENSUS", 4242, 1_000, "/survivor-root"),
+      });
+      const parkedLane = latestLane(store, "UNOBSERVED");
+      expect(parkedLane).toMatchObject({
+        state: "parked",
+        executionIdentity: identityOf("UNOBSERVED", 4243, 2_000, "/parked-root"),
+      });
+      expect(JSON.stringify(parkedLane)).toContain("launch-UNOBSERVED");
+      expect(JSON.stringify(parkedLane)).not.toContain('"state":"failed"');
+      expect(rec.restarts.size).toBe(0);
+      expect(rec.questions).toEqual([]);
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("a vouched re-presented launch reattaches while an unvouched one parks without relaunch", () => {
+    const { root, store } = fixture();
+    try {
+      seed(store, "VOUCH", {
+        processId: 4100,
+        executionIdentity: identityOf("VOUCH", 5000, 3_000, "/vouch-root"),
+      });
+      seed(store, "NOVOUCH", {
+        processId: 4101,
+        executionIdentity: identityOf("NOVOUCH", 5001, 4_000, "/novouch-root"),
+      });
+      const rec = recovery();
+      const result = reconcileDaemon({
+        store,
+        fenceToken: "recon-ac09-vouch",
+        instanceId: "instance-ac09-vouch",
+        nowIso: NOW,
+        restartBound: 3,
+        reconcileMaxLanes: 200,
+        recover: rec.port,
+        evidence: (record) =>
+          record.ref === "VOUCH"
+            ? {
+                presentedLaunch: {
+                  launchToken: "launch-VOUCH",
+                  processGroupId: 5000,
+                  processStartMs: 3_000,
+                  vouchedByLauncher: true,
+                },
+              }
+            : {
+                presentedLaunch: {
+                  launchToken: "launch-NOVOUCH",
+                  processGroupId: 5001,
+                  processStartMs: 4_000,
+                  vouchedByLauncher: false,
+                },
+              },
+      });
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      const byRef = new Map(result.decisions.map((decision) => [decision.ref, decision]));
+      expect(byRef.get("VOUCH")).toMatchObject({ action: "reattach", classification: "alive" });
+      expect(byRef.get("NOVOUCH")).toMatchObject({ action: "park" });
+      expect(latestLane(store, "VOUCH")).toMatchObject({
+        state: "delivering",
+        executionIdentity: identityOf("VOUCH", 5000, 3_000, "/vouch-root"),
+      });
+      expect(latestLane(store, "NOVOUCH")).toMatchObject({
+        state: "parked",
+        executionIdentity: identityOf("NOVOUCH", 5001, 4_000, "/novouch-root"),
+      });
+      expect(rec.restarts.size).toBe(0);
+      expect(rec.questions).toEqual([]);
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("an unvouchable lane parks without assumed death and its capacity stays quarantined until census evidence", () => {
+    const { root, store } = fixture();
+    const repo = "github.com/acme/reconcile";
+    const nowMs = Date.parse(NOW);
+    try {
+      for (const ref of ["GH-417", "GH-418"]) {
+        const declared = declareQueueEntry(store, {
+          ref,
+          repository: repo,
+          repositoryRoot: "/work/widgets",
+          priority: 1,
+          recordedAt: NOW,
+          fenceToken: `seed-entry-${ref}`,
+        });
+        expect(declared.ok).toBe(true);
+      }
+      seed(store, "GH-417", {
+        processId: 4200,
+        executionIdentity: identityOf("GH-417", 6000, 5_000, root),
+      });
+      const claimed = claimQueueLease(store, {
+        ref: "GH-417",
+        holder: "dispatch",
+        runner: "dispatch",
+        weightClass: "standard",
+        nowIso: NOW,
+        nowMs,
+        fenceToken: "claim-gh417",
+        noRenewal: true,
+        lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+      });
+      expect(claimed.ok).toBe(true);
+      const rec = recovery();
+      const reconciled = reconcileDaemon({
+        store,
+        fenceToken: "recon-ac09-park",
+        instanceId: "instance-ac09-park",
+        nowIso: NOW,
+        restartBound: 3,
+        reconcileMaxLanes: 200,
+        recover: rec.port,
+      });
+      expect(reconciled.ok).toBe(true);
+      if (!reconciled.ok) return;
+      const decision = reconciled.decisions.find((entry) => entry.ref === "GH-417");
+      expect(decision).toMatchObject({ action: "park", restarts: 0 });
+      const parked = latestLane(store, "GH-417");
+      expect(parked).toMatchObject({
+        state: "parked",
+        executionIdentity: identityOf("GH-417", 6000, 5_000, root),
+      });
+      expect(JSON.stringify(parked)).not.toContain('"state":"failed"');
+      expect(rec.restarts.size).toBe(0);
+      expect(rec.questions).toEqual([]);
+
+      const staleMs = nowMs + 90_000 + 1_000;
+      const staleIso = new Date(staleMs).toISOString();
+      const blocked = claimQueueLease(store, {
+        ref: "GH-418",
+        holder: "dispatch",
+        runner: "dispatch",
+        weightClass: "standard",
+        nowIso: staleIso,
+        nowMs: staleMs,
+        fenceToken: "claim-gh418-blocked",
+        noRenewal: true,
+        lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+      });
+      expect(blocked.ok).toBe(false);
+      if (!blocked.ok) {
+        expect(blocked.code).toBe("queue.lease-conflict");
+        expect(blocked.detail).toContain("lane-cap");
+      }
+
+      const released = releaseQueueLease(store, {
+        ref: "GH-417",
+        nowIso: staleIso,
+        nowMs: staleMs,
+        fenceToken: "release-gh417-census",
+        releaseEvidence: {
+          kind: "kernel-identity-absent",
+          detail: "census: process group 6000 absent",
+        },
+      });
+      expect(released.ok).toBe(true);
+      const admitted = claimQueueLease(store, {
+        ref: "GH-418",
+        holder: "dispatch",
+        runner: "dispatch",
+        weightClass: "standard",
+        nowIso: staleIso,
+        nowMs: staleMs,
+        fenceToken: "claim-gh418-admitted",
+        noRenewal: true,
+        lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+      });
+      expect(admitted.ok).toBe(true);
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("reconcileDaemon re-evaluates parked lanes: a census-recognised survivor reattaches", () => {
+    const { root, store } = fixture();
+    try {
+      seed(store, "PARKED-ALIVE", {
+        state: "parked",
+        processId: 4300,
+        executionIdentity: identityOf("PARKED-ALIVE", 7100, 7_000, root),
+      });
+      const rec = recovery();
+      const reconciled = reconcileDaemon({
+        store,
+        fenceToken: "recon-ac09-parked-reattach",
+        instanceId: "instance-ac09-parked-reattach",
+        nowIso: NOW,
+        restartBound: 3,
+        reconcileMaxLanes: 200,
+        recover: rec.port,
+        evidence: () => ({
+          census: {
+            observable: true,
+            processGroupId: 7100,
+            members: [{ pid: 7300, processGroupId: 7100, processStartMs: 7_000 }],
+          },
+        }),
+      });
+      expect(reconciled.ok).toBe(true);
+      if (!reconciled.ok) return;
+      expect(reconciled.decisions.find((entry) => entry.ref === "PARKED-ALIVE")).toMatchObject({
+        action: "reattach",
+        classification: "alive",
+      });
+      expect(latestLane(store, "PARKED-ALIVE")).toMatchObject({ state: "delivering" });
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("a parked lane whose process group is verifiably gone terminates and releases capacity with kernel-identity-absent evidence", () => {
+    const { root, store } = fixture();
+    const repo = "github.com/acme/reconcile";
+    const nowMs = Date.parse(NOW);
+    try {
+      for (const ref of ["GH-417", "GH-418"]) {
+        expect(
+          declareQueueEntry(store, {
+            ref,
+            repository: repo,
+            repositoryRoot: "/work/widgets",
+            priority: 1,
+            recordedAt: NOW,
+            fenceToken: `seed-entry-${ref}`,
+          }).ok,
+        ).toBe(true);
+      }
+      seed(store, "GH-417", {
+        state: "parked",
+        processId: 4300,
+        executionIdentity: identityOf("GH-417", 7000, 6_000, root),
+      });
+      expect(
+        claimQueueLease(store, {
+          ref: "GH-417",
+          holder: "dispatch",
+          runner: "dispatch",
+          weightClass: "standard",
+          nowIso: NOW,
+          nowMs,
+          fenceToken: "claim-parked-gh417",
+          noRenewal: true,
+          lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+        }).ok,
+      ).toBe(true);
+      const rec = recovery();
+      const reconciled = reconcileDaemon({
+        store,
+        fenceToken: "recon-ac09-parked-absent",
+        instanceId: "instance-ac09-parked-absent",
+        nowIso: NOW,
+        restartBound: 3,
+        reconcileMaxLanes: 200,
+        recover: rec.port,
+        evidence: () => ({
+          census: { observable: true, processGroupId: 7000, members: [] },
+        }),
+      });
+      expect(reconciled.ok).toBe(true);
+      if (!reconciled.ok) return;
+      expect(reconciled.decisions.find((entry) => entry.ref === "GH-417")).toMatchObject({
+        action: "terminal-failed",
+        reason: "process-group-absent",
+        classification: "interrupted",
+        releaseEvidence: { kind: "kernel-identity-absent" },
+      });
+      expect(latestLane(store, "GH-417")).toMatchObject({
+        state: "failed",
+        executionIdentity: identityOf("GH-417", 7000, 6_000, root),
+      });
+      const leases = readQueueLeases(store);
+      expect(leases.ok).toBe(true);
+      if (leases.ok) {
+        const latest = leases.records.filter((record) => record.ref === "GH-417").at(-1);
+        expect(latest?.operation).toBe("released");
+        expect(latest?.releaseEvidence?.[0]?.kind).toBe("kernel-identity-absent");
+      }
+      expect(rec.questions).toEqual([]);
+      expect(rec.exhausted).toEqual([]);
+      const admitted = claimQueueLease(store, {
+        ref: "GH-418",
+        holder: "dispatch",
+        runner: "dispatch",
+        weightClass: "standard",
+        nowIso: NOW,
+        nowMs,
+        fenceToken: "claim-gh418-after-parked-release",
+        noRenewal: true,
+        lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+      });
+      expect(admitted.ok).toBe(true);
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("a live leader pid with a mismatched btime-derived identity parks the lane and keeps capacity quarantined", () => {
+    const { root, store } = fixture();
+    const repo = "github.com/acme/reconcile";
+    const nowMs = Date.parse(NOW);
+    try {
+      for (const ref of ["GH-417", "GH-418"]) {
+        expect(
+          declareQueueEntry(store, {
+            ref,
+            repository: repo,
+            repositoryRoot: "/work/widgets",
+            priority: 1,
+            recordedAt: NOW,
+            fenceToken: `seed-entry-${ref}`,
+          }).ok,
+        ).toBe(true);
+      }
+      seed(store, "GH-417", {
+        state: "delivering",
+        processId: 4300,
+        executionIdentity: identityOf("GH-417", 7000, 6_000, root),
+      });
+      expect(
+        claimQueueLease(store, {
+          ref: "GH-417",
+          holder: "dispatch",
+          runner: "dispatch",
+          weightClass: "standard",
+          nowIso: NOW,
+          nowMs,
+          fenceToken: "claim-mismatch-gh417",
+          noRenewal: true,
+          lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+        }).ok,
+      ).toBe(true);
+      const rec = recovery();
+      const reconciled = reconcileDaemon({
+        store,
+        fenceToken: "recon-ac10-leader-mismatch",
+        instanceId: "instance-ac10-leader-mismatch",
+        nowIso: NOW,
+        restartBound: 3,
+        reconcileMaxLanes: 200,
+        recover: rec.port,
+        evidence: () => ({
+          // The leader pid is still a live member of the group, but the
+          // btime-derived start identity shifted as if an NTP step occurred.
+          census: {
+            observable: true,
+            processGroupId: 7000,
+            members: [{ pid: 4300, processGroupId: 7000, processStartMs: 6_500 }],
+          },
+        }),
+      });
+      expect(reconciled.ok).toBe(true);
+      if (!reconciled.ok) return;
+      const decision = reconciled.decisions.find((entry) => entry.ref === "GH-417");
+      expect(decision).toMatchObject({ action: "park", restarts: 0 });
+      expect(decision?.action).not.toBe("terminal-failed");
+      expect(decision?.releaseEvidence).toBeUndefined();
+      expect(latestLane(store, "GH-417")).toMatchObject({
+        state: "parked",
+        processId: 4300,
+        executionIdentity: identityOf("GH-417", 7000, 6_000, root),
+      });
+      const leases = readQueueLeases(store);
+      expect(leases.ok).toBe(true);
+      if (leases.ok) {
+        const latest = leases.records.filter((record) => record.ref === "GH-417").at(-1);
+        expect(latest?.operation).not.toBe("released");
+      }
+      const blocked = claimQueueLease(store, {
+        ref: "GH-418",
+        holder: "dispatch",
+        runner: "dispatch",
+        weightClass: "standard",
+        nowIso: NOW,
+        nowMs,
+        fenceToken: "claim-gh418-after-mismatch",
+        noRenewal: true,
+        lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+      });
+      expect(blocked.ok).toBe(false);
+      if (!blocked.ok) expect(blocked.detail).toContain("lane-cap");
+      expect(rec.restarts.size).toBe(0);
+      expect(rec.questions).toEqual([]);
+    } finally {
+      removeRoot(root);
+    }
+  });
+
+  test("a service-manager report that the unit process is gone terminates the lane and releases capacity with service-manager-report evidence", () => {
+    const { root, store } = fixture();
+    const repo = "github.com/acme/reconcile";
+    const nowMs = Date.parse(NOW);
+    try {
+      for (const ref of ["GH-417", "GH-418"]) {
+        expect(
+          declareQueueEntry(store, {
+            ref,
+            repository: repo,
+            repositoryRoot: "/work/widgets",
+            priority: 1,
+            recordedAt: NOW,
+            fenceToken: `seed-entry-${ref}`,
+          }).ok,
+        ).toBe(true);
+      }
+      seed(store, "GH-417", {
+        state: "parked",
+        processId: 4400,
+        executionIdentity: identityOf("GH-417", 7200, 8_000, root),
+      });
+      expect(
+        claimQueueLease(store, {
+          ref: "GH-417",
+          holder: "dispatch",
+          runner: "dispatch",
+          weightClass: "standard",
+          nowIso: NOW,
+          nowMs,
+          fenceToken: "claim-sm-gh417",
+          noRenewal: true,
+          lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+        }).ok,
+      ).toBe(true);
+      const rec = recovery();
+      const reconciled = reconcileDaemon({
+        store,
+        fenceToken: "recon-ac10-service-manager",
+        instanceId: "instance-ac10-service-manager",
+        nowIso: NOW,
+        restartBound: 3,
+        reconcileMaxLanes: 200,
+        recover: rec.port,
+        evidence: () => ({
+          serviceManagerReport: {
+            confirmedGone: true,
+            detail: "unit-inactive:main-pid-0",
+          },
+        }),
+      });
+      expect(reconciled.ok).toBe(true);
+      if (!reconciled.ok) return;
+      expect(reconciled.decisions.find((entry) => entry.ref === "GH-417")).toMatchObject({
+        action: "terminal-failed",
+        reason: "service-manager-process-gone",
+        releaseEvidence: { kind: "service-manager-report" },
+      });
+      expect(latestLane(store, "GH-417")).toMatchObject({ state: "failed" });
+      const leases = readQueueLeases(store);
+      expect(leases.ok).toBe(true);
+      if (leases.ok) {
+        const latest = leases.records.filter((record) => record.ref === "GH-417").at(-1);
+        expect(latest?.operation).toBe("released");
+        expect(latest?.releaseEvidence?.[0]?.kind).toBe("service-manager-report");
+      }
+      const admitted = claimQueueLease(store, {
+        ref: "GH-418",
+        holder: "dispatch",
+        runner: "dispatch",
+        weightClass: "standard",
+        nowIso: NOW,
+        nowMs,
+        fenceToken: "claim-gh418-after-sm-release",
+        noRenewal: true,
+        lane: { maxConcurrentLanes: 1, minPaidBalancePerLane: 0 },
+      });
+      expect(admitted.ok).toBe(true);
     } finally {
       removeRoot(root);
     }
