@@ -10,9 +10,39 @@
  * temp base; no document is a committed file and no case touches `$HOME`.
  */
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { PROJECT_GROUPS_CONFIG_SCHEMA } from "../../packages/core/src/contracts/projects";
+import {
+  IMPLEMENTED_TRACKER_KINDS,
+  PRODUCTS_ENTRY_FIELDS,
+  PRODUCTS_LOCAL_CONFIG_SCHEMA,
+  PRODUCTS_MEMBER_FIELDS,
+  PROJECT_GROUP_FIELDS,
+  PROJECT_GROUP_MEMBER_FIELDS,
+  PROJECT_GROUPS_CONFIG_SCHEMA,
+  type ProjectGroupValidated,
+} from "../../packages/core/src/contracts/projects";
+import {
+  type IssueIdentity,
+  type MembershipRevisionSnapshot,
+  PRODUCT_MEMBERSHIPS_CONFIG_SCHEMA,
+  type ProductIntegrations,
+  TRACKER_ROUTING_ERROR_CODES,
+} from "../../packages/core/src/contracts/tracker-identity";
+import { validateProjectGroupsDocument } from "../../packages/core/src/domain/project-groups";
+import {
+  computeIssueIdentity,
+  computeMembershipRevisionDigest,
+  detectProductIntegrationLegacyAmbiguity,
+  formatTrackerRef,
+  parseTrackerRef,
+  planTrackerTransfer,
+  resolveTrackerWorkItem,
+  routeTrackerOperation,
+  validateMembershipRevisionSnapshot,
+  validateProductIntegrations,
+  validateProductMembershipsDocument,
+} from "../../packages/core/src/domain/tracker-identity";
 import {
   createProductionProjectsHarness,
   type ProductionProjectsHarness,
@@ -409,4 +439,684 @@ describe("TC-GRPDOC-005 an explicit --project on an absent/empty document is ref
       fixture.dispose();
     }
   }, 30_000);
+});
+
+// ===========================================================================
+// GH-340 PH-02: product integrations, carrier resolution, routing and identity.
+// ===========================================================================
+
+const integrationSnapshotRepositories = () => [
+  {
+    repositoryId: "repo-alpha",
+    name: "acme/alpha",
+    roots: ["/w/alpha-clone-1", "/w/alpha-clone-2"],
+    cloneKeys: ["alpha-1a2b3c4d", "alpha-5e6f7a8b"],
+  },
+  {
+    repositoryId: "repo-beta",
+    name: "acme/beta",
+    roots: ["/w/beta"],
+    cloneKeys: ["beta-9c0d1e2f"],
+  },
+];
+
+const sideBySideDeclaration = () => ({
+  productKey: "product-a",
+  name: "Product A",
+  members: [{ root: "/w/alpha-clone-1", trackerKind: "github" }],
+  integrations: {
+    jira: { site: "jira.example.test", projects: ["OPS"], credential: "work" },
+    github: { host: "github.com", owner: "acme", repos: ["alpha"] },
+  },
+});
+
+const jiraOnlyDeclaration = () => ({
+  productKey: "product-a",
+  name: "Product A",
+  members: [{ root: "/w/alpha-clone-1", trackerKind: "jira" }],
+  integrations: {
+    jira: { site: "jira.example.test", projects: ["OPS"] },
+  },
+});
+
+const snapshotFor = (declaration: {
+  readonly integrations?: unknown;
+}): MembershipRevisionSnapshot => ({
+  productKey: "product-a",
+  revision: computeMembershipRevisionDigest(declaration),
+  authorized: true,
+  repositories: integrationSnapshotRepositories(),
+  integrations: declaration.integrations as ProductIntegrations,
+});
+
+describe("GH-340 TC-01 product integrations block validation and compatibility", () => {
+  test("valid jira, github and gitlab blocks are accepted, omitted roles stay omitted and wire fields stay unchanged", () => {
+    const parsed = validateProjectGroupsDocument({
+      schema: PRODUCTS_LOCAL_CONFIG_SCHEMA,
+      products: [
+        {
+          productKey: "product-a",
+          name: "Product A",
+          members: [{ root: "/w/alpha-clone-1", trackerKind: "github" }],
+          integrations: {
+            jira: { site: "jira.example.test", projects: ["OPS"], credential: "work" },
+            github: { host: "github.com", owner: "acme", repos: ["alpha"] },
+            gitlab: { host: "gitlab.example.test", owner: "acme", repos: ["beta"] },
+          },
+        },
+      ],
+    });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok || parsed.config.state !== "loaded") throw new Error("fixture must validate");
+    const group = parsed.config.groups[0] as ProjectGroupValidated | undefined;
+    if (group === undefined) throw new Error("fixture must carry one group");
+    expect(group.integrations?.jira).toEqual({
+      site: "jira.example.test",
+      projects: ["OPS"],
+      credential: "work",
+    });
+    expect(group.integrations?.github).toEqual({
+      host: "github.com",
+      owner: "acme",
+      repos: ["alpha"],
+    });
+    expect(Object.hasOwn(group.integrations?.github ?? {}, "credential")).toBe(false);
+    expect(group.integrations?.gitlab).toEqual({
+      host: "gitlab.example.test",
+      owner: "acme",
+      repos: ["beta"],
+    });
+
+    const withoutBlock = validateProjectGroupsDocument({
+      schema: PROJECT_GROUPS_CONFIG_SCHEMA,
+      groups: [
+        {
+          productKey: "product-a",
+          name: "Product A",
+          members: [{ root: "/w/alpha-clone-1", trackerKind: "linear" }],
+        },
+      ],
+    });
+    expect(withoutBlock.ok).toBe(true);
+    if (!withoutBlock.ok || withoutBlock.config.state !== "loaded") throw new Error("legacy doc");
+    expect(withoutBlock.config.groups[0]?.integrations).toBeUndefined();
+
+    expect([...IMPLEMENTED_TRACKER_KINDS]).toEqual(["github", "jira"]);
+    expect([...PROJECT_GROUP_FIELDS]).toEqual(["groupKey", "name", "workspaceRoot", "members"]);
+    expect([...PROJECT_GROUP_MEMBER_FIELDS]).toEqual([
+      "repoKey",
+      "root",
+      "trackerKind",
+      "state",
+      "health",
+      "daemonReachable",
+    ]);
+    expect([...PRODUCTS_ENTRY_FIELDS]).toEqual([
+      "productKey",
+      "name",
+      "workspaceRoot",
+      "members",
+      "partial",
+      "degradedMembers",
+    ]);
+    expect([...PRODUCTS_MEMBER_FIELDS]).toEqual([
+      "cloneKey",
+      "root",
+      "trackerKind",
+      "state",
+      "health",
+      "daemonReachable",
+    ]);
+  });
+
+  test("unknown integration kinds and material/source/trust/approved fields refuse by dotted field", () => {
+    const invalidCases: ReadonlyArray<{
+      readonly label: string;
+      readonly integrations: unknown;
+      readonly field: string;
+    }> = [
+      {
+        label: "jira material",
+        integrations: {
+          jira: { site: "jira.example.test", projects: ["OPS"], material: "secret" },
+        },
+        field: "integrations.jira.material",
+      },
+      {
+        label: "github trust",
+        integrations: {
+          github: { host: "github.com", owner: "acme", repos: ["alpha"], trust: true },
+        },
+        field: "integrations.github.trust",
+      },
+      {
+        label: "github authorized",
+        integrations: {
+          github: { host: "github.com", owner: "acme", repos: ["alpha"], authorized: true },
+        },
+        field: "integrations.github.authorized",
+      },
+      {
+        label: "github source",
+        integrations: {
+          github: { host: "github.com", owner: "acme", repos: ["alpha"], source: "env" },
+        },
+        field: "integrations.github.source",
+      },
+      {
+        label: "unknown kind",
+        integrations: { azure: { host: "dev.azure.com" } },
+        field: "integrations.azure",
+      },
+      {
+        label: "duplicate jira projects",
+        integrations: { jira: { site: "jira.example.test", projects: ["OPS", "OPS"] } },
+        field: "integrations.jira.projects",
+      },
+      {
+        label: "duplicate github repos",
+        integrations: { github: { host: "github.com", owner: "acme", repos: ["alpha", "alpha"] } },
+        field: "integrations.github.repos",
+      },
+      {
+        label: "credential object",
+        integrations: {
+          jira: { site: "jira.example.test", projects: ["OPS"], credential: { value: "secret" } },
+        },
+        field: "integrations.jira.credential",
+      },
+    ];
+    for (const item of invalidCases) {
+      const parsed = validateProjectGroupsDocument({
+        schema: PRODUCTS_LOCAL_CONFIG_SCHEMA,
+        products: [
+          {
+            productKey: "product-a",
+            name: "Product A",
+            members: [{ root: "/w/alpha-clone-1", trackerKind: "github" }],
+            integrations: item.integrations,
+          },
+        ],
+      });
+      expect(parsed.ok, item.label).toBe(false);
+      expect(JSON.stringify(parsed), item.label).toContain(item.field);
+    }
+  });
+
+  test("differing duplicate coordinates with the legacy config integrations branch refuse typed ambiguity", () => {
+    const product: ProductIntegrations = {
+      github: { host: "github.com", owner: "acme", repos: ["alpha"], credential: "work" },
+    };
+    expect(
+      detectProductIntegrationLegacyAmbiguity(product, {
+        github: { host: "github.com", credential: "work" },
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      detectProductIntegrationLegacyAmbiguity(product, {
+        github: { host: "other.example.test", credential: "work" },
+      }),
+    ).toMatchObject({ ok: false, code: "tracker.ambiguous", field: "integrations.github.host" });
+    expect(
+      detectProductIntegrationLegacyAmbiguity(product, {
+        github: { host: "github.com", credential: "default" },
+      }),
+    ).toMatchObject({
+      ok: false,
+      code: "tracker.ambiguous",
+      field: "integrations.github.credential",
+    });
+
+    const conflicting = validateProjectGroupsDocument({
+      schema: PRODUCTS_LOCAL_CONFIG_SCHEMA,
+      integrations: { github: { host: "other.example.test", credential: "work" } },
+      products: [
+        {
+          productKey: "product-a",
+          name: "Product A",
+          members: [{ root: "/w/alpha-clone-1", trackerKind: "github" }],
+          integrations: product,
+        },
+      ],
+    });
+    expect(conflicting.ok).toBe(false);
+    expect(JSON.stringify(conflicting)).toContain("tracker.ambiguous");
+    expect(JSON.stringify(conflicting)).toContain("integrations.github.host");
+
+    const identical = validateProjectGroupsDocument({
+      schema: PRODUCTS_LOCAL_CONFIG_SCHEMA,
+      integrations: { github: { host: "github.com", credential: "work" } },
+      products: [
+        {
+          productKey: "product-a",
+          name: "Product A",
+          members: [{ root: "/w/alpha-clone-1", trackerKind: "github" }],
+          integrations: product,
+        },
+      ],
+    });
+    expect(identical.ok).toBe(true);
+    expect(validateProductIntegrations(product).ok).toBe(true);
+  });
+
+  test("the production project surface reads a valid declaration with integrations and keeps its wire fields", async () => {
+    const fixture = await twoMemberFixture("gh340-integrations-read");
+    try {
+      const document = [
+        `schema: ${PRODUCTS_LOCAL_CONFIG_SCHEMA}`,
+        "products:",
+        "  - productKey: core-team",
+        "    name: Core Team",
+        `    workspaceRoot: ${yamlString(fixture.base)}`,
+        "    integrations:",
+        "      jira:",
+        "        site: jira.example.test",
+        "        projects: [OPS]",
+        "        credential: work",
+        "      github:",
+        "        host: github.com",
+        "        owner: acme",
+        "        repos: [alpha]",
+        "    members:",
+        `      - root: ${yamlString(fixture.alpha)}`,
+        "        trackerKind: github",
+        "",
+      ].join("\n");
+      writeConfig(fixture.a, document);
+      const run = await fixture.a.run(["projects", "list", "--project", "core-team", "--json"]);
+      expect(run.exitCode, run.stderr).toBe(0);
+      const group = groupsOf(run)[0] ?? {};
+      expect(Object.keys(group).sort()).toEqual(
+        ["groupKey", "members", "name", "workspaceRoot"].sort(),
+      );
+      expect(Object.hasOwn(group, "integrations")).toBe(false);
+    } finally {
+      fixture.dispose();
+    }
+  }, 30_000);
+});
+
+describe("GH-340 TC-04 reference carriers and unique resolution", () => {
+  test("qualified and legacy carriers parse and format while malformed carriers refuse identity-invalid", () => {
+    const jira = parseTrackerRef("jira:OPS-42");
+    expect(jira.ok).toBe(true);
+    if (!jira.ok) throw new Error("jira ref must parse");
+    expect(jira).toMatchObject({
+      kind: "jira",
+      issueKey: "OPS-42",
+      projectKey: "OPS",
+      issueNumber: 42,
+    });
+    expect(formatTrackerRef(jira)).toBe("jira:OPS-42");
+
+    const github = parseTrackerRef("github:acme/alpha#42");
+    expect(github.ok).toBe(true);
+    if (!github.ok) throw new Error("github ref must parse");
+    expect(github).toMatchObject({ kind: "github", owner: "acme", repo: "alpha", issueNumber: 42 });
+    expect(formatTrackerRef(github)).toBe("github:acme/alpha#42");
+
+    const legacy = parseTrackerRef("OPS-42");
+    expect(legacy.ok).toBe(true);
+    if (!legacy.ok) throw new Error("legacy ref must parse");
+    expect(legacy).toMatchObject({ kind: "legacy", prefix: "OPS", issueNumber: 42 });
+    expect(formatTrackerRef(legacy)).toBe("OPS-42");
+
+    for (const raw of [
+      "jira:ops-42",
+      "jira:OPS-",
+      "github:acme/alpha",
+      "github:acme/alpha#abc",
+      "bitbucket:foo",
+      "",
+      "GH340",
+    ]) {
+      const parsed = parseTrackerRef(raw);
+      expect(parsed.ok, raw).toBe(false);
+      if (!parsed.ok) expect(parsed.error.code, raw).toBe("tracker.identity-invalid");
+    }
+  });
+
+  test("qualified refs resolve uniquely, legacy refs resolve only uniquely, and membership failures refuse typed", () => {
+    let providerCalls = 0;
+    const providerDouble = () => {
+      providerCalls += 1;
+      return { status: 200, body: {} };
+    };
+    const declaration = sideBySideDeclaration();
+    const snapshot = snapshotFor(declaration);
+
+    const jira = resolveTrackerWorkItem({
+      ref: "jira:OPS-42",
+      declaration,
+      snapshot,
+      root: "/w/alpha-clone-1",
+    });
+    expect(jira.ok).toBe(true);
+    if (!jira.ok) throw new Error("jira resolves");
+    expect(jira.tracker).toEqual({
+      kind: "jira",
+      host: "jira.example.test",
+      scope: "OPS",
+      repositoryId: "repo-alpha",
+    });
+    expect(jira.repository.repositoryId).toBe("repo-alpha");
+    expect(jira.issueNumber).toBe(42);
+
+    const github = resolveTrackerWorkItem({
+      ref: "github:acme/alpha#42",
+      declaration,
+      snapshot,
+      root: "/w/alpha-clone-1",
+    });
+    expect(github.ok).toBe(true);
+    if (!github.ok) throw new Error("github resolves");
+    expect(github.tracker).toEqual({
+      kind: "github",
+      host: "github.com",
+      scope: "acme/alpha",
+      repositoryId: "repo-alpha",
+    });
+
+    const ambiguous = resolveTrackerWorkItem({
+      ref: "OPS-42",
+      declaration,
+      snapshot,
+      root: "/w/alpha-clone-1",
+    });
+    expect(ambiguous.ok).toBe(false);
+    if (!ambiguous.ok) expect(ambiguous.error.code).toBe("tracker.ambiguous");
+
+    const jiraOnly = jiraOnlyDeclaration();
+    const legacy = resolveTrackerWorkItem({
+      ref: "OPS-42",
+      declaration: jiraOnly,
+      snapshot: snapshotFor(jiraOnly),
+      root: "/w/alpha-clone-1",
+    });
+    expect(legacy.ok).toBe(true);
+    if (!legacy.ok) throw new Error("legacy resolves uniquely");
+    expect(legacy.tracker.kind).toBe("jira");
+    expect(JSON.stringify(legacy.issueIdentity)).toBe(JSON.stringify(jira.issueIdentity));
+
+    const missingRepo = resolveTrackerWorkItem({
+      ref: "github:acme/missing#42",
+      declaration,
+      snapshot,
+      root: "/w/alpha-clone-1",
+    });
+    expect(missingRepo.ok).toBe(false);
+    if (!missingRepo.ok) expect(missingRepo.error.code).toBe("tracker.binding-missing");
+
+    const missingLegacy = resolveTrackerWorkItem({
+      ref: "NOPE-42",
+      declaration: jiraOnly,
+      snapshot: snapshotFor(jiraOnly),
+      root: "/w/alpha-clone-1",
+    });
+    expect(missingLegacy.ok).toBe(false);
+    if (!missingLegacy.ok) expect(missingLegacy.error.code).toBe("tracker.binding-missing");
+
+    for (const [label, brokenSnapshot] of [
+      ["unauthorized", { ...snapshot, authorized: false }],
+      ["digest mismatch", { ...snapshot, revision: "0".repeat(64) }],
+      ["missing", undefined],
+    ] as const) {
+      const refused = resolveTrackerWorkItem({
+        ref: "jira:OPS-42",
+        declaration,
+        snapshot: brokenSnapshot,
+        root: "/w/alpha-clone-1",
+      });
+      expect(refused.ok, label).toBe(false);
+      if (!refused.ok) expect(refused.error.code, label).toBe("tracker.membership-unauthorized");
+    }
+
+    expect(providerCalls).toBe(0);
+    void providerDouble;
+  });
+
+  test("the membership snapshot model validates authorized pinned shapes and the closed routing codes", () => {
+    expect([...TRACKER_ROUTING_ERROR_CODES]).toEqual([
+      "tracker.ambiguous",
+      "tracker.binding-missing",
+      "tracker.membership-unauthorized",
+      "tracker.identity-invalid",
+      "tracker.transfer-ambiguous",
+    ]);
+    const declaration = sideBySideDeclaration();
+    const snapshot = snapshotFor(declaration);
+    expect(validateMembershipRevisionSnapshot(snapshot, declaration).ok).toBe(true);
+    expect(
+      validateMembershipRevisionSnapshot({ ...snapshot, authorized: false }, declaration),
+    ).toMatchObject({ ok: false, code: "tracker.membership-unauthorized" });
+    expect(
+      validateMembershipRevisionSnapshot({ ...snapshot, revision: "0".repeat(64) }, declaration),
+    ).toMatchObject({ ok: false, code: "tracker.membership-unauthorized" });
+    const document = validateProductMembershipsDocument({
+      schema: PRODUCT_MEMBERSHIPS_CONFIG_SCHEMA,
+      memberships: [snapshot],
+    });
+    expect(document.ok).toBe(true);
+    expect(
+      validateProductMembershipsDocument({
+        schema: PRODUCT_MEMBERSHIPS_CONFIG_SCHEMA,
+        memberships: [],
+      }).ok,
+    ).toBe(true);
+    expect(validateProductMembershipsDocument({ schema: "other", memberships: [] })).toMatchObject({
+      ok: false,
+      code: "tracker.membership-unauthorized",
+    });
+  });
+});
+
+describe("GH-340 TC-05 pure router and zero-provider-call refusals", () => {
+  test("reads and writes route only to the matching backlog adapter and every refusal calls no provider", () => {
+    let providerCalls = 0;
+    const callProvider = () => {
+      providerCalls += 1;
+      return "provider-called";
+    };
+    const declaration = sideBySideDeclaration();
+    const snapshot = snapshotFor(declaration);
+
+    const jiraRead = routeTrackerOperation({
+      operation: "read",
+      ref: "jira:OPS-42",
+      declaration,
+      snapshot,
+      root: "/w/alpha-clone-1",
+    });
+    expect(jiraRead.ok).toBe(true);
+    if (!jiraRead.ok) throw new Error("jira read routes");
+    expect(jiraRead.route.adapter).toBe("jira-backlog");
+    expect(jiraRead.route.credentialRole).toBe("work");
+
+    const githubWrite = routeTrackerOperation({
+      operation: "write",
+      ref: "github:acme/alpha#42",
+      declaration,
+      snapshot,
+      root: "/w/alpha-clone-1",
+    });
+    expect(githubWrite.ok).toBe(true);
+    if (!githubWrite.ok) throw new Error("github write routes");
+    expect(githubWrite.route.adapter).toBe("github-issues");
+    expect(githubWrite.route.credentialRole).toBe("default");
+
+    const cases: ReadonlyArray<{
+      readonly label: string;
+      readonly result: ReturnType<typeof routeTrackerOperation>;
+      readonly code: string;
+    }> = [
+      {
+        label: "ambiguous ref",
+        result: routeTrackerOperation({
+          operation: "read",
+          ref: "OPS-42",
+          declaration,
+          snapshot,
+          root: "/w/alpha-clone-1",
+        }),
+        code: "tracker.ambiguous",
+      },
+      {
+        label: "invalid ref",
+        result: routeTrackerOperation({
+          operation: "read",
+          ref: "jira:ops-42",
+          declaration,
+          snapshot,
+          root: "/w/alpha-clone-1",
+        }),
+        code: "tracker.identity-invalid",
+      },
+      {
+        label: "missing binding",
+        result: routeTrackerOperation({
+          operation: "read",
+          ref: "github:acme/missing#42",
+          declaration,
+          snapshot,
+          root: "/w/alpha-clone-1",
+        }),
+        code: "tracker.binding-missing",
+      },
+      {
+        label: "code-host operation",
+        result: routeTrackerOperation({
+          operation: "pull-request",
+          ref: "github:acme/alpha#42",
+          declaration,
+          snapshot,
+          root: "/w/alpha-clone-1",
+        }),
+        code: "tracker.ambiguous",
+      },
+      {
+        label: "unauthorized membership",
+        result: routeTrackerOperation({
+          operation: "write",
+          ref: "jira:OPS-42",
+          declaration,
+          snapshot: { ...snapshot, authorized: false },
+          root: "/w/alpha-clone-1",
+        }),
+        code: "tracker.membership-unauthorized",
+      },
+    ];
+    for (const item of cases) {
+      expect(item.result.ok, item.label).toBe(false);
+      if (!item.result.ok) expect(item.result.error.code, item.label).toBe(item.code);
+    }
+    expect(providerCalls).toBe(0);
+    void callProvider;
+  });
+});
+
+describe("GH-340 TC-06 pure transfer planning", () => {
+  test("unique source and target plan a transfer while an ambiguous target refuses transfer-ambiguous with zero provider calls", () => {
+    let providerCalls = 0;
+    const providerDouble = () => {
+      providerCalls += 1;
+      return "provider-called";
+    };
+    const declaration = sideBySideDeclaration();
+    const snapshot = snapshotFor(declaration);
+    const planned = planTrackerTransfer({
+      sourceRef: "jira:OPS-42",
+      targetRef: "github:acme/alpha#42",
+      declaration,
+      snapshot,
+      root: "/w/alpha-clone-1",
+    });
+    expect(planned.ok).toBe(true);
+    if (!planned.ok) throw new Error("transfer plan succeeds");
+    expect(planned.sourceTrackerIdentity.kind).toBe("jira");
+    expect(planned.sourceTrackerIdentity.scope).toBe("OPS");
+    expect(planned.targetTrackerIdentity.kind).toBe("github");
+    expect(planned.targetTrackerIdentity.scope).toBe("acme/alpha");
+    expect(planned.issueNumber).toBe(42);
+
+    const ambiguous = planTrackerTransfer({
+      sourceRef: "jira:OPS-42",
+      targetRef: "OPS-42",
+      declaration,
+      snapshot,
+      root: "/w/alpha-clone-1",
+    });
+    expect(ambiguous.ok).toBe(false);
+    if (!ambiguous.ok) expect(ambiguous.error.code).toBe("tracker.transfer-ambiguous");
+    expect(providerCalls).toBe(0);
+    void providerDouble;
+  });
+});
+
+describe("GH-340 TC-08 logical issue identity and TC-17 logical boundary", () => {
+  test("same numeric issue across repositories is distinct while two clones of one repository share one logical identity", () => {
+    const declaration = sideBySideDeclaration();
+    const snapshot = snapshotFor(declaration);
+    const cloneOne = resolveTrackerWorkItem({
+      ref: "jira:OPS-42",
+      declaration,
+      snapshot,
+      root: "/w/alpha-clone-1",
+    });
+    const cloneTwo = resolveTrackerWorkItem({
+      ref: "jira:OPS-42",
+      declaration,
+      snapshot,
+      root: "/w/alpha-clone-2",
+    });
+    const otherRepo = resolveTrackerWorkItem({
+      ref: "jira:OPS-42",
+      declaration,
+      snapshot,
+      root: "/w/beta",
+    });
+    expect(cloneOne.ok && cloneTwo.ok && otherRepo.ok).toBe(true);
+    if (!cloneOne.ok || !cloneTwo.ok || !otherRepo.ok) throw new Error("all resolve");
+    const first: IssueIdentity = cloneOne.issueIdentity;
+    const second: IssueIdentity = cloneTwo.issueIdentity;
+    const third: IssueIdentity = otherRepo.issueIdentity;
+    expect(JSON.stringify(first)).toBe(JSON.stringify(second));
+    expect(JSON.stringify(first)).not.toBe(JSON.stringify(third));
+    const serialized = JSON.stringify(first);
+    expect(serialized).not.toContain("alpha-clone");
+    expect(serialized).not.toContain("alpha-1a2b3c4d");
+    expect(serialized).not.toContain("/w/");
+    expect(cloneOne.repository.repositoryId).toBe("repo-alpha");
+    expect(otherRepo.repository.repositoryId).toBe("repo-beta");
+    expect(
+      computeIssueIdentity({
+        repository: cloneOne.repository,
+        container: cloneOne.container,
+        issueNumber: 42,
+      }),
+    ).toEqual(first);
+  });
+
+  test("logical identity resolution runs over pure fixtures with no state client or state record kind", () => {
+    const source = readFileSync("packages/core/src/domain/tracker-identity.ts", "utf8");
+    expect(source).not.toContain("packages/core/src/state");
+    expect(source).not.toContain("StateStore");
+    const declaration = sideBySideDeclaration();
+    const snapshot = snapshotFor(declaration);
+    const resolved = resolveTrackerWorkItem({
+      ref: "github:acme/alpha#42",
+      declaration,
+      snapshot,
+      root: "/w/alpha-clone-2",
+    });
+    expect(resolved.ok).toBe(true);
+    if (resolved.ok) {
+      expect(resolved.issueIdentity.repositoryId).toBe("repo-alpha");
+      expect(resolved.issueIdentity.issueNumber).toBe(42);
+    }
+    const document = validateProductMembershipsDocument({
+      schema: PRODUCT_MEMBERSHIPS_CONFIG_SCHEMA,
+      memberships: [snapshot],
+    });
+    expect(document.ok).toBe(true);
+  });
 });

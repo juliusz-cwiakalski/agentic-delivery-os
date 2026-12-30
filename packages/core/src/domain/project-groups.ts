@@ -20,6 +20,12 @@ import {
   type ProjectMemberHealth,
   type ProjectMemberOutcome,
 } from "../contracts/projects.js";
+import type { LegacyIntegrationCoordinates } from "../contracts/tracker-identity.js";
+import { validateCredentialIntegrations } from "./credential-layers.js";
+import {
+  detectProductIntegrationLegacyAmbiguity,
+  validateProductIntegrations,
+} from "./tracker-identity.js";
 
 /** One declared-member selector shape: exactly one of the two keys carries a non-empty string. */
 type MemberSelectorShape =
@@ -147,6 +153,7 @@ const validateMembers = (
 const validateGroup = (
   productKey: string,
   declaration: Record<string, unknown>,
+  legacyIntegrations: LegacyIntegrationCoordinates | undefined,
 ):
   | { readonly ok: true; readonly group: ProjectGroupValidated }
   | { readonly ok: false; readonly reason: ProjectConfigInvalidReason } => {
@@ -169,6 +176,25 @@ const validateGroup = (
     }
     workspaceRoot = declaredWorkspaceRoot;
   }
+  let integrations: ProjectGroupValidated["integrations"];
+  if (declaration.integrations !== undefined) {
+    const validatedIntegrations = validateProductIntegrations(declaration.integrations);
+    if (!validatedIntegrations.ok) {
+      return schemaFailure(`${validatedIntegrations.field}: ${validatedIntegrations.message}`);
+    }
+    if (legacyIntegrations !== undefined) {
+      const ambiguity = detectProductIntegrationLegacyAmbiguity(
+        validatedIntegrations.value,
+        legacyIntegrations,
+      );
+      if (!ambiguity.ok) {
+        return schemaFailure(
+          `group ${productKey} ${ambiguity.field}: ${ambiguity.code} ${ambiguity.message}`,
+        );
+      }
+    }
+    integrations = validatedIntegrations.value;
+  }
   return {
     ok: true,
     group: {
@@ -176,6 +202,7 @@ const validateGroup = (
       name: declaration.name,
       ...(workspaceRoot === undefined ? {} : { workspaceRoot }),
       members: validated.members,
+      ...(integrations === undefined ? {} : { integrations }),
     },
   };
 };
@@ -222,6 +249,12 @@ export const validateProjectGroupsDocument = (
   if (!Array.isArray(products)) {
     return schemaFailure("the configuration products value is not a list");
   }
+  let legacyIntegrations: LegacyIntegrationCoordinates | undefined;
+  if (document.integrations !== undefined) {
+    const checked = validateCredentialIntegrations(document.integrations);
+    if (!checked.ok) return schemaFailure(`${checked.key}: ${checked.message}`);
+    legacyIntegrations = checked.value;
+  }
   const seen = new Set<string>();
   const validatedGroups: ProjectGroupValidated[] = [];
   for (const entry of products) {
@@ -246,7 +279,7 @@ export const validateProjectGroupsDocument = (
       return { ok: false, reason: { case: "duplicate-productKey", productKey } };
     }
     seen.add(productKey);
-    const validated = validateGroup(productKey, entry);
+    const validated = validateGroup(productKey, entry, legacyIntegrations);
     if (!validated.ok) return validated;
     validatedGroups.push(validated.group);
   }

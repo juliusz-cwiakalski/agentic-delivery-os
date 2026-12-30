@@ -11,6 +11,7 @@
 
 import type { DispatchConditionStatus, DispatchGateVerdict } from "./dispatch.js";
 import type { QueueEntryProjection } from "./queue.js";
+import type { ProductIntegrations } from "./tracker-identity.js";
 
 /** The git-common-directory marker holding one checkout's minted identity. */
 export const PROJECT_IDENTITY_MARKER_NAME = "project-identity.json" as const;
@@ -334,11 +335,11 @@ export const PRODUCTS_LOCAL_CONFIG_SCHEMA = "delivery.products.local.v1" as cons
 export const PRODUCTS_LOCAL_CONFIG_ARTIFACT_NAME = "products.local.yaml" as const;
 
 /**
- * The tracker kinds with an implemented adapter (GH-309 NG-5): only GitHub is
- * exercised initially. Any other non-empty declared kind stays valid
+ * The tracker kinds with an implemented adapter (GH-309 NG-5, GH-340): GitHub
+ * Issues and Jira backlog. Any other non-empty declared kind stays valid
  * configuration and classifies `not-yet-supported` at read time.
  */
-export const IMPLEMENTED_TRACKER_KINDS = ["github"] as const;
+export const IMPLEMENTED_TRACKER_KINDS = ["github", "jira"] as const;
 export type ImplementedTrackerKind = (typeof IMPLEMENTED_TRACKER_KINDS)[number];
 
 /** One declared member: exactly one of `root` or `cloneKey`, plus a kind. */
@@ -354,6 +355,7 @@ export type ProjectGroupDeclaration = {
   readonly name: string;
   readonly workspaceRoot?: string;
   readonly members: readonly ProjectGroupMemberDeclaration[];
+  readonly integrations?: ProductIntegrations;
 };
 
 /**
@@ -371,6 +373,7 @@ export type ProjectGroupValidated = {
   readonly name: string;
   readonly workspaceRoot?: string;
   readonly members: readonly ProjectGroupMemberSelected[];
+  readonly integrations?: ProductIntegrations;
 };
 
 /** The validated configuration: zero groups is the valid empty listing (opt-in adoption). */

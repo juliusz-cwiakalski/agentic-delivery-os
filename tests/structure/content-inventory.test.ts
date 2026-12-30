@@ -5731,6 +5731,32 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "guardResourceWorkerSpans",
     "registerResourceWorkerSpanFlush",
   ],
+  "core/src/contracts/tracker-identity.ts": [
+    "JIRA_PROJECT_KEY_PATTERN",
+    "LEGACY_WORK_ITEM_REF_PATTERN",
+    "MEMBERSHIP_REVISION_DIGEST_PATTERN",
+    "PRODUCT_INTEGRATION_KINDS",
+    "PRODUCT_MEMBERSHIPS_CONFIG_ARTIFACT_NAME",
+    "PRODUCT_MEMBERSHIPS_CONFIG_SCHEMA",
+    "QUALIFIED_GITHUB_REF_PATTERN",
+    "QUALIFIED_JIRA_REF_PATTERN",
+    "TRACKER_BACKLOG_OPERATIONS",
+    "TRACKER_KINDS",
+    "TRACKER_ROUTING_ERROR_CODES",
+  ],
+  "core/src/domain/tracker-identity.ts": [
+    "computeIssueIdentity",
+    "computeMembershipRevisionDigest",
+    "detectProductIntegrationLegacyAmbiguity",
+    "formatTrackerRef",
+    "parseTrackerRef",
+    "planTrackerTransfer",
+    "resolveTrackerWorkItem",
+    "routeTrackerOperation",
+    "validateMembershipRevisionSnapshot",
+    "validateProductIntegrations",
+    "validateProductMembershipsDocument",
+  ],
 };
 
 const listTypeScriptFiles = (packageDir: string): string[] => {
