@@ -353,3 +353,17 @@ notes:
       against the end-state of the first phase before step recording.
     type: retro
     date: "2026-12-30"
+  - text: >-
+      PH-01 complete: implementation and tests for the shared switch-or-park
+      watch, taxonomy v3 switched projection, and TC-01/TC-02/TC-07 plus
+      daemon/shared-decision tests; content-inventory EXECUTABLE_ALLOWANCES
+      updated and five-package minor changeset
+      .changeset/gh-421-lane-survives-provider-exhaustion-minor.md created.
+      Step landings PH-01-S01 fbebf9de9, PH-01-S02 7b46c02f7, PH-01-S03
+      6e721c756. Verify: cmd-switch 24 files 303 pass, cmd-taxonomy 16 files 88
+      pass, pnpm typecheck green; jaiship preflight GH-421 pass 8 checks 0
+      misses (green change.preflight.v1); known path-only lint red
+      change.paths.unmodified at PH-01 remains non-clearable mid-delivery.
+      Phase commit carries PH-01 and the changeset.
+    type: info
+    date: "2026-12-30"
