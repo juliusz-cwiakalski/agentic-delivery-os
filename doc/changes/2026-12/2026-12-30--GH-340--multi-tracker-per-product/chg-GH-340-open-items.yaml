@@ -1,18 +1,12 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-340"
-revision: 6
+revision: 7
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-d74a3aeb08a28ad431982b87586db6f7"
+  key: "idem-3c431121ac48469cd6e4732b76e9cb32"
   outcome: "applied"
 blockers: []
 questions:
-  - ref: 1
-    text: "Cross-lane hard path lock: live lane GH-397 held tests/behaviour/credential-layer-sources.test.ts, refusing GH-340 PH-03 phase commit (commit.path.hard-locked); GH-340 relocated TC-07 coverage to projects-config.test.ts and restored the shared suite."
-    owner: "pm"
-    askedAt: "2026-12-30T16:37:08.550Z"
-    expires: "2026-12-31T00:00:00Z"
-    default: "Relocation off the shared suite avoids the lock; no owner action required."
   - ref: 2
     text: "Cross-lane hard path lock: live lane GH-421 holds doc/decisions/00-index.md and doc/decisions/00-register.md, refusing GH-340 PH-05 commit (commit.path.hard-locked). GH-340 deferred the two index/register row edits until GH-421 releases the lock; all other PH-05 artifacts landed in 0096782dd."
     owner: "pm"
