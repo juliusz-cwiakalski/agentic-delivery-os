@@ -24372,6 +24372,58 @@ describe("GH-721 the reconciled specs pin round-start refresh, stale distinctnes
 const GH421_DECISION =
   "doc/decisions/TDR-0103-lane-survives-provider-exhaustion-park-or-move.md" as const;
 
+const GH421_CHANGESET =
+  ".changeset/gh-421-lane-survives-provider-exhaustion-minor.md" as const;
+
+const GH421_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+
+export const gh421ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH421_CHANGESET}`];
+  const parts = changesetText.split(/^---$/m);
+  const frontmatter = parts[1] ?? "";
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseYaml(frontmatter) as Record<string, unknown>;
+  } catch {
+    return [`${GH421_CHANGESET}: changeset front matter is malformed`];
+  }
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH421_PACKAGES].sort())) {
+    failures.push(`${GH421_CHANGESET}: does not name exactly the five fixed-group packages`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push(`${GH421_CHANGESET}: @delivery-os/testkit must not be declared`);
+  }
+  for (const pkg of GH421_PACKAGES) {
+    if (parsed[pkg] !== "minor") {
+      failures.push(`${GH421_CHANGESET}: ${pkg} is declared ${String(parsed[pkg])}, expected minor`);
+    }
+  }
+  const body = (parts.slice(2).join("---") ?? "").trim();
+  if (body.length === 0) {
+    failures.push(`${GH421_CHANGESET}: changeset body is empty`);
+  }
+  const rollbackIndex = body.toLowerCase().indexOf("rollback");
+  if (rollbackIndex < 0) {
+    failures.push(`${GH421_CHANGESET}: changeset body has no Rollback plan`);
+  } else {
+    if (body.slice(0, rollbackIndex).trim().length === 0) {
+      failures.push(`${GH421_CHANGESET}: changeset summary is empty`);
+    }
+    if (body.slice(rollbackIndex + "rollback".length).trim().length < 20) {
+      failures.push(`${GH421_CHANGESET}: changeset Rollback body is empty`);
+    }
+  }
+  return failures;
+};
+
 const GH421_SPEC_PAGES = [
   "doc/spec/features/feature-provider-profiles.md",
   "doc/spec/features/feature-provider-engine.md",
@@ -24436,9 +24488,13 @@ export const GH421_ROWS: readonly Gh421Row[] = [
     page: "doc/spec/features/feature-peak-pausing.md",
     required: [
       "Switch first, park only when no profile is eligible (GH-421, TDR-0103)",
+      "The lane parks only when no profile supplies a substitute for an affected seat",
       "the affected seat switches to that substitute for every session spawned after the switch",
       "one bounded-grace stop through the delivered terminate seam",
       "same branch and worktree, with no second session and no re-dispatch",
+      "`peak-window` with `until` at the effective window end",
+      "`quota-exhausted` with `until` at the limit reset",
+      "or `balance-below-floor` with no `until`",
       "quota-exhausted` (until the limit reset) or `balance-below-floor` (no expiry, no automatic resume, a classified stop naming the top-up)",
       "Delivered seam limits (GH-421 D-8)",
       "production `unexpiredStandingPark` and resume `availabilityFor` closures read `peak-window` parks only",
@@ -24455,6 +24511,8 @@ export const GH421_ROWS: readonly Gh421Row[] = [
       "one bounded-grace stop and a preserved-state restart on the substituted seat in the same branch and worktree, no second session",
       "additive bounded `seatSwitches` on the lane record",
       "a seat returns to its bound provider between sessions, never mid-session",
+      "When no profile is eligible the lane parks",
+      "with cause `peak-window` (effective window end), `quota-exhausted` (limit reset) or `balance-below-floor` (no expiry, no automatic resume, a classified stop naming the top-up)",
       "Production injects `seatSubstitute` (resolving profile context per spawn or seat switch) and no condition-observation seam",
       "`dispatch stop <ref> --cause peak-window --until <iso>`",
       "The cause must be `peak-window`",
@@ -24484,6 +24542,7 @@ export const GH421_ROWS: readonly Gh421Row[] = [
     page: "doc/spec/features/feature-board.md",
     required: [
       "one additive optional `switched` fact (GH-421: `switched: true` with the current effective seats",
+      "newest `dispatch.lane` or `daemon.lane` record",
       "BOARD_PARKED_REASONS",
       "`peak-window`, `owner-hold`, `quota-exhausted` and `balance-below-floor`",
       "BOARD_BALANCE_BELOW_FLOOR_NO_RESUME = balance-below-floor-no-resume",
@@ -24512,6 +24571,7 @@ export const GH421_ROWS: readonly Gh421Row[] = [
       "STATUS_LANE_PARK_REASONS",
       "peak-window | owner-hold | quota-exhausted | balance-below-floor",
       "for `balance-below-floor`, which has no expiry and no automatic resume",
+      "additive optional `switched` facts with current effective seats from open `seatSwitches` entries",
     ],
   },
   {
@@ -24554,10 +24614,14 @@ export const GH421_ROWS: readonly Gh421Row[] = [
     page: "doc/spec/features/feature-scheduling-engine.md",
     required: [
       "closed eight-cause park vocabulary",
+      "mapped onto the condition types by the declared cause-to-type pairs",
       "`quota-exhausted` (until the limit reset)",
       "`balance-below-floor` rides the no-expiry `provider-quota` condition type",
+      "newest `dispatch.lane` or `daemon.lane` record",
+      "A lane with an open seat switch carries an additive optional `switched` fact",
       "queue release --park quota-exhausted --until <iso>",
       "refuses `--until`",
+      "in both the edge and the command layer",
     ],
   },
   {
@@ -24875,5 +24939,36 @@ describe("GH-421 TC-21 TDR-0103, declared specs, guides and command pages state 
           : pageText(page),
       ).join("\n"),
     ).toContain("doc/guides/change-lifecycle.md: related_changes does not include GH-421");
+  });
+
+  test("the single five-package minor changeset has testkit absent and non-empty summary and Rollback", () => {
+    const changeset = existsSync(join(ROOT, GH421_CHANGESET))
+      ? read(GH421_CHANGESET)
+      : undefined;
+    expect(gh421ChangesetViolations(changeset)).toEqual([]);
+  });
+
+  test("the changeset arms fail by name for missing file, testkit, wrong bump, empty summary and missing Rollback", () => {
+    const valid = read(GH421_CHANGESET);
+    expect(gh421ChangesetViolations(undefined).join("\n")).toContain(
+      `missing changeset: ${GH421_CHANGESET}`,
+    );
+    expect(
+      gh421ChangesetViolations(
+        valid.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("@delivery-os/testkit must not be declared");
+    expect(
+      gh421ChangesetViolations(valid.replace('"@delivery-os/cli": minor', '"@delivery-os/cli": patch')).join("\n"),
+    ).toContain("@delivery-os/cli is declared patch, expected minor");
+    expect(
+      gh421ChangesetViolations(valid.replace(/\n---\n[\s\S]*$/u, "\n---\n")).join("\n"),
+    ).toContain("changeset body is empty");
+    expect(
+      gh421ChangesetViolations(valid.slice(0, valid.toLowerCase().indexOf("rollback"))).join("\n"),
+    ).toContain("changeset body has no Rollback plan");
   });
 });
