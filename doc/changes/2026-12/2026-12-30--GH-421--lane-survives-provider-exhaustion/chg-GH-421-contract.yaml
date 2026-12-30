@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-421"
-revision: 21
+revision: 22
 generatedBy: "contract path-sync@0.1.0"
 title: "Keep a running lane alive through provider exhaustion and peak windows by moving affected seats, parking only when no profile is eligible"
 kind: "feature"
@@ -683,6 +683,10 @@ work:
         - "tests/behaviour/board-lanes.test.ts"
         - "tests/behaviour/dispatch-peak-resume.test.ts"
         - "tests/behaviour/dispatch-peak-standing-park.test.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/core/src/domain/verify-gates.ts"
+        - "tests/behaviour/verify-gates-read-budget.test.ts"
+        - "tests/checks/provider-profile-hermetic.test.ts"
       steps:
         - id: "PH-06-S01"
           action: "Extend tests/checks/doc-conformance.test.ts with the new delivered statements for taxonomy v3 and dispatch.attempt switched, new queue park causes and condition mapping including peak-window no-eligible branch, board no-expiry token, switched surface facts from dispatch/daemon lane records, substituted-seat duration evidence in PR report and merge preflight, queue release grammar in edge and command layers, the shared daemon/dispatch switch decision layer, TDR-0103 and index/register rows, feature-scheduling-engine.md, feature-supervise.md and the served M2 board page while preserving every existing pinned phrase, front-matter expectation and planted-mutation control; verify the already-created .changeset/gh-421-lane-survives-provider-exhaustion-minor.md remains the single five-package minor changeset with @delivery-os/testkit absent and non-empty summary/Rollback body; ensure reconciled docs and help pages stay green."
