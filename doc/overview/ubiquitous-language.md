@@ -141,7 +141,7 @@ deduplicated), and `scripts/install.sh`. New code names the two delivery concept
   is the logical repository entry in the pinned authorized membership revision
   (`<hostStateRoot>/product-memberships.yaml`, `delivery.products.memberships.v1`)
   and never the clone identity; clone identity is the per-clone marker shared by
-  one checkout's worktrees. Two clones of one repository produce one repository
+  a clone's main checkout and its worktrees. Two clones of one repository produce one repository
   identity and one logical issue identity; two repositories with the same numeric
   issue ID produce distinct issue identities. Resolution, the closed `tracker.*`
   refusals with zero provider calls, and the additive `trackerIdentity` in events
