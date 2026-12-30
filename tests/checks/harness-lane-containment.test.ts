@@ -2,9 +2,10 @@
  * AC-01 / PROOF-01 / TC-01 — the committed lane harness configuration denies an
  * external read, grep and edit and names the external directory.
  *
- * Delivered scope only. Shell, glob, list and the tool-call bound are explicit
- * #468 residuals, are not delivered by GH-427, and are deliberately absent here:
- * this fixture neither models them nor claims containment for them.
+ * Delivered scope: GH-427 delivered the external lane boundary and GH-567
+ * added the ordered read-side shared host shell-output carve-out. Glob, list,
+ * the tool-call bound and shell tool containment beyond that read-side
+ * carve-out are explicit #468 residuals and are not claimed here.
  *
  * The fixture reads `.opencode/opencode.jsonc` as DATA and evaluates its V2
  * `permissions` rules with the documented harness semantics:
@@ -29,7 +30,7 @@
  *
  * It does not spawn the harness binary and it never reads the live state
  * directory: the lane, home and state-root paths below are fixture strings.
- * The eight agent definitions are read as data (their YAML frontmatter), never
+ * The agent definitions are read as data (their YAML frontmatter), never
  * executed.
  */
 import { describe, expect, test } from "bun:test";
@@ -718,6 +719,327 @@ describe("GH-528 AC-08 the managed worktree and repository-shared local carve-ou
         evaluatePathAt(customWorktree, { action: "edit", path: customFile }, seat).effect,
         `${seat} edit`,
       ).toBe("allow");
+    }
+  });
+});
+
+/** GH-567 shared host shell-output tree, shared across host sessions and sibling lanes. */
+const SHARED_SHELL_TREE = posix.join(HOME, ".local", "share", "opencode", "shell");
+const SHARED_SHELL_DIR = posix.join(SHARED_SHELL_TREE, "ses_lane_a");
+const SHARED_SHELL_FILE = posix.join(SHARED_SHELL_DIR, "sh_01.out");
+const SHARED_SHELL_OTHER_DIR = posix.join(SHARED_SHELL_TREE, "ses_lane_b");
+const SHARED_SHELL_OTHER_FILE = posix.join(SHARED_SHELL_OTHER_DIR, "sh_02.out");
+const SHARED_SHELL_NON_SH_FILE = posix.join(SHARED_SHELL_DIR, "agent-log.txt");
+const SHARED_SHELL_NESTED_NON_SH_FILE = posix.join(SHARED_SHELL_DIR, "logs", "run.txt");
+const OPENCODE_OUTSIDE_SHELL_FILE = posix.join(
+  HOME,
+  ".local",
+  "share",
+  "opencode",
+  "storage",
+  "session.json",
+);
+const MAIN_CHECKOUT = posix.join(HOME, "workspace", "main-checkout");
+const MAIN_CHECKOUT_FILE = posix.join(MAIN_CHECKOUT, "src", "app.ts");
+
+/** Seats whose appended `read *` allow wins over the shell-tree read deny. */
+const READ_ALLOW_SEATS = new Set<string>([
+  ...EDIT_ALLOW_SEATS,
+  "external-researcher",
+  "image-generator",
+]);
+
+/** The five standard read seats whose committed shell-tree read deny stays the verdict. */
+const STANDARD_READ_SEATS = [
+  "ceo-assistant",
+  "coder",
+  "contract-author",
+  "pm",
+  "pr-manager",
+] as const;
+
+/** The two seats appending `read *` allow and `edit *` deny (read-only overrides). */
+const READ_ONLY_READ_ALLOW_SEATS = ["external-researcher", "image-generator"] as const;
+
+/** The thirteen list-less seats that inherit global rules only. */
+const LIST_LESS_SEATS = [
+  "acceptance-author",
+  "bootstrapper",
+  "ceo",
+  "committer",
+  "decision-advisor",
+  "decision-critic",
+  "designer",
+  "doc-syncer",
+  "editor",
+  "fixer",
+  "image-reviewer",
+  "meeting-organizer",
+  "runner",
+] as const;
+
+const ruleIndex = (
+  rules: readonly Rule[],
+  action: string,
+  resource: string,
+  effect: Effect,
+): number =>
+  rules.findIndex(
+    (rule) => rule.action === action && rule.resource === resource && rule.effect === effect,
+  );
+
+describe("GH-567 AC-01/PROOF-01/TC-01 the shared host shell-output read carve-out", () => {
+  test("the committed block carries the ordered shell-output external, read and edit rules after the existing rules", () => {
+    const rules = readPermissions();
+    const shellExternalStar = ruleIndex(
+      rules,
+      "external_directory",
+      "~/.local/share/opencode/shell/*",
+      "allow",
+    );
+    const shellExternalGlob = ruleIndex(
+      rules,
+      "external_directory",
+      "~/.local/share/opencode/shell/**",
+      "allow",
+    );
+    const shellReadDenyStar = ruleIndex(rules, "read", "~/.local/share/opencode/shell/*", "deny");
+    const shellReadDenyGlob = ruleIndex(rules, "read", "~/.local/share/opencode/shell/**", "deny");
+    const shellReadAllowShOut = ruleIndex(
+      rules,
+      "read",
+      "~/.local/share/opencode/shell/*/sh_*.out",
+      "allow",
+    );
+    const shellEditDenyStar = ruleIndex(rules, "edit", "~/.local/share/opencode/shell/*", "deny");
+    const shellEditDenyGlob = ruleIndex(rules, "edit", "~/.local/share/opencode/shell/**", "deny");
+    const existingLast = ruleIndex(rules, "edit", "~/.jaiship-state/projects/*/local/**", "allow");
+
+    expect(existingLast).toBeGreaterThanOrEqual(0);
+    const shellRuleIndices = [
+      shellExternalStar,
+      shellExternalGlob,
+      shellReadDenyStar,
+      shellReadDenyGlob,
+      shellReadAllowShOut,
+      shellEditDenyStar,
+      shellEditDenyGlob,
+    ];
+    for (const index of shellRuleIndices) {
+      expect(index).toBeGreaterThan(existingLast);
+    }
+    expect(shellReadDenyStar).toBeLessThan(shellReadAllowShOut);
+    expect(shellReadDenyGlob).toBeLessThan(shellReadAllowShOut);
+  });
+
+  test("reading a shared host shell-output sh_*.out file is allowed for every seat through both committed rules", () => {
+    for (const seat of SEATS) {
+      const configured = configuredRulesForSeat(seat);
+      const external = evaluateAction(
+        configured,
+        "external_directory",
+        fileBoundary(SHARED_SHELL_FILE),
+      );
+      expect(external.effect, `${seat} external gate`).toBe("allow");
+      const read = evaluateAction(configured, "read", canonical(SHARED_SHELL_FILE));
+      expect(read.effect, `${seat} committed read`).toBe("allow");
+      const verdict = evaluatePath({ action: "read", path: SHARED_SHELL_FILE }, seat);
+      expect(verdict.effect, `${seat} read`).toBe("allow");
+    }
+  });
+
+  test("every shell directory under the shared tree is readable across host sessions and sibling lanes", () => {
+    for (const seat of SEATS) {
+      for (const path of [SHARED_SHELL_FILE, SHARED_SHELL_OTHER_FILE]) {
+        const verdict = evaluatePath({ action: "read", path }, seat);
+        expect(verdict.effect, `${seat} ${path}`).toBe("allow");
+      }
+    }
+  });
+});
+
+describe("GH-567 AC-02/PROOF-02/TC-02 shell-tree restrictions and seat overrides", () => {
+  test("a non-sh_*.out read under the shared shell tree is denied for the five declaring standard seats", () => {
+    for (const seat of STANDARD_READ_SEATS) {
+      for (const path of [SHARED_SHELL_NON_SH_FILE, SHARED_SHELL_NESTED_NON_SH_FILE]) {
+        const verdict = evaluatePath({ action: "read", path }, seat);
+        expect(verdict.effect, `${seat} ${path}`).toBe("deny");
+        expect(verdict.action, `${seat} ${path}`).toBe("read");
+        expect(verdict.resource, `${seat} ${path}`).toContain(".local/share/opencode/shell");
+      }
+    }
+  });
+
+  test("a non-sh_*.out read under the shared shell tree is denied for every list-less seat", () => {
+    for (const seat of LIST_LESS_SEATS) {
+      for (const path of [SHARED_SHELL_NON_SH_FILE, SHARED_SHELL_NESTED_NON_SH_FILE]) {
+        const verdict = evaluatePath({ action: "read", path }, seat);
+        expect(verdict.effect, `${seat} ${path}`).toBe("deny");
+        expect(verdict.action, `${seat} ${path}`).toBe("read");
+        expect(verdict.resource, `${seat} ${path}`).toContain(".local/share/opencode/shell");
+      }
+    }
+  });
+
+  test("the six seats appending read * allow resolve a non-sh_*.out read to allow (declared limit)", () => {
+    expect(READ_ALLOW_SEATS.size).toBe(6);
+    for (const seat of READ_ALLOW_SEATS) {
+      const verdict = evaluatePath({ action: "read", path: SHARED_SHELL_NON_SH_FILE }, seat);
+      expect(verdict.effect, `${seat} read`).toBe("allow");
+    }
+  });
+
+  test("the two read-only seats external-researcher and image-generator append read * allow and edit * deny", () => {
+    for (const seat of READ_ONLY_READ_ALLOW_SEATS) {
+      const rules = expandRules(readAgentPermissions(seat));
+      expect(
+        rules.some(
+          (rule) => rule.action === "read" && rule.resource === "*" && rule.effect === "allow",
+        ),
+        `${seat} appended read * allow`,
+      ).toBe(true);
+      expect(
+        rules.some(
+          (rule) => rule.action === "edit" && rule.resource === "*" && rule.effect === "deny",
+        ),
+        `${seat} appended edit * deny`,
+      ).toBe(true);
+      for (const path of [SHARED_SHELL_FILE, SHARED_SHELL_NON_SH_FILE]) {
+        expect(evaluatePath({ action: "read", path }, seat).effect, `${seat} read ${path}`).toBe(
+          "allow",
+        );
+        expect(evaluatePath({ action: "edit", path }, seat).effect, `${seat} edit ${path}`).toBe(
+          "deny",
+        );
+      }
+    }
+  });
+
+  test("editing any file under the shared shell tree is denied for every other seat (declaring and list-less)", () => {
+    for (const seat of [...SEATS, ...LIST_LESS_SEATS]) {
+      if (EDIT_ALLOW_SEATS.has(seat)) continue;
+      for (const path of [SHARED_SHELL_FILE, SHARED_SHELL_NON_SH_FILE]) {
+        const verdict = evaluatePath({ action: "edit", path }, seat);
+        expect(verdict.effect, `${seat} ${path}`).toBe("deny");
+        expect(verdict.action, `${seat} ${path}`).toBe("edit");
+        expect(verdict.resource, `${seat} ${path}`).toContain(".local/share/opencode/shell");
+      }
+    }
+  });
+
+  test("the four edit-* seats' appended read * and edit * allow overrides both shell-tree denies (declared limit)", () => {
+    expect(EDIT_ALLOW_SEATS.size).toBe(4);
+    for (const seat of EDIT_ALLOW_SEATS) {
+      for (const path of [SHARED_SHELL_FILE, SHARED_SHELL_NON_SH_FILE]) {
+        const read = evaluatePath({ action: "read", path }, seat);
+        expect(read.effect, `${seat} read ${path}`).toBe("allow");
+        const edit = evaluatePath({ action: "edit", path }, seat);
+        expect(edit.effect, `${seat} edit ${path}`).toBe("allow");
+      }
+    }
+  });
+
+  test("a path under ~/.local/share/opencode outside the shell tree stays external_directory-denied for every seat", () => {
+    for (const seat of SEATS) {
+      for (const query of [
+        { action: "read", path: OPENCODE_OUTSIDE_SHELL_FILE },
+        { action: "edit", path: OPENCODE_OUTSIDE_SHELL_FILE },
+        {
+          action: "grep",
+          searchPath: posix.dirname(OPENCODE_OUTSIDE_SHELL_FILE),
+          regex: "session",
+        },
+      ] as const) {
+        const verdict = evaluatePath(query, seat);
+        expectDeniedExternal(verdict, "storage");
+      }
+    }
+  });
+
+  test("grep reaches the shared shell tree through the external gate and base grep allow for every seat", () => {
+    for (const seat of SEATS) {
+      const boundary = directoryBoundary(canonical(SHARED_SHELL_DIR));
+      const external = evaluateAction(configuredRulesForSeat(seat), "external_directory", boundary);
+      expect(external.effect, `${seat} external gate`).toBe("allow");
+      const verdict = evaluatePath(
+        { action: "grep", searchPath: SHARED_SHELL_DIR, regex: "sh_" },
+        seat,
+      );
+      expect(verdict.effect, `${seat} grep`).toBe("allow");
+    }
+  });
+});
+
+describe("GH-567 AC-03/PROOF-03/TC-03 preserved sibling, main-checkout, /tmp, state-store and env refusals", () => {
+  test("sibling managed worktree read, edit and grep stay external_directory-denied for every seat", () => {
+    const siblingDirectory = posix.join(STATE_ROOT, "worktrees", "clone-b", "GH-999");
+    const siblingFile = posix.join(siblingDirectory, "src", "app.ts");
+    for (const seat of SEATS) {
+      for (const query of [
+        { action: "read", path: siblingFile },
+        { action: "edit", path: siblingFile },
+      ] as const) {
+        const verdict = evaluatePath(query, seat);
+        expect(verdict.effect, `${seat} ${query.action}`).toBe("deny");
+        expect(verdict.action, `${seat} ${query.action}`).toBe("external_directory");
+      }
+      const grep = evaluatePath(
+        { action: "grep", searchPath: siblingDirectory, regex: "PRIVATE_KEY" },
+        seat,
+      );
+      expect(grep.effect, `${seat} grep`).toBe("deny");
+      expect(grep.action, `${seat} grep`).toBe("external_directory");
+    }
+  });
+
+  test("main-checkout read and edit stay external_directory-denied for every seat", () => {
+    for (const seat of SEATS) {
+      for (const query of [
+        { action: "read", path: MAIN_CHECKOUT_FILE },
+        { action: "edit", path: MAIN_CHECKOUT_FILE },
+      ] as const) {
+        const verdict = evaluatePath(query, seat);
+        expectDeniedExternal(verdict, "main-checkout");
+      }
+    }
+  });
+
+  test("/tmp and /tmp/opencode read and edit stay external_directory-denied for every seat", () => {
+    for (const seat of SEATS) {
+      for (const path of ["/tmp/lane-probe.txt", "/tmp/opencode/lane-probe.md"]) {
+        for (const action of ["read", "edit"] as const) {
+          const verdict = evaluatePath({ action, path }, seat);
+          expectDeniedExternal(verdict, posix.dirname(path));
+        }
+      }
+    }
+  });
+
+  test("state-store edit stays denied for coder, pm and contract-author and allowed for the four edit-* seats", () => {
+    const stateFile = posix.join(STATE_ROOT, "jaiship", "state.db");
+    for (const seat of ["coder", "pm", "contract-author"]) {
+      const verdict = evaluatePath({ action: "edit", path: stateFile }, seat);
+      expect(verdict.effect, `${seat} edit`).toBe("deny");
+      expect(verdict.action, `${seat} edit`).toBe("edit");
+      expect(verdict.resource, `${seat} edit`).toContain(".jaiship-state");
+    }
+    for (const seat of EDIT_ALLOW_SEATS) {
+      const verdict = evaluatePath({ action: "edit", path: stateFile }, seat);
+      expect(verdict.effect, `${seat} edit`).toBe("allow");
+    }
+  });
+
+  test(".env and .env.* read inside the worktree stay ask and .env.example stays allowed", () => {
+    for (const seat of ["coder", "pm", "contract-author"]) {
+      for (const name of [".env", ".env.local"]) {
+        const verdict = evaluatePath({ action: "read", path: posix.join(WORKTREE, name) }, seat);
+        expect(verdict.effect, `${seat} ${name}`).toBe("ask");
+      }
+      const example = evaluatePath(
+        { action: "read", path: posix.join(WORKTREE, ".env.example") },
+        seat,
+      );
+      expect(example.effect, `${seat} .env.example`).toBe("allow");
     }
   });
 });

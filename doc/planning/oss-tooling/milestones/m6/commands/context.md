@@ -62,11 +62,47 @@ survives worktree removal; its files are uncommitted local state. The per-change
 scope is git-ignored at `doc/changes/**/.local/`, excluded from commit staging,
 and removed by closeout apply when the change closes.
 
+## Allowed locations and containment refusals
+
+Under lane containment, proactive allowed-location naming is delivered through
+every role's context bundle scopes (`workstation`, `repositoryShared`,
+`changeLocal` `<changeFolder>/.local`),
+`AGENTS.md` and the current-truth docs: per-change scratch is
+`<changeFolder>/.local`, and the three local-state scopes are workstation,
+repository-shared and per-change. `/tmp` and `/tmp/opencode` are external and
+refused under lane containment, so roles use `<changeFolder>/.local` and the three
+local-state scopes instead.
+
+The committed lane containment also admits reads of the shared host shell-output
+pattern `~/.local/share/opencode/shell/<shell-dir>/sh_*.out`. The shared tree is
+not session-partitioned across host sessions and sibling lanes and counts vary: non-`sh_*.out` files can exist and are read-denied for the five declaring
+standard seats without an appended `read *` allow (`ceo-assistant`, `coder`,
+`contract-author`, `pm`, `pr-manager`) and for list-less seats, and are readable
+for the six seats appending `read *` allow (`readiness-reviewer`,
+`review-feedback-applier`, `reviewer`, `toolsmith`, `external-researcher`,
+`image-generator`) as a declared limitation; reads are limited to `sh_*.out`,
+shell-tree edits are allowed only for the four edit-* seats appending `edit *`
+allow (`readiness-reviewer`, `review-feedback-applier`, `reviewer`, `toolsmith`)
+and denied for every other seat (including the two read-only seats
+`external-researcher` and `image-generator`, which append `edit *` deny), and
+grep reaches the shared tree through the base grep allow. Paths
+under `~/.local/share/opencode/` outside the shell tree stay external-denied. A
+harness refusal reads `Permission denied: external_directory`, its failure header
+names the target path, and the message prints no literal directory string. See the
+TDR-0089 GH-567 amendment.
+
 ## What a bundle carries
 
 - The role's mandatory sections, in the declared order, with no fixed per-role
   budget: the removal test decides content, never a word count.
 - A `missing` list naming every mandatory section the contract does not carry.
+- The resolved local-state scopes projected as `scopes` (`workstation`,
+  `repositoryShared`, `changeLocal` with `changeLocal` `<changeFolder>/.local`)
+  when the runtime supplies them, so every role's bundle names the allowed
+  locations; the human render prints the three `scopes:` lines. The bundle hash
+  covers `scopes` when supplied, so the hash becomes location-dependent once
+  scopes with absolute host and worktree paths are supplied, and no in-repo
+  consumer compares hashes across checkouts.
 - The contract revision and the deterministic bundle hash over the served
   sections.
 - The phase's confirmed handover, when one is recorded.

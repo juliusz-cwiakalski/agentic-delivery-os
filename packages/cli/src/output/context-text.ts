@@ -23,11 +23,18 @@ const renderBundleBody = (bundle: Record<string, unknown>): readonly string[] =>
   const header = isRecord(bundle.header) ? bundle.header : {};
   const measures = isRecord(bundle.measures) ? bundle.measures : {};
   const refusal = isRecord(bundle.refusal) ? bundle.refusal : undefined;
+  const scopes = isRecord(bundle.scopes) ? bundle.scopes : undefined;
   const out: string[] = [
     `shape=${line(header.shape) ?? "?"} flags=${listText(header.flags)} role=${line(header.role) ?? "?"}${line(header.phase) === undefined ? "" : ` phase=${line(header.phase) ?? ""}`} state=${line(header.state) ?? "?"}`,
     `revision=${numberText(header.revision)} bundle=${line(header.bundle) ?? "?"}`,
     `size=${numberText(measures.bytes)}B lines=${numberText(measures.lines)} duplicate_lines=${numberText(measures.duplicateLineShare)}% words_per_criterion=${numberText(measures.wordsPerCriterion)}`,
   ];
+  if (scopes !== undefined) {
+    out.push("scopes:");
+    out.push(`  workstation: ${line(scopes.workstation) ?? "?"}`);
+    out.push(`  repositoryShared: ${line(scopes.repositoryShared) ?? "?"}`);
+    out.push(`  changeLocal: ${line(scopes.changeLocal) ?? "?"}`);
+  }
   if (refusal !== undefined) {
     out.push(
       `refusal: ${line(refusal.code) ?? "?"} check=${line(refusal.check) ?? "?"} — ${line(refusal.detail) ?? ""}`,

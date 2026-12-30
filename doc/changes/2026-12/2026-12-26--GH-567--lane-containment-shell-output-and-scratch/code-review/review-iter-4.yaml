@@ -1,0 +1,209 @@
+version: 1
+iteration: 4
+mode: local
+work_item_ref: GH-567
+branch: fix/GH-567/lane-containment-shell-output-and-scratch
+status: FAIL
+round: 1
+round_note: >-
+  Reviewer-seat round 1 at contract revision 22 on candidate 60047e217c36535f237e2f59ada7b04ed3a4057c
+  (merge base fe0e6308a6c68d3ae4ea6de469098bb1ca2cf1e2). Iterations 1-3 are the pre-code-reader
+  (DoR) rounds; this file is numbered 4 so those records are not overwritten. Recorded through the
+  review family in commits 3cda04986 (RFIND-15..19), 581f53d29 (RFIND-14 withdrawn) and the round
+  verdict commit.
+summary: >-
+  The delivered change matches the contract's scope and plan: 22 non-artifact files, every one on a
+  declared phase path, all six steps carry step.done events and per-phase pm-notes evidence, and all
+  thirteen obligations PASS on the candidate. Live probes in this session confirmed the ticket's
+  problem is fixed (a harness-named sh_*.out file is readable, /tmp/opencode and ~/.local/share/opencode
+  outside the shell tree stay refused). One material fact defect fails the round: the disclosed limit of
+  the shared-host widening is untrue for two seats. Ticket done-when 4 (refusal names the allowed
+  location) stays de-scoped under DEC-03/OQ-02 pending human owner review at the PR, and done-when 5
+  (pattern hits below 5) is the post-merge OQ-03 observation.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 4
+  info: 0
+spec_compliance: FAIL
+spec_compliance_note: >-
+  AC-01..AC-09 each have a fresh candidate PASS. AC-06 fails in substance although its pins pass: the
+  docs, AGENTS.md, the config comment and TDR-0089 state a seat-override limit that the change's own
+  TC-02 contradicts (RFIND-15). Ticket scope 4 / done-when 4 is not delivered; the de-scope is recorded
+  in DEC-03/OQ-02, the TDR-0089 GH-567 amendment and the ticket comment of 2026-12-26T23:57:19Z
+  (RFIND-01 closed in DoR round 2).
+plan_compliance: PASS
+plan_compliance_note: >-
+  OPEN_PHASES none (PH-01-S01/S02, PH-02-S01/S02, PH-03-S01, PH-04-S01 at events seq 86, 91, 93, 95,
+  104, 110; delivery complete seq 111). EVIDENCE_MISSING none (pm-notes PH-01..PH-04 notes name the
+  phase id, the step or phase commits and the verify counts). SCOPE_DEVIATION none (git diff
+  main-tools...HEAD: 22 non-artifact files, all declared; every declared path changed). jaiship plan
+  validate valid (tier full). jaiship plan diff refused input.value.rejected "repository diff for
+  GH-567 could not be read", so scope was audited against a read-only git diff; the runtime defect is
+  left with its owner.
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+obligations:
+  candidate: >-
+    PROOF-01..13 PASS on candidate 60047e217c36535f237e2f59ada7b04ed3a4057c (evidence refs recorded in
+    the vault; gate.run events seq 112-124). PROOF-06 and PROOF-12 run doc-conformance (308 tests).
+  base_leg: >-
+    Recorded base leg is ERROR unresolved-import for PROOF-01/02/03/04/06/08/10/11/12/13 and FAIL for
+    PROOF-05/07 (PASS for PROOF-09): the tool's merge-base worktree carries no node_modules
+    ("Cannot find package 'yaml'"), so expectedOnBase is not demonstrable through the tool (RFIND-17).
+    --leg base --scope acceptance refuses change.ref.unresolved (no acceptance set; no security or
+    data flag).
+  base_reproduced: >-
+    Scratch copy of the merge base with the change's test files: 13 of 59 red by assertion (TC-01 x3,
+    TC-02 x5, TC-04 x2, TC-05 x3); TC-03 x5 and the preservation cells green; doc pins 16 red by
+    assertion (TC-06/10 x4, TC-07 x2, TC-08 x3, reconciled-date pins). changeset-additivity green on
+    base and validates the GH-567 changeset by content.
+  mutation: >-
+    obligation mutate --removal PROOF-11 killed (evidence 149e37f17f44). obligation mutate --removal
+    PROOF-10 survived as expected for a green-on-base preservation proof over sixteen unmodified
+    suites; the request was mis-targeted by this reviewer, the tool auto-raised RFIND-14 (material,
+    round 4) and the reviewer withdrew it (RFIND-18). Mutate refuses the test-method proofs
+    ("cites no command"), so PROOF-01..09/12/13 were established by the base reproduction above.
+  other_gates: >-
+    pnpm check:boundaries exit 0; biome check on the ten changed source and test files exit 0 with
+    four pre-existing warnings outside GH-567 hunks; port-contract-inventory and content-inventory 32
+    pass; scripts/.tests/test-doc-distribution.sh no drift; vocabulary-prose 0 unlisted occurrences.
+  live_probes: >-
+    read ~/.local/share/opencode/shell/<dir>/sh_*.out (the file the harness named for this session's
+    own command): allowed, where DoR R1 on base was refused. read /tmp/opencode and read
+    ~/.local/share/opencode: "Permission denied: external_directory". read of a non-sh path under the
+    shared shell tree with the reviewer seat (appended read * allow): allowed.
+watchlist: >-
+    Ten touched paths, all category import or test; ownerGateRequired false; no CI workflow or test
+    configuration touch.
+findings:
+  - id: F-1
+    rfind: RFIND-15
+    severity: high
+    confidence: high
+    category: security
+    location: .opencode/opencode.jsonc:24
+    materiality: material
+    route: contract-author
+    message: >-
+      VFACT-03 records only the four edit-* seats as appending `read *` allow and omits that
+      external-researcher and image-generator append `read *` allow too. API-01 ("readable/editable
+      only for the four edit-* seats"), DEC-01 consequence 2, RSK-01, the config comment, AGENTS.md:55,
+      the seven pinned pages and TDR-0089 (summary, D8) therefore state that non-`sh_*.out` shell-tree
+      files are read-denied for non-edit seats. The delivered TC-02 pins READ_ALLOW_SEATS (six seats,
+      tests/checks/harness-lane-containment.test.ts:746) resolving a non-`sh_*.out` read to allow, and
+      the live reviewer-seat probe showed an appended `read *` allow overrides the shell-tree read deny.
+    suggestion: >-
+      Record in VFACT-03 that six of the eleven seats append `read *` allow (four edit-* seats plus
+      external-researcher and image-generator) and that only the four edit-* seats append `edit *`
+      allow; reword API-01, DEC-01, RSK-01, AC-02, PROOF-02 and TC-02 to "read-denied for the five
+      seats without an appended `read *` allow, editable only for the four edit-* seats"; then
+      re-reconcile the config comment, AGENTS.md, the seven pages and TDR-0089 with their pins.
+    escalation: >-
+      Category fact, materiality material: the tool's finding answer carries no classify command.
+      Declaring the security flag remains the PM's act through contract classify, not the reviewer's.
+  - id: F-2
+    rfind: RFIND-16
+    severity: low
+    confidence: high
+    category: spec-compliance
+    location: AGENTS.md:147
+    materiality: useful
+    route: contract-author
+    message: >-
+      VFACT-09, API-04, AC-06, PROOF-07 and TC-07 describe AGENTS.md as preserving the no-outside-search
+      sentence; the merge-base AGENTS.md has none and commit 18669e933 adds it to satisfy the new TC-07
+      pin, an addition the contract does not declare.
+    suggestion: >-
+      State the addition in VFACT-09, API-04 and PH-03-S01, or drop the AGENTS.md assertion from TC-07.
+  - id: F-3
+    rfind: RFIND-17
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/adapters/src/host/obligation-runner.ts:179
+    materiality: useful
+    route: pm
+    message: >-
+      Out of scope, recorded once: the obligation base leg materializes the merge base without installed
+      dependencies, so base-leg runs error before an assertion and expectedOnBase is not demonstrable
+      through the tool. No tracking ticket found; one must be filed.
+    suggestion: >-
+      Link or install dependencies in the base worktree, or record the environment gap as ERROR with a
+      named remedy instead of a red kind.
+  - id: F-4
+    rfind: RFIND-18
+    severity: low
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/obligation-mutate.ts:516
+    materiality: useful
+    route: pm
+    message: >-
+      Out of scope, recorded once: obligation mutate raises a material coverage finding for every
+      survived mutation without reading expectedOnBase, and stamps a seat-agnostic round (RFIND-14
+      carried round 4). RFIND-14 was withdrawn by the reviewer. No tracking ticket found; one must be
+      filed.
+    suggestion: >-
+      Skip the auto-finding when the obligation's expectedOnBase is green, and stamp the requesting
+      seat's current round.
+  - id: F-5
+    rfind: RFIND-19
+    severity: low
+    confidence: high
+    category: plan-compliance
+    location: .opencode/opencode.jsonc:50
+    materiality: cosmetic
+    route: pm
+    message: >-
+      The PH-01-S02 implementation landed inside commit d652064cc typed fix(contract): contract revise
+      while the step's own landing b01bd4953 carries only events.jsonl (disclosed in pm-notes).
+    suggestion: >-
+      Land implementation and contract revisions in separate commits so a permission change is
+      attributable in history.
+  - id: F-6
+    rfind: RFIND-13
+    severity: info
+    confidence: high
+    category: spec-compliance
+    location: AGENTS.md:55
+    materiality: useful
+    suppressed: false
+    message: >-
+      Prior finding, resolution confirmed this round: the seven current-truth pages carry no GH-567
+      provenance or pending-review clause and exactly one TDR-0089 GH-567 amendment pointer each;
+      provenance stays in DEC-01/DEC-03/OQ-01/OQ-02, TDR-0089 D8 and the 00-index row. Closed by the
+      round verdict.
+  - id: F-7
+    rfind: RFIND-14
+    severity: info
+    confidence: high
+    category: correctness
+    location: packages/core/src/domain/obligation-mutate.ts:516
+    materiality: material
+    suppressed: true
+    message: >-
+      Auto-raised by obligation mutate for the surviving PROOF-10 removal; withdrawn by the reviewer as
+      not standing (preservation proof, expectedOnBase green). Listed under F-4.
+observations: >-
+  jaiship verify change GH-567 refuses verify.ledger.incomplete (result=partial, all eleven phases
+  missing) because the pm-notes phases map stays null under the typed engine path while events.jsonl
+  carries the landed transitions (seq 14, 15, 19, 85, 111); not established as a defect, reported for
+  the PM. main-tools is one commit ahead of the merge base (c97977883, GH-686) and touches two files
+  this change edits; sync <ref> handles it before the PR. The installed jaiship binary (build c979778)
+  predates this change, so its own `context bundle` render prints no scopes block; the source-level
+  behaviour is covered by PROOF-04/13.
+reviewed_at: 2026-12-27T01:54:25Z
+next_step: REVISION_REQUESTED
+next_step_detail: >-
+  RFIND-15 (fact, material) is a revision request: the PM hands it to @contract-author through
+  `jaiship contract revise GH-567 --reason RFIND-15 --from-file <form> --role contract-author`; the
+  contract-author also takes RFIND-16 and RFIND-13 is closed by this verdict. RFIND-17/18/19 route to
+  the PM as typed commands or open items. The coder has no material finding. A further round is earned
+  by RFIND-15 and requested through `jaiship review rounds allowed GH-567 --reader reviewer --round 2`.

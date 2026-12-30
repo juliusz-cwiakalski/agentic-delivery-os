@@ -190,8 +190,9 @@ const bundleHandler = async (
   if (!read.ok) return changeFailure(read.code, read.detail);
   const phase = stringFlag(flags, "--phase");
   const servesTicket = selectBundleSections(role, read.document, phase).includes("ticket");
-  const bundle: ContextBundleDocument = buildContextBundle(
-    await bundleInputOf(
+  const scopes = runtime.scopes?.(ref, read.folder);
+  const bundle: ContextBundleDocument = buildContextBundle({
+    ...(await bundleInputOf(
       runtime,
       read.document,
       ref,
@@ -199,8 +200,9 @@ const bundleHandler = async (
       phase,
       read.document.flags.active,
       servesTicket,
-    ),
-  );
+    )),
+    ...(scopes === undefined ? {} : { scopes }),
+  });
   const warning = readWarning(
     runtime.appendRead?.(
       {

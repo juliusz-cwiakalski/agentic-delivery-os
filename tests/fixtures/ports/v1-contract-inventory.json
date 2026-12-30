@@ -759,6 +759,7 @@
       "ContextBundleMeasures",
       "ContextBundleMissingItem",
       "ContextBundleRole",
+      "ContextBundleScopes",
       "ContextBundleSection",
       "ContextBundleShape",
       "ContextBundleWarning",

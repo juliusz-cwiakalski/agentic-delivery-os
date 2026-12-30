@@ -646,8 +646,10 @@ describe("TC-ENGINE-067 the managed worktree hierarchy and scoped local state ar
     [
       "doc/decisions/TDR-0089-lane-containment-committed-permission-and-tool-call-bound.md",
       [
-        "last_updated: 2026-12-15",
+        "last_updated: 2026-12-27",
+        "status: Proposed",
         "GH-528",
+        "GH-567",
         "DEC-06",
         "DEC-07",
         "`external_directory` denies on `~/.jaiship-state/worktrees/*`",
@@ -658,7 +660,7 @@ describe("TC-ENGINE-067 the managed worktree hierarchy and scoped local state ar
         "three local-state scopes",
       ],
     ],
-    ["doc/decisions/00-index.md", ["Amended by GH-528", "GH-528", "TDR-0089"]],
+    ["doc/decisions/00-index.md", ["Amended by GH-528", "GH-528", "GH-567", "TDR-0089"]],
   ];
 
   test("every declared current-truth document and the decision record carry the new statements", () => {
@@ -723,6 +725,247 @@ describe("TC-ENGINE-067 the managed worktree hierarchy and scoped local state ar
     expect(read("doc/spec/features/feature-harness-adapters.md")).toContain('"GH-528"');
     expect(
       read("doc/decisions/TDR-0089-lane-containment-committed-permission-and-tool-call-bound.md"),
-    ).toContain('related_changes: ["GH-427", "GH-528"]');
+    ).toContain('related_changes: ["GH-427", "GH-528", "GH-567"]');
+  });
+});
+
+/**
+ * GH-567 TC-08 — the engineering docs and m6 reference state the shared host
+ * shell-output read admission, its host-wide exposure limits, bundle scopes,
+ * proactive allowed-location naming, `/tmp` refusal, refusal-message limit and
+ * location-dependent bundle hash with a one-time TDR-0089 GH-567 amendment
+ * pointer and no decision provenance or pending-review clause; TDR-0089 is
+ * amended at 2026-12-27 status Proposed, its 00-index row preserves Amended by
+ * GH-528 with the GH-567 amendment status, and the five-package changeset
+ * declares testkit absent with a release and rollback body.
+ */
+const GH567_TDR =
+  "doc/decisions/TDR-0089-lane-containment-committed-permission-and-tool-call-bound.md";
+const GH567_INDEX = "doc/decisions/00-index.md";
+const GH567_CHANGESET = ".changeset/gh-567-lane-containment-shell-output-and-scratch-minor.md";
+const GH567_DOCS = [
+  "AGENTS.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/context.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-context-bundle.md",
+  "doc/guides/engine-first-operations.md",
+  "doc/guides/change-lifecycle.md",
+] as const;
+const GH567_DOC_TOKENS = [
+  "shared host shell-output",
+  "~/.local/share/opencode/shell/<shell-dir>/sh_*.out",
+  "not session-partitioned",
+  "counts vary",
+  "non-sh_*.out files can exist",
+  "read-denied for the five declaring standard seats without an appended read * allow",
+  "ceo-assistant",
+  "coder",
+  "contract-author",
+  "pm",
+  "pr-manager",
+  "list-less seats",
+  "readable for the six seats appending read * allow",
+  "readiness-reviewer",
+  "review-feedback-applier",
+  "reviewer",
+  "toolsmith",
+  "external-researcher",
+  "image-generator",
+  "reads are limited to sh_*.out",
+  "shell-tree edits are allowed only for the four edit-* seats appending edit * allow",
+  "denied for every other seat",
+  "two read-only seats external-researcher and image-generator, which append edit * deny",
+  "grep reaches the shared tree through the base grep allow",
+  "four edit-* seats",
+  "declared limitation",
+  "<changeFolder>/.local",
+  "workstation",
+  "repositoryShared",
+  "changeLocal",
+  "three local-state scopes",
+  "bundle scopes",
+  "proactive allowed-location naming",
+  "/tmp",
+  "/tmp/opencode",
+  "external and refused",
+  "Permission denied: external_directory",
+  "no literal directory string",
+  "TDR-0089 GH-567 amendment",
+] as const;
+const GH567_FORBIDDEN_CLAUSES = [
+  "delegated autonomous delivery authority",
+  "delegated autonomous",
+  "typed question #1",
+  "not a separate human owner signature",
+  "pending human owner review",
+  "human owner review at the GH-567 pull request",
+  "GH-567 pull request",
+  "not accepted now",
+  "proposed for human owner review",
+  "proposed for review",
+  "DEC-01/OQ-01",
+  "DEC-03/OQ-02",
+  "OQ-02/DEC-03",
+  "OQ-01/DEC-01",
+  "widening decision",
+  "security flag is left unconfirmed",
+  "history-only",
+] as const;
+const GH567_AMENDED_DATED_DOCS: readonly (readonly [string, string])[] = [
+  ["doc/spec/features/feature-harness-adapters.md", "2026-12-29"],
+  ["doc/spec/features/feature-config-layer.md", "2026-12-29"],
+  ["doc/spec/features/feature-context-bundle.md", "2026-12-27"],
+  ["doc/guides/engine-first-operations.md", "2026-12-29"],
+  [GH567_TDR, "2026-12-27"],
+];
+const GH567_TDR_TOKENS = [
+  "last_updated: 2026-12-27",
+  "status: Proposed",
+  'related_changes: ["GH-427", "GH-528", "GH-567"]',
+  "GH-567",
+  "shared host shell-output",
+  "~/.local/share/opencode/shell/",
+  "not session-partitioned",
+  "counts vary",
+  "non-sh_*.out",
+  "sh_*.out",
+  "read-denied for the five declaring standard seats without an appended read * allow",
+  "list-less seats",
+  "six seats appending read * allow",
+  "four edit-* seats",
+  "four edit-* seats appending edit * allow",
+  "denied for every other seat",
+  "two read-only seats external-researcher and image-generator, which append edit * deny",
+  "delegated autonomous delivery authority",
+  "human owner review at the GH-567 pull request",
+  "not accepted now",
+] as const;
+const GH567_INDEX_TOKENS = [
+  "TDR-0089",
+  "Amended by GH-528",
+  "GH-528",
+  "GH-567",
+  "six seats appending",
+  "four edit-* seats appending",
+  "non-sh_*.out files read-denied for the five declaring standard seats and list-less seats",
+  "human owner review at the GH-567 pull request",
+  "not accepted now",
+] as const;
+
+const gh567Text = (relative: string): string => normalized(read(relative)).replace(/`/gu, "");
+
+const gh567FrontMatter = (text: string): string => {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---/u.exec(text);
+  return match?.[1] ?? "";
+};
+
+describe("GH-567 TC-08 the engineering docs, TDR amendment, index row and changeset pin the delivered behaviour", () => {
+  test("the engineering docs, m6 reference and AGENTS.md carry the shared-tree, allowed-location and pointer statements without provenance or pending-review clauses", () => {
+    for (const page of GH567_DOCS) {
+      const text = gh567Text(page);
+      for (const token of GH567_DOC_TOKENS) {
+        expect({ page, token, present: text.includes(token) }).toEqual({
+          page,
+          token,
+          present: true,
+        });
+      }
+      const pointerCount = text.split("TDR-0089 GH-567 amendment").length - 1;
+      expect({ page, pointerCount }).toEqual({ page, pointerCount: 1 });
+      for (const clause of GH567_FORBIDDEN_CLAUSES) {
+        expect({ page, clause, present: text.includes(clause) }).toEqual({
+          page,
+          clause,
+          present: false,
+        });
+      }
+    }
+    const agents = gh567Text("AGENTS.md");
+    expect(
+      agents.includes(
+        "State is never searched for outside the change folder's declared discovery path and product roots.",
+      ),
+    ).toBe(true);
+    for (const page of [
+      "doc/spec/features/feature-context-bundle.md",
+      "doc/planning/oss-tooling/milestones/m6/commands/context.md",
+    ]) {
+      const text = gh567Text(page);
+      for (const token of [
+        "location-dependent",
+        "no in-repo consumer compares hashes across checkouts",
+      ]) {
+        expect({ page, token, present: text.includes(token) }).toEqual({
+          page,
+          token,
+          present: true,
+        });
+      }
+    }
+  });
+
+  test("amended docs with last_updated fields carry their reconciled date and GH-567 in related_changes while preserving prior entries", () => {
+    for (const [page, date] of GH567_AMENDED_DATED_DOCS) {
+      const frontMatter = gh567FrontMatter(read(page));
+      expect({ page, dated: frontMatter.includes(`last_updated: ${date}`) }).toEqual({
+        page,
+        dated: true,
+      });
+      expect({ page, related: frontMatter.includes('"GH-567"') }).toEqual({ page, related: true });
+    }
+    const lifecycle = gh567FrontMatter(read("doc/guides/change-lifecycle.md"));
+    expect(lifecycle.includes('"GH-567"')).toBe(true);
+    expect(lifecycle).toContain("last_updated: 2026-12-29");
+    expect(read("doc/spec/features/feature-harness-adapters.md")).toContain(
+      "last_updated: 2026-12-29",
+    );
+    expect(read("doc/spec/features/feature-config-layer.md")).toContain("last_updated: 2026-12-29");
+    expect(read("doc/spec/features/feature-context-bundle.md")).toContain(
+      "last_updated: 2026-12-27",
+    );
+    expect(read("doc/guides/engine-first-operations.md")).toContain("last_updated: 2026-12-29");
+  });
+
+  test("TDR-0089 and its 00-index row record the GH-567 amendment status preserving GH-528 tokens", () => {
+    const tdr = gh567Text(GH567_TDR);
+    for (const token of GH567_TDR_TOKENS) {
+      expect({ token, present: tdr.includes(token) }).toEqual({ token, present: true });
+    }
+    const index = gh567Text(GH567_INDEX);
+    for (const token of GH567_INDEX_TOKENS) {
+      expect({ token, present: index.includes(token) }).toEqual({ token, present: true });
+    }
+  });
+
+  test("the GH-567 five-package minor changeset declares testkit absent with release and rollback text", () => {
+    const text = read(GH567_CHANGESET);
+    const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/u.exec(text);
+    expect(match).not.toBeNull();
+    const frontMatter = match?.[1] ?? "";
+    for (const pkg of [
+      "@delivery-os/core",
+      "@delivery-os/adapters",
+      "@delivery-os/cli",
+      "@delivery-os/mcp",
+      "@delivery-os/opencode",
+    ]) {
+      expect({ pkg, minor: frontMatter.includes(`"${pkg}": minor`) }).toEqual({
+        pkg,
+        minor: true,
+      });
+    }
+    expect(frontMatter.includes("@delivery-os/testkit")).toBe(false);
+    const body = normalized(match?.[2] ?? "").toLowerCase();
+    expect(body.length).toBeGreaterThan(0);
+    for (const phrase of [
+      "release:",
+      "rollback:",
+      "normal revert",
+      "no schema, data, state or migration effect",
+      "no recorded-event rewrite",
+    ]) {
+      expect({ phrase, present: body.includes(phrase) }).toEqual({ phrase, present: true });
+    }
   });
 });

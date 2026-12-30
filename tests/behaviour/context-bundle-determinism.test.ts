@@ -77,3 +77,72 @@ describe("TC-04 a bundle is deterministic", () => {
     expect(second.header.bundle).not.toBe(first.header.bundle);
   });
 });
+
+const GH_567_SCOPES = {
+  workstation: "/host/.jaiship-state",
+  repositoryShared: "/host/.jaiship-state/projects/clone-key/local",
+  changeLocal: "/host/.jaiship-state/worktrees/clone-key/GH-436/doc/changes/.local",
+} as const;
+
+describe("GH-567 TC-05 bundle scopes are deterministic and hash-covered", () => {
+  test("two builds with identical scopes are byte-identical with the same hash", () => {
+    const first = buildContextBundle({
+      document,
+      role: "coder",
+      state: "delivery",
+      phase: "PH-02",
+      flags: [],
+      scopes: GH_567_SCOPES,
+    });
+    const second = buildContextBundle({
+      document,
+      role: "coder",
+      state: "delivery",
+      phase: "PH-02",
+      flags: [],
+      scopes: { ...GH_567_SCOPES },
+    });
+    expect(JSON.stringify(second)).toBe(JSON.stringify(first));
+    expect(second.header.bundle).toBe(first.header.bundle);
+    expect(second.header.bundle).toMatch(/^sha256:[0-9a-f]{64}$/u);
+    expect(first.scopes).toEqual(GH_567_SCOPES);
+  });
+
+  test("different scopes produce a different hash", () => {
+    const first = buildContextBundle({
+      document,
+      role: "coder",
+      state: "delivery",
+      phase: "PH-02",
+      flags: [],
+      scopes: GH_567_SCOPES,
+    });
+    const second = buildContextBundle({
+      document,
+      role: "coder",
+      state: "delivery",
+      phase: "PH-02",
+      flags: [],
+      scopes: { ...GH_567_SCOPES, changeLocal: "/other/.local" },
+    });
+    expect(second.header.bundle).not.toBe(first.header.bundle);
+  });
+
+  test("a build without scopes omits the field and stays deterministic", () => {
+    const input = {
+      document,
+      role: "coder" as const,
+      state: "delivery",
+      phase: "PH-02",
+      flags: [] as const,
+    };
+    const first = buildContextBundle(input);
+    const second = buildContextBundle(input);
+    expect("scopes" in first).toBe(false);
+    expect(JSON.stringify(second)).toBe(JSON.stringify(first));
+    expect(second.header.bundle).toBe(first.header.bundle);
+    expect(first.header.bundle).toMatch(/^sha256:[0-9a-f]{64}$/u);
+    const withScopes = buildContextBundle({ ...input, scopes: GH_567_SCOPES });
+    expect(withScopes.header.bundle).not.toBe(first.header.bundle);
+  });
+});

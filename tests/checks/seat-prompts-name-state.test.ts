@@ -178,6 +178,8 @@ describe("TC-03 the built lifecycle prompt carries the state stanza", () => {
         present: false,
       });
     }
+    expect(normalized.includes("read-denied for non-edit seats")).toBe(false);
+    expect(normalized.includes("edits are denied for standard seats")).toBe(false);
   });
 });
 
@@ -195,6 +197,68 @@ describe("TC-03 root AGENTS.md carries the state stanza", () => {
     expect(normalized.includes(".ai/local/**")).toBe(true);
     expect(normalized.includes(READABLE_WRITABLE_SCOPES)).toBe(true);
     expect(normalized.includes(CHECKOUT_LOCAL_SCRATCH)).toBe(true);
+    for (const forbidden of FORBIDDEN_OUTSIDE_SEARCH) {
+      expect({ forbidden, present: normalized.includes(forbidden) }).toEqual({
+        forbidden,
+        present: false,
+      });
+    }
+  });
+});
+
+/** GH-567 proactive allowed-location and shared host shell-output guidance on root AGENTS.md (TC-07). */
+const GH567_AGENTS_TOKENS = [
+  "~/.local/share/opencode/shell/<shell-dir>/sh_*.out",
+  "<changeFolder>/.local",
+  "workstation",
+  "repositoryShared",
+  "changeLocal",
+  "three local-state scopes",
+  "bundle scopes",
+  "proactive allowed-location naming",
+  "external and refused",
+  "/tmp",
+  "/tmp/opencode",
+  "roles use `<changeFolder>/.local` and the three local-state scopes instead",
+  "Permission denied: external_directory",
+  "no literal directory string",
+  "not session-partitioned",
+  "counts vary",
+  "non-`sh_*.out` files can exist",
+  "read-denied for the five declaring standard seats without an appended `read *` allow",
+  "ceo-assistant",
+  "list-less seats",
+  "readable for the six seats appending `read *` allow",
+  "external-researcher",
+  "image-generator",
+  "shell-tree edits are allowed only for the four edit-* seats appending `edit *` allow",
+  "denied for every other seat",
+  "two read-only seats `external-researcher` and `image-generator`, which append `edit *` deny",
+  "grep reaches the shared tree through the base grep allow",
+  "TDR-0089 GH-567 amendment",
+] as const;
+
+describe("GH-567 TC-07 root AGENTS.md names proactive allowed locations and shared host shell-output guidance", () => {
+  const normalized = normalize(readFileSync(AGENTS_MD, "utf8"));
+
+  test("AGENTS.md names the shared host shell-output pattern, per-change scratch, three scopes and /tmp refusal", () => {
+    for (const token of GH567_AGENTS_TOKENS) {
+      expect({ token, present: normalized.includes(token) }).toEqual({ token, present: true });
+    }
+  });
+
+  // GH-567 adds the current-state no-outside-search sentence; the merge base
+  // fe0e6308a carries no such sentence, so this pins an addition, not a preserved clause.
+  test("AGENTS.md keeps the three-scope state stanza and checkout-local scratch rule and adds the current-state no-outside-search sentence", () => {
+    for (const marker of SCOPE_MARKERS) {
+      expect({ marker, present: normalized.includes(marker) }).toEqual({
+        marker,
+        present: true,
+      });
+    }
+    expect(normalized.includes(READABLE_WRITABLE_SCOPES)).toBe(true);
+    expect(normalized.includes(CHECKOUT_LOCAL_SCRATCH)).toBe(true);
+    expect(normalized.includes(NO_OUTSIDE_SEARCH)).toBe(true);
     for (const forbidden of FORBIDDEN_OUTSIDE_SEARCH) {
       expect({ forbidden, present: normalized.includes(forbidden) }).toEqual({
         forbidden,

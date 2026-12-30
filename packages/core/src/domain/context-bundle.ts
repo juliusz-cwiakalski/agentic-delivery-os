@@ -22,6 +22,7 @@ import {
   type ContractDocument,
   type ContractWorkPhase,
 } from "#contracts";
+import type { ContextBundleScopes } from "../contracts/context-bundle.js";
 import {
   type BundleSectionValues,
   bundleSectionLines,
@@ -68,6 +69,11 @@ export type ContextBundleBuildInput = {
    * AC-05): only supplied when a changed-path read happened.
    */
   readonly watchlist?: ContextBundleWatchlist;
+  /**
+   * The three resolved local-state scopes (GH-567), present only when the
+   * caller supplies them.
+   */
+  readonly scopes?: ContextBundleScopes;
 };
 
 /**
@@ -226,6 +232,7 @@ export const buildContextBundle = (input: ContextBundleBuildInput): ContextBundl
       measures,
       ...(refusal === undefined ? {} : { refusal }),
       ...(input.watchlist === undefined ? {} : { watchlist: input.watchlist }),
+      ...(input.scopes === undefined ? {} : { scopes: input.scopes }),
     }),
   )}`;
   return {
@@ -237,6 +244,7 @@ export const buildContextBundle = (input: ContextBundleBuildInput): ContextBundl
     ...(warning === undefined ? {} : { warning }),
     ...(refusal === undefined ? {} : { refusal }),
     ...(input.watchlist === undefined ? {} : { watchlist: input.watchlist }),
+    ...(input.scopes === undefined ? {} : { scopes: input.scopes }),
   };
 };
 

@@ -177,6 +177,13 @@ export type ContextBundleWatchlist = {
   readonly ownerGatePaths: readonly string[];
 };
 
+/** The three resolved local-state scopes a bundle names for its role (GH-567). */
+export type ContextBundleScopes = {
+  readonly workstation: string;
+  readonly repositoryShared: string;
+  readonly changeLocal: string;
+};
+
 /** One built bundle: the header, the ordered sections, the missing list and measures. */
 export type ContextBundleDocument = {
   readonly schemaVersion: typeof CONTEXT_BUNDLE_SCHEMA_ID;
@@ -185,6 +192,12 @@ export type ContextBundleDocument = {
   readonly missing: readonly ContextBundleMissingItem[];
   readonly measures: ContextBundleMeasures;
   readonly warning?: ContextBundleWarning;
+  /**
+   * The three resolved local-state scopes (GH-567), present only when the
+   * build received them: workstation, repository-shared local and the
+   * per-change local scratch `<changeFolder>/.local`.
+   */
+  readonly scopes?: ContextBundleScopes;
   /**
    * The refusal a light coder bundle carries when the card leaves a ticket check
    * without an obligation (AC-07): the uncovered check it names, and no sections
