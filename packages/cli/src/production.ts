@@ -9447,7 +9447,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       });
     };
     const gatesResourceResolution = resolveProductionResources();
-    const gatesBase = createVerifyGatesCommandRuntime({
+    const gates = createVerifyGatesCommandRuntime({
       ciWaitMs: configuredCiWaitMs,
       sleep: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
       store,
@@ -10170,12 +10170,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           },
         },
       },
-    });
-    const gates: VerifyGatesCommandRuntime = {
-      ...gatesBase,
       readSubstitutedSeats: (changeRef) => substitutedSeatsFor(changeRef),
-    };
-
+    });
     /** The declared integration base the checkout's base reference resolves to. */
     const mergeBaseRef = CLOSEOUT_INTEGRATION_BASE;
     /**

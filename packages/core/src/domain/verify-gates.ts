@@ -75,12 +75,24 @@ import {
   type VerifyGatesReport,
   type VerifyGatesSummary,
   type VerifyGateVerdict,
+  type DispatchSeatSwitchCause,
   type WorkItem,
 } from "#contracts";
-import type { MessageSubstitutedSeat } from "../messages/delivery-text.js";
 import { normalizeSystemicFailureChecks } from "./merge-held-landing.js";
 import { evaluateRequiredJobGate, ownerAttentionLabels } from "./merge-probe.js";
 import type { VerifyLedgerEvaluation } from "./verify-change.js";
+
+/** One substituted-seat report entry (GH-421 AC-11), structural over the message fact. */
+export type VerifyGatesSubstitutedSeat = {
+  readonly seat: string;
+  readonly fromProvider: string;
+  readonly fromModel?: string;
+  readonly toProvider: string;
+  readonly toModel: string;
+  readonly toProfile: string;
+  readonly cause: DispatchSeatSwitchCause;
+  readonly durationSeconds: number;
+};
 
 const EMPTY_IDENTITY = (changeRef: string): VerifyGateIdentity => ({ changeRef });
 
@@ -208,7 +220,7 @@ export type VerifyGatesFacts = {
   readonly checkRuns: VerifyGatesReadResult<VerifyGatesCheckRunPage>;
   readonly workItem: VerifyGatesReadResult<VerifyGatesWorkItem>;
   /** The bounded substituted-seat report entries the squash gate cites (GH-421). */
-  readonly substitutedSeats?: readonly MessageSubstitutedSeat[];
+  readonly substitutedSeats?: readonly VerifyGatesSubstitutedSeat[];
 };
 
 export type VerifyGatesEvaluation = {
@@ -1029,7 +1041,7 @@ const squashSignals = (request: DeliveryRequest): VerifyGateNameList =>
   ]);
 
 const substitutedSeatSignals = (
-  seats: readonly MessageSubstitutedSeat[] | undefined,
+  seats: readonly VerifyGatesSubstitutedSeat[] | undefined,
 ): VerifyGateNameList | undefined => {
   const entries = seats ?? [];
   if (entries.length === 0) return undefined;

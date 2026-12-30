@@ -20,7 +20,7 @@ notes:
       Intake 2026-12-30. Ticket GH-421 is OPEN with label `change` and milestone
       `M4: Jaiship-native delivery` (number 5) attached, no assignees. State
       detection: lane GH-421 delivering behind=false with worktree
-      /home/juliusz/.jaiship-state/worktrees/agentic-delivery-os-gh-288-2c548742/GH-421
+      the GH-421 lane worktree
       detached at main-tools tip fad74b3ca equal to local main-tools and
       origin/main-tools (git ls-remote fad74b3ca), so the branch is current with
       main-tools (resume sync behind=false); no change folder under

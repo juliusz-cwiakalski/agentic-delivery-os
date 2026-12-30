@@ -2085,6 +2085,8 @@ export type VerifyGatesRuntimeOptions = {
   readonly sleep?: (ms: number) => Promise<void>;
   /** The contract shape read (AC-16); absent keeps the delivered fallback. */
   readonly readShape?: VerifyGatesCommandRuntime["readShape"];
+  /** The bounded substituted-seat report entries seam (GH-421 AC-11). */
+  readonly readSubstitutedSeats?: VerifyGatesCommandRuntime["readSubstitutedSeats"];
   /** The non-gating capsule producer port (GH-240 F-2). */
   readonly capsule?: CapsuleProducerPort;
   /** The lifecycle quality-gates recorder seam (GH-517 API-2). */
@@ -2287,6 +2289,9 @@ export const createVerifyGatesCommandRuntime = (
     ...(options.members === undefined ? {} : { members: options.members }),
     ...(options.readSuiteMap === undefined ? {} : { readSuiteMap: options.readSuiteMap }),
     ...(options.readShape === undefined ? {} : { readShape: options.readShape }),
+    ...(options.readSubstitutedSeats === undefined
+      ? {}
+      : { readSubstitutedSeats: options.readSubstitutedSeats }),
   };
 };
 
