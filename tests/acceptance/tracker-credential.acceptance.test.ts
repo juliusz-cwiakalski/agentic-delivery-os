@@ -376,7 +376,7 @@ const errorOf = (value: unknown, label = "result"): JsonRecord => {
 
 const expectRefusal = (value: unknown, code: string, label = "result"): void => {
   const result = resultOf(value, label);
-  expect(result.ok, `${label}.ok must be false`).toBe(true);
+  expect(result.ok, `${label}.ok must be false`).toBe(false);
   expect(errorOf(result, label).code, `${label}.error.code`).toBe(code);
 };
 
