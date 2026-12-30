@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-421"
 revision: 4
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Keep a running lane alive through provider exhaustion and peak windows by moving affected seats, parking only when no profile is eligible"
 kind: "feature"
 changeType: "feat"
@@ -830,7 +830,7 @@ work:
     - {path: "doc/quality/test-specs/test-spec-merge-verify-deploy.md", reason: "Existing reference to expectedSetValid (packages/core/src/domain/verify-gates.ts); this change adds an additive optional substituted-seats name kind and bounded citation list while preserving the gate's existing verdicts and helpers."}
     - {path: "tests/behaviour/message-registry.test.ts", reason: "Existing reference to message.registry.missing (packages/cli/src/commands/message.ts); this change keeps the message registry and its error identities unchanged and adds only an additive optional substituted-seats fact."}
 flags:
-  active: []
+  active: ["thin-coverage", "contract", "first-of-a-kind"]
   removed: []
   risks: []
 notes:
