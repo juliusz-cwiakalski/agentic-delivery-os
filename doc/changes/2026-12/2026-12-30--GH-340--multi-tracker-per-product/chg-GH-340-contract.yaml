@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-340"
-revision: 14
-generatedBy: "contract set@0.1.0"
+revision: 15
+generatedBy: "contract revise@0.1.0"
 title: "M3-S6: Multi-tracker per product (M3)"
 kind: "feature"
 changeType: "feat"
@@ -180,9 +180,10 @@ work:
       criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06", "AC-07", "AC-08", "AC-11", "AC-12"]
       paths:
         - "tests/acceptance/tracker-credential.acceptance.test.ts"
+        - "scripts/checks/new-code-naming.baseline.json"
       steps:
         - id: "PH-01-S01"
-          action: "Extend tests/acceptance/tracker-credential.acceptance.test.ts with a GH-340 acceptance block before any coder phase: assert per-product integrations and unknown/trust/material field refusal, qualified jira:<KEY> and github:<owner>/<repo>#<number> plus legacy PREFIX-N resolution, unique routing and typed tracker.ambiguous/tracker.binding-missing/tracker.transfer-ambiguous/tracker.identity-invalid/tracker.membership-unauthorized refusals with zero provider calls and writes through a counting double, pinned authorized host membership digest and authorization, distinct identities for two repositories with the same numeric ID and one logical identity across two clones of one repository, Jira and GitHub Issues side by side with ambiguous transfer refusal, and additive trackerIdentity in events/history keeping old records unchanged; keep the existing acceptance cases green and edit no source file."
+          action: "Extend tests/acceptance/tracker-credential.acceptance.test.ts before coder phases with the GH-340 acceptance block (integrations/refusal, qualified/legacy refs, typed tracker refusals, zero provider calls, pinned authorized membership digest, distinct repos and clone-collapsed logical identity, Jira+GitHub transfer refusal, additive events/history trackerIdentity), keep existing cases green, no source edits; add one reason-bearing persisted-name-pin baseline entry in scripts/checks/new-code-naming.baseline.json for this carrier's validateProjectGroupsDocument and groupKey mirroring the existing acceptance entry; align AC-07 closeout history case to no packages/core/src/state/** boundary: assert optional trackerIdentity on CloseoutOperationRecord/CrossRepositoryCloseoutObservation via pure buildCloseoutPlan/foldCloseoutOutcomes, old records unchanged, removing state-store roundtrip and tests/fixtures/state/** imports so the carrier is not state-store-using, preserves classification counts; keep all other GH-340 cases including capsule payload fields."
           verify: [{cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-typecheck"}]
       dependsOn: []
@@ -366,6 +367,8 @@ work:
         - {path: "tests/acceptance/tracker-credential.acceptance.test.ts", access: "read"}
         - {path: "tests/structure/changeset-additivity.test.ts", access: "read"}
         - "tests/structure/reference-behavior.test.ts"
+        - "tests/acceptance/gh-396-credential-layers.acceptance.test.ts"
+        - "tests/checks/engine-first-doc-reconciliation.test.ts"
       steps:
         - id: "PH-05-S01"
           action: "Dispatch @decision-advisor from this coder phase to author doc/decisions/TDR-0103-multi-tracker-composition-and-identity.md as Proposed recording per-product integrations composition and data-only rule, qualified/legacy work-item identity, routing/closed typed refusals with zero provider calls, offline production Jira tracker composition over injected transports with live M3 EC-5 still owed, pinned authorized membership revision digest and host authorization, logical issue identity with clone collapse, additive events/history trackerIdentity with no schema bump, and the explicit M7 physical single-SQLite boundary under TDR-0095 C-11; update doc/decisions/00-index.md and doc/decisions/00-register.md with TDR-0103 rows preserving TDR-0102 and all prior records."
@@ -375,11 +378,13 @@ work:
             - "doc/decisions/00-register.md"
           verify: [{cite: "cmd-decision-record"}]
         - id: "PH-05-S02"
-          action: "Extend tests/checks/doc-conformance.test.ts with TC-12 GH-340 pins over the thirteen reconciled goal.docs pages asserting per-product integrations, data-only rule unchanged 169 keys, qualified/legacy identity, routing/refusals/zero calls, pinned membership revision, logical issue identity clone collapse, additive events/history trackerIdentity, explicit M7 physical single-SQLite boundary, offline production Jira tracker composition with live M3 EC-5 still owed, and preserved true prior phrases/frontmatter/related_changes; extend tests/checks/decision-record.test.ts with TC-13 TDR-0103 Proposed and index/register pins preserving prior records; extend tests/structure/reference-behavior.test.ts with TC-20 GH-340 boundary pins updating GH336_STATEMENTS/GH336_BOUNDARY_CARRIES to truthful offline production Jira composition wording preserving only true prior phrases; run doc-conformance, decision-record, reference-behavior and vocabulary-prose."
+          action: "Extend doc-conformance.test.ts with TC-12 GH-340 pins over the thirteen goal.docs pages (integrations, data-only 169 keys, qualified/legacy identity, routing/refusals/zero calls, membership revision, logical identity clone collapse, additive events/history trackerIdentity, M7 single-SQLite boundary, offline production Jira composition with live M3 EC-5 owed, preserved prior phrases/frontmatter/related_changes); extend decision-record.test.ts with TC-13 TDR-0103 Proposed and index/register pins; extend reference-behavior.test.ts with TC-20 GH-340 pins updating GH336_STATEMENTS/GH336_BOUNDARY_CARRIES preserving true prior phrases; update last_updated pins to 2026-12-30 in gh-396-credential-layers.acceptance.test.ts (five reconciled specs; feature-vocabulary-conformance stays 2026-12-29) and engine-first-doc-reconciliation.test.ts (GH567_AMENDED_DATED_DOCS and feature-config-layer assertion) preserving prior assertions; run those suites."
           paths:
             - "tests/checks/doc-conformance.test.ts"
             - "tests/checks/decision-record.test.ts"
             - "tests/structure/reference-behavior.test.ts"
+            - "tests/acceptance/gh-396-credential-layers.acceptance.test.ts"
+            - "tests/checks/engine-first-doc-reconciliation.test.ts"
           verify: [{cite: "cmd-doc-conformance"}, {cite: "cmd-decision-record"}, {cite: "cmd-vocabulary-prose"}, {cite: "cmd-reference-behavior"}]
         - id: "PH-05-S03"
           action: "Add .changeset/gh-340-multi-tracker-per-product-minor.md declaring @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor with @delivery-os/testkit absent and a non-empty body describing per-product multi-tracker composition, tracker identity/routing, pinned authorized membership revision and logical identity plus a Rollback statement that a normal revert of the change commits has no schema, state, data or migration effect; keep pre-existing changesets byte-identical and no version/lockfile hand-edit; run changeset additivity and inventory checks."
