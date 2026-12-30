@@ -119,6 +119,11 @@
       "reason": "Pins the delivered refusal wording `another project root` in the foreign-holder assertion regex (zero-rename fence; persisted-name-pin)."
     },
     {
+      "path": "tests/acceptance/tracker-credential.acceptance.test.ts",
+      "category": "persisted-name-pin",
+      "reason": "The GH-340 acceptance carrier exercises the legacy persisted names `validateProjectGroupsDocument` and `groupKey` while proving per-product tracker identity; the carrier is read-only to coder phases, so its retired-noun segments are allowlisted here (persisted-name-pin)."
+    },
+    {
       "path": "tests/acceptance/verification-evidence.acceptance.test.ts",
       "category": "persisted-name-pin",
       "reason": "Pins the delivered persisted name(s) parseProjectIdentityMarker, projectStateRoot through verification-evidence.acceptance.test.ts (zero-rename fence; persisted-name-pin)."

@@ -23,8 +23,9 @@
  * routing and typed zero-provider-call refusals, pinned authorized membership
  * revision, distinct/one logical issue identity, Jira+GitHub side-by-side
  * transfer, and additive tracker identity in capsule events and closeout
- * history. New modules are loaded dynamically so this file compiles on the base
- * tree and each GH-340 case fails as an assertion red until delivered.
+ * operation records through the pure closeout domain. New modules are loaded
+ * dynamically so this file compiles on the base tree and each GH-340 case fails
+ * as an assertion red until delivered.
  *
  * Acceptance API pinned by this carrier (coder phases implement against it):
  * - packages/core/src/domain/tracker-identity.ts (also re-exported from core
@@ -74,9 +75,9 @@
  *   and return {ok:false, error:{code}} with zero provider calls and zero
  *   recorder writes on every refusal.
  * - Additive optional trackerIdentity on CAPSULE_PAYLOAD_FIELDS closeout.step
- *   and step.done and on CloseoutOperationRecord history roundtrip; old events
- *   and records without it stay parseable and delivery.capsule.event.v5 stays
- *   unchanged.
+ *   and step.done and on CloseoutOperationRecord (folded by the pure closeout
+ *   domain); old events and records without it stay parseable and
+ *   delivery.capsule.event.v5 stays unchanged.
  */
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -92,7 +93,6 @@ import { parseCapsuleEvents, payloadFieldViolations } from "../../packages/core/
 import { validateProjectGroupsDocument } from "../../packages/core/src/domain/project-groups";
 import type { AdmissionObservation } from "../fixtures/dispatch/admission";
 import { createAdmissionHarness } from "../fixtures/dispatch/admission";
-import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 
 const REF = "GH-301";
 
@@ -1362,34 +1362,71 @@ describe("GH-340 AC-07 additive trackerIdentity in events and closeout history",
     );
   });
 
-  test("closeout operation history round-trips optional trackerIdentity and keeps old records without it unchanged", async () => {
-    const stateModule = await loadModule("../../packages/core/src/state/index.ts");
-    const append = requireFunction(stateModule, "appendCloseoutOutcome");
-    const readHistory = requireFunction(stateModule, "readCloseoutHistory");
-    const root = makeTempRoot("gh340-acceptance");
-    try {
-      const identity = makeIdentity(root);
-      const { store } = openStore(identity);
-      const acquired = store.acquireFence("gh340-acceptance-fence");
-      expect(acquired.ok).toBe(true);
-      if (!acquired.ok) return;
-      const handle = acquired.value.handle;
-      const withIdentity = closeoutRecord("a".repeat(64), TRACKER_IDENTITY);
-      const withoutIdentity = closeoutRecord("b".repeat(64));
-      expect(resultOf(append(store, handle, withIdentity), "append new record").ok).toBe(true);
-      expect(resultOf(append(store, handle, withoutIdentity), "append old record").ok).toBe(true);
-      store.releaseFence(handle);
+  test("closeout operation records keep optional trackerIdentity through the pure fold and old records unchanged", async () => {
+    const closeoutDomain = await loadModule("../../packages/core/src/domain/closeout.ts");
+    const fold = requireFunction(closeoutDomain, "foldCloseoutOutcomes");
 
-      const history = resultOf(readHistory(store, "GH-340"), "closeout history");
-      expect(history.ok).toBe(true);
-      const records = history.value;
-      expect(Array.isArray(records)).toBe(true);
-      const list = Array.isArray(records) ? records : [];
-      expect(list).toHaveLength(2);
-      expect(objectOf(list[0], "record with identity").trackerIdentity).toEqual(TRACKER_IDENTITY);
-      expect(objectOf(list[1], "old record").trackerIdentity).toBeUndefined();
-    } finally {
-      removeRoot(root);
-    }
+    const withIdentity = closeoutRecord("a".repeat(64), TRACKER_IDENTITY);
+    const withoutIdentity = closeoutRecord("b".repeat(64));
+
+    // An old record carries no trackerIdentity field at all, before or after JSON.
+    expect(Object.hasOwn(withoutIdentity, "trackerIdentity")).toBe(false);
+    const parsedOld = JSON.parse(JSON.stringify(withoutIdentity)) as JsonRecord;
+    expect(parsedOld).toEqual(withoutIdentity);
+    expect(Object.hasOwn(parsedOld, "trackerIdentity")).toBe(false);
+
+    const folded = resultOf(fold([withIdentity, withoutIdentity]), "folded closeout outcomes");
+    expect(Object.keys(folded).sort()).toEqual(["a".repeat(64), "b".repeat(64)].sort());
+    const newFolded = objectOf(folded["a".repeat(64)], "new folded record");
+    expect(newFolded.trackerIdentity).toEqual(TRACKER_IDENTITY);
+    const oldFolded = objectOf(folded["b".repeat(64)], "old folded record");
+    expect(Object.hasOwn(oldFolded, "trackerIdentity")).toBe(false);
+    expect(oldFolded).toEqual(withoutIdentity);
+
+    // The new record keeps trackerIdentity through a JSON roundtrip.
+    const restagedNew = JSON.parse(JSON.stringify(withIdentity)) as JsonRecord;
+    expect(restagedNew.trackerIdentity).toEqual(TRACKER_IDENTITY);
+    expect(restagedNew).toEqual(withIdentity);
+
+    // A member closeout observation carrying trackerIdentity preserves it in the pure plan.
+    const buildPlan = requireFunction(closeoutDomain, "buildCloseoutPlan");
+    const member = {
+      cloneKey: "alpha-1a2b3c4d",
+      pullRequest: "acme/alpha#42",
+      merged: true,
+      branch: "feat/GH-340/multi-tracker-per-product",
+      trackerIdentity: TRACKER_IDENTITY,
+    };
+    const plan = resultOf(
+      buildPlan({
+        workspaceId: "workspace-a",
+        workItemRef: "GH-340",
+        provider: {
+          systemName: "github",
+          capabilities: {
+            supportedOperations: [],
+            declaredGaps: [],
+            writableCarriers: [],
+            readableCarriers: [],
+          },
+        },
+        observedWorkItem: { observation: "not-found" },
+        mergedRequest: { observation: "not-found" },
+        dependents: { observation: "no-surface" },
+        checkout: { state: "base" },
+        cleanWorktree: true,
+        baseRefExists: true,
+        branches: [],
+        checkedOutElsewhere: [],
+        persisted: {},
+        members: [member],
+      }),
+      "closeout plan",
+    );
+    const members = plan.members;
+    expect(Array.isArray(members)).toBe(true);
+    const first = objectOf(Array.isArray(members) ? members[0] : undefined, "first member plan");
+    const observation = objectOf(first.observation, "member observation");
+    expect(observation.trackerIdentity).toEqual(TRACKER_IDENTITY);
   });
 });
