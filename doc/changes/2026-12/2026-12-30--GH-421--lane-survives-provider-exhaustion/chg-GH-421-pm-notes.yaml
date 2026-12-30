@@ -292,3 +292,26 @@ notes:
       delivery and dispatch PH-01 to @coder.
     type: info
     date: "2026-12-30"
+  - text: >-
+      PH-01 coder blocked before step recording (blocker ref 1 published in
+      commit a9d93ede3, owner contract-author, due PH-01). Implementation and
+      tests for PH-01-S01/S02/S03 are complete and verified (cmd-switch 24
+      files 303 pass; cmd-taxonomy 16 files 88 pass; pnpm typecheck green) and
+      landed together with the contract path-sync in commit c6d31f1e4 (which
+      also added packages/core/src/domain/index.ts and
+      packages/core/src/provider/index.ts to PH-01 paths). `jaiship step done
+      GH-421 PH-01-S01/S02/S03` refused because the step action is rendered
+      into the step.done commit body and every PH-01 action exceeds the message
+      limits (S01 rendered body 54 lines > 40-line cap and action 3085 chars;
+      S02 body 1849 chars > commitlint 1200; S03 body 1943 chars > 1200).
+      Retro: contract step actions for PH-01 were too long for the step-commit
+      message cap even though lint/preflight passed; prevention: keep every
+      step action well under 1200 characters and 40 rendered lines, moving
+      implementation detail into contract notes, and check rendered length
+      before handover. Next: @contract-author revises the contract (revision 8)
+      shortening PH-01-S01/S02/S03 actions while preserving all semantics,
+      identifiers, criteria, proofs, paths and verify commands; re-run lint
+      change, plan validate and preflight; then PM clears blocker ref 1 and
+      resumes @coder to record the three step landings and commit PH-01.
+    type: info
+    date: "2026-12-30"
