@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-421"
-revision: 5
+revision: 6
 generatedBy: "step handover"
 handovers:
   - phase: "PH-02"
@@ -63,4 +63,15 @@ handovers:
     openRisks:
       - "production unexpiredStandingPark peak-window-only."
     nextInputs: []
+    evidence: []
+  - phase: "PH-08"
+    done:
+      - "S01: TDR-0103 and index/register updated for wiring."
+      - "S02: 8 declared docs reconciled to production truth."
+      - "S03: doc-conformance 339, cmd-compat 577, typecheck pass."
+    deviations: []
+    openRisks:
+      - "Daemon mount watch-half only (no restart/resume ports)."
+    nextInputs:
+      - "Review round 2 after remediation of RFIND-14..19."
     evidence: []
