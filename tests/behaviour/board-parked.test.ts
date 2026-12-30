@@ -11,7 +11,10 @@ import {
   ownerHoldPark,
   peakPark,
 } from "../fixtures/board/sections";
-import { BOARD_BALANCE_BELOW_FLOOR_NO_RESUME, type BoardParkedFact } from "../../packages/core/src/contracts/index";
+import {
+  BOARD_BALANCE_BELOW_FLOOR_NO_RESUME,
+  type BoardParkedFact,
+} from "../../packages/core/src/contracts/index";
 
 const quotaPark = (overrides: Partial<BoardParkedFact> = {}): BoardParkedFact => ({
   ref: "GH-3012",

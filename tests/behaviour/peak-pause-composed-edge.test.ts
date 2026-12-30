@@ -866,7 +866,6 @@ describe("F-5 the lanes machine read derives the mode from the composition fact"
   }, 30_000);
 });
 
-
 describe("GH-421 the shared switch-or-park layer switches only when a later eligible profile exists", () => {
   test("the same lane and window switch with a substitute and stop when none is supplied", () => {
     const rules = {

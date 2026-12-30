@@ -349,7 +349,6 @@ describe("GH-350 m2 TC-ZONE-007 the 3+3 fixture and the fourth-probe trap", () =
   });
 });
 
-
 describe("GH-421 the switch-or-park layer evaluates declared zones only", () => {
   test("a UTC window switches with zone facts and does nothing when the zone is unknown", () => {
     const rules = {

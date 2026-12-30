@@ -1198,7 +1198,6 @@ describe("GH-420 resident-daemon provider observation duty", () => {
   });
 });
 
-
 describe("GH-421 the daemon lane carries seatSwitches forward as additive bounded state", () => {
   test("a previous lane record's seatSwitches ride the new delivering, liveness, and terminal records", async () => {
     const { root, store } = isolation();
@@ -1248,7 +1247,9 @@ describe("GH-421 the daemon lane carries seatSwitches forward as additive bounde
       expect(
         lanes.records
           .filter((record) => record.spawnOrdinal === 2)
-          .every((record) => record.seatSwitches?.some((entry) => entry.switchId === switched.switchId)),
+          .every((record) =>
+            record.seatSwitches?.some((entry) => entry.switchId === switched.switchId),
+          ),
       ).toBe(true);
     } finally {
       removeRoot(root);

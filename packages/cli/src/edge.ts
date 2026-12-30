@@ -4826,20 +4826,15 @@ const switchedFactForLane = (input: {
   readonly dispatch?: import("@delivery-os/core/contracts").DispatchLaneRecord;
   readonly daemon?: import("@delivery-os/core/contracts").DaemonLaneRecord;
 }): import("@delivery-os/core/contracts").DispatchSwitchedFact | undefined => {
-  const openOf = (switches: readonly import("@delivery-os/core/contracts").DispatchSeatSwitch[] | undefined) =>
-    (switches ?? []).filter((entry) => entry.endedAt === undefined);
+  const openOf = (
+    switches: readonly import("@delivery-os/core/contracts").DispatchSeatSwitch[] | undefined,
+  ) => (switches ?? []).filter((entry) => entry.endedAt === undefined);
   const dispatchOpen = openOf(input.dispatch?.seatSwitches);
   const chosen = dispatchOpen.length > 0 ? dispatchOpen : openOf(input.daemon?.seatSwitches);
   if (chosen.length === 0) return undefined;
-  const bySeat = new Map<
-    string,
-    import("@delivery-os/core/contracts").DispatchSeatSwitch
-  >();
+  const bySeat = new Map<string, import("@delivery-os/core/contracts").DispatchSeatSwitch>();
   for (const entry of chosen) bySeat.set(entry.seat, entry);
-  const bindingBySeat = new Map<
-    string,
-    import("@delivery-os/core/contracts").SeatBindingEntry
-  >();
+  const bindingBySeat = new Map<string, import("@delivery-os/core/contracts").SeatBindingEntry>();
   for (const entry of input.dispatch?.seats?.entries ?? []) {
     if (entry.seat !== null) bindingBySeat.set(entry.seat, entry);
   }
@@ -10140,7 +10135,9 @@ export const createLanesCommandRuntime = (
     if (heldRead.ok) {
       for (const record of heldRead.records) heldLandings[record.changeRef] = record;
     }
-    const dispatchJoinRecords: readonly import("@delivery-os/core/contracts").DispatchLaneRecord[] | undefined =
+    const dispatchJoinRecords:
+      | readonly import("@delivery-os/core/contracts").DispatchLaneRecord[]
+      | undefined =
       alreadyRead !== undefined
         ? alreadyRead
         : (() => {

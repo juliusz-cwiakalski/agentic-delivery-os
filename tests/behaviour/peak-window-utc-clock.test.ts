@@ -191,7 +191,6 @@ describe("TC-PAUSE-090 the UTC boundary matrix flips exactly at the declared ins
   });
 });
 
-
 describe("GH-421 the switch-or-park decision uses the same UTC boundary", () => {
   test("the affected seat switches at the open bound and nothing switches at the effective end", () => {
     const day = Date.parse("2026-11-13T00:00:00.000Z");

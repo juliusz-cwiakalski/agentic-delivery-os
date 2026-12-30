@@ -73,7 +73,9 @@ describe("GH-421 TC-11 lanes shows quota-exhausted and balance-below-floor parks
     expect(quotaLane?.until).toBe(RESET);
 
     const { makeFacts, REPO_A } = await import("../fixtures/queue/schedule/harness");
-    const { computeQueueSchedule } = await import("../../packages/core/src/domain/queue-precedence");
+    const { computeQueueSchedule } = await import(
+      "../../packages/core/src/domain/queue-precedence"
+    );
     const { createParkRecord, foldLanes } = await import("../../packages/core/src/domain/index");
     const ref = "GH-295";
     const record = createParkRecord({

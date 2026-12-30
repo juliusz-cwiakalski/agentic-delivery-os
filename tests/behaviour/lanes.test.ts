@@ -360,8 +360,9 @@ describe("GH-421 TC-14 switched lane facts on lanes list and show", () => {
     const listed = await runLanes(["lanes", "list", "--json"], folded);
     expect(listed.exitCode).toBe(0);
     const listEnvelope = JSON.parse(listed.stdout) as { data: QueueLanesData };
-    expect(listEnvelope.data.lanes.find((candidate) => candidate.ref === "GH-320")?.switched)
-      .toBeDefined();
+    expect(
+      listEnvelope.data.lanes.find((candidate) => candidate.ref === "GH-320")?.switched,
+    ).toBeDefined();
   });
 
   test("the real lanes edge joins the newest dispatch.lane open switch", async () => {

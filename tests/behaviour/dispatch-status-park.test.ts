@@ -265,9 +265,7 @@ describe("GH-421 TC-08 switched seats and extended park causes on dispatch statu
       probe: () => "live",
     });
     const closedResult = await readOperatorStatus({
-      store: storeOf([
-        laneRecord({ seatSwitches: [{ ...openSeatSwitch, endedAt: NOW }] }),
-      ]).store,
+      store: storeOf([laneRecord({ seatSwitches: [{ ...openSeatSwitch, endedAt: NOW }] })]).store,
       repository: REPOSITORY,
       ref: "GH-413",
       probe: () => "live",

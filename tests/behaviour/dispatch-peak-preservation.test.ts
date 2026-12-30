@@ -48,7 +48,6 @@ describe("TC-PEAK-037 a complete episode preserves the session and the work", ()
   }, 30_000);
 });
 
-
 /* ------------------------------------------------------------------------- */
 /* GH-421 TC-02 — preserved-state restart on the substituted seat             */
 /* ------------------------------------------------------------------------- */
@@ -110,8 +109,18 @@ describe("GH-421 TC-02 a seat switch restarts the same session without a second 
         ok: true,
         value: {
           readings: [
-            { kind: "session-traffic", status: "sourced", value: 1, observedAt: new Date(nowMs).toISOString() },
-            { kind: "process", status: "sourced", value: 1, observedAt: new Date(nowMs).toISOString() },
+            {
+              kind: "session-traffic",
+              status: "sourced",
+              value: 1,
+              observedAt: new Date(nowMs).toISOString(),
+            },
+            {
+              kind: "process",
+              status: "sourced",
+              value: 1,
+              observedAt: new Date(nowMs).toISOString(),
+            },
           ],
         },
       }),

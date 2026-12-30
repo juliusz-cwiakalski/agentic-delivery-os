@@ -67,9 +67,9 @@ describe("TC-EVT-002 the served surface carries the v3 taxonomy", () => {
     ]);
     const kinds = described.data?.topics[0]?.kinds ?? [];
     expect(kinds.map((kind) => kind.name)).toEqual(
-      TAXONOMY.topics.find((topic) => topic.name === "dispatch.attempt")?.kinds.map(
-        (kind) => kind.name,
-      ),
+      TAXONOMY.topics
+        .find((topic) => topic.name === "dispatch.attempt")
+        ?.kinds.map((kind) => kind.name),
     );
   });
 

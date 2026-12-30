@@ -382,7 +382,6 @@ describe("GH-527 AC-05 the dispatch watch honors the weekday window and its Satu
   }, 30_000);
 });
 
-
 /* ------------------------------------------------------------------------- */
 /* GH-421 TC-01 — a peak-window seat switch at the next spawn                 */
 /* ------------------------------------------------------------------------- */
@@ -607,10 +606,12 @@ const createSeatSwitchFixture = (options: {
   };
 };
 
-const laneFrames = (records: readonly {
-  readonly state: "active" | "terminal";
-  readonly seatSwitches?: readonly unknown[];
-}[]) => {
+const laneFrames = (
+  records: readonly {
+    readonly state: "active" | "terminal";
+    readonly seatSwitches?: readonly unknown[];
+  }[],
+) => {
   const projector = createEventProjector();
   projector.project([]);
   return projector.project(
@@ -674,8 +675,9 @@ describe("GH-421 TC-01 a peak-window seat switch at the next spawn", () => {
         switchedAt: "2026-11-12T06:00:00.000Z",
       });
       expect(fixture.switchesSeen).toEqual(["switch-GH-413-pm-1"]);
-      const switched = laneFrames(lanes.records)
-        .filter((frame) => frame.topic === "dispatch.attempt" && frame.kind === "switched");
+      const switched = laneFrames(lanes.records).filter(
+        (frame) => frame.topic === "dispatch.attempt" && frame.kind === "switched",
+      );
       expect(switched).toHaveLength(1);
       expect(switched[0]?.taxonomyVersion).toBe("v3");
       expect(switched[0]?.payload).toMatchObject({

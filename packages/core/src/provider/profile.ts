@@ -729,7 +729,8 @@ export const substituteSeat = (
     name === undefined ? undefined : input.profiles.profiles[name];
   const baseProfileName =
     input.fromProfile ??
-    (order.find((name) => profileOf(name)?.seats[input.seat] !== undefined) ?? order[0]);
+    order.find((name) => profileOf(name)?.seats[input.seat] !== undefined) ??
+    order[0];
   const baseProfile = profileOf(baseProfileName);
   const declaredModel = baseProfile?.seats[input.seat]?.model;
   const fromModel = input.fromModel ?? declaredModel;

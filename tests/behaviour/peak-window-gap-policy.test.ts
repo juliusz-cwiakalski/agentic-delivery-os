@@ -258,7 +258,6 @@ describe("GH-420 TC-06 the committed subscription projection schedule", () => {
   });
 });
 
-
 describe("GH-421 the switch-or-park layer honors the committed window gap", () => {
   for (const profile of PROFILES) {
     test(`${profile}: the gap switches nothing and the late open switches the affected seat with no park`, () => {

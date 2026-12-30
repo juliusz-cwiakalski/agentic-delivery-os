@@ -98,11 +98,7 @@ export const dispatchStatusParkFact = (
 ): DispatchStatusParkFact | undefined => {
   for (let index = parks.length - 1; index >= 0; index -= 1) {
     const park = parks[index];
-    if (
-      park === undefined ||
-      park.ref !== ref ||
-      !STATUS_PARK_FACT_CAUSES.includes(park.cause)
-    ) {
+    if (park === undefined || park.ref !== ref || !STATUS_PARK_FACT_CAUSES.includes(park.cause)) {
       continue;
     }
     if (park.recoveryState !== "parked" && park.recoveryState !== "clear-observed") {

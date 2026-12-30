@@ -438,7 +438,6 @@ describe("GH-377 TC-PROFILE-078 a never-parked state yields the identical decisi
   });
 });
 
-
 /* ------------------------------------------------------------------------- *
  * GH-421 TC-07 — return between sessions, bounded lane records, pre-change
  * absence.
@@ -598,8 +597,7 @@ describe("GH-421 TC-07 return between sessions and bounded lane records", () => 
     let nowMs = Date.parse("2026-11-12T10:30:00.000Z");
     const peakPause = {
       parkedRefs: () => [],
-      rulesFor: (profile: string) =>
-        profile === "delivery" ? SINGLE_WINDOW_RULES : undefined,
+      rulesFor: (profile: string) => (profile === "delivery" ? SINGLE_WINDOW_RULES : undefined),
       nowMs: () => nowMs,
       nowIso: () => new Date(nowMs).toISOString(),
       stop: async () => "preserved" as const,
@@ -691,9 +689,7 @@ describe("GH-421 TC-07 return between sessions and bounded lane records", () => 
       seatSwitches: closedEight,
       recordedAt: "2026-11-12T06:30:00.000Z",
     });
-    expect(
-      appendDaemonLane(daemonStore.store, daemonStore.fenceToken, seededDaemon).ok,
-    ).toBe(true);
+    expect(appendDaemonLane(daemonStore.store, daemonStore.fenceToken, seededDaemon).ok).toBe(true);
     const daemonStops: string[] = [];
     try {
       const daemonCapResult = await runSupervisionCycle({
@@ -713,8 +709,7 @@ describe("GH-421 TC-07 return between sessions and bounded lane records", () => 
           nowIso: () => new Date(daemonNow).toISOString(),
           peakPause: {
             parkedRefs: () => [],
-            rulesFor: (profile) =>
-              profile === "delivery" ? SINGLE_WINDOW_RULES : undefined,
+            rulesFor: (profile) => (profile === "delivery" ? SINGLE_WINDOW_RULES : undefined),
             nowMs: () => daemonNow,
             nowIso: () => new Date(daemonNow).toISOString(),
             stop: async (input) => {
@@ -792,8 +787,18 @@ describe("GH-421 TC-07 return between sessions and bounded lane records", () => 
         ok: true,
         value: {
           readings: [
-            { kind: "session-traffic", status: "sourced", value: 1, observedAt: new Date(dispatchNow).toISOString() },
-            { kind: "process", status: "sourced", value: 1, observedAt: new Date(dispatchNow).toISOString() },
+            {
+              kind: "session-traffic",
+              status: "sourced",
+              value: 1,
+              observedAt: new Date(dispatchNow).toISOString(),
+            },
+            {
+              kind: "process",
+              status: "sourced",
+              value: 1,
+              observedAt: new Date(dispatchNow).toISOString(),
+            },
           ],
         },
       }),
@@ -865,7 +870,12 @@ describe("GH-421 TC-07 return between sessions and bounded lane records", () => 
         recoveryAdmission: "budget-only",
         escalate: () => {},
         seatsForLane: () => [
-          { seat: "pm", provider: "coding-plan", model: "coding-plan/claude-opus", profile: "delivery" },
+          {
+            seat: "pm",
+            provider: "coding-plan",
+            model: "coding-plan/claude-opus",
+            profile: "delivery",
+          },
         ],
         seatSubstitute: () => ({
           seat: "pm",

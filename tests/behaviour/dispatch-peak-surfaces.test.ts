@@ -54,7 +54,9 @@ describe("GH-421 TC-09 dispatched surfaces expose switched and extended park sta
       "switchedSeats=pm:deepseek:deepseek/deepseek-reasoner@backup:substituted=true:bound=coding-plan/coding-plan/claude-opus",
     );
     expect(renderLanesHuman(base)).not.toContain("switched=true");
-    expect(renderLanesHuman(base)).toBe(renderLanesHuman(lanesReadFor({ cause: "peak-window", until: UNTIL, leased: true })));
+    expect(renderLanesHuman(base)).toBe(
+      renderLanesHuman(lanesReadFor({ cause: "peak-window", until: UNTIL, leased: true })),
+    );
   }, 30_000);
 });
 

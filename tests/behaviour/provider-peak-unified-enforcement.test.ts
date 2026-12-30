@@ -554,7 +554,6 @@ describe("GH-529 TC-03 the in-flight watch consumes the same effective policy ru
   });
 });
 
-
 describe("GH-421 the switch-or-park layer consumes the same effective rules", () => {
   test("an open effective window switches an affected seat to a later eligible profile; a disabled profile switches and parks nothing", () => {
     const rules: ProviderProfilePeakRules = {

@@ -908,7 +908,11 @@ export const createEventProjector = (options: EventProjectorOptions = {}): Event
             ? undefined
             : (emittedSwitchIds.get(switchKey(candidate.topic, candidate.lane)) ??
               new Set<string>());
-        if (switchSet !== undefined && candidate.switchId !== undefined && switchSet.has(candidate.switchId)) {
+        if (
+          switchSet !== undefined &&
+          candidate.switchId !== undefined &&
+          switchSet.has(candidate.switchId)
+        ) {
           candidate.commit();
           continue;
         }

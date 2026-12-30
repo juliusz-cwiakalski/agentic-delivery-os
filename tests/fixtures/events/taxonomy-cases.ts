@@ -11,15 +11,7 @@
 /** The declared kind order per event topic (DEC-A; GH-294 TDR-0029 D2 for v2). */
 export const CONTRACT_KINDS = {
   "queue.graph": ["entry", "dependency-edge", "release", "remove", "park-edge"],
-  "dispatch.attempt": [
-    "started",
-    "refused",
-    "completed",
-    "stop",
-    "parked",
-    "resumed",
-    "switched",
-  ],
+  "dispatch.attempt": ["started", "refused", "completed", "stop", "parked", "resumed", "switched"],
   "phase.state": ["began", "completed", "reopened"],
   "blockers.state": ["published", "updated", "cleared"],
 } as const;

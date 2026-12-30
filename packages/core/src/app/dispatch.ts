@@ -560,10 +560,7 @@ export type DispatchPeakWatchPorts = {
     readonly seatSwitches: readonly DispatchSeatSwitch[];
   }) => readonly PeakWatchSeatBinding[];
   /** Whether a bound provider/provider condition is clear at a session boundary. */
-  readonly availabilityFor?: (
-    profile: string | undefined,
-    provider: string,
-  ) => boolean | undefined;
+  readonly availabilityFor?: (profile: string | undefined, provider: string) => boolean | undefined;
   /** Deterministic switch identity factory. */
   readonly newSwitchId?: (input: { readonly ref: string; readonly seat: string }) => string;
   /** Called after a seat switch lands so the app layer can update its binding context. */
@@ -1606,7 +1603,9 @@ const runDispatchOnce = async (
       const closed = reconciled.filter(
         (entry) =>
           entry.endedAt !== undefined &&
-          seatSwitches.some((open) => open.switchId === entry.switchId && open.endedAt === undefined),
+          seatSwitches.some(
+            (open) => open.switchId === entry.switchId && open.endedAt === undefined,
+          ),
       );
       seatSwitches = reconciled;
       if (closed.length > 0) {
