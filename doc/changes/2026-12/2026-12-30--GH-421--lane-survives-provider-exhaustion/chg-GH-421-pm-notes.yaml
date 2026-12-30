@@ -380,3 +380,19 @@ notes:
       lanes, AC-03/AC-04/AC-05/AC-06) dispatched to @coder.
     type: info
     date: "2026-12-30"
+  - text: >-
+      PH-02 complete (executor coder): steps PH-02-S01 (commit da14a720c),
+      PH-02-S02 (commit 1b6b641e5) and PH-02-S03 (commit 80eb58642) landed;
+      handover PH-02 confirmed. Verify: cmd-park 25 files 285 pass; cmd-taxonomy
+      16 files 90 pass; pnpm typecheck exit 0; preflight exit 0 (green
+      change.preflight.v1 recorded; log tmp/tmpdir/gh421-preflight.log).
+      Park-cause vocabulary extended 6->8 with pairs and edge/command release
+      grammar; shared watch parks peak-window/quota-exhausted/balance-below-floor
+      and resumes preserved state at window end/reset (balance never auto-resumes
+      and ends as classified stop naming below-floor:top-up); projection
+      fixtures extended. No deviations; known path-only lint red
+      change.paths.unmodified remains non-clearable mid-delivery. Phase commit
+      carries PH-02. Open risk: production unexpiredStandingPark stays
+      peak-window-only (undeclared PH-02 path).
+    type: info
+    date: "2026-12-30"
