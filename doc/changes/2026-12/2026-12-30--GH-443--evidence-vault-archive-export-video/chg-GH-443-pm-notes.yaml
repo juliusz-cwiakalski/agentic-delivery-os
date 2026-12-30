@@ -1,0 +1,33 @@
+change_id: GH-443
+title: "Evidence vault: archive, export and video (structured change artifacts, T8)"
+branch: feat/GH-443/evidence-vault-archive-export-video
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "Start (not a resume) 2026-12-30: no change folder existed for GH-443 (workflow status answered fallback.internal, summary 'no change folder contains --GH-443--'), no GH-443 branch existed, and no pull request existed. Worktree was detached at main-tools tip fad74b3ca4defef6c5a7c1f158ad02de14fce52f, equal to main-tools and origin/main-tools; branch feat/GH-443/evidence-vault-archive-export-video created from that tip; change folder doc/changes/2026-12/2026-12-30--GH-443--evidence-vault-archive-export-video/ created."
+    type: info
+    date: "2026-12-30"
+  - text: "Intake. Ticket GH-443 is OPEN with labels change, priority:low and milestone 'M6: Efficient change delivery' (number 7) attached. Dependencies: GH-438 (T5 evidence vault) is delivered and present on main-tools. Design pack doc/planning/concepts/structured-change-artifacts/ present; T8 scope per ticket and design docs 17-roadmap (T8), 14-review-decisions (decision 57), 15-classification-and-rounds, 09-open-points (Q65), 08-migration: archive and unpack the evidence of a change as one package with its metadata, export to another place, and video as a kind of evidence. Done when: evidence and metadata archive as one package, the package exports to another place, video is accepted as a kind of evidence, and an unpacked change restores its evidence byte for byte (100 percent). Non-goals: the T5 vault commands/retention/caps, independent collector identity, cost records. Spec cross-check: doc/spec/features/feature-verify-gates.md (host-level evidence vault section) and feature-state-layer.md specify the delivered vault under <project state root>/evidence/ keyed by repository id, qualified change id, attempt/run id and content hash; no archive, export or video surface exists yet. Likely doc reconciliation surfaces: feature-verify-gates.md, feature-state-layer.md, feature-cli-entrypoint.md, feature-delivery-lifecycle.md, feature-agents-and-commands.md, doc/guides/change-lifecycle.md, CLI registry and M6 reference pages. No blocking requirement gap found; next: record intake completion and delegate contract authoring to @contract-author."
+    type: info
+    date: "2026-12-30"
+  - text: "Contract authored by @contract-author through the contract family: initial revision 2 (commits 3d9db1f2f, 6ce7f7f26 set) then revision 4 (54e82de5c set, 5bf144a2c revise) to discharge flag add-ons. Sections: 7 criteria AC-01..AC-07, 7 facts VFACT-01..VFACT-07, 11 decisions DEC-01..DEC-08 + OQ-01..OQ-04 (defaults applied), 10 proof obligations PROOF-01..PROOF-10, 5 phases PH-01..PH-05 (PH-04 executor doc-syncer), 8 commands, 3 notes, 6 risks. Scope: eight evidence verbs (archive/unpack/export plus get --out), delivery.evidence.package.v1 deterministic JSON+base64 package sorted by content-hash ref with per-entry checks, destination/vault-internal refusal and idempotent byte-for-byte unpack restore, closed kinds [evidence, test-execution, video] with video first-class, unchanged T5 vault invariants, no state record kind/schema/migration, spec/registry/doc pin reconciliation and five-package minor changeset. Add-ons: AC-08/PROOF-08/PH-05-S04 rollback scope and additive-only; cmd-consumer-check PH-05-S03; cmd-characterization-baseline PH-01-S03 first step. Gates: lint change pass, plan validate valid/full/readyForDevelopment=true, preflight pass 8 checks 0 misses (68 commands, 10 obligations)."
+    type: info
+    date: "2026-12-30"
+  - text: "Flags classified via contract classify (commits 6aacc2580, 3f2c2a9e0): PM role confirmed contract, thin-coverage, first-of-a-kind; owner role confirmed irreversible (.changeset/** surface, owner-authored ticket and standing autonomous delivery direction; owner sign-off remains a DoD owner gate). History-only proposals data, security, protected-path, environment-bound and the contract-file first-of-a-kind proposal from the diff were left unconfirmed; no removals recorded."
+    type: info
+    date: "2026-12-30"
+  - text: "Fold progressed intake -> contract -> preflight -> pre_code_read through workflow next with the tracker observation readable once GITHUB_TOKEN was supplied from the authenticated gh CLI (commits 67d5a0632 intake, 8c5aac0c8 contract, 053dca0c7 preflight). State pre_code_read, shape phased, flags irreversible, contract, thin-coverage, first-of-a-kind. Review rounds allowed pre-code-reader round 1: allowed=yes. Next: delegate @readiness-reviewer pre-code read round 1."
+    type: info
+    date: "2026-12-30"
