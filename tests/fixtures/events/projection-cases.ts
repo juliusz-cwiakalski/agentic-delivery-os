@@ -245,6 +245,46 @@ export const projectionCaseRecords = (): readonly StateRecord[] => {
       episodeId: "episode-701",
       recordedAt: RECORDED_AT,
     }),
+    // GH-421: a quota-exhausted park emits stop + parked + park-edge with
+    // reason quota-exhausted and until equal to the limit reset.
+    record("queue.park", "queue.parks:GH-702:quota", {
+      schema: "delivery.queue.park.v1",
+      ref: "GH-702",
+      repository: "github.com/example/repo",
+      cause: "quota-exhausted",
+      conditionType: "provider-window",
+      condition: { type: "provider-window", expiresAt: "2026-11-12T11:00:00.000Z" },
+      recheckMs: 60_000,
+      evaluatedAt: RECORDED_AT,
+      recoveryState: "parked",
+      providerProfile: "profile-a",
+      until: "2026-11-12T11:00:00.000Z",
+      graceDeadline: "2026-11-12T10:05:00.000Z",
+      windowEnd: "2026-11-12T11:00:00.000Z",
+      stoppedAt: RECORDED_AT,
+      preservation: "preserved",
+      episodeId: "episode-702",
+      recordedAt: RECORDED_AT,
+    }),
+    // GH-421: a balance-below-floor park maps provider-quota, carries no
+    // expiry, and emits only park-edge with until absent.
+    record("queue.park", "queue.parks:GH-703:balance", {
+      schema: "delivery.queue.park.v1",
+      ref: "GH-703",
+      repository: "github.com/example/repo",
+      cause: "balance-below-floor",
+      conditionType: "provider-quota",
+      condition: { type: "provider-quota" },
+      recheckMs: 300_000,
+      evaluatedAt: RECORDED_AT,
+      recoveryState: "parked",
+      providerProfile: "profile-a",
+      graceDeadline: "2026-11-12T10:05:00.000Z",
+      stoppedAt: RECORDED_AT,
+      preservation: "preserved",
+      episodeId: "episode-703",
+      recordedAt: RECORDED_AT,
+    }),
   ];
 };
 
@@ -300,6 +340,26 @@ export const recoveredParkRecord = (): readonly StateRecord[] => {
       sessionRef: "session-gh700",
       branch: "feat/GH-294/provider-peak-pausing",
       episodeId: "episode-700",
+      recordedAt: RECORDED_AT,
+    }),
+    // GH-421: a recovered quota-exhausted park emits resumed at the reset.
+    record("queue.park", "queue.parks:GH-702:quota", {
+      schema: "delivery.queue.park.v1",
+      ref: "GH-702",
+      repository: "github.com/example/repo",
+      cause: "quota-exhausted",
+      conditionType: "provider-window",
+      condition: { type: "provider-window", expiresAt: "2026-11-12T11:00:00.000Z" },
+      recheckMs: 60_000,
+      evaluatedAt: RECORDED_AT,
+      recoveryState: "recovered",
+      recoveredAt: "2026-11-12T11:00:01.000Z",
+      providerProfile: "profile-a",
+      until: "2026-11-12T11:00:00.000Z",
+      preservation: "preserved",
+      sessionRef: "session-gh702",
+      branch: "feat/GH-421/lane-survives-provider-exhaustion",
+      episodeId: "episode-702",
       recordedAt: RECORDED_AT,
     }),
   ];

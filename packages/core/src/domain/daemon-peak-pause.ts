@@ -498,21 +498,58 @@ export const decidePeakWatch = (input: {
     const effective = effectivePeakSeats(lane);
     if (effective.length === 0) {
       // A lane with no resolved seat bindings cannot substitute; route the
-      // base-profile open window to the delivered park path.
+      // base-profile open window or observed provider condition to the
+      // delivered park path.
       const openState = stateForLane();
-      if (openState.rules === undefined || !openState.open) continue;
-      stops.push(
-        stopFor(
-          {
-            cause: "peak-window",
-            conditionType: "provider-window",
-            until: openState.windowEnd,
-            windowEnd: openState.windowEnd,
-            graceSeconds: openState.rules.graceSecondsDefault,
-          },
-          baseProfile,
-        ),
-      );
+      if (openState.rules !== undefined && openState.open) {
+        stops.push(
+          stopFor(
+            {
+              cause: "peak-window",
+              conditionType: "provider-window",
+              until: openState.windowEnd,
+              windowEnd: openState.windowEnd,
+              graceSeconds: openState.rules.graceSecondsDefault,
+            },
+            baseProfile,
+          ),
+        );
+        continue;
+      }
+      const observed = input.conditionsFor?.({
+        profile: baseProfile,
+        ...(lane.providers?.[0] === undefined ? {} : { provider: lane.providers[0] }),
+        nowMs: input.nowMs,
+      });
+      if (observed === undefined) continue;
+      const graceSeconds = openState.rules?.graceSecondsDefault ?? DEFAULT_WATCH_GRACE_SECONDS;
+      if (observed.kind === "quota-exhausted") {
+        stops.push(
+          stopFor(
+            {
+              cause: "quota-exhausted",
+              conditionType: "provider-window",
+              until: observed.resetAt,
+              windowEnd: observed.resetAt,
+              graceSeconds,
+            },
+            baseProfile,
+          ),
+        );
+      } else {
+        stops.push(
+          stopFor(
+            {
+              cause: "balance-below-floor",
+              conditionType: "provider-quota",
+              ...(observed.topUp === undefined ? {} : { topUp: observed.topUp }),
+              windowEnd: "",
+              graceSeconds,
+            },
+            baseProfile,
+          ),
+        );
+      }
       continue;
     }
     const affected: { readonly seat: EffectivePeakSeat; readonly condition: SeatCondition }[] = [];
@@ -607,6 +644,7 @@ export const decidePeakStops = (input: {
   /** Refs holding an active `peak-window` park; already parked lanes are skipped (exactly once per episode). */
   readonly parkedRefs: readonly string[];
   readonly newEpisodeId: PeakEpisodeIdFactory;
+  readonly conditionsFor?: PeakConditionLookup;
 }): readonly PeakStopDecision[] => decidePeakWatch(input).stops;
 
 /** The injected stop seam: requests the lane's bounded-grace stop and resolves with the preservation outcome. */

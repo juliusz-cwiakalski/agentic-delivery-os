@@ -82,6 +82,49 @@ const ownerHoldPark = (ref: string): Record<string, unknown> => ({
   recordedAt: NOW,
 });
 
+/** GH-421: a quota-exhausted park with until equal to the limit reset. */
+const quotaPark = (ref: string, recoveredAt?: string): Record<string, unknown> => ({
+  schema: "delivery.queue.park.v1",
+  ref,
+  repository: "github.com/example/repo",
+  cause: "quota-exhausted",
+  conditionType: "provider-window",
+  condition: { type: "provider-window", expiresAt: "2026-11-12T11:00:00.000Z" },
+  recheckMs: 60_000,
+  evaluatedAt: NOW,
+  recoveryState: recoveredAt === undefined ? "parked" : "recovered",
+  ...(recoveredAt === undefined ? {} : { recoveredAt }),
+  providerProfile: "profile-a",
+  until: "2026-11-12T11:00:00.000Z",
+  graceDeadline: "2026-11-12T10:05:00.000Z",
+  windowEnd: "2026-11-12T11:00:00.000Z",
+  stoppedAt: NOW,
+  preservation: "preserved",
+  sessionRef: `session-${ref}`,
+  branch: "feat/GH-421/lane-survives-provider-exhaustion",
+  episodeId: `episode-${ref}`,
+  recordedAt: NOW,
+});
+
+/** GH-421: a balance-below-floor park with no expiry and no automatic resume. */
+const balancePark = (ref: string): Record<string, unknown> => ({
+  schema: "delivery.queue.park.v1",
+  ref,
+  repository: "github.com/example/repo",
+  cause: "balance-below-floor",
+  conditionType: "provider-quota",
+  condition: { type: "provider-quota" },
+  recheckMs: 300_000,
+  evaluatedAt: NOW,
+  recoveryState: "parked",
+  providerProfile: "profile-a",
+  graceDeadline: "2026-11-12T10:05:00.000Z",
+  stoppedAt: NOW,
+  preservation: "preserved",
+  episodeId: `episode-${ref}`,
+  recordedAt: NOW,
+});
+
 /** The delivered v1 kind switch with its mandated default-ignore branch. */
 const V1_DISPATCH_KINDS = new Set(["started", "refused", "completed"]);
 const V1_GRAPH_KINDS = new Set(["entry", "dependency-edge", "release", "remove"]);
@@ -276,6 +319,80 @@ describe("TC-PAUSE-063 v1-consumer compatibility under taxonomy v2", () => {
         "recordedAt",
       ]);
       expect(frames[0]?.sequence).toBe(1);
+    } finally {
+      await harness.stop();
+      harness.close();
+    }
+  });
+
+  test("GH-421: a quota-exhausted park emits stop, parked with until reset, and park-edge; its recovery emits resumed", async () => {
+    const harness = await createEventHarness({ label: "v2compat-quota" });
+    try {
+      const client = await harness.connect();
+      client.subscribe("dispatch.attempt");
+      client.subscribe("queue.graph");
+      await Promise.resolve();
+      await harness.step();
+
+      appendRaw(harness, "queue.park", "queue.parks:GH-805:quota", quotaPark("GH-805"));
+      await harness.step();
+      const frames = eventFrames(client.drain());
+      expect(frames.map((frame) => `${frame.topic}/${frame.kind}`)).toEqual([
+        "dispatch.attempt/stop",
+        "dispatch.attempt/parked",
+        "queue.graph/park-edge",
+      ]);
+      const parked = frames.find((frame) => frame.kind === "parked");
+      expect(parked?.payload).toMatchObject({
+        ref: "GH-805",
+        reason: "quota-exhausted",
+        until: "2026-11-12T11:00:00.000Z",
+      });
+      const edge = frames.find((frame) => frame.kind === "park-edge");
+      expect(edge?.payload).toMatchObject({
+        ref: "GH-805",
+        cause: "quota-exhausted",
+        until: "2026-11-12T11:00:00.000Z",
+      });
+
+      appendRaw(
+        harness,
+        "queue.park",
+        "queue.parks:GH-805:quota",
+        quotaPark("GH-805", "2026-11-12T11:00:01.000Z"),
+      );
+      await harness.step();
+      const after = eventFrames(client.drain());
+      expect(after.map((frame) => frame.kind)).toEqual(["resumed"]);
+      expect(after[0]?.payload).toMatchObject({ reDispatched: false });
+    } finally {
+      await harness.stop();
+      harness.close();
+    }
+  });
+
+  test("GH-421: a balance-below-floor park emits only park-edge with until absent", async () => {
+    const harness = await createEventHarness({ label: "v2compat-balance" });
+    try {
+      const client = await harness.connect();
+      client.subscribe("dispatch.attempt");
+      client.subscribe("queue.graph");
+      await Promise.resolve();
+      await harness.step();
+
+      appendRaw(harness, "queue.park", "queue.parks:GH-806:balance", balancePark("GH-806"));
+      await harness.step();
+      const frames = eventFrames(client.drain());
+      expect(frames.map((frame) => `${frame.topic}/${frame.kind}`)).toEqual([
+        "queue.graph/park-edge",
+      ]);
+      expect(Object.keys(frames[0]?.payload as Record<string, unknown>)).toEqual([
+        "ref",
+        "cause",
+        "episodeId",
+        "recordedAt",
+      ]);
+      expect(frames[0]?.payload).toMatchObject({ ref: "GH-806", cause: "balance-below-floor" });
     } finally {
       await harness.stop();
       harness.close();
