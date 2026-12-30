@@ -256,3 +256,24 @@ notes:
       the plan and preflights, and runs targeted pre-code reading round 3.
     type: info
     date: "2026-12-30"
+  - text: >-
+      Contract revised to revision 7 (commit 37bd3b6ab) addressing round 2
+      findings: RFIND-11 declared `tests/types/queue-scheduling.type-test.ts`
+      (PH-02-S01, ParkCauseUnion extended to 8 causes) and
+      `tests/conformance/dispatch/dispatch-parity-lane-resume.test.ts`
+      (PH-01-S01/S03 and cmd-switch, ACTIVE_KEYS/TERMINAL_KEYS updated for
+      seatSwitches) with false impactAnswers removed; RFIND-12 retargeted
+      PROOF-13 to TC-21 (`tests/checks/doc-conformance.test.ts`, cmd-docs);
+      RFIND-13 aligned the shared switch-or-park layer to inject the profile
+      seat-substitution seam from app-layer callers while
+      `packages/core/src/domain/daemon-peak-pause.ts` stays limited to
+      `../provider/peak.js`. Identifiers preserved including TC-35; OQ-01..05
+      unchanged. Gates: `jaiship lint change GH-421` pass 0 findings, `jaiship
+      plan validate GH-421` valid tier=full readyForDevelopment=true, `jaiship
+      preflight GH-421` pass 8 checks 0 misses (log
+      .ai/local/contract-author/preflight5.out), impact scan missing 0. Fold
+      advanced contract -> pre_code_read via workflow next. Round 3
+      allowed=yes (ceiling 3). Next: targeted pre-code reading round 3 via
+      @readiness-reviewer on contract revision 7.
+    type: info
+    date: "2026-12-30"
