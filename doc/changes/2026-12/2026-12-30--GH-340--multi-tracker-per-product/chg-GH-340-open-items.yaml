@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-340"
-revision: 2
+revision: 3
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-70ca17389da1cf6c8bf124fd0ddd0f5f"
+  key: "idem-c2182d2c4cbcd4f027ff83f989a72d82"
   outcome: "applied"
 blockers: []
 questions:
@@ -19,4 +19,8 @@ questions:
     askedAt: "2026-12-30T17:29:32.838Z"
     expires: "2026-12-31T00:00:00Z"
     default: "Defer the locked decision index/register edits until GH-421 releases; reapply and commit the TDR-0103 rows then."
+  - ref: 3
+    text: "owner gate: irreversible requires irreversible sign-off (.changeset/gh-340-multi-tracker-per-product-minor.md is an irreversible surface; normal-revert rollback plan, no schema/state/data migration)"
+    owner: "owner"
+    askedAt: "2026-12-30T18:18:52.124Z"
 decisions: []
