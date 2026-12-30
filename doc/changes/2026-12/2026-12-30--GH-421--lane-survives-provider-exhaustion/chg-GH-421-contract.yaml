@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-421"
-revision: 18
+revision: 19
 generatedBy: "contract path-sync@0.1.0"
 title: "Keep a running lane alive through provider exhaustion and peak windows by moving affected seats, parking only when no profile is eligible"
 kind: "feature"
@@ -199,11 +199,9 @@ work:
       goal: "The dispatch-owned watch and the resident daemon watch share one switch-or-park decision layer: a running lane's watch covers the providers its seats use for its whole life, receives the admission profile engine's pure seat-substitution seam injected from the app layer (keeping packages/core/src/domain/daemon-peak-pause.ts's only domain-to-provider import ../provider/peak.js) to move affected seats to the next eligible profile for later spawns (for both dispatch-owned and daemon-supervised lanes), issues one bounded-grace stop request and a preserved-state restart on the substituted seat in the same branch and worktree for a session already running on the affected provider without a second session, resolves production profile context per spawn or switch, returns seats to their bound providers between sessions and never mid-session, records bounded seatSwitches entries on dispatch and daemon lane records (cap DISPATCH_MAX_SEAT_SWITCHES = 8), and bumps the event taxonomy to v3 with dispatch.attempt/switched projecting exactly one switched frame per new switchId from dispatch.lane and daemon.lane records while every v2 kind and payload stays unchanged and the taxonomy fixtures, tests and goldens follow v3."
       criteria: ["AC-01", "AC-02", "AC-07", "AC-12"]
       paths:
-        - "packages/core/src/contracts/provider-profile.ts"
         - "packages/core/src/contracts/dispatch.ts"
         - "packages/core/src/contracts/taxonomy.ts"
         - "packages/core/src/provider/profile.ts"
-        - "packages/core/src/domain/harness-profile-propagation.ts"
         - "packages/core/src/domain/daemon-peak-pause.ts"
         - "packages/core/src/app/dispatch-peak-pause.ts"
         - "packages/core/src/app/dispatch.ts"
@@ -211,9 +209,7 @@ work:
         - "packages/cli/src/production.ts"
         - "tests/behaviour/dispatch-peak-watch.test.ts"
         - "tests/behaviour/dispatch-peak-preservation.test.ts"
-        - "tests/behaviour/dispatch-peak-stop-grace.test.ts"
         - "tests/behaviour/provider-profile-park-switch-revert.test.ts"
-        - "tests/behaviour/provider-profile-selection.test.ts"
         - "tests/structure/event-taxonomy-declaration.test.ts"
         - "tests/behaviour/event-taxonomy-v2-compat.test.ts"
         - "packages/core/src/contracts/daemon.ts"
@@ -239,12 +235,9 @@ work:
         - "tests/conformance/events/real-socket-subscribe.test.ts"
         - "tests/behaviour/events-subscribe-queue-graph.test.ts"
         - "tests/behaviour/events-snapshot-preserved.test.ts"
-        - "tests/golden/events-reference-page.test.ts"
         - "tests/structure/dispatch-contract.test.ts"
         - "tests/structure/port-contract-inventory.test.ts"
         - "tests/fixtures/ports/v1-contract-inventory.json"
-        - "tests/structure/provider-profile-contract.test.ts"
-        - "tests/fixtures/provider/profile/contract-inventory.json"
         - "tests/behaviour/daemon-peak-window-park.test.ts"
         - "tests/behaviour/daemon-peak-window-resume.test.ts"
         - "tests/behaviour/daemon-peak-window-isolation.test.ts"
@@ -267,10 +260,8 @@ work:
         - id: "PH-01-S01"
           action: "Implement shared switch-or-park watch in provider/profile.ts, domain/daemon-peak-pause.ts (boundary-pure; inject pure seat substitution from app callers), app/dispatch-peak-pause.ts, dispatch.ts, daemon-supervision.ts, cli/daemon-compose.ts and production.ts with lane/daemon contract fields and re-exports: switch seats for later spawns via injected seam, grace-stop and preserved-restart running sessions on same branch/worktree, return between sessions closing endedAt, record capped seatSwitches, resolve profile context per spawn/switch; update declared contract/export/parity tests; route no-eligible seats to PH-02. Details: note implementation-decision-details."
           paths:
-            - "packages/core/src/contracts/provider-profile.ts"
             - "packages/core/src/contracts/dispatch.ts"
             - "packages/core/src/provider/profile.ts"
-            - "packages/core/src/domain/harness-profile-propagation.ts"
             - "packages/core/src/domain/daemon-peak-pause.ts"
             - "packages/core/src/app/dispatch-peak-pause.ts"
             - "packages/core/src/app/dispatch.ts"
@@ -283,8 +274,6 @@ work:
             - "tests/structure/dispatch-contract.test.ts"
             - "tests/structure/port-contract-inventory.test.ts"
             - "tests/fixtures/ports/v1-contract-inventory.json"
-            - "tests/structure/provider-profile-contract.test.ts"
-            - "tests/fixtures/provider/profile/contract-inventory.json"
             - "tests/conformance/dispatch/dispatch-parity-lane-resume.test.ts"
           verify: [{cite: "cmd-switch"}, {gate: "ts-typecheck"}]
         - id: "PH-01-S02"
@@ -312,16 +301,13 @@ work:
             - "tests/conformance/events/real-socket-subscribe.test.ts"
             - "tests/behaviour/events-subscribe-queue-graph.test.ts"
             - "tests/behaviour/events-snapshot-preserved.test.ts"
-            - "tests/golden/events-reference-page.test.ts"
           verify: [{cite: "cmd-taxonomy"}, {gate: "ts-typecheck"}]
         - id: "PH-01-S03"
           action: "Extend declared peak-watch, preservation, return-to-bound, daemon/shared-decision and parity tests for TC-01/TC-02/TC-07: shared switch-or-park behavior, zero in-window calls, one grace stop with preserved restart same branch/worktree, bounded seatSwitches and switched frames, parity exact keys, TC-32/TC-33 green; update EXECUTABLE_ALLOWANCES in tests/structure/content-inventory.test.ts for new PH-01 exports; create .changeset/gh-421-lane-survives-provider-exhaustion-minor.md per DEC-08/API-08 with @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor, @delivery-os/testkit absent, non-empty summary/Rollback body, pre-existing changesets byte-identical, page versions/lockfile untouched. Details: note implementation-decision-details."
           paths:
             - "tests/behaviour/dispatch-peak-watch.test.ts"
             - "tests/behaviour/dispatch-peak-preservation.test.ts"
-            - "tests/behaviour/dispatch-peak-stop-grace.test.ts"
             - "tests/behaviour/provider-profile-park-switch-revert.test.ts"
-            - "tests/behaviour/provider-profile-selection.test.ts"
             - "tests/behaviour/daemon-peak-window-park.test.ts"
             - "tests/behaviour/daemon-peak-window-resume.test.ts"
             - "tests/behaviour/daemon-peak-window-isolation.test.ts"
@@ -351,7 +337,6 @@ work:
       paths:
         - "packages/core/src/contracts/queue.ts"
         - "packages/core/src/domain/queue-park.ts"
-        - "packages/core/src/domain/queue-precedence.ts"
         - "packages/core/src/domain/queue-lanes.ts"
         - "packages/core/src/domain/event-projection.ts"
         - "packages/core/src/app/dispatch-peak-pause.ts"
@@ -389,7 +374,6 @@ work:
           paths:
             - "packages/core/src/contracts/queue.ts"
             - "packages/core/src/domain/queue-park.ts"
-            - "packages/core/src/domain/queue-precedence.ts"
             - "packages/core/src/domain/queue-lanes.ts"
             - "packages/cli/src/edge.ts"
             - "tests/behaviour/queue-park-causes-s17.test.ts"
@@ -525,7 +509,6 @@ work:
         - "packages/core/src/domain/merge-contract-metadata.ts"
         - "packages/cli/src/production.ts"
         - "packages/cli/src/commands/verify-gates.ts"
-        - "packages/cli/src/commands/message.ts"
         - "tests/behaviour/message-pr.test.ts"
         - "tests/behaviour/message-landing.test.ts"
         - "tests/behaviour/verify-gates-parity-squash.test.ts"
@@ -542,7 +525,6 @@ work:
             - "packages/core/src/messages/delivery-text.ts"
             - "packages/core/src/domain/merge-contract-metadata.ts"
             - "packages/cli/src/production.ts"
-            - "packages/cli/src/commands/message.ts"
           verify: [{cite: "cmd-message-merge"}, {gate: "ts-typecheck"}]
         - id: "PH-04-S02"
           action: "Extend packages/core/src/contracts/verify-gates.ts with a substituted-seats name kind in VERIFY_GATES_NAME_KINDS and VERIFY_GATES_GATE_NAME_KINDS[squash-preflight] and additive optional substitutedSeats on VerifyGatesFacts; extend packages/core/src/domain/verify-gates.ts squashGate to emit a bounded citation name list naming seat, providers/models from and to and duration only when substitutions exist within VERIFY_GATES_MAX_CITATION_NAMES = 8 and VERIFY_GATES_MAX_NAME_CHARS = 120; extend packages/cli/src/commands/verify-gates.ts and production composition to populate substitutedSeats from lane switch records (dispatch.lane or daemon.lane) with an injected clock; update the port contract inventory fixture/tests and verify-gates contract test if any export or closed-list pin changes; add no policy gate or second-review reason and keep no-substitution output byte-identical."
