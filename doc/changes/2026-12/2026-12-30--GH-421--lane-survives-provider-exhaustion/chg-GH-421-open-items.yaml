@@ -1,15 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-421"
-revision: 3
+revision: 4
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-f327fd98a5b20f52d7641852aa1bb260"
+  key: "idem-1f44950a4e56202f043b185a31754560"
   outcome: "applied"
-blockers:
-  - ref: 2
-    text: "PH-01 preflight blocked outside PH-01 scope: verify commands pass (cmd-switch 24 files 303 pass, cmd-taxonomy 16 files 88 pass, pnpm typecheck green) and tests/structure/content-inventory.test.ts EXECUTABLE_ALLOWANCES updated (14 pass), but jaiship preflight GH-421 fails at work.commands.cmd-compat / tests/checks/privacy-release.test.ts (change.command.not-allowed): 55 release-affecting paths changed and no changeset exists; .changeset/gh-421-lane-survives-provider-exhaustion-minor.md is declared only in PH-06, not PH-01. Latest change.preflight.v1 outcome is red at gate commands, so step done GH-421 PH-01-S01 is refused at admission (change.ref.unresolved). PM/contract-author must unblock the changeset/preflight precondition or revise phase scope before PH-01 step landings."
-    owner: "pm"
-    due: "PH-01"
-    raisedAt: "2026-12-30T17:54:09.045Z"
+blockers: []
 questions: []
 decisions: []
