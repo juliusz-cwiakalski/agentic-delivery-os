@@ -1811,22 +1811,31 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   // GH-438: the host-level evidence vault family, appended after message.
   m6PageEntry("evidence")(
     ["evidence"],
-    "Store, inspect, read and pin verification evidence bodies in the host-level vault",
+    "Store, inspect, read, pin, archive, unpack and export verification evidence bodies in the host-level vault",
     [
       "<binary> evidence put <ref> --file <path> --kind <kind> [--trust <level>] [--role tool]",
       "<binary> evidence show <ref> [<evidence-ref>]",
-      "<binary> evidence get <ref> <evidence-ref> [--ref <evidence-ref>]",
+      "<binary> evidence get <ref> <evidence-ref> [--ref <evidence-ref>] [--out <path>]",
       "<binary> evidence list <ref>",
       "<binary> evidence keep <ref> <evidence-ref> --role pm|ceo",
+      "<binary> evidence archive <ref> --out <path>",
+      "<binary> evidence unpack <ref> --from <path>",
+      "<binary> evidence export <ref> --to <path-or-directory>",
     ],
     [
       ["--file <path>", "The body file evidence put stores (also --from-file)"],
-      ["--kind <kind>", "The evidence kind; absent reads evidence"],
+      [
+        "--kind <kind>",
+        "The evidence kind: evidence, test-execution or video; absent reads evidence",
+      ],
       ["--trust <level>", "claimed, tool-observed or independently-verified"],
       ["--role tool|pm|ceo", "put is tool-only; keep admits only pm or ceo"],
       ["--summary <text>", "A one-line summary carried on the stored record"],
       ["--ref <evidence-ref>", "The content-hash reference show/get/keep reads"],
       ["--pin", "Pin the reference with keep (no expiry or release surface in T5)"],
+      ["--out <path>", "Write the archive package or get verified raw body at this path"],
+      ["--from <path>", "The package file unpack restores"],
+      ["--to <path-or-directory>", "Export the package to a file path or existing directory"],
     ],
     [
       "<binary> evidence put GH-438 --file body.txt --kind test-execution --trust tool-observed",
@@ -1834,6 +1843,9 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
       "<binary> evidence get GH-438 <content-hash>",
       "<binary> evidence list GH-438",
       "<binary> evidence keep GH-438 <content-hash> --role pm",
+      "<binary> evidence archive GH-438 --out GH-438.evidence-package.json",
+      "<binary> evidence unpack GH-438 --from GH-438.evidence-package.json",
+      "<binary> evidence export GH-438 --to ./exports",
     ],
   ),
   // GH-542: the read-only doctor diagnosis family is mounted as the
