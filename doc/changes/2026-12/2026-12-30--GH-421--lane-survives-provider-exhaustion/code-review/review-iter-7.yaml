@@ -1,5 +1,39 @@
+version: 1
 iteration: 7
+mode: local
+work_item_ref: GH-421
+branch: feat/GH-421/lane-survives-provider-exhaustion
 status: FAIL
+reviewed_head: 293fd04c2f6b2573b1783f74bfb38a59d77f9fc3
+candidate_head: 293fd04c2f6b2573b1783f74bfb38a59d77f9fc3
+previous_reviewed_head: 9bb44d926001a63aa2439c73318eb099dab79447
+merge_base: fad74b3ca4defef6c5a7c1f158ad02de14fce52f
+contract_revision: 31
+summary: >-
+  Round 7 re-reviews the gates remediation commits since round 6: the production.ts
+  GH-585 TC-10 fix f6509190a (seed carried seat substitutions after a successful
+  claimLease instead of inside the pre-claim harnessBinding read), contract rev 31
+  path-sync 7f3477e2e (adds scripts/checks/vulnerability-accepted.json to PH-13
+  paths), and the bounded js-yaml accepted-advisory entry f2c2157bc. Both remediation
+  items verify: the production.ts fix preserves carried-switch seeding before any
+  spawn/resume, the GH-585 TC-10 suite and dispatch-peak-watch/daemon suites pass
+  (113 targeted tests pass), vulnerability-gate reports OK and its targeted tests
+  pass 9/9; 14/14 candidate obligations PASS at 293fd04c2 and 19/20 targeted
+  mutations are KILLED. However the deferred seeding made the round-6 mutation
+  gh421-r5-production-bound-overlaid survive PROOF-01 (338/338 pass, evidence
+  cea4128ee053): harnessBinding is now always evaluated before seeding, so
+  replacing resolveBoundProfileContext with resolveProfileContext there is
+  unobservable in TC-45/TC-51, where it was previously killed by TC-51 absent.
+  The mutation tool auto-raised material coverage finding RFIND-45; the round fails.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+plan_gaps: []
 review_seat:
   seat: reviewer
   role: reviewer
@@ -7,3 +41,232 @@ review_seat:
   model: deepseek-flash
   profile: paid
   substituted: false
+obligations:
+  candidate_leg: >-
+    14 of 14 PASS at candidate 293fd04c2, tree
+    b24b2ef18f84a24dfa4e2f55a23221f4d2dc574c, one attempt each, every record
+    tool/author-reported PASS with counts: PROOF-01 338/338 (evidence
+    b6b80609b86a); PROOF-02 338/338 (da29e11e48fc); PROOF-03 300/300
+    (7ebe30e7d4d7); PROOF-04 300/300 (3fc4cc4a4424); PROOF-05 4/4
+    (5d67e7946d5a); PROOF-06 300/300 (ac4ee12214df); PROOF-07 338/338
+    (6e54e7049f70); PROOF-08 128/128 (1add6ef9446c); PROOF-09 128/128
+    (8d121c7c2a34); PROOF-10 15/15 (c8f0073dcf39); PROOF-11 194/194
+    (17249bcfc09e); PROOF-12 90/90 (4384e32a322a); PROOF-13 339/339
+    (c9f9b80bacca); PROOF-14 577/577 (cf341c252c96). Logs under
+    .local/round7/obligation-runs/.
+  base_leg: >-
+    Not re-run in round 7; the round-1 base-leg record stands under accepted
+    RFIND-23 (12 of 13 red-expected proofs ERROR on the merge base through
+    missing GH-421 exports, PROOF-05 and PROOF-12 FAIL).
+  gates:
+  - 'lint change exit=0 at head 293fd04c2 (`jaiship lint change GH-421`, gate.outcome event sequence 516 recorded and committed in verdict commit a4a88cd91)'
+  - 'Targeted tests reproduced at head 293fd04c2: bun test tests/behaviour/dispatch-lane-overlap-admission.test.ts tests/behaviour/dispatch-peak-watch.test.ts -> 113 pass 0 fail (includes GH-585 TC-10 transient tear retry and persistent tear cases and GH-421 TC-49/TC-50/TC-51)'
+  - 'Targeted vulnerability tests: bun test tests/checks/ci-checks.test.ts -t "vulnerability" -> 9 pass 0 fail; bun run scripts/checks/vulnerability-gate.ts -> OK vulnerability-gate: 0 high/critical advisories in the committed lockfile'
+  - 'Full `bun test tests/checks/ci-checks.test.ts` in this linked worktree shows 5 pre-existing/environmental failures in the retired-surface mutation battery (unmutated temporary copy fails GH-172 CI binding drift mutation and faults 1/4/5 report tests/checks/ci-checks.test.ts unexpectedly red); GH-421 touches no retired surface (ceo-loop.sh, capsule.ts, ci.yml, package.json unchanged) and the targeted vulnerability filter is green; not counted as green evidence and not attributable to GH-421.'
+  - '`jaiship plan validate GH-421` verdict=valid, artifact=yaml:chg-GH-421-contract.yaml, tier=full, readyForDevelopment=true'
+  - '`jaiship verify change GH-421` not run in round 7; earlier offline partial verify ledger note stands.'
+mutations:
+  - fault_set: gh421-r1-same-provider
+    obligation: PROOF-01
+    status: killed
+    evidence: 0f34f49371c9
+    killed_by: "GH-421 TC-37 substituteSeat skips a later profile on the same affected provider > the same-provider guard is isolated wh"
+  - fault_set: gh421-r1-unconfirmed-switch
+    obligation: PROOF-02
+    status: killed
+    evidence: 9b4eb168088a
+    killed_by: "GH-421 TC-38 an unconfirmed switch stop writes no seat switch or restart > a {confirmed:false} stop leaves no seatSwitch"
+  - fault_set: gh421-r2-dispatch-availability-unbound
+    obligation: PROOF-06
+    status: killed
+    evidence: fb137904d6ee
+    killed_by: "GH-421 TC-45 production-world dispatch peak bindings and compose fallback > dispatch conditionsFor observes a recorded q"
+  - fault_set: gh421-r2-daemon-compose-no-fallback
+    obligation: PROOF-01
+    status: killed
+    evidence: 650a869a57d2
+    killed_by: "GH-421 TC-45 production-world dispatch peak bindings and compose fallback > daemon-compose no-lane fallback composes a s"
+  - fault_set: gh421-r2-dispatch-conditions-unbound
+    obligation: PROOF-01
+    status: killed
+    evidence: 50178aa297d9
+    killed_by: "GH-421 TC-45 production-world dispatch peak bindings and compose fallback > dispatch conditionsFor observes a recorded q"
+  - fault_set: gh421-r2-dispatch-conditions-unbound
+    obligation: PROOF-03
+    status: killed
+    evidence: 2b4b5905be70
+    killed_by: "GH-421 TC-45 production-world dispatch peak bindings and compose fallback > dispatch conditionsFor observes a recorded q"
+  - fault_set: gh421-r2-observation-blind
+    obligation: PROOF-01
+    status: killed
+    evidence: 1d80b5900b42
+    killed_by: "GH-421 TC-40 production conditionsFor, all-cause closures, and daemon peakPause > conditionsFor reads provider observati"
+  - fault_set: gh421-r2-park-blind
+    obligation: PROOF-01
+    status: killed
+    evidence: 9c8ae9da8748
+    killed_by: "GH-421 TC-40 production conditionsFor, all-cause closures, and daemon peakPause > conditionsFor reads provider observati"
+  - fault_set: gh421-r2-dispatch-seats-active-only
+    obligation: PROOF-01
+    status: killed
+    evidence: c6153d21aead
+    killed_by: "GH-421 TC-36 production profile context changes per spawn and switch > a production seat switch resumes the same session"
+  - fault_set: gh421-r2-dispatch-standing-peak-only
+    obligation: PROOF-04
+    status: killed
+    evidence: c42f2a814a96
+    killed_by: "GH-421 TC-46 production unexpiredStandingPark covers every cause at dispatch admission > an unexpired standing quota-exh"
+  - fault_set: gh421-r2-supervise-only-no-watch
+    obligation: PROOF-01
+    status: killed
+    evidence: 9dcdff7da7d2
+    killed_by: "GH-421 TC-40 production conditionsFor, all-cause closures, and daemon peakPause > the daemon watch runs in supervise-onl"
+  - fault_set: gh421-r3-multiseat-rebind-all
+    obligation: PROOF-02
+    status: killed
+    evidence: 834eba8b3982
+    killed_by: "GH-421 TC-41 multi-seat dispatch binds affected seats independently > two affected seats both switch, the running seat r"
+  - fault_set: gh421-r3-onseatswitch-first-only
+    obligation: PROOF-01
+    status: killed
+    evidence: f59043783755
+    killed_by: "GH-421 TC-41 multi-seat dispatch binds affected seats independently > two affected seats both switch, the running seat r"
+  - fault_set: gh421-r4-dispatch-carried-from-model
+    obligation: PROOF-01
+    status: killed
+    evidence: 59a40deba364
+    killed_by: "GH-421 TC-49 carried open seatSwitches seed the invocation-start binding > a seeded open pm switch binds the first spawn"
+  - fault_set: gh421-r4-dispatch-carried-seed-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: a2980c03fc9f
+    killed_by: "GH-421 TC-49 carried open seatSwitches seed the invocation-start binding > a seeded open pm switch binds the first spawn"
+  - fault_set: gh421-r4-dispatch-return-reset-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: a7456120dd9e
+    killed_by: "GH-421 TC-50 a clear carried open switch returns to the bound binding > a seeded open pm switch with a clear bound provi"
+  - fault_set: gh421-r4-production-carried-seed-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: e9d2df26ab66
+    killed_by: "GH-421 TC-45 production-world dispatch peak bindings and compose fallback > dispatch availabilityFor keeps a carried ope"
+  - fault_set: gh421-r4-production-overlay-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: ece9d2c4a307
+    killed_by: "GH-421 TC-36 production profile context changes per spawn and switch > a production seat switch resumes the same session"
+  - fault_set: gh421-r5-attempt-binding-frozen
+    obligation: PROOF-01
+    status: killed
+    evidence: a1eac2573a52
+    killed_by: "GH-421 TC-49 carried open seatSwitches seed the invocation-start binding > a seeded open pm switch binds the first spawn"
+  - fault_set: gh421-r5-production-bound-overlaid
+    obligation: PROOF-01
+    status: survived
+    evidence: cea4128ee053
+    result: "exit 0: bun test v1.4.4 (38afee6c8)"
+mutation_tally:
+    killed: 19
+    survived: 1
+    error: 0
+    note: >-
+      Twenty sequential mutation runs (all round-2/3/4/5 fault sets) at head
+      293fd04c2 each exited 0 with zero lock retries; 19 killed, 1 survived
+      (gh421-r5-production-bound-overlaid, PROOF-01, evidence
+      cea4128ee0534916e652b53c773959c1f66b3ad9585a91e40dfe7581fc14e0d3),
+      0 errors. Logs under .local/round7/mutations/. The mutation tool
+      auto-raised RFIND-45 (round field 16, known auto-round mismatch under
+      accepted RFIND-24).
+remediation_verification:
+  production_gh585_fix: >-
+    Verified f6509190a in packages/cli/src/production.ts. harnessBinding
+    (14495-14503) now only resolves the true bound profile context and marks
+    its ref unused; seedSeatSubstitutionsFor(ref, repository) is called at
+    14612 inside claimLease immediately after claim.ok before returning the
+    claim, i.e. before runDispatch reaches any spawn/resume (dispatch.ts
+    claimLease at 1271 precedes spawn/resume) and before any lazy context()
+    call resolves profile context; it still resets activeSeatSubstitutions
+    from the newest lane record's open seatSwitches (seed function
+    13043-13059). Both spawn/resume paths (fresh and resume) go through this
+    claimLease, so carried open switches still bind invocation start; refusal
+    returns before seeding and no spawn occurs; the pre-claim ledger read that
+    consumed the GH-585 TC-10 transient dispatch-lanes tear is gone. GH-585
+    TC-10 transient and persistent cases pass in the targeted suite.
+    Regression observed: the mutant gh421-r5-production-bound-overlaid
+    (harnessBinding resolveBoundProfileContext -> resolveProfileContext)
+    previously killed by TC-51 absent in round 6 now survives PROOF-01 because
+    harnessBinding always runs before seeding and activeSeatSubstitutions is
+    empty at that point; see RFIND-45.
+  vulnerability_advisory: >-
+    Verified f2c2157bc: scripts/checks/vulnerability-accepted.json adds one
+    accepted entry for package js-yaml, title "Uncontrolled Resource
+    Consumption", reason naming GHSA-2xrw-5p2q-h55j (js-yaml@4.3.2 dev-only
+    transitive via cosmiconfig -> @commitlint/load, patched 4.3.3, lockfile
+    frozen by NG-06, bounded pending transitive bump), expiresOn 2027-01-31.
+    The picomatch entry is byte-identical to before; pnpm-lock.yaml is unchanged
+    by the branch (no diff vs main-tools); js-yaml@4.3.2 remains the locked
+    version and the gate's accepted matcher matches the advisory title. Bounded
+    expiry is in the future relative to 2026-12-31; irreversible owner sign-off
+    remains at DoD. Contract rev 31 path-sync 7f3477e2e adds the file to PH-13
+    paths, so lint change passes and no scope deviation remains.
+findings:
+- id: F-1
+  rfind: RFIND-45
+  severity: high
+  confidence: high
+  category: coverage
+  materiality: material
+  location: packages/cli/src/production.ts:14495
+  message: >-
+    The mutation gh421-r5-production-bound-overlaid
+    (.local/round6/faultsets/gh421-r5-production-bound-overlaid.yaml, changing
+    production.ts:14500 harnessBinding from `const context =
+    resolveBoundProfileContext();` to `const context = resolveProfileContext();`)
+    SURVIVED PROOF-01: all 338 cmd-switch tests pass (exit 0, evidence
+    cea4128ee0534916e652b53c773959c1f66b3ad9585a91e40dfe7581fc14e0d3); round 6
+    killed it by TC-51 absent (evidence 595e55375590). Root cause: the GH-585
+    TC-10 fix f6509190a moved seedSeatSubstitutionsFor from harnessBinding to
+    after a successful claimLease, so harnessBinding in edge.ts:11051 is always
+    evaluated before activeSeatSubstitutions is seeded and the overlay is empty
+    there; the mutant no longer changes TC-45/TC-51 output. Consequence: the
+    production guarantee that harnessBinding exposes the true bound binding
+    while a seat-substitution overlay is active is now unpinned in the proofs;
+    if the same composed program carries an overlay from a prior dispatch or a
+    later change reorders seeding before harnessBinding, the mutant would leak
+    the overlaid binding again. A test that passes without this line
+    establishes nothing for that guarantee; material coverage per the survived
+    mutation rule. The mutation tool auto-raised RFIND-45 (round field 16).
+  suggestion: >-
+    Remediate RFIND-45 through the delivery path: add a production test that
+    exercises harnessBinding/resolve bound binding while a seat-substitution
+    overlay is active (or otherwise pins the bound-vs-overlay behavior in the
+    current post-claim seeding order) so gh421-r5-production-bound-overlaid is
+    killed by PROOF-01, and update the PH-13/PH-14 proof predicate in a contract
+    revision if needed.
+  suppressed: false
+escalations: []
+owner_gates:
+- 'No owner gate opened by the gates remediation: packages/cli/src/production.ts and scripts/checks/vulnerability-accepted.json are declared PH-01/PH-13 paths; neither is a test configuration or CI workflow watchlist path. Irreversible (owner sign-off remains an owner gate at blockers sync / DoD) stands unchanged.'
+open_items:
+- 'RFIND-45 (coverage, material, route=coder, auto-raised by obligation mutate round 16) is open; definition of done is not met and round 7 verdict is fail (round_earned=no).'
+- 'RFIND-34..36, 40, 41, 43, 44 remain accepted useful/cosmetic (expiry 2027-03-31) and settled; no new non-material findings were raised in round 7.'
+- 'An earlier review.verdict iteration 7 pass event (sequence 515, artifact ceiling-raised) was recorded by the PM commit before round-start-7.yaml and before this reviewer round; the reviewer verdict event is sequence 552 (fail), committed in a4a88cd91.'
+- 'Round-7 events from lint change (sequence 516), the 14 obligation runs and 20 mutation runs plus auto-raised RFIND-45 were committed by the verdict commit a4a88cd91; this full report replaces the 9-line review-iter-7.yaml stub and is left uncommitted for the parent to commit.'
+- 'Reviewer performed no git operations and edited no source or contract file; contract rev 31 is unchanged. Fault sets were copied under .jaiship/mutation/ during mutation runs and removed on exit; logs kept under .local/round7/.'
+- 'Quality gates: lint change green at 293fd04c2; GH-585 TC-10 and GH-421 targeted suites green; vulnerability gate green with the bounded accepted entry; full ci-checks.test.ts has environmental linked-worktree failures in the retired-surface mutation battery (see gates note).'
+round:
+  number: 7
+  verdict: fail
+  further_round_earned: false
+  verdict_event:
+    sequence: 552
+    occurredAt: '2026-12-31T12:41:10.525Z'
+    payload:
+      iteration: 7
+      verdict: fail
+  closed_by_verdict: []
+  commits:
+  - 'a4a88cd91 feat(review): record fail review verdict (includes auto-raised RFIND-45 and gate/mutation events)'
+reviewed_at: 2026-12-31T12:43:02Z
+next_step: RETURN_TO_DELIVERY
