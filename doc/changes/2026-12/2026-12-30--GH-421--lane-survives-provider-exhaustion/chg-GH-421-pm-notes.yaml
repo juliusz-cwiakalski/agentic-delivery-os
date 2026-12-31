@@ -1123,3 +1123,23 @@ notes:
       workflow next recorded delivery complete state gates.
     type: info
     date: "2026-12-31"
+
+  - text: >-
+      Local review round 8 (reader reviewer, round 8, model deepseek/
+      deepseek-flash, profile paid, receipt 8bc9de823, contract rev 34): PASS
+      (findings/verdict commits c4d4f0c48 gate.outcome seq 568 and 49ff3bbf3
+      pass verdict closes RFIND-45 seq 603; report
+      code-review/review-iter-8.yaml; 14/14 candidate obligations PASS at
+      c4d4f0c48 tree 182af15725dc; 20/20 targeted mutations rounds 2/3/4/5
+      KILLED, 0 survived, 0 error). RFIND-45 verified addressed: PH-15/TC-52
+      diff verified, targeted composition suite 25 pass 0 fail, biome/lint
+      green, plan validate valid, 15 phases/34 steps done; production path
+      edge.ts:11051 harnessBinding runs pre-claim while prior dispatch overlay
+      active and production.ts:14500 resolveBoundProfileContext ignores overlay;
+      gh421-r5-production-bound-overlaid KILLED by TC-52 (evidence
+      ea7767531e9da1b5...). No new findings/escalations/owner gates. Round 8
+      pass event seq 567 pre-recorded before reviewer verification; verdict
+      closed RFIND-45. Next: commit report/PM notes, refresh candidate
+      obligations at final head, run quality-gates battery, DoD, PR.
+    type: info
+    date: "2026-12-31"
