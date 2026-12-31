@@ -403,7 +403,7 @@ work:
     - {path: "tests/fixtures/events/state-additivity-baseline.json", reason: "Existing file references pre-existing exported identifiers that GH-442 keeps backward-compatible while adding the conflict-audit vocabulary, the bounded landed-diff read and the read-only retro conflicts verb; this change does not modify this file. (references RETRO_CONTEXT_TRACE_SUMMARY_SCHEMA from packages/core/src/contracts/retro.ts)"}
     - {path: "doc/spec/features/feature-monorepo-scaffold-toolchain.md", reason: "Existing file references pre-existing exported identifiers that GH-442 keeps backward-compatible while adding the conflict-audit vocabulary, the bounded landed-diff read and the read-only retro conflicts verb; this change does not modify this file. (references RuntimeAdapters from packages/core/src/index.ts)"}
 flags:
-  active: ["thin-coverage", "contract", "first-of-a-kind"]
+  active: ["thin-coverage", "contract", "first-of-a-kind", "irreversible"]
   removed: []
   risks: []
 notes:
