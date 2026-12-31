@@ -421,12 +421,13 @@ describe("GH-396 TC-16 ADR-0016 credential layers", () => {
 });
 
 /**
- * GH-340 TC-13 — TDR-0103 lands Proposed with per-product composition, pinned
+ * GH-340 TC-13 — TDR-0104 lands Proposed with per-product composition, pinned
  * authorized membership revision, logical issue identity, routing/refusals and
  * the M7 physical-storage boundary, while TDR-0102 and prior records stay
- * unedited and Proposed.
+ * unedited and Proposed and GH-421's TDR-0103 lane-survival record stays intact.
  */
-const TDR_0103 = "doc/decisions/TDR-0103-multi-tracker-composition-and-identity.md";
+const TDR_0104 = "doc/decisions/TDR-0104-multi-tracker-composition-and-identity.md";
+const TDR_0103_LANE = "doc/decisions/TDR-0103-lane-survives-provider-exhaustion-park-or-move.md";
 const TDR_0102 = "doc/decisions/TDR-0102-provider-observation-record-routing-and-durability.md";
 const GH340_PREDECESSORS = [
   "doc/decisions/TDR-0095-daemon-owned-state-service-lifecycle-migrated-verdict.md",
@@ -437,10 +438,10 @@ const GH340_PREDECESSORS = [
 ] as const;
 
 describe("GH-340 TC-13 multi-tracker composition and identity decision record", () => {
-  test("TDR-0103 is Proposed with the required frontmatter and R2 body", () => {
-    expect(existsSync(join(ROOT, TDR_0103)), `${TDR_0103} must exist`).toBe(true);
-    const record = read(TDR_0103);
-    expect(record).toContain("id: TDR-0103");
+  test("TDR-0104 is Proposed with the required frontmatter and R2 body", () => {
+    expect(existsSync(join(ROOT, TDR_0104)), `${TDR_0104} must exist`).toBe(true);
+    const record = read(TDR_0104);
+    expect(record).toContain("id: TDR-0104");
     expect(record).toContain("decision_type: tdr");
     expect(record).toContain("status: Proposed");
     expect(record).toContain("decision_date: null");
@@ -452,12 +453,12 @@ describe("GH-340 TC-13 multi-tracker composition and identity decision record", 
     expect(record).toContain("superseded_by: []");
     for (const heading of R2_SECTIONS) {
       const section = sectionBody(record, heading);
-      expect(section.length, `${TDR_0103} ${heading} must be non-empty`).toBeGreaterThan(120);
+      expect(section.length, `${TDR_0104} ${heading} must be non-empty`).toBeGreaterThan(120);
     }
   });
 
-  test("TDR-0103 records composition, carriers, routing refusals, pinned revision, logical identity, additive history, offline Jira and the M7 boundary", () => {
-    const lower = read(TDR_0103).toLowerCase();
+  test("TDR-0104 records composition, carriers, routing refusals, pinned revision, logical identity, additive history, offline Jira and the M7 boundary", () => {
+    const lower = read(TDR_0104).toLowerCase();
     const required = [
       "per-product",
       "integrations",
@@ -497,13 +498,13 @@ describe("GH-340 TC-13 multi-tracker composition and identity decision record", 
     }
   });
 
-  test("the index and register carry Proposed TDR-0103 rows dated 2026-12-30 preserving prior records", () => {
+  test("the index and register carry Proposed TDR-0104 rows dated 2026-12-30 preserving prior records", () => {
     const index = read(INDEX);
     const indexRow = index
       .split("\n")
-      .find((line) => line.includes("(TDR-0103-multi-tracker-composition-and-identity.md)"));
-    expect(indexRow, "TDR-0103 needs an index row").toBeDefined();
-    expect(indexRow ?? "").toContain("TDR-0103");
+      .find((line) => line.includes("(TDR-0104-multi-tracker-composition-and-identity.md)"));
+    expect(indexRow, "TDR-0104 needs an index row").toBeDefined();
+    expect(indexRow ?? "").toContain("TDR-0104");
     expect(indexRow ?? "").toContain("Proposed");
     expect(indexRow ?? "").toContain("2026-12-30");
     expect(indexRow ?? "").toContain("Juliusz Ćwiąkalski");
@@ -515,17 +516,30 @@ describe("GH-340 TC-13 multi-tracker composition and identity decision record", 
     expect(priorIndexRow, "TDR-0102 index row must stay").toBeDefined();
     expect(priorIndexRow ?? "").toContain("Proposed");
     expect(priorIndexRow ?? "").toContain("2026-12-29");
+    const laneIndexRow = index
+      .split("\n")
+      .find((line) =>
+        line.includes("(TDR-0103-lane-survives-provider-exhaustion-park-or-move.md)"),
+      );
+    expect(laneIndexRow, "GH-421's TDR-0103 index row must stay").toBeDefined();
 
     const register = read(REGISTER);
     const registerRow = register
       .split("\n")
-      .find((line) => line.includes("(TDR-0103-multi-tracker-composition-and-identity.md)"));
-    expect(registerRow, "TDR-0103 needs a register row").toBeDefined();
-    expect(registerRow ?? "").toContain("TDR-0103");
+      .find((line) => line.includes("(TDR-0104-multi-tracker-composition-and-identity.md)"));
+    expect(registerRow, "TDR-0104 needs a register row").toBeDefined();
+    expect(registerRow ?? "").toContain("TDR-0104");
     expect(registerRow ?? "").toContain("Proposed");
     expect(register).toMatch(/^last_updated:\s*2026-12-30\s*$/mu);
     expect(register).toMatch(/related_changes:[^\n]*"GH-340"/u);
-    expect(register).toMatch(/decisions:[^\n]*"TDR-0102"[^\n]*"TDR-0103"/u);
+    expect(register).toMatch(/decisions:[^\n]*"TDR-0102"[^\n]*"TDR-0103"[^\n]*"TDR-0104"/u);
+    expect(existsSync(join(ROOT, TDR_0103_LANE)), `${TDR_0103_LANE} must stay`).toBe(true);
+    const laneRegisterRow = register
+      .split("\n")
+      .find((line) =>
+        line.includes("(TDR-0103-lane-survives-provider-exhaustion-park-or-move.md)"),
+      );
+    expect(laneRegisterRow, "GH-421's TDR-0103 register row must stay").toBeDefined();
 
     for (const relative of GH340_PREDECESSORS) {
       expect(existsSync(join(ROOT, relative)), `${relative} must stay`).toBe(true);

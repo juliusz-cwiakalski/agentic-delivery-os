@@ -15,7 +15,7 @@ refusals and zero provider calls, the pinned authorized host membership
 revision (`delivery.products.memberships.v1`), logical repository and issue
 identity with clone collapse, additive optional `trackerIdentity` on capsule
 events and closeout history, offline production Jira tracker composition over
-injected transports with live M3 EC-5 still owed, Proposed TDR-0103 and
+injected transports with live M3 EC-5 still owed, Proposed TDR-0104 and
 reconciled current-truth docs; logical identity runs over existing per-root
 state and one physical SQLite database remains M7 work under TDR-0095 C-11.
 
