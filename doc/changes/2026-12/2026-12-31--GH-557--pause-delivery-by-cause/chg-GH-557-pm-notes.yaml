@@ -117,3 +117,22 @@ notes:
       preflight and targeted pre-code round 2 on the delta.
     type: info
     date: "2026-12-31"
+  - text: >-
+      RFIND-01 remediation and pre-code read round 2: @contract-author revised
+      contract to revision 4 (rev 3 partial, rev 4 contract set restored goal
+      statement/bullet and removed spurious nonGoal) restating goal,
+      deliveryRequest.description, VFACT-09+check, DEC-05 and PH-05 to the true
+      premise that GH-368 is an undelivered open M4 pool ticket (master plan
+      §6.6; M4-S6 after GH-367) and the metrics report is today's only
+      statistics surface carrying the additive wait entry as the carrier a
+      later GH-368 export reads; OQ-01 reconciled. Gates at rev 4: lint change
+      pass 0 findings, plan validate valid/full/ready, preflight pass 8 checks
+      0 misses. Pre-code read round 2 (reader=pre-code-reader, round=2,
+      targeted rev 2 -> rev 4 delta, report
+      readiness-review/readiness-iter-2.md, verdict commit b21d90327, RFIND-01
+      settle 07d90864e): PASS/READY. RFIND-01 resolved and closed, RFIND-02
+      remains accepted (PM, expiry 2027-03-31), no new findings, all findings
+      settled. Fold state pre_code_read -> delivery. Next: dispatch PH-01
+      acceptance-author, then PH-02..PH-07.
+    type: info
+    date: "2026-12-31"
