@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-442"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract add@0.1.0"
 title: "Paths: the audit of conflict predictions (structured change artifacts, T7)"
 kind: "feature"
 changeType: "feat"
@@ -56,7 +56,7 @@ facts:
   - {id: "VFACT-03", statement: "The bounded landed-request discovery seam and its page caps are delivered and carry the per-landed-change facts the audit needs.",
      check: {kind: "read", target: "packages/core/src/contracts/ports.ts#LandedRequest", observed: "ports.ts lines 505-547 declare ARCHIVE_BACKFILL_PAGE_SIZE 25, ARCHIVE_BACKFILL_MAX_PAGES 40, LandedRequest (changeRef, requestId, mergedHeadSha, mergedAt, baseRef, baseSha, sourceBranch, mergeCommitSha, commitCount), LandedRequestPage, LandedRequestDiscoveryQuery and the non-closed LandedRequestDiscoveryPort deliberately outside ADAPTER_OPERATIONS; the archive family consumes it."}}
   - {id: "VFACT-04", statement: "The error table carries the delivered retro identities and its counts are pinned; the audit needs no new row.",
-     check: {kind: "read", target: "packages/core/src/contracts/error-table.ts#retro", observed: "ERROR_TABLE holds retro.evidence.malformed-entry, retro.evidence.tamper-flagged, retro.truth.vacuous-run, retro.evidence.denied and the action identities retro.action-incomplete/retro.closure-incomplete/retro.wip-limit-exceeded; tests/checks/error-table-sync.test.ts pins 231 identities, 230 delivered rows, `BASELINE_ROWS.length + 197` and six commit rows; the audit reuses `input.value.rejected` and existing state identities and adds no row."}}
+     check: {kind: "read", target: "packages/core/src/contracts/error-table.ts", observed: "ERROR_TABLE holds the delivered retro rows retro.evidence.malformed-entry, retro.evidence.tamper-flagged, retro.truth.vacuous-run, retro.evidence.denied and the action identities retro.action-incomplete, retro.closure-incomplete and retro.wip-limit-exceeded; tests/checks/error-table-sync.test.ts pins 231 identities, 230 delivered rows, BASELINE_ROWS.length + 197 and six commit rows; the audit reuses input.value.rejected and existing state identities and adds no row."}}
   - {id: "VFACT-05", statement: "The design pack names the command, its family and the misprediction semantics this change implements.",
      check: {kind: "read", target: ["doc/planning/concepts/structured-change-artifacts/04-cli.md", "doc/planning/concepts/structured-change-artifacts/07-parallelism.md", "doc/planning/concepts/structured-change-artifacts/14-review-decisions.md"], observed: "04-cli.md row `retro conflicts <ref> --base <base>` (retrospective, nothing, learning signal); 07-parallelism.md 'The audit after landing' defines declared paths vs the landed diff, the drift classes, 'a learning signal, not a gate' and the rate as 'the share of audits with an undeclared path or a false parallel'; 14-review-decisions.md decision 53 names the audit of the verdict's predictions T7, decision 59 maps `change audit` (T7) to `retro conflicts` in the existing retro family ('a learning signal'), decision 74 confirms the naming map without aliases."}}
   - {id: "VFACT-06", statement: "The retro family help entry, its reference pages and their pin sites are delivered where the verb must be added.",
