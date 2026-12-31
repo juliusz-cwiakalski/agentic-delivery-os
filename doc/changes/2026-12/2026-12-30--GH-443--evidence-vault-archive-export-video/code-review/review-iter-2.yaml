@@ -1,0 +1,9 @@
+iteration: 2
+status: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: deepseek
+  model: deepseek-flash
+  profile: paid
+  substituted: false
