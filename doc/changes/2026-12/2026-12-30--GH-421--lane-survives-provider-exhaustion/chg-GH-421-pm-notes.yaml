@@ -1210,3 +1210,27 @@ notes:
       quality-gates battery, advance gates, DoD, PR.
     type: info
     date: "2026-12-31"
+
+  - text: >-
+      Second final quality-gates battery at head a429877d5 (event seq 673,
+      eventKey b74b4574eb70f3cfd8bf4eea4e82c8c60a3aaafb526b34159087e20058eff018,
+      elapsedMs=863084, verdict fail 0/8): 14/14 candidate obligations PASS;
+      lint/format/typecheck/changeset-precheck pass; full pnpm test failed 4 of
+      18682 tests: three GH-604 AC-09 cases in
+      tests/structure/store-test-classification.test.ts (daemon-production-
+      composition.test.ts unlisted store-using contract test because TC-52
+      imports fixtures/state/harness) and GH-593 TC-17 gate-wiring-invariants
+      downstream via fast-tier test-structure same 3 failures. Gate outcome
+      event committed 068108263. Retro: TC-52 fixture import changed GH-604
+      store-using classification; prevention: run store-test-classification
+      test when a test file adds a state harness import. @fixer diagnosed and
+      @contract-author path-synced rev 35 commit fd2d1c318 adding
+      tests/fixtures/state/store-test-classification.json and
+      tests/structure/store-test-classification.test.ts to PH-15; coder
+      supporting commit 9de95a367 inserted sorted contract entry and updated
+      pinned counts 415->416 etc.; store-test-classification 6 pass 0 fail x2;
+      biome clean; lint change pass. Next: commit PM notes/lint event, review
+      round 10 for the classification pin remediation, refresh obligations,
+      rerun battery.
+    type: retro
+    date: "2026-12-31"
