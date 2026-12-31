@@ -1160,3 +1160,29 @@ notes:
       gates; DoD/PR remain blocked on owner irreversible sign-off.
     type: info
     date: "2026-12-31"
+
+  - text: >-
+      Final quality-gates battery at head 402cd9ff0 (event seq 618, eventKey
+      b21a45888c02ae23556f34d7219ad3d2bc5f672048c5721767b4693b7b93adba,
+      boundMs=3600000 adaptive, elapsedMs=850543, verdict fail 0/8): 14/14
+      candidate obligations PASS; lint/format:check/typecheck/changeset
+      precheck pass; pnpm test failed 1 of 77 executed tests with first failing
+      case GH-172 CI binding drift mutation tests/checks/ci-checks.test.ts and
+      cascading error-table-sync/contract-error-table/retired-surface cases.
+      @fixer diagnosis: real GH-421 defect — createProductionPeakWatch
+      providerNamesFor introduced dotted expression `input.provider.length` in
+      packages/cli/src/production.ts, matched by error-table-sync S1
+      CODE_PATTERN as 3 lower-case dotted identifier requiring error-table row.
+      Minimal fix in declared path: bind `const provider = input.provider;`
+      then test `provider !== undefined && provider.length > 0` (semantics
+      unchanged). Verified: GH-172 CI binding 6 pass 0 fail x2; retired-surface
+      mutation battery 6 pass 0 fail; error-table-sync 116 pass 0 fail;
+      contract-error-table 11 pass 0 fail; biome clean. Retro: earlier battery
+      never reached the aggregate phase because vulnerability gate failed; the
+      S1 scanner constraint on dotted identifiers was not checked during
+      implementation; prevention: run targeted error-table-sync/ci-checks
+      before long battery when adding dotted expressions in production.ts.
+      Next: commit production.ts fix via commit primitive, review round 9 for
+      the source fix, refresh obligations, re-run battery.
+    type: retro
+    date: "2026-12-31"

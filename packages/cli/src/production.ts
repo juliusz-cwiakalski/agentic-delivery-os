@@ -3518,7 +3518,8 @@ export const createProductionPeakWatch = (
     input: { readonly profile?: string; readonly provider?: string },
     profiles: ProductionPeakProfiles | undefined,
   ): readonly string[] => {
-    if (input.provider !== undefined && input.provider.length > 0) return [input.provider];
+    const provider = input.provider;
+    if (provider !== undefined && provider.length > 0) return [provider];
     const names = new Set<string>();
     const profile = profileOf(profiles, input.profile);
     if (profile !== undefined) {
