@@ -857,3 +857,54 @@ notes:
       files format green.
     type: info
     date: "2026-12-31"
+
+  - text: >-
+      PH-11 completed (executor coder; contract rev 27 commit 314dbae7b added
+      PH-11/PH-12 and TC-48/TC-49): steps PH-11-S01 (commit 1ffa46015) and
+      PH-11-S02 (commit a5a1b1afd) landed; phase commit d6fc02a86 `feat(commit):
+      bind carried open switches at dispatch start`. Verify: PROOF-01 cmd-switch
+      334/334 (evidence 687e7f68dda5); PROOF-04 cmd-park 298/298 (evidence
+      410ac1d2dfba); PROOF-07 cmd-switch 334/334 (evidence 4d58fe1af321);
+      pnpm typecheck exit 0; changed-file biome green; focused TC-48/TC-49 pass.
+      No deviations/blockers. PH-12 completed (executor doc-syncer; TDR-0103
+      D-2/D-4/D-8 updated by @decision-advisor; 4 docs and doc-conformance pins
+      reconciled; step PH-12-S01 commit bbfeb3325; phase commit skipped no
+      pending work). Verify: cmd-docs 339 pass 0 fail; cmd-compat 577 pass 0
+      fail; pnpm typecheck pass. Fold briefly showed gates from earlier
+      premature review completion.
+    type: info
+    date: "2026-12-31"
+  - text: >-
+      Local review round 4 (reader reviewer, round 4, model deepseek/
+      deepseek-flash, profile paid, head 64f8da461): FAIL (findings commit
+      ff199d689; verdict commit c365b4f59; report code-review/review-iter-4.yaml;
+      14/14 obligations PASS; mutations 17 killed / 1 survived / 0 error;
+      typecheck/lint/format/lint-change green). RFIND-37 verified addressed and
+      closed (carried open switch spawns provider-b/model-backup, zero
+      provider-a calls; four carried-switch fault sets killed; TC-48/49 pass).
+      New material findings: RFIND-38 coverage (mutant
+      gh421-r4-dispatch-return-reset-ignored survived PROOF-01, evidence
+      27eaf41c5d68); RFIND-39 code (clear carried switch records false
+      attempt.binding: provider-b/model-backup recorded while spawn ran
+      provider-a/model-large). Useful accepted by PM 2027-03-31: RFIND-40 (TC-48
+      lane-record assertions read only seeded lane), RFIND-41 (PM notes missing
+      PH-11/PH-12 entries — now recorded above). No escalated flag; roundEarned
+      false at ceiling 3. Reopened delivery on RFIND-39 (commit 87c8d11d3). Next:
+      @contract-author adds PH-13 remediation for RFIND-38/39 (clear-switch
+      binding reset and attempt.binding truth plus mutant-killing assertions),
+      then @coder fixes, then reviewer round 5 (ceiling raise via --allow
+      --reason) and gates/DoD/PR.
+    type: info
+    date: "2026-12-31"
+  - text: >-
+      Retro (review round 4): attempt.binding was recorded from a stale carried
+      switch binding while the spawn ran the bound provider after a clear, and
+      ignoring the dispatch return reset at session boundary survived PROOF-01;
+      earlier review-fold advanced to gates prematurely from a ceiling-raise
+      artifact before the real round verdict. Prevention: derive attempt.binding
+      from the same effective binding used for the spawn, assert the return-reset
+      path (spawn model plus lane record endedAt/closed state) at session
+      boundary, and do not call workflow next between round-start and the
+      reviewer verdict.
+    type: retro
+    date: "2026-12-31"
