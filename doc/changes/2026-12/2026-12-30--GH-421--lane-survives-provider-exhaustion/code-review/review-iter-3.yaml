@@ -1,5 +1,45 @@
+version: 1
 iteration: 3
+mode: local
+work_item_ref: GH-421
+branch: feat/GH-421/lane-survives-provider-exhaustion
 status: FAIL
+reviewed_head: 32aea18ab4cf87fb59e9d75656d3cac4462001eb
+candidate_head: 3c5aec92b9a267db87f67cab320b490d60001d0e
+previous_reviewed_head: 54799c65a30a279ec195844286f62ea7bb1629b7
+merge_base: fad74b3ca4defef6c5a7c1f158ad02de14fce52f
+contract_revision: 26
+summary: >-
+  Round 3 re-reviews the remediation of round 2 (PH-09 commit b741cfa8e, PH-10
+  b83816bdd/28a432c6b, formatting bc3086adc; contract revision 26) against
+  RFIND-27..33. Every RFIND-27..33 is addressed at the head and now behaviourally
+  pinned: TC-44 isolates the same-provider guard and kills the round-1
+  same-provider mutant; TC-45's production-world cases kill the dispatch
+  conditionsFor mutant on PROOF-01 and PROOF-03, the dispatch availabilityFor
+  mutant on PROOF-06, and the daemon-compose no-lane fallback mutant on PROOF-01;
+  TC-46 kills the dispatch standing quota-park revert on PROOF-04; TC-47's bounded
+  fixtures turn the unconfirmed-switch mutant into a fast assertion failure; all
+  eight round-2 fault sets, re-run, are killed (plus the three previously killed);
+  the new per-seat assertions kill the multi-seat rebinding and first-decision-only
+  mutants (TC-41/42/43), and 14/14 candidate obligations pass at the candidate head
+  with lint, format:check and typecheck green. But a new material production defect
+  is reproduced: a new dispatch invocation for a lane whose newest record carries
+  an open seatSwitch ignores carriedSeatSwitches when building activeBinding and
+  the production substitution map, spawning once on the bound quota-exhausted
+  provider model (provider-a/model-large) instead of the open switch target
+  (provider-b/model-backup); the watch then treats the open switch as the current
+  binding and never switches or stops it. TC-45's availability case asserts only
+  spawn count, not the spawn model. RFIND-27..33 close; RFIND-37 is raised material
+  and the round fails.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+plan_gaps: []
 review_seat:
   seat: reviewer
   role: reviewer
@@ -7,3 +47,203 @@ review_seat:
   model: deepseek-flash
   profile: paid
   substituted: false
+obligations:
+  candidate_leg: 14 of 14 PASS at candidate 3c5aec92b, tree abc202f299240a74790d4f29fd339f308b641e03, one attempt each; every record tool-observed with an available body. PROOF-01 333/333 (evidence b18440174bff); PROOF-02 333/333 (4453798746db); PROOF-03 298/298 (124eff6e129c); PROOF-04 298/298 (3dd229eeaaa6); PROOF-05 4/4 (7caac15c9888); PROOF-06 298/298 (a8418db9864f); PROOF-07 333/333 (f91f7b5c8468); PROOF-08 128/128 (86323ea33724); PROOF-09 128/128 (1910232b324d); PROOF-10 15/15 (e6bda52ac37a); PROOF-11 194/194 (01984c244c50); PROOF-12 90/90 (9e21623f77ba); PROOF-13 339/339 (ce5acf0ff6d3); PROOF-14 577/577 (276c136defec).
+  base_leg: Not re-run in round 3; the round-1 base-leg record stands under accepted RFIND-23 (12 of 13 red-expected proofs ERROR on the merge base through missing GH-421 exports, PROOF-05 and PROOF-12 FAIL).
+  gates:
+  - lint exit=0 (jaiship lint change GH-421, gate.outcome appended)
+  - format:check exit=0
+  - typecheck exit=0
+  - DONE
+  mutations:
+  - fault_set: gh421-r1-same-provider
+    obligation: PROOF-01
+    status: killed
+    evidence: a82796791e1b
+    killed_by: TC-44
+  - fault_set: gh421-r1-unconfirmed-switch
+    obligation: PROOF-02
+    status: killed
+    evidence: 5fddc2289790
+    killed_by: TC-38 (fast assertion failure, no hang)
+  - fault_set: gh421-r2-dispatch-conditions-unbound
+    obligation: PROOF-01
+    status: killed
+    evidence: e33ce49bedf6
+    killed_by: TC-45 conditionsFor quota case
+  - fault_set: gh421-r2-dispatch-conditions-unbound
+    obligation: PROOF-03
+    status: killed
+    evidence: cf2e688a9c4f
+    killed_by: TC-45 conditionsFor quota case
+  - fault_set: gh421-r2-dispatch-standing-peak-only
+    obligation: PROOF-04
+    status: killed
+    evidence: f0b5bceb7a49
+    killed_by: TC-46
+  - fault_set: gh421-r2-dispatch-availability-unbound
+    obligation: PROOF-06
+    status: killed
+    evidence: b04ef38ff52f
+    killed_by: TC-45 availability case
+  - fault_set: gh421-r2-daemon-compose-no-fallback
+    obligation: PROOF-01
+    status: killed
+    evidence: 426b4d97d129
+    killed_by: TC-45 daemon-compose no-lane fallback
+  - fault_set: gh421-r2-dispatch-seats-active-only
+    obligation: PROOF-01
+    status: killed
+    evidence: 9b76b183c8aa
+    killed_by: TC-36 bounded composition case (299ms)
+  - fault_set: gh421-r2-observation-blind
+    obligation: PROOF-01
+    status: killed
+    evidence: b7d6ca5377c8
+    killed_by: TC-40
+  - fault_set: gh421-r2-park-blind
+    obligation: PROOF-01
+    status: killed
+    evidence: 675386f5a2b2
+    killed_by: TC-40
+  - fault_set: gh421-r2-supervise-only-no-watch
+    obligation: PROOF-01
+    status: killed
+    evidence: 7ffb6dd3e463
+    killed_by: TC-40
+  - fault_set: gh421-r3-multiseat-rebind-all
+    obligation: PROOF-02
+    status: killed
+    evidence: de565a71020a
+    killed_by: TC-41 (round-3 reviewer fault set)
+  - fault_set: gh421-r3-onseatswitch-first-only
+    obligation: PROOF-01
+    status: killed
+    evidence: ff348a24bfe2
+    killed_by: TC-41 (round-3 reviewer fault set)
+  - fault_set: gh421-r3-running-seat-ignored
+    obligation: PROOF-02
+    status: error
+    evidence: bd7b39251af1
+    note: round-3 reviewer fault set; timed out at the policy bound after the TC-41 first case (neither kill nor survival)
+mutation_tally:
+  killed: 13
+  survived: 0
+  error: 1
+  note: >-
+    All eight round-2 fault sets re-run are killed (condition-bound x2,
+    standing-peak-only, availability-unbound, daemon-compose-no-fallback,
+    seats-active-only, observation-blind, park-blind, supervise-only-no-watch),
+    as are the round-1 same-provider and unconfirmed-switch mutants and two
+    per-seat-binding fault sets. One extra reviewer-authored per-seat fault set
+    (gh421-r3-running-seat-ignored) recorded `error` at the policy timeout
+    (neither kill nor survival).
+remediation_verification:
+  RFIND-27: >-
+    Addressed and pinned: profile.ts:769 keeps the same-provider guard; TC-44
+    isolates it with probes reporting both providers available (and no-alternative
+    undefined) and gh421-r1-same-provider x PROOF-01 is killed by TC-44
+    (evidence a82796791e1b). Closed by the round-3 verdict.
+  RFIND-28: >-
+    Addressed and pinned: TC-45 reads a fresh recorded quota-exhausted
+    provider.observation through the production dispatch composition and asserts
+    provider-a/model-large then provider-b/model-backup; gh421-r2-dispatch-conditions-unbound
+    x PROOF-01 is killed (evidence e33ce49bedf6). Closed.
+  RFIND-29: >-
+    Addressed and pinned: the same TC-45 production-world conditionsFor case is in
+    cmd-park and kills gh421-r2-dispatch-conditions-unbound x PROOF-03 (evidence
+    cf2e688a9c4f). Closed.
+  RFIND-30: >-
+    Addressed and pinned: TC-46 seeds an unexpired quota-exhausted queue.park and
+    asserts dispatch.resume-parked refusal with zero spawns;
+    gh421-r2-dispatch-standing-peak-only x PROOF-04 is killed (evidence
+    f0b5bceb7a49). Closed.
+  RFIND-31: >-
+    Addressed and pinned: TC-45's availability case seeds an open switch under a
+    fresh quota observation and asserts the availabilityFor binding keeps it open;
+    gh421-r2-dispatch-availability-unbound x PROOF-06 is killed (evidence
+    b04ef38ff52f). Closed. The case does not assert the spawn model, which is the
+    gap RFIND-37 records.
+  RFIND-32: >-
+    Addressed and pinned: TC-45 composes createDaemonCommandRuntime with
+    supervision.peakPause and no lane executor, runs one cycle and asserts the
+    watch port stops the seeded delivering lane; gh421-r2-daemon-compose-no-fallback
+    x PROOF-01 is killed (evidence 426b4d97d129). Closed.
+  RFIND-33: >-
+    Addressed and pinned: dispatch.ts rebinds activeBinding only from the running
+    seat's decision, hands every decision to onSeatSwitch, and production.ts keeps
+    activeSeatSubstitutions keyed by seat with onSeatReturn replacing from open
+    entries; daemon-peak-pause.ts suppresses stops/parks for another seat than
+    sessionSeat; TC-41/42/43 cover multi-seat restart, healthy-session preservation
+    and daemon multi-seat watch; gh421-r3-multiseat-rebind-all (killed by TC-41,
+    evidence de565a71020a) and gh421-r3-onseatswitch-first-only (killed by TC-41,
+    evidence ff348a24bfe2) pin it. Closed.
+findings:
+- id: F-1
+  rfind: RFIND-37
+  severity: high
+  confidence: high
+  category: code
+  materiality: material
+  location: packages/core/src/app/dispatch.ts:1556
+  message: >-
+    Carried open seatSwitches are ignored at invocation start: a new dispatch
+    invocation for a lane whose newest record carries an open switch spawns on
+    the bound, quota-exhausted provider model instead of the switch target, and
+    the watch never corrects it because effectivePeakSeats treats the open switch
+    as the current binding. dispatch.ts:1556 initialises activeBinding from
+    ports.harnessBinding without applying open switches read into
+    carriedSeatSwitches (dispatch.ts:1549-1555), and production.ts:13034/14463
+    start activeSeatSubstitutions empty and resolve the pm binding from a profile
+    context with no substitute overlay; after the spawn the watch sees the
+    already-substituted seat (effectivePeakSeats) whose target provider has no
+    condition and does nothing. Reproduced at head 32aea18ab with a read-only probe
+    over the TC-45 availability fixture (.local/round3/probe-carried-switch.ts):
+    seeded dispatch lane GH-822 with an open pm switch provider-a/model-large ->
+    provider-b/model-backup and a fresh quota-exhausted observation on provider-a;
+    `dispatch GH-822` spawned once with `--model provider-a/model-large` and left
+    the open switch unchanged. TC-45's availability case
+    (daemon-production-composition.test.ts:1137) asserts only harness.spawns
+    length, not the spawn model. Violates AC-01 (later spawns use the substituted
+    seat binding), AC-04 (zero calls to the exhausted provider while exhausted)
+    and AC-07 (effective binding returns only at a session boundary after the
+    bound provider clears).
+  suggestion: >-
+    Seed the effective binding and production seat-substitution overlay from the
+    newest lane record's open seatSwitches before the first spawn/resume (rebind
+    activeBinding for the running seat and populate activeSeatSubstitutions per
+    open seat), leave the availabilityFor return rule to close them between
+    sessions, and extend TC-45's availability case to assert the single spawn's
+    --model is provider-b/model-backup with no provider-a call.
+  suppressed: false
+escalations: []
+owner_gates:
+- 'irreversible (owner sign-off remains an owner gate at blockers sync / DoD): the five-package minor changeset is the only irreversible-path change; not cleared by this review. No CI workflow or test configuration was touched, so no new owner gate opened.'
+open_items:
+- 'RFIND-37 is raised material in round 3 (new defect, not a round-2 regression: carried open switches were never applied at invocation start). The round-3 verdict fail closes the resolved RFIND-27..33 (all genuinely fixed and pinned) and reports round_earned=no; remediation returns to delivery for RFIND-37 through the normal contract/phase path and a further round needs its own authorization.'
+- 'The review process ran while a concurrent PM resume committed the round-start-3 receipt (a44061520) and, via workflow next on the earlier ceiling-raise review.verdict pass event, a review-complete phase transition (3c5aec92b) before this reviewer verdict; events.jsonl holds that ceiling-raise pass event and the round-3 fail verdict separately. The reviewer performed no git operation and edited no source, contract or state file.'
+- 'Review fault sets were untracked tool inputs under .jaiship/mutation/ copied for the run and removed on exit; their content is kept under .local/round3/faultsets/ and the round-1/round-2 copies. The extra reviewer fault set gh421-r3-running-seat-ignored x PROOF-02 recorded error (policy timeout, neither kill nor survival).'
+- 'Accepted useful findings RFIND-34..36 remain accepted (expiry 2027-03-31); the stale packages/cli/src/production.ts comment around 7005-7008 still reads as if the daemon mount observes in-flight lanes (noted non-blocking, covered by accepted RFIND-35); TDR-0103 D-8 documents the daemon-mount observation limit.'
+- 'This file replaces the 9-line stub the verdict command committed (iteration, status and the review_seat block); the review command commits it after the reviewer returns.'
+round:
+  number: 3
+  verdict: fail
+  further_round_earned: false
+  verdict_event:
+    sequence: 329
+    occurredAt: '2026-12-31T04:27:13.809Z'
+    payload:
+      iteration: 3
+      verdict: fail
+  closed_by_verdict:
+  - RFIND-27
+  - RFIND-28
+  - RFIND-29
+  - RFIND-30
+  - RFIND-31
+  - RFIND-32
+  - RFIND-33
+  commits:
+  - '8cf71c9a9 feat(review): raise review findings (RFIND-37; round 3)'
+reviewed_at: 2026-12-31T04:27:13Z
+next_step: RETURN_TO_DELIVERY
