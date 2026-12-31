@@ -738,3 +738,19 @@ notes:
       pass 8 checks 0 misses. No blockers; next PH-10 doc-syncer.
     type: info
     date: "2026-12-31"
+
+  - text: >-
+      Round-2 remediation contract revision 26 (commit 8cd26c854) added PH-09
+      (Fix per-seat binding and production mutation gaps, executor coder,
+      TC-41..TC-47) and PH-10 (Update TDR limits and multi-seat docs, executor
+      doc-syncer); lint change pass, plan validate valid, preflight pass.
+      PH-09 completed (executor coder): steps PH-09-S01 (commit 7ca1a6a56) and
+      PH-09-S02 (commit 29abef15c) landed; phase commit b741cfa8e `feat(commit):
+      fix per-seat binding and production mutation gaps`. Verify: cmd-switch 333
+      pass 0 fail; cmd-park 298 pass 0 fail; pnpm typecheck exit 0; preflight
+      pass 8 checks 0 misses; mutation check killed all 8 round-2 fault sets plus
+      r1 same-provider and unconfirmed-switch with fast assertion failures.
+      No blockers. Next: PH-10 doc-syncer (S01 TDR-0103/limits update via
+      @decision-advisor, S02 docs/doc-conformance reconcile).
+    type: info
+    date: "2026-12-31"
