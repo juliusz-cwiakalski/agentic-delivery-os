@@ -1102,3 +1102,24 @@ notes:
       test-only remediation; coder executes; review round 8.
     type: info
     date: "2026-12-31"
+
+  - text: >-
+      PH-15 completed (contract rev 33 commit 62336a3e4 added PH-15/TC-52;
+      rev 34 886afd9df added VFACT-13: gates remediation production.ts GH-585
+      fix f6509190a, path-sync rev 31 7f3477e2e adding vulnerability-accepted
+      path, bounded js-yaml entry f2c2157bc; delivery reopened via VFACT-13
+      commit 588047c75). Step PH-15-S01 landed commit 97cd3358b adding TC-52
+      to tests/structure/daemon-production-composition.test.ts: one production
+      composition run seeds carried-open pm switch overlay (bound provider-a/
+      model-large, substitute provider-b/model-backup), second dispatch with
+      no carried switch asserts harnessBinding-derived attempt.binding and
+      spawn --model bound provider-a/model-large; transient restore check
+      replacing production.ts:14500 resolveBoundProfileContext with
+      resolveProfileContext made TC-52 fail provider-b/model-backup, confirming
+      gh421-r5-production-bound-overlaid kill. Verify: targeted file 25 pass
+      0 fail; cmd-switch 339 pass 0 fail; pnpm typecheck pass; biome pass;
+      fresh lint change pass. Phase commit skipped-no-pending-work (step-done
+      commit already carried change; no separate phase commit SHA). Coder
+      workflow next recorded delivery complete state gates.
+    type: info
+    date: "2026-12-31"
