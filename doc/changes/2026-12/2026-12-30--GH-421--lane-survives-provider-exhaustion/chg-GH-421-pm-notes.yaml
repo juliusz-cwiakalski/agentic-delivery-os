@@ -964,3 +964,17 @@ notes:
       then coder, then reviewer round 6.
     type: info
     date: "2026-12-31"
+  - text: >-
+      PH-14 completed (contract rev 30; executor coder; RFIND-42): PH-14-S01
+      landed 64b90dc33 adding the TC-49 attempt-binding assertion in
+      tests/behaviour/dispatch-peak-watch.test.ts: it pins
+      fixture.ports.harnessBinding?.resolvedModel coding-plan/claude-opus and
+      attempts.records.at(-1)?.binding?.resolvedModel
+      deepseek/deepseek-reasoner, so reverting dispatch.ts attempt.binding to
+      ports.harnessBinding fails TC-49 and kills
+      gh421-r5-attempt-binding-frozen. Verify: cmd-switch 338/338 pass;
+      biome check on the changed file clean; lint change green; preflight pass
+      at head 596f335b0 (event sequence 452). Test-only change in the single
+      declared path; no source change.
+    type: info
+    date: "2026-12-31"
