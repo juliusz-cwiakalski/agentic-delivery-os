@@ -908,3 +908,21 @@ notes:
       reviewer verdict.
     type: retro
     date: "2026-12-31"
+  - text: >-
+      PH-13 completed (executor coder; contract rev 29 path-sync commit
+      ddfcfdf44 added tests/fixtures/queue/production/harness.ts): PH-13-S01
+      landed f5bfb4019 (dispatch.ts records attempt.binding from effective
+      activeBinding, resets closed carried switch to true bound fromModel with
+      boundBinding absent fallback; production.ts exposes the bound binding while
+      keeping the seeded substitution overlay cleared on return); PH-13-S02
+      landed 1b70784cc with the confirmed handover (TC-50 dispatch-peak-watch
+      clear carried switch seeds spawn/resume bound model, closes endedAt, and
+      records attempt/lane bound binding for present and absent fromModel;
+      TC-51 daemon-production-composition production lane/attempt truth and
+      strengthened TC-48 lane-record assertions). Verify: cmd-switch 338 pass,
+      cmd-park 300 pass, pnpm typecheck exit 0, biome/format:check/lint green,
+      preflight pass (8 checks), lint change green. Deviation: commit 50fc0bb5c
+      via commit primitive lands the S02 test/fixture edits before the step
+      commit so the path-synced fixture path is modified in HEAD for lint.
+    type: info
+    date: "2026-12-31"
