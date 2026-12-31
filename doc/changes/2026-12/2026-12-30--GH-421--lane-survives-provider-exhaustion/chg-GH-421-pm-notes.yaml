@@ -1234,3 +1234,25 @@ notes:
       rerun battery.
     type: retro
     date: "2026-12-31"
+
+  - text: >-
+      Local review round 10 (reader reviewer, round 10, model deepseek/
+      deepseek-flash, profile paid, receipt 36a1ac2f0, contract rev 35): PASS
+      (findings commit 7b30f028d RFIND-47; pass verdict cfe828e08; report
+      code-review/review-iter-10.yaml). Classification/fast-tier verified:
+      contract rev 35 fd2d1c318 adds pin files to PH-15; 9de95a367 sorted
+      contract entry 416 and six counts; store-test-classification 6 pass 0
+      fail twice; GH-593 TC-17 real fast-tier off/on overhead 1 pass 0 fail
+      (454.5s); biome clean; lint change pass; plan validate valid; 34/34
+      steps done; 0 undeclared paths. 14/14 candidate obligations PASS at tree
+      9b5fd718d53e; 20/20 mutations KILLED incl gh421-r5-production-bound-
+      overlaid, 0 survived (6 attempt-1 transient state.write.failed ENOENT
+      from TC-17 concurrent tmp/tmpdir activity retried alone rc=0). New useful
+      non-material contract finding RFIND-47: PH-15 verify cites only
+      cmd-switch omitting store-test-classification.test.ts so PROOF-01 passed
+      while classification pin red; aggregate battery caught it; accepted by PM
+      until 2027-03-31 (verify-cite widening deferred). Next: commit report/PM
+      notes, refresh 14 candidate obligations at final head, rerun final
+      quality-gates battery, advance gates, DoD, PR.
+    type: info
+    date: "2026-12-31"
