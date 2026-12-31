@@ -717,3 +717,24 @@ notes:
       profiles in switch/stop fixtures before review.
     type: retro
     date: "2026-12-31"
+
+  - text: >-
+      PH-09 completed (executor coder; contract revision 26): steps PH-09-S01
+      (commit 7ca1a6a569e32be57bf349c8eaca5510ecb2dea5) and PH-09-S02 (commit
+      29abef15c11deaafe48029cddab0cf9adb1324a2) landed. Per-seat switch binding
+      rebinds activeBinding only from the decision whose seat owns the running
+      session, resumes on that seat's substitute model, leaves unaffected
+      healthy sessions running, hands every decision to onSeatSwitch, and
+      daemon shared watch filters stops/switches by sessionSeat with production
+      per-seat substitutions. Added TC-41/42/43 multi-seat cases, TC-44
+      same-provider guard isolated with from-provider available probe, TC-45
+      production-world dispatch conditionsFor/availabilityFor and daemon-compose
+      no-lane fallback, TC-46 production unexpiredStandingPark all-cause quota
+      refusal, and TC-47 bounded no-hang fixtures. Mutation check killed all 8
+      round-2 fault sets plus r1 same-provider and unconfirmed-switch (fast
+      assertion failures, no hangs). Verify: cmd-switch 333 pass 0 fail (24
+      files); cmd-park 298 pass 0 fail (25 files); pnpm typecheck exit 0;
+      content-inventory 14 pass; jaiship lint change pass; jaiship preflight
+      pass 8 checks 0 misses. No blockers; next PH-10 doc-syncer.
+    type: info
+    date: "2026-12-31"
