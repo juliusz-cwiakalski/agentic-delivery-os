@@ -790,3 +790,22 @@ notes:
       round 3 after the provider park expires, then @reviewer round 3.
     type: info
     date: "2026-12-31"
+
+  - text: >-
+      Round 3 retry after the 300s quota park expired still refused
+      provider.profile.unavailable: no provider profile eligible under current
+      conditions (delivery: zai-coding-plan quota-headroom + profile delivery
+      peak-window active; subscription: zai quota-headroom; paid: profile paid
+      peak-window active; deepseek balance watch clear 23.61 vs floor 2.00).
+      Recorded `jaiship review launch-refused GH-421 --round 3 --provider
+      zai-coding-plan --failure-class availability` (provider-outage park,
+      waitSeconds 300, recorded=true). Profile peak windows (UTC 01:00-04:00
+      with 1800s bufferBefore and 300s bufferAfter) make every profile
+      ineligible until 04:05 UTC; lane waits for provider/profile eligibility
+      and does not launch any other role or general-purpose agent as reviewer.
+      Pre-review pnpm check via @runner was still running (moved to background
+      after 600s). Next: after profile eligibility returns, retry `jaiship
+      review round-start GH-421 --round 3 --role reviewer` and dispatch
+      @reviewer round 3; then gates/DoD/PR.
+    type: info
+    date: "2026-12-31"
