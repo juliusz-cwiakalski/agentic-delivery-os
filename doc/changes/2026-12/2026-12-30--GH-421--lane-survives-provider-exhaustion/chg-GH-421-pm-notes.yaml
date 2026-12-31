@@ -775,3 +775,18 @@ notes:
       review round 3 via @reviewer.
     type: info
     date: "2026-12-31"
+
+  - text: >-
+      Round 3 dispatch blocked: resolved RFIND-27..33 with PH-09/PH-10 evidence
+      (TC-41..TC-47) and raised round 3 allowed=yes; `jaiship review round-start
+      GH-421 --round 3 --role reviewer` refused provider.profile.unavailable
+      (reviewer seat on provider zai-coding-plan unavailable; no eligible
+      profile; zai-coding-plan quota-headroom recorded park). Recorded the
+      refusal via `jaiship review launch-refused GH-421 --round 3 --provider
+      zai-coding-plan --failure-class quota` (quota-exhausted park until
+      2026-12-31T00:46:52.633Z, waitSeconds 300, recorded=true); nextCommand
+      review round-start GH-421 --round 3 --role reviewer. Lane waits for the
+      park expiry; no other role is launched as reviewer. Next: retry round-start
+      round 3 after the provider park expires, then @reviewer round 3.
+    type: info
+    date: "2026-12-31"
