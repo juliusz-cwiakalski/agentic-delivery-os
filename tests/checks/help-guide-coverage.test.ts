@@ -148,7 +148,7 @@ describe("GH-438 the evidence vault family's M6 page row", () => {
     expect(runHelpGuideCoverage()).toEqual([]);
   });
 
-  test("the M6 evidence page documents all five verbs with help and version", () => {
+  test("the M6 evidence page documents all eight verbs with help and version", () => {
     const page = readFileSync(
       join(process.cwd(), "doc/planning/oss-tooling/milestones/m6/commands/evidence.md"),
       "utf8",
@@ -159,12 +159,28 @@ describe("GH-438 the evidence vault family's M6 page row", () => {
       "evidence get",
       "evidence list",
       "evidence keep",
+      "evidence archive",
+      "evidence unpack",
+      "evidence export",
     ]) {
       expect(page).toContain(verb);
     }
-    for (const flag of ["--file", "--kind", "--trust", "--role", "--ref", "--pin"]) {
+    for (const flag of [
+      "--file",
+      "--kind",
+      "--trust",
+      "--role",
+      "--ref",
+      "--pin",
+      "--out",
+      "--to",
+      "--from",
+    ]) {
       expect(page).toContain(flag);
     }
+    expect(page).toContain("delivery.evidence.package.v1");
+    expect(page).toContain("`evidence`, `test-execution` and `video`");
+    expect(page).toContain("ados_distribution: redistributable");
     expect(page).toContain("--help");
     expect(page).toContain("--version");
   });
