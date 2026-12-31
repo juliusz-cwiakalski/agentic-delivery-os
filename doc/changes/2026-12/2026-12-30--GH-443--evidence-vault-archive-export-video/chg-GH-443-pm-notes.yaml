@@ -79,3 +79,9 @@ notes:
   - text: "Review round 2 (reviewer, deepseek/deepseek-flash) targeted re-review after remediation iteration 1: verdict PASS (commit 41777423c, round-start 267190c01). No new findings; RFIND-09 closed by the pass verdict, RFIND-10 accepted (expiry 2027-03-31). Verification: resolvesInside rejects rel === '..' and '../' prefixes via relative+sep+isAbsolute; archive/export/get --out to <stateRoot>/evidence/..foo refuse change.schema.invalid with zero writes; full gates 477 tests pass, typecheck 0, boundaries 0; plan/spec compliance PASS; no escalation flags. All findings settled; DoD met."
     type: info
     date: "2026-12-31"
+  - text: "Commit-range lint gate: ./scripts/lint-commit-range.sh --base main-tools outcome PASS, 73 commits in range, 0 offending commits, mode none, binary node_modules/.bin/commitlint origin repository-local, merge-base d509ef03ed996a32aa7f47d143c0d5b7cc53ef19, head d2f9e96cd4dca04772ff2e2783784b255638b3b2."
+    type: info
+    date: "2026-12-31"
+  - text: "Obligation proof legs run by @runner: candidate leg all 10 required proofs PASS fresh (evidence 286f0de4, 1655f95e, 0f4235cf, 751d8c16, d4ed58dc, 10e54a08, 8755b0f8, 52eab7db, 4ec841bf, 7eafd52d); scope acceptance command refused for both legs ('no obligation matches leg candidate/base scope acceptance') so each proof ran per --id. Base leg recorded: PROOF-06 FAIL assertion-failure red, other nine ERROR unresolved-import (expectedOnBase red; pre-change tree lacks new exports). Brief change criteriaProved=true, all 10 proofs fresh PASS."
+    type: info
+    date: "2026-12-31"
