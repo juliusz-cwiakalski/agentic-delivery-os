@@ -1064,3 +1064,21 @@ notes:
       executes; then review round 7 for production.ts fix plus PH-15.
     type: info
     date: "2026-12-31"
+
+  - text: >-
+      Gates remediation landed: (a) GH-585 TC-10 real regression fixed in
+      packages/cli/src/production.ts (commit f6509190a) by deferring
+      seedSeatSubstitutionsFor to after successful claimLease; targeted
+      overlap-admission test 3 pass stable, dispatch-peak-watch 17 pass,
+      daemon-production-composition 24 pass; (b) contract rev 31 path-sync
+      7f3477e2e added scripts/checks/vulnerability-accepted.json to PH-13
+      paths for the bounded js-yaml accepted-advisory entry under NG-06;
+      (c) coder supporting commit f2c2157bc added js-yaml accepted entry
+      (title Uncontrolled Resource Consumption, GHSA-2xrw-5p2q-h55j, expires
+      2027-01-31), preserving picomatch entry; vulnerability-gate script OK
+      and targeted vulnerability test 9 pass 0 fail; (d) lint change PASS at
+      f2c2157bc, lint gate event committed 1a85b8819. Tree clean before
+      review round 7. Review round 7 will cover production.ts fix and the
+      advisory entry at the new candidate.
+    type: info
+    date: "2026-12-31"
