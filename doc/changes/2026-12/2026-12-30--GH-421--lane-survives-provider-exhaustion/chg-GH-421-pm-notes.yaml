@@ -978,3 +978,29 @@ notes:
       declared path; no source change.
     type: info
     date: "2026-12-31"
+
+  - text: >-
+      PH-14 completed (contract rev 30 commit 596f335b0 added PH-14 test-only;
+      executor coder): step PH-14-S01 (commit 64b90dc33) added the RFIND-42
+      assertion to TC-49 (attempt.binding resolvedModel deepseek/
+      deepseek-reasoner vs ports.harnessBinding coding-plan/claude-opus); phase
+      commit fa7efdf55 `feat(commit): pin attempt binding`; handover landed.
+      Verify: cmd-switch 338 pass 0 fail; biome clean; lint change green;
+      preflight pass at 596f335b0. No deviations.
+    type: info
+    date: "2026-12-31"
+  - text: >-
+      Local review round 6 (reader reviewer, round 6, model deepseek/
+      deepseek-flash, profile paid, head 9bb44d926, contract rev 30): PASS
+      (findings commit 620f7bbaa RFIND-44; pass verdict commit 56a7d2d6e;
+      report code-review/review-iter-6.yaml; 14/14 candidate obligations PASS;
+      20/20 targeted mutations rounds 2/3/4/5 KILLED, 0 errors, no regression).
+      RFIND-42 verified addressed and closed (TC-49 pins attempt.binding;
+      gh421-r5-attempt-binding-frozen KILLED evidence 0640052d4bf8). Useful
+      RFIND-44 accepted by PM 2027-03-31 (PM notes omitted PH-14 phase commit
+      fa7efdf55; now recorded above). Review closes clean with no material
+      finding standing. Next: quality gates state (range lint
+      ./scripts/lint-commit-range.sh --base main-tools; @runner
+      verify gates --quality-gates), DoD, PR.
+    type: info
+    date: "2026-12-31"
