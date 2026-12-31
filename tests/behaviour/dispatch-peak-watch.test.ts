@@ -785,9 +785,7 @@ describe("GH-421 TC-42 multi-seat watch binds each seat independently", () => {
               seat: request.seat,
               toProvider: "deepseek",
               toModel:
-                request.seat === "pm"
-                  ? "deepseek/deepseek-reasoner"
-                  : "deepseek/deepseek-coder",
+                request.seat === "pm" ? "deepseek/deepseek-reasoner" : "deepseek/deepseek-coder",
               toProfile: "backup",
               cause: request.cause,
             }

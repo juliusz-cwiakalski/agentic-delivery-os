@@ -1032,7 +1032,9 @@ ${extraLane}`;
       runCadenceWait: (cadenceMs) => {
         cadenceWaits += 1;
         if (cadenceWaits > 50) {
-          throw new Error("GH-421 bounded cadence wait exceeded: the substitute switch never landed");
+          throw new Error(
+            "GH-421 bounded cadence wait exceeded: the substitute switch never landed",
+          );
         }
         watchMs += cadenceMs;
         return { promise: Promise.resolve(), cancel: () => {} };

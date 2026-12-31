@@ -290,7 +290,6 @@ describe("GH-421 a lane already switched off the open-window profile is not park
   });
 });
 
-
 /* ------------------------------------------------------------------------- */
 /* GH-421 TC-43 — daemon multi-seat watch binds seats independently (RFIND-33) */
 /* ------------------------------------------------------------------------- */
@@ -302,7 +301,12 @@ describe("GH-421 TC-43 daemon multi-seat watch keeps a healthy running seat", ()
     sessionId: "session-GH-950",
     sessionSeat,
     seats: [
-      { seat: "pm", provider: "coding-plan", model: "coding-plan/claude-opus", profile: "delivery" },
+      {
+        seat: "pm",
+        provider: "coding-plan",
+        model: "coding-plan/claude-opus",
+        profile: "delivery",
+      },
       { seat: "coder", provider: "other", model: "other/other-model", profile: "delivery" },
     ],
   });

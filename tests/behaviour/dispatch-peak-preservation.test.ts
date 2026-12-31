@@ -486,7 +486,11 @@ describe("GH-421 TC-41 multi-seat dispatch binds affected seats independently", 
     const parks: QueueParkRecord[] = [];
     const spawns: Array<{ readonly at: string; readonly binding: string | undefined }> = [];
     const resumes: Array<{ readonly at: string; readonly binding: string | undefined }> = [];
-    const onSeatSwitch: Array<{ readonly seat: string; readonly toModel: string; readonly toProvider: string }> = [];
+    const onSeatSwitch: Array<{
+      readonly seat: string;
+      readonly toModel: string;
+      readonly toProvider: string;
+    }> = [];
     const handle: HarnessSessionHandle = {
       harnessKind: "opencode",
       sessionId: `session-${options.label}`,
@@ -669,9 +673,7 @@ describe("GH-421 TC-41 multi-seat dispatch binds affected seats independently", 
               seat: request.seat,
               toProvider: "deepseek",
               toModel:
-                request.seat === "pm"
-                  ? "deepseek/deepseek-reasoner"
-                  : "deepseek/deepseek-coder",
+                request.seat === "pm" ? "deepseek/deepseek-reasoner" : "deepseek/deepseek-coder",
               toProfile: "backup",
               cause: request.cause,
             }

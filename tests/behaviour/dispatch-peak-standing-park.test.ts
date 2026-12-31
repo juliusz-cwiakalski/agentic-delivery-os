@@ -32,7 +32,6 @@ import {
   removeHome,
 } from "../fixtures/queue/production/harness";
 
-
 const projectParks = (parks: readonly QueueParkRecord[]) => {
   const projector = createEventProjector();
   projector.project([]);
@@ -426,7 +425,6 @@ describe("TC-PEAK-038 the real mutating pass reports a stuck marker", () => {
   }, 30_000);
 });
 
-
 /* ------------------------------------------------------------------------- */
 /* GH-421 TC-46 — production standing quota park refuses dispatch admission    */
 /* ------------------------------------------------------------------------- */
@@ -477,7 +475,8 @@ describe("GH-421 TC-46 production unexpiredStandingPark covers every cause at di
       expect(appended.ok).toBe(true);
       const run = await harness.run(["dispatch", "GH-831", "--json"]);
       expect(run.exitCode).toBe(2);
-      const error = (run.envelope?.error ?? (run.envelope?.data as { error?: unknown } | undefined)?.error) as
+      const error = (run.envelope?.error ??
+        (run.envelope?.data as { error?: unknown } | undefined)?.error) as
         | { code?: string }
         | undefined;
       expect(error?.code).toBe("dispatch.resume-parked");

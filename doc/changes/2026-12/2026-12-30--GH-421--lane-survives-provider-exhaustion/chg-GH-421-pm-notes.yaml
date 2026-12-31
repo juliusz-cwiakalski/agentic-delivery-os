@@ -754,3 +754,24 @@ notes:
       @decision-advisor, S02 docs/doc-conformance reconcile).
     type: info
     date: "2026-12-31"
+
+  - text: >-
+      PH-10 completed (executor doc-syncer; PH-10-S01 @decision-advisor TDR-0103
+      D-8/index/register update landed b83816bdd; S02 8 declared docs and
+      doc-conformance pins reconciled 28a432c6b; handover confirmed; phase commit
+      --from-phase PH-10 skipped-no-pending-work). Verify: cmd-docs 339 pass 0
+      fail; cmd-compat 577 pass 0 fail (19 files); pnpm typecheck exit 0. TDR-0103
+      D-8 now records five facts including daemon-mount observation limit (no
+      lane executor composed, no delivering daemon.lane record, mount observes no
+      in-flight lane in production today) and per-seat binding; docs reflect
+      per-seat multi-seat semantics and the limit. `workflow next` first failed
+      static format:check on packages/core/src/domain/daemon-peak-pause.ts
+      (PH-09 formatting); @fixer formatted 6 files (daemon-peak-pause.ts and 5
+      PH-09 test files), format:check exit 0, typecheck exit 0, no logic change;
+      committed via commit primitive. Round 3 allowed=yes via `review rounds
+      allowed --allow --reason` (ceiling raised for material findings RFIND-33/
+      RFIND-27..32). Observations: stale production.ts comment (RFIND-35
+      follow-up); daemon mount observes no production lane today. Next: local
+      review round 3 via @reviewer.
+    type: info
+    date: "2026-12-31"

@@ -478,7 +478,11 @@ export const decidePeakWatch = (input: {
       }
       return base;
     };
-    const stopFor = (condition: SeatCondition, profile: string, seat?: string): PeakStopDecision => ({
+    const stopFor = (
+      condition: SeatCondition,
+      profile: string,
+      seat?: string,
+    ): PeakStopDecision => ({
       ref: lane.ref,
       ...(lane.sessionId === undefined ? {} : { sessionId: lane.sessionId }),
       providerProfile: profile,
