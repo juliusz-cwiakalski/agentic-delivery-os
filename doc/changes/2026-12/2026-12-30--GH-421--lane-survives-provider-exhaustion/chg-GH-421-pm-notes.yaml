@@ -809,3 +809,36 @@ notes:
       @reviewer round 3; then gates/DoD/PR.
     type: info
     date: "2026-12-31"
+
+  - text: >-
+      Local review round 3 (reader reviewer, round 3, model deepseek/
+      deepseek-flash, profile paid, head 3c5aec92b): FAIL (findings commit
+      8cf71c9a9; verdict commit 49accf356; record code-review/review-iter-3.yaml).
+      RFIND-27..33 verified addressed and closed (14/14 obligations PASS; all
+      eight round-2 fault sets plus same-provider, unconfirmed-switch and two
+      per-seat mutants killed). New material finding RFIND-37 code: carried open
+      seatSwitches are ignored at dispatch invocation start (seeded open pm
+      switch provider-a/model-large -> provider-b/model-backup with fresh
+      quota-exhausted provider-a observation spawned provider-a/model-large and
+      the watch never corrected it; violates AC-01/AC-04/AC-07; TC-45 asserts
+      only spawn count). No escalated flag. Useful RFIND-34..36 remain accepted.
+      Note: a concurrent workflow next recorded review complete (3c5aec92b) and
+      state gates prematurely from the ceiling-raise review.verdict pass event;
+      round-3 verdict reported round_earned=no. Reopened state delivery (commit
+      bfd1e3d66, reason RFIND-37) and retried with JAISHIP_STATE_FENCE_WAIT_MS=
+      180000 after a state.write.failed/commit.atomic-abort. Round 4 needs
+      ceiling raise via review rounds allowed --round 4 --allow --reason. Next:
+      @contract-author adds remediation phase for RFIND-37 (open-switch binding
+      at invocation start + spawn-model assertion), then @coder fixes, then
+      reviewer round 4.
+    type: info
+    date: "2026-12-31"
+  - text: >-
+      Retro (review round 3): the seat-switch binding was applied only by the
+      running watch and later spawns, so a dispatch invocation starting with a
+      carried open seatSwitches record spawned the bound provider's model until
+      the watch corrected it; TC-45 checked spawn count only. Prevention:
+      assert spawned model/args against carried open switches at invocation
+      start, and treat carried state records as inputs to every spawn boundary.
+    type: retro
+    date: "2026-12-31"
