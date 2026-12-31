@@ -103,6 +103,8 @@ affected seat (TDR-0103):
   carries `until: null` with the additive token
   `BOARD_BALANCE_BELOW_FLOOR_NO_RESUME = balance-below-floor-no-resume`.
 
+A carried open switch binds a new invocation before its first spawn or resume: the dispatch run derives the running seat's active binding from the newest lane record's open `seatSwitches` `toModel`, production seeds `activeSeatSubstitutions` from the newest dispatch lane's open `seatSwitches` and overlays `resolveProfileContext`, and the watch leaves the carried open entry un-rewitched. The first spawn or resume therefore uses the switched model with zero calls to the bound exhausted or open-window provider while the switch stays open, and the binding returns to the bound provider only between sessions after `availabilityFor` clears.
+
 The production dispatch watch injects `seatSubstitute`, `conditionsFor`,
 `availabilityFor` and `unexpiredStandingPark` and resolves profile context per
 spawn or seat switch, carrying the substituted seat model, with one active

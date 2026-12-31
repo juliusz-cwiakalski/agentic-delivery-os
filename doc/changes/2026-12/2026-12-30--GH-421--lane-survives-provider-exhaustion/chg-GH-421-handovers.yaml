@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-421"
-revision: 8
+revision: 9
 generatedBy: "step handover"
 handovers:
   - phase: "PH-02"
@@ -93,4 +93,14 @@ handovers:
     openRisks: []
     nextInputs:
       - "Production carried-switch behaviour and tests read by PH-12"
+    evidence: []
+  - phase: "PH-12"
+    done:
+      - "S01: TDR-0103, 4 docs, and doc-conformance pins updated."
+      - "S01: cmd-docs 339, cmd-compat 577, typecheck pass."
+    deviations: []
+    openRisks:
+      - "Stale production.ts comment still accepted (RFIND-35)."
+    nextInputs:
+      - "Review round 4 after RFIND-37 remediation."
     evidence: []
