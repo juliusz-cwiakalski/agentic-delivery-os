@@ -903,7 +903,7 @@ work:
     - {path: "tests/behaviour/delivery-order-declaration.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
     - {path: "tests/behaviour/delivery-order-spec-current-truth.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
 flags:
-  active: ["contract", "thin-coverage"]
+  active: ["contract", "thin-coverage", "data", "irreversible"]
   removed: []
   risks: []
 notes:
