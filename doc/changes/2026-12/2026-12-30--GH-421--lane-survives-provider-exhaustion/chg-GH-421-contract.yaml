@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-421"
-revision: 35
+revision: 36
 generatedBy: "contract path-sync@0.1.0"
 title: "Keep a running lane alive through provider exhaustion and peak windows by moving affected seats, parking only when no profile is eligible"
 kind: "feature"
@@ -957,6 +957,7 @@ work:
         - "tests/structure/daemon-production-composition.test.ts"
         - "tests/fixtures/state/store-test-classification.json"
         - "tests/structure/store-test-classification.test.ts"
+        - "tests/checks/ci-checks.test.ts"
       steps:
         - id: "PH-15-S01"
           action: "Add TC-52 to daemon-production-composition.test.ts: in one production composition harness run a first dispatch whose carried open pm switch seeds the seat-substitution overlay (bound provider-a/model-large, substitute provider-b/model-backup), then a second dispatch with no carried switch; assert its harnessBinding-derived attempt.binding and spawn --model are bound provider-a/model-large, not the active overlaid provider-b/model-backup; join PROOF-01/04/07."
