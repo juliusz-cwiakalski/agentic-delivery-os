@@ -1760,6 +1760,10 @@
       "class": "contract"
     },
     {
+      "path": "tests/structure/daemon-production-composition.test.ts",
+      "class": "contract"
+    },
+    {
       "path": "tests/structure/dispatch-composition.test.ts",
       "class": "contract"
     },
