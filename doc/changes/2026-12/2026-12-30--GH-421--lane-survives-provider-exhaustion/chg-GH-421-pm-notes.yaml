@@ -1256,3 +1256,23 @@ notes:
       quality-gates battery, advance gates, DoD, PR.
     type: info
     date: "2026-12-31"
+
+  - text: >-
+      Final quality-gates battery PASS at head fddddd32006df3049024dfa90c14150f8c637f28 (event
+      seq 730, eventKey 9064efefe7b22b28d938c08e1f3899e0c033b98ce6cadfec9e1dd84ce4205ee9,
+      gateSet delivery.quality-gates.v1, boundMs=3600000 adaptive, elapsedMs=1214985,
+      verdict pass 8/8: tests, lint, format, typecheck, boundaries,
+      prompt-conformance, help-guide-coverage, exports-parity; 22/22 steps pass;
+      tests selected/executed/passed 18682, skipped 0). 14/14 candidate
+      obligations PASS at fddddd320. Commit-range lint gate
+      `./scripts/lint-commit-range.sh --base main-tools` VERDICT PASS at
+      fddddd320: merge-base fad74b3ca4defef6c5a7c1f158ad02de14fce52f, 247
+      commits in range, 0 offending, 0 rules, mode none, binary
+      node_modules/.bin/commitlint repository-local ref
+      refs/remotes/origin/main-tools. `workflow next` completed gates at commit
+      ec8907ac4; state dod. Proofs are STALE after the gates-complete commit;
+      next: refresh 14 candidate obligations at current head, run workflow next
+      dod, then PR state (sync, push, message pr/landing, @pr-manager, record
+      URL, final push/sync check, STOP for owner merge).
+    type: info
+    date: "2026-12-31"
