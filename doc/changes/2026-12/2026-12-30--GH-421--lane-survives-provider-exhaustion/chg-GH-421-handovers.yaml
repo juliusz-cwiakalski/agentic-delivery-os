@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-421"
-revision: 9
+revision: 10
 generatedBy: "step handover"
 handovers:
   - phase: "PH-02"
@@ -103,4 +103,15 @@ handovers:
       - "Stale production.ts comment still accepted (RFIND-35)."
     nextInputs:
       - "Review round 4 after RFIND-37 remediation."
+    evidence: []
+  - phase: "PH-13"
+    done:
+      - "S01: effective binding, bound return reset, prod overlay."
+      - "S02: TC-50/TC-51 clear return and production truth; pins."
+    deviations:
+      - "path-sync rev 29 added the fixture harness processId."
+    openRisks:
+      - "Accepted RFIND-35 stale production.ts comment remains."
+    nextInputs:
+      - "Review round 5 after RFIND-38..40 remediation."
     evidence: []
