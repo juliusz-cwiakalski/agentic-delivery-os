@@ -1,5 +1,5 @@
 ---
-id: TDR-0103
+id: TDR-0104
 decision_type: tdr
 status: Proposed
 created: 2026-12-30
@@ -97,9 +97,9 @@ links:
   roadmap_items: ["M3"]
 ---
 
-# TDR-0103: Multi-Tracker Composition and Identity — Per-Product Data-Only `integrations`, Qualified and Legacy Work-Item Carriers, a Pure Zero-Provider-Call Router, a Host-Pinned Authorized Membership Revision, Logical Issue Identity With Clone Collapse, and Additive `trackerIdentity` Within the M7 Physical-Storage Boundary
+# TDR-0104: Multi-Tracker Composition and Identity — Per-Product Data-Only `integrations`, Qualified and Legacy Work-Item Carriers, a Pure Zero-Provider-Call Router, a Host-Pinned Authorized Membership Revision, Logical Issue Identity With Clone Collapse, and Additive `trackerIdentity` Within the M7 Physical-Storage Boundary
 
-> **Traceability.** Change GH-340 (milestone story M3-S6: multi-tracker per product), contract revision 13, decisions DEC-01 to DEC-08 and step PH-05-S01: "Author Proposed TDR-0103 recording per-product integrations composition and data-only rule, qualified/legacy work-item identity, routing/closed typed refusals with zero provider calls, offline production Jira tracker composition over injected transports with live M3 EC-5 still owed, pinned authorized membership revision digest and host authorization, logical issue identity with clone collapse, additive events/history trackerIdentity with no schema bump, and the explicit M7 physical single-SQLite boundary under TDR-0095 C-11." The record is authored during PH-05, after PH-02 and PH-03 delivered the model, the pin reader and the composition and after PH-04 reconciled the thirteen current-truth pages, so it states the design the code implements and the pages describe. It also answers the ticket's mandatory 2026-12-29 acceptance addendum. It is `Proposed`; `decision_date` stays null until the owner accepts it at the GH-340 pull-request review. The record decides; it delivers nothing.
+> **Traceability.** Change GH-340 (milestone story M3-S6: multi-tracker per product), contract revision 13, decisions DEC-01 to DEC-08 and step PH-05-S01: "Author Proposed TDR-0104 recording per-product integrations composition and data-only rule, qualified/legacy work-item identity, routing/closed typed refusals with zero provider calls, offline production Jira tracker composition over injected transports with live M3 EC-5 still owed, pinned authorized membership revision digest and host authorization, logical issue identity with clone collapse, additive events/history trackerIdentity with no schema bump, and the explicit M7 physical single-SQLite boundary under TDR-0095 C-11." The record is authored during PH-05, after PH-02 and PH-03 delivered the model, the pin reader and the composition and after PH-04 reconciled the thirteen current-truth pages, so it states the design the code implements and the pages describe. It also answers the ticket's mandatory 2026-12-29 acceptance addendum. It is numbered TDR-0104 because TDR-0103 is GH-421's lane-survival record ([TDR-0103](TDR-0103-lane-survives-provider-exhaustion-park-or-move.md)), landed on `main-tools` before this record. It is `Proposed`; `decision_date` stays null until the owner accepts it at the GH-340 pull-request review. The record decides; it delivers nothing.
 
 ## Context
 
