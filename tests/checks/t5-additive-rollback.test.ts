@@ -45,8 +45,7 @@ const CONTRACT_PATH =
   "doc/changes/2026-12/2026-12-15--GH-438--verification-evidence/chg-GH-438-contract.yaml";
 const GH443_CONTRACT_PATH =
   "doc/changes/2026-12/2026-12-30--GH-443--evidence-vault-archive-export-video/chg-GH-443-contract.yaml";
-const GH443_CHANGESET_PATH =
-  ".changeset/gh-443-evidence-vault-archive-export-video-minor.md";
+const GH443_CHANGESET_PATH = ".changeset/gh-443-evidence-vault-archive-export-video-minor.md";
 const STATE_ADDITIVITY_BASELINE = "tests/fixtures/events/state-additivity-baseline.json";
 const CONTRACTS_DIRECTORY = "packages/core/src/contracts";
 const STATE_DIRECTORY = "packages/core/src/state";
@@ -580,13 +579,7 @@ describe("TC-06 additive-only rollback of GH-443", () => {
   test("the recorded revert scope is the complete set of GH-443 declared work paths across PH-01..PH-05", () => {
     const document: unknown = parseYaml(read(GH443_CONTRACT_PATH));
     const scopes = phaseScopesOf(document);
-    expect(scopes.map((scope) => scope.id)).toEqual([
-      "PH-01",
-      "PH-02",
-      "PH-03",
-      "PH-04",
-      "PH-05",
-    ]);
+    expect(scopes.map((scope) => scope.id)).toEqual(["PH-01", "PH-02", "PH-03", "PH-04", "PH-05"]);
     expect(scopes.length).toBeGreaterThan(0);
     for (const scope of scopes) {
       expect(scope.paths.length, scope.id).toBeGreaterThan(0);
