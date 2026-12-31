@@ -13034,6 +13034,29 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     let activeSeatSubstitutions: Readonly<
       Record<string, { readonly toModel: string; readonly toProfile: string }>
     > = {};
+    /**
+     * GH-421 RFIND-37: seed the production seat-substitution overlay from the
+     * newest dispatch lane record's open seatSwitches before the first
+     * spawn/resume, so a carried open switch binds invocation start until
+     * availabilityFor closes it between sessions.
+     */
+    const seedSeatSubstitutionsFor = (ref: string, repository: string): void => {
+      const seeded: Record<string, { readonly toModel: string; readonly toProfile: string }> = {};
+      const lanes = readDispatchLanes(store);
+      if (lanes.ok) {
+        for (let index = lanes.records.length - 1; index >= 0; index -= 1) {
+          const candidate = lanes.records[index];
+          if (candidate === undefined) continue;
+          if (candidate.ref !== ref || candidate.repository !== repository) continue;
+          for (const entry of candidate.seatSwitches ?? []) {
+            if (entry.endedAt !== undefined) continue;
+            seeded[entry.seat] = { toModel: entry.toModel, toProfile: entry.toProfile };
+          }
+          break;
+        }
+      }
+      activeSeatSubstitutions = seeded;
+    };
     const resolveProfileContext = (): HarnessProfileContext | undefined => {
       const acquired = acquireProjectConfiguration(gitRootForConfig());
       if (!acquired.ok) return undefined;
@@ -14460,7 +14483,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       harnessAgent: () => "pm",
       // The deterministic fresh-spawn title is a composition fact.
       freshTitle: (ref) => spawnTitleFor(ref),
-      harnessBinding: () => {
+      harnessBinding: (ref) => {
+        seedSeatSubstitutionsFor(ref, repository);
         const context = resolveProfileContext();
         if (context === undefined) return undefined;
         const resolved = resolveBinding(context.profile, context.selection, "pm");

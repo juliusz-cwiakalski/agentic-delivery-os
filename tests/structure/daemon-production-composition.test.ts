@@ -10,6 +10,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createDaemonCommandRuntime } from "../../packages/cli/src/daemon-compose";
 import {
   PROMPT_REQUIRED_COMMANDS,
   runEntrypoint,
@@ -26,7 +27,6 @@ import {
   readDispatchLanes,
   runSupervisionCycle,
 } from "../../packages/core/src/app/index";
-import { createDaemonCommandRuntime } from "../../packages/cli/src/daemon-compose";
 import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
 import { shapeDaemonLane } from "../../packages/core/src/domain/daemon-lane";
 import {
@@ -1131,10 +1131,27 @@ ${extraLane}`;
       });
       expect(seeded.ok).toBe(true);
       await harness.run(["dispatch", "GH-822", "--json"]);
-      // The open switch stays open (availabilityFor reports provider-a still
-      // exhausted), so the watch does not re-switch and the session is not
-      // stopped/resumed: one spawn only.
+      // GH-421 RFIND-37 / TC-48: the carried open pm switch seeds the
+      // invocation-start binding and the production seat-substitution overlay,
+      // so the single spawn uses the substitute model with zero provider-a
+      // calls while the switch stays open and the watch does not re-switch.
       expect(harness.spawns).toHaveLength(1);
+      expect(
+        harness.spawns
+          .map((spawn) => modelAfterFlag(spawn.args, "--model"))
+          .filter((model): model is string => model !== undefined),
+      ).toEqual(["provider-b/model-backup"]);
+      expect(
+        harness.spawns.flatMap((spawn) => spawn.args).filter((arg) => arg.includes("provider-a")),
+      ).toEqual([]);
+      const lanesAfter = readDispatchLanes(harness.store);
+      expect(lanesAfter.ok).toBe(true);
+      if (!lanesAfter.ok) return;
+      const latestLane = [...lanesAfter.records]
+        .reverse()
+        .find((record) => record.ref === "GH-822");
+      expect(latestLane?.seatSwitches).toHaveLength(1);
+      expect(latestLane?.seatSwitches?.[0]?.endedAt).toBeUndefined();
     } finally {
       harness.dispose();
       removeHome(root);

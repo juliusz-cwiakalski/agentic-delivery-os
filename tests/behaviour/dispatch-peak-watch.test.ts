@@ -7,8 +7,8 @@
  * the delivered refusal and appends nothing (GH-495 DEC-05).
  */
 import { describe, expect, test } from "bun:test";
-import { runDispatch, type DispatchPorts } from "../../packages/core/src/app/dispatch";
-import { readDispatchLanes } from "../../packages/core/src/app/dispatch-ledger";
+import { type DispatchPorts, runDispatch } from "../../packages/core/src/app/dispatch";
+import { appendDispatchLane, readDispatchLanes } from "../../packages/core/src/app/dispatch-ledger";
 import type {
   HarnessEvidence,
   HarnessResult,
@@ -404,6 +404,7 @@ const createSeatSwitchFixture = (options: {
     readonly model: string;
   }[];
   readonly conditionsFor?: NonNullable<DispatchPorts["peak"]>["conditionsFor"];
+  readonly availabilityFor?: (profile: string | undefined, provider: string) => boolean | undefined;
   readonly seatSubstitute?: NonNullable<DispatchPorts["peak"]>["seatSubstitute"];
   readonly completeOnSeatSwitch?: boolean;
 }) => {
@@ -581,6 +582,9 @@ const createSeatSwitchFixture = (options: {
           ...(profile === undefined ? {} : { profile }),
         })),
       ...(options.conditionsFor === undefined ? {} : { conditionsFor: options.conditionsFor }),
+      ...(options.availabilityFor === undefined
+        ? {}
+        : { availabilityFor: options.availabilityFor }),
       seatSubstitute: (request) => {
         substituteRequests.push({
           seat: request.seat,
@@ -865,6 +869,106 @@ describe("GH-421 TC-42 multi-seat watch binds each seat independently", () => {
         toProvider: "deepseek",
         toModel: "deepseek/deepseek-coder",
       });
+    } finally {
+      fixture.dispose();
+    }
+  }, 30_000);
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-421 TC-49 — carried open switch binds invocation start (RFIND-37)      */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-421 TC-49 carried open seatSwitches seed the invocation-start binding", () => {
+  test("a seeded open pm switch binds the first spawn to the substitute and never calls the exhausted bound provider", async () => {
+    const startMs = Date.parse("2026-11-12T05:59:30.000Z");
+    const resetAt = "2026-11-12T06:59:30.000Z";
+    const fixture = createSeatSwitchFixture({
+      label: "tc49-carried-open",
+      startMs,
+      rules: {},
+      nomination: "delivery",
+      conditionsFor: (input) =>
+        input.provider === "coding-plan" && input.nowMs < Date.parse(resetAt)
+          ? { kind: "quota-exhausted", resetAt }
+          : undefined,
+      availabilityFor: (_profile, provider) => (provider === "coding-plan" ? false : undefined),
+    });
+    try {
+      const seeded = appendDispatchLane(fixture.state.store, fixture.state.fenceToken, {
+        schema: "delivery.dispatch.lane.v1",
+        ref: "GH-413",
+        repository: "github.com/owner/repo",
+        attemptId: "attempt-seed-gh-413",
+        sessionId: "session-seed-gh-413",
+        harnessKind: "opencode",
+        owner: { processId: 4242, startedAt: new Date(startMs).toISOString() },
+        iterationOrdinal: 1,
+        restartsConsumed: 0,
+        state: "active",
+        providerProfile: "delivery",
+        seatSwitches: [
+          {
+            switchId: "switch-seed-gh-413-pm",
+            seat: "pm",
+            fromProvider: "coding-plan",
+            fromModel: "coding-plan/claude-opus",
+            fromProfile: "delivery",
+            toProvider: "deepseek",
+            toModel: "deepseek/deepseek-reasoner",
+            toProfile: "backup",
+            cause: "quota-exhausted",
+            switchedAt: new Date(startMs - 60_000).toISOString(),
+          },
+        ],
+        recordedAt: new Date(startMs - 60_000).toISOString(),
+      });
+      expect(seeded.ok).toBe(true);
+      // Resolve the collection on the first liveness poll so the watch makes
+      // at least one observation (the carried switch leaves nothing to switch
+      // or park) and the lane ends cleanly.
+      let finishControl: (() => void) | undefined;
+      const harness = fixture.ports.harness;
+      const resolvedPorts: DispatchPorts = {
+        ...fixture.ports,
+        harness: {
+          ...harness,
+          collect: () =>
+            new Promise((resolve) => {
+              finishControl = () => resolve({ ok: true, value: COMPLETED_EVIDENCE });
+            }),
+          liveness: async (input) => {
+            const report = await harness.liveness(input);
+            finishControl?.();
+            return report;
+          },
+        },
+      };
+      const result = await runDispatch(resolvedPorts);
+      expect(result.ok).toBe(true);
+      expect(fixture.spawns).toHaveLength(1);
+      expect(fixture.spawns[0]?.binding).toBe("deepseek/deepseek-reasoner");
+      expect(
+        fixture.spawns.filter((spawn) => spawn.binding?.startsWith("coding-plan/") === true),
+      ).toEqual([]);
+      expect(
+        fixture.resumes.filter((resume) => resume.binding?.startsWith("coding-plan/") === true),
+      ).toEqual([]);
+      for (const resume of fixture.resumes) {
+        expect(resume.binding).toBe("deepseek/deepseek-reasoner");
+      }
+      // The watch leaves the carried open entry un-rewitched: no duplicate
+      // switch decision, no substitute request, and no stop.
+      expect(fixture.substituteRequests).toEqual([]);
+      expect(fixture.switchesSeen).toEqual([]);
+      expect(fixture.stopCalls).toEqual([]);
+      const lanes = readDispatchLanes(fixture.state.store);
+      expect(lanes.ok).toBe(true);
+      if (!lanes.ok) return;
+      const latest = lanes.records.at(-1);
+      expect(latest?.seatSwitches).toHaveLength(1);
+      expect(latest?.seatSwitches?.[0]?.switchId).toBe("switch-seed-gh-413-pm");
+      expect(latest?.seatSwitches?.[0]?.endedAt).toBeUndefined();
     } finally {
       fixture.dispose();
     }

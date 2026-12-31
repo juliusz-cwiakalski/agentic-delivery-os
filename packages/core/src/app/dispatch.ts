@@ -1553,7 +1553,23 @@ const runDispatchOnce = async (
       }
     }
     let seatSwitches: readonly DispatchSeatSwitch[] = [...carriedSeatSwitches];
-    let activeBinding: HarnessSeatBinding | undefined = ports.harnessBinding;
+    // GH-421 RFIND-37: a carried open switch for the running seat binds this
+    // invocation from the start (first spawn/resume), not only after the watch
+    // observes it. reconcileSeatReturn closes it between sessions once
+    // availabilityFor reports the bound provider clear.
+    const boundBinding = ports.harnessBinding;
+    let activeBinding: HarnessSeatBinding | undefined = boundBinding;
+    if (boundBinding !== undefined) {
+      let openForSeat: DispatchSeatSwitch | undefined;
+      for (const entry of carriedSeatSwitches) {
+        if (entry.endedAt === undefined && entry.seat === boundBinding.seat) {
+          openForSeat = entry;
+        }
+      }
+      if (openForSeat !== undefined) {
+        activeBinding = { ...boundBinding, resolvedModel: openForSeat.toModel };
+      }
+    }
     const seatSwitchMembers = (): { readonly seatSwitches: readonly DispatchSeatSwitch[] } => ({
       seatSwitches: [...seatSwitches].slice(-DISPATCH_MAX_SEAT_SWITCHES),
     });
@@ -1610,8 +1626,13 @@ const runDispatchOnce = async (
       seatSwitches = reconciled;
       if (closed.length > 0) {
         const closedSeats = new Set(closed.map((entry) => entry.seat));
-        if (activeBinding !== undefined && closedSeats.has(activeBinding.seat)) {
-          activeBinding = ports.harnessBinding;
+        const currentBinding = activeBinding;
+        if (currentBinding !== undefined && closedSeats.has(currentBinding.seat)) {
+          const closedEntry = closed.find((entry) => entry.seat === currentBinding.seat);
+          activeBinding =
+            closedEntry?.fromModel === undefined
+              ? ports.harnessBinding
+              : { ...currentBinding, resolvedModel: closedEntry.fromModel };
         }
         peak.onSeatReturn?.({ ref: ports.ref, seatSwitches });
       }
