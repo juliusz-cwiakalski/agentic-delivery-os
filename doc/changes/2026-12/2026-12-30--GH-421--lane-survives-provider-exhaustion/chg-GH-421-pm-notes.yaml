@@ -1302,3 +1302,23 @@ notes:
       assignment/labels review, final push, sync --check.
     type: info
     date: "2026-12-31"
+
+  - text: >-
+      PR #727 CI downstream stop and remediation: GitHub Actions CI run
+      52998033643 failed on two attempts (attempt 1 job 164097035237, attempt 2
+      job 164111525945) with only TS aggregate check red: retired-surface
+      mutation battery > fault 4 and fault 5 each timed out at 240000ms (attempt
+      2 timings: unmutated 115.4s, fault1 124.9s, fault2 163.5s, fault3 240.7s
+      pass, fault4/5 timeout; prior successful main-tools-era runs were already
+      172-196s). @fixer diagnosed pre-existing timeout fragility on the 2-vCPU
+      runner; GH-421's 720-line doc-conformance addition measured only ~2.7s
+      (5.8%). Retro: two CI attempts wasted on a latent 240s ceiling; fix:
+      raise six retired-battery timeouts in tests/checks/ci-checks.test.ts from
+      240_000 to 480_000. Contract path-sync rev 36 commit eea5b7f6a added the
+      file to PH-15 (plan validate valid, preflight pass); coder commit
+      fcdb27319 changed the six timeouts and commit 3c22a4e1e recorded lint
+      pass event; targeted battery 6 pass 0 fail 86.98s; typecheck exit 0;
+      lint change pass. Next: PM notes commit, review round 11 for the timeout
+      change, range lint, push, and fresh CI read on new head.
+    type: retro
+    date: "2026-12-31"
