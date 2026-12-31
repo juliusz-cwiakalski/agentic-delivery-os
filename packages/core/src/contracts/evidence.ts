@@ -10,6 +10,15 @@
 /** The vault directory name under the configured project state root. */
 export const EVIDENCE_VAULT_DIRECTORY = "evidence" as const;
 
+/** The closed evidence kind vocabulary accepted by put and carried in packages. */
+export const EVIDENCE_KINDS = ["evidence", "test-execution", "video"] as const;
+
+/** One closed evidence kind. */
+export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
+
+/** The default evidence kind when a put declares none. */
+export const EVIDENCE_DEFAULT_KIND = "evidence" as const;
+
 /** The evidence record schema identifier. */
 export const EVIDENCE_RECORD_SCHEMA_ID = "delivery.evidence.record.v1" as const;
 
@@ -58,6 +67,15 @@ export const EVIDENCE_RETENTION_DAYS = 90 as const;
 
 /** The retention window after closeout, in milliseconds. */
 export const EVIDENCE_RETENTION_MS = 7_776_000_000 as const;
+
+/** The self-contained evidence package schema identifier. */
+export const EVIDENCE_PACKAGE_SCHEMA_ID = "delivery.evidence.package.v1" as const;
+
+/** The evidence package file suffix used for directory export targets. */
+export const EVIDENCE_PACKAGE_FILE_SUFFIX = ".evidence-package.json" as const;
+
+/** The exact package file byte cap (the per-change cap plus base64 overhead). */
+export const EVIDENCE_PACKAGE_MAX_BYTES = 283_814_572 as const;
 
 /** The closed vault refusal codes the store and handlers return. */
 export const EVIDENCE_VAULT_REFUSAL_CODES = [
@@ -148,6 +166,7 @@ export type EvidenceVaultPutRequest = {
 export type EvidenceVaultReadRequest = {
   readonly context: EvidenceVaultContext;
   readonly ref: string;
+  readonly outPath?: string;
 };
 
 /** One list request: every recorded entry for the change. */
@@ -213,6 +232,7 @@ export type EvidenceVaultGetResult =
       readonly body: string;
       readonly bodyBytes: number;
       readonly path: string;
+      readonly outPath?: string;
     }
   | EvidenceVaultFailure;
 
@@ -242,6 +262,119 @@ export type EvidenceVaultKeepResult =
     }
   | EvidenceVaultFailure;
 
+/** One package entry: full record metadata plus base64-encoded raw body bytes. */
+export type EvidencePackageEntry = {
+  readonly ref: string;
+  readonly record: EvidenceRecord;
+  readonly bodyBytes: number;
+  readonly bodySha256: string;
+  readonly bodyBase64: string;
+};
+
+/** One self-contained delivery.evidence.package.v1 package manifest. */
+export type EvidencePackage = {
+  readonly schemaVersion: typeof EVIDENCE_PACKAGE_SCHEMA_ID;
+  readonly repositoryId: string;
+  readonly changeRef: string;
+  readonly entries: readonly EvidencePackageEntry[];
+};
+
+/** One decoded package entry: verified record metadata plus raw body bytes. */
+export type EvidencePackageDecodedEntry = {
+  readonly ref: string;
+  readonly record: EvidenceRecord;
+  readonly bodyBytes: number;
+  readonly bodySha256: string;
+  readonly body: Uint8Array;
+};
+
+/** One record-and-body pair the pure package builder serializes. */
+export type EvidencePackageBuildEntry = {
+  readonly record: EvidenceRecord;
+  readonly body: Uint8Array;
+};
+
+/** The inputs the pure package builder consumes. */
+export type EvidencePackageBuildInput = {
+  readonly repositoryId: string;
+  readonly changeRef: string;
+  readonly entries: readonly EvidencePackageBuildEntry[];
+};
+
+/** The pure package build result: deterministic bytes or a refusal. */
+export type EvidencePackageBuildResult =
+  | {
+      readonly ok: true;
+      readonly package: EvidencePackage;
+      readonly bytes: Uint8Array;
+      readonly entries: number;
+      readonly bodyBytes: number;
+      readonly packageSha256: string;
+    }
+  | { readonly ok: false; readonly refusal: EvidenceVaultRefusal };
+
+/** The pure package parse result: decoded verified entries or a refusal. */
+export type EvidencePackageParseResult =
+  | {
+      readonly ok: true;
+      readonly package: EvidencePackage;
+      readonly entries: readonly EvidencePackageDecodedEntry[];
+      readonly bodyBytes: number;
+    }
+  | { readonly ok: false; readonly refusal: EvidenceVaultRefusal };
+
+/** One archive request: write one package file at the destination path. */
+export type EvidenceVaultArchiveRequest = {
+  readonly context: EvidenceVaultContext;
+  readonly destination: string;
+};
+
+/** One export request: write one package file or directory target. */
+export type EvidenceVaultExportRequest = {
+  readonly context: EvidenceVaultContext;
+  readonly destination: string;
+};
+
+/** One unpack request: restore every record and body from a package file. */
+export type EvidenceVaultUnpackRequest = {
+  readonly context: EvidenceVaultContext;
+  readonly packagePath: string;
+};
+
+/** One archive result: the written package path and its deterministic facts. */
+export type EvidenceVaultArchiveResult =
+  | {
+      readonly ok: true;
+      readonly packagePath: string;
+      readonly entries: number;
+      readonly bodyBytes: number;
+      readonly packageBytes: number;
+      readonly packageSha256: string;
+    }
+  | EvidenceVaultFailure;
+
+/** One export result: the written package path and its deterministic facts. */
+export type EvidenceVaultExportResult =
+  | {
+      readonly ok: true;
+      readonly packagePath: string;
+      readonly entries: number;
+      readonly bodyBytes: number;
+      readonly packageBytes: number;
+      readonly packageSha256: string;
+    }
+  | EvidenceVaultFailure;
+
+/** One unpack result: the package path, restored count and restored bytes. */
+export type EvidenceVaultUnpackResult =
+  | {
+      readonly ok: true;
+      readonly packagePath: string;
+      readonly restored: number;
+      readonly bodyBytes: number;
+    }
+  | EvidenceVaultFailure;
+
 /** The injected pure rules the host adapter delegates decisions to. */
 export type EvidenceVaultRules = {
   readonly validateContext: (context: EvidenceVaultContext) => EvidenceVaultRefusal | undefined;
@@ -261,6 +394,8 @@ export type EvidenceVaultRules = {
   }) => EvidenceVaultRefusal | undefined;
   readonly keepRoleRefusal: (role: string | undefined) => EvidenceVaultRefusal | undefined;
   readonly keepRecord: (record: EvidenceRecord, role: string, nowIso: string) => EvidenceRecord;
+  readonly packageBytes: (input: EvidencePackageBuildInput) => EvidencePackageBuildResult;
+  readonly parsePackage: (value: unknown) => EvidencePackageParseResult;
 };
 
 /** The inputs the pure record builder composes into one record. */
@@ -291,4 +426,7 @@ export type EvidenceVaultStore = {
   readonly get: (request: EvidenceVaultReadRequest) => EvidenceVaultGetResult;
   readonly list: (request: EvidenceVaultListRequest) => EvidenceVaultListResult;
   readonly keep: (request: EvidenceVaultKeepRequest) => EvidenceVaultKeepResult;
+  readonly archive: (request: EvidenceVaultArchiveRequest) => EvidenceVaultArchiveResult;
+  readonly export: (request: EvidenceVaultExportRequest) => EvidenceVaultExportResult;
+  readonly unpack: (request: EvidenceVaultUnpackRequest) => EvidenceVaultUnpackResult;
 };

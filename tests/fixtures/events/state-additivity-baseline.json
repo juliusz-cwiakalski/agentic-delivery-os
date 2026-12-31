@@ -110,6 +110,7 @@
     "effects.ts:COMMAND_RECEIPT_SCHEMA": "delivery.command.receipt.v1",
     "effects.ts:OUTBOX_EFFECT_SCHEMA": "delivery.outbox.effect.v1",
     "envelope.ts:ENVELOPE_SCHEMA_ID": "delivery.metadata.v1",
+    "evidence.ts:EVIDENCE_PACKAGE_SCHEMA_ID": "delivery.evidence.package.v1",
     "evidence.ts:EVIDENCE_RECORD_SCHEMA_ID": "delivery.evidence.record.v1",
     "harness-telemetry.ts:HARNESS_TELEMETRY_CAPTURE_KEY_PREFIX": "harness-telemetry-capture:",
     "harness-telemetry.ts:HARNESS_TELEMETRY_CAPTURE_SCHEMA_ID": "delivery.harness.telemetry.capture.v1",

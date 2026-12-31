@@ -44,6 +44,14 @@ export const renderEvidenceText = (data: unknown): string | undefined => {
     lineOf("kept at", record.keptAt),
     lineOf("kept by", record.keptBy),
     typeof record.body === "string" ? `body: ${record.body}` : undefined,
+    lineOf("package", record.packagePath),
+    typeof record.entries === "number" ? `entries: ${String(record.entries)}` : undefined,
+    typeof record.packageBytes === "number"
+      ? `package bytes: ${String(record.packageBytes)}`
+      : undefined,
+    lineOf("package sha256", record.packageSha256),
+    typeof record.restored === "number" ? `restored: ${String(record.restored)}` : undefined,
+    lineOf("out", record.outPath),
   ].filter((line): line is string => line !== undefined);
   const listed = Array.isArray(record.records) ? record.records.length : undefined;
   if (listed !== undefined) lines.push(`records: ${String(listed)}`);
