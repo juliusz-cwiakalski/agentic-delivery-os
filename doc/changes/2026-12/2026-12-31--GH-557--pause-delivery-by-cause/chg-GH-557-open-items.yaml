@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-557"
-revision: 1
-generatedBy: "blockers sync@0.1.0"
+revision: 2
+generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-ddb7116915b7c355850cdbc3f3818e92"
+  key: "idem-a2cbac24d9e27bde4da4dfcca00c028d"
   outcome: "applied"
 blockers: []
 questions:
@@ -11,4 +11,8 @@ questions:
     text: "owner gate: irreversible requires sign-off"
     owner: "owner"
     askedAt: "2026-12-31T22:39:11.760Z"
+  - ref: 2
+    text: "PH-02 landing is hard-locked: the live GH-367 lane holds packages/core/src/contracts/queue.ts (unmatched lock-class resolves hard), so step done PH-02-S01, every phase commit and even this blocker publish refused commit.path.hard-locked while the S01 edit to that path is pending; close or re-scope the GH-367 lane (merge, or its own declared-path reconciliation), then resume PH-02-S01: the contract edits for the stop-cause widening are complete and locally verified in the worktree (queue.ts edit kept aside in the change .local scratch)"
+    owner: "pm"
+    askedAt: "2026-12-31T23:25:01.342Z"
 decisions: []

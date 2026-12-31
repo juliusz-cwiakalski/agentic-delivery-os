@@ -133,13 +133,17 @@ export type BoardAskDefaultState = (typeof BOARD_ASK_DEFAULT_STATES)[number];
 /**
  * The closed parked-row cause set (GH-421 AC-09 extends the delivered
  * peak-window and owner-hold causes with quota-exhausted and
- * balance-below-floor); `provider-quota` is not a lane park (DEC-18).
+ * balance-below-floor; GH-557 appends the maintenance cause);
+ * `provider-quota` is not a lane park (DEC-18). The rendered lane reason is
+ * the `parked:<cause>` grammar, so the maintenance member renders
+ * `parked:maintenance` beside the delivered reasons.
  */
 export const BOARD_PARKED_REASONS = [
   "peak-window",
   "owner-hold",
   "quota-exhausted",
   "balance-below-floor",
+  "maintenance",
 ] as const;
 export type BoardParkedReason = (typeof BOARD_PARKED_REASONS)[number];
 

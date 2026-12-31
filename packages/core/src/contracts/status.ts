@@ -756,12 +756,13 @@ export type StatusProviderPark = {
   readonly expiresAt: string;
 };
 
-/** The closed lane park-reason vocabulary the park fields carry (GH-294 DEC-2; GH-421 AC-09 extends it). */
+/** The closed lane park-reason vocabulary the park fields carry (GH-294 DEC-2; GH-421 AC-09 extends it; GH-557 appends the maintenance cause). */
 export const STATUS_LANE_PARK_REASONS = [
   "peak-window",
   "owner-hold",
   "quota-exhausted",
   "balance-below-floor",
+  "maintenance",
 ] as const;
 export type StatusLaneParkReason = (typeof STATUS_LANE_PARK_REASONS)[number];
 

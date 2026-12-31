@@ -351,12 +351,28 @@ export type DispatchLastMessageData = {
   readonly recordedAt: string | null;
 };
 
-/** `dispatch stop <ref> --cause peak-window --until <iso>` (GH-413 DM-8). */
+/**
+ * The closed operator stop-cause set (GH-557 API-1): `peak-window` keeps the
+ * delivered grammar (a required canonical declared end), `owner-hold` declares
+ * no end and is released only by the operator's resume, and `maintenance`
+ * requires the declared end. The GH-596 `DispatchStopCause` gate-stop union
+ * stays separate; this is the `dispatch stop` command grammar's own vocabulary.
+ */
+export const DISPATCH_OPERATOR_STOP_CAUSES = [
+  "peak-window",
+  "owner-hold",
+  "maintenance",
+] as const;
+
+export type DispatchOperatorStopCause = (typeof DISPATCH_OPERATOR_STOP_CAUSES)[number];
+
+/** `dispatch stop <ref> --cause <cause> [--until <iso>]` (GH-413 DM-8; GH-557 widens the cause). */
 export type DispatchStopData = {
   readonly query: "stop";
   readonly ref: string;
-  readonly cause: "peak-window";
-  readonly until: string;
+  readonly cause: DispatchOperatorStopCause;
+  /** The declared end; present exactly on the expiry-carrying causes. */
+  readonly until?: string;
   readonly episodeId: string;
   readonly preservation: "preserved" | "session-state-not-preserved";
 };
