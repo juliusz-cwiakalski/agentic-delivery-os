@@ -24,6 +24,14 @@ import {
   SINGLE_WINDOW_RULES,
 } from "../fixtures/provider/profile/gh413-rules";
 import { makeAuditStore, removeRoot } from "../fixtures/state/harness";
+import {
+  createProductionQueueHarness,
+  makeCheckout,
+  makeHarnessHome,
+  PROVIDER_PROFILES_CONFIG_FILE,
+  removeHome,
+} from "../fixtures/queue/production/harness";
+
 
 const projectParks = (parks: readonly QueueParkRecord[]) => {
   const projector = createEventProjector();
@@ -416,4 +424,67 @@ describe("TC-PEAK-038 the real mutating pass reports a stuck marker", () => {
       removeRoot(fixture.root);
     }
   }, 30_000);
+});
+
+
+/* ------------------------------------------------------------------------- */
+/* GH-421 TC-46 — production standing quota park refuses dispatch admission    */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-421 TC-46 production unexpiredStandingPark covers every cause at dispatch admission", () => {
+  test("an unexpired standing quota-exhausted park refuses dispatch.resume-parked before any session", async () => {
+    const root = makeHarnessHome("gh421-tc46-production-standing");
+    const checkout = makeCheckout(root, "checkout", "https://github.com/owner/repo.git");
+    const nowMs = Date.parse("2026-11-12T06:00:00.000Z");
+    const until = new Date(nowMs + 3_600_000).toISOString();
+    let cadenceWaits = 0;
+    const harness = createProductionQueueHarness({
+      label: "gh421-tc46-production-standing",
+      workingDirectory: checkout.directory,
+      originUrl: "https://github.com/owner/repo.git",
+      clock: { nowMs: () => nowMs, nowIso: () => new Date(nowMs).toISOString() },
+      runCadenceWait: () => {
+        cadenceWaits += 1;
+        if (cadenceWaits > 50) {
+          throw new Error("GH-421 bounded cadence wait exceeded: the parked dispatch was admitted");
+        }
+        return { promise: Promise.resolve(), cancel: () => {} };
+      },
+    });
+    try {
+      expect((await harness.run(["queue", "add", "GH-831", "--json"])).exitCode).toBe(0);
+      const acquired = harness.store.acquireFence("seed-tc46-quota-park");
+      expect(acquired.ok).toBe(true);
+      if (!acquired.ok) return;
+      const appended = harness.store.append(acquired.value.handle, {
+        kind: "queue.park",
+        recordKey: queueParkRecordKey("GH-831"),
+        payload: {
+          schema: "delivery.queue.park.v1",
+          ref: "GH-831",
+          cause: "quota-exhausted",
+          conditionType: "provider-window",
+          condition: { type: "provider-window", expiresAt: until },
+          recheckMs: 60_000,
+          evaluatedAt: new Date(nowMs).toISOString(),
+          recoveryState: "parked",
+          until,
+          windowEnd: until,
+          recordedAt: new Date(nowMs).toISOString(),
+        } as never,
+      });
+      harness.store.releaseFence(acquired.value.handle);
+      expect(appended.ok).toBe(true);
+      const run = await harness.run(["dispatch", "GH-831", "--json"]);
+      expect(run.exitCode).toBe(2);
+      const error = (run.envelope?.error ?? (run.envelope?.data as { error?: unknown } | undefined)?.error) as
+        | { code?: string }
+        | undefined;
+      expect(error?.code).toBe("dispatch.resume-parked");
+      expect(harness.spawns).toHaveLength(0);
+    } finally {
+      harness.dispose();
+      removeHome(root);
+    }
+  }, 60_000);
 });

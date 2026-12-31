@@ -15,6 +15,7 @@ import {
   decidePeakStops,
   decidePeakWatch,
   type PeakWatchLane,
+  runPeakWatch,
 } from "../../packages/core/src/domain/index";
 
 // Two disjoint windows: profile-a 17:00-18:00 UTC, profile-b 04:00-05:00 UTC.
@@ -286,5 +287,147 @@ describe("GH-421 a lane already switched off the open-window profile is not park
     expect(decision.switches).toEqual([]);
     expect(decision.stops).toEqual([]);
     expect(substituteCalls).toBe(0);
+  });
+});
+
+
+/* ------------------------------------------------------------------------- */
+/* GH-421 TC-43 — daemon multi-seat watch binds seats independently (RFIND-33) */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-421 TC-43 daemon multi-seat watch keeps a healthy running seat", () => {
+  const multiLane = (sessionSeat: string): PeakWatchLane => ({
+    ref: "GH-950",
+    providerProfile: "delivery",
+    sessionId: "session-GH-950",
+    sessionSeat,
+    seats: [
+      { seat: "pm", provider: "coding-plan", model: "coding-plan/claude-opus", profile: "delivery" },
+      { seat: "coder", provider: "other", model: "other/other-model", profile: "delivery" },
+    ],
+  });
+  const RESET = "2026-11-13T20:00:00.000Z";
+  const conditionsFor: PeakConditionLookup = (input) =>
+    input.provider === "other" && input.nowMs < Date.parse(RESET)
+      ? { kind: "quota-exhausted", resetAt: RESET }
+      : undefined;
+
+  test("an affected non-running seat switches and is bound independently while the healthy pm session keeps running", async () => {
+    const stopped: string[] = [];
+    const switched: string[] = [];
+    const parks: QueueParkRecord[] = [];
+    const lane = multiLane("pm");
+    const decision = decidePeakWatch({
+      lanes: [lane],
+      rulesFor: () => undefined,
+      nowMs: NOW_IN_A,
+      parkedRefs: [],
+      newEpisodeId: () => "episode-multi",
+      conditionsFor,
+      seatSubstitute: (request) =>
+        request.provider === "other"
+          ? {
+              seat: request.seat,
+              toProvider: "deepseek",
+              toModel: "deepseek/deepseek-coder",
+              toProfile: "backup",
+              cause: request.cause,
+            }
+          : undefined,
+      newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}`,
+    });
+    expect(decision.stops).toEqual([]);
+    expect(decision.switches).toHaveLength(1);
+    expect(decision.switches[0]).toMatchObject({
+      seat: "coder",
+      fromProvider: "other",
+      toProvider: "deepseek",
+      toModel: "deepseek/deepseek-coder",
+    });
+    await runPeakWatch({
+      lanes: [lane],
+      rulesFor: () => undefined,
+      nowMs: NOW_IN_A,
+      parkedRefs: [],
+      newEpisodeId: () => "episode-multi",
+      conditionsFor,
+      seatSubstitute: (request) =>
+        request.provider === "other"
+          ? {
+              seat: request.seat,
+              toProvider: "deepseek",
+              toModel: "deepseek/deepseek-coder",
+              toProfile: "backup",
+              cause: request.cause,
+            }
+          : undefined,
+      newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}`,
+      stop: async ({ ref }) => {
+        stopped.push(ref);
+        return "preserved";
+      },
+      appendPark: (record) => {
+        parks.push(record);
+        return true;
+      },
+      nowIso: () => "2026-11-13T17:10:00.000Z",
+      applySwitch: ({ decision: applied }) => {
+        switched.push(applied.seat);
+        return true;
+      },
+    });
+    // The healthy pm running session is not stopped for coder's condition.
+    expect(stopped).toEqual([]);
+    expect(switched).toEqual(["coder"]);
+    expect(parks).toEqual([]);
+  });
+
+  test("when the affected seat has no substitute only a running affected seat parks; the healthy pm session is untouched", async () => {
+    const stopFor = async (sessionSeat: string) => {
+      const stopped: string[] = [];
+      const parks: QueueParkRecord[] = [];
+      const lane = multiLane(sessionSeat);
+      const decision = decidePeakWatch({
+        lanes: [lane],
+        rulesFor: () => undefined,
+        nowMs: NOW_IN_A,
+        parkedRefs: [],
+        newEpisodeId: () => "episode-multi-park",
+        conditionsFor,
+        seatSubstitute: () => undefined,
+      });
+      await runPeakWatch({
+        lanes: [lane],
+        rulesFor: () => undefined,
+        nowMs: NOW_IN_A,
+        parkedRefs: [],
+        newEpisodeId: () => "episode-multi-park",
+        conditionsFor,
+        seatSubstitute: () => undefined,
+        stop: async ({ ref }) => {
+          stopped.push(ref);
+          return "preserved";
+        },
+        appendPark: (record) => {
+          parks.push(record);
+          return true;
+        },
+        nowIso: () => "2026-11-13T17:10:00.000Z",
+      });
+      return { decision, stopped, parks };
+    };
+    const healthy = await stopFor("pm");
+    expect(healthy.decision.stops).toEqual([]);
+    expect(healthy.stopped).toEqual([]);
+    expect(healthy.parks).toEqual([]);
+    const affected = await stopFor("coder");
+    expect(affected.decision.stops).toHaveLength(1);
+    expect(affected.decision.stops[0]).toMatchObject({
+      seat: "coder",
+      cause: "quota-exhausted",
+    });
+    expect(affected.stopped).toEqual(["GH-950"]);
+    expect(affected.parks).toHaveLength(1);
+    expect(affected.parks[0]?.cause).toBe("quota-exhausted");
   });
 });

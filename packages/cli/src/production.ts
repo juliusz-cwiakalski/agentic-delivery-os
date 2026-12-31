@@ -13027,11 +13027,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * silently bound.
      */
     // GH-421 DEC-06: resolve profile context per spawn or seat switch instead
-    // of caching one context across switches. The active seat substitution is
-    // set by the dispatch watch's onSeatSwitch callback and cleared on return.
-    let activeSeatSubstitution:
-      | { readonly seat: string; readonly toModel: string; readonly toProfile: string }
-      | undefined;
+    // of caching one context across switches. The active seat substitutions are
+    // keyed by seat (one entry per switched seat) and set by the dispatch
+    // watch's onSeatSwitch callback; onSeatReturn replaces them with the open
+    // switch seats the watch reports.
+    let activeSeatSubstitutions: Readonly<
+      Record<string, { readonly toModel: string; readonly toProfile: string }>
+    > = {};
     const resolveProfileContext = (): HarnessProfileContext | undefined => {
       const acquired = acquireProjectConfiguration(gitRootForConfig());
       if (!acquired.ok) return undefined;
@@ -13039,16 +13041,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       if (!resolved.ok) return undefined;
       const base = resolveProfileContextFrom(resolved.value.values, nowMs(), { store });
       if (base === undefined) return undefined;
-      if (activeSeatSubstitution === undefined) return base;
-      if (base.profile.seats[activeSeatSubstitution.seat] === undefined) return base;
+      const entries = Object.entries(activeSeatSubstitutions).filter(
+        ([seat]) => base.profile.seats[seat] !== undefined,
+      );
+      if (entries.length === 0) return base;
+      const seatModels = { ...base.selection.seatModels };
+      for (const [seat, substitution] of entries) seatModels[seat] = substitution.toModel;
       return {
         ...base,
         selection: {
           ...base.selection,
-          seatModels: {
-            ...base.selection.seatModels,
-            [activeSeatSubstitution.seat]: activeSeatSubstitution.toModel,
-          },
+          seatModels,
         },
       };
     };
@@ -14732,14 +14735,22 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           seatSubstitute: productionPeakWatch.seatSubstitute,
           newSwitchId: (entry) => `switch-${entry.ref}-${entry.seat}-${newFenceToken()}`,
           onSeatSwitch: ({ decision }) => {
-            activeSeatSubstitution = {
-              seat: decision.seat,
-              toModel: decision.toModel,
-              toProfile: decision.toProfile,
+            activeSeatSubstitutions = {
+              ...activeSeatSubstitutions,
+              [decision.seat]: {
+                toModel: decision.toModel,
+                toProfile: decision.toProfile,
+              },
             };
           },
-          onSeatReturn: () => {
-            activeSeatSubstitution = undefined;
+          onSeatReturn: ({ seatSwitches }) => {
+            const open: Record<string, { readonly toModel: string; readonly toProfile: string }> =
+              {};
+            for (const entry of seatSwitches) {
+              if (entry.endedAt !== undefined) continue;
+              open[entry.seat] = { toModel: entry.toModel, toProfile: entry.toProfile };
+            }
+            activeSeatSubstitutions = open;
           },
         };
       })(),

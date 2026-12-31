@@ -1543,6 +1543,50 @@ describe("GH-421 TC-37 substituteSeat skips a later profile on the same affected
     });
   });
 
+  test("the same-provider guard is isolated when the from-provider probe reports available (TC-44)", () => {
+    const result = substituteSeat({
+      profiles: chain(),
+      probe: createProviderFactsProbe({ a: available(), b: available() }),
+      nowMs: NOW,
+      seat: "pm",
+      fromModel: "a/primary-model",
+      fromProfile: "base",
+    });
+    expect(result).toMatchObject({
+      seat: "pm",
+      fromProvider: "a",
+      toProvider: "b",
+      toModel: "b/backup-model",
+      toProfile: "other",
+    });
+    const onlySame = chain();
+    const noAlternative = substituteSeat({
+      profiles: {
+        ...onlySame,
+        profiles: {
+          ...onlySame.profiles,
+          other: profile({
+            name: "other",
+            tier: "fallback",
+            providers: ["b"],
+            seats: { coder: seat("b/backup-model", "execution", "text-only") },
+          }),
+        },
+        preferenceChain: {
+          base: "base",
+          fallbacks: ["same", "other"],
+          order: ["base", "same", "other"],
+        },
+      },
+      probe: createProviderFactsProbe({ a: available(), b: available() }),
+      nowMs: NOW,
+      seat: "pm",
+      fromModel: "a/primary-model",
+      fromProfile: "base",
+    });
+    expect(noAlternative).toBeUndefined();
+  });
+
   test("when only a same-provider later profile exists no substitute is returned", () => {
     const onlySame = chain();
     const result = substituteSeat({

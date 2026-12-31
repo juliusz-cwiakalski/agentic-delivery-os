@@ -398,6 +398,14 @@ const createSeatSwitchFixture = (options: {
   readonly startMs: number;
   readonly rules: Readonly<Record<string, ProviderProfilePeakRules>>;
   readonly nomination: string;
+  readonly seats?: readonly {
+    readonly seat: string;
+    readonly provider: string;
+    readonly model: string;
+  }[];
+  readonly conditionsFor?: NonNullable<DispatchPorts["peak"]>["conditionsFor"];
+  readonly seatSubstitute?: NonNullable<DispatchPorts["peak"]>["seatSubstitute"];
+  readonly completeOnSeatSwitch?: boolean;
 }) => {
   const state = createDispatchState(`gh421-${options.label}`);
   let nowMs = options.startMs;
@@ -423,6 +431,7 @@ const createSeatSwitchFixture = (options: {
   }> = [];
   const parks: QueueParkRecord[] = [];
   const switchesSeen: string[] = [];
+  const decisionsSeen: Array<{ readonly seat: string; readonly toModel: string }> = [];
   const returnsSeen: string[] = [];
   const handle: HarnessSessionHandle = {
     harnessKind: "opencode",
@@ -558,14 +567,20 @@ const createSeatSwitchFixture = (options: {
       economics: () => ({ prefillCost: null, uniqueProgress: null }),
       recoveryAdmission: "budget-only",
       escalate: () => {},
-      seatsForLane: ({ profile }) => [
-        {
-          seat: "pm",
-          provider: "coding-plan",
-          model: "coding-plan/claude-opus",
+      seatsForLane: ({ profile }) =>
+        (
+          options.seats ?? [
+            {
+              seat: "pm",
+              provider: "coding-plan",
+              model: "coding-plan/claude-opus",
+            },
+          ]
+        ).map((seat) => ({
+          ...seat,
           ...(profile === undefined ? {} : { profile }),
-        },
-      ],
+        })),
+      ...(options.conditionsFor === undefined ? {} : { conditionsFor: options.conditionsFor }),
       seatSubstitute: (request) => {
         substituteRequests.push({
           seat: request.seat,
@@ -573,6 +588,7 @@ const createSeatSwitchFixture = (options: {
           ...(request.profile === undefined ? {} : { profile: request.profile }),
           cause: request.cause,
         });
+        if (options.seatSubstitute !== undefined) return options.seatSubstitute(request);
         if (request.seat !== "pm" || request.provider !== "coding-plan") return undefined;
         return {
           seat: "pm",
@@ -585,6 +601,8 @@ const createSeatSwitchFixture = (options: {
       newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}-1`,
       onSeatSwitch: ({ decision }) => {
         switchesSeen.push(decision.switchId);
+        decisionsSeen.push({ seat: decision.seat, toModel: decision.toModel });
+        if (options.completeOnSeatSwitch === true) finishCollect();
       },
       onSeatReturn: ({ ref }) => {
         returnsSeen.push(ref);
@@ -600,6 +618,7 @@ const createSeatSwitchFixture = (options: {
     substituteRequests,
     parks,
     switchesSeen,
+    decisionsSeen,
     returnsSeen,
     calls,
     dispose: () => state.dispose(),
@@ -739,6 +758,115 @@ describe("GH-421 TC-01 a peak-window seat switch at the next spawn", () => {
           (frame) => frame.topic === "dispatch.attempt" && frame.kind === "switched",
         ),
       ).toEqual([]);
+    } finally {
+      fixture.dispose();
+    }
+  }, 30_000);
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-421 TC-42 — multi-seat watch binds affected and unaffected seats (RFIND-33) */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-421 TC-42 multi-seat watch binds each seat independently", () => {
+  test("a profile-level window binds both seats to their own substitute models", async () => {
+    const fixture = createSeatSwitchFixture({
+      label: "tc42-both",
+      startMs: Date.parse("2026-11-12T05:59:30.000Z"),
+      rules: { delivery: SINGLE_WINDOW_RULES },
+      nomination: "delivery",
+      seats: [
+        { seat: "pm", provider: "coding-plan", model: "coding-plan/claude-opus" },
+        { seat: "coder", provider: "coding-plan", model: "coding-plan/claude-sonnet" },
+      ],
+      seatSubstitute: (request) =>
+        request.provider === "coding-plan"
+          ? {
+              seat: request.seat,
+              toProvider: "deepseek",
+              toModel:
+                request.seat === "pm"
+                  ? "deepseek/deepseek-reasoner"
+                  : "deepseek/deepseek-coder",
+              toProfile: "backup",
+              cause: request.cause,
+            }
+          : undefined,
+    });
+    try {
+      const result = await runDispatch(fixture.ports);
+      expect(result.ok).toBe(true);
+      expect(fixture.stopCalls).toHaveLength(1);
+      expect(fixture.spawns).toHaveLength(1);
+      expect(fixture.spawns[0]?.binding).toBe("coding-plan/claude-opus");
+      expect(fixture.resumes.length).toBeGreaterThanOrEqual(1);
+      expect(fixture.resumes.every((call) => call.binding === "deepseek/deepseek-reasoner")).toBe(
+        true,
+      );
+      expect(fixture.decisionsSeen).toEqual([
+        { seat: "pm", toModel: "deepseek/deepseek-reasoner" },
+        { seat: "coder", toModel: "deepseek/deepseek-coder" },
+      ]);
+      const lanes = readDispatchLanes(fixture.state.store);
+      expect(lanes.ok).toBe(true);
+      if (!lanes.ok) return;
+      const latest = lanes.records.at(-1);
+      expect(latest?.seatSwitches?.map((entry) => `${entry.seat}:${entry.toModel}`)).toEqual([
+        "pm:deepseek/deepseek-reasoner",
+        "coder:deepseek/deepseek-coder",
+      ]);
+    } finally {
+      fixture.dispose();
+    }
+  }, 30_000);
+
+  test("an unaffected running seat stays bound while a later spawn sees the affected seat substitute", async () => {
+    const resetAt = "2026-11-12T06:59:30.000Z";
+    const fixture = createSeatSwitchFixture({
+      label: "tc42-unaffected",
+      startMs: Date.parse("2026-11-12T05:59:30.000Z"),
+      rules: {},
+      nomination: "delivery",
+      seats: [
+        { seat: "pm", provider: "coding-plan", model: "coding-plan/claude-opus" },
+        { seat: "coder", provider: "other", model: "other/other-model" },
+      ],
+      conditionsFor: (input) =>
+        input.provider === "other" && input.nowMs < Date.parse(resetAt)
+          ? { kind: "quota-exhausted", resetAt }
+          : undefined,
+      seatSubstitute: (request) =>
+        request.provider === "other"
+          ? {
+              seat: request.seat,
+              toProvider: "deepseek",
+              toModel: "deepseek/deepseek-coder",
+              toProfile: "backup",
+              cause: request.cause,
+            }
+          : undefined,
+      completeOnSeatSwitch: true,
+    });
+    try {
+      const result = await runDispatch(fixture.ports);
+      expect(result.ok).toBe(true);
+      expect(fixture.stopCalls).toEqual([]);
+      expect(fixture.resumes).toEqual([]);
+      expect(fixture.spawns).toHaveLength(1);
+      expect(fixture.spawns[0]?.binding).toBe("coding-plan/claude-opus");
+      expect(fixture.decisionsSeen).toEqual([
+        { seat: "coder", toModel: "deepseek/deepseek-coder" },
+      ]);
+      const lanes = readDispatchLanes(fixture.state.store);
+      expect(lanes.ok).toBe(true);
+      if (!lanes.ok) return;
+      expect(lanes.records.at(-1)?.seatSwitches).toHaveLength(1);
+      expect(lanes.records.at(-1)?.seatSwitches?.[0]).toMatchObject({
+        seat: "coder",
+        fromProvider: "other",
+        toProvider: "deepseek",
+        toModel: "deepseek/deepseek-coder",
+      });
     } finally {
       fixture.dispose();
     }

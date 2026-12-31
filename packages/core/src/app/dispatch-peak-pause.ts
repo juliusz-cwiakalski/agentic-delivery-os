@@ -69,7 +69,8 @@ export type DispatchPeakObservation =
   | {
       readonly outcome: "switched";
       readonly switches: readonly PeakSeatSwitchDecision[];
-      readonly preservation: QueueParkPreservation;
+      /** Present only when the affected running seat's session was stopped. */
+      readonly preservation?: QueueParkPreservation;
     }
   | { readonly outcome: "refused"; readonly code: string };
 
@@ -113,6 +114,8 @@ export const observeDispatchPeak = async (input: {
   readonly providerProfile?: string;
   readonly repository?: string;
   readonly seats?: readonly PeakWatchSeatBinding[];
+  /** The seat the running session is bound to; absent keeps the single-seat behaviour. */
+  readonly runningSeat?: string;
   readonly providers?: readonly string[];
   readonly seatSwitches?: readonly DispatchSeatSwitch[];
   readonly seatSubstitute?: PeakSeatSubstituteSeam;
@@ -140,6 +143,7 @@ export const observeDispatchPeak = async (input: {
     ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
     ...(input.providerProfile === undefined ? {} : { providerProfile: input.providerProfile }),
     ...(input.seats === undefined ? {} : { seats: input.seats }),
+    ...(input.runningSeat === undefined ? {} : { sessionSeat: input.runningSeat }),
     ...(input.providers === undefined ? {} : { providers: input.providers }),
     ...(input.seatSwitches === undefined ? {} : { seatSwitches: input.seatSwitches }),
   };
@@ -164,14 +168,23 @@ export const observeDispatchPeak = async (input: {
       windowEnd.length === 0 ? Number.POSITIVE_INFINITY : Date.parse(windowEnd) - input.nowMs;
     return Math.max(0, Math.min(remainingProfileGraceMs, input.killGraceMs, timeToWindowEndMs));
   };
-  const firstSwitch = watchActions?.switches[0];
-  if (firstSwitch !== undefined) {
-    const graceMs = graceFor(firstSwitch.graceDeadline, firstSwitch.windowEnd);
+  const switches = watchActions?.switches ?? [];
+  if (switches.length > 0) {
+    const runningSwitch =
+      input.runningSeat === undefined
+        ? switches[0]
+        : switches.find((decision) => decision.seat === input.runningSeat);
+    if (runningSwitch === undefined) {
+      // The affected seats are not the running session's seat: bind them for
+      // later spawns and leave the healthy session running.
+      return { outcome: "switched", switches };
+    }
+    const graceMs = graceFor(runningSwitch.graceDeadline, runningSwitch.windowEnd);
     let answer: DispatchPeakStopAnswer;
     try {
       answer = await input.stop({
         ...(input.handle === undefined ? {} : { handle: input.handle }),
-        ...(firstSwitch.sessionId === undefined ? {} : { sessionId: firstSwitch.sessionId }),
+        ...(runningSwitch.sessionId === undefined ? {} : { sessionId: runningSwitch.sessionId }),
         graceMs,
       });
     } catch {
@@ -184,9 +197,9 @@ export const observeDispatchPeak = async (input: {
           ? "session-state-not-preserved"
           : undefined;
     if (preservation === undefined) return { outcome: "unconfirmed" };
-    return { outcome: "switched", switches: watchActions?.switches ?? [], preservation };
+    return { outcome: "switched", switches, preservation };
   }
-  const decision =
+  const rawDecision =
     watchActions === undefined
       ? decidePeakStops({
           lanes: [lane],
@@ -196,7 +209,13 @@ export const observeDispatchPeak = async (input: {
           parkedRefs: [],
           newEpisodeId: input.newEpisodeId,
         })[0]
-      : watchActions.stops[0];
+      : watchActions.stops.find(
+          (candidate) =>
+            input.runningSeat === undefined ||
+            candidate.seat === undefined ||
+            candidate.seat === input.runningSeat,
+        );
+  const decision = rawDecision;
   if (decision === undefined) return { outcome: "none" };
   const graceMs = graceFor(decision.graceDeadline, decision.windowEnd);
   let answer: DispatchPeakStopAnswer;

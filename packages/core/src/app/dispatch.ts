@@ -2351,6 +2351,7 @@ const runDispatchOnce = async (
                   ...(nomination === undefined ? {} : { providerProfile: nomination.profile }),
                   repository: ports.repository,
                   seats: currentSeatBindings(),
+                  ...(activeBinding === undefined ? {} : { runningSeat: activeBinding.seat }),
                   seatSwitches,
                   ...(peak.seatSubstitute === undefined
                     ? {}
@@ -2393,13 +2394,9 @@ const runDispatchOnce = async (
                       switchedAt: decision.switchedAt,
                     };
                     seatSwitches = appendBoundedSeatSwitch(seatSwitches, entry);
+                    // Rebind only the running session's own seat; every other
+                    // decision is handed to onSeatSwitch for later spawns.
                     if (activeBinding !== undefined && activeBinding.seat === decision.seat) {
-                      activeBinding = {
-                        ...activeBinding,
-                        seat: decision.seat,
-                        resolvedModel: decision.toModel,
-                      };
-                    } else if (activeBinding !== undefined) {
                       activeBinding = {
                         ...activeBinding,
                         seat: decision.seat,
@@ -2407,16 +2404,20 @@ const runDispatchOnce = async (
                       };
                     }
                   }
-                  const first = observed.switches[0];
-                  if (first !== undefined) {
-                    peak.onSeatSwitch?.({ decision: first, switches: seatSwitches });
+                  for (const decision of observed.switches) {
+                    peak.onSeatSwitch?.({ decision, switches: seatSwitches });
                   }
-                  pendingSeatSwitch = {
-                    switches: observed.switches,
-                    preservation: observed.preservation,
-                  };
-                  stopped = true;
-                  return;
+                  if (observed.preservation !== undefined) {
+                    pendingSeatSwitch = {
+                      switches: observed.switches,
+                      preservation: observed.preservation,
+                    };
+                    stopped = true;
+                    return;
+                  }
+                  // The running session's seat is unaffected: keep it running
+                  // and keep observing; the seat decisions are bound for later
+                  // spawns only.
                 }
                 if (observed.outcome === "parked") {
                   peakPark = observed.park;

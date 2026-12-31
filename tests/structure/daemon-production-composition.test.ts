@@ -20,7 +20,13 @@ import {
   createProductionComposer,
   type ProductionPeakProfiles,
 } from "../../packages/cli/src/production";
-import { appendDaemonLane, runSupervisionCycle } from "../../packages/core/src/app/index";
+import {
+  appendDaemonLane,
+  appendDispatchLane,
+  readDispatchLanes,
+  runSupervisionCycle,
+} from "../../packages/core/src/app/index";
+import { createDaemonCommandRuntime } from "../../packages/cli/src/daemon-compose";
 import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
 import { shapeDaemonLane } from "../../packages/core/src/domain/daemon-lane";
 import {
@@ -30,8 +36,10 @@ import {
 } from "../../packages/core/src/provider/index";
 import { createParkRecord } from "../../packages/core/src/provider/parks";
 import {
+  createMountClock,
   createMountHarness,
   createRecordingSupervisor,
+  mountComposition,
   openMountStore,
   productionStateRoot,
 } from "../fixtures/daemon/mount-harness";
@@ -911,6 +919,7 @@ lane:
     );
     const admissionMs = Date.parse("2026-11-12T05:59:50.000Z");
     let watchMs = Date.parse("2026-11-12T06:00:00.000Z");
+    let cadenceWaits = 0;
     const harness = createProductionQueueHarness({
       label: "gh421-tc36-switch",
       workingDirectory: checkout.directory,
@@ -920,6 +929,10 @@ lane:
         nowIso: () => new Date(watchMs).toISOString(),
       },
       runCadenceWait: (cadenceMs) => {
+        cadenceWaits += 1;
+        if (cadenceWaits > 100) {
+          throw new Error("GH-421 bounded cadence wait exceeded: the seat switch never landed");
+        }
         watchMs += cadenceMs;
         return { promise: Promise.resolve(), cancel: () => {} };
       },
@@ -937,4 +950,272 @@ lane:
       removeHome(root);
     }
   }, 60_000);
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-421 TC-45 — production-world dispatch bindings and no-lane fallback     */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-421 TC-45 production-world dispatch peak bindings and compose fallback", () => {
+  const switchConfig = (extraLane = ""): string => `provider:
+  defaultChain: default
+  credentials:
+    provider-a:
+      sourceKey:
+        style: literal
+        name: PROVIDER_A_KEY
+    provider-b:
+      sourceKey:
+        style: literal
+        name: PROVIDER_B_KEY
+  entries:
+    provider-a:
+      class: subscription
+    provider-b:
+      class: subscription
+  chains:
+    default:
+      entries:
+        - provider-a
+        - provider-b
+      allowPaidFallback: false
+  profiles:
+    tiers:
+      build: {}
+    profiles:
+      base:
+        tier: build
+        providers:
+          - provider-a
+        seats:
+          pm:
+            model: provider-a/model-large
+            pacingClass: judgment
+            capability: text-only
+      backup:
+        tier: build
+        providers:
+          - provider-b
+        seats:
+          pm:
+            model: provider-b/model-backup
+            pacingClass: judgment
+            capability: text-only
+    preferenceChain:
+      base: base
+      fallbacks:
+        - backup
+lane:
+  liveness-interval: 1000
+  restart-budget: 3
+  disable-worktrees: true
+${extraLane}`;
+
+  test("dispatch conditionsFor observes a recorded quota condition and availabilityFor keeps the switch open while it persists", async () => {
+    const root = makeHarnessHome("gh421-tc45-conditions");
+    const checkout = makeCheckout(root, "checkout", ORIGIN);
+    writeFileSync(
+      join(checkout.directory, productionBrand.configDirectoryName, PROVIDER_PROFILES_CONFIG_FILE),
+      switchConfig(),
+    );
+    const startMs = Date.parse("2026-11-12T05:59:50.000Z");
+    let watchMs = startMs;
+    let cadenceWaits = 0;
+    const harness = createProductionQueueHarness({
+      label: "gh421-tc45-conditions",
+      workingDirectory: checkout.directory,
+      originUrl: ORIGIN,
+      clock: {
+        nowMs: () => startMs,
+        nowIso: () => new Date(watchMs).toISOString(),
+      },
+      runCadenceWait: (cadenceMs) => {
+        cadenceWaits += 1;
+        if (cadenceWaits > 50) {
+          throw new Error("GH-421 bounded cadence wait exceeded: the substitute switch never landed");
+        }
+        watchMs += cadenceMs;
+        return { promise: Promise.resolve(), cancel: () => {} };
+      },
+    });
+    try {
+      const resetMs = startMs + 3_600_000;
+      const quotaRecord = createProviderObservationRecord({
+        providerName: "provider-a",
+        observedAtMs: startMs,
+        source: "test",
+        condition: "quota-exhausted",
+        limits: [{ type: "TOKENS_LIMIT", percentage: 100, resetEpochMs: resetMs }],
+      });
+      expect(
+        persistProviderObservation({
+          store: harness.store,
+          fenceToken: "seed-tc45-obs",
+          record: quotaRecord,
+        }).ok,
+      ).toBe(true);
+      expect((await harness.run(["queue", "add", "GH-811", "--json"])).exitCode).toBe(0);
+      await harness.run(["dispatch", "GH-811", "--json"]);
+      const models = harness.spawns
+        .map((spawn) => modelAfterFlag(spawn.args, "--model"))
+        .filter((model): model is string => model !== undefined);
+      expect(models).toContain("provider-a/model-large");
+      expect(models).toContain("provider-b/model-backup");
+    } finally {
+      harness.dispose();
+      removeHome(root);
+    }
+  }, 60_000);
+
+  test("dispatch availabilityFor keeps a carried open switch while the bound provider stays exhausted", async () => {
+    const root = makeHarnessHome("gh421-tc45-availability");
+    const checkout = makeCheckout(root, "checkout", ORIGIN);
+    writeFileSync(
+      join(checkout.directory, productionBrand.configDirectoryName, PROVIDER_PROFILES_CONFIG_FILE),
+      switchConfig(),
+    );
+    const startMs = Date.parse("2026-11-12T05:59:50.000Z");
+    const harness = createProductionQueueHarness({
+      label: "gh421-tc45-availability",
+      workingDirectory: checkout.directory,
+      originUrl: ORIGIN,
+      clock: { nowMs: () => startMs, nowIso: () => new Date(startMs).toISOString() },
+    });
+    try {
+      const resetMs = startMs + 3_600_000;
+      expect(
+        persistProviderObservation({
+          store: harness.store,
+          fenceToken: "seed-tc45-avail-obs",
+          record: createProviderObservationRecord({
+            providerName: "provider-a",
+            observedAtMs: startMs,
+            source: "test",
+            condition: "quota-exhausted",
+            limits: [{ type: "TOKENS_LIMIT", percentage: 100, resetEpochMs: resetMs }],
+          }),
+        }).ok,
+      ).toBe(true);
+      expect((await harness.run(["queue", "add", "GH-822", "--json"])).exitCode).toBe(0);
+      const repository = harness.ledgerEntries()[0]?.repository;
+      expect(repository).toBeDefined();
+      const seeded = appendDispatchLane(harness.store, "seed-tc45-lane", {
+        schema: "delivery.dispatch.lane.v1",
+        ref: "GH-822",
+        repository: repository ?? "",
+        attemptId: "attempt-seed-gh-822",
+        sessionId: "session-seed-gh-822",
+        harnessKind: "opencode",
+        owner: { processId: 4242, startedAt: new Date(startMs).toISOString() },
+        iterationOrdinal: 1,
+        restartsConsumed: 0,
+        state: "active",
+        providerProfile: "base",
+        seatSwitches: [
+          {
+            switchId: "switch-seed-gh-822-pm",
+            seat: "pm",
+            fromProvider: "provider-a",
+            fromModel: "provider-a/model-large",
+            fromProfile: "base",
+            toProvider: "provider-b",
+            toModel: "provider-b/model-backup",
+            toProfile: "backup",
+            cause: "quota-exhausted",
+            switchedAt: new Date(startMs - 60_000).toISOString(),
+          },
+        ],
+        recordedAt: new Date(startMs - 60_000).toISOString(),
+      });
+      expect(seeded.ok).toBe(true);
+      await harness.run(["dispatch", "GH-822", "--json"]);
+      // The open switch stays open (availabilityFor reports provider-a still
+      // exhausted), so the watch does not re-switch and the session is not
+      // stopped/resumed: one spawn only.
+      expect(harness.spawns).toHaveLength(1);
+    } finally {
+      harness.dispose();
+      removeHome(root);
+    }
+  }, 60_000);
+
+  test("daemon-compose no-lane fallback composes a supervise that runs one cycle and calls the watch ports", async () => {
+    const harness = createMountHarness({ label: "gh421-tc45-compose" });
+    try {
+      const clock = createMountClock({
+        manual: true,
+        sleepAdvances: true,
+        startIso: "2026-11-12T06:30:00.000Z",
+      });
+      const listeners = new Map<string, Set<() => void>>();
+      const signalHost = {
+        once: (event: "SIGINT" | "SIGTERM", listener: () => void) => {
+          const set = listeners.get(event) ?? new Set();
+          set.add(listener);
+          listeners.set(event, set);
+        },
+        removeListener: (event: "SIGINT" | "SIGTERM", listener: () => void) => {
+          listeners.get(event)?.delete(listener);
+        },
+      };
+      const lanes = readDispatchLanes(harness.store);
+      expect(lanes.ok).toBe(true);
+      const stopped: string[] = [];
+      const nowMs = Date.parse("2026-11-12T06:30:00.000Z");
+      expect(
+        appendDaemonLane(
+          harness.store,
+          "seed-tc45-compose",
+          shapeDaemonLane({
+            ref: "GH-745",
+            state: "delivering",
+            harnessKind: "opencode",
+            sessionId: "session-745",
+            spawnOrdinal: 1,
+            providerProfile: "delivery",
+            recordedAt: new Date(nowMs).toISOString(),
+          }),
+        ).ok,
+      ).toBe(true);
+      const runtime = createDaemonCommandRuntime(
+        mountComposition(harness, {
+          clock,
+          signalHost,
+          supervision: {
+            nextAction: () => undefined,
+            claim: () => ({ ok: false as const, code: "queue.precondition.unmet" }),
+            release: () => false,
+            peakPause: {
+              parkedRefs: () => [],
+              rulesFor: (profile: string) =>
+                profile === "delivery" ? SINGLE_WINDOW_RULES : undefined,
+              nowMs: () => nowMs,
+              nowIso: () => new Date(nowMs).toISOString(),
+              stop: async ({ ref }: { readonly ref: string }) => {
+                stopped.push(ref);
+                return "preserved" as const;
+              },
+              appendPark: () => true,
+              newEpisodeId: () => "episode-tc45",
+            },
+          },
+        }),
+      );
+      const started = runtime.start({ foreground: true });
+      const settle = async (): Promise<void> => {
+        for (let index = 0; index < 4; index += 1) await Promise.resolve();
+      };
+      await settle();
+      clock.tick();
+      await settle();
+      expect(stopped).toEqual(["GH-745"]);
+      for (const listener of [...(listeners.get("SIGTERM") ?? [])]) listener();
+      await settle();
+      clock.releaseAll();
+      const result = await started;
+      expect("data" in result).toBe(true);
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
 });

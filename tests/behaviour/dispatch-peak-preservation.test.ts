@@ -10,6 +10,7 @@ import type {
   HarnessResult,
   HarnessSessionHandle,
   HarnessSessionPort,
+  ProviderProfilePeakRules,
   QueueParkRecord,
   StateRecord,
 } from "../../packages/core/src/contracts/index";
@@ -279,6 +280,7 @@ describe("GH-421 TC-38 an unconfirmed switch stop writes no seat switch or resta
     const state = createDispatchState("gh421-tc38");
     let nowMs = Date.parse("2026-11-12T05:59:30.000Z");
     let resolveCollect: (() => void) | undefined;
+    let collectAutoResolves = false;
     const stopCalls: { readonly graceMs: number }[] = [];
     const onSeatSwitchCalls: unknown[] = [];
     const parks: QueueParkRecord[] = [];
@@ -301,6 +303,7 @@ describe("GH-421 TC-38 an unconfirmed switch stop writes no seat switch or resta
         return { ok: true, value: input.handle };
       },
       collect: async (): Promise<HarnessResult<HarnessEvidence>> => {
+        if (collectAutoResolves) return { ok: true, value: COMPLETED_EVIDENCE };
         return new Promise((resolve) => {
           resolveCollect = () => resolve({ ok: true, value: COMPLETED_EVIDENCE });
         });
@@ -328,6 +331,7 @@ describe("GH-421 TC-38 an unconfirmed switch stop writes no seat switch or resta
       listSessions: async () => ({ ok: true, value: { handles: [handle] } }),
     };
     const finishCollect = (): void => {
+      collectAutoResolves = true;
       const resolve = resolveCollect;
       resolveCollect = undefined;
       resolve?.();
@@ -455,6 +459,316 @@ describe("GH-421 TC-38 an unconfirmed switch stop writes no seat switch or resta
       ).toHaveLength(0);
     } finally {
       state.dispose();
+    }
+  }, 30_000);
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-421 TC-41 — multi-seat profiles bind and restart per seat (RFIND-33)   */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-421 TC-41 multi-seat dispatch binds affected seats independently", () => {
+  type Seat = { readonly seat: string; readonly provider: string; readonly model: string };
+  const runMultiSeat = async (options: {
+    readonly label: string;
+    readonly seats: readonly Seat[];
+    readonly rulesFor: (profile: string) => ProviderProfilePeakRules | undefined;
+    readonly conditionsFor?: NonNullable<DispatchPorts["peak"]>["conditionsFor"];
+    readonly seatSubstitute: NonNullable<DispatchPorts["peak"]>["seatSubstitute"];
+    readonly completeOnSeatSwitch?: boolean;
+    readonly completeOnLiveness?: boolean;
+  }) => {
+    const state = createDispatchState(`gh421-tc41-${options.label}`);
+    let nowMs = Date.parse("2026-11-12T05:59:30.000Z");
+    let resolveCollect: (() => void) | undefined;
+    let collectAutoResolves = false;
+    const stopCalls: unknown[] = [];
+    const parks: QueueParkRecord[] = [];
+    const spawns: Array<{ readonly at: string; readonly binding: string | undefined }> = [];
+    const resumes: Array<{ readonly at: string; readonly binding: string | undefined }> = [];
+    const onSeatSwitch: Array<{ readonly seat: string; readonly toModel: string; readonly toProvider: string }> = [];
+    const handle: HarnessSessionHandle = {
+      harnessKind: "opencode",
+      sessionId: `session-${options.label}`,
+      treeRoot: `/tmp/session-${options.label}`,
+      workItemRef: "GH-413",
+    };
+    const finishCollect = (): void => {
+      collectAutoResolves = true;
+      const resolve = resolveCollect;
+      resolveCollect = undefined;
+      resolve?.();
+    };
+    const harness: HarnessSessionPort = {
+      spawn: async (input) => {
+        spawns.push({
+          at: new Date(nowMs).toISOString(),
+          binding: input.binding?.resolvedModel,
+        });
+        return { ok: true, value: handle };
+      },
+      deliver: async () => ({ ok: true, value: handle }),
+      resume: async (input) => {
+        resumes.push({
+          at: new Date(nowMs).toISOString(),
+          binding: input.binding?.resolvedModel,
+        });
+        return { ok: true, value: input.handle };
+      },
+      collect: async (): Promise<HarnessResult<HarnessEvidence>> => {
+        if (collectAutoResolves) return { ok: true, value: COMPLETED_EVIDENCE };
+        return new Promise((resolve) => {
+          resolveCollect = () => resolve({ ok: true, value: COMPLETED_EVIDENCE });
+        });
+      },
+      classify: (input) => classifyHarnessEvidence(input),
+      liveness: async () => {
+        if (options.completeOnLiveness === true) finishCollect();
+        return {
+          ok: true,
+          value: {
+            readings: [
+              {
+                kind: "session-traffic",
+                status: "sourced",
+                value: 1,
+                observedAt: new Date(nowMs).toISOString(),
+              },
+              {
+                kind: "process",
+                status: "sourced",
+                value: 1,
+                observedAt: new Date(nowMs).toISOString(),
+              },
+            ],
+          },
+        };
+      },
+      listSessions: async () => ({ ok: true, value: { handles: [handle] } }),
+    };
+    const ports: DispatchPorts = {
+      store: state.store,
+      fenceToken: state.fenceToken,
+      harness,
+      harnessKind: "opencode",
+      descriptor: { kind: "host", workDirectory: state.root, environment: [] },
+      prompt: "deliver GH-413",
+      ref: "GH-413",
+      evidenceClass: "pilot",
+      repository: "github.com/owner/repo",
+      handoverState: "dual-run",
+      nowIso: () => new Date(nowMs).toISOString(),
+      newAttemptId: () => `attempt-gh421-tc41-${options.label}`,
+      newDivergenceId: () => `DIV-gh421-tc41-${options.label}`,
+      readTruth: async () => readsFrom(),
+      claimLease: () => ({ ok: true, leaseId: `lease-gh421-tc41-${options.label}` }),
+      releaseLease: () => true,
+      phaseLedger: { completed: 3, total: 9, variant: "full" },
+      laneOwner: { processId: 4242, startedAt: "2026-11-12T05:59:30.000Z" },
+      baseRef: "feat/GH-421/lane-survives-provider-exhaustion",
+      harnessBinding: {
+        agent: "pm",
+        seat: "pm",
+        resolvedModel: options.seats[0]?.model ?? "coding-plan/claude-opus",
+      },
+      nominate: () => ({ ok: true, profile: "delivery" }),
+      livenessIntervalMs: 30_000,
+      leaseTtlMs: 90_000,
+      killGraceMs: 20_000,
+      waitForCadence: (cadenceMs) => {
+        let cancelled = false;
+        const promise = Promise.resolve().then(() => {
+          if (!cancelled) nowMs += cadenceMs;
+        });
+        return {
+          promise,
+          cancel: () => {
+            cancelled = true;
+          },
+        };
+      },
+      peak: {
+        watchEnabled: true,
+        rulesFor: options.rulesFor,
+        parks: () => parks,
+        recoverParks: () => ({ ok: true }),
+        unexpiredStandingPark: () => undefined,
+        stop: async (input) => {
+          stopCalls.push(input.graceMs);
+          finishCollect();
+          return "preserved";
+        },
+        appendPark: (record) => {
+          parks.push(record);
+          return true;
+        },
+        appendRecovery: (record) => {
+          parks.push(record);
+          return true;
+        },
+        holdActive: () => false,
+        newEpisodeId: (ref) => `episode-${ref}-1`,
+        branch: () => "feat/GH-421/lane-survives-provider-exhaustion",
+        resumeSession: async () => true,
+        reenter: async () => true,
+        restartCount: () => 0,
+        restartBound: () => 3,
+        economics: () => ({ prefillCost: null, uniqueProgress: null }),
+        recoveryAdmission: "budget-only",
+        escalate: () => {},
+        seatsForLane: ({ profile }) =>
+          options.seats.map((seat) => ({
+            ...seat,
+            ...(profile === undefined ? {} : { profile }),
+          })),
+        ...(options.conditionsFor === undefined ? {} : { conditionsFor: options.conditionsFor }),
+        seatSubstitute: options.seatSubstitute,
+        newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}-tc41`,
+        onSeatSwitch: ({ decision }) => {
+          onSeatSwitch.push({
+            seat: decision.seat,
+            toModel: decision.toModel,
+            toProvider: decision.toProvider,
+          });
+          if (options.completeOnSeatSwitch === true) finishCollect();
+        },
+      },
+    };
+    try {
+      const result = await runDispatch(ports);
+      const lanes = readDispatchLanes(state.store);
+      const latest = lanes.ok ? lanes.records.at(-1) : undefined;
+      return {
+        result,
+        stopCalls,
+        parks,
+        spawns,
+        resumes,
+        onSeatSwitch,
+        latest,
+        spawnBinding: spawns[0]?.binding,
+        dispose: () => state.dispose(),
+      };
+    } catch (error) {
+      state.dispose();
+      throw error;
+    }
+  };
+
+  test("two affected seats both switch, the running seat restarts on its own substitute model, and every decision reaches onSeatSwitch", async () => {
+    const run = await runMultiSeat({
+      label: "both",
+      seats: [
+        { seat: "pm", provider: "coding-plan", model: "coding-plan/claude-opus" },
+        { seat: "coder", provider: "coding-plan", model: "coding-plan/claude-sonnet" },
+      ],
+      rulesFor: (profile) => (profile === "delivery" ? SINGLE_WINDOW_RULES : undefined),
+      seatSubstitute: (request) =>
+        request.provider === "coding-plan"
+          ? {
+              seat: request.seat,
+              toProvider: "deepseek",
+              toModel:
+                request.seat === "pm"
+                  ? "deepseek/deepseek-reasoner"
+                  : "deepseek/deepseek-coder",
+              toProfile: "backup",
+              cause: request.cause,
+            }
+          : undefined,
+    });
+    try {
+      expect(run.result.ok).toBe(true);
+      expect(run.stopCalls).toHaveLength(1);
+      expect(run.resumes.length).toBeGreaterThanOrEqual(1);
+      // The running pm session resumes on the pm substitute, never the last seat's model.
+      expect(run.resumes.every((call) => call.binding === "deepseek/deepseek-reasoner")).toBe(true);
+      expect(run.spawns).toHaveLength(1);
+      expect(run.onSeatSwitch).toEqual([
+        { seat: "pm", toModel: "deepseek/deepseek-reasoner", toProvider: "deepseek" },
+        { seat: "coder", toModel: "deepseek/deepseek-coder", toProvider: "deepseek" },
+      ]);
+      expect(run.latest?.seatSwitches).toHaveLength(2);
+      expect(run.latest?.seatSwitches?.map((entry) => `${entry.seat}:${entry.toModel}`)).toEqual([
+        "pm:deepseek/deepseek-reasoner",
+        "coder:deepseek/deepseek-coder",
+      ]);
+    } finally {
+      run.dispose();
+    }
+  }, 30_000);
+
+  test("an unaffected healthy session keeps running when another seat's provider has a substitute", async () => {
+    const resetAt = "2026-11-12T06:59:30.000Z";
+    const run = await runMultiSeat({
+      label: "unaffected-substitute",
+      seats: [
+        { seat: "pm", provider: "coding-plan", model: "coding-plan/claude-opus" },
+        { seat: "coder", provider: "other", model: "other/other-model" },
+      ],
+      rulesFor: () => undefined,
+      conditionsFor: (input) =>
+        input.provider === "other" && input.nowMs < Date.parse(resetAt)
+          ? { kind: "quota-exhausted", resetAt }
+          : undefined,
+      seatSubstitute: (request) =>
+        request.provider === "other"
+          ? {
+              seat: request.seat,
+              toProvider: "deepseek",
+              toModel: "deepseek/deepseek-coder",
+              toProfile: "backup",
+              cause: request.cause,
+            }
+          : undefined,
+      completeOnSeatSwitch: true,
+    });
+    try {
+      expect(run.result.ok).toBe(true);
+      // The healthy pm session is never stopped or restarted for coder's condition.
+      expect(run.stopCalls).toEqual([]);
+      expect(run.resumes).toEqual([]);
+      expect(run.spawns).toHaveLength(1);
+      expect(run.onSeatSwitch).toEqual([
+        { seat: "coder", toModel: "deepseek/deepseek-coder", toProvider: "deepseek" },
+      ]);
+      expect(run.latest?.seatSwitches).toHaveLength(1);
+      expect(run.latest?.seatSwitches?.[0]).toMatchObject({
+        seat: "coder",
+        toProvider: "deepseek",
+        toModel: "deepseek/deepseek-coder",
+      });
+    } finally {
+      run.dispose();
+    }
+  }, 30_000);
+
+  test("an unaffected healthy session is not parked when another seat has no substitute", async () => {
+    const resetAt = "2026-11-12T06:59:30.000Z";
+    const run = await runMultiSeat({
+      label: "unaffected-park",
+      seats: [
+        { seat: "pm", provider: "coding-plan", model: "coding-plan/claude-opus" },
+        { seat: "coder", provider: "other", model: "other/other-model" },
+      ],
+      rulesFor: () => undefined,
+      conditionsFor: (input) =>
+        input.provider === "other" && input.nowMs < Date.parse(resetAt)
+          ? { kind: "quota-exhausted", resetAt }
+          : undefined,
+      seatSubstitute: () => undefined,
+      completeOnLiveness: true,
+    });
+    try {
+      expect(run.result.ok).toBe(true);
+      expect(run.stopCalls).toEqual([]);
+      expect(run.parks).toEqual([]);
+      expect(run.resumes).toEqual([]);
+      expect(run.spawns).toHaveLength(1);
+      expect(run.onSeatSwitch).toEqual([]);
+      expect(run.latest?.seatSwitches ?? []).toEqual([]);
+    } finally {
+      run.dispose();
     }
   }, 30_000);
 });
