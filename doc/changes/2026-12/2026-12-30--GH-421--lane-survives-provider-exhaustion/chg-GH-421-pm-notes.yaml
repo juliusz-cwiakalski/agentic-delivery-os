@@ -926,3 +926,41 @@ notes:
       commit so the path-synced fixture path is modified in HEAD for lint.
     type: info
     date: "2026-12-31"
+
+  - text: >-
+      PH-13 completed (contract rev 28 commit 8cc8092d9 added PH-13 and
+      TC-50/TC-51; executor coder): steps PH-13-S01 (commit f5bfb4019),
+      path-sync rev 29 (ddfcfdf44, added tests/fixtures/queue/production/
+      harness.ts), PH-13-S02 working commit 50fc0bb5c and step commit 1b70784cc;
+      phase commit 77f8d0313 `feat(commit): fix return reset and attempt binding`;
+      delivery complete 7e77db4c5. Verify: cmd-switch 338/338; cmd-park 300/300;
+      pnpm typecheck exit 0; biome/format:check/lint exit 0; lint change green;
+      preflight pass 8 checks 0 misses. Delivered: dispatch attempt.binding from
+      effective activeBinding used for spawn, return reset to bound model at
+      session boundary with closed endedAt, production clears closed seat
+      overlay; TC-50/TC-51 assertions.
+    type: info
+    date: "2026-12-31"
+  - text: >-
+      Local review round 5 (reader reviewer, round 5, model deepseek/
+      deepseek-flash, profile paid, head 891ac445f): FAIL (findings commit
+      71a93ed02; verdict commit cad597171; report code-review/review-iter-5.yaml;
+      14/14 obligations PASS; mutations 19 killed / 1 survived / 0 error;
+      typecheck/lint/format/lint change green). RFIND-38/39 verified addressed
+      and closed (reset mutant killed by TC-50 evidence 41ee268e126f; clear
+      switch probe shows spawn/attempt/lane provider-a/model-large with closed
+      endedAt). New material RFIND-42 coverage: mutant
+      gh421-r5-attempt-binding-frozen (dispatch.ts:1932 attempt.binding reverted
+      to ports.harnessBinding) survived PROOF-01 (338/338, evidence
+      49f36cce7b33) because TC-48/50/51 cannot distinguish bound vs active
+      binding and TC-49 does not assert attempt.binding; needs attempt-binding
+      assertion where active binding differs from bound. Useful RFIND-43
+      accepted by PM 2027-03-31 (PM notes omitted PH-13 phase commit 77f8d0313;
+      now recorded above). Reopened delivery on RFIND-42 (commit 15b93a485).
+      Round 6 requires ceiling raise via review rounds allowed --allow --reason.
+      Next: contract-author adds PH-14 test-assertion remediation (TC-52) to
+      assert attempt.binding uses effective active/substitute binding while open
+      and bound binding after clear, killing gh421-r5-attempt-binding-frozen;
+      then coder, then reviewer round 6.
+    type: info
+    date: "2026-12-31"
