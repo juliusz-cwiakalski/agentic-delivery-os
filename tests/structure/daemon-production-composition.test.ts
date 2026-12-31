@@ -1343,6 +1343,124 @@ ${extraLane}`;
     }
   }, 60_000);
 
+  test("TC-52 harnessBinding keeps the bound binding while a prior dispatch's seat overlay is active", async () => {
+    const root = makeHarnessHome("gh421-tc52-overlay");
+    const checkout = makeCheckout(root, "checkout", ORIGIN);
+    writeFileSync(
+      join(checkout.directory, productionBrand.configDirectoryName, PROVIDER_PROFILES_CONFIG_FILE),
+      switchConfig(),
+    );
+    const startMs = Date.parse("2026-11-12T05:59:50.000Z");
+    let now = startMs;
+    const harness = createProductionQueueHarness({
+      label: "gh421-tc52-overlay",
+      workingDirectory: checkout.directory,
+      originUrl: ORIGIN,
+      processId: 4242,
+      clock: { nowMs: () => now, nowIso: () => new Date(now).toISOString() },
+    });
+    try {
+      const resetMs = startMs + 3_600_000;
+      expect(
+        persistProviderObservation({
+          store: harness.store,
+          fenceToken: "seed-tc52-quota-obs",
+          record: createProviderObservationRecord({
+            providerName: "provider-a",
+            observedAtMs: startMs,
+            source: "test",
+            condition: "quota-exhausted",
+            limits: [{ type: "TOKENS_LIMIT", percentage: 100, resetEpochMs: resetMs }],
+          }),
+        }).ok,
+      ).toBe(true);
+      expect((await harness.run(["queue", "add", "GH-825", "--json"])).exitCode).toBe(0);
+      const repository = harness.ledgerEntries()[0]?.repository;
+      expect(repository).toBeDefined();
+      const seeded = appendDispatchLane(harness.store, "seed-tc52-lane", {
+        schema: "delivery.dispatch.lane.v1",
+        ref: "GH-825",
+        repository: repository ?? "",
+        attemptId: "attempt-seed-gh-825",
+        sessionId: "session-seed-gh-825",
+        harnessKind: "opencode",
+        owner: { processId: 4242, startedAt: new Date(startMs).toISOString() },
+        iterationOrdinal: 1,
+        restartsConsumed: 0,
+        state: "active",
+        providerProfile: "base",
+        seatSwitches: [
+          {
+            switchId: "switch-seed-gh-825-pm",
+            seat: "pm",
+            fromProvider: "provider-a",
+            fromModel: "provider-a/model-large",
+            fromProfile: "base",
+            toProvider: "provider-b",
+            toModel: "provider-b/model-backup",
+            toProfile: "backup",
+            cause: "quota-exhausted",
+            switchedAt: new Date(startMs - 60_000).toISOString(),
+          },
+        ],
+        recordedAt: new Date(startMs - 60_000).toISOString(),
+      });
+      expect(seeded.ok).toBe(true);
+      await harness.run(["dispatch", "GH-825", "--json"]);
+      // The carried open pm switch seeds the seat-substitution overlay; the
+      // exhausted bound provider keeps the switch open at dispatch end, so the
+      // overlay stays active for the next dispatch in the same composition.
+      expect(harness.spawns).toHaveLength(1);
+      expect(
+        harness.spawns
+          .map((spawn) => modelAfterFlag(spawn.args, "--model"))
+          .filter((model): model is string => model !== undefined),
+      ).toEqual(["provider-b/model-backup"]);
+      const firstLanes = readDispatchLanes(harness.store);
+      expect(firstLanes.ok).toBe(true);
+      if (!firstLanes.ok) return;
+      const firstLane = [...firstLanes.records].reverse().find((record) => record.ref === "GH-825");
+      expect(firstLane?.seatSwitches?.[0]?.endedAt).toBeUndefined();
+
+      // Clear provider-a before the second dispatch, whose own lane carries no
+      // switch: its harnessBinding runs while the prior overlay is still active.
+      now = startMs + 1_000;
+      expect(
+        persistProviderObservation({
+          store: harness.store,
+          fenceToken: "seed-tc52-clear-obs",
+          record: createProviderObservationRecord({
+            providerName: "provider-a",
+            observedAtMs: now,
+            source: "test",
+            condition: "clear",
+            limits: [],
+          }),
+        }).ok,
+      ).toBe(true);
+      expect((await harness.run(["queue", "add", "GH-826", "--json"])).exitCode).toBe(0);
+      const spawnsBeforeSecond = harness.spawns.length;
+      await harness.run(["dispatch", "GH-826", "--json"]);
+      const secondModels = harness.spawns
+        .slice(spawnsBeforeSecond)
+        .map((spawn) => modelAfterFlag(spawn.args, "--model"))
+        .filter((model): model is string => model !== undefined);
+      expect(secondModels).toEqual(["provider-a/model-large"]);
+      expect(secondModels).not.toContain("provider-b/model-backup");
+      const attemptsAfter = readDispatchAttempts(harness.store);
+      expect(attemptsAfter.ok).toBe(true);
+      if (!attemptsAfter.ok) return;
+      const secondAttempt = [...attemptsAfter.records]
+        .reverse()
+        .find((attempt) => attempt.ref === "GH-826");
+      expect(secondAttempt?.binding?.resolvedModel).toBe("provider-a/model-large");
+      expect(secondAttempt?.binding?.resolvedModel).not.toBe("provider-b/model-backup");
+    } finally {
+      harness.dispose();
+      removeHome(root);
+    }
+  }, 60_000);
+
   test("daemon-compose no-lane fallback composes a supervise that runs one cycle and calls the watch ports", async () => {
     const harness = createMountHarness({ label: "gh421-tc45-compose" });
     try {

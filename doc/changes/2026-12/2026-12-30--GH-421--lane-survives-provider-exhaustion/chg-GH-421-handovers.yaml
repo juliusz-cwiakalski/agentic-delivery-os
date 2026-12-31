@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-421"
-revision: 11
+revision: 12
 generatedBy: "step handover"
 handovers:
   - phase: "PH-02"
@@ -124,4 +124,15 @@ handovers:
       - "Test-only fix; reviewer round 6 confirms mutation kill."
     nextInputs:
       - "Reviewer round 6 PROOF-01 mutation re-run."
+    evidence: []
+  - phase: "PH-15"
+    done:
+      - "S01: TC-52 pins bound binding under active seat overlay."
+      - "S01: first dispatch seeds overlay; second sees bound."
+      - "S01: mutant resolveProfileContext is killed by TC-52."
+    deviations: []
+    openRisks:
+      - "Test-only fix; round-7 mutant gh421-r5-production-bound-overlaid killed."
+    nextInputs:
+      - "Reviewer round 8 PROOF-01 mutation re-run."
     evidence: []
