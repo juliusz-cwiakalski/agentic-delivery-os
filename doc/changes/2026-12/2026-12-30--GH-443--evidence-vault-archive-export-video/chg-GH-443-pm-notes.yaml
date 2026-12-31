@@ -103,3 +103,6 @@ notes:
   - text: "DoD completed to pr (workflow next commit b3f9e97a2). jaiship sync GH-443 outcome up-to-date, behind=false, consumed=false (no-work arm; no pre-PR range/push/CI tail). At head b3f9e97a2: jaiship lint change GH-443 pass (reachedStep measures, no findings); jaiship preflight GH-443 pass checks=8 misses=0 (citations 32, commands 67, literals 63, obligations 10, impact 29; all re-run commands exit 0; .local/pr-lint.log and .local/pr-preflight.log). No PR existed yet; next create PR to main-tools via @pr-manager from jaiship message pr --json."
     type: info
     date: "2026-12-31"
+  - text: "PR created: https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/728 (open, not draft; base main-tools <- head feat/GH-443/evidence-vault-archive-export-video at f30f702a6; title from jaiship message pr --json). @pr-manager pushed the new branch with git push -u because no remote branch existed, then gh pr create; PR left open for CEO merge."
+    type: info
+    date: "2026-12-31"
