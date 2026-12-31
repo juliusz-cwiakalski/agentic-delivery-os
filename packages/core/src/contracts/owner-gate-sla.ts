@@ -12,6 +12,7 @@
  */
 
 import type { ActionAgingState } from "./action.js";
+import type { DispatchSwitchedFact } from "./dispatch.js";
 import type { CiFailureClass } from "./merge.js";
 import type { ProviderObservationSummary } from "./provider.js";
 import type { STATUS_FACTS_SCHEMA_VERSION } from "./status.js";
@@ -129,12 +130,24 @@ export type BoardOwnerSource = (typeof BOARD_OWNER_SOURCES)[number];
 export const BOARD_ASK_DEFAULT_STATES = ["none", "pending", "applied"] as const;
 export type BoardAskDefaultState = (typeof BOARD_ASK_DEFAULT_STATES)[number];
 
-/** The closed parked-row cause set; `provider-quota` is not a lane park (DEC-18). */
-export const BOARD_PARKED_REASONS = ["peak-window", "owner-hold"] as const;
+/**
+ * The closed parked-row cause set (GH-421 AC-09 extends the delivered
+ * peak-window and owner-hold causes with quota-exhausted and
+ * balance-below-floor); `provider-quota` is not a lane park (DEC-18).
+ */
+export const BOARD_PARKED_REASONS = [
+  "peak-window",
+  "owner-hold",
+  "quota-exhausted",
+  "balance-below-floor",
+] as const;
 export type BoardParkedReason = (typeof BOARD_PARKED_REASONS)[number];
 
 /** The classified absence token for an owner-hold park's `until` (DM-6). */
 export const BOARD_OWNER_HOLD_NO_EXPIRY = "owner-hold-no-expiry" as const;
+
+/** The additive no-expiry token for a balance-below-floor park's null `until` (GH-421 AC-09). */
+export const BOARD_BALANCE_BELOW_FLOOR_NO_RESUME = "balance-below-floor-no-resume" as const;
 
 /** The included-repository cap, distinct from the host index's 2 000 (DEC-13). */
 export const BOARD_MAX_REPOSITORIES = 128 as const;
@@ -284,6 +297,8 @@ export type BoardLaneRow = {
   readonly providerProfile?: string;
   /** The additive bounded provider observation summary joined from the ledger (GH-420 API-10). */
   readonly providerObservation?: ProviderObservationSummary;
+  /** The additive switched fact (GH-421 AC-08); absent when no switch is open. */
+  readonly switched?: DispatchSwitchedFact;
 };
 
 /** One held-landing row (GH-568 API-04): the board's additive HELD section. */
@@ -323,7 +338,9 @@ export type BoardParkedRow = {
   readonly ref: string;
   readonly reason: BoardParkedReason;
   readonly until: string | null;
-  readonly untilReason?: typeof BOARD_OWNER_HOLD_NO_EXPIRY;
+  readonly untilReason?:
+    | typeof BOARD_OWNER_HOLD_NO_EXPIRY
+    | typeof BOARD_BALANCE_BELOW_FLOOR_NO_RESUME;
   readonly preservation?: "preserved" | "session-state-not-preserved";
   readonly providerProfile?: string;
   readonly owner: string | null;
@@ -398,6 +415,8 @@ export type BoardLaneFact = {
   readonly providerProfile?: string;
   /** The additive bounded provider observation summary joined from the ledger (GH-420 API-10). */
   readonly providerObservation?: ProviderObservationSummary;
+  /** The additive switched fact (GH-421 AC-08); absent when no switch is open. */
+  readonly switched?: DispatchSwitchedFact;
 };
 
 /** One owner-ask fact projected through the delivered open-question view (DM-5). */
@@ -419,7 +438,9 @@ export type BoardParkedFact = {
   readonly ref: string;
   readonly reason: BoardParkedReason;
   readonly until: string | null;
-  readonly untilReason?: typeof BOARD_OWNER_HOLD_NO_EXPIRY;
+  readonly untilReason?:
+    | typeof BOARD_OWNER_HOLD_NO_EXPIRY
+    | typeof BOARD_BALANCE_BELOW_FLOOR_NO_RESUME;
   readonly preservation?: "preserved" | "session-state-not-preserved";
   readonly providerProfile?: string;
   readonly owner: string | null;

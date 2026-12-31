@@ -24,10 +24,17 @@ import {
 import type {
   ProviderProfilePeakRules,
   QueueParkRecord,
+  StateRecord,
 } from "../../packages/core/src/contracts/index";
 import { QUEUE_PARK_RECORD_KIND } from "../../packages/core/src/contracts/index";
 import { shapeDaemonLane } from "../../packages/core/src/domain/daemon-lane";
-import { decidePeakStops } from "../../packages/core/src/domain/daemon-peak-pause";
+import {
+  decidePeakStops,
+  type PeakConditionLookup,
+  type PeakSeatSubstituteSeam,
+  type PeakWatchSeatBinding,
+} from "../../packages/core/src/domain/daemon-peak-pause";
+import { createEventProjector } from "../../packages/core/src/domain/event-projection";
 import { UTC_ZONE_FACTS } from "../../packages/core/src/provider/peak";
 import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
 
@@ -81,6 +88,10 @@ type FixtureOptions = {
   readonly preservation?: "preserved" | "session-state-not-preserved";
   readonly laneRefs?: readonly string[];
   readonly nominatedProfile?: string;
+  readonly seatsForProfile?: (profile: string | undefined) => readonly PeakWatchSeatBinding[];
+  readonly seatSubstitute?: PeakSeatSubstituteSeam;
+  readonly conditionsFor?: PeakConditionLookup;
+  readonly newSwitchId?: (input: { readonly ref: string; readonly seat: string }) => string;
 };
 
 const buildFixture = (label: string, options: FixtureOptions = {}) => {
@@ -120,13 +131,17 @@ const buildFixture = (label: string, options: FixtureOptions = {}) => {
     for (const record of readParks()) latest.set(record.ref, record);
     const nowMs = clock.nowMs();
     return [...latest.values()]
-      .filter(
-        (record) =>
-          record.cause === "peak-window" &&
+      .filter((record) => {
+        if (record.cause === "balance-below-floor") {
+          return record.recoveryState === "parked" || record.recoveryState === "clear-observed";
+        }
+        return (
+          (record.cause === "peak-window" || record.cause === "quota-exhausted") &&
           record.recoveryState === "parked" &&
           record.until !== undefined &&
-          Date.parse(record.until) > nowMs,
-      )
+          Date.parse(record.until) > nowMs
+        );
+      })
       .map((record) => record.ref);
   };
 
@@ -172,6 +187,14 @@ const buildFixture = (label: string, options: FixtureOptions = {}) => {
             return `episode-${episodeOrdinal}`;
           },
           repository: REPOSITORY,
+          ...(options.seatsForProfile === undefined
+            ? {}
+            : { seatsForProfile: options.seatsForProfile }),
+          ...(options.seatSubstitute === undefined
+            ? {}
+            : { seatSubstitute: options.seatSubstitute }),
+          ...(options.conditionsFor === undefined ? {} : { conditionsFor: options.conditionsFor }),
+          ...(options.newSwitchId === undefined ? {} : { newSwitchId: options.newSwitchId }),
         },
       },
     });
@@ -786,6 +809,220 @@ describe("GH-527 AC-05 the weekday window parks multiple live lanes and resumes 
       }
     } finally {
       monday.dispose();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-421 — the shared switch-or-park layer on the resident daemon watch      */
+/* ------------------------------------------------------------------------- */
+
+const projectParks = (parks: readonly QueueParkRecord[]) => {
+  const projector = createEventProjector();
+  projector.project([]);
+  return projector.project(
+    parks.map((park, index) => ({
+      schemaVersion: "delivery.state.record.v1",
+      kind: "queue.park",
+      key: `queue.parks:${park.ref}:${String(index)}`,
+      sequence: index + 1,
+      checksum: "",
+      payload: park as never,
+    })) as readonly StateRecord[],
+  );
+};
+
+describe("GH-421 the daemon watch parks no-eligible seats with the condition-specific cause", () => {
+  const seatsForProfile = (profile: string | undefined) => [
+    {
+      seat: "pm",
+      provider: "coding-plan",
+      model: "coding-plan/claude-opus",
+      ...(profile === undefined ? {} : { profile }),
+    },
+  ];
+
+  test("quota exhaustion parks one lane until the reset with stop, parked, and park-edge, and suppresses a duplicate", async () => {
+    const RESET = "2026-11-13T20:00:00.000Z";
+    const conditionsFor: PeakConditionLookup = ({ profile }) =>
+      profile === "profile-a" ? { kind: "quota-exhausted", resetAt: RESET } : undefined;
+    const fixture = buildFixture("quota-park", {
+      rules: rulesOf([], 120),
+      seatsForProfile,
+      conditionsFor,
+    });
+    try {
+      fixture.clock.advanceTo(OPEN_AT);
+      await fixture.runCycle();
+      expect(fixture.stopCalls).toHaveLength(1);
+      const parks = fixture.readParks();
+      expect(parks).toHaveLength(1);
+      const park = parks[0];
+      expect(park?.cause).toBe("quota-exhausted");
+      expect(park?.conditionType).toBe("provider-window");
+      expect(park?.condition).toEqual({ type: "provider-window", expiresAt: RESET });
+      expect(park?.until).toBe(RESET);
+      expect(park?.windowEnd).toBe(RESET);
+      expect(park?.graceDeadline).toBeDefined();
+      expect(park?.stoppedAt).toBeDefined();
+      expect(park?.preservation).toBe("preserved");
+      expect(park?.episodeId).toBe("episode-1");
+      const frames = projectParks(parks);
+      expect(frames.map((frame) => `${frame.topic}/${frame.kind}`)).toEqual([
+        "dispatch.attempt/stop",
+        "dispatch.attempt/parked",
+        "queue.graph/park-edge",
+      ]);
+      expect(frames.find((frame) => frame.kind === "parked")?.payload).toMatchObject({
+        reason: "quota-exhausted",
+        until: RESET,
+      });
+
+      await fixture.runCycle();
+      expect(fixture.stopCalls).toHaveLength(1);
+      expect(fixture.readParks()).toHaveLength(1);
+    } finally {
+      fixture.dispose();
+    }
+  });
+
+  test("balance below floor parks one lane with no expiry, only park-edge, and never re-stops while parked", async () => {
+    const conditionsFor: PeakConditionLookup = ({ profile }) =>
+      profile === "profile-a" ? { kind: "balance-below-floor" } : undefined;
+    const fixture = buildFixture("balance-park", {
+      rules: rulesOf([], 120),
+      seatsForProfile,
+      conditionsFor,
+    });
+    try {
+      fixture.clock.advanceTo(OPEN_AT);
+      await fixture.runCycle();
+      expect(fixture.stopCalls).toHaveLength(1);
+      const parks = fixture.readParks();
+      expect(parks).toHaveLength(1);
+      const park = parks[0];
+      expect(park?.cause).toBe("balance-below-floor");
+      expect(park?.conditionType).toBe("provider-quota");
+      expect(park?.condition).toEqual({ type: "provider-quota" });
+      expect(park?.until).toBeUndefined();
+      expect(park?.windowEnd).toBeUndefined();
+      expect(park?.graceDeadline).toBeDefined();
+      expect(park?.stoppedAt).toBeDefined();
+      expect(park?.preservation).toBe("preserved");
+      const frames = projectParks(parks);
+      expect(frames.map((frame) => `${frame.topic}/${frame.kind}`)).toEqual([
+        "queue.graph/park-edge",
+      ]);
+      expect(Object.keys(frames[0]?.payload as Record<string, unknown>)).toEqual([
+        "ref",
+        "cause",
+        "episodeId",
+        "recordedAt",
+      ]);
+
+      fixture.clock.advanceTo("2026-11-14T00:00:00.000Z");
+      await fixture.runCycle();
+      expect(fixture.stopCalls).toHaveLength(1);
+      expect(fixture.readParks()).toHaveLength(1);
+    } finally {
+      fixture.dispose();
+    }
+  });
+
+  test("a later eligible supplier switches the affected seat for quota exhaustion with no park and stays off the exhausted profile", async () => {
+    const conditionsFor: PeakConditionLookup = ({ profile }) =>
+      profile === "profile-a"
+        ? { kind: "quota-exhausted", resetAt: "2026-11-13T20:00:00.000Z" }
+        : undefined;
+    const fixture = buildFixture("quota-switch", {
+      rules: rulesOf([], 120),
+      seatsForProfile,
+      conditionsFor,
+      seatSubstitute: () => ({
+        seat: "pm",
+        toProvider: "deepseek",
+        toModel: "deepseek/deepseek-reasoner",
+        toProfile: "profile-b",
+        cause: "quota-exhausted",
+      }),
+      newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}-1`,
+    });
+    try {
+      fixture.clock.advanceTo(OPEN_AT);
+      await fixture.runCycle();
+      expect(fixture.stopCalls).toHaveLength(1);
+      expect(fixture.readParks()).toEqual([]);
+      const lanes = fixture.readLanes();
+      expect(lanes.ok).toBe(true);
+      if (!lanes.ok) return;
+      const latest = lanes.records.at(-1);
+      expect(latest?.seatSwitches).toHaveLength(1);
+      expect(latest?.seatSwitches?.[0]).toMatchObject({
+        seat: "pm",
+        fromProvider: "coding-plan",
+        toProvider: "deepseek",
+        toProfile: "profile-b",
+        cause: "quota-exhausted",
+      });
+
+      // Whole-life watch: the next cycle observes the switched seat on the
+      // eligible profile and appends neither a second stop nor a park.
+      await fixture.runCycle();
+      expect(fixture.stopCalls).toHaveLength(1);
+      expect(fixture.readParks()).toEqual([]);
+      const lanesAfter = fixture.readLanes();
+      expect(lanesAfter.ok).toBe(true);
+      if (lanesAfter.ok) {
+        expect(lanesAfter.records.at(-1)?.seatSwitches).toHaveLength(1);
+      }
+    } finally {
+      fixture.dispose();
+    }
+  });
+});
+
+describe("GH-421 a later eligible profile switches the affected seat instead of parking", () => {
+  test("the daemon watch stops once, switches the seat, appends no park record, and records seatSwitches on the lane", async () => {
+    const fixture = buildFixture("switch-not-park", {
+      seatsForProfile: (profile) => [
+        {
+          seat: "pm",
+          provider: "coding-plan",
+          model: "coding-plan/claude-opus",
+          ...(profile === undefined ? {} : { profile }),
+        },
+      ],
+      seatSubstitute: () => ({
+        seat: "pm",
+        toProvider: "deepseek",
+        toModel: "deepseek/deepseek-reasoner",
+        toProfile: "backup",
+        cause: "peak-window",
+      }),
+      newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}-1`,
+    });
+    try {
+      fixture.clock.advanceTo(OPEN_AT);
+      await fixture.runCycle();
+      expect(fixture.stopCalls).toHaveLength(1);
+      expect(fixture.readParks()).toEqual([]);
+      const lanes = fixture.readLanes();
+      expect(lanes.ok).toBe(true);
+      if (!lanes.ok) return;
+      const latest = lanes.records.at(-1);
+      expect(latest?.seatSwitches).toHaveLength(1);
+      expect(latest?.seatSwitches?.[0]).toMatchObject({
+        switchId: "switch-GH-900-pm-1",
+        seat: "pm",
+        fromProvider: "coding-plan",
+        fromModel: "coding-plan/claude-opus",
+        toProvider: "deepseek",
+        toModel: "deepseek/deepseek-reasoner",
+        toProfile: "backup",
+        cause: "peak-window",
+      });
+    } finally {
+      fixture.dispose();
     }
   });
 });

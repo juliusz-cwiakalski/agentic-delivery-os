@@ -19,8 +19,10 @@ import type { QueueParkRecord } from "../../packages/core/src/contracts/index";
 import {
   decidePeakResumes,
   decidePeakStops,
+  decidePeakWatch,
   recoverInterruptedLane,
   runPeakResume,
+  runPeakWatch,
 } from "../../packages/core/src/domain/index";
 
 const UNTIL = "2026-11-13T18:05:00.000Z";
@@ -402,5 +404,220 @@ describe("TC-PAUSE-044 an active owner hold outranks the window, including at wi
     expect(result.refusals).toEqual([]);
     expect(result.resumed).toEqual(["GH-900"]);
     expect(resumed).toEqual(["GH-900"]);
+  });
+});
+
+describe("GH-421 quota exhaustion resumes at the reset while balance below floor never auto-resumes", () => {
+  const quotaPark = (reset: string): QueueParkRecord =>
+    parkedRecord({
+      cause: "quota-exhausted",
+      conditionType: "provider-window",
+      condition: { type: "provider-window", expiresAt: reset },
+      until: reset,
+      windowEnd: reset,
+    });
+  const balancePark = (): QueueParkRecord => ({
+    schema: "delivery.queue.park.v1",
+    ref: "GH-900",
+    repository: "github.com/example/repo",
+    cause: "balance-below-floor",
+    conditionType: "provider-quota",
+    condition: { type: "provider-quota" },
+    recheckMs: 300_000,
+    evaluatedAt: "2026-11-13T16:55:00.000Z",
+    recoveryState: "parked",
+    recordedAt: "2026-11-13T16:55:00.000Z",
+    providerProfile: "profile-a",
+    graceDeadline: "2026-11-13T16:57:00.000Z",
+    stoppedAt: "2026-11-13T16:55:00.000Z",
+    preservation: "preserved",
+    episodeId: "episode-balance",
+  });
+
+  test("a quota-exhausted park resumes preserved state at the reset, and an observed exhaustion defers it", async () => {
+    const quota = quotaPark(UNTIL);
+    const stillExhausted = decidePeakResumes({
+      parks: [quota],
+      nowMs: AFTER_END,
+      holdActive: false,
+      conditionsFor: ({ profile }) =>
+        profile === "profile-a" ? { kind: "quota-exhausted", resetAt: UNTIL } : undefined,
+    });
+    expect(stillExhausted.resumes).toEqual([]);
+
+    const resumedCalls: Array<{
+      readonly ref: string;
+      readonly sessionRef: string;
+      readonly branch: string;
+    }> = [];
+    const recoveries: QueueParkRecord[] = [];
+    const result = await runPeakResume({
+      parks: [quota],
+      nowMs: AFTER_END,
+      nowIso: () => "2026-11-13T18:06:00.000Z",
+      holdActive: false,
+      conditionsFor: () => undefined,
+      sessionRefOf: () => "session-GH-900",
+      branchOf: () => "feat/GH-421/lane-survives-provider-exhaustion",
+      restartCountOf: () => 0,
+      restartBound: () => 3,
+      economicsOf: () => ({ prefillCost: null, uniqueProgress: null }),
+      appendRecovery: (record) => {
+        recoveries.push(record);
+        return true;
+      },
+      resumeSession: async (input) => {
+        resumedCalls.push(input);
+        return true;
+      },
+      reenterLane: async () => true,
+      escalateExhaustion: () => {},
+    });
+    expect(result.resumed).toEqual(["GH-900"]);
+    expect(resumedCalls).toEqual([
+      {
+        ref: "GH-900",
+        sessionRef: "session-GH-900",
+        branch: "feat/GH-421/lane-survives-provider-exhaustion",
+      },
+    ]);
+    expect(recoveries).toHaveLength(1);
+    expect(recoveries[0]?.cause).toBe("quota-exhausted");
+    expect(recoveries[0]?.recoveryState).toBe("recovered");
+    expect(recoveries[0]?.until).toBe(UNTIL);
+  });
+
+  test("a balance-below-floor park never resumes automatically even after a long interval", async () => {
+    const resumedCalls: string[] = [];
+    const recoveries: QueueParkRecord[] = [];
+    const later = Date.parse("2026-12-01T00:00:00.000Z");
+    const decisions = decidePeakResumes({
+      parks: [balancePark()],
+      nowMs: later,
+      holdActive: false,
+    });
+    expect(decisions.resumes).toEqual([]);
+    expect(decisions.refusals).toEqual([]);
+    const result = await runPeakResume({
+      parks: [balancePark()],
+      nowMs: later,
+      nowIso: () => "2026-12-01T00:00:00.000Z",
+      holdActive: false,
+      sessionRefOf: () => "session-GH-900",
+      branchOf: () => "feat/GH-421/lane-survives-provider-exhaustion",
+      restartCountOf: () => 0,
+      restartBound: () => 3,
+      economicsOf: () => ({ prefillCost: null, uniqueProgress: null }),
+      appendRecovery: (record) => {
+        recoveries.push(record);
+        return true;
+      },
+      resumeSession: async (input) => {
+        resumedCalls.push(input.ref);
+        return true;
+      },
+      reenterLane: async () => true,
+      escalateExhaustion: () => {},
+    });
+    expect(result.resumed).toEqual([]);
+    expect(result.recovered).toEqual([]);
+    expect(resumedCalls).toEqual([]);
+    expect(recoveries).toEqual([]);
+  });
+});
+
+describe("GH-421 a switchable lane has no park episode", () => {
+  test("decidePeakWatch returns the switch and no stop; runPeakWatch stops once, applies the switch, and appends no park", async () => {
+    const openAt = "2026-11-13T16:55:00.000Z";
+    const nowMs = Date.parse(openAt);
+    const rule = {
+      windows: [
+        {
+          startSecondsOfDay: 61_200,
+          endSecondsOfDay: 64_800,
+          multiplier: 2,
+          bufferBeforeSeconds: 300,
+          bufferAfterSeconds: 300,
+        },
+      ],
+      graceSecondsDefault: 120,
+      graceSecondsMax: 300,
+    };
+    const lane = {
+      ref: "GH-900",
+      providerProfile: "profile-a",
+      sessionId: "s-900",
+      seats: [
+        {
+          seat: "pm",
+          provider: "coding-plan",
+          model: "coding-plan/claude-opus",
+          profile: "profile-a",
+        },
+      ],
+    };
+    const substitute = () => ({
+      seat: "pm",
+      toProvider: "deepseek",
+      toModel: "deepseek/deepseek-reasoner",
+      toProfile: "profile-b",
+      cause: "peak-window" as const,
+    });
+    const rulesFor = (name: string) => (name === "profile-a" ? rule : undefined);
+    let episode = 0;
+    const newEpisodeId = () => {
+      episode += 1;
+      return `episode-${episode}`;
+    };
+    const decision = decidePeakWatch({
+      lanes: [lane],
+      rulesFor,
+      nowMs,
+      parkedRefs: [],
+      newEpisodeId,
+      nowIso: () => openAt,
+      seatSubstitute: substitute,
+      newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}`,
+    });
+    expect(decision.stops).toEqual([]);
+    expect(decision.switches).toHaveLength(1);
+    expect(decision.switches[0]).toMatchObject({
+      ref: "GH-900",
+      seat: "pm",
+      fromProvider: "coding-plan",
+      toProvider: "deepseek",
+      toModel: "deepseek/deepseek-reasoner",
+      toProfile: "profile-b",
+      cause: "peak-window",
+    });
+
+    const stopped: string[] = [];
+    const switched: string[] = [];
+    const parks: QueueParkRecord[] = [];
+    await runPeakWatch({
+      lanes: [lane],
+      rulesFor,
+      nowMs,
+      parkedRefs: [],
+      newEpisodeId,
+      stop: async ({ ref }) => {
+        stopped.push(ref);
+        return "preserved";
+      },
+      appendPark: (record) => {
+        parks.push(record);
+        return true;
+      },
+      nowIso: () => openAt,
+      seatSubstitute: substitute,
+      newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}`,
+      applySwitch: async ({ decision: switchedDecision }) => {
+        switched.push(switchedDecision.switchId);
+        return true;
+      },
+    });
+    expect(stopped).toEqual(["GH-900"]);
+    expect(switched).toEqual(["switch-GH-900-pm"]);
+    expect(parks).toEqual([]);
   });
 });

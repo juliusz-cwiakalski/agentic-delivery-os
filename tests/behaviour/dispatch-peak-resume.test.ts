@@ -6,6 +6,7 @@
 import { describe, expect, test } from "bun:test";
 import { evaluateDispatchPeakResume } from "../../packages/core/src/app/dispatch-peak-pause";
 import type { QueueParkRecord } from "../../packages/core/src/contracts/index";
+import type { PeakConditionLookup } from "../../packages/core/src/domain/daemon-peak-pause";
 import { createPeakScenario } from "../fixtures/dispatch/golden/harness";
 import {
   atUtcHour,
@@ -30,6 +31,180 @@ const parkAt = (until: string): QueueParkRecord => ({
   preservation: "preserved",
   episodeId: "episode-1",
   recordedAt: "2026-11-12T06:30:20.000Z",
+});
+
+const quotaParkAt = (reset: string): QueueParkRecord => ({
+  schema: "delivery.queue.park.v1",
+  ref: "GH-413",
+  cause: "quota-exhausted",
+  conditionType: "provider-window",
+  condition: { type: "provider-window", expiresAt: reset },
+  recheckMs: 60_000,
+  evaluatedAt: "2026-11-12T11:29:30.000Z",
+  recoveryState: "parked",
+  providerProfile: "delivery",
+  until: reset,
+  graceDeadline: "2026-11-12T11:29:50.000Z",
+  windowEnd: reset,
+  stoppedAt: "2026-11-12T11:29:50.000Z",
+  preservation: "preserved",
+  episodeId: "episode-quota-1",
+  recordedAt: "2026-11-12T11:29:50.000Z",
+});
+
+const balanceParkRecord = (): QueueParkRecord => ({
+  schema: "delivery.queue.park.v1",
+  ref: "GH-413",
+  cause: "balance-below-floor",
+  conditionType: "provider-quota",
+  condition: { type: "provider-quota" },
+  recheckMs: 300_000,
+  evaluatedAt: "2026-11-12T11:29:30.000Z",
+  recoveryState: "parked",
+  providerProfile: "delivery",
+  graceDeadline: "2026-11-12T11:29:50.000Z",
+  stoppedAt: "2026-11-12T11:29:50.000Z",
+  preservation: "preserved",
+  episodeId: "episode-balance-1",
+  recordedAt: "2026-11-12T11:29:50.000Z",
+});
+
+describe("GH-421 TC-04 quota exhaustion resumes at the reset, balance-below-floor never resumes", () => {
+  test("before the reset nothing resumes, and an observed exhaustion still defers the resume", async () => {
+    const RESET = "2026-11-12T11:31:00.000Z";
+    const park = quotaParkAt(RESET);
+    const resumed: Array<{ readonly sessionRef: string; readonly branch: string }> = [];
+    const recoveries: QueueParkRecord[] = [];
+    const base = {
+      ref: "GH-413",
+      parks: () => [park],
+      rulesFor: () => SINGLE_WINDOW_RULES,
+      nowIso: () => "2026-11-12T11:31:00.000Z",
+      holdActive: () => false,
+      sessionRef: "session-parked",
+      branch: "feat/GH-421/lane-survives-provider-exhaustion",
+      restartCount: 0,
+      restartBound: 3,
+      economics: { prefillCost: null, uniqueProgress: null },
+      appendRecovery: (record: QueueParkRecord) => {
+        recoveries.push(record);
+        return true;
+      },
+      resumeSession: async (input: { readonly sessionRef: string; readonly branch: string }) => {
+        resumed.push(input);
+        return true;
+      },
+      reenter: async () => true,
+      escalate: () => {},
+    };
+    const before = await evaluateDispatchPeakResume({ ...base, nowMs: Date.parse(RESET) - 60_000 });
+    expect(before.outcome).toBe("waiting");
+    expect(resumed).toEqual([]);
+    expect(recoveries).toEqual([]);
+
+    const stillExhausted: PeakConditionLookup = ({ profile }) =>
+      profile === "delivery" ? { kind: "quota-exhausted", resetAt: RESET } : undefined;
+    const deferred = await evaluateDispatchPeakResume({
+      ...base,
+      conditionsFor: stillExhausted,
+      nowMs: Date.parse(RESET),
+    });
+    expect(deferred.outcome).toBe("waiting");
+    expect(resumed).toEqual([]);
+
+    const cleared = await evaluateDispatchPeakResume({
+      ...base,
+      conditionsFor: () => undefined,
+      nowMs: Date.parse(RESET),
+    });
+    expect(cleared.outcome).toBe("resumed");
+    expect(resumed).toEqual([
+      {
+        sessionRef: "session-parked",
+        branch: "feat/GH-421/lane-survives-provider-exhaustion",
+      },
+    ]);
+    expect(recoveries).toEqual([]);
+    expect(cleared.outcome).toBe("resumed");
+    if (cleared.outcome === "resumed") {
+      expect(cleared.recoveryRecord.recoveryState).toBe("recovered");
+      expect(cleared.recoveryRecord.cause).toBe("quota-exhausted");
+      expect(cleared.recoveryRecord.until).toBe(RESET);
+    }
+  }, 30_000);
+
+  test("a balance-below-floor park has no expiry and never resumes automatically", async () => {
+    let resumes = 0;
+    let reentries = 0;
+    let recoveries = 0;
+    const result = await evaluateDispatchPeakResume({
+      ref: "GH-413",
+      parks: () => [balanceParkRecord()],
+      rulesFor: () => SINGLE_WINDOW_RULES,
+      nowMs: Date.parse("2026-12-01T00:00:00.000Z"),
+      nowIso: () => "2026-12-01T00:00:00.000Z",
+      holdActive: () => false,
+      branch: "feat/GH-421/lane-survives-provider-exhaustion",
+      restartCount: 0,
+      restartBound: 3,
+      economics: { prefillCost: null, uniqueProgress: null },
+      appendRecovery: () => {
+        recoveries += 1;
+        return true;
+      },
+      resumeSession: async () => {
+        resumes += 1;
+        return true;
+      },
+      reenter: async () => {
+        reentries += 1;
+        return true;
+      },
+      escalate: () => {},
+    });
+    expect(result.outcome).toBe("none");
+    expect(resumes).toBe(0);
+    expect(reentries).toBe(0);
+    expect(recoveries).toBe(0);
+  }, 30_000);
+
+  test("dispatch-owned watch: quota park resumes preserved state at the reset on the same session and branch with no second spawn", async () => {
+    const RESET = "2026-11-12T11:31:00.000Z";
+    const { peak, scenario } = createPeakScenario({
+      label: "gh421-resume-quota",
+      startMs: Date.parse("2026-11-12T11:29:30.000Z"),
+      rules: { delivery: SINGLE_WINDOW_RULES },
+      nomination: "delivery",
+    });
+    Object.assign(peak.peak, {
+      conditionsFor: ({ profile, nowMs }: { profile?: string; nowMs: number }) =>
+        profile === "delivery" && nowMs < Date.parse(RESET)
+          ? ({ kind: "quota-exhausted", resetAt: RESET } as const)
+          : undefined,
+    });
+    try {
+      const run = await scenario.invoke(["dispatch", "GH-413", "--json"]);
+      expect(run.exit).toBe(0);
+      expect(scenario.scripted.calls.filter((call) => call === "spawn")).toHaveLength(1);
+      expect(scenario.scripted.calls.filter((call) => call === "resume")).toHaveLength(1);
+      expect(scenario.calls.restarts).toHaveLength(0);
+      expect(peak.resumed()).toBe(1);
+      expect(peak.stopCalls).toHaveLength(1);
+      const parked = peak.parks.find((park) => park.recoveryState === "parked");
+      expect(parked?.cause).toBe("quota-exhausted");
+      expect(parked?.until).toBe(RESET);
+      expect(parked?.conditionType).toBe("provider-window");
+      const recovered = peak.parks.find((park) => park.recoveryState === "recovered");
+      expect(recovered?.cause).toBe("quota-exhausted");
+      expect(recovered?.preservation).toBe("preserved");
+      expect(recovered?.until).toBe(RESET);
+      expect(Date.parse(recovered?.recoveredAt ?? "")).toBeGreaterThanOrEqual(Date.parse(RESET));
+      expect(run.envelope?.data?.lastMessage).toContain("quota-exhausted: paused until");
+      expect(run.envelope?.data?.lastMessage).toContain("resumed at");
+    } finally {
+      scenario.dispose();
+    }
+  }, 30_000);
 });
 
 describe("TC-PEAK-008 a preserved episode resumes the same session with no ordinal", () => {

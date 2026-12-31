@@ -1,0 +1,232 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-421
+branch: feat/GH-421/lane-survives-provider-exhaustion
+status: FAIL
+reviewed_head: "0d4c0b3ceb20f21be513b8f645050ec0369a411b"
+merge_base: fad74b3ca4defef6c5a7c1f158ad02de14fce52f
+contract_revision: 22
+summary: "The shared switch-or-park layer, taxonomy v3 `switched`, the bounded seatSwitches records, the two new park causes with release grammar in both layers, the switched/parked surfaces, the substituted-seat evidence in the PR report and merge preflight, TDR-0103 and the reconciled pages are delivered and green: all 14 obligations PASS on the candidate with available tool-observed evidence bodies, 18 of 18 declared steps carry step.done, every changed file is a declared phase path, and pnpm lint, format:check and typecheck exit 0. The round fails on one material code finding: the production composition never observes quota exhaustion or below-floor balance (no `conditionsFor` binding, peak-window-only `unexpiredStandingPark`, no daemon `peakPause` mount), so the ticket's headline behaviour passes its gates on injected-seam fixtures only; five further material coverage findings stand because five targeted mutations survived (RFIND-14..18, auto-recorded by `obligation mutate`). Six useful and two cosmetic findings round out the report."
+severity_breakdown:   # counts across the 12 findings[] entries; F-5 carries two RFINDs (RFIND-17, RFIND-18)
+  critical: 0
+  high: 5
+  medium: 5
+  low: 2
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+plan_gaps: []
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+obligations:
+  candidate_leg: "14 of 14 PASS at head 0d4c0b3ce, tree c55a435a4, environment fingerprint 6fa2bed805; every record is tool-observed with an available body (evidence list: 14 records). PROOF-01 315/315, PROOF-02 315/315, PROOF-03 287/287, PROOF-04 287/287, PROOF-05 3/3, PROOF-06 287/287, PROOF-07 315/315, PROOF-08 128/128, PROOF-09 128/128, PROOF-10 15/15, PROOF-11 194/194, PROOF-12 90/90, PROOF-13 339/339, PROOF-14 577/577."
+  base_leg: "12 of the 13 red-expected proofs record ERROR on the merge base (selected equals executed, passed 0, failed 0: the extended shared test files import GH-421 exports absent on the merge base); PROOF-05 and PROOF-12 record FAIL (assertion red). The acceptance-scope base leg refuses change.ref.unresolved (no acceptance set; no security or data flag). Reported as RFIND-23."
+  mutations:
+    - fault_set: removal
+      obligation: PROOF-01
+      status: killed
+    - fault_set: removal
+      obligation: PROOF-04
+      status: killed
+    - fault_set: removal
+      obligation: PROOF-08
+      status: killed
+    - fault_set: removal
+      obligation: PROOF-11
+      status: killed
+    - fault_set: gh421-r1-prod-context-cache
+      obligation: PROOF-01
+      status: survived
+      evidence: "933310fbf403"
+      finding: RFIND-14
+    - fault_set: gh421-r1-same-provider
+      obligation: PROOF-01
+      status: survived
+      evidence: "7ed128a1702e"
+      finding: RFIND-15
+    - fault_set: gh421-r1-unconfirmed-switch
+      obligation: PROOF-02
+      status: survived
+      evidence: "900a49fa8263"
+      finding: RFIND-16
+    - fault_set: gh421-r1-below-floor-stop
+      obligation: PROOF-05
+      status: survived
+      evidence: "9d988ca31f63"
+      finding: RFIND-17
+    - fault_set: gh421-r1-below-floor-stop
+      obligation: PROOF-06
+      status: survived
+      evidence: "321d87e536c7"
+      finding: RFIND-18
+    - fault_set: gh421-r1-retry-exhausted-dispatch
+      obligation: PROOF-04
+      status: killed
+    - fault_set: gh421-r1-retry-exhausted-daemon
+      obligation: PROOF-04
+      status: killed
+    - fault_set: gh421-r1-failed-no-park
+      obligation: PROOF-06
+      status: killed
+    - fault_set: gh421-r1-switch-cap
+      obligation: PROOF-07
+      status: killed
+    - fault_set: gh421-r1-open-override
+      obligation: PROOF-07
+      status: killed
+gates_reproduced:
+  - command: "pnpm lint"
+    exit: 0
+  - command: "pnpm format:check"
+    exit: 0
+  - command: "pnpm typecheck"
+    exit: 0
+findings:
+  - id: F-1
+    rfind: RFIND-19
+    severity: high
+    confidence: high
+    category: correctness
+    materiality: material
+    location: "packages/cli/src/production.ts:14275"
+    message: "The quota-exhausted and balance-below-floor arms are unreachable in the production composition: production.ts binds no `conditionsFor` on the dispatch-owned watch, `unexpiredStandingPark` (14224-14245) reads peak-window parks only so a standing quota-exhausted park does not refuse re-dispatch admission, and no production composition mounts the daemon `peakPause` port. The ticket's Required behaviour 1, 2 and 4 pass their gates on injected-seam fixtures only; TDR-0103 D-8 defers the mount to a follow-up that has no ticket."
+    suggestion: "Bind a production `conditionsFor` over the recorded provider.park / provider.observation ledger, extend the two peak-window-only closures, add a production-resolution-world proof and a declared step, and mount the daemon watch or record an owner-accepted descope with a follow-up ticket."
+    suppressed: false
+  - id: F-2
+    rfind: RFIND-14
+    severity: high
+    confidence: high
+    category: coverage
+    materiality: material
+    location: "packages/cli/src/production.ts:12564"
+    message: "the mutation gh421-r1-prod-context-cache survived PROOF-01 (evidence 933310fbf403): restoring a once-per-composition cached profile context leaves the PH-01 command green, so the predicate clause \"production resolves profile context per spawn or switch\" has no assertion in the production resolution world."
+    suggestion: "Add a createProductionComposer test that resolves the context across a configuration or seat-switch change and asserts it changes per spawn and carries the substituted seat model."
+    suppressed: false
+  - id: F-3
+    rfind: RFIND-15
+    severity: high
+    confidence: high
+    category: coverage
+    materiality: material
+    location: "packages/core/src/provider/profile.ts:769"
+    message: "the mutation gh421-r1-same-provider survived PROOF-01 (evidence 7ed128a1702e): deleting the `toProvider === fromProvider` guard in substituteSeat leaves the command green, so a substitute never shares the affected provider is unasserted (the first later candidate in the committed chain does)."
+    suggestion: "Add a provider-profile-selection case asserting substituteSeat skips a later profile on the affected provider and returns the next one or undefined."
+    suppressed: false
+  - id: F-4
+    rfind: RFIND-16
+    severity: high
+    confidence: high
+    category: coverage
+    materiality: material
+    location: "packages/core/src/app/dispatch-peak-pause.ts:186"
+    message: "the mutation gh421-r1-unconfirmed-switch survived PROOF-02 (evidence 900a49fa8263): an unconfirmed stop on the switch path may answer `switched` unseen, so \"an unconfirmed terminate writes no switch/restart\" is unasserted."
+    suggestion: "Add a TC-02 case whose stop answers {confirmed:false} on an open-window switch and assert no seatSwitches entry, no switched frame, no onSeatSwitch call and no restart."
+    suppressed: false
+  - id: F-5
+    rfind: "RFIND-17, RFIND-18"
+    severity: high
+    confidence: high
+    category: coverage
+    materiality: material
+    location: "packages/core/src/app/dispatch.ts:2638"
+    message: "the mutation gh421-r1-below-floor-stop survived PROOF-05 (evidence 9d988ca31f63) and PROOF-06 (evidence 321d87e536c7): the classified balance-below-floor stop branch may be made unreachable unseen, so TC-05's assertions are met by another route and the delivered classified-stop record is not pinned. One root cause, two tool-recorded findings."
+    suggestion: "Assert the terminal lane record (stopCause/parkReason) and the attempt evidenceRefs of the classified stop, or delete the redundant branch in favour of the route the test exercises."
+    suppressed: false
+  - id: F-6
+    rfind: RFIND-20
+    severity: medium
+    confidence: medium
+    category: correctness
+    materiality: useful
+    location: "packages/core/src/app/dispatch.ts:1560"
+    message: "The watch keys a base seat's condition on the profile label copied from the nomination (baseSeatBindings 1560-1574; conditionForSeat at daemon-peak-pause.ts:547-551), not on the provider the seat uses; the reviewer probe stops a seat on deepseek labelled profile=delivery inside the delivery window. Reachable only with admission-time seat substitution."
+    suggestion: "Derive the seat's profile from the profile that supplies its model, or evaluate the condition against the seat's provider."
+    suppressed: false
+  - id: F-7
+    rfind: RFIND-21
+    severity: medium
+    confidence: high
+    category: correctness
+    materiality: useful
+    location: "packages/core/src/domain/dispatch-operator-view.ts:198"
+    message: "switchedFactOf lists only substituted seats with `substituted` hardcoded true, so the surfaces omit the non-substituted effective seats AC-08 names, and the derivation is duplicated as switchedFactForLane in packages/cli/src/edge.ts:4830-4859."
+    suggestion: "Build the fact from effectivePeakSeats over all bindings and export and reuse one helper."
+    suppressed: false
+  - id: F-8
+    rfind: RFIND-22
+    severity: medium
+    confidence: high
+    category: process
+    materiality: useful
+    location: "packages/core/src/domain/verify-change.ts:1"
+    message: "Outside this change: `jaiship verify change GH-421` reads the null pm-notes phase timestamps and answers verify.ledger.incomplete while lifecycle truth is in events.jsonl; no ticket tracks it."
+    suggestion: "File a ticket; not raised again."
+    suppressed: false
+  - id: F-9
+    rfind: RFIND-23
+    severity: medium
+    confidence: high
+    category: coverage
+    materiality: useful
+    location: "doc/changes/2026-12/2026-12-30--GH-421--lane-survives-provider-exhaustion/chg-GH-421-contract.yaml:1"
+    message: "Base legs record ERROR (load errors from GH-421 imports) for 12 of 13 red-expected proofs and no committed fault set targets a GH-421 path; the acceptance-scope base leg has no obligation set."
+    suggestion: "A follow-up may declare a GH-421 fault set under .jaiship/mutation (test configuration, an owner-gated path) or keep new-export imports out of shared suites."
+    suppressed: false
+  - id: F-10
+    rfind: RFIND-24
+    severity: medium
+    confidence: high
+    category: process
+    materiality: useful
+    location: "packages/core/src/domain/obligation-mutate.ts:494"
+    message: "Outside this change: `obligation mutate` auto-recorded the five survived mutations as RFIND-14..18 under rounds 3 to 7 during reviewer round 1 because the record call passes no round."
+    suggestion: "File a ticket; this report maps RFIND-14..18 to round 1."
+    suppressed: false
+  - id: F-11
+    rfind: RFIND-25
+    severity: low
+    confidence: high
+    category: correctness
+    materiality: cosmetic
+    location: "packages/core/src/app/dispatch.ts:2396"
+    message: "Two identical branches apply a switch; effectivePeakSeats tests a required field for undefined."
+    suggestion: "Collapse to one branch and drop the dead checks."
+    suppressed: false
+  - id: F-12
+    rfind: RFIND-26
+    severity: low
+    confidence: high
+    category: testing
+    materiality: cosmetic
+    location: "tests/structure/daemon-production-composition.test.ts:495"
+    message: "The only composition-level GH-421 assertion is a source-text pin (toContain \"peakPause\"), not a behavioural pass-through test."
+    suggestion: "Prefer a behavioural pass-through test over the daemon runtime."
+    suppressed: false
+escalations: []
+owner_gates:
+  - "irreversible (owner sign-off remains an owner gate at blockers sync / DoD): the five-package minor changeset .changeset/gh-421-lane-survives-provider-exhaustion-minor.md is the only irreversible-path change; not cleared by this review."
+open_items:
+  - "events.jsonl carries this round's tool-appended events (42 gate.run under the verify writer, 5 auto-recorded review.finding, 8 batch findings); the batch commit 99193d134 swept them. No git operation was performed by the reviewer."
+  - "The review fault sets used for the nine targeted mutations were untracked tool inputs under .jaiship/mutation/ (gh421-r1-*.yaml), copied for the run and removed on exit; nothing was committed and the source tree is unchanged. Their content is kept under the change-local scratch (.local/review-r1/faultsets/) for a follow-up that declares them."
+  - "`obligation mutate` needs its temporary root outside the worktree: with TMPDIR inside the checkout the copy is refused with state.write.failed (cp EINVAL, copy into a subdirectory of self); the round used the repository-shared local scope (~/.jaiship-state/projects/<cloneKey>/local/tmp/gh-421-review-r1)."
+  - "The first removal attempt was refused four times with that same identity before the TMPDIR cause was understood; the retry with the corrected temporary root landed (four killed)."
+round:
+  number: 1
+  verdict: fail
+  further_round_earned: true
+  verdict_event: events.jsonl sequence 197, review.verdict iteration 1
+  commits:
+    - 99193d134 feat(review): raise review findings (RFIND-19..26)
+    - 68d37786f feat(review): record fail review verdict
+  note: >-
+    RFIND-14..18 (the five survived mutations) were auto-recorded by `obligation mutate` under rounds 3
+    to 7 because packages/core/src/domain/obligation-mutate.ts:494-503 passes no round; they belong to
+    this round (RFIND-24) and are material, so they also keep the definition of done unmet.
+reviewed_at: "2026-12-30T21:36:26Z"
+next_step: RETURN_TO_DELIVERY

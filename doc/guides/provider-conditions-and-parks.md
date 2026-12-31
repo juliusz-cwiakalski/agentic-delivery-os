@@ -7,7 +7,7 @@ last_updated: 2026-12-15
 owners: ["engineering"]
 summary: "Provider condition and park contract: the declared-zone basis, causes, resume times, budget ceilings, watch freshness, profile eligibility over recorded parks and freshness, fail-loud announcements, the configuration pointer, and this repository's adopted policy."
 links:
-  related_changes: ["GH-182", "GH-350", "GH-374", "GH-365", "GH-377", "GH-419", "GH-476", "GH-529", "GH-420"]
+  related_changes: ["GH-182", "GH-350", "GH-374", "GH-365", "GH-377", "GH-419", "GH-476", "GH-529", "GH-420", "GH-421"]
 ---
 # Provider Conditions and Parks
 
@@ -59,6 +59,71 @@ Every park carries exactly one cause from the closed set:
 Provider parks are named `provider:<name>`; chain parks are named
 `chain:<name>`. A park is never a blocked lane: it always describes provider
 availability and always carries a resume time.
+
+## Lane seat switching and lane parks (GH-421)
+
+A running lane is not limited to a provider park. Its watch — the dispatch-owned
+watch and the resident daemon watch share one pure switch-or-park decision layer
+(`decidePeakWatch`) with the admission profile engine's seat-substitution
+function injected as a seam from the app layer — first asks whether a later
+eligible profile in the preference chain supplies a valid available seat for an
+affected seat (TDR-0103):
+
+- When a substitute exists, the affected seat **switches** for every session
+  spawned after the switch. Each affected seat binds its own substitute and the
+  switch set is all-or-nothing per lane per observation — every affected seat
+  switches or none does. Only the running session's own seat decides its stop: a
+  session already running on an affected seat receives exactly one bounded-grace
+  stop and restarts from preserved state on that seat's substitute model in the
+  same branch and worktree, with no second session and no re-dispatch, while a
+  switch decided for another seat leaves an unaffected healthy session running
+  and every decision reaches `onSeatSwitch`, so each later spawn carries each
+  switched seat's own model. One `dispatch.attempt/switched` event per switch is
+  emitted under taxonomy v3; dispatch and daemon lane records carry additive
+  bounded `seatSwitches` entries (cap `DISPATCH_MAX_SEAT_SWITCHES = 8`); a seat
+  returns to its bound provider between sessions when the condition clears,
+  never mid-session. Between park and resume, and inside a window, the affected
+  provider receives zero model calls and is never retried while the condition
+  remains.
+- When no profile supplies a substitute, the lane parks with one of three
+  condition-specific **lane park causes**: `peak-window` (until the effective
+  window end), `quota-exhausted` (until the limit reset) or `balance-below-floor`
+  (no expiry, no `--until`, no automatic resume, a classified stop naming the
+  top-up). `peak-window` and `quota-exhausted` map to the expiry-carrying
+  `provider-window` condition, emit one `stop`, one `parked` and one `park-edge`
+  frame and resume preserved state at window end or reset; `balance-below-floor`
+  maps to the no-expiry `provider-quota` condition and emits only `park-edge`
+  with `until` absent. `QUEUE_PARK_CAUSES` grows from six to eight, and
+  `queue release --park quota-exhausted` requires `--until` while
+  `queue release --park balance-below-floor` refuses it, in both the edge and
+  the command layer.
+- `dispatch status`, `lanes` (including `lanes show`) and `board` show a lane
+  with an open switch as switched with its current effective seats, and show the
+  three park causes with cause and end of wait; a `balance-below-floor` board row
+  carries `until: null` with the additive token
+  `BOARD_BALANCE_BELOW_FLOOR_NO_RESUME = balance-below-floor-no-resume`.
+
+A carried open switch binds a new invocation before its first spawn or resume: the dispatch run derives the running seat's active binding from the newest lane record's open `seatSwitches` `toModel`, production seeds `activeSeatSubstitutions` from the newest dispatch lane's open `seatSwitches` and overlays `resolveProfileContext`, and the watch leaves the carried open entry un-rewitched. The first spawn or resume therefore uses the switched model with zero calls to the bound exhausted or open-window provider while the switch stays open, and the binding returns to the bound provider only between sessions after `availabilityFor` clears.
+
+The production dispatch watch injects `seatSubstitute`, `conditionsFor`,
+`availabilityFor` and `unexpiredStandingPark` and resolves profile context per
+spawn or seat switch, carrying the substituted seat model, with one active
+substitution per switched seat recorded through `onSeatSwitch`; `conditionsFor` is
+bound over the recorded provider ledger (active `provider.park` views and the
+latest verified `provider.observation` record per provider: `quota-exhausted`
+with its reset expiry, `balance-below-floor` with no expiry), and the
+`unexpiredStandingPark`, `parkedRefs` and resume `availabilityFor` closures
+cover all three causes. The resident daemon's production composition mounts
+`peakPause` through `daemon-compose` in supervise-only mode, carrying the watch
+half only: no `applySeatSwitch` restart callback and no window-end resume
+half-ports, so the restart on the substituted seat and the resume at window end
+or reset remain the dispatch-owned run composition's path. Production composes no
+lane executor and creates no delivering `daemon.lane` record, so that mount
+observes no in-flight `daemon.lane` lane in production today; its
+unavailable-executor fallback, one-cycle watch run and `supervise-only` answer
+are proven over `createDaemonCommandRuntime` (TC-40, TC-45) and the daemon half
+of the switch, stop and park decisions on synthetic ports (TC-40, TC-43). See
+[TDR-0103](../decisions/TDR-0103-lane-survives-provider-exhaustion-park-or-move.md).
 
 ## Budget conditions
 
@@ -385,7 +450,8 @@ are visible in review and to CI:
   watch transport call, no credential read, and no state write.
 - **Declared cost.** The paid entry's declared weekday window is 06:00–10:00 UTC.
   Under the committed effective profile policy the early 01:00–04:00 UTC window
-  also closes admission and parks in-flight lanes, and the late window's buffers
+  also closes admission and moves in-flight lanes to a later eligible profile's
+  substitute (or parks them when no profile is eligible), and the late window's buffers
   extend it from 05:55 to 10:10 UTC, so the weekday 04:05–05:55 UTC gap is the
   only open interval; weekends and public holidays remain unrestricted. Giving
   paid capacity back outside the effective windows is the stated trade-off.

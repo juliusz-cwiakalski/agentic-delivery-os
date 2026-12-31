@@ -26,10 +26,15 @@ const DELIVERED_CAUSES = [
   "owner-hold",
 ] as const;
 
-describe("TC-SUP-045 the park-cause set gains exactly one member", () => {
-  test("the delivered five keep position and the sixth is liveness-stall", () => {
-    expect([...QUEUE_PARK_CAUSES]).toEqual([...DELIVERED_CAUSES, "liveness-stall"]);
-    expect(QUEUE_PARK_CAUSES).toHaveLength(6);
+describe("TC-SUP-045 the park-cause set gains the declared members", () => {
+  test("the delivered five keep position, liveness-stall is sixth and the GH-421 pair is seventh and eighth", () => {
+    expect([...QUEUE_PARK_CAUSES]).toEqual([
+      ...DELIVERED_CAUSES,
+      "liveness-stall",
+      "quota-exhausted",
+      "balance-below-floor",
+    ]);
+    expect(QUEUE_PARK_CAUSES).toHaveLength(8);
     // Both directions: every delivered member is present and unchanged.
     for (const cause of DELIVERED_CAUSES) {
       expect(QUEUE_PARK_CAUSES).toContain(cause);
@@ -44,7 +49,7 @@ describe("TC-SUP-045 the park-cause set gains exactly one member", () => {
     ]);
   });
 
-  test("the pair table is the delivered five plus exactly one row", () => {
+  test("the pair table is the delivered five plus the three appended rows", () => {
     expect([...QUEUE_PARK_CAUSE_CONDITION_PAIRS]).toEqual([
       { cause: "provider-window", conditionType: "provider-window" },
       { cause: "provider-quota", conditionType: "provider-quota" },
@@ -52,6 +57,8 @@ describe("TC-SUP-045 the park-cause set gains exactly one member", () => {
       { cause: "peak-window", conditionType: "provider-window" },
       { cause: "owner-hold", conditionType: "preemption" },
       { cause: "liveness-stall", conditionType: "provider-window" },
+      { cause: "quota-exhausted", conditionType: "provider-window" },
+      { cause: "balance-below-floor", conditionType: "provider-quota" },
     ]);
     // Every cause resolves through the delivered resolver, so a later
     // re-mapping is caught by equality rather than tolerated by a literal.
@@ -60,6 +67,8 @@ describe("TC-SUP-045 the park-cause set gains exactly one member", () => {
       expect(pair?.conditionType, cause).toBe(conditionTypeForCause(cause));
     }
     expect(conditionTypeForCause("liveness-stall")).toBe("provider-window");
+    expect(conditionTypeForCause("quota-exhausted")).toBe("provider-window");
+    expect(conditionTypeForCause("balance-below-floor")).toBe("provider-quota");
   });
 
   test("the mapped condition type is the expiry-carrying one and carries no new recheck key", () => {
@@ -92,6 +101,8 @@ describe("TC-SUP-045 the parked:<cause> template keeps every delivered render", 
       "parked:peak-window",
       "parked:owner-hold",
       "parked:liveness-stall",
+      "parked:quota-exhausted",
+      "parked:balance-below-floor",
     ]);
   });
 
@@ -113,7 +124,13 @@ describe("TC-SUP-045 the parked:<cause> template keeps every delivered render", 
 
 describe("TC-SUP-045 the named mutations fail the equality", () => {
   const exact = (causes: readonly string[]): boolean =>
-    JSON.stringify(causes) === JSON.stringify([...DELIVERED_CAUSES, "liveness-stall"]);
+    JSON.stringify(causes) ===
+    JSON.stringify([
+      ...DELIVERED_CAUSES,
+      "liveness-stall",
+      "quota-exhausted",
+      "balance-below-floor",
+    ]);
 
   test("a renamed cause, a fourth condition type, or a duplicate row is detected", () => {
     expect(exact([...DELIVERED_CAUSES, "supervised-stall"])).toBe(false);

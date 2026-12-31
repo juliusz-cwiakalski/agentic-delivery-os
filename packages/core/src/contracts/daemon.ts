@@ -6,6 +6,7 @@
  * shape, and daemon-owned port is declared once here. No clock, randomness,
  * environment, filesystem, network, or call expression exists in this module.
  */
+import type { DispatchSeatSwitch } from "./dispatch.js";
 import type { EconomicsExhaustionRecord, EconomicsRestartRecord } from "./economics.js";
 import type { CallerPrincipal } from "./principal.js";
 import type { StateJsonValue } from "./state.js";
@@ -188,6 +189,8 @@ export type DaemonLaneRecord = {
   readonly providerProfile?: string;
   /** The optional launch identity (GH-417 AC-09; absent on pre-change records). */
   readonly executionIdentity?: DaemonLaneExecutionIdentity;
+  /** The additive bounded seat switches for this lane (GH-421 DEC-02); absent on pre-change records. */
+  readonly seatSwitches?: readonly DispatchSeatSwitch[];
   readonly recordedAt: string;
 };
 

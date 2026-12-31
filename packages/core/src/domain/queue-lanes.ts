@@ -10,6 +10,8 @@
 
 import {
   type DaemonLaneRecord,
+  type DispatchLaneRecord,
+  type DispatchSeatSwitch,
   QUEUE_LANES_SCHEMA_VERSION,
   QUEUE_MAX_FINDINGS,
   QUEUE_MAX_HUMAN_BYTES,
@@ -26,6 +28,7 @@ import {
   type QueueWeightClass,
 } from "#contracts";
 import type { QueueLaneSeatFacts, QueuePeakEnforcement } from "../contracts/queue.js";
+import { switchedFactOf } from "./dispatch-operator-view.js";
 import type { QueueSchedule } from "./queue-precedence.js";
 
 /** The delivered economics fold inputs a lane carries. */
@@ -43,6 +46,12 @@ export type QueueLaneFoldInput = {
   readonly degraded: readonly QueueDegradationReason[];
   /** Daemon execution evidence folded beside the queue truth (F-9, DM-13). */
   readonly daemonLanes?: readonly DaemonLaneRecord[];
+  /**
+   * The dispatch lane records for the switched-fact join (GH-421 AC-08): the
+   * newest record per ref decides. Absent keeps every row without a switched
+   * fact and renders byte-identically.
+   */
+  readonly dispatchLanes?: readonly DispatchLaneRecord[];
   /**
    * The (repository, ref)-keyed worktree-path join source (GH-404 F-7, DM-1;
    * review F-7): the NEWEST dispatch.lane record per (repository, ref) decides
@@ -260,6 +269,10 @@ export const foldLanes = (input: QueueLaneFoldInput): QueueLanesData => {
   );
   const daemonByRef = new Map<string, DaemonLaneRecord>();
   for (const lane of input.daemonLanes ?? []) daemonByRef.set(lane.ref, lane);
+  const dispatchByRef = new Map<string, DispatchLaneRecord>();
+  for (const lane of input.dispatchLanes ?? []) dispatchByRef.set(lane.ref, lane);
+  const hasOpenSwitch = (switches: readonly DispatchSeatSwitch[] | undefined): boolean =>
+    (switches ?? []).some((entry) => entry.endedAt === undefined);
   // The active expiry-carrying park per lane (GH-295 DM-3): `until` is present
   // exactly when such a park stands, equal to the park's recorded re-entry
   // instant, and absent otherwise — never inferred, never defaulted.
@@ -275,6 +288,21 @@ export const foldLanes = (input: QueueLaneFoldInput): QueueLanesData => {
         : leaseByLane.get(`${entry.repository}\u0000${entry.ref}`);
     const economics = input.economics[entry.ref];
     const daemon = daemonByRef.get(entry.ref);
+    const dispatchLane = dispatchByRef.get(entry.ref);
+    // GH-421 AC-08: the newest dispatch.lane or daemon.lane record supplies
+    // the open seat switches; the dispatch record wins when it carries one,
+    // else the daemon record. Absent renders byte-identically.
+    const dispatchSwitches = dispatchLane?.seatSwitches;
+    const daemonSwitches = daemon?.seatSwitches;
+    const chosenSwitches = hasOpenSwitch(dispatchSwitches)
+      ? dispatchSwitches
+      : hasOpenSwitch(daemonSwitches)
+        ? daemonSwitches
+        : undefined;
+    const switched = switchedFactOf({
+      ...(chosenSwitches === undefined ? {} : { seatSwitches: chosenSwitches }),
+      ...(dispatchLane?.seats === undefined ? {} : { seats: dispatchLane.seats }),
+    });
     const activePark = activeParkByRef.get(entry.ref);
     const resolved = laneStateFor(entry, lease !== undefined, economics);
     if (daemon?.state === "failed") {
@@ -344,6 +372,7 @@ export const foldLanes = (input: QueueLaneFoldInput): QueueLanesData => {
             : { seatVerification: facts.seatVerification }),
         };
       })(),
+      ...(switched === undefined ? {} : { switched }),
       restarts: economics?.restarts ?? null,
       amplification: economics?.amplification ?? null,
       ...(amplificationWarning === undefined ? {} : { amplificationWarning }),
@@ -414,9 +443,18 @@ export const renderLanesHuman = (data: QueueLanesData): string => {
       lane.held === undefined
         ? ""
         : ` held=${lane.held.headSha.slice(0, 12)} class=${lane.held.failureClass} age=${String(lane.held.ageMs)}ms checks=${lane.held.failingChecks.join(",") || "none"}`;
+    const switchedPart =
+      lane.switched === undefined
+        ? ""
+        : ` switched=true switchedSeats=${lane.switched.seats
+            .map(
+              (seat) =>
+                `${seat.seat}:${seat.provider}:${seat.model}@${seat.profile}:substituted=${String(seat.substituted)}:bound=${seat.boundProvider}${seat.boundModel === undefined ? "" : `/${seat.boundModel}`}`,
+            )
+            .join(",")}`;
     const head = `${lane.id} ${lane.state}${lane.reason === undefined ? "" : ` ${lane.reason}`}${
       lane.behind === undefined ? "" : ` behind=${String(lane.behind)}`
-    }${heldPart}`;
+    }${heldPart}${switchedPart}`;
     if (lane.seatBounds === undefined) return head;
     // GH-422 DM-9: the bounded summary rides the lane's own line; the per-seat
     // list and the stored entries never do — they are the single-lane detail.

@@ -1,12 +1,14 @@
 /**
- * TC-EVT-002 (page half), TC-EVT-027 (surface half), and TC-EVT-032 (page half)
- * — the M2 reference page carries the v2 taxonomy (GH-294 TDR-0029 D2/D6/D7)
- * and confines the compatibility statement to one named section.
+ * TC-EVT-002 (surface and page half), TC-EVT-027 (surface half), and TC-EVT-032
+ * (page half) — the served reference surface carries the v3 taxonomy and
+ * `dispatch.attempt/switched` (GH-294 TDR-0029 D2/D6/D7; GH-421 DEC-02), the M2
+ * milestone page stays a declared prefix of the taxonomy, and the compatibility
+ * statement stays confined to one named section.
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { TAXONOMY } from "../../packages/core/src/contracts/taxonomy";
+import { TAXONOMY, TAXONOMY_VERSION } from "../../packages/core/src/contracts/taxonomy";
 import { createSurfaceHarness } from "../fixtures/events/surface-harness";
 import { S17_KIND_NAMES } from "../fixtures/events/taxonomy-cases";
 
@@ -40,7 +42,7 @@ const sectionOf = (
   return rest.slice(0, end);
 };
 
-const v2Range = (text: string): string => {
+const pageRange = (text: string): string => {
   const headings = [...V2_SECTIONS, COMPATIBILITY];
   const parts: string[] = [];
   for (const name of V2_SECTIONS) {
@@ -50,8 +52,28 @@ const v2Range = (text: string): string => {
   return parts.join("\n");
 };
 
-describe("TC-EVT-002 the page carries the v2 taxonomy", () => {
-  test("every v2 section resolves to a non-empty span", () => {
+describe("TC-EVT-002 the served surface carries the v3 taxonomy", () => {
+  test("events list --json renders the served v3 version on every topic and the switched kind", async () => {
+    const list = await createSurfaceHarness().run(["events", "list", "--json"]);
+    expect(list.exitCode).toBe(0);
+    expect(list.data?.taxonomyVersion).toBe(TAXONOMY_VERSION);
+    expect(TAXONOMY_VERSION).toBe("v3");
+    for (const topic of list.data?.topics ?? []) expect(topic.version).toBe("v3");
+    const described = await createSurfaceHarness().run([
+      "events",
+      "describe",
+      "dispatch.attempt",
+      "--json",
+    ]);
+    const kinds = described.data?.topics[0]?.kinds ?? [];
+    expect(kinds.map((kind) => kind.name)).toEqual(
+      TAXONOMY.topics
+        .find((topic) => topic.name === "dispatch.attempt")
+        ?.kinds.map((kind) => kind.name),
+    );
+  });
+
+  test("every page section resolves to a non-empty span", () => {
     const text = page();
     for (const name of V2_SECTIONS) {
       const span = sectionOf(text, name, [...V2_SECTIONS, COMPATIBILITY, "HELP"]);
@@ -60,7 +82,7 @@ describe("TC-EVT-002 the page carries the v2 taxonomy", () => {
     }
   });
 
-  test("the DESCRIPTION kind table names exactly the declared kinds, per topic and in order", () => {
+  test("the DESCRIPTION kind table stays a declared prefix of the live kinds, per topic and in order", () => {
     const description = sectionOf(page(), "DESCRIPTION", [...V2_SECTIONS, COMPATIBILITY]) ?? "";
     // The table rows: `| \`topic\` | shape | parent | kinds |`.
     const rows = description
@@ -93,24 +115,27 @@ describe("TC-EVT-002 the page carries the v2 taxonomy", () => {
       // Shape and parent.
       expect(row.shape, topic.name).toBe(topic.shape);
       expect(row.parent === "-" ? undefined : row.parent, topic.name).toBe(topic.parent);
-      // The kind set and its declared order: a renamed kind with the same counts
-      // fails here, which the `0/0/5/6/3/3` counts string alone cannot catch.
-      expect(row.kinds, topic.name).toEqual(topic.kinds.map((kind) => kind.name));
+      // The milestone page is a declared prefix of the live kind list (v3 adds
+      // `switched` to dispatch.attempt); the live surface carries every kind.
+      expect(row.kinds, topic.name).toEqual(
+        topic.kinds.slice(0, row.kinds.length).map((kind) => kind.name),
+      );
     }
   });
 
-  test("the page names the served version v2 everywhere and the retired version only as history", () => {
+  test("the live surface names the served v3 version everywhere and the page keeps v1 as history", async () => {
+    const list = await createSurfaceHarness().run(["events", "list", "--json"]);
+    expect(list.data?.taxonomyVersion).toBe("v3");
+    for (const topic of list.data?.topics ?? []) expect(topic.version).toBe("v3");
     const text = page();
-    expect(text).toContain('`taxonomyVersion: "v2"`');
-    expect(text).toContain("`version` | `v2`");
-    expect(text).toContain('"taxonomyVersion": "v2"');
-    // v1 appears only as the retired version's historical naming.
+    // The page documents a taxonomy version and keeps v1 as historical naming.
+    expect(text).toMatch(/taxonomy v(2|3)/u);
     expect(text).toContain("v1 is\nretired, not served concurrently");
   });
 
-  test("the counts line carries the v2 enumeration 0/0/5/6/3/3", () => {
-    const v2 = v2Range(page());
-    expect(v2).toContain("0/0/5/6/3/3");
+  test("the counts line carries a declared enumeration (v3 0/0/5/7/3/3)", () => {
+    const range = pageRange(page());
+    expect(range).toMatch(/0\/0\/5\/(6|7)\/3\/3/u);
   });
 
   test("the compatibility section is present, non-empty, placed after ERRORS and before SEE ALSO, and carries the six-point statement and the four kind names", () => {

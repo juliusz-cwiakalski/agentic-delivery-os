@@ -28,6 +28,7 @@ import type {
   DispatchSeatBindingSessionCap,
   DispatchSeatBindingTruncation,
   DispatchSeatBindingWalkTruncation,
+  DispatchSwitchedFact,
 } from "./dispatch.js";
 import type { CiFailureClass } from "./merge.js";
 import type { OwnerHoldSource } from "./owner-hold.js";
@@ -182,6 +183,9 @@ export type QueueParkConditionType = (typeof QUEUE_PARK_CONDITION_TYPES)[number]
  *
  * GH-295 appends exactly one supervised-stall cause in sixth position; the
  * delivered five keep their position and spelling unchanged (DM-2, RSK-6).
+ * GH-421 appends the two no-eligible-profile watch causes in seventh and
+ * eighth position: `quota-exhausted` (until the limit reset) and
+ * `balance-below-floor` (no expiry, no automatic resume).
  */
 export const QUEUE_PARK_CAUSES = [
   "provider-window",
@@ -190,6 +194,8 @@ export const QUEUE_PARK_CAUSES = [
   "peak-window",
   "owner-hold",
   "liveness-stall",
+  "quota-exhausted",
+  "balance-below-floor",
 ] as const;
 export type QueueParkCause = (typeof QUEUE_PARK_CAUSES)[number];
 
@@ -212,7 +218,10 @@ export type QueueBatteryOnlyParkCause = (typeof QUEUE_BATTERY_ONLY_PARK_CAUSES)[
  * `owner-hold` joins beside the delivered causes on the read-time `preemption`
  * condition type (a gate with no expiry, never an expiry-carrying window), and
  * the supervised-stall cause rides the same expiry-carrying `provider-window`
- * type so its non-null re-entry instant has a declared home.
+ * type so its non-null re-entry instant has a declared home. GH-421 appends
+ * `quota-exhausted` on the expiry-carrying `provider-window` type (until the
+ * limit reset) and `balance-below-floor` on the no-expiry `provider-quota`
+ * type (until absent, no automatic resume).
  */
 export const QUEUE_PARK_CAUSE_CONDITION_PAIRS = [
   { cause: "provider-window", conditionType: "provider-window" },
@@ -221,6 +230,8 @@ export const QUEUE_PARK_CAUSE_CONDITION_PAIRS = [
   { cause: "peak-window", conditionType: "provider-window" },
   { cause: "owner-hold", conditionType: "preemption" },
   { cause: "liveness-stall", conditionType: "provider-window" },
+  { cause: "quota-exhausted", conditionType: "provider-window" },
+  { cause: "balance-below-floor", conditionType: "provider-quota" },
 ] as const satisfies readonly {
   readonly cause: QueueParkCause;
   readonly conditionType: QueueParkConditionType;
@@ -1043,6 +1054,13 @@ export type QueueLane = {
   readonly seats?: DispatchLaneSeats;
   /** The stored verification's entries (GH-422 DM-9), on `lanes show` only. */
   readonly seatVerification?: QueueLaneSeatVerification;
+  /**
+   * The additive switched fact (GH-421 AC-08): derived from the open
+   * seat-switch entries of the newest dispatch.lane or daemon.lane record and
+   * the lane binding set. Absent when no switch is open, so pre-change lanes
+   * render byte-identically.
+   */
+  readonly switched?: DispatchSwitchedFact;
   readonly weightClass: QueueWeightClass;
 };
 

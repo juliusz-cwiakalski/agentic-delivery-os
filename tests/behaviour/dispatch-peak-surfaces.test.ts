@@ -7,6 +7,7 @@ import { describe, expect, test } from "bun:test";
 import { boardParked, createBoardHarness } from "../fixtures/board/harness";
 import { BOARD_REPOSITORY, peakPark } from "../fixtures/board/sections";
 import { lanesReadFor } from "../fixtures/supervise/harness";
+import { renderLanesHuman } from "../../packages/core/src/domain/queue-lanes";
 
 const UNTIL = "2026-11-12T10:00:00.000Z";
 
@@ -18,6 +19,44 @@ describe("TC-PEAK-012 lanes renders the dispatch-owned park and the lease holder
     expect(lane?.reason).toBe("parked:peak-window");
     expect(lane?.until).toBe(UNTIL);
     expect(lane?.leaseHolder).toBe("holder-a");
+  }, 30_000);
+});
+
+describe("GH-421 TC-09 dispatched surfaces expose switched and extended park states", () => {
+  test("a switched lane renders the marker on lanes and keeps no-switch output unchanged", () => {
+    const base = lanesReadFor({ cause: "peak-window", until: UNTIL, leased: true });
+    const lane = base.lanes[0];
+    if (lane === undefined) throw new Error("lane missing");
+    const switchedData = {
+      ...base,
+      lanes: [
+        {
+          ...lane,
+          switched: {
+            switched: true as const,
+            seats: [
+              {
+                seat: "pm",
+                provider: "deepseek",
+                model: "deepseek/deepseek-reasoner",
+                profile: "backup",
+                substituted: true,
+                boundProvider: "coding-plan",
+                boundModel: "coding-plan/claude-opus",
+              },
+            ],
+          },
+        },
+      ],
+    };
+    expect(renderLanesHuman(switchedData)).toContain("switched=true");
+    expect(renderLanesHuman(switchedData)).toContain(
+      "switchedSeats=pm:deepseek:deepseek/deepseek-reasoner@backup:substituted=true:bound=coding-plan/coding-plan/claude-opus",
+    );
+    expect(renderLanesHuman(base)).not.toContain("switched=true");
+    expect(renderLanesHuman(base)).toBe(
+      renderLanesHuman(lanesReadFor({ cause: "peak-window", until: UNTIL, leased: true })),
+    );
   }, 30_000);
 });
 

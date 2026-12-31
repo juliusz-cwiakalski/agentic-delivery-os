@@ -22,6 +22,7 @@ import type {
   DispatchSeatBindingEntry,
   DispatchSeatBindingTruncation,
   DispatchSeatBindingWalkTruncation,
+  DispatchSwitchedFact,
   DispatchToken,
   SeatBindingBasis,
 } from "./dispatch.js";
@@ -309,6 +310,12 @@ export type DispatchStatusData = {
    */
   readonly versionWindow?: readonly string[];
   readonly versionWindowOrigin?: HarnessVersionWindowOrigin;
+  /**
+   * The additive switched fact (GH-421 AC-08): present exactly when the
+   * newest lane record carries an open seat switch, naming the current
+   * effective seats. Absent renders byte-identically to the pre-change output.
+   */
+  readonly switched?: DispatchSwitchedFact;
 };
 
 /** `dispatch log <ref> [--tail <n>]` (API-2). */

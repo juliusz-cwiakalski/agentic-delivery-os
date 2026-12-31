@@ -113,6 +113,7 @@ describe("GH-347 the dispatch lane record is declared once", () => {
       "providerObservation",
       "baseRef",
       "seats",
+      "seatSwitches",
       "versionWindow",
       "versionWindowOrigin",
       "stopCause",
@@ -131,6 +132,7 @@ describe("GH-347 the dispatch lane record is declared once", () => {
         field.name === "providerObservation" ||
         field.name === "baseRef" ||
         field.name === "seats" ||
+        field.name === "seatSwitches" ||
         field.name === "versionWindow" ||
         field.name === "versionWindowOrigin" ||
         field.name === "stopCause" ||

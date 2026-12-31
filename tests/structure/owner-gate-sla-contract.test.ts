@@ -32,6 +32,7 @@ import {
   BOARD_MAX_REASON_CHARS,
   BOARD_MAX_REPOSITORIES,
   BOARD_MAX_UNTIL_CHARS,
+  BOARD_BALANCE_BELOW_FLOOR_NO_RESUME,
   BOARD_OWNER_HOLD_NO_EXPIRY,
   BOARD_OWNER_SOURCES,
   BOARD_PARKED_REASONS,
@@ -228,8 +229,14 @@ describe("TC-SLA-001 policy contract data pinned", () => {
       "park-control",
     ]);
     expect([...BOARD_ASK_DEFAULT_STATES]).toEqual(["none", "pending", "applied"]);
-    expect([...BOARD_PARKED_REASONS]).toEqual(["peak-window", "owner-hold"]);
+    expect([...BOARD_PARKED_REASONS]).toEqual([
+      "peak-window",
+      "owner-hold",
+      "quota-exhausted",
+      "balance-below-floor",
+    ]);
     expect(BOARD_OWNER_HOLD_NO_EXPIRY).toBe("owner-hold-no-expiry");
+    expect(BOARD_BALANCE_BELOW_FLOOR_NO_RESUME).toBe("balance-below-floor-no-resume");
     expect(BOARD_MAX_REPOSITORIES).toBe(128);
     expect(BOARD_MAX_LANES).toBe(20);
     expect(BOARD_MAX_ASKS).toBe(8);

@@ -51,6 +51,8 @@ export type LaneShapingInput = {
   readonly providerProfile?: string;
   /** The optional launch identity (GH-417 AC-09); preserved through later records. */
   readonly executionIdentity?: DaemonLaneRecord["executionIdentity"];
+  /** The additive bounded seat switches for this lane (GH-421 DEC-02); preserved through later records. */
+  readonly seatSwitches?: DaemonLaneRecord["seatSwitches"];
   readonly recordedAt: string;
 };
 
@@ -76,6 +78,7 @@ export const shapeDaemonLane = (input: LaneShapingInput): DaemonLaneRecord => ({
   ...(input.resumeIntent === undefined ? {} : { resumeIntent: input.resumeIntent }),
   ...(input.providerProfile === undefined ? {} : { providerProfile: input.providerProfile }),
   ...(input.executionIdentity === undefined ? {} : { executionIdentity: input.executionIdentity }),
+  ...(input.seatSwitches === undefined ? {} : { seatSwitches: input.seatSwitches }),
   recordedAt: input.recordedAt,
 });
 

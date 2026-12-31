@@ -386,7 +386,7 @@ const batteryOnlyParkRefusal = (cause: string): { readonly error: Record<string,
     code: "fallback.invocation",
     summary:
       `result=refused; reason=park-${cause}-battery-only; ` +
-      `accepted=provider-window|provider-quota|preempted-for-close-item|peak-window|owner-hold`,
+      `accepted=provider-window|provider-quota|preempted-for-close-item|peak-window|owner-hold|quota-exhausted|balance-below-floor`,
   },
 });
 
@@ -863,24 +863,22 @@ export const createQueueCommandDefinition = (runtime: QueueCommandRuntime): Comm
       }
       const until = parseUntil(untilFlag);
       if (untilFlag !== undefined && until === undefined) return invocationRefusal("until");
-      if ((parkFlag === "provider-window" || parkFlag === "peak-window") && until === undefined) {
-        // Both expiry-carrying window causes require the explicit --until
-        // (the delivered provider-window rule; GH-294 DEC-2: peak-window rides
-        // the same condition type).
+      const untilCarrying =
+        parkFlag === "provider-window" ||
+        parkFlag === "peak-window" ||
+        parkFlag === "quota-exhausted";
+      if (untilCarrying && until === undefined) {
+        // Every expiry-carrying cause requires the explicit --until: the
+        // delivered provider-window rule, peak-window (GH-294 DEC-2) and
+        // quota-exhausted (GH-421, until equal to the limit reset).
         return invocationRefusal("until-required");
       }
       if (parkFlag === undefined && until !== undefined) {
         return invocationRefusal("until-without-park");
       }
-      if (
-        parkFlag !== undefined &&
-        parkFlag !== "provider-window" &&
-        parkFlag !== "peak-window" &&
-        until !== undefined
-      ) {
-        // An owner-hold park's `until` is a declared classified absence
-        // (GH-294 DM-4, DEC-12): the hold has no expiry, so a combined
-        // --park owner-hold --until invocation is refused and never
+      if (parkFlag !== undefined && !untilCarrying && until !== undefined) {
+        // A no-expiry park (owner-hold, balance-below-floor) has no until:
+        // a combined --park <cause> --until invocation is refused and never
         // synthesizes a timestamp.
         return invocationRefusal("until-unsupported");
       }

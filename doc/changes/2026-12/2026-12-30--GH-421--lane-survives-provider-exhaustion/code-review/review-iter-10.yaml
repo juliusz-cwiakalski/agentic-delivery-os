@@ -1,0 +1,375 @@
+version: 1
+iteration: 10
+mode: local
+work_item_ref: GH-421
+branch: feat/GH-421/lane-survives-provider-exhaustion
+status: PASS
+reviewed_head: 36a1ac2f08b77dc3fa3f4ca492b01aacd17a6729
+candidate_head: 36a1ac2f08b77dc3fa3f4ca492b01aacd17a6729
+verdict_head: cfe828e080746b3857a22e0833fd2cb06d0d9e16
+previous_reviewed_head: 9ef8109475605507c6296eb09061d5c285bd6b1e
+merge_base: fad74b3ca4defef6c5a7c1f158ad02de14fce52f
+contract_revision: 35
+summary: >-
+  Round 10 re-reviews the gates remediation after the round-9 PASS: the second
+  final quality-gates battery at head a429877d5 failed 4 of 18682 tests
+  (events seq 673), three GH-604 AC-09 cases in
+  tests/structure/store-test-classification.test.ts (daemon-production-
+  composition.test.ts became a store-using contract test when PH-15-S01 TC-52
+  added its ../fixtures/state/harness import, but had no classification entry)
+  and GH-593 TC-17 downstream through the fast-tier test-structure step.
+  Contract rev 35 path-sync fd2d1c318 adds tests/fixtures/state/store-
+  test-classification.json and tests/structure/store-test-classification.test.ts
+  to PH-15 paths, and coder supporting commit 9de95a367 inserts the sorted
+  {path: tests/structure/daemon-production-composition.test.ts, class: contract}
+  entry (index 396, list 416 entries, sorted/unique) and updates the pinned
+  counts (415->416, structure 23->24, nonPrefixed 344->345, base 413->414, base
+  structure 22->23, base nonPrefixed 342->343, list 415->416). At head
+  36a1ac2f0 this round reproduces: store-test-classification 6 pass 0 fail twice
+  (4.05s, 2.88s), GH-593 TC-17 real fast-tier off/on overhead 1 pass 0 fail
+  (58 filtered out, 454.50s, pair gaps 4.8/25.0ms and 6.8/21.0ms under 1%),
+  biome clean on both files, lint change exit 0 verdict pass, plan validate
+  valid with 34/34 declared steps done; 14/14 candidate obligations PASS at
+  candidate 36a1ac2f0 / tree 9b5fd718d53e; all 20 round-2/3/4/5/6 fault sets
+  KILLED including gh421-r5-production-bound-overlaid (6 attempt-1 runs hit
+  transient state.write.failed ENOENT lstat tmp/tmpdir race while TC-17 ran
+  concurrently, retried attempt-2 rc=0 all killed with gate.run events only for
+  the 20 killed runs). No source change since round 9; only the two declared
+  test-pin files plus change artifacts changed. One new useful non-material
+  contract finding RFIND-47 records that PH-15's verify command still cites only
+  cmd-switch, which omits the classification test. No material finding stands;
+  PASS.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 1
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+plan_gaps: []
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: deepseek
+  model: deepseek-flash
+  profile: paid
+  substituted: false
+obligations:
+  candidate_leg: >-
+    14 of 14 PASS at candidate 36a1ac2f08b77dc3fa3f4ca492b01aacd17a6729, tree
+    9b5fd718d53e845e9837d29fc0cd7c63fd7121bd, one attempt each, 0 failed, 0
+    skipped, every record status PASS and evidence body tool-observed available:
+    PROOF-01 339/339 (f92a31a71e65c90fe4ba724f2cf1b8c33984642d6a4cb9a9b1af4f428d63e74f);
+    PROOF-02 339/339 (889c17b1917f90a2a1a7b547b48b924bd8e6e52349c3fe75bbe58b9eed340dce);
+    PROOF-03 301/301 (327ebb1a803ca441f657721748ce5e1d9b187c2c0097c91c2969f047e438ba7b);
+    PROOF-04 301/301 (685ba778eefd5cd89799383a7f3e0c4db450ef0ed015b06b99679f6127fa27e0);
+    PROOF-05 4/4 (f5962384d3d0074557ca26001b8954bcd6fa9842c2d6883df7d4d416a8dc5ac2);
+    PROOF-06 301/301 (5fbfe394557c7947bf92b460189df3bad88c018fcf2efdd932d4832e47e6bd47);
+    PROOF-07 339/339 (422c96dc78dac5dfefe8592d9064de0817e96c4738ad9bfc7f276c31f5055b29);
+    PROOF-08 128/128 (3be682b31d1aa0870ca05e70131e92bf898ab7f47742053d6e8295b0283da930);
+    PROOF-09 128/128 (71c830e2cb4ef46a71acdbbd0cede90ce9dec0367b98b1fd7c98d3602c783012);
+    PROOF-10 15/15 (4968f14b9961cbca85307cff0e48e577556d7a652797d4684e13a9336867ccee);
+    PROOF-11 194/194 (e1a856bc451b6121e713df7991bc88ad1ac366335f211b8ad0282c236d228c1e);
+    PROOF-12 90/90 (9e4674977362f103cec0278f1120784f57ab72dfa3ecbb7524e5e6b66144044e);
+    PROOF-13 339/339 (ede49cb222b70f0bb34bb40c74bdbe600486099a7ae466335776fc7bcd8906c0);
+    PROOF-14 577/577 (2c002486cd087a762a5630ad55b0bd3cad8246342f278919b2ab6f3ce8cd4170).
+    Logs under .local/round10/obligation-runs/.
+  base_leg: >-
+    Not re-run in round 10; the round-1 base-leg record stands under accepted
+    RFIND-23 (12 of 13 red-expected proofs ERROR on the merge base through
+    missing GH-421 exports, PROOF-05 and PROOF-12 FAIL); the remediation touches
+    only classification fixture/test pins and contract paths, no source.
+  gates:
+  - 'lint change exit=0 (`jaiship lint change GH-421 --json`, verdict pass, reachedStep measures): parse-and-schema, identifiers, paths, commands, secrets, shape, provenance clean; proof-join, paths, commands, measures warn-only; recorded change.lint.v1 gate.outcome seq 679 at head 36a1ac2f0 (the same-head run is idempotent)'
+  - 'Classification fix verification at head 36a1ac2f0: `bun test tests/structure/store-test-classification.test.ts` -> 6 pass 0 fail, 1042 expect() calls, 4.05s then 2.88s on a second run; biome check tests/fixtures/state/store-test-classification.json tests/structure/store-test-classification.test.ts -> Checked 2 files, no fixes applied'
+  - 'Fast-tier downstream verification at head 36a1ac2f0: `bun test tests/gate/gate-wiring-invariants.test.ts -t "real fast-tier off/on overhead"` -> 1 pass, 58 filtered out, 0 fail, 1256 expect() calls, 454.50s; pair=1 offMs=112426 onMs=113659 offGapMs=4.8 onGapMs=25.0; pair=2 offMs=114564 onMs=113239 offGapMs=6.8 onGapMs=21.0 (both under 1%)'
+  - '`jaiship plan validate GH-421` verdict=valid, artifact=yaml:chg-GH-421-contract.yaml, tier=full, readyForDevelopment=true'
+  - 'Plan audit: 15 declared phases / 34 declared steps, all 34 have step.done events; 152 declared paths; full branch diff merge-base..HEAD 166 files, 0 undeclared non-change-artifact files; both files touched by 9de95a367 are declared on PH-15 by contract rev 35 (event 674, throughCommand path-sync, commit fd2d1c318); pm-notes retro 49647c393 names PH-15, commit 9de95a367 and store-test-classification 6 pass 0 fail x2. `jaiship workflow status GH-421` reads state=gates, next workflow next (not called).'
+  - 'Diff since round 9 head 9ef810947: only tests/fixtures/state/store-test-classification.json (+4 lines), tests/structure/store-test-classification.test.ts (7 count lines updated), and change artifacts (contract rev 35, pm-notes, open-items rev 6 empty, events, review-iter-9, round-start-10). No source, CI workflow or test configuration watchlist path touched.'
+mutations:
+  - label: R1-same-provider-P01
+    fault_set: gh421-r1-same-provider
+    obligation: PROOF-01
+    status: killed
+    evidence: ff344e6e4affd6546813ec7ab2949083ab08bf9f9ec09503b909d80ba9960beb
+    attempt: 2
+    result: "exit 1: (fail) GH-421 TC-37 substituteSeat skips a later profile on the same affected provider > the same-provider guard …"
+  - label: R1-unconfirmed-P02
+    fault_set: gh421-r1-unconfirmed-switch
+    obligation: PROOF-02
+    status: killed
+    evidence: 63b84980648b929e4c15f9f0dfadbec7e3415ae0f8acc646909f4b1dcab9139a
+    attempt: 1
+    result: "exit 1: (fail) GH-421 TC-38 an unconfirmed switch stop writes no seat switch or restart > a {confirmed:false} stop leaves no seatSwitches …"
+  - label: R2-avail-unbound-P06
+    fault_set: gh421-r2-dispatch-availability-unbound
+    obligation: PROOF-06
+    status: killed
+    evidence: ef2ab16028da8582f48cc7288f2fb451eb709eadae0821ab5174cd670ca46b99
+    attempt: 1
+    result: "exit 1: (fail) GH-421 TC-45 production-world dispatch peak bindings and compose fallback > dispatch conditionsFor observes …"
+  - label: R2-compose-noFallback-P01
+    fault_set: gh421-r2-daemon-compose-no-fallback
+    obligation: PROOF-01
+    status: killed
+    evidence: cfc46f88a4e8650ea35e0702ad5e081155aa080f7047eeb141cda0a1a7c9952f
+    attempt: 1
+    result: "exit 1: (fail) GH-421 TC-45 production-world dispatch peak bindings and compose fallback > daemon-compose no-lane fallback composes a supervise …"
+  - label: R2-cond-unbound-P01
+    fault_set: gh421-r2-dispatch-conditions-unbound
+    obligation: PROOF-01
+    status: killed
+    evidence: 71f8668877a393959eb014d5ab4a439e61ac50b9b1b62622f65b1bd3c91094ec
+    attempt: 2
+    result: "exit 1: (fail) GH-421 TC-45 production-world dispatch peak bindings and compose fallback > dispatch conditionsFor observes …"
+  - label: R2-cond-unbound-P03
+    fault_set: gh421-r2-dispatch-conditions-unbound
+    obligation: PROOF-03
+    status: killed
+    evidence: 0df57b692d3dfdfead56caf24094b4b61093ba024c5be1031e3e6ed9bea1c5df
+    attempt: 1
+    result: "exit 1: (fail) GH-421 TC-45 production-world dispatch peak bindings and compose fallback > dispatch conditionsFor observes …"
+  - label: R2-observation-blind-P01
+    fault_set: gh421-r2-observation-blind
+    obligation: PROOF-01
+    status: killed
+    evidence: 5010ff3d9536d9c2073ca78fc77bd56e5a3e30043016661ec52fe82b59d1b130
+    attempt: 1
+    result: "exit 1: (fail) GH-421 TC-40 production conditionsFor, all-cause closures, and daemon peakPause > conditionsFor reads provider observations …"
+  - label: R2-park-blind-P01
+    fault_set: gh421-r2-park-blind
+    obligation: PROOF-01
+    status: killed
+    evidence: a595a9fc02e40bc1d524028def4a34e0fa8f5805da058f1f405ac19926103eb8
+    attempt: 1
+    result: "exit 1: (fail) GH-421 TC-40 production conditionsFor, all-cause closures, and daemon peakPause > conditionsFor reads provider observations …"
+  - label: R2-seats-active-P01
+    fault_set: gh421-r2-dispatch-seats-active-only
+    obligation: PROOF-01
+    status: killed
+    evidence: 50a24ae1b2165d0dc4615a8075ddca08cdfb37f26a4c6d0e95e2bcc2d364f999
+    attempt: 1
+    result: "exit 1: (fail) GH-421 TC-36 production profile context changes per spawn and switch > a production seat switch resumes the same session …"
+  - label: R2-standing-peak-P04
+    fault_set: gh421-r2-dispatch-standing-peak-only
+    obligation: PROOF-04
+    status: killed
+    evidence: 7c710305c0b164aa2c56d5757c7f6275185967aa885e0bbab27ffd56642cf770
+    attempt: 1
+    result: "exit 1: (fail) GH-421 TC-46 production unexpiredStandingPark covers every cause at dispatch admission > an unexpired standing quota-exhausted park …"
+  - label: R2-supervise-noWatch-P01
+    fault_set: gh421-r2-supervise-only-no-watch
+    obligation: PROOF-01
+    status: killed
+    evidence: d7beafd66ec62e6ca9d24f7b4b8a0e77946f3b55c90d386761a23d6e23aa60c1
+    attempt: 1
+    result: "exit 1: (fail) GH-421 TC-40 production conditionsFor, all-cause closures, and daemon peakPause > the daemon watch runs in supervise-only mode …"
+  - label: R3-multiseat-rebind-P02
+    fault_set: gh421-r3-multiseat-rebind-all
+    obligation: PROOF-02
+    status: killed
+    evidence: fb540d0c974251b9f23e89581827d7bfec68d4e4e20d816aaca53b9d09beee7e
+    attempt: 1
+    result: "exit 1: (fail) GH-421 TC-41 multi-seat dispatch binds affected seats independently > two affected seats both switch …"
+  - label: R3-onseatswitch-first-P01
+    fault_set: gh421-r3-onseatswitch-first-only
+    obligation: PROOF-01
+    status: killed
+    evidence: 22e17f0a301f8d1b99e3155d8706bb8164a5b5454b5903ffd9b4210a83b944cc
+    attempt: 1
+    result: "exit 1: (fail) GH-421 TC-41 multi-seat dispatch binds affected seats independently > two affected seats both switch …"
+  - label: R4-dispatch-carried-from-P01
+    fault_set: gh421-r4-dispatch-carried-from-model
+    obligation: PROOF-01
+    status: killed
+    evidence: c31e2dbd3d6551a264a112ab559cc902484fdf6ac22bd4e3d0d1b4c55dd987c2
+    attempt: 1
+    result: "exit 1: (fail) GH-421 TC-49 carried open seatSwitches seed the invocation-start binding > a seeded open pm switch binds the first spawn …"
+  - label: R4-dispatch-carried-seed-P01
+    fault_set: gh421-r4-dispatch-carried-seed-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: 16cde666ebdafc0104d234f75d5c1df284a9fa4b40cc8b5ed8694e7b962828ea
+    attempt: 1
+    result: "exit 1: (fail) GH-421 TC-49 carried open seatSwitches seed the invocation-start binding > a seeded open pm switch binds the first spawn …"
+  - label: R4-dispatch-return-reset-P01
+    fault_set: gh421-r4-dispatch-return-reset-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: 96334b30a8de949542ebd1e9d3c0e88aa512fda611a79714a828523a9be19231
+    attempt: 2
+    result: "exit 1: (fail) GH-421 TC-50 a clear carried open switch returns to the bound binding > a seeded open pm switch with a clear bound provider resets …"
+  - label: R4-production-carried-seed-P01
+    fault_set: gh421-r4-production-carried-seed-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: 4ef9028ba43fd57530f68d363fb85e78c8a3be776a06d8adb97af39e489937aa
+    attempt: 2
+    result: "exit 1: (fail) GH-421 TC-45 production-world dispatch peak bindings and compose fallback > dispatch availabilityFor keeps a carried open switch …"
+  - label: R4-production-overlay-P01
+    fault_set: gh421-r4-production-overlay-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: 8cc7084bb89aabcc2b996e9688f405d254dabc7a6e8b3f48895dc555e2c66e55
+    attempt: 2
+    result: "exit 1: (fail) GH-421 TC-36 production profile context changes per spawn and switch > a production seat switch resumes the same session …"
+  - label: R5-attempt-binding-frozen-P01
+    fault_set: gh421-r5-attempt-binding-frozen
+    obligation: PROOF-01
+    status: killed
+    evidence: 61f9680790828f5e10ba967d1d0244ac14f89f35b5c07d05c1cc5d29123176d0
+    attempt: 1
+    result: "exit 1: (fail) GH-421 TC-49 carried open seatSwitches seed the invocation-start binding > a seeded open pm switch binds the first spawn …"
+  - label: R5-production-bound-overlaid-P01
+    fault_set: gh421-r5-production-bound-overlaid
+    obligation: PROOF-01
+    status: killed
+    evidence: aae8622153f851f4ae0846c4bde51e145036e7e1f5f7a0430090209c703df9a6
+    attempt: 2
+    result: "exit 1: (fail) GH-421 TC-45 production-world dispatch peak bindings and compose fallback > TC-52 harnessBinding keeps the bound binding while a prior dispatch's seat overlay is active …"
+mutation_tally:
+  killed: 20
+  survived: 0
+  error: 0
+  note: >-
+    Twenty sequential mutation labels (every round-2/3/4/5/6 fault set replayed
+    from round 9, including gh421-r5-production-bound-overlaid) all ended
+    killed at candidate 36a1ac2f0; 20 gate.run mutant events recorded (events
+    680-713 include 14 candidate PASS plus 20 mutant killed; evidence bodies
+    tool-observed available, e.g. gh421-r5-production-bound-overlaid
+    aae8622153f851f4ae0846c4bde51e145036e7e1f5f7a0430090209c703df9a6).
+    Honest retry note: 6 attempt-1 runs exited 2 with transient state.write.failed
+    ENOENT lstat <worktree>/tmp/tmpdir/exports-parity-cli-* because the GH-593
+    TC-17 probe ran concurrently in the worktree and created/removed tmp/tmpdir
+    entries while the mutation copy was taken; those failed attempts recorded no
+    gate.run event (consequence not_landed) and every one was re-run alone after
+    TC-17 exited: attempt-2 rc=0, all 6 killed. No mutation survived; a transient
+    tool error is neither kill nor survival and is not counted as either. Logs
+    under .local/round10/mutations/. No mutation auto-raised a finding.
+fix_verification:
+  classification_fix: >-
+    Commit 9de95a367 changed only tests/fixtures/state/store-test-classification.json
+    (+4: a sorted {path: tests/structure/daemon-production-composition.test.ts,
+    class: contract} at index 396 between cross-repository-contract.test.ts and
+    dispatch-composition.test.ts; 416 entries, all unique and sorted) and
+    tests/structure/store-test-classification.test.ts (six pinned count updates:
+    storeUsingPaths 415->416, structure 23->24, nonPrefixed 344->345, baseUsing
+    413->414, base structure 22->23, base nonPrefixed 342->343, list length
+    415->416; scanned.length 2004 and baseScanned.length 2002 unchanged because
+    no new test file was added). The test's content-classification case confirms
+    the class matches the scan (scan.fileOnly false => contract). Contract rev 35
+    (event 674, commit fd2d1c318) added both files to PH-15 paths; full-branch
+    scope audit finds 0 undeclared non-change-artifact files and lint change
+    passes paths. Biome check on both files clean.
+  targeted_tests: >-
+    At head 36a1ac2f0: store-test-classification 6 pass 0 fail twice (1042
+    expect() calls, 4.05s and 2.88s); gate-wiring-invariants TC-17 real fast-tier
+    off/on overhead 1 pass 0 fail (58 filtered out, 1256 expect() calls,
+    454.50s; overhead gaps 4.8/25.0ms and 6.8/21.0ms, both below the 1% bound).
+  plan_and_scope: >-
+    Contract rev 35 path-sync only (PH-15 paths); plan validate valid; all 34
+    declared steps have step.done; pm-notes retro 49647c393 present; lint change
+    pass; plan validate valid; no scope deviation; no source change since round 9.
+findings:
+  - id: F-1
+    rfind: RFIND-47
+    severity: medium
+    confidence: high
+    category: contract
+    materiality: useful
+    location: doc/changes/2026-12/2026-12-30--GH-421--lane-survives-provider-exhaustion/chg-GH-421-contract.yaml:964
+    message: >-
+      Contract revision 35 path-sync added tests/fixtures/state/store-test-
+      classification.json and tests/structure/store-test-classification.test.ts
+      to PH-15 paths, but PH-15's verify command still cites only cmd-switch
+      (lines 964 and 968), whose argv omits tests/structure/store-test-
+      classification.test.ts. The phase-local verify cannot observe the GH-604
+      classification pin drift TC-52's state-harness import caused: PROOF-01
+      cmd-switch PASSed at a429877d5 (events 659-672) while store-test-
+      classification was red in the aggregate battery (event 673), and only the
+      full pnpm test step caught it.
+    suggestion: >-
+      Run `bun test tests/structure/store-test-classification.test.ts` from the
+      PH-15 verify command (add it to cmd-switch or cite a PH-15 command that
+      includes it) so adding a store-using contract test verifies the census pin
+      inside the phase that introduces it.
+    nonMaterialReason: >-
+      Non-material: all 14 candidate obligations PASS at head 36a1ac2f0 (tree
+      9b5fd718d53e), store-test-classification 6 pass 0 fail twice and GH-593
+      TC-17 fast-tier 1 pass 0 fail, the aggregate pnpm test gate executes the
+      classification test so no requirement is unproven and no gate is red;
+      only the phase-local PH-15 verify does not execute the newly declared pin
+      files' test, and pm-notes retro already records the run-it prevention.
+    suppressed: false
+    published_url: null
+    published_at: null
+escalations: []
+owner_gates:
+- >-
+  No new owner gate opened by round 10: the diff changes only the declared
+  tests/fixtures/state/store-test-classification.json and
+  tests/structure/store-test-classification.test.ts paths plus change
+  artifacts; no CI workflow or test configuration watchlist path touched. The
+  irreversible owner gate question 1 stays cleared (open-items revision 6,
+  questions empty); the reviewer cleared nothing itself.
+open_items:
+- >-
+  New useful non-material contract finding RFIND-47 is raised/open at commit
+  7b30f028d (route contract-author through PM; category contract + materiality
+  useful names no escalation and earns no further round). PM or CEO must accept
+  it with a reason and expiry (or route a contract verify revision) before
+  definition of done reads met; all prior findings remain settled (RFIND-46
+  accepted; RFIND-34..36, 40, 41, 43, 44 accepted until 2027-03-31).
+- >-
+  Timeline note: the pre-recorded review.verdict iteration 10 pass event
+  (sequence 678, artifact ceiling-raised) was recorded in commit 49647c393
+  before reviewer verification, as in rounds 8 and 9. Reviewer `jaiship review
+  verdict GH-421 --reader reviewer --round 10 --verdict pass` exited 0 with
+  roundEarned=false, closed no findings, merged the round-start-10 review_seat
+  block (deepseek/deepseek-flash, profile paid, substituted false, independent)
+  and landed commit cfe828e08 carrying the 9-line review-iter-10.yaml stub;
+  this full report replaces the stub and is left uncommitted for the parent to
+  commit.
+- >-
+  Landed commits during round 10 (pre-existing since round 9 head: 068108263
+  events from failed battery; a429877d5 round-9 info; fd2d1c318 contract rev 35
+  path-sync; 9de95a367 classification pin fix; 49647c393 pm-notes/retro; 84b0ef5a3
+  allow round 10; 36a1ac2f0 round-start-10 receipt): reviewer commits 7b30f028d
+  (`feat(review): raise review findings` RFIND-47; swept events 679-714
+  including my lint gate.outcome seq 679 and 14 candidate PASS + 20 mutant
+  killed gate.run events) and cfe828e08 (`feat(review): record pass review
+  verdict`; 9-line stub). Uncommitted after this report: the replaced
+  code-review/review-iter-10.yaml.
+- >-
+  Reviewer performed no manual git operations and edited no source or contract
+  file; contract revision 35 is unchanged. Fault sets were copied under
+  .jaiship/mutation/ during mutation runs and removed on exit; logs kept under
+  .local/round10/ (obligations, mutations incl. attempt-1 transient-error logs
+  and attempt-2 retries). TMPDIR used was the repository-shared local-scope
+  temp path outside the worktree.
+- >-
+  Typecheck and the full aggregate pnpm test battery were not re-run by the
+  reviewer; the PM/fixer reported lint/format/typecheck/changeset-precheck pass
+  at a429877d5 with the 4 failing tests now remediated, and reviewer re-ran the
+  affected classification file twice, the single real fast-tier TC-17 probe,
+  biome on both changed files, lint change, plan validate, 14 candidate
+  obligations and 20 mutations. The full ci-checks.test.ts environmental
+  linked-worktree caveat from round 7 stands and is unrelated to GH-421.
+round:
+  number: 10
+  verdict: pass
+  further_round_earned: false
+  verdict_event:
+    sequence: 678
+    occurredAt: '2026-12-31T15:15:54.680Z'
+    note: 'pre-recorded iteration 10 pass event'
+  verdict_command:
+    exit_code: 0
+    landed_commit: cfe828e08
+    note: 'existing iteration-10 pass stood; roundEarned=false; no findings closed'
+  commits:
+  - '7b30f028d feat(review): raise review findings (RFIND-47; events 679-714)'
+  - 'cfe828e08 feat(review): record pass review verdict (9-line review-iter-10.yaml stub)'
+reviewed_at: 2026-12-31T15:33:02Z
+next_step: PROCEED

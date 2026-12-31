@@ -219,6 +219,23 @@ describe("TC-VGATES-001 gate vocabulary", () => {
     ]);
   });
 
+  test("GH-421 squash-preflight carries the additive substituted-seats name kind with no new reason", () => {
+    expect(VERIFY_GATES_NAME_KINDS).toContain("substituted-seats");
+    expect(VERIFY_GATES_GATE_NAME_KINDS["squash-preflight"]).toEqual([
+      "squash-signals",
+      "substituted-seats",
+    ]);
+    expect(VERIFY_GATES_REASONS).toHaveLength(35);
+    expect(VERIFY_GATES_GATE_REASONS["squash-preflight"]).not.toContain("second-review");
+    expect(VERIFY_GATES_GATE_ORDER).toEqual([
+      "lifecycle-finalization",
+      "ci-green",
+      "push-parity",
+      "owner-gate",
+      "squash-preflight",
+    ]);
+  });
+
   test("constants and bounds match Appendix C", () => {
     expect(VERIFY_GATES_INTEGRATION_BASE).toBe("main-tools");
     expect(VERIFY_GATES_CI_WORKFLOW_PATH).toBe(".github/workflows/ci.yml");
@@ -259,6 +276,31 @@ describe("TC-VGATES-040/041 citation shape and negative controls", () => {
     for (const id of VERIFY_GATES_GATE_ORDER) {
       expect(citationViolations(id, byId(id)), id).toEqual([]);
     }
+  });
+
+  test("a citation carrying substituted-seats satisfies the declared shape", () => {
+    const facts = baseFacts();
+    const citation = evaluateVerifyGates({
+      ...facts,
+      substitutedSeats: [
+        {
+          seat: "pm",
+          fromProvider: "coding-plan",
+          fromModel: "coding-plan/claude-opus",
+          toProvider: "deepseek",
+          toModel: "deepseek/deepseek-reasoner",
+          toProfile: "backup",
+          cause: "peak-window",
+          durationSeconds: 120,
+        },
+      ],
+    }).gates.find((entry) => entry.id === "squash-preflight")?.citation;
+    if (citation === undefined) throw new Error("missing squash-preflight citation");
+    expect(citationViolations("squash-preflight", citation)).toEqual([]);
+    expect(citation.names.map((entry) => entry.kind)).toEqual([
+      "squash-signals",
+      "substituted-seats",
+    ]);
   });
 
   test("out-of-order counts and name kinds are rejected", () => {

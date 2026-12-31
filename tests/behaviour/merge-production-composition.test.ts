@@ -41,6 +41,7 @@ import {
   standingPeakPark,
 } from "../../packages/core/src/app/index";
 import {
+  DISPATCH_LANE_PAYLOAD_SCHEMA,
   DISPATCH_LANE_PUSH_PAYLOAD_SCHEMA,
   ERROR_TABLE,
   MERGE_LANDING_DECISION_SCHEMA,
@@ -80,6 +81,7 @@ import {
   createVerifyGatesProductionHarness,
   normalizeProductionBytes,
   VG_PROD_REF,
+  VG_PROD_REPOSITORY,
 } from "../fixtures/verify-gates/production-composition";
 
 const exitOf = (code: string): number => {
@@ -1316,6 +1318,146 @@ describe("GH-388 the native merge sequence at the production composition", () =>
  * order removes the worktree, THEN deletes the branch). Hermetic: real
  * temporary repositories with real linked worktrees, no remotes.
  */
+describe("GH-421 TC-18 production composition reads lane switch evidence with the injected clock", () => {
+  test("verify gates cites bounded substituted-seats names and merge lands the composed block", async () => {
+    const clockIso = "2026-12-30T10:00:00.000Z";
+    const clockMs = Date.parse(clockIso);
+    const parsedContract = parseContractValue({
+      schemaVersion: "change.contract.v1",
+      changeRef: VG_PROD_REF,
+      revision: 1,
+      generatedBy: "contract set@0.1.0",
+      title: "Fixture delivery title",
+      kind: "feature",
+      changeType: "feat",
+      deliveryRequest: {
+        title: "feat(GH-388): fixture delivery title",
+        description: "Fixture delivery description.",
+      },
+      squash: {
+        commitTitle: "feat(GH-388): fixture delivery title",
+        commitMessage: "Fixture squash message.",
+      },
+      goal: {
+        statement: "Fixture delivery metadata.",
+        docs: "none",
+        scope: { in: ["the fixture"], interfaces: [] },
+        nonGoals: [],
+      },
+      criteria: [{ id: "AC-01", type: "example", statement: "The fixture passes." }],
+      facts: [],
+      decisions: { taken: [], openQuestions: [] },
+      proofs: { obligations: [], tests: [] },
+      work: {
+        phases: [
+          {
+            id: "PH-01",
+            title: "Deliver fixture phase",
+            goal: "Phase 1 delivers the fixture.",
+            criteria: ["AC-01"],
+            paths: ["doc/changes"],
+            steps: [],
+            verify: [],
+            dependsOn: [],
+            handover: { required: false, nextInputs: [] },
+          },
+        ],
+      },
+      flags: { active: [], removed: [], risks: [] },
+    });
+    if (!parsedContract.ok) throw new Error(JSON.stringify(parsedContract.failures));
+    const contractYaml = emitContractDocument(parsedContract.document);
+    const harness = createVerifyGatesProductionHarness({
+      label: "gh421-substituted-seats",
+      contractYaml,
+      clockIso: () => clockIso,
+      clockMs: () => clockMs,
+    });
+    try {
+      const appended = appendDispatchLane(harness.store, "gh421-seed-lane", {
+        schema: DISPATCH_LANE_PAYLOAD_SCHEMA,
+        ref: VG_PROD_REF,
+        repository: VG_PROD_REPOSITORY,
+        attemptId: "attempt-gh421",
+        sessionId: "ses-gh421",
+        harnessKind: "opencode",
+        owner: { processId: 1, startedAt: "2026-12-30T09:00:00.000Z" },
+        iterationOrdinal: 1,
+        restartsConsumed: 0,
+        state: "active",
+        recordedAt: "2026-12-30T10:00:00.000Z",
+        seatSwitches: [
+          {
+            switchId: "switch-1",
+            seat: "pm",
+            fromProvider: "coding-plan",
+            fromModel: "coding-plan/claude-opus",
+            fromProfile: "delivery",
+            toProvider: "deepseek",
+            toModel: "deepseek/deepseek-reasoner",
+            toProfile: "backup",
+            cause: "peak-window",
+            switchedAt: "2026-12-30T09:55:00.000Z",
+            endedAt: "2026-12-30T09:57:05.900Z",
+          },
+          {
+            switchId: "switch-2",
+            seat: "coder",
+            fromProvider: "minimax",
+            toProvider: "deepseek",
+            toModel: "deepseek-chat",
+            toProfile: "backup",
+            cause: "quota-exhausted",
+            switchedAt: "2026-12-30T09:58:00.000Z",
+          },
+        ],
+      });
+      expect(appended.ok).toBe(true);
+      const verify = await harness.run(["--json", "verify", "gates", VG_PROD_REF]);
+      expect(verify.exitCode, verify.stderr).toBe(0);
+      const verifyEnvelope = JSON.parse(verify.stdout) as {
+        readonly data?: {
+          readonly gates?: readonly {
+            readonly id: string;
+            readonly citation: {
+              readonly names: readonly {
+                readonly kind: string;
+                readonly values: readonly string[];
+                readonly omitted: number;
+              }[];
+            };
+          }[];
+        };
+      };
+      const squashGate = verifyEnvelope.data?.gates?.find((gate) => gate.id === "squash-preflight");
+      const substituted = squashGate?.citation.names.find(
+        (list) => list.kind === "substituted-seats",
+      );
+      expect(substituted?.values).toEqual([
+        "pm:coding-plan/claude-opus->deepseek/deepseek-reasoner cause=peak-window 125s",
+        "coder:minimax->deepseek/deepseek-chat cause=quota-exhausted 120s",
+      ]);
+      expect(substituted?.omitted).toBe(0);
+      const merge = await harness.run(["--json", "merge", VG_PROD_REF]);
+      expect(merge.exitCode, merge.stderr).toBe(0);
+      const landing = harness.transportRequests.find(
+        (request) => request.method === "PUT" && request.url.endsWith("/merge"),
+      );
+      expect(landing).toBeDefined();
+      const body = JSON.parse(landing?.body ?? "{}") as { readonly commit_message?: string };
+      expect(body.commit_message).toContain("Substituted seats:");
+      expect(body.commit_message).toContain(
+        "- pm: coding-plan/claude-opus -> deepseek/deepseek-reasoner cause=peak-window 125s",
+      );
+      expect(body.commit_message).toContain(
+        "- coder: minimax -> deepseek/deepseek-chat cause=quota-exhausted 120s",
+      );
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+});
+
 describe("TC-CLOSEOUT-001 the provider-landing contract and the post-landing deferral", () => {
   test("the retired squashLand refuses a worktree-invoked landing (checkout-failed)", async () => {
     // Delivered behaviour restored: from a linked worktree whose base is
