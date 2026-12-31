@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-340"
-revision: 18
+revision: 19
 generatedBy: "contract revise@0.1.0"
 title: "M3-S6: Multi-tracker per product (M3)"
 kind: "feature"
@@ -183,7 +183,7 @@ work:
         - "scripts/checks/new-code-naming.baseline.json"
       steps:
         - id: "PH-01-S01"
-          action: "Extend tests/acceptance/tracker-credential.acceptance.test.ts before coder phases with the GH-340 acceptance block (integrations/refusal, qualified/legacy refs, typed tracker refusals, zero provider calls, pinned authorized membership digest, distinct repos and clone-collapsed logical identity, Jira+GitHub transfer refusal, additive events/history trackerIdentity), keep existing cases green, no source edits; add one reason-bearing persisted-name-pin baseline entry in scripts/checks/new-code-naming.baseline.json for this carrier's validateProjectGroupsDocument and groupKey mirroring the existing acceptance entry; align AC-07 closeout history case to no packages/core/src/state/** boundary: assert optional trackerIdentity on CloseoutOperationRecord/CrossRepositoryCloseoutObservation via pure buildCloseoutPlan/foldCloseoutOutcomes, old records unchanged, removing state-store roundtrip and tests/fixtures/state/** imports so the carrier is not state-store-using, preserves classification counts; keep all other GH-340 cases including capsule payload fields."
+          action: "Extend tests/acceptance/tracker-credential.acceptance.test.ts before coder phases with the GH-340 acceptance block (integrations/refusal, qualified/legacy refs, typed tracker refusals, zero provider calls, pinned authorized membership digest, distinct repos and clone-collapsed logical identity, Jira+GitHub transfer refusal, additive events/history trackerIdentity), keep existing cases green, no source edits; add one reason-bearing persisted-name-pin baseline entry in scripts/checks/new-code-naming.baseline.json for validateProjectGroupsDocument and groupKey mirroring the existing acceptance entry; align AC-07 closeout history to no packages/core/src/state/** boundary, asserting optional trackerIdentity on closeout records via pure buildCloseoutPlan/foldCloseoutOutcomes with old records unchanged and no state-store roundtrip/tests/fixtures/state imports preserving classification counts; keep all other GH-340 cases including capsule payload fields."
           verify: [{cite: "cmd-typecheck"}]
       verify: [{cite: "cmd-typecheck"}]
       dependsOn: []
