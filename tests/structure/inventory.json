@@ -125,6 +125,7 @@
     "src/contracts/surface-map.ts",
     "src/contracts/taxonomy.ts",
     "src/contracts/telemetry.ts",
+    "src/contracts/tracker-identity.ts",
     "src/contracts/verify-deploy.ts",
     "src/contracts/verify-gates.ts",
     "src/contracts/watchdog.ts",
@@ -333,6 +334,7 @@
     "src/domain/surface-map.ts",
     "src/domain/telemetry-attribution.ts",
     "src/domain/telemetry-ingest.ts",
+    "src/domain/tracker-identity.ts",
     "src/domain/verify-change.ts",
     "src/domain/verify-deploy.ts",
     "src/domain/verify-gates-members.ts",
@@ -469,6 +471,7 @@
     "src/file/plan-artifact.ts",
     "src/file/pm-context.ts",
     "src/file/pm-notes-parser.ts",
+    "src/file/product-membership-config.ts",
     "src/file/project-identity.ts",
     "src/file/projects-config.ts",
     "src/file/provider-migrate-source.ts",
@@ -652,7 +655,8 @@
     "src/production-behind.ts",
     "src/production.ts",
     "src/projection.ts",
-    "src/service-main.ts"
+    "src/service-main.ts",
+    "src/tracker-composition.ts"
   ],
   "mcp": [
     "src/commands/catalog.ts",

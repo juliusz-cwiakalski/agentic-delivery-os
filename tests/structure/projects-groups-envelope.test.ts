@@ -290,6 +290,44 @@ describe("TC-GRPAGG-002 the outcome and health vocabularies are closed", () => {
   }, 30_000);
 });
 
+describe("GH-340 AC-02 implemented jira tracker kind on the envelope", () => {
+  test("jira classifies implemented while an unimplemented kind fixture stays not-yet-supported", async () => {
+    const host = createHostFixture("gh340-grpenv-jira");
+    const controller = createRepository(`${host.hostRoot}-controller`, "controller");
+    const harness = createProductionProjectsHarness({
+      label: "gh340-grpenv-jira-controller",
+      host,
+      workingDirectory: controller,
+    });
+    const missingJira = join(host.hostRoot, "missing-jira");
+    const missingLinear = join(host.hostRoot, "missing-linear");
+    try {
+      writeProjectGroupsConfig(
+        harness,
+        projectGroupsDocument({
+          productKey: "platform",
+          members: [
+            { selector: "root", value: missingJira, trackerKind: "jira" },
+            { selector: "root", value: missingLinear, trackerKind: "linear" },
+          ],
+        }),
+      );
+      const run = await scopedList(harness, "platform");
+      expect(run.exitCode, run.stderr).toBe(0);
+      const members = groupsOf(run)[0]?.members ?? [];
+      expect(members.map((member) => member.trackerKind)).toEqual(["jira", "linear"]);
+      expect(members.map((member) => member.health)).toEqual(["unregistered", "not-yet-supported"]);
+      expect(
+        members.map((member) => projectMemberOutcomeOfHealth(member.health as ProjectMemberHealth)),
+      ).toEqual(["unregistered", "not-yet-supported"]);
+    } finally {
+      harness.dispose();
+      removeDirectory(`${host.hostRoot}-controller`);
+      host.dispose();
+    }
+  }, 30_000);
+});
+
 describe("TC-GRPSURF-001 the daemon reason vocabulary stays closed and ordered", () => {
   test("first applicable reason wins in the delivered order", () => {
     expect(DAEMON_REACHABILITY_REASONS).toEqual([
@@ -417,7 +455,7 @@ describe("TC-GRPENV-001 and the OQ-3 health cases over the delivered group envel
           productKey: "platform",
           members: [
             { selector: "root", value: unavailable.root },
-            { selector: "root", value: missingUnsupported, trackerKind: "jira" },
+            { selector: "root", value: missingUnsupported, trackerKind: "linear" },
             { selector: "root", value: missingUnregistered },
             { selector: "root", value: healthy.root },
             { selector: "root", value: degraded.root },
@@ -494,7 +532,7 @@ describe("TC-GRPENV-001 and the OQ-3 health cases over the delivered group envel
         { repoKey: unavailable.cloneKey, outcome: "state-unavailable" },
       ]);
       expect(members[0]?.trackerKind).toBe("github");
-      expect(members[1]?.trackerKind).toBe("jira");
+      expect(members[1]?.trackerKind).toBe("linear");
       expect(members[3]?.daemonReachable).toEqual({ reachable: true });
       expect(members[4]?.daemonReachable).toEqual({
         reachable: false,

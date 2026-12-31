@@ -1,0 +1,25 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-340
+branch: feat/GH-340/multi-tracker-per-product
+status: PASS
+summary: "Round 2 re-verified the remediation commit 79ffe4acf. RFIND-06 is fixed: githubBaseUrl now derives the REST base URL from the resolved tracker host (github.com/api.github.com -> https://api.github.com, any other declared host -> https://<host>) and the credential selector is passed the resolved host, with TC-05 regressions proving custom-host routing and cloud-only profile refusal. RFIND-07 is fixed: validateProjectGroupsDocument takes an explicit legacyIntegrations input sourced in production.ts from the single repository-committed config.yaml integrations branch, with a production projects-list regression test for conflicting and identical legacy coordinates. RFIND-08 is fixed: PH-03/PH-04/PH-05 phase notes are present in pm-notes. All proof suites re-run green (projects-config/local-product 38, acceptance+behaviour+inventory 152, doc/decision/reference/changeset/config 479 pass, typecheck and biome clean). No new material findings."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: deepseek
+  model: deepseek-flash
+  profile: paid
+  substituted: false
+findings: []
+reviewed_at: "2026-12-31T21:00:00Z"
+next_step: PROCEED

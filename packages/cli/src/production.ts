@@ -83,11 +83,13 @@ import {
   readCommittedConfigDocument,
   readDispatchAuthorityFact,
   readDispatchIdentityMarkerText,
+  readHostCredentialsConfig,
   readHostIndexFile,
   readLaneWorktreeConfigOverride,
   readLocalPmContext,
   readOwnerHoldMarker,
   readPmNotesText,
+  readProductMembershipsConfig,
   readProjectGroupsConfig,
   readProjectIdentityMarker,
   readStateRootArtifacts,
@@ -369,6 +371,7 @@ import {
   type LaneProvisioningStep,
   type LaneSettings,
   type LaneWorktreeEnvironment,
+  type LegacyIntegrationCoordinates,
   LINT_CHANGE_GATE_SET,
   type LintChangeOutcome,
   type LintChangeRuntime,
@@ -544,6 +547,7 @@ import {
   type TelemetrySessionTotalsReader,
   typedBlockFactsOf,
   type VerifyDocumentClassification,
+  validateCredentialIntegrations,
   validateGateBatteryLimit,
   validateOpenItemsDocument,
   validateProjectGroupsDocument,
@@ -764,6 +768,7 @@ import {
   type SystemicCandidateConfirmation,
   TELEMETRY_RUN_ID_UNAVAILABLE,
   type TelemetryIngestSink,
+  TRACKER_ROUTING_ERROR_CODES,
   VERIFY_GATES_BATTERY_DIRECTORY,
   VERIFY_GATES_BATTERY_GUARD_SCHEMA,
   VERIFY_GATES_BATTERY_STALE_MS,
@@ -913,6 +918,13 @@ import {
 } from "./index.js";
 import { createBehindClosures } from "./production-behind.js";
 import { createStateServiceRuntime } from "./service-main.js";
+import {
+  createTrackerComposition,
+  type TrackerComposition,
+  type TrackerCompositionOptions,
+  type TrackerCompositionRecorder,
+  type TrackerCompositionTransports,
+} from "./tracker-composition.js";
 
 /**
  * The change's named async-outbox gap (GH-490 DEC-07): the effect identities
@@ -1336,6 +1348,96 @@ export const createProductionProviderComposition = (
         : { status: "resolved", workItemRef: ref };
     },
     workItemContextPath: facts.localContext.path,
+  };
+};
+
+/**
+ * The production tracker composition facts (GH-340): the host membership pin
+ * root, the product declaration and the injected credential/transport seams.
+ */
+export type ProductionTrackerCompositionFacts = {
+  readonly hostStateRoot: string;
+  readonly root: string;
+  readonly declaration: unknown;
+  readonly credentialPort: CredentialPort;
+  readonly transports?: TrackerCompositionTransports;
+  readonly jiraWorkflows?: TrackerCompositionOptions["jiraWorkflows"];
+  readonly recorder?: TrackerCompositionRecorder;
+};
+
+export type ProductionTrackerCompositionOutcome =
+  | { readonly ok: true; readonly composition: TrackerComposition }
+  | {
+      readonly ok: false;
+      readonly error: {
+        readonly code: string;
+        readonly field: string;
+        readonly message: string;
+      };
+    };
+
+const productionTrackerProductKey = (declaration: unknown): string | undefined => {
+  if (typeof declaration !== "object" || declaration === null || Array.isArray(declaration)) {
+    return undefined;
+  }
+  const key = (declaration as Record<string, unknown>).productKey;
+  return typeof key === "string" ? key : undefined;
+};
+
+/**
+ * Wire the production tracker composition from the host membership pin and
+ * host credential profiles (GH-340): the pinned snapshot is validated before
+ * any adapter or provider call, the resolved composition routes reads and
+ * writes to exactly one GitHub Issues or Jira backlog adapter over the
+ * injected transports, and live EC-5 end-to-end Jira delivery stays out of
+ * scope.
+ */
+export const createProductionTrackerComposition = (
+  facts: ProductionTrackerCompositionFacts,
+): ProductionTrackerCompositionOutcome => {
+  const membership = readProductMembershipsConfig({
+    hostStateRoot: facts.hostStateRoot,
+    ...(facts.declaration === undefined ? {} : { declaration: facts.declaration }),
+  });
+  if (!membership.ok) return { ok: false, error: membership.error };
+  const host = readHostCredentialsConfig({ hostStateRoot: facts.hostStateRoot });
+  if (!host.ok) {
+    return {
+      ok: false,
+      error: {
+        code: TRACKER_ROUTING_ERROR_CODES[1],
+        field: host.error.key ?? "hostCredentials",
+        message: host.error.message ?? `${host.error.code} in ${host.error.file}`,
+      },
+    };
+  }
+  const productKey = productionTrackerProductKey(facts.declaration);
+  const snapshot =
+    productKey === undefined
+      ? membership.snapshots[0]
+      : membership.snapshots.find((entry) => entry.productKey === productKey);
+  if (snapshot === undefined) {
+    return {
+      ok: false,
+      error: {
+        code: TRACKER_ROUTING_ERROR_CODES[2],
+        field: "memberships",
+        message: "no pinned membership snapshot matches the product declaration",
+      },
+    };
+  }
+  return {
+    ok: true,
+    composition: createTrackerComposition({
+      declaration: facts.declaration,
+      snapshot,
+      root: facts.root,
+      hostCredentials: { credentials: host.credentials, bindings: host.bindings },
+      credentialPort: facts.credentialPort,
+      transports: facts.transports ?? {},
+      ...(facts.jiraWorkflows === undefined ? {} : { jiraWorkflows: facts.jiraWorkflows }),
+      ...(facts.recorder === undefined ? {} : { recorder: facts.recorder }),
+    }),
   };
 };
 
@@ -16325,6 +16427,23 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /**
+     * The repository-committed config.yaml `integrations.<kind>` legacy
+     * coordinates (GH-340 AC-01), read through the one composition-time
+     * configuration acquisition (GH-394 DM-5) so this adds no config read.
+     * An absent, failed or invalid branch contributes no coordinates: the
+     * config branch is validated independently on its own surface, and the
+     * ambiguity probe needs both sides declared to fire.
+     */
+    const legacyIntegrationCoordinates = (): LegacyIntegrationCoordinates | undefined => {
+      const { acquired, resolved } = projectConfigurationOnce;
+      if (!acquired.ok || resolved === undefined || !resolved.ok) return undefined;
+      const integrations = resolved.value.values.integrations;
+      if (integrations === undefined) return undefined;
+      const checked = validateCredentialIntegrations(integrations);
+      return checked.ok ? checked.value : undefined;
+    };
+
+    /**
      * Load and validate the configuration document once for every
      * group-scoped read (GH-309 F-1, F-2, F-5). An absent or empty
      * configuration is the valid empty listing (opt-in adoption); a readable
@@ -16366,7 +16485,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             "the document is not parsable YAML",
         };
       }
-      const validated = validateProjectGroupsDocument(read.value);
+      const validated = validateProjectGroupsDocument(read.value, legacyIntegrationCoordinates());
       if (!validated.ok) {
         return {
           ok: false,

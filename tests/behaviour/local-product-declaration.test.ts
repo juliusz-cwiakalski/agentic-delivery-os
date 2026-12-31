@@ -19,6 +19,8 @@ import {
   PROJECT_GROUP_MEMBER_FIELDS,
   PROJECT_GROUPS_CONFIG_SCHEMA,
 } from "../../packages/core/src/contracts/projects";
+import { selectCredentialProfile } from "../../packages/core/src/domain/credential-layers";
+import { validateProductIntegrations } from "../../packages/core/src/domain/tracker-identity";
 import { createMemberCheckout, type MemberCheckout } from "../fixtures/projects/groups";
 import {
   createProductionProjectsHarness,
@@ -309,6 +311,244 @@ describe("TC-LOCALDECL-007 a malformed declaration is projects.config-invalid", 
       expect(errorCodeOf(run)).toBe("projects.config-invalid");
     } finally {
       fixture.dispose();
+    }
+  }, 30_000);
+});
+
+// ===========================================================================
+// GH-340 TC-02 product declarations carry the optional integrations block.
+// ===========================================================================
+
+const validIntegrationLines = [
+  "    integrations:",
+  "      jira:",
+  "        site: jira.example.test",
+  "        projects: [OPS]",
+  "        credential: work",
+  "      github:",
+  "        host: github.com",
+  "        owner: acme",
+  "        repos: [alpha]",
+];
+
+describe("GH-340 TC-02 live and legacy declarations carry per-product integrations", () => {
+  test("products.local.yaml with integrations loads and refuses malformed shapes as projects.config-invalid", async () => {
+    const fixture = createFixture("gh340-localdec-live");
+    try {
+      writeFile(
+        fixture.harness,
+        PRODUCTS_LOCAL_CONFIG_ARTIFACT_NAME,
+        liveDocument(fixture, { extra: validIntegrationLines }),
+      );
+      const valid = await fixture.harness.run(["products", "list", "--json"]);
+      expect(valid.exitCode, valid.stderr).toBe(0);
+      const product = (dataOf(valid).products as readonly Record<string, unknown>[])[0];
+      expect(product?.productKey).toBe("platform");
+      expect(JSON.stringify(product)).not.toContain("integrations");
+
+      writeFile(
+        fixture.harness,
+        PRODUCTS_LOCAL_CONFIG_ARTIFACT_NAME,
+        liveDocument(fixture, {
+          extra: [
+            "    integrations:",
+            "      github:",
+            "        host: github.com",
+            "        owner: acme",
+            "        repos: [alpha]",
+            "        authorized: true",
+          ],
+        }),
+      );
+      const refused = await fixture.harness.run(["products", "list", "--json"]);
+      expect(refused.exitCode).toBe(1);
+      expect(errorCodeOf(refused)).toBe("projects.config-invalid");
+    } finally {
+      fixture.dispose();
+    }
+  }, 30_000);
+
+  test("legacy projects.yaml with integrations loads when live is absent while live preference never merges", async () => {
+    const fixture = createFixture("gh340-localdec-legacy");
+    try {
+      writeFile(
+        fixture.harness,
+        "projects.yaml",
+        liveDocument(fixture, {
+          schema: PROJECT_GROUPS_CONFIG_SCHEMA,
+          arrayKey: "groups",
+          productKeyField: "legacy-product",
+          memberKeyField: "legacy-clone",
+          productKey: "legacy-product",
+          extra: validIntegrationLines,
+        }),
+      );
+      const legacy = await fixture.harness.run(["products", "list", "--json"]);
+      expect(legacy.exitCode, legacy.stderr).toBe(0);
+      const legacyProduct = (dataOf(legacy).products as readonly Record<string, unknown>[])[0];
+      expect(legacyProduct?.productKey).toBe("legacy-product");
+
+      writeFile(
+        fixture.harness,
+        PRODUCTS_LOCAL_CONFIG_ARTIFACT_NAME,
+        liveDocument(fixture, { productKey: "live-product", extra: validIntegrationLines }),
+      );
+      writeFile(
+        fixture.harness,
+        "projects.yaml",
+        liveDocument(fixture, {
+          schema: PROJECT_GROUPS_CONFIG_SCHEMA,
+          arrayKey: "groups",
+          productKeyField: "legacy-product",
+          memberKeyField: "legacy-clone",
+          productKey: "ignored-legacy",
+          extra: [
+            "    integrations:",
+            "      github: { host: other.example.test, owner: x, repos: [y] }",
+          ],
+        }),
+      );
+      const live = await fixture.harness.run(["products", "list", "--json"]);
+      expect(live.exitCode, live.stderr).toBe(0);
+      const products = dataOf(live).products as readonly Record<string, unknown>[];
+      expect(products.map((entry) => entry.productKey)).toEqual(["live-product"]);
+      expect(live.stderr).toContain("ignored");
+      expect(JSON.stringify(products)).not.toContain("ignored-legacy");
+    } finally {
+      fixture.dispose();
+    }
+  }, 30_000);
+});
+
+// ===========================================================================
+// GH-340 TC-03 product integration credential role selection.
+// ===========================================================================
+
+const literalCredentialProfile = (name: string) =>
+  ({ sourceKey: { style: "literal", name } }) as const;
+
+describe("GH-340 TC-03 product integration credential role resolves through profile selection", () => {
+  const profiles = {
+    default: literalCredentialProfile("JIRA_DEFAULT_TOKEN"),
+    work: {
+      audience: ["product-a"],
+      targets: ["jira.example.test"],
+      sourceKey: { style: "literal", name: "JIRA_WORK_TOKEN" },
+    },
+    hostRole: {
+      audience: ["other-product"],
+      targets: ["jira.example.test"],
+      sourceKey: { style: "literal", name: "JIRA_HOST_TOKEN" },
+    },
+  } as const;
+  const manifest = {
+    jira: { site: "jira.example.test", projects: ["OPS"], credential: "work" },
+    github: { host: "github.com", owner: "acme", repos: ["alpha"] },
+  };
+
+  test("declared role selects the host profile with request provenance and omitted role selects default", () => {
+    const validated = validateProductIntegrations(manifest);
+    expect(validated.ok).toBe(true);
+    if (!validated.ok) throw new Error("manifest integrations must validate");
+    expect(validated.value.jira?.credential).toBe("work");
+    expect(validated.value.github?.credential).toBeUndefined();
+    expect(Object.hasOwn(validated.value.jira ?? {}, "sourceKey")).toBe(false);
+    expect(Object.hasOwn(validated.value.jira ?? {}, "material")).toBe(false);
+
+    const requested = selectCredentialProfile({
+      integration: "jira",
+      kind: "jira",
+      productKey: "product-a",
+      profiles,
+      bindings: {},
+      host: "jira.example.test",
+      ...(validated.value.jira?.credential === undefined
+        ? {}
+        : { request: validated.value.jira.credential }),
+    });
+    expect(requested.ok).toBe(true);
+    if (requested.ok) {
+      expect(requested.role).toBe("work");
+      expect(requested.binding).toBe("request");
+      expect(requested.sourceKey).toEqual({ style: "literal", name: "JIRA_WORK_TOKEN" });
+    }
+
+    const defaulted = selectCredentialProfile({
+      integration: "github",
+      kind: "github",
+      productKey: "product-a",
+      profiles: { default: literalCredentialProfile("GITHUB_TOKEN"), work: profiles.work },
+      bindings: {},
+      host: "github.com",
+      ...(validated.value.github?.credential === undefined
+        ? {}
+        : { request: validated.value.github.credential }),
+    });
+    expect(defaulted.ok).toBe(true);
+    if (defaulted.ok) {
+      expect(defaulted.role).toBe("default");
+      expect(defaulted.binding).toBe("default");
+      expect(defaulted.sourceKey).toEqual({ style: "literal", name: "GITHUB_TOKEN" });
+    }
+  }, 30_000);
+
+  test("host bindings still win and request audience checks still refuse an unadmitted product", () => {
+    const bound = selectCredentialProfile({
+      integration: "jira",
+      kind: "jira",
+      productKey: "product-a",
+      profiles,
+      bindings: { "product-a": { jira: "hostRole" } },
+      host: "jira.example.test",
+      request: "work",
+    });
+    expect(bound.ok).toBe(true);
+    if (bound.ok) {
+      expect(bound.role).toBe("hostRole");
+      expect(bound.binding).toBe("host");
+    }
+
+    const refused = selectCredentialProfile({
+      integration: "jira",
+      kind: "jira",
+      productKey: "product-b",
+      profiles: {
+        ...profiles,
+        work: {
+          audience: ["product-a"],
+          targets: ["jira.example.test"],
+          sourceKey: { style: "literal", name: "JIRA_WORK_TOKEN" },
+        },
+      },
+      bindings: {},
+      host: "jira.example.test",
+      request: "work",
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.reason).toBe("audience-refused");
+  }, 30_000);
+
+  test("the manifest never supplies credential material or a source key", () => {
+    for (const integrations of [
+      { jira: { site: "jira.example.test", projects: ["OPS"], source: "environment" } },
+      { jira: { site: "jira.example.test", projects: ["OPS"], material: "secret" } },
+      {
+        github: {
+          host: "github.com",
+          owner: "acme",
+          repos: ["alpha"],
+          sourceKey: { style: "literal", name: "X" },
+        },
+      },
+      {
+        jira: {
+          site: "jira.example.test",
+          projects: ["OPS"],
+          credential: { sourceKey: { style: "literal", name: "X" } },
+        },
+      },
+    ]) {
+      expect(validateProductIntegrations(integrations).ok).toBe(false);
     }
   }, 30_000);
 });

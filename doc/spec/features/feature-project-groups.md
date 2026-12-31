@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-FEATURE-PROJECT-GROUPS
 status: Current
 created: 2026-11-14
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 owners: ["engineering"]
 service: delivery-os
-summary: "Products and their product groups: the live `products` family with its `products.v1` payload and the permanent byte-compatible `projects list` alias, the configuration-only membership document (`products.local.yaml`, schema `delivery.products.local.v1`, with the permanent legacy `projects.yaml` read under `delivery.projects.groups.v1`) as an operator-local, git-ignored overlay with load-time validation and its three classified identities, the optional workspace discovery root that locates declared member clones only, the product key (`productKey`, legacy `groupKey`) under the additive declared-product-key contract that consumer changes enforce while the local layer keeps no public pattern (the credential consumer validates binding and audience keys at first use, refuses duplicate keys naming the key and both products, never accepts a clone identity as a credential key, and its additive credential branches bring the catalog to 169 keys), the `products list` product surface with its `PRODUCT` / `REPOSITORY` table, the closed five-value member health vocabulary and the closed daemon-reachability reasons, the one aggregation clause with its four per-member outcomes and the `data.partial`/`data.degradedMembers[]` projection, and the additive product-scoped `queue list --product` and `status --product` reads with `--project` kept as the per-command alias; a product is never a change's member set, which a cross-repository change declares in its plan."
+summary: "Products and their product groups: the live `products` family with its `products.v1` payload and the permanent byte-compatible `projects list` alias, the configuration-only membership document (`products.local.yaml`, schema `delivery.products.local.v1`, with the permanent legacy `projects.yaml` read under `delivery.projects.groups.v1`) as an operator-local, git-ignored overlay with load-time validation and its three classified identities, the optional workspace discovery root that locates declared member clones only, the product key (`productKey`, legacy `groupKey`) under the additive declared-product-key contract that consumer changes enforce while the local layer keeps no public pattern (the credential consumer validates binding and audience keys at first use, refuses duplicate keys naming the key and both products, never accepts a clone identity as a credential key, and its additive credential branches bring the catalog to 169 keys), the `products list` product surface with its `PRODUCT` / `REPOSITORY` table, the closed five-value member health vocabulary and the closed daemon-reachability reasons, the one aggregation clause with its four per-member outcomes and the `data.partial`/`data.degradedMembers[]` projection, and the additive product-scoped `queue list --product` and `status --product` reads with `--project` kept as the per-command alias; a product is never a change's member set, which a cross-repository change declares in its plan; the optional per-product data-only `integrations` block (`jira` site/projects, `github` and `gitlab` host/owner/repos, optional credential role only), the implemented `github` and `jira` tracker kinds, and the host-layer pinned authorized membership revision `delivery.products.memberships.v1`."
 links:
-  related_changes: ["GH-309", "GH-310", "GH-365", "GH-406", "GH-408", "GH-396"]
+  related_changes: ["GH-309", "GH-310", "GH-365", "GH-406", "GH-408", "GH-396", "GH-340"]
   related_decisions: ["ODR-0004", "TDR-0022", "TDR-0074", "ODR-0007"]
   contracts:
     - "packages/core/src/contracts/projects.ts"
@@ -88,6 +88,15 @@ products:
   - productKey: platform          # the product identity
     name: Platform                # its display name
     workspaceRoot: ../workspace   # optional discovery root
+    integrations:                 # optional, per product, data only
+      jira:
+        site: acme.atlassian.net
+        projects: [OPS]
+        credential: default       # optional role request; omitted selects default
+      github:
+        host: github.com
+        owner: acme
+        repos: [api]
     members:
       - root: ../checkouts/api    # a repository selector: root ...
         trackerKind: github
@@ -104,12 +113,60 @@ that carries both `productKey` and `groupKey` on one product, or both `cloneKey`
 and `repoKey` on one member, is refused as `projects.config-invalid` with no
 silent precedence.
 
-Every product declares a product key, a `name`, an optional `workspaceRoot`, and
-at least one member. Every member declares exactly one repository selector —
-`root`, `cloneKey`, or the legacy `repoKey` — plus a `trackerKind`. Trackers may
-be mixed inside one product, and any non-empty tracker kind is valid
-configuration: only the GitHub kind has an implemented adapter, and an
-unimplemented kind is classified per member at read time rather than rejected.
+Every product declares a product key, a `name`, an optional `workspaceRoot`, an
+optional `integrations` block, and at least one member. Every member declares
+exactly one repository selector — `root`, `cloneKey`, or the legacy `repoKey` —
+plus a `trackerKind`. Trackers may be mixed inside one product, and any
+non-empty tracker kind is valid configuration: `IMPLEMENTED_TRACKER_KINDS` is
+`["github", "jira"]` — GitHub Issues and the Jira backlog adapter — and any
+other unimplemented kind is classified per member at read time as
+`not-yet-supported` rather than rejected. Existing products without an
+`integrations` block, existing member `trackerKind` values, and the `products`
+list wire fields stay valid and unchanged.
+
+### Per-product tracker composition (GH-340)
+
+A product may declare an optional `integrations` block on the declaration
+document (live `products.local.yaml` or the legacy `projects.yaml` read). Its
+closed kinds and fields are:
+
+| Kind | Fields |
+|---|---|
+| `jira` | `site` (non-empty), `projects` (non-empty unique list of Jira project keys matching `^[A-Z][A-Z0-9]*$`), optional `credential` |
+| `github` | `host` (non-empty), `owner` (non-empty), `repos` (non-empty unique list of repository names), optional `credential` |
+| `gitlab` | `host` (non-empty), `owner` (non-empty), `repos` (non-empty unique list of repository names), optional `credential` |
+
+`credential` is a host credential-profile role string only; when omitted it
+selects the worker's `default` role. The block is **data only**: unknown
+integration kinds, unknown fields, any credential source or material field, and
+any host trust or approval field are refused by dotted field as
+`projects.config-invalid`. A committed manifest requests a role and never
+supplies a secret or approves a host. Composition is per product, never per
+member, and is authoritative over member `trackerKind` for tracker routing
+while legacy products without the block keep the delivered behaviour. The
+existing repository-committed `integrations.<kind>` configuration branch stays
+accepted unchanged at 169 catalog keys; a differing duplicate coordinate or role
+between a product's `integrations` block and that legacy branch is refused as
+typed `tracker.ambiguous` ambiguity naming the conflicting field.
+
+### Host-layer pinned membership revision (GH-340)
+
+Tracker resolution uses a host-layer pinned membership snapshot document at
+`<hostStateRoot>/product-memberships.yaml`, schema
+`delivery.products.memberships.v1`. It carries a `memberships[]` list of
+per-product snapshots, each with `productKey`, a 64-hex `revision` digest over
+the canonical product declaration, `authorized: true`, `repositories[]`
+(`repositoryId`, `name`, optional `roots` and `cloneKeys`) and the product
+`integrations`. The reader injects filesystem facts and refuses an absent,
+malformed, unparsable, unpinned or unauthorized snapshot, or a revision-digest
+mismatch, as typed `tracker.membership-unauthorized` with zero provider calls.
+A committed manifest cannot authorize itself or approve a host, live manifest
+drift never silently changes resolution, and the host credentials file still
+refuses `integrations`. GH-340 adds no new CLI command or state record kind;
+portable manifest import and pinning belong to GH-401. The logical issue
+identity, tracker routing vocabulary and typed refusals are specified in
+[Adapter Ports](feature-adapter-ports.md), and the host-layer placement in
+[Repositories and the Host Overview](feature-projects.md).
 
 When both declaration files exist, the preferred `products.local.yaml` is the
 selected file and the ignored legacy path is named only on a stderr diagnostic at
@@ -141,6 +198,9 @@ same logical fields at the two spellings):
 | A product carries both `productKey` and `groupKey`, or a member carries both `cloneKey` and `repoKey` | `projects.config-invalid` |
 | Every member declares exactly one of `root`, `cloneKey` (legacy `repoKey`) | `projects.config-invalid` |
 | Every member declares a non-empty `trackerKind` | `projects.config-invalid` |
+| A declared `integrations` block uses only the closed kinds `jira`, `github` and `gitlab` and their declared fields; unknown kinds, unknown fields and credential source/material or host trust/approval fields are refused by dotted field | `projects.config-invalid` |
+| A declared integration declares non-empty coordinates, non-empty unique `projects`/`repos`, and an optional non-empty credential role string | `projects.config-invalid` |
+| Product `integrations` differ from a duplicate legacy `integrations.<kind>` coordinate or credential role | typed `tracker.ambiguous` ambiguity naming the conflicting field |
 | No two member declarations inside one product resolve to the same selector | `projects.config-invalid` |
 | Every product declares at least one member | `projects.config-invalid` |
 | The document parses and matches a declared schema id (`delivery.products.local.v1` or `delivery.projects.groups.v1`) | `projects.config-invalid` |

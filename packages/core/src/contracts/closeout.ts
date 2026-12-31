@@ -37,6 +37,7 @@ import type {
   StateFenceReleaseReport,
   StateResult,
 } from "./state.js";
+import type { TrackerIdentity } from "./tracker-identity.js";
 
 /** The machine payload schema identifier for the closeout command (F-13). */
 export const CLOSEOUT_SCHEMA_ID = "delivery.closeout.v1" as const;
@@ -337,6 +338,8 @@ export type CrossRepositoryCloseoutObservation = {
   readonly issue?: string;
   /** The observed tracked-issue fact input to the DM-5 mapping. */
   readonly issueClosure?: CloseoutMemberIssueFact;
+  /** The resolved tracker identity attached additively when uniquely resolved (GH-340). */
+  readonly trackerIdentity?: TrackerIdentity;
 };
 
 /** One additive per-member closeout report entry (GH-310 DM-5). */
@@ -796,6 +799,8 @@ export type CloseoutOperationRecord = {
   readonly reason?: string;
   readonly evidence: CloseoutEvidence;
   readonly timestamp: string;
+  /** The resolved tracker identity attached additively to the operation history (GH-340). */
+  readonly trackerIdentity?: TrackerIdentity;
 };
 
 /** A provider write outcome: success or a classified adapter-local failure. */

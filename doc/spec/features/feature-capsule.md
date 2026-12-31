@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-CAPSULE
 status: Current
 created: 2026-11-07
-last_updated: 2026-12-23
+last_updated: 2026-12-30
 owners: ["engineering"]
 service: delivery-os
-summary: "The change capsule: the existing change folder as a self-contained memory episode, an append-only delivery.capsule.event.v5 events.jsonl stream (the v1, v2, v3 and v4 envelopes stay readable) with a closed seventeen-kind/eight-writer vocabulary including the gate.run obligation-run and waiver producer and the archive.created archive producer, deterministic per-capsule sequences and event keys, per-capsule append locking, torn-tail refusal, the first-event `capsule.opened` rule, and a terminal capsule.closed; the phase, commit, verify, contract (including the bounded `contract path-sync` verb and its `--from-diff` mode), step, and review producers with non-gating disclosure, the two declared `change.classified` producers, the creation `deliveryMetadata` key on `contract.written`, the `archive.created` archive outcome event, the ten-input fold set declared once, the state generation the typed change-folder write reads, and the seven optional `gate.outcome` keys (the five provenance keys plus lifecycle `elapsedMs` and `steps`) with the identity-scoped event key; the one-file-per-candidate `<id>.yaml` candidates/ layout, the candidate schema, capture bar, five evidence-link shapes, deterministic dedup and contradiction predicate; the closed promotion routing table with exactly one decision per candidate, confined lessons/tacit home writes, and sanctioned handoffs; and closeout's read-only validation, pre-contract backfill, review-verdict ingestion, per-candidate promotion decisions, the nine-kind judgment residue that carries a withheld milestone closure, and terminal close."
+summary: "The change capsule: the existing change folder as a self-contained memory episode, an append-only delivery.capsule.event.v5 events.jsonl stream (the v1, v2, v3 and v4 envelopes stay readable) with a closed seventeen-kind/eight-writer vocabulary including the gate.run obligation-run and waiver producer and the archive.created archive producer, deterministic per-capsule sequences and event keys, per-capsule append locking, torn-tail refusal, the first-event `capsule.opened` rule, and a terminal capsule.closed; the phase, commit, verify, contract (including the bounded `contract path-sync` verb and its `--from-diff` mode), step, and review producers with non-gating disclosure, the two declared `change.classified` producers, the creation `deliveryMetadata` key on `contract.written`, the `archive.created` archive outcome event, the ten-input fold set declared once, the state generation the typed change-folder write reads, and the seven optional `gate.outcome` keys (the five provenance keys plus lifecycle `elapsedMs` and `steps`) with the identity-scoped event key; the one-file-per-candidate `<id>.yaml` candidates/ layout, the candidate schema, capture bar, five evidence-link shapes, deterministic dedup and contradiction predicate; the closed promotion routing table with exactly one decision per candidate, confined lessons/tacit home writes, and sanctioned handoffs; and closeout's read-only validation, pre-contract backfill, review-verdict ingestion, per-candidate promotion decisions, the nine-kind judgment residue that carries a withheld milestone closure, terminal close, and the GH-340 additive optional `trackerIdentity` on the `closeout.step` and `step.done` payloads keeping capsule v5, accepted v1-v5 ids, event kinds and writers unchanged."
 links:
-  related_changes: ["GH-240", "GH-300", "GH-301", "GH-349", "GH-434", "GH-435", "GH-436", "GH-437", "GH-438", "GH-496", "GH-520", "GH-526", "GH-527", "GH-614", "GH-584", "GH-582", "GH-599", "GH-586"]
+  related_changes: ["GH-240", "GH-300", "GH-301", "GH-349", "GH-434", "GH-435", "GH-436", "GH-437", "GH-438", "GH-496", "GH-520", "GH-526", "GH-527", "GH-614", "GH-584", "GH-582", "GH-599", "GH-586", "GH-340"]
   contracts:
     - "packages/core/src/contracts/capsule.ts"
     - "packages/core/src/contracts/memory-record.ts"
@@ -86,6 +86,8 @@ Lines are LF-terminated. CRLF framing is invalid. No line may follow `capsule.cl
 
 Per-kind payload key sets are declared once. On read, the parser tolerates and preserves unknown additive payload keys on a known event kind under the accepted schema ids, while a missing required key or a non-object payload stays invalid. An append stays strict: it validates every declared payload key set, so an undeclared payload key is refused with zero bytes written and unchanged file bytes.
 
+**Additive tracker identity (GH-340).** `trackerIdentity` — the resolved `{kind, host, scope, repositoryId}` — is declared as an optional additive payload key on `closeout.step` and `step.done` only. `CAPSULE_SCHEMA_ID` stays `delivery.capsule.event.v5`, the accepted v1-v5 schema ids stay accepted, the seventeen event kinds, eight writers, required payload fields and every other kind's payload key set stay unchanged, and no schema constant, record kind or migration enters the state-additivity baseline. Old events without the field parse unchanged and are never rewritten; the field is refused as an undeclared payload key on every other event kind, is written only after unique tracker resolution (refusals write nothing), and carries no secret or absolute host path. The logical issue identity whose repository component the field names is repository identity plus tracker container plus numeric issue ID, excluding clone identity, so same numeric issue IDs across repositories stay distinct and clones of one repository share one logical identity ([Adapter Ports](feature-adapter-ports.md)).
+
 | Kind | Required payload keys | Optional payload keys |
 |---|---|---|
 | `capsule.opened` | `contractVersion`, `workItemRef` | — |
@@ -93,7 +95,7 @@ Per-kind payload key sets are declared once. On read, the parser tolerates and p
 | `commit.landed` | `commitSha` | `parentSha`, `messageSource`, `changeRef` |
 | `gate.outcome` | `gateSet`, `headSha`, `gates` | `tier`, `productTreeHash`, `baseTreeHash`, `toolchainHash`, `reusedFromSha`, `elapsedMs`, `steps`, `waitSeconds` |
 | `review.verdict` | `iteration`, `verdict` | `artifact` |
-| `closeout.step` | `stepId`, `outcome` | `detail`, `filePath`, `lineHash`, `markerKind`, `workItemRef` |
+| `closeout.step` | `stepId`, `outcome` | `detail`, `filePath`, `lineHash`, `markerKind`, `workItemRef`, `trackerIdentity` |
 | `capsule.promotion` | `id`, `class`, `decision` | `mode`, `home`, `reason`, `supersedes` |
 | `capsule.retro-coverage` | `level`, `state` | `runId` |
 | `capsule.compaction-checkpoint` | `sessions`, `sessionCount`, `workingStateFlushed`, `eventLogFlushed`, `unresolvedQuestions`, `lastVerifiedCommit` | `sessionTruncation`, `gap` |
@@ -101,7 +103,7 @@ Per-kind payload key sets are declared once. On read, the parser tolerates and p
 | `capsule.closed` | `decisionCounts`, `eventCount`, `digest` | — |
 | `change.classified` | `flag`, `reason` | `reference`, `changeRef`, `flags`, `revision` |
 | `contract.written` | `revision`, `sections`, `reason`, `throughCommand` | `allocations`, `aliases`, `deliveryMetadata`, `storedIds` |
-| `step.done` | `step`, `phase`, `role` | `session`, `evidence`, `handover` |
+| `step.done` | `step`, `phase`, `role` | `session`, `evidence`, `handover`, `trackerIdentity` |
 | `review.finding` | `id`, `status` | `category`, `materiality`, `nonMaterialReason`, `path`, `line`, `round`, `raisedBy`, `summary`, `cites`, `ticket`, `addressed`, `acceptance`, `checkableBy` |
 | `gate.run` | `subject`, `leg`, `tree`, `command`, `status`, `counts`, `durationMs`, `environment`, `evidence` | `candidate`, `redKind`, `mergeBase`, `obligationDigest`, `watchlistDigest`, `origin`, `result`, `decisionId`, `waiverReason`, `waiverExpiresAt`, `waiverApprovedBy`, `reason`, `faultSet`, `removal` |
 | `archive.created` | `outcome` | `tagName`, `targetSha`, `layer`, `findingClass`, `path`, `reason`, `commitCount` |
@@ -327,7 +329,7 @@ createCapsuleProducerPort({ changesDirectory, fs?, nowIso, runId? }): CapsulePro
 
 ### 4.4 Data Architecture
 
-`events.jsonl` is the append-only episode ledger inside the change folder. Each line is one schema-versioned event. The close digest is lowercase SHA-256 hex over the canonical JSON (sorted keys, no insignificant whitespace) of the pre-close event payloads; the close event itself is excluded. `candidates/` holds one `<id>.yaml` candidate per file. The capsule introduces no state-store record kind, no state schema-version change, no migration, and no derived document. The capsule is never compacted, relocated, or purged by this feature.
+`events.jsonl` is the append-only episode ledger inside the change folder. Each line is one schema-versioned event. The close digest is lowercase SHA-256 hex over the canonical JSON (sorted keys, no insignificant whitespace) of the pre-close event payloads; the close event itself is excluded. `candidates/` holds one `<id>.yaml` candidate per file. The capsule introduces no state-store record kind, no state schema-version change, no migration, and no derived document. The capsule is never compacted, relocated, or purged by this feature. The GH-340 additive `trackerIdentity` is an optional payload field only; it adds no event kind, writer, schema constant or state record kind, and one physical SQLite database remains M7 work under TDR-0095 C-11 while the delivered state stays per-root.
 
 The memory-record read projection stays exactly `{id, class, statement, status, path}`. It is a projection of the canonical memory-record schema and gains no field; the canonical record itself is specified in [Memory Records, Layout, and Lint](feature-memory-lint.md).
 

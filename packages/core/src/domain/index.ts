@@ -540,8 +540,8 @@ export {
   decidePeakResumes,
   decidePeakStops,
   decidePeakWatch,
-  effectivePeakSeats,
   type EffectivePeakSeat,
+  effectivePeakSeats,
   type InterruptedRecoveryAdmission,
   type PeakEpisodeIdFactory,
   type PeakExhaustionPort,
@@ -2232,6 +2232,20 @@ export {
   summarizeSupervision,
 } from "./supervise.js";
 export { protectedTouches } from "./surface-map.js";
+// GH-340 API-1: the pure multi-tracker integrations, resolution, routing and identity model.
+export {
+  computeIssueIdentity,
+  computeMembershipRevisionDigest,
+  detectProductIntegrationLegacyAmbiguity,
+  formatTrackerRef,
+  parseTrackerRef,
+  planTrackerTransfer,
+  resolveTrackerWorkItem,
+  routeTrackerOperation,
+  validateMembershipRevisionSnapshot,
+  validateProductIntegrations,
+  validateProductMembershipsDocument,
+} from "./tracker-identity.js";
 export {
   buildWorkflowCompletionEvent,
   buildWorkflowNext,
