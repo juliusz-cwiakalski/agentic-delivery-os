@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-443"
-revision: 8
-generatedBy: "contract revise@0.1.0"
+revision: 9
+generatedBy: "contract path-sync@0.1.0"
 title: "Archive, export and unpack evidence packages with video support"
 kind: "feature"
 changeType: "feat"
@@ -256,35 +256,19 @@ work:
       goal: "The final coder phase pins the GH-443 current-truth statements after the PH-04 doc-syncer edits: it updates the M6 evidence reference page, CLI command registry and the existing doc/help tests, adds the five-package minor changeset with rollback body, extends tests/checks/t5-additive-rollback.test.ts for GH-443 scope and additive-only restoration while keeping every GH-438 assertion, and verifies spec reconciliation, release additivity, inventory alignment, typecheck and boundary gates while confirming no protected path, package version or lockfile changes. PH-05 also runs the named cmd-consumer-check on the delivered tree."
       criteria: ["AC-06", "AC-07", "AC-08", "AC-09"]
       paths:
-        - "doc/planning/oss-tooling/milestones/m6/commands/evidence.md"
-        - "doc/planning/oss-tooling/cli-command-registry.md"
-        - "tests/checks/t5-current-truth.test.ts"
-        - "tests/checks/doc-conformance.test.ts"
-        - "tests/checks/help-guide-coverage.test.ts"
         - {path: ".changeset/gh-443-evidence-vault-archive-export-video-minor.md", edit: "add"}
-        - "tests/checks/t5-additive-rollback.test.ts"
       steps:
         - id: "PH-05-S01"
           action: "Update doc/planning/oss-tooling/milestones/m6/commands/evidence.md for all eight verbs (put, show, get, list, keep, archive, unpack, export), --out/--to/--from and existing flags, EVIDENCE_KINDS with video, delivery.evidence.package.v1 package format, archive/export destination refusals, unpack restore, get --out raw bytes with existing/vault-root refusals, --help, --version, ados_distribution redistributable, superseding five-verb prose; update doc/planning/oss-tooling/cli-command-registry.md evidence row to eight verbs/video; update tests/checks/t5-current-truth.test.ts (TC-05 pins and old five-verb/delivered-by-GH-438 rows), tests/checks/doc-conformance.test.ts (old GH-438 registry row) and tests/checks/help-guide-coverage.test.ts (eight verbs/new flags) to the eight-verb/video truth, preserving non-superseded pinned phrases and 44 prompt-required families with evidence at index 41."
-          paths:
-            - "doc/planning/oss-tooling/milestones/m6/commands/evidence.md"
-            - "doc/planning/oss-tooling/cli-command-registry.md"
-            - "tests/checks/t5-current-truth.test.ts"
-            - "tests/checks/doc-conformance.test.ts"
-            - "tests/checks/help-guide-coverage.test.ts"
           verify: [{cite: "cmd-docs"}]
         - id: "PH-05-S02"
           action: "Create .changeset/gh-443-evidence-vault-archive-export-video-minor.md with frontmatter exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode at minor and a non-empty summary plus Rollback paragraph describing a normal revert of the change commits including the changeset with no destructive state or schema migration; run cmd-docs, cmd-release, cmd-vault-invariants, cmd-inventory, cmd-archive, cmd-unpack, cmd-typecheck and cmd-boundaries, confirm pre-existing changesets, protected config/prompts, package versions and lockfile are unchanged, and do not self-confirm any flag."
-          paths:
-            - {path: ".changeset/gh-443-evidence-vault-archive-export-video-minor.md", edit: "add"}
           verify: [{cite: "cmd-release"}, {cite: "cmd-docs"}, {cite: "cmd-vault-invariants"}, {cite: "cmd-inventory"}, {cite: "cmd-archive"}, {cite: "cmd-unpack"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}]
         - id: "PH-05-S03"
           action: "Run the named cmd-consumer-check command on the delivered tree over the existing base-green evidence vault identity, provenance, retention and concurrency suites, content-inventory and port-contract-inventory, and t5-current-truth, doc-conformance, help-guide-coverage and reference-page-parity suites, and record the green result in this step's verify evidence as the contract flag's executed consumer check."
           verify: [{cite: "cmd-consumer-check"}]
         - id: "PH-05-S04"
           action: "Extend tests/checks/t5-additive-rollback.test.ts with GH-443 rollback-scope and additive-only assertions while keeping every GH-438 assertion intact: parse the GH-443 contract, assert the recorded revert scope equals the complete set of declared work paths across PH-01..PH-05 (including tests/checks/t5-additive-rollback.test.ts and .changeset/gh-443-evidence-vault-archive-export-video-minor.md), every declared path exists and is relative without globs, no state directory or migration path is declared, the state schema version and record kinds equal the baseline with no new migration module, the evidence vault stays host-level outside state records, and the recorded rollback plan is a normal revert of the change commits including the changeset restoring the prior tree."
-          paths:
-            - "tests/checks/t5-additive-rollback.test.ts"
           verify: [{cite: "cmd-vault-invariants"}]
       verify: [{cite: "cmd-docs"}, {cite: "cmd-release"}, {cite: "cmd-vault-invariants"}, {cite: "cmd-inventory"}, {cite: "cmd-archive"}, {cite: "cmd-unpack"}, {cite: "cmd-consumer-check"}, {cite: "cmd-typecheck"}, {cite: "cmd-boundaries"}]
       dependsOn: ["PH-04"]
