@@ -572,12 +572,13 @@ describe("TC-VGATES-074 the production budget holds with the append wired", () =
       // The delivered fenced append contract per append: read-before,
       // acquireFence, append, read-after, releaseFence — counted and asserted
       // against the append's own shape, never conflated with provider or
-      // configuration reads.
+      // configuration reads. GH-421 adds the two lane-ledger reads for the
+      // bounded substituted-seat citation (dispatch.lane and daemon.lane).
       const appends = recorder.calls.filter((call) => call === "append");
       expect(appends).toHaveLength(1);
       expect(recorder.calls.filter((call) => call === "acquireFence")).toHaveLength(1);
       expect(recorder.calls.filter((call) => call === "releaseFence")).toHaveLength(1);
-      expect(recorder.calls.filter((call) => call === "readRecords")).toHaveLength(2);
+      expect(recorder.calls.filter((call) => call === "readRecords")).toHaveLength(4);
       expect(recorder.calls.filter((call) => call === "replaceDocument")).toHaveLength(0);
       // The ledger gained exactly the one record.
       const read = readMergeGateVerifications(harness.store, VG_PROD_REF);

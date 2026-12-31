@@ -739,6 +739,64 @@ export const DISPATCH_DISABLE_PEAK_PAUSING_KEY = "lane.disable-peak-pausing" as 
 /* fact, and the injected delay vocabulary. Data and types only.              */
 /* ------------------------------------------------------------------------- */
 
+/** The bounded seat-switch entry cap on a dispatch or daemon lane record (GH-421 DEC-02). */
+export const DISPATCH_MAX_SEAT_SWITCHES = 8 as const;
+
+/** The closed causes a running lane's seat switch may carry (GH-421 DEC-02). */
+export const DISPATCH_SEAT_SWITCH_CAUSES = [
+  "peak-window",
+  "quota-exhausted",
+  "balance-below-floor",
+] as const;
+export type DispatchSeatSwitchCause = (typeof DISPATCH_SEAT_SWITCH_CAUSES)[number];
+
+/**
+ * One additive bounded seat-switch entry (GH-421 DEC-02): recorded on every
+ * active DispatchLaneRecord this invocation appends and on the terminal record,
+ * absent on pre-change records. An open switch has no endedAt; a return to the
+ * bound provider at a session boundary closes endedAt without a switched event.
+ */
+export type DispatchSeatSwitch = {
+  readonly switchId: string;
+  readonly seat: string;
+  readonly fromProvider: string;
+  readonly fromModel?: string;
+  readonly fromProfile?: string;
+  readonly toProvider: string;
+  readonly toModel: string;
+  readonly toProfile: string;
+  readonly cause: DispatchSeatSwitchCause;
+  readonly switchedAt: string;
+  readonly endedAt?: string;
+};
+
+/**
+ * One current effective seat of a switched lane (GH-421 AC-08): the seat, the
+ * substituted provider/model/profile it runs on now, whether it is substituted,
+ * and the bound provider (and bound model when recorded) it was switched from.
+ */
+export type DispatchSwitchedSeat = {
+  readonly seat: string;
+  readonly provider: string;
+  readonly model: string;
+  readonly profile: string;
+  readonly substituted: boolean;
+  readonly boundProvider: string;
+  readonly boundModel?: string;
+};
+
+/**
+ * The additive optional switched fact on the status, lanes and board surfaces
+ * (GH-421 AC-08), derived from the open seat-switch entries of the newest
+ * dispatch.lane or daemon.lane record and its lane binding set. Absent when no
+ * switch is open, so pre-change lanes and lanes without switches render
+ * byte-identically.
+ */
+export type DispatchSwitchedFact = {
+  readonly switched: true;
+  readonly seats: readonly DispatchSwitchedSeat[];
+};
+
 /** The dispatch-owned durable lane record kind and its payload schema (DM-1). */
 export const DISPATCH_LANE_RECORD_KIND = "dispatch.lane" as const;
 export const DISPATCH_LANE_PAYLOAD_SCHEMA = "delivery.dispatch.lane.v1" as const;
@@ -830,6 +888,12 @@ export type DispatchLaneRecord = {
    * and whose surfaces answer the `resolved-at-read` basis instead.
    */
   readonly seats?: DispatchLaneSeats;
+  /**
+   * The additive bounded seat switches for this lane (GH-421 DEC-02), written
+   * on every active record this invocation appends and on the terminal record.
+   * Absent on pre-change records and never inferred.
+   */
+  readonly seatSwitches?: readonly DispatchSeatSwitch[];
   /**
    * The effective version window the lane was admitted under and its origin
    * (GH-480; TDR-0091). Additive and optional: absent on a pre-change record

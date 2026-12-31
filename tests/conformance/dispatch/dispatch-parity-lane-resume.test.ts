@@ -43,6 +43,7 @@ const ACTIVE_KEYS = [
   "repository",
   "restartsConsumed",
   "schema",
+  "seatSwitches",
   "sessionId",
   "state",
   "versionWindow",

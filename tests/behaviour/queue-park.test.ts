@@ -267,6 +267,38 @@ describe("TC-PARK-004 closed condition types and one active park", () => {
     }
   }, 30_000);
 
+  test("quota-exhausted carries the reset expiry and balance-below-floor has no expiry (GH-421)", () => {
+    const RESET = "2026-11-07T12:00:00Z";
+    expect(conditionTypeForCause("quota-exhausted")).toBe("provider-window");
+    expect(conditionTypeForCause("balance-below-floor")).toBe("provider-quota");
+
+    const quota = createParkRecord({
+      ref: REF,
+      cause: "quota-exhausted",
+      condition: { type: "provider-window", expiresAt: RESET },
+      recheckMs: 60_000,
+      evaluatedAt: NOW_ISO,
+      recordedAt: NOW_ISO,
+    });
+    expect(quota.conditionType).toBe("provider-window");
+    expect(quota.condition).toEqual({ type: "provider-window", expiresAt: RESET });
+    // The limit reset is the record's until (GH-421 DEC-03).
+    expect(quota.until).toBe(RESET);
+
+    const below = createParkRecord({
+      ref: REF,
+      cause: "balance-below-floor",
+      condition: { type: "provider-quota" },
+      recheckMs: 300_000,
+      evaluatedAt: NOW_ISO,
+      recordedAt: NOW_ISO,
+    });
+    expect(below.conditionType).toBe("provider-quota");
+    expect(below.condition).toEqual({ type: "provider-quota" });
+    expect(below.until).toBeUndefined();
+    expect("until" in below).toBe(false);
+  }, 30_000);
+
   test("one active park is normal and a second active park fails closed", () => {
     const control = makeAuditStore("queue-park-one-active");
     seedEntry(control.store);

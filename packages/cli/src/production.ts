@@ -390,6 +390,7 @@ import {
   type MergeContractMetadataRead,
   type MergeCredentialFacts,
   type MergeRecordAtHeadRead,
+  type MessageDeliveryTextFacts,
   maintainHostIndex,
   measurementAggregates,
   measurementMissingSource,
@@ -623,6 +624,7 @@ import {
   type DispatchPushParityReading,
   type DispatchSeatBindingPayload,
   type DispatchSeatFactsPort,
+  type DispatchSeatSwitchCause,
   derivePushTiming,
   ECONOMICS_EXHAUSTION_OPTIONS,
   ECONOMICS_EXHAUSTION_SCHEMA_ID,
@@ -691,6 +693,9 @@ import {
   type ProjectGroupsConfig,
   type ProjectGroupValidated,
   type ProviderClock,
+  type ProviderConfiguration,
+  type ProviderObservationRecord,
+  type ProviderParkView,
   type ProviderProfileConfiguration,
   type ProviderProfilePeakRules,
   type ProviderSleep,
@@ -779,6 +784,7 @@ import {
   evaluateEffectivePeakWindow,
   evaluateProfileLifecycle,
   evaluateProviderAdmissionObservations,
+  isProviderObservationReusable,
   nominateProviderProfile,
   normaliseZoneName,
   parseAndValidateProfileConfiguration,
@@ -787,10 +793,13 @@ import {
   persistProfileTarget,
   persistProviderResolution,
   readProfileTarget,
+  readProviderObservations,
+  readProviderParkViews,
   refreshProviderObservations,
   resolveSeatBindingSet,
   type SeatBindingRecordValues,
   selectProfile,
+  substituteSeat,
   UTC_ZONE_FACTS,
   validatedSeatBindingRecordValues,
 } from "@delivery-os/core/provider";
@@ -3420,6 +3429,384 @@ export const resolveProfileContextFrom = (
  * seats (AC-F3-4, TDR-0040 A-2); `config.value.invalid` is reserved for the
  * invalid identity and the contract-violation case.
  */
+
+/** The parsed provider/profile configuration a production peak watch reads. */
+export type ProductionPeakProfiles = {
+  readonly provider: ProviderConfiguration;
+  readonly profile: ProviderProfileConfiguration;
+};
+
+/** One effective seat binding read from a production profile (GH-421). */
+export type ProductionPeakSeatBinding = {
+  readonly seat: string;
+  readonly provider: string;
+  readonly model: string;
+  readonly profile?: string;
+};
+
+/** The production condition shapes the shared watch consumes (GH-421 DEC-06). */
+export type ProductionProviderCondition =
+  | { readonly kind: "quota-exhausted"; readonly resetAt: string }
+  | { readonly kind: "balance-below-floor"; readonly topUp?: string };
+
+export type ProductionPeakWatchOptions = {
+  readonly store: StateStorePort;
+  readonly nowMs: () => number;
+  readonly newFenceToken: () => string;
+  readonly readProfiles: () => ProductionPeakProfiles | undefined;
+  readonly zoneFactsFor?: (zone: string) => ProviderZoneFacts | undefined;
+};
+
+/** One substitution request the shared watch asks production to answer (GH-421). */
+export type ProductionPeakSeatSubstitutionRequest = {
+  readonly ref: string;
+  readonly seat: string;
+  readonly provider: string;
+  readonly model: string;
+  readonly profile?: string;
+  readonly cause: DispatchSeatSwitchCause;
+  readonly nowMs: number;
+};
+
+/** The substitute production answers with, or undefined when no profile is eligible. */
+export type ProductionPeakSeatSubstitutionResult = {
+  readonly seat: string;
+  readonly toProvider: string;
+  readonly toModel: string;
+  readonly toProfile: string;
+  readonly cause?: DispatchSeatSwitchCause;
+};
+
+export type ProductionPeakWatch = {
+  readonly conditionsFor: (input: {
+    readonly profile?: string;
+    readonly provider?: string;
+    readonly nowMs: number;
+  }) => ProductionProviderCondition | undefined;
+  readonly availabilityFor: (profile: string | undefined, provider: string) => boolean | undefined;
+  readonly unexpiredStandingPark: (
+    ref: string,
+  ) => { readonly cause: string; readonly until?: string } | undefined;
+  readonly parkedRefs: () => readonly string[];
+  readonly seatsForProfile: (
+    profileName: string | undefined,
+  ) => readonly ProductionPeakSeatBinding[];
+  readonly providersForProfile: (profileName: string | undefined) => readonly string[] | undefined;
+  readonly seatSubstitute: (
+    request: ProductionPeakSeatSubstitutionRequest,
+  ) => ProductionPeakSeatSubstitutionResult | undefined;
+};
+
+/**
+ * The production peak-watch seams (GH-421): one composition-independent home
+ * for the recorded provider-ledger condition lookup (`provider.park` and
+ * `provider.observation`), the all-cause availability closure, the queue-park
+ * standing/occupancy reads, and the per-profile seat bindings/substitution
+ * seam. The dispatch-owned watch and the resident daemon watch both bind
+ * these; tests drive the same functions over a real store.
+ */
+export const createProductionPeakWatch = (
+  options: ProductionPeakWatchOptions,
+): ProductionPeakWatch => {
+  const modelProviderOf = (model: string): string | undefined => {
+    const slash = model.indexOf("/");
+    return slash > 0 ? model.slice(0, slash) : undefined;
+  };
+  const profileOf = (profiles: ProductionPeakProfiles | undefined, name: string | undefined) =>
+    profiles === undefined || name === undefined ? undefined : profiles.profile.profiles[name];
+  const providerNamesFor = (
+    input: { readonly profile?: string; readonly provider?: string },
+    profiles: ProductionPeakProfiles | undefined,
+  ): readonly string[] => {
+    const provider = input.provider;
+    if (provider !== undefined && provider.length > 0) return [provider];
+    const names = new Set<string>();
+    const profile = profileOf(profiles, input.profile);
+    if (profile !== undefined) {
+      for (const provider of profile.providers) names.add(provider);
+      for (const seat of Object.values(profile.seats)) {
+        const provider = modelProviderOf(seat.model);
+        if (provider !== undefined) names.add(provider);
+      }
+    }
+    if (names.size === 0 && profiles !== undefined) {
+      for (const name of Object.keys(profiles.provider.entries)) names.add(name);
+    }
+    return [...names];
+  };
+  const floorFailureClass = (failureClass: string | undefined): boolean =>
+    failureClass !== undefined &&
+    (failureClass.startsWith("below-floor") || failureClass.startsWith("account-unavailable"));
+  const quotaResetOfObservation = (
+    record: ProviderObservationRecord,
+    nowMs: number,
+  ): string | undefined => {
+    if (record.condition !== "quota-exhausted") return undefined;
+    if (record.failureClass === "reset_missing") return undefined;
+    const limits = record.limits.filter((limit) => limit.type === "TOKENS_LIMIT");
+    if (limits.length === 0) return undefined;
+    const crossed = limits.filter((limit) => limit.percentage >= 100);
+    const pool = crossed.length > 0 ? crossed : limits;
+    const resets = pool
+      .map((limit) => limit.resetEpochMs)
+      .filter((reset): reset is number => reset !== undefined && Number.isFinite(reset));
+    if (resets.length === 0) return undefined;
+    const earliest = Math.min(...resets);
+    return earliest > nowMs ? new Date(earliest).toISOString() : undefined;
+  };
+  const conditionForObservation = (
+    record: ProviderObservationRecord,
+    nowMs: number,
+  ): ProductionProviderCondition | undefined => {
+    if (!isProviderObservationReusable({ record, nowMs })) return undefined;
+    const failureClass = record.failureClass;
+    const floorFailure = floorFailureClass(failureClass);
+    const floorEvidence =
+      record.condition === "quota-exhausted" &&
+      record.balance !== undefined &&
+      record.floor !== undefined;
+    if (floorFailure || floorEvidence) {
+      return {
+        kind: "balance-below-floor",
+        topUp: floorFailure && failureClass !== undefined ? failureClass : "below-floor:top-up",
+      };
+    }
+    if (record.condition === "quota-exhausted") {
+      const resetAt = quotaResetOfObservation(record, nowMs);
+      if (resetAt !== undefined) return { kind: "quota-exhausted", resetAt };
+    }
+    return undefined;
+  };
+  const conditionForPark = (
+    view: ProviderParkView,
+    nowMs: number,
+  ): ProductionProviderCondition | undefined => {
+    if (view.subjectKind !== "provider" || view.state !== "active") return undefined;
+    const failureClass = view.evidence.failureClass;
+    if (floorFailureClass(failureClass)) {
+      return {
+        kind: "balance-below-floor",
+        topUp: failureClass ?? "below-floor:top-up",
+      };
+    }
+    const quota = view.cause === "quota-exhausted" || view.conditions.includes("quota-exhausted");
+    if (!quota) return undefined;
+    const observedReset = view.evidence.resetEpochMs;
+    const expiresMs = Date.parse(view.expiresAt);
+    const resetMs =
+      Number.isFinite(expiresMs) && expiresMs > nowMs
+        ? expiresMs
+        : observedReset !== undefined && Number.isFinite(observedReset) && observedReset > nowMs
+          ? observedReset
+          : undefined;
+    return resetMs === undefined
+      ? undefined
+      : { kind: "quota-exhausted", resetAt: new Date(resetMs).toISOString() };
+  };
+  const conditionsFor = (input: {
+    readonly profile?: string;
+    readonly provider?: string;
+    readonly nowMs: number;
+  }): ProductionProviderCondition | undefined => {
+    const profiles = options.readProfiles();
+    const names = providerNamesFor(input, profiles);
+    if (names.length === 0) return undefined;
+    const parksRead = readProviderParkViews(options.store, input.nowMs);
+    const observationsRead = readProviderObservations(options.store);
+    let quota: ProductionProviderCondition | undefined;
+    for (const providerName of names) {
+      let providerCondition: ProductionProviderCondition | undefined;
+      if (parksRead.ok) {
+        for (const view of parksRead.value) {
+          if (view.subjectKind !== "provider" || view.subjectName !== providerName) continue;
+          const condition = conditionForPark(view, input.nowMs);
+          if (condition === undefined) continue;
+          if (condition.kind === "balance-below-floor") return condition;
+          providerCondition ??= condition;
+        }
+      }
+      if (observationsRead.ok) {
+        const record = observationsRead.value.find(
+          (candidate) => candidate.providerName === providerName,
+        );
+        if (record !== undefined) {
+          const condition = conditionForObservation(record, input.nowMs);
+          if (condition !== undefined) {
+            if (condition.kind === "balance-below-floor") return condition;
+            providerCondition ??= condition;
+          }
+        }
+      }
+      if (providerCondition !== undefined) quota ??= providerCondition;
+    }
+    return quota;
+  };
+  const availabilityFor = (profile: string | undefined, provider: string): boolean | undefined => {
+    const now = options.nowMs();
+    if (
+      conditionsFor({
+        ...(profile === undefined ? {} : { profile }),
+        provider,
+        nowMs: now,
+      }) !== undefined
+    ) {
+      return false;
+    }
+    const parksRead = readProviderParkViews(options.store, now);
+    if (!parksRead.ok) return undefined;
+    if (
+      parksRead.value.some(
+        (view) =>
+          view.subjectKind === "provider" &&
+          view.subjectName === provider &&
+          view.state === "active",
+      )
+    ) {
+      return false;
+    }
+    const observationsRead = readProviderObservations(options.store);
+    if (!observationsRead.ok) return undefined;
+    const record = observationsRead.value.find((candidate) => candidate.providerName === provider);
+    if (record !== undefined && isProviderObservationReusable({ record, nowMs: now })) {
+      return record.condition === "clear";
+    }
+    return true;
+  };
+  const unexpiredStandingPark = (
+    ref: string,
+  ): { readonly cause: string; readonly until?: string } | undefined => {
+    const read = readQueueParks(options.store);
+    if (!read.ok) return undefined;
+    const now = options.nowMs();
+    for (let index = read.records.length - 1; index >= 0; index -= 1) {
+      const park = read.records[index];
+      if (
+        park === undefined ||
+        park.ref !== ref ||
+        (park.cause !== "peak-window" &&
+          park.cause !== "quota-exhausted" &&
+          park.cause !== "balance-below-floor")
+      ) {
+        continue;
+      }
+      if (park.recoveryState !== "parked" && park.recoveryState !== "clear-observed") {
+        return undefined;
+      }
+      if (park.cause === "balance-below-floor") return { cause: park.cause };
+      const untilMs = park.until === undefined ? undefined : Date.parse(park.until);
+      if (untilMs !== undefined && Number.isFinite(untilMs) && untilMs > now) {
+        return {
+          cause: park.cause,
+          ...(park.until === undefined ? {} : { until: park.until }),
+        };
+      }
+      return undefined;
+    }
+    return undefined;
+  };
+  const parkedRefs = (): readonly string[] => {
+    const read = readQueueParks(options.store);
+    if (!read.ok) return [];
+    const latest = new Map<string, QueueParkRecord>();
+    for (const record of read.records) {
+      if (
+        record.cause !== "peak-window" &&
+        record.cause !== "quota-exhausted" &&
+        record.cause !== "balance-below-floor"
+      ) {
+        continue;
+      }
+      latest.set(record.ref, record);
+    }
+    const now = options.nowMs();
+    const occupied: string[] = [];
+    for (const [ref, park] of latest) {
+      if (park.recoveryState !== "parked" && park.recoveryState !== "clear-observed") continue;
+      if (park.cause === "balance-below-floor") {
+        occupied.push(ref);
+        continue;
+      }
+      const untilMs = park.until === undefined ? Number.NaN : Date.parse(park.until);
+      if (Number.isFinite(untilMs) && untilMs > now) occupied.push(ref);
+    }
+    return occupied;
+  };
+  const seatsForProfile = (
+    profileName: string | undefined,
+  ): readonly ProductionPeakSeatBinding[] => {
+    const profile = profileOf(options.readProfiles(), profileName);
+    if (profile === undefined || profileName === undefined) return [];
+    const seats: ProductionPeakSeatBinding[] = [];
+    for (const [seatName, seat] of Object.entries(profile.seats)) {
+      const provider = modelProviderOf(seat.model);
+      if (provider === undefined) continue;
+      seats.push({ seat: seatName, provider, model: seat.model, profile: profileName });
+    }
+    return seats;
+  };
+  const providersForProfile = (profileName: string | undefined): readonly string[] | undefined =>
+    profileOf(options.readProfiles(), profileName)?.providers;
+  const seatSubstitute: ProductionPeakWatch["seatSubstitute"] = (request) => {
+    const profiles = options.readProfiles();
+    if (profiles === undefined) return undefined;
+    const zoneFactsFor = options.zoneFactsFor ?? productionZoneFactsFor();
+    const baseProbe = createResolvedProviderProbe(
+      profiles.provider.entries,
+      options.nowMs(),
+      zoneFactsFor,
+      {
+        store: options.store,
+        ...(profiles.profile.watch === undefined ? {} : { watch: profiles.profile.watch }),
+      },
+    );
+    const probe = {
+      probe: (providerName: string) =>
+        providerName === request.provider
+          ? {
+              available: false,
+              condition: request.cause,
+              blockers: [
+                {
+                  kind: "condition" as const,
+                  value: request.cause,
+                  detail: `provider ${providerName} ${request.cause}`,
+                },
+              ],
+              source: `watch:${request.cause}`,
+              recordedUnavailable: true,
+            }
+          : baseProbe.probe(providerName),
+    };
+    const result = substituteSeat({
+      profiles: profiles.profile,
+      probe,
+      nowMs: options.nowMs(),
+      seat: request.seat,
+      fromModel: request.model,
+      ...(request.profile === undefined ? {} : { fromProfile: request.profile }),
+      zoneFacts: zoneFactsFor,
+    });
+    return result === undefined
+      ? undefined
+      : {
+          seat: result.seat,
+          toProvider: result.toProvider,
+          toModel: result.toModel,
+          toProfile: result.toProfile,
+          cause: request.cause,
+        };
+  };
+  return {
+    conditionsFor,
+    availabilityFor,
+    unexpiredStandingPark,
+    parkedRefs,
+    seatsForProfile,
+    providersForProfile,
+    seatSubstitute,
+  };
+};
+
 export type HarnessProfileContext = {
   readonly profile: HarnessProfileView;
   readonly selection: HarnessSelectionView;
@@ -6501,6 +6888,32 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      */
     const daemonDirectory = stateDirectory;
     const daemonConfiguration = readDaemonConfiguration(daemonDirectory);
+    /**
+     * The current provider/profile configuration for the production peak-watch
+     * seams (GH-421): read fresh per observation so a configuration change
+     * reaches the watch, the substitute seam, and the seat bindings.
+     */
+    const readProductionProviderProfiles = (): ProductionPeakProfiles | undefined => {
+      const acquired = acquireProjectConfiguration(gitRootForConfig());
+      if (!acquired.ok) return undefined;
+      const resolved = resolveConfig({ sources: acquired.sources });
+      if (!resolved.ok) return undefined;
+      const providerParsed = parseAndValidateProviderConfiguration(resolved.value.values);
+      if (!providerParsed.ok) return undefined;
+      const profileParsed = parseAndValidateProfileConfiguration(
+        resolved.value.values,
+        providerParsed.config,
+      );
+      if (!profileParsed.ok) return undefined;
+      return { provider: providerParsed.config, profile: profileParsed.config };
+    };
+    const productionPeakWatch = createProductionPeakWatch({
+      store,
+      nowMs,
+      newFenceToken,
+      readProfiles: () => readProductionProviderProfiles(),
+      zoneFactsFor: productionZoneFactsFor(),
+    });
     let runDaemonLandingDuty: (() => Promise<unknown>) | undefined;
     const daemonRuntime = ((): DaemonCommandRuntime => {
       if (daemonConfiguration === undefined) {
@@ -6588,6 +7001,67 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               transport: providerQuotaTransport,
               mappings: createProviderWatchMappings(),
             };
+          },
+        },
+        // GH-421: the resident daemon watch shares the production peak-watch
+        // seams with the dispatch-owned watch. It runs in supervise-only mode
+        // when no lane executor is composed, so the watch still observes the
+        // in-flight lanes and switches or parks them.
+        supervision: {
+          nextAction: () => undefined,
+          claim: () => ({ ok: false as const, code: "queue.precondition.unmet" }),
+          release: () => false,
+          peakPause: {
+            parkedRefs: productionPeakWatch.parkedRefs,
+            rulesFor: (profile: string) => peakRulesFor(profile),
+            zoneFactsFor: productionZoneFactsFor(),
+            nowMs,
+            nowIso,
+            stop: async ({ ref, sessionId, graceDeadline }) => {
+              const resolution = resolveProductionHarnessSettings();
+              if (!resolution.ok) return "session-state-not-preserved" as const;
+              const lanes = readDaemonLanes(store);
+              const matches = lanes.ok
+                ? lanes.records.filter(
+                    (lane) =>
+                      lane.ref === ref && (sessionId === undefined || lane.sessionId === sessionId),
+                  )
+                : [];
+              const record = matches.at(-1);
+              const effectiveSessionId = record?.sessionId ?? sessionId;
+              if (effectiveSessionId === undefined) {
+                return "session-state-not-preserved" as const;
+              }
+              const kind = harnessKindOf(record?.harnessKind) ?? resolution.settings.kind;
+              const terminate = harnessFor(kind).terminate;
+              if (terminate === undefined) return "session-state-not-preserved" as const;
+              const deadlineMs = Date.parse(graceDeadline);
+              const graceMs = Number.isFinite(deadlineMs) ? Math.max(0, deadlineMs - nowMs()) : 0;
+              const terminated = await terminate({
+                handle: {
+                  harnessKind: kind,
+                  sessionId: effectiveSessionId,
+                  treeRoot: cwd,
+                  workItemRef: ref,
+                  ...(record?.processId === undefined ? {} : { pid: record.processId }),
+                },
+                graceMs,
+              });
+              if (!terminated.ok || !terminated.value.terminated) {
+                return "session-state-not-preserved" as const;
+              }
+              return terminated.value.escalated
+                ? ("session-state-not-preserved" as const)
+                : ("preserved" as const);
+            },
+            appendPark: (record) => appendQueueParkRecord(record),
+            newEpisodeId: () => `peak-${newFenceToken()}`,
+            seatsForProfile: productionPeakWatch.seatsForProfile,
+            providersForProfile: productionPeakWatch.providersForProfile,
+            seatSubstitute: productionPeakWatch.seatSubstitute,
+            conditionsFor: productionPeakWatch.conditionsFor,
+            availabilityFor: productionPeakWatch.availabilityFor,
+            newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}-${newFenceToken()}`,
           },
         },
       });
@@ -9398,6 +9872,52 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       processPort: qualityGatesOwnershipPort.processPort,
       nowMs,
     });
+    /**
+     * Read the change's newest lane seat-switch entries and derive the bounded
+     * substituted-seat report entries over the injected clock (GH-421 AC-10/AC-11).
+     */
+    const substitutedSeatsFor = (
+      ref: string,
+    ): NonNullable<MessageDeliveryTextFacts["substitutedSeats"]> => {
+      const dispatchRead = readDispatchLanes(store);
+      const daemonRead = readDaemonLanes(store);
+      const newestDispatch = dispatchRead.ok
+        ? latestDispatchLaneFor(dispatchRead.records, ref)
+        : undefined;
+      const newestDaemon = daemonRead.ok
+        ? [...daemonRead.records].reverse().find((record) => record.ref === ref)
+        : undefined;
+      const dispatchSwitches = newestDispatch?.seatSwitches ?? [];
+      const daemonSwitches = newestDaemon?.seatSwitches ?? [];
+      const chosen =
+        dispatchSwitches.length === 0
+          ? daemonSwitches
+          : daemonSwitches.length === 0
+            ? dispatchSwitches
+            : Date.parse(newestDaemon?.recordedAt ?? "") >
+                Date.parse(newestDispatch?.recordedAt ?? "")
+              ? daemonSwitches
+              : dispatchSwitches;
+      const now = nowMs();
+      return chosen.map((entry) => {
+        const switchedMs = Date.parse(entry.switchedAt);
+        const endedMs = entry.endedAt === undefined ? now : Date.parse(entry.endedAt);
+        const durationSeconds =
+          Number.isFinite(switchedMs) && Number.isFinite(endedMs)
+            ? Math.max(0, Math.floor((endedMs - switchedMs) / 1000))
+            : 0;
+        return {
+          seat: entry.seat,
+          fromProvider: entry.fromProvider,
+          ...(entry.fromModel === undefined ? {} : { fromModel: entry.fromModel }),
+          toProvider: entry.toProvider,
+          toModel: entry.toModel,
+          toProfile: entry.toProfile,
+          cause: entry.cause,
+          durationSeconds,
+        };
+      });
+    };
     const gatesResourceResolution = resolveProductionResources();
     const gates = createVerifyGatesCommandRuntime({
       ciWaitMs: configuredCiWaitMs,
@@ -10122,8 +10642,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           },
         },
       },
+      readSubstitutedSeats: (changeRef) => substitutedSeatsFor(changeRef),
     });
-
     /** The declared integration base the checkout's base reference resolves to. */
     const mergeBaseRef = CLOSEOUT_INTEGRATION_BASE;
     /**
@@ -10504,6 +11024,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           ...(landingFacts?.pullRequest === undefined
             ? {}
             : { pullRequest: landingFacts.pullRequest }),
+          ...(landingFacts?.substitutedSeats === undefined
+            ? {}
+            : { substitutedSeats: landingFacts.substitutedSeats }),
         },
       };
     };
@@ -12504,22 +13027,66 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * an unresolvable context means a caller-supplied agent is refused, never
      * silently bound.
      */
-    // Resolved once per composition instance and reused for every spawn of the
-    // run, so the context the port resolves cannot drift from the one admission
-    // read (review F-8; the composition holds one dispatch per instance).
-    let dispatchProfileContext: HarnessProfileContext | undefined;
-    let profileContextResolved = false;
-    const resolveProfileContext = (): HarnessProfileContext | undefined => {
-      if (profileContextResolved) return dispatchProfileContext;
-      profileContextResolved = true;
+    // GH-421 DEC-06: resolve profile context per spawn or seat switch instead
+    // of caching one context across switches. The active seat substitutions are
+    // keyed by seat (one entry per switched seat) and set by the dispatch
+    // watch's onSeatSwitch callback; onSeatReturn replaces them with the open
+    // switch seats the watch reports.
+    let activeSeatSubstitutions: Readonly<
+      Record<string, { readonly toModel: string; readonly toProfile: string }>
+    > = {};
+    /**
+     * GH-421 RFIND-37: seed the production seat-substitution overlay from the
+     * newest dispatch lane record's open seatSwitches before the first
+     * spawn/resume, so a carried open switch binds invocation start until
+     * availabilityFor closes it between sessions.
+     */
+    const seedSeatSubstitutionsFor = (ref: string, repository: string): void => {
+      const seeded: Record<string, { readonly toModel: string; readonly toProfile: string }> = {};
+      const lanes = readDispatchLanes(store);
+      if (lanes.ok) {
+        for (let index = lanes.records.length - 1; index >= 0; index -= 1) {
+          const candidate = lanes.records[index];
+          if (candidate === undefined) continue;
+          if (candidate.ref !== ref || candidate.repository !== repository) continue;
+          for (const entry of candidate.seatSwitches ?? []) {
+            if (entry.endedAt !== undefined) continue;
+            seeded[entry.seat] = { toModel: entry.toModel, toProfile: entry.toProfile };
+          }
+          break;
+        }
+      }
+      activeSeatSubstitutions = seeded;
+    };
+    /**
+     * GH-421 RFIND-39: the bound (un-substituted) profile context is the
+     * composition's true bound binding, exposed separately from the effective
+     * per-seat substitution overlay so a closed carried switch returns to the
+     * bound provider rather than to a frozen overlaid binding.
+     */
+    const resolveBoundProfileContext = (): HarnessProfileContext | undefined => {
       const acquired = acquireProjectConfiguration(gitRootForConfig());
       if (!acquired.ok) return undefined;
       const resolved = resolveConfig({ sources: acquired.sources });
       if (!resolved.ok) return undefined;
-      dispatchProfileContext = resolveProfileContextFrom(resolved.value.values, nowMs(), {
-        store,
-      });
-      return dispatchProfileContext;
+      return resolveProfileContextFrom(resolved.value.values, nowMs(), { store });
+    };
+    const resolveProfileContext = (): HarnessProfileContext | undefined => {
+      const base = resolveBoundProfileContext();
+      if (base === undefined) return undefined;
+      const entries = Object.entries(activeSeatSubstitutions).filter(
+        ([seat]) => base.profile.seats[seat] !== undefined,
+      );
+      if (entries.length === 0) return base;
+      const seatModels = { ...base.selection.seatModels };
+      for (const [seat, substitution] of entries) seatModels[seat] = substitution.toModel;
+      return {
+        ...base,
+        selection: {
+          ...base.selection,
+          seatModels,
+        },
+      };
     };
 
     const providerQuotaTransport = facts.providerQuotaTransport ?? createProviderQuotaTransport();
@@ -13926,8 +14493,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       harnessAgent: () => "pm",
       // The deterministic fresh-spawn title is a composition fact.
       freshTitle: (ref) => spawnTitleFor(ref),
-      harnessBinding: () => {
-        const context = resolveProfileContext();
+      harnessBinding: (_ref) => {
+        // The binding itself is the true bound binding, and the dispatch layer
+        // applies the carried switch from the lane record. Seeding the
+        // substitution overlay happens after the claim so this pre-claim read
+        // never consumes a transient ledger tear from the claim-fence retry.
+        const context = resolveBoundProfileContext();
         if (context === undefined) return undefined;
         const resolved = resolveBinding(context.profile, context.selection, "pm");
         return resolved.outcome === "binding" ? resolved.binding : undefined;
@@ -14038,7 +14609,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             sessionActivityRead: sessionActivityReadFor(settings),
             supportsSessionIntrospection: supportsSessionIntrospectionFor(),
           });
-          if (claim.ok) return claim;
+          if (claim.ok) {
+            seedSeatSubstitutionsFor(ref, repository);
+            return claim;
+          }
           if (claim.kind === "internal") {
             if (!resume) {
               return {
@@ -14161,28 +14735,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             }
             return { ok: true as const };
           },
-          unexpiredStandingPark: (ref: string) => {
-            const read = readQueueParks(store);
-            if (!read.ok) return undefined;
-            for (let index = read.records.length - 1; index >= 0; index -= 1) {
-              const park = read.records[index];
-              if (park === undefined || park.ref !== ref || park.cause !== "peak-window") {
-                continue;
-              }
-              if (park.recoveryState !== "parked" && park.recoveryState !== "clear-observed") {
-                return undefined;
-              }
-              const untilMs = park.until === undefined ? undefined : Date.parse(park.until);
-              if (untilMs !== undefined && Number.isFinite(untilMs) && untilMs > nowMs()) {
-                return {
-                  cause: park.cause,
-                  ...(park.until === undefined ? {} : { until: park.until }),
-                };
-              }
-              return undefined;
-            }
-            return undefined;
-          },
+          unexpiredStandingPark: (ref: string) => productionPeakWatch.unexpiredStandingPark(ref),
+          conditionsFor: productionPeakWatch.conditionsFor,
+          availabilityFor: productionPeakWatch.availabilityFor,
+          seatsForLane: ({ profile }) => productionPeakWatch.seatsForProfile(profile),
           stop,
           appendPark: appendParkRecord,
           appendRecovery: appendParkRecord,
@@ -14211,6 +14767,30 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 askedAt: nowIso(),
               });
             }
+          },
+          // GH-421 DEC-06: the app layer injects the profile engine's pure
+          // seat-substitution seam; the shared production watch re-reads
+          // configuration per switch and evaluates it over recorded availability
+          // and the clock.
+          seatSubstitute: productionPeakWatch.seatSubstitute,
+          newSwitchId: (entry) => `switch-${entry.ref}-${entry.seat}-${newFenceToken()}`,
+          onSeatSwitch: ({ decision }) => {
+            activeSeatSubstitutions = {
+              ...activeSeatSubstitutions,
+              [decision.seat]: {
+                toModel: decision.toModel,
+                toProfile: decision.toProfile,
+              },
+            };
+          },
+          onSeatReturn: ({ seatSwitches }) => {
+            const open: Record<string, { readonly toModel: string; readonly toProfile: string }> =
+              {};
+            for (const entry of seatSwitches) {
+              if (entry.endedAt !== undefined) continue;
+              open[entry.seat] = { toModel: entry.toModel, toProfile: entry.toProfile };
+            }
+            activeSeatSubstitutions = open;
           },
         };
       })(),
@@ -21149,6 +21729,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             mitigation: risk.mitigation,
           })),
           ...(squash === undefined ? {} : { squash }),
+          ...(() => {
+            const substitutedSeats = substitutedSeatsFor(ref);
+            return substitutedSeats.length === 0 ? {} : { substitutedSeats };
+          })(),
         };
       },
       readCommitTelemetry: async (sha) => {

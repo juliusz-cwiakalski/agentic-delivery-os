@@ -173,7 +173,10 @@ export {
   resolveProfileForSpawn,
   runProfileSpawn,
   scoreProfileTask,
+  type SeatSubstitutionInput,
+  type SeatSubstitutionResult,
   selectProfile,
+  substituteSeat,
   targetSeatName,
 } from "./profile.js";
 export {

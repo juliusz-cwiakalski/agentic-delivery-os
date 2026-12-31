@@ -247,6 +247,8 @@ export type DaemonComposition = {
      * nomination predicate; absent keeps the delivered behavior.
      */
     readonly nominate?: Parameters<typeof runSupervisionCycle>[0]["ports"]["nominate"];
+    /** GH-421: the shared switch-or-park watch ports the supervision cycle consumes. */
+    readonly peakPause?: Parameters<typeof runSupervisionCycle>[0]["ports"]["peakPause"];
   };
   /** The daemon's effect-detection duty (one bounded query per unresolved effect). */
   readonly detectEffects?: () => Promise<unknown>;
@@ -1007,15 +1009,31 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
           }),
           descriptor: composition.lane.descriptor,
         }));
+  /**
+   * GH-421: the peak-pause watch runs in supervise-only mode too, so a
+   * composition that mounts `supervision.peakPause` without a lane executor
+   * still supervises its lanes. The unavailable executor keeps the cycle's
+   * supervise-only verdict: no claim, no start, no launch.
+   */
+  const unavailableExecutor: LaneExecutorPort = {
+    availability: () => ({ available: false, reason: "lane-executor-unavailable" }),
+    start: async () => undefined,
+    observe: async () => ({ observable: false, progress: "unknown", done: false }),
+    collect: async () => ({ ok: false }),
+    resume: async () => false,
+  };
+  const supervisionExecutor =
+    laneExecutor ??
+    (composition.supervision?.peakPause === undefined ? undefined : unavailableExecutor);
   const supervise =
-    laneExecutor === undefined
+    supervisionExecutor === undefined
       ? undefined
       : async () =>
           runSupervisionCycle({
             store: composition.store,
             fenceToken: composition.newFenceToken(),
             ports: {
-              executor: laneExecutor,
+              executor: supervisionExecutor,
               nextAction: composition.supervision?.nextAction ?? (() => undefined),
               claim:
                 composition.supervision?.claim ??
@@ -1027,6 +1045,9 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
               ...(composition.supervision?.nominate === undefined
                 ? {}
                 : { nominate: composition.supervision.nominate }),
+              ...(composition.supervision?.peakPause === undefined
+                ? {}
+                : { peakPause: composition.supervision.peakPause }),
               nowIso,
               launchIdentity: {
                 newLaunchToken: () => `launch-${composition.newFenceToken()}`,

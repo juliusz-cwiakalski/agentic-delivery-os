@@ -39,7 +39,8 @@ const isBatteryOnly = (cause: QueueParkCause): boolean =>
   (QUEUE_BATTERY_ONLY_PARK_CAUSES as readonly string[]).includes(cause);
 
 const parkArgsFor = (cause: QueueParkCause): readonly string[] => {
-  const untilCarrying = cause === "provider-window" || cause === "peak-window";
+  const untilCarrying =
+    cause === "provider-window" || cause === "peak-window" || cause === "quota-exhausted";
   return [
     "queue",
     "release",

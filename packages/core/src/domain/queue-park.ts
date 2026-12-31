@@ -262,25 +262,34 @@ export const createParkRecord = (input: {
   readonly stoppedAt?: string;
   readonly preservation?: QueueParkPreservation;
   readonly episodeId?: string;
-}): QueueParkRecord => ({
-  schema: "delivery.queue.park.v1",
-  ref: input.ref,
-  ...(input.repository === undefined ? {} : { repository: input.repository }),
-  cause: input.cause,
-  conditionType: conditionTypeForCause(input.cause),
-  condition: input.condition,
-  recheckMs: input.recheckMs,
-  evaluatedAt: input.evaluatedAt,
-  recoveryState: "parked",
-  recordedAt: input.recordedAt,
-  ...(input.providerProfile === undefined ? {} : { providerProfile: input.providerProfile }),
-  ...(input.until === undefined ? {} : { until: input.until }),
-  ...(input.graceDeadline === undefined ? {} : { graceDeadline: input.graceDeadline }),
-  ...(input.windowEnd === undefined ? {} : { windowEnd: input.windowEnd }),
-  ...(input.stoppedAt === undefined ? {} : { stoppedAt: input.stoppedAt }),
-  ...(input.preservation === undefined ? {} : { preservation: input.preservation }),
-  ...(input.episodeId === undefined ? {} : { episodeId: input.episodeId }),
-});
+}): QueueParkRecord => {
+  // GH-421: a `quota-exhausted` park's `until` is the limit reset carried by
+  // its expiry-carrying provider-window condition; an explicit until wins.
+  const until =
+    input.until ??
+    (input.cause === "quota-exhausted" && input.condition.type === "provider-window"
+      ? input.condition.expiresAt
+      : undefined);
+  return {
+    schema: "delivery.queue.park.v1",
+    ref: input.ref,
+    ...(input.repository === undefined ? {} : { repository: input.repository }),
+    cause: input.cause,
+    conditionType: conditionTypeForCause(input.cause),
+    condition: input.condition,
+    recheckMs: input.recheckMs,
+    evaluatedAt: input.evaluatedAt,
+    recoveryState: "parked",
+    recordedAt: input.recordedAt,
+    ...(input.providerProfile === undefined ? {} : { providerProfile: input.providerProfile }),
+    ...(until === undefined ? {} : { until }),
+    ...(input.graceDeadline === undefined ? {} : { graceDeadline: input.graceDeadline }),
+    ...(input.windowEnd === undefined ? {} : { windowEnd: input.windowEnd }),
+    ...(input.stoppedAt === undefined ? {} : { stoppedAt: input.stoppedAt }),
+    ...(input.preservation === undefined ? {} : { preservation: input.preservation }),
+    ...(input.episodeId === undefined ? {} : { episodeId: input.episodeId }),
+  };
+};
 
 const transition = (
   record: QueueParkRecord,

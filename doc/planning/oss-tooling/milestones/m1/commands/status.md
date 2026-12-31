@@ -154,3 +154,16 @@ The hold is resolved from `<PREFIX>_OWNER_HOLD` and the host-wide marker
 `<host root>/owner-hold`, where the host root is an absolute `<PREFIX>_STATE_DIR`
 when set and otherwise `<home>/<stateDirectoryName>`; there is no marker-path
 override, and the hold never narrows to one product.
+
+## Lane parks and seat switches
+
+The lanes/parked-work sections report lane peak parks over the closed reason
+set `STATUS_LANE_PARK_REASONS` = `peak-window | owner-hold | quota-exhausted |
+balance-below-floor` (GH-421, TDR-0103). A `peak-window` park carries its
+effective window end as `until`, a `quota-exhausted` park carries its limit
+reset as `until`, and a `balance-below-floor` park carries no expiry and no
+automatic resume. A lane with an open seat switch is reported as switched with
+its current effective seats, and every `dispatch.attempt/switched` frame is
+carried under event taxonomy v3. No section, state, finding code, schema
+version, or exit changes; a digest with no lane park or switch is byte-identical
+to the delivered output.

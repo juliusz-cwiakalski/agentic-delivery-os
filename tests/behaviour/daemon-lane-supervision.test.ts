@@ -28,7 +28,7 @@ import {
   type QuotaTransport,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
-import { classifyLaneProgress } from "../../packages/core/src/domain/daemon-lane";
+import { classifyLaneProgress, shapeDaemonLane } from "../../packages/core/src/domain/daemon-lane";
 import { computeQueueSchedule } from "../../packages/core/src/domain/index";
 import {
   createProviderObservationRefresher,
@@ -1192,6 +1192,65 @@ describe("GH-420 resident-daemon provider observation duty", () => {
       expect(activeProviderParks(store).map((park) => park.name)).toEqual(["provider:cp"]);
       await composed.stop({ mode: "immediate" });
       releaseWake?.();
+    } finally {
+      removeRoot(root);
+    }
+  });
+});
+
+describe("GH-421 the daemon lane carries seatSwitches forward as additive bounded state", () => {
+  test("a previous lane record's seatSwitches ride the new delivering, liveness, and terminal records", async () => {
+    const { root, store } = isolation();
+    try {
+      const switched = {
+        switchId: "switch-GH-238-pm-1",
+        seat: "pm",
+        fromProvider: "coding-plan",
+        fromModel: "coding-plan/claude-opus",
+        fromProfile: "delivery",
+        toProvider: "deepseek",
+        toModel: "deepseek/deepseek-reasoner",
+        toProfile: "backup",
+        cause: "peak-window" as const,
+        switchedAt: "2026-11-08T09:00:00Z",
+      };
+      const previous = shapeDaemonLane({
+        ref: "GH-238",
+        state: "completed",
+        harnessKind: "opencode",
+        sessionId: "session-previous",
+        spawnOrdinal: 1,
+        providerProfile: "delivery",
+        seatSwitches: [switched],
+        recordedAt: NOW,
+      });
+      expect(appendDaemonLane(store, "fence", previous).ok).toBe(true);
+      const fake = executor({
+        observation: { observable: true, progress: "progressing", done: true },
+      });
+      const result = await runSupervisionCycle({
+        store,
+        fenceToken: "fence",
+        ports: {
+          executor: fake.port,
+          nextAction: () => action,
+          claim: () => ({ ok: true, leaseId: "lease-switch" }),
+          release: () => true,
+          nowIso: () => NOW,
+        },
+      });
+      expect(result.mode).toBe("completed");
+      const lanes = readDaemonLanes(store);
+      expect(lanes.ok).toBe(true);
+      if (!lanes.ok) return;
+      expect(lanes.latest?.seatSwitches).toEqual([switched]);
+      expect(
+        lanes.records
+          .filter((record) => record.spawnOrdinal === 2)
+          .every((record) =>
+            record.seatSwitches?.some((entry) => entry.switchId === switched.switchId),
+          ),
+      ).toBe(true);
     } finally {
       removeRoot(root);
     }

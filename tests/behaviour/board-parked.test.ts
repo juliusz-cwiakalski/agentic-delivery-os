@@ -11,6 +11,31 @@ import {
   ownerHoldPark,
   peakPark,
 } from "../fixtures/board/sections";
+import {
+  BOARD_BALANCE_BELOW_FLOOR_NO_RESUME,
+  type BoardParkedFact,
+} from "../../packages/core/src/contracts/index";
+
+const quotaPark = (overrides: Partial<BoardParkedFact> = {}): BoardParkedFact => ({
+  ref: "GH-3012",
+  reason: "quota-exhausted",
+  until: "2026-11-06T21:00:00Z",
+  preservation: "preserved",
+  providerProfile: "delivery",
+  owner: null,
+  ...overrides,
+});
+
+const balancePark = (overrides: Partial<BoardParkedFact> = {}): BoardParkedFact => ({
+  ref: "GH-3013",
+  reason: "balance-below-floor",
+  until: null,
+  untilReason: BOARD_BALANCE_BELOW_FLOOR_NO_RESUME,
+  preservation: "preserved",
+  providerProfile: "delivery",
+  owner: null,
+  ...overrides,
+});
 
 describe("TC-BOARD-033/034 parked work and owner hold", () => {
   test("both lane-park causes render with their honest absences", async () => {
@@ -39,6 +64,62 @@ describe("TC-BOARD-033/034 parked work and owner hold", () => {
       expect(hold?.untilReason).toBe("owner-hold-no-expiry");
     } finally {
       board.cleanup();
+    }
+  });
+
+  test("quota-exhausted carries its reset until and balance-below-floor the no-resume token (GH-421 TC-12)", async () => {
+    const board = createBoardHarness({
+      repositories: [
+        {
+          key: BOARD_REPOSITORY,
+          gates: [],
+          lanes: [],
+          asks: [],
+          parks: [peakPark(), ownerHoldPark(), quotaPark(), balancePark()],
+        },
+      ],
+    });
+    try {
+      const run = await board.run([], { json: true });
+      const parked = boardParked(run);
+      expect(parked).toHaveLength(4);
+      const quota = parked.find((row) => row.reason === "quota-exhausted");
+      expect(quota?.until).toBe("2026-11-06T21:00:00Z");
+      expect(Object.hasOwn(quota ?? {}, "untilReason")).toBe(false);
+      const balance = parked.find((row) => row.reason === "balance-below-floor");
+      expect(balance?.until).toBeNull();
+      expect(balance?.untilReason).toBe("balance-below-floor-no-resume");
+      // Peak-window and owner-hold rows stay unchanged.
+      expect(parked.find((row) => row.reason === "peak-window")?.until).toBe(
+        "2026-11-06T18:00:00Z",
+      );
+      expect(parked.find((row) => row.reason === "owner-hold")?.untilReason).toBe(
+        "owner-hold-no-expiry",
+      );
+      const human = await board.run([], { json: false });
+      expect(human.stdout).toContain("reason=quota-exhausted");
+      expect(human.stdout).toContain("PARKED +1 more parked omitted");
+    } finally {
+      board.cleanup();
+    }
+    const humanBoard = createBoardHarness({
+      repositories: [
+        {
+          key: BOARD_REPOSITORY,
+          gates: [],
+          lanes: [],
+          asks: [],
+          parks: [quotaPark(), balancePark()],
+        },
+      ],
+    });
+    try {
+      const human = await humanBoard.run([], { json: false });
+      expect(human.stdout).toContain("reason=quota-exhausted");
+      expect(human.stdout).toContain("reason=balance-below-floor");
+      expect(human.stdout).toContain("until=balance-below-floor-no-resume");
+    } finally {
+      humanBoard.cleanup();
     }
   });
 

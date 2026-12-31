@@ -42,11 +42,12 @@ export const optionalFields = (fields: readonly string[]): readonly string[] =>
 export const RECORDED_AT = "2026-11-12T10:00:00.000Z";
 
 /**
- * One record per declared source family, in one view, covering all sixteen
- * emitted kinds under v2. `remove` has no producer in v1, so no record here can
- * emit it (DEC-J). The peak-pause kinds project from seeded `queue.park`
- * episode records (GH-294): a parked-state peak-window record and its recovered
- * record, plus an owner-hold park for the classified-absence edge.
+ * One record per declared source family, in one view, covering all emitted
+ * kinds under v3. `remove` has no producer in v1, so no record here can emit it
+ * (DEC-J). The peak-pause kinds project from seeded `queue.park` episode records
+ * (GH-294): a parked-state peak-window record and its recovered record, plus an
+ * owner-hold park for the classified-absence edge; the v3 `switched` kind
+ * projects from a seeded `dispatch.lane` record carrying seatSwitches (GH-421).
  */
 export const projectionCaseRecords = (): readonly StateRecord[] => {
   ordinal = 0;
@@ -183,6 +184,35 @@ export const projectionCaseRecords = (): readonly StateRecord[] => {
     }),
     // GH-294 seeded episode records: the parked-state peak-window park emits
     // stop + parked + park-edge; the recovered record emits resumed.
+    // GH-421: a dispatch-owned lane record carrying a bounded seat switch emits
+    // exactly one `switched` frame naming seat, providers/models and cause.
+    record("dispatch.lane", "dispatch.lanes:GH-700", {
+      schema: "delivery.dispatch.lane.v1",
+      ref: "GH-700",
+      repository: "github.com/example/repo",
+      attemptId: "ATT-700-merged",
+      sessionId: "session-gh700",
+      harnessKind: "opencode",
+      owner: { processId: 4242, startedAt: RECORDED_AT },
+      iterationOrdinal: 1,
+      restartsConsumed: 0,
+      state: "active",
+      seatSwitches: [
+        {
+          switchId: "switch-GH-700-impl-1",
+          seat: "implementation",
+          fromProvider: "provider-a",
+          fromModel: "provider-a/model-a",
+          fromProfile: "profile-a",
+          toProvider: "provider-b",
+          toModel: "anthropic/model-b",
+          toProfile: "profile-b",
+          cause: "peak-window",
+          switchedAt: RECORDED_AT,
+        },
+      ],
+      recordedAt: RECORDED_AT,
+    }),
     record("queue.park", "queue.parks:GH-700:peak", {
       schema: "delivery.queue.park.v1",
       ref: "GH-700",
@@ -215,6 +245,46 @@ export const projectionCaseRecords = (): readonly StateRecord[] => {
       episodeId: "episode-701",
       recordedAt: RECORDED_AT,
     }),
+    // GH-421: a quota-exhausted park emits stop + parked + park-edge with
+    // reason quota-exhausted and until equal to the limit reset.
+    record("queue.park", "queue.parks:GH-702:quota", {
+      schema: "delivery.queue.park.v1",
+      ref: "GH-702",
+      repository: "github.com/example/repo",
+      cause: "quota-exhausted",
+      conditionType: "provider-window",
+      condition: { type: "provider-window", expiresAt: "2026-11-12T11:00:00.000Z" },
+      recheckMs: 60_000,
+      evaluatedAt: RECORDED_AT,
+      recoveryState: "parked",
+      providerProfile: "profile-a",
+      until: "2026-11-12T11:00:00.000Z",
+      graceDeadline: "2026-11-12T10:05:00.000Z",
+      windowEnd: "2026-11-12T11:00:00.000Z",
+      stoppedAt: RECORDED_AT,
+      preservation: "preserved",
+      episodeId: "episode-702",
+      recordedAt: RECORDED_AT,
+    }),
+    // GH-421: a balance-below-floor park maps provider-quota, carries no
+    // expiry, and emits only park-edge with until absent.
+    record("queue.park", "queue.parks:GH-703:balance", {
+      schema: "delivery.queue.park.v1",
+      ref: "GH-703",
+      repository: "github.com/example/repo",
+      cause: "balance-below-floor",
+      conditionType: "provider-quota",
+      condition: { type: "provider-quota" },
+      recheckMs: 300_000,
+      evaluatedAt: RECORDED_AT,
+      recoveryState: "parked",
+      providerProfile: "profile-a",
+      graceDeadline: "2026-11-12T10:05:00.000Z",
+      stoppedAt: RECORDED_AT,
+      preservation: "preserved",
+      episodeId: "episode-703",
+      recordedAt: RECORDED_AT,
+    }),
   ];
 };
 
@@ -224,6 +294,35 @@ export const recoveredParkRecord = (): readonly StateRecord[] => {
   // recovery must carry a higher sequence than the parked-state record it
   // recovers, or the projection watermark would keep it pending.
   return [
+    // GH-421: a dispatch-owned lane record carrying a bounded seat switch emits
+    // exactly one `switched` frame naming seat, providers/models and cause.
+    record("dispatch.lane", "dispatch.lanes:GH-700", {
+      schema: "delivery.dispatch.lane.v1",
+      ref: "GH-700",
+      repository: "github.com/example/repo",
+      attemptId: "ATT-700-merged",
+      sessionId: "session-gh700",
+      harnessKind: "opencode",
+      owner: { processId: 4242, startedAt: RECORDED_AT },
+      iterationOrdinal: 1,
+      restartsConsumed: 0,
+      state: "active",
+      seatSwitches: [
+        {
+          switchId: "switch-GH-700-impl-1",
+          seat: "implementation",
+          fromProvider: "provider-a",
+          fromModel: "provider-a/model-a",
+          fromProfile: "profile-a",
+          toProvider: "provider-b",
+          toModel: "anthropic/model-b",
+          toProfile: "profile-b",
+          cause: "peak-window",
+          switchedAt: RECORDED_AT,
+        },
+      ],
+      recordedAt: RECORDED_AT,
+    }),
     record("queue.park", "queue.parks:GH-700:peak", {
       schema: "delivery.queue.park.v1",
       ref: "GH-700",
@@ -241,6 +340,26 @@ export const recoveredParkRecord = (): readonly StateRecord[] => {
       sessionRef: "session-gh700",
       branch: "feat/GH-294/provider-peak-pausing",
       episodeId: "episode-700",
+      recordedAt: RECORDED_AT,
+    }),
+    // GH-421: a recovered quota-exhausted park emits resumed at the reset.
+    record("queue.park", "queue.parks:GH-702:quota", {
+      schema: "delivery.queue.park.v1",
+      ref: "GH-702",
+      repository: "github.com/example/repo",
+      cause: "quota-exhausted",
+      conditionType: "provider-window",
+      condition: { type: "provider-window", expiresAt: "2026-11-12T11:00:00.000Z" },
+      recheckMs: 60_000,
+      evaluatedAt: RECORDED_AT,
+      recoveryState: "recovered",
+      recoveredAt: "2026-11-12T11:00:01.000Z",
+      providerProfile: "profile-a",
+      until: "2026-11-12T11:00:00.000Z",
+      preservation: "preserved",
+      sessionRef: "session-gh702",
+      branch: "feat/GH-421/lane-survives-provider-exhaustion",
+      episodeId: "episode-702",
       recordedAt: RECORDED_AT,
     }),
   ];

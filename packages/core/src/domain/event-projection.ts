@@ -17,6 +17,8 @@ import {
   BLOCKER_MAX_OPTIONS,
   BLOCKER_MAX_QUESTION_CHARS,
   DISPATCH_MAX_EVIDENCE_REFS,
+  DISPATCH_MAX_SEAT_SWITCHES,
+  DISPATCH_SEAT_SWITCH_CAUSES,
   QUEUE_MAX_EDGES_PER_ENTRY,
   QUEUE_MAX_REF_CHARS,
   type StateRecord,
@@ -117,6 +119,8 @@ type Candidate = {
    * because it rides the reservation; every other frame charges one.
    */
   readonly groupSize?: number;
+  /** The seat-switch identity a `switched` candidate carries (GH-421 DEC-02). */
+  readonly switchId?: string;
   /** Applied only when the candidate is emitted or deliberately skipped. */
   readonly commit: () => void;
 };
@@ -157,6 +161,11 @@ export const createEventProjector = (options: EventProjectorOptions = {}): Event
   const sequences = new Map<string, number>();
   const watermark = new Map<string, { key: string; position: number }>();
   const lastEdges = new Map<string, readonly string[]>();
+  // Exactly one `switched` frame per new switchId per lane (GH-421 DEC-02):
+  // later lane records restate the bounded switch list, so the identity is
+  // remembered and a restated entry is skipped without consuming budget.
+  const emittedSwitchIds = new Map<string, Set<string>>();
+  const switchKey = (topic: EventTopic, lane: string): string => `${topic}|${lane}`;
   let primed = false;
 
   const positionsOf = (): readonly ProjectionWatermarkEntry[] =>
@@ -208,6 +217,75 @@ export const createEventProjector = (options: EventProjectorOptions = {}): Event
         stagedEdges.get(lane) ?? lastEdges.get(lane) ?? [];
 
       const entering: Candidate[] = [];
+      const seatSwitchCandidates = (
+        record: StateRecord,
+        payload: Record<string, unknown>,
+        familyName: string,
+        lane: string,
+        subBase: number,
+      ): void => {
+        if (!Array.isArray(payload.seatSwitches)) return;
+        const entries = (payload.seatSwitches as readonly unknown[]).slice(
+          -DISPATCH_MAX_SEAT_SWITCHES,
+        );
+        entries.forEach((raw, index) => {
+          if (!isRecord(raw)) return;
+          const switchId = str(raw.switchId);
+          if (switchId.length === 0) return;
+          const cause = str(raw.cause);
+          if (!(DISPATCH_SEAT_SWITCH_CAUSES as readonly string[]).includes(cause)) return;
+          const seat = str(raw.seat);
+          const fromProvider = str(raw.fromProvider);
+          const toProvider = str(raw.toProvider);
+          const toModel = str(raw.toModel);
+          const toProfile = str(raw.toProfile);
+          const switchedAt = str(raw.switchedAt);
+          if (
+            seat.length === 0 ||
+            fromProvider.length === 0 ||
+            toProvider.length === 0 ||
+            toModel.length === 0 ||
+            toProfile.length === 0 ||
+            switchedAt.length === 0
+          ) {
+            return;
+          }
+          const fromModel = optionalStr(raw.fromModel);
+          const episodeId = optionalStr(raw.episodeId);
+          const family: Family = {
+            topic: "dispatch.attempt",
+            family: familyName,
+            lane,
+            key: record.key,
+          };
+          entering.push({
+            order: record.sequence,
+            sub: subBase + index,
+            topic: "dispatch.attempt",
+            family: familyName,
+            lane,
+            key: record.key,
+            position: record.sequence,
+            kind: "switched",
+            ref: lane,
+            occurredAt: switchedAt,
+            payload: {
+              ref: lane,
+              seat,
+              fromProvider,
+              ...(fromModel === undefined || fromModel.length === 0 ? {} : { fromModel }),
+              toProvider,
+              toModel,
+              toProfile,
+              cause,
+              switchedAt,
+              ...(episodeId === undefined || episodeId.length === 0 ? {} : { episodeId }),
+            },
+            switchId,
+            commit: () => remember(family, record.key, record.sequence),
+          });
+        });
+      };
       for (const record of records) {
         const address = (topic: EventTopic, family: string, lane: string): Family => ({
           topic,
@@ -347,6 +425,14 @@ export const createEventProjector = (options: EventProjectorOptions = {}): Event
           continue;
         }
 
+        if (record.kind === "dispatch.lane") {
+          const lane = bounded(str(payload.ref), QUEUE_MAX_REF_CHARS);
+          if (lane.length > 0) {
+            seatSwitchCandidates(record, payload, "dispatch.lane", lane, 13);
+          }
+          continue;
+        }
+
         if (record.kind === "daemon.lane") {
           const lane = bounded(str(payload.ref), QUEUE_MAX_REF_CHARS);
           if (payload.state === "delivering" && lane.length > 0) {
@@ -403,6 +489,9 @@ export const createEventProjector = (options: EventProjectorOptions = {}): Event
                 });
               }
             }
+          }
+          if (lane.length > 0) {
+            seatSwitchCandidates(record, payload, "daemon.lane", lane, 13);
           }
           continue;
         }
@@ -588,7 +677,15 @@ export const createEventProjector = (options: EventProjectorOptions = {}): Event
           const lane = bounded(str(payload.ref), QUEUE_MAX_REF_CHARS);
           if (lane.length === 0) continue;
           const cause = str(payload.cause);
-          if (cause !== "peak-window" && cause !== "owner-hold") continue;
+          const episodeCause = cause === "peak-window" || cause === "quota-exhausted";
+          if (
+            cause !== "peak-window" &&
+            cause !== "owner-hold" &&
+            cause !== "quota-exhausted" &&
+            cause !== "balance-below-floor"
+          ) {
+            continue;
+          }
           const attemptFamily = address("dispatch.attempt", "queue.park", lane);
           const graphFamily = address("queue.graph", "queue.park", lane);
           const profile = optionalStr(payload.providerProfile);
@@ -610,8 +707,10 @@ export const createEventProjector = (options: EventProjectorOptions = {}): Event
             (preservation === "preserved" || preservation === "session-state-not-preserved") &&
             str(payload.graceDeadline).length > 0 &&
             str(payload.windowEnd).length > 0 &&
-            str(payload.stoppedAt).length > 0;
-          if (cause === "peak-window" && recoveredAt === undefined && episodeFrameComplete) {
+            str(payload.stoppedAt).length > 0 &&
+            until !== undefined &&
+            until.length > 0;
+          if (episodeCause && recoveredAt === undefined && episodeFrameComplete) {
             entering.push({
               order: record.sequence,
               sub: 9,
@@ -646,7 +745,7 @@ export const createEventProjector = (options: EventProjectorOptions = {}): Event
               occurredAt: recordedAt,
               payload: {
                 ref: lane,
-                reason: "peak-window",
+                reason: cause,
                 providerProfile: str(profile),
                 until: str(until),
                 preservation: str(payload.preservation),
@@ -657,7 +756,7 @@ export const createEventProjector = (options: EventProjectorOptions = {}): Event
             });
           }
           if (
-            cause === "peak-window" &&
+            episodeCause &&
             recoveredAt !== undefined &&
             // The OQ-TP-3 pin (GH-294): a not-preserved lane's ledger-position
             // recovery is a restart admission under the delivered
@@ -752,6 +851,12 @@ export const createEventProjector = (options: EventProjectorOptions = {}): Event
         primed = true;
         const firstSeen = new Map<string, Candidate>();
         for (const candidate of entering) {
+          if (candidate.switchId !== undefined) {
+            const key = switchKey(candidate.topic, candidate.lane);
+            const seen = emittedSwitchIds.get(key) ?? new Set<string>();
+            seen.add(candidate.switchId);
+            emittedSwitchIds.set(key, seen);
+          }
           const family: Family = {
             topic: candidate.topic,
             family: candidate.family,
@@ -798,6 +903,19 @@ export const createEventProjector = (options: EventProjectorOptions = {}): Event
       const emitted: ProjectedEvent[] = [];
       for (const candidate of fresh) {
         if (skippedTopics.has(candidate.topic)) continue;
+        const switchSet =
+          candidate.switchId === undefined
+            ? undefined
+            : (emittedSwitchIds.get(switchKey(candidate.topic, candidate.lane)) ??
+              new Set<string>());
+        if (
+          switchSet !== undefined &&
+          candidate.switchId !== undefined &&
+          switchSet.has(candidate.switchId)
+        ) {
+          candidate.commit();
+          continue;
+        }
         const used = budget.get(candidate.topic) ?? 0;
         const groupSize = candidate.groupSize ?? 1;
         if (used + groupSize > maxPerTopic) {
@@ -806,6 +924,10 @@ export const createEventProjector = (options: EventProjectorOptions = {}): Event
         }
         budget.set(candidate.topic, used + groupSize);
         candidate.commit();
+        if (switchSet !== undefined && candidate.switchId !== undefined) {
+          switchSet.add(candidate.switchId);
+          emittedSwitchIds.set(switchKey(candidate.topic, candidate.lane), switchSet);
+        }
         const suppressed = (candidate as Candidate & { suppressed?: boolean }).suppressed === true;
         if (suppressed) continue;
         emitted.push(frameOf(candidate, nextSequence(candidate.topic, candidate.lane)));

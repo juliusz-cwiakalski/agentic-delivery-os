@@ -1,0 +1,320 @@
+version: 1
+iteration: 4
+mode: local
+work_item_ref: GH-421
+branch: feat/GH-421/lane-survives-provider-exhaustion
+status: FAIL
+reviewed_head: 64f8da4610babf1b93eeba5d6389dcff754895b2
+candidate_head: 64f8da4610babf1b93eeba5d6389dcff754895b2
+previous_reviewed_head: 32aea18ab4cf87fb59e9d75656d3cac4462001eb
+merge_base: fad74b3ca4defef6c5a7c1f158ad02de14fce52f
+contract_revision: 27
+summary: >-
+  Round 4 re-reviews the remediation of round-3 material finding RFIND-37 at
+  head 64f8da461 (PH-11 commits 1ffa46015, a5a1b1afd, phase d6fc02a86; PH-12
+  docs bbfeb3325; contract revision 27) with 14/14 candidate obligations PASS
+  and available tool-observed bodies, typecheck/lint/format green, and 17 of 18
+  mutation runs killed. RFIND-37 is addressed: a seeded carried open pm switch
+  binds the first dispatch spawn to provider-b/model-backup with zero
+  provider-a calls, the switch is preserved in the lane record, TC-48/TC-49
+  pass, and four new carried-switch fault sets are killed. But two material
+  defects remain: the return-reset mutation gh421-r4-dispatch-return-reset-ignored
+  survives PROOF-01 (RFIND-38, coverage), and a carried switch closed at the
+  first boundary records a false attempt binding (provider-b/model-backup while
+  the spawn ran provider-a/model-large) contrary to the dispatch attempt
+  contract (RFIND-39, code). Two useful findings record TC-48 lane-record
+  assertions that read only the seeded lane (RFIND-40) and missing PH-11/PH-12
+  pm-notes evidence (RFIND-41). RFIND-37 closes; round 4 fails.
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 2
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+plan_gaps: [EVIDENCE_MISSING]
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: deepseek
+  model: deepseek-flash
+  profile: paid
+  substituted: false
+obligations:
+  candidate_leg: >-
+    14 of 14 PASS at candidate 64f8da461, tree d0e37862d6542cf0cb710465c2a41b2413fcc2b4,
+    one attempt each; every record tool-observed with an available body.
+    PROOF-01 334/334 (evidence 1d4a8d2a6d01); PROOF-02 334/334 (c733e23a9cee);
+    PROOF-03 298/298 (2056ce3180c4); PROOF-04 298/298 (9c29b254d425);
+    PROOF-05 4/4 (313596f98dd0); PROOF-06 298/298 (69609d9dcaa0);
+    PROOF-07 334/334 (7d295f35286c); PROOF-08 128/128 (996faec58cee);
+    PROOF-09 128/128 (7e3f58365ba6); PROOF-10 15/15 (1a3f6b96e055);
+    PROOF-11 194/194 (6da69e519b1f); PROOF-12 90/90 (5ae46458200b);
+    PROOF-13 339/339 (6eaeaf24b4df); PROOF-14 577/577 (f8e5bb034c2a).
+  base_leg: >-
+    Not re-run in round 4; the round-1 base-leg record stands under accepted
+    RFIND-23 (12 of 13 red-expected proofs ERROR on the merge base through
+    missing GH-421 exports, PROOF-05 and PROOF-12 FAIL).
+  gates:
+  - lint exit=0 (jaiship lint change GH-421, gate.outcome appended sequence 386; pnpm lint exit=0)
+  - format:check exit=0
+  - typecheck exit=0
+  - DONE
+  mutations:
+  - fault_set: gh421-r4-dispatch-carried-seed-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: a1c0e01450f4
+    killed_by: TC-49 carried open seatSwitches seed the invocation-start binding
+  - fault_set: gh421-r4-dispatch-carried-from-model
+    obligation: PROOF-01
+    status: killed
+    evidence: 26b51ee9237d
+    killed_by: TC-49 carried open seatSwitches seed the invocation-start binding
+  - fault_set: gh421-r4-production-carried-seed-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: 8368b9be72bf
+    killed_by: TC-45 production-world dispatch peak bindings and compose fallback
+  - fault_set: gh421-r4-production-overlay-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: 31156fc7a02c
+    killed_by: TC-36 production profile context changes per spawn and switch
+  - fault_set: gh421-r4-dispatch-return-reset-ignored
+    obligation: PROOF-01
+    status: survived
+    evidence: 27eaf41c5d68
+    note: >-
+      PROOF-01 334/334 pass (exit 0) with the reconcileSeatReturn reset
+      replaced by `activeBinding = currentBinding`; RFIND-38 raised material.
+  - fault_set: gh421-r1-same-provider
+    obligation: PROOF-01
+    status: killed
+    evidence: 7ebb9433ad3a
+    killed_by: TC-44
+  - fault_set: gh421-r1-unconfirmed-switch
+    obligation: PROOF-02
+    status: killed
+    evidence: daa2c59b2bc5
+    killed_by: TC-38
+  - fault_set: gh421-r2-dispatch-conditions-unbound
+    obligation: PROOF-01
+    status: killed
+    evidence: 97186b9a8355
+    killed_by: TC-45 conditionsFor quota case
+  - fault_set: gh421-r2-dispatch-conditions-unbound
+    obligation: PROOF-03
+    status: killed
+    evidence: 56b9a5f1bffe
+    killed_by: TC-45 conditionsFor quota case
+  - fault_set: gh421-r2-dispatch-standing-peak-only
+    obligation: PROOF-04
+    status: killed
+    evidence: ea7e5874f7e0
+    killed_by: TC-46
+  - fault_set: gh421-r2-dispatch-availability-unbound
+    obligation: PROOF-06
+    status: killed
+    evidence: aa3121ba76b5
+    killed_by: TC-45 availability case
+  - fault_set: gh421-r2-daemon-compose-no-fallback
+    obligation: PROOF-01
+    status: killed
+    evidence: 75bdd57cc015
+    killed_by: TC-45 daemon-compose no-lane fallback
+  - fault_set: gh421-r2-dispatch-seats-active-only
+    obligation: PROOF-01
+    status: killed
+    evidence: ce4cfbf0c0ad
+    killed_by: TC-36 bounded composition case
+  - fault_set: gh421-r2-observation-blind
+    obligation: PROOF-01
+    status: killed
+    evidence: fbbbc59ffe76
+    killed_by: TC-40
+  - fault_set: gh421-r2-park-blind
+    obligation: PROOF-01
+    status: killed
+    evidence: 8f461c091c4c
+    killed_by: TC-40
+  - fault_set: gh421-r2-supervise-only-no-watch
+    obligation: PROOF-01
+    status: killed
+    evidence: 56cb6e841657
+    killed_by: TC-40
+  - fault_set: gh421-r3-multiseat-rebind-all
+    obligation: PROOF-02
+    status: killed
+    evidence: 2b608f06a8e0
+    killed_by: TC-41 (round-3 reviewer fault set)
+  - fault_set: gh421-r3-onseatswitch-first-only
+    obligation: PROOF-01
+    status: killed
+    evidence: 823ec22cc584
+    killed_by: TC-41 (round-3 reviewer fault set)
+mutation_tally:
+  killed: 17
+  survived: 1
+  error: 0
+  note: >-
+    Four of the five new round-4 carried-switch fault sets are killed (dispatch
+    seed ignored, dispatch fromModel ignored, production seed ignored,
+    production overlay ignored); all 13 re-run round-1/2/3 fault sets are
+    killed. The reset fault set gh421-r4-dispatch-return-reset-ignored survives
+    PROOF-01 (exit 0, evidence 27eaf41c5d68) and is recorded material RFIND-38.
+    The round-3 running-seat fault set was not re-run.
+remediation_verification:
+  RFIND-37: >-
+    Addressed at head 64f8da461 and now pinned for the exhausted-bound-provider
+    path: with a seeded dispatch lane GH-822 carrying an open pm switch
+    provider-a/model-large -> provider-b/model-backup and a fresh quota-exhausted
+    observation on provider-a, the read-only probe .local/round4/probe-carried-switch.ts
+    shows one spawn on `--model provider-b/model-backup` and zero calls to
+    provider-a (the fixture's post-spawn truth read exits state-unverified, so
+    the seeded lane record is the only record); TC-49 and TC-48 pass, and the
+    dispatch seed-ignored, dispatch fromModel-ignored, production seed-ignored
+    and production overlay-ignored mutations are killed (evidence
+    a1c0e01450f4, 26b51ee9237d, 8368b9be72bf, 31156fc7a02c). Closed by the
+    round-4 verdict. The clear-carried-switch probe (.local/round4/probe-clear-attempts.ts)
+    shows the return-to-bound path spawns on provider-a/model-large as expected
+    but records the wrong attempt binding, which is RFIND-39; the reset itself
+    is unpinned, RFIND-38.
+findings:
+- id: F-1
+  rfind: RFIND-38
+  severity: high
+  confidence: high
+  category: coverage
+  materiality: material
+  location: packages/core/src/app/dispatch.ts:1632
+  message: >-
+    The mutation gh421-r4-dispatch-return-reset-ignored survived PROOF-01: the
+    PH-11-S01 reset in reconcileSeatReturn that returns the running seat's
+    activeBinding to the closed entry's fromModel at a session boundary after
+    availabilityFor clears (dispatch.ts:1629-1637) is not behaviourally pinned
+    for a dispatch invocation. TC-48 and TC-49 keep the bound provider
+    unavailable so no carried switch ever closes, and TC-07 exercises only the
+    pure reconcileSeatSwitches helper, never dispatch's reset. With the reset
+    assignment replaced by `activeBinding = currentBinding` (fault set
+    .local/round4/faultsets/gh421-r4-dispatch-return-reset-ignored.yaml) all
+    334 tests of PROOF-01 pass (exit 0, evidence
+    27eaf41c5d68f703c2d0d86ea86dab3168436e0c0639a779af3763b166d4b098), so a
+    direct dispatch invocation carrying an open switch whose bound provider is
+    clear keeps the substitute binding at the app layer with no test failing.
+    Violates PH-11-S01 reset coverage and AC-07/TDR-0103 D-4 return rule.
+  suggestion: >-
+    Add a dispatch case that seeds an open switch whose bound provider reports
+    available, runs a session boundary, and asserts the spawn/resume returns to
+    the bound model and that the lane/attempt reflects the returned binding, so
+    the reconcileSeatReturn reset is killed by PROOF-01.
+  suppressed: false
+- id: F-2
+  rfind: RFIND-39
+  severity: high
+  confidence: high
+  category: code
+  materiality: material
+  location: packages/core/src/app/dispatch.ts:1932
+  message: >-
+    A carried open switch closed at the first session boundary records a false
+    attempt binding and misattributes the session. production.ts:14486-14492
+    seeds activeSeatSubstitutions and resolves the pm binding to the carried
+    switch's toModel before runDispatch; when the bound provider is already
+    available (availabilityFor clear), dispatch closes the carried switch at
+    the first boundary, resets activeBinding to fromModel and calls
+    onSeatReturn, and the production profile port spawns on the bound model--
+    but dispatch.ts:1932 writes ports.harnessBinding (the frozen overlaid
+    binding) to attempt.binding. Reproduced at head 64f8da461 with the
+    read-only probe .local/round4/probe-clear-attempts.ts over the production
+    composition (seeded dispatch lane GH-822, open pm switch
+    provider-a/model-large -> provider-b/model-backup, no provider-a
+    condition): the single spawn carried
+    `--model provider-a/model-large` while the appended attempt record read
+    `{"outcome":"failed","binding":"provider-b/model-backup"}`
+    (.local/round4/probe-clear-attempts.out); resolveSessionAttribution
+    (edge.ts:3433) then attaches that wrong binding to the session. The
+    feature-dispatch-engine contract (feature-dispatch-engine.md:1687;
+    contracts/dispatch.ts:369-374) defines attempt.binding as the single-seat
+    binding the composition resolved for the attempt's spawn. Also the
+    fromModel-absent reset fallback at dispatch.ts:1634 uses the same frozen
+    overlaid ports.harnessBinding instead of the bound binding.
+  suggestion: >-
+    Record the invocation's effective binding (activeBinding after any carried
+    switch reconcile, or the bound binding rather than the seeded overlay) in
+    the attempt record, and use the bound binding for the fromModel-absent
+    reset fallback; add an assertion covering the clear-carried-switch attempt
+    record.
+  suppressed: false
+- id: F-3
+  rfind: RFIND-40
+  severity: medium
+  confidence: high
+  category: coverage
+  materiality: useful
+  location: tests/structure/daemon-production-composition.test.ts:1150
+  message: >-
+    TC-48's lane-record assertions in the production composition are vacuous:
+    the fixture checkout's truth read fails after the first spawn
+    (`dispatch.state-unverified`, `git.branch.read-failed`, exit 2), so the
+    invocation appends no lane record and only the seeded lane remains.
+    daemon-production-composition.test.ts:1147-1154 therefore reads the seeded
+    record's open seatSwitches, not the invocation's carried-forward entry; the
+    single-spawn model and no-provider-a assertions are genuine, but "the
+    switch stays open" and "the invocation appends the carried entry unchanged"
+    are only pinned by TC-49 on the direct dispatch fixture. Reproduced with
+    .local/round4/probe-carried-switch.ts and probe-clear-detail.ts (lane count
+    1, only the seeded record). Not material: the spawn model is proven and
+    TC-49 pins the carried record behavior on the core run path.
+  suggestion: >-
+    Make the TC-48 fixture truth read readable so the invocation appends a lane
+    record, or assert against the dispatch-level TC-49 fixture only and avoid
+    claiming the production lane-record assertion.
+  suppressed: false
+- id: F-4
+  rfind: RFIND-41
+  severity: medium
+  confidence: high
+  category: process
+  materiality: useful
+  location: doc/changes/2026-12/2026-12-30--GH-421--lane-survives-provider-exhaustion/chg-GH-421-pm-notes.yaml:845
+  message: >-
+    Plan evidence for the completed PH-11 and PH-12 phases is missing from
+    pm-notes: chg-GH-421-pm-notes.yaml has a PH-11 note naming step commits
+    1ffa46015/a5a1b1afd and the test results but not PH-11's phase commit
+    d6fc02a86, and has no PH-12 `notes:` entry at all (no phase commit
+    bbfeb3325, no cmd-docs 339/cmd-compat 577/typecheck result), while
+    handovers.yaml records PH-12-S01 done. Plan audit gap EVIDENCE_MISSING; PM
+    should append the per-phase pm-notes entries. Not material: the PH-12 work
+    and its gates are verified and the ticket criteria are proven.
+  suggestion: >-
+    PM appends the PH-11 phase commit d6fc02a86 to the PH-11 note and a PH-12
+    note naming bbfeb3325 with the doc-conformance/typecheck results.
+  suppressed: false
+escalations: []
+owner_gates:
+- 'irreversible (owner sign-off remains an owner gate at blockers sync / DoD): the five-package minor changeset is the only irreversible-path change; not cleared by this review. No CI workflow or test configuration was touched, so no new owner gate opened.'
+open_items:
+- 'RFIND-37 is addressed and closed by the round-4 verdict. RFIND-38 (coverage, material) and RFIND-39 (code, material) remain open and return to delivery through the normal contract/phase path; RFIND-40 (coverage, useful) and RFIND-41 (process, useful) are open. The round-4 verdict records further_round_earned=false (round 4 is past the ceiling of 3; the earlier ceiling-raise review.verdict pass event sequence 352 stands separately and review rounds allowed still reports ceiling=3).'
+- 'RFIND-39 is a material code finding on a surface covered by the contract thin-coverage flag; no new flag escalation was produced by the review command (the contract active flags remain thin-coverage, contract, first-of-a-kind, irreversible).'
+- 'Review fault sets were untracked tool inputs under .jaiship/mutation/ copied for the run and removed on exit; their content is kept under .local/round4/faultsets/ and the round-1/round-2/round-3 copies. The round-3 running-seat fault set was not re-run in round 4.'
+- 'Accepted useful findings RFIND-34..36 remain accepted (expiry 2027-03-31); the stale packages/cli/src/production.ts comment around 7005-7008 still reads as if the daemon mount observes in-flight lanes (covered by accepted RFIND-35); TDR-0103 D-8 documents the daemon-mount observation limit.'
+- 'The review command wrote a 4-line review-iter-4.yaml stub in the verdict commit; this file replaces it with the full round-4 report and is committed after the reviewer returns.'
+round:
+  number: 4
+  verdict: fail
+  further_round_earned: false
+  verdict_event:
+    sequence: 390
+    occurredAt: '2026-12-31T05:38:03.928Z'
+    payload:
+      iteration: 4
+      verdict: fail
+  closed_by_verdict:
+  - RFIND-37
+  commits:
+  - 'ff199d689 feat(review): raise review findings (RFIND-39..41; round 4)'
+  - 'c365b4f59 feat(review): record fail review verdict'
+reviewed_at: 2026-12-31T05:38:03Z
+next_step: RETURN_TO_DELIVERY

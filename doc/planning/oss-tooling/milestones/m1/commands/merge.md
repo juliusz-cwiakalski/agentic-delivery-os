@@ -21,6 +21,11 @@ through the transaction, a `gate` class wakes once through the owner-audience
 question, and a `held` class hands off to the held-landing evaluator. The
 command's flags, outputs, dry-run report, `landing-unverified` terminal state,
 refusal rows and exits are unchanged.
+GH-421 adds the additive bounded `Substituted seats` block to the composed
+landing text when lane records carry `seatSwitches` entries, and
+`MergeContractMetadata` transmits `substitutedSeats` into the landing
+composition; with no substitution the output is byte-identical, and no
+second-review policy gate is added (TDR-0103).
 Implemented contract; scenarios SC-M1-01..04.
 
 ## NAME
@@ -116,6 +121,14 @@ recorded with the provider-asserted merge commit as its landing identity and the
 landing attempt's optional additive `deliveryRequest` provider entity id,
 written by every merged, landing-unverified and convergence-replay record; a
 record without it stays valid.
+
+When the change's lane records carry `seatSwitches` entries, the composed
+landing message includes an additive bounded `Substituted seats` block (at most
+`MESSAGE_SUBSTITUTED_SEAT_MAX = 8` entries naming each seat, the provider and
+model moved from and to, the cause and the duration in seconds). A change with
+no substitutions composes byte-identically to the delivered landing text, and
+whether substituted work needs a second review remains the coordinator's call
+with no policy gate (TDR-0103).
 
 A `ci-green` waiver (`--waive ci-green`) is accepted only for a classified
 non-own failure class (`systemic`, `flaky`, or `infrastructure`) with a

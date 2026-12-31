@@ -245,6 +245,19 @@ export const renderDispatchStatusText = (data: DispatchStatusData): string => {
           ...(data.lanePush.cause === undefined ? [] : [`lanePushCause=${data.lanePush.cause}`]),
           `lanePushRecordedAt=${data.lanePush.recordedAt}`,
         ]),
+    // GH-421 AC-08: the additive switched marker and current effective seats,
+    // rendered only when an open switch exists; absent renders byte-identically.
+    ...(data.switched === undefined
+      ? []
+      : [
+          "switched=true",
+          ...data.switched.seats.map(
+            (seat) =>
+              `switchedSeat seat=${seat.seat} provider=${seat.provider} model=${seat.model} profile=${seat.profile} substituted=${String(seat.substituted)} boundProvider=${seat.boundProvider}${
+                seat.boundModel === undefined ? "" : ` boundModel=${seat.boundModel}`
+              }`,
+          ),
+        ]),
     // GH-422 DM-8: one line per seat, in roster order, then the verification's
     // disclosed basis and its counts. Both blocks are additive: a lane that
     // carries neither renders exactly as today.

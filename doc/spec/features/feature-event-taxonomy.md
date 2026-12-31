@@ -6,10 +6,10 @@ created: 2026-11-12
 last_updated: 2026-12-20
 owners: ["engineering"]
 service: delivery-os
-summary: "The published event taxonomy v2 on the resident daemon's subscribe surface and its reference command family: six closed topics (`queue` and `lanes` snapshot topics; `queue.graph`, `dispatch.attempt`, `phase.state`, and `blockers.state` event topics), the eight-field event envelope with its per-topic `lane` and `ref` rule, per-`(topic, lane)` process-scoped `sequence` as the only ordering guarantee with gap-to-repoll, preserved overflow carriage stamped `overflow: \"repoll\"`, the peak-pause kinds `stop`/`parked`/`resumed`/`park-edge` carried by taxonomy v2 as the single spoken version with every v1 kind and payload byte-identical and v1 retired, the watcher's episode frames emitted only over records whose episode frame is complete while operator-shaped parks project the `park-edge` alone, the unknown-topic subscribe refusal, the generated `events list` / `events describe <topic>` surface with its three error identities and `{0, 1, 2}` exits, every declared kind with a producer, and the mount as one prompt-required unit."
+summary: "The published event taxonomy v3 on the resident daemon's subscribe surface and its reference command family: six closed topics (`queue` and `lanes` snapshot topics; `queue.graph`, `dispatch.attempt`, `phase.state`, and `blockers.state` event topics), the eight-field event envelope with its per-topic `lane` and `ref` rule, per-`(topic, lane)` process-scoped `sequence` as the only ordering guarantee with gap-to-repoll, preserved overflow carriage stamped `overflow: \"repoll\"`, the peak-pause kinds `stop`/`parked`/`resumed`/`park-edge` and the GH-421 `dispatch.attempt/switched` kind carried by taxonomy v3 as the single spoken version with every v2 and v1 kind and payload byte-identical and v1 retired, the watcher's episode frames emitted only over records whose episode frame is complete while operator-shaped parks project the `park-edge` alone and only `park-edge` for the no-expiry `balance-below-floor` park, the unknown-topic subscribe refusal, the generated `events list` / `events describe <topic>` surface with its three error identities and `{0, 1, 2}` exits, every declared kind with a producer, and the mount as one prompt-required unit."
 links:
-  related_changes: ["GH-290", "GH-292", "GH-294", "GH-295", "GH-413", "GH-422", "GH-434", "GH-436", "GH-487", "GH-490", "GH-568", "GH-565", "GH-420"]
-  related_decisions: ["TDR-0025", "TDR-0005", "TDR-0029", "TDR-0092", "TDR-0093"]
+  related_changes: ["GH-290", "GH-292", "GH-294", "GH-295", "GH-413", "GH-422", "GH-434", "GH-436", "GH-487", "GH-490", "GH-568", "GH-565", "GH-420", "GH-421"]
+  related_decisions: ["TDR-0025", "TDR-0005", "TDR-0029", "TDR-0092", "TDR-0093", "TDR-0103"]
   contracts:
     - "packages/core/src/contracts/taxonomy.ts"
     - "packages/core/src/contracts/control.ts"
@@ -21,7 +21,7 @@ links:
     - "packages/cli/src/help/prompt-required-commands.ts"
 ---
 
-# Feature: Event Taxonomy v2 and the Events Reference Surface
+# Feature: Event Taxonomy v3 and the Events Reference Surface
 
 ## Overview
 
@@ -53,7 +53,7 @@ records are
 [TDR-0025](../../decisions/TDR-0025-public-event-taxonomy-v1-subscribe-surface.md)
 (the subscribe-surface contract and version discipline) and
 [TDR-0029](../../decisions/TDR-0029-event-taxonomy-v2-peak-pause-kinds.md)
-(the v2 peak-pause kinds);
+(the v2 peak-pause kinds, extended to v3 by GH-421 for the `switched` kind, [TDR-0103](../../decisions/TDR-0103-lane-survives-provider-exhaustion-park-or-move.md));
 this page states the delivered behaviour.
 
 ## Topics and shapes
@@ -74,7 +74,7 @@ carries them.
 | `queue` | snapshot | — | none (`kinds: []`) | `snapshot-revision` | `repoll` |
 | `lanes` | snapshot | — | none (`kinds: []`) | `snapshot-revision` | `repoll` |
 | `queue.graph` | event | `queue` | `entry`, `dependency-edge`, `release`, `remove`, `park-edge` | `sequence-per-lane` | `repoll` |
-| `dispatch.attempt` | event | — | `started`, `refused`, `completed`, `stop`, `parked`, `resumed` | `sequence-per-lane` | `repoll` |
+| `dispatch.attempt` | event | — | `started`, `refused`, `completed`, `stop`, `parked`, `resumed`, `switched` | `sequence-per-lane` | `repoll` |
 | `phase.state` | event | — | `began`, `completed`, `reopened` | `sequence-per-lane` | `repoll` |
 | `blockers.state` | event | — | `published`, `updated`, `cleared` | `sequence-per-lane` | `repoll` |
 
@@ -105,7 +105,7 @@ topic, kind, lane, ref, sequence, occurredAt, payload, taxonomyVersion
 ```
 
 The first seven are the change fields; `taxonomyVersion` is the version stamp
-(`v2`) and sits outside `payload`. An event frame carries no `cursor`.
+(`v3`) and sits outside `payload`. An event frame carries no `cursor`.
 
 `lane` is present and a non-empty string on all four event topics; the taxonomy
 declares no nullable lane. `ref` is present and nullable only where its source record is
@@ -146,6 +146,7 @@ fails a named test.
 | `dispatch.attempt` | `stop` | yes | `ref`, `graceDeadline`, `providerProfile`, `windowEnd`, `stoppedAt`, `episodeId` | `queue.park` peak-window episode record |
 | `dispatch.attempt` | `parked` | yes | `ref`, `reason`, `providerProfile`, `until`, `preservation`, `recordedAt`, `episodeId` | `queue.park` peak-window episode record |
 | `dispatch.attempt` | `resumed` | yes | `ref`, `sessionRef`, `branch`, `reDispatched`, `resumedAt`, `episodeId` | recovered `queue.park` record of a preserved episode |
+| `dispatch.attempt` | `switched` | yes | `ref`, `seat`, `fromProvider`, `fromModel?`, `toProvider`, `toModel`, `toProfile`, `cause`, `switchedAt`, `episodeId?` | a lane record (`dispatch.lane` or `daemon.lane`) carrying `seatSwitches` |
 | `phase.state` | `began` | yes | `changeRef`, `phaseId`, `timestamp` | `phase.transition` with `operation: complete`, first observation for that phase |
 | `phase.state` | `completed` | yes | `changeRef`, `phaseId`, `commitIntent?`, `commitIntentBasis?`, `commitSha?`, `timestamp` | `phase.transition` with `operation: complete`, after that phase's first observation |
 | `phase.state` | `reopened` | yes | `changeRef`, `phaseId`, `reason`, `timestamp` | `phase.transition` with `operation: reopen` |
@@ -197,10 +198,13 @@ Three further facts pin the peak-pause episode kinds ([Provider Peak Pausing](fe
   `park-edge` with `until` as a declared classified absence; an operator-shaped
   `peak-window` park — the release writer stamps only the minimal episode
   identity and the operator-declared `until`, not the watcher's episode fields —
-  emits the `park-edge` alone, never a `stop` or `parked` frame; every other
-  park cause — the delivered `provider-window`, `provider-quota`, and
-  `preempted-for-close-item` causes and the supervised-stall cause
-  `liveness-stall` — emits nothing. The operator release writer keeps its
+  emits the `park-edge` alone, never a `stop` or `parked` frame; a
+  `balance-below-floor` park (no expiry, no automatic resume) emits only
+  `park-edge` with `until` absent, while a `quota-exhausted` park emits one
+  `stop`, one `parked`, one `park-edge` and, at its reset, one `resumed` like a
+  `peak-window` episode; every other park cause — the delivered
+  `provider-window`, `provider-quota`, and `preempted-for-close-item` causes and
+  the supervised-stall cause `liveness-stall` — emits nothing. The operator release writer keeps its
   minimal frame and is distinct from `dispatch stop`, which stops a session and
   therefore writes the complete watcher-shaped frame.
 
@@ -209,11 +213,14 @@ the previous record for the same ref; a rewritten identical record publishes
 nothing, and a `dep remove` of an absent edge publishes nothing. A `queue release
 --park` writes a separate `queue.park` record: the `release` payload carries no
 park cause, and the park withdrawal a removal appends
-for the same reason publishes nothing. A peak-window or owner-hold park record is
-the durable source of its episode's `park-edge` and — for a watcher- or
-`dispatch stop`-written peak-window episode carrying the complete episode frame —
-its `stop` and `parked` frames, so the park lifecycle is observable without any
-new write path.
+for the same reason publishes nothing. A peak-window, quota-exhausted,
+balance-below-floor or owner-hold park record is the durable source of its
+episode's `park-edge` and — for a watcher- or `dispatch stop`-written
+peak-window or quota-exhausted episode carrying the complete episode frame — its
+`stop`, `parked` and `resumed` frames, so the park lifecycle is observable
+without any new write path. A `dispatch.lane` or `daemon.lane` record carrying
+`seatSwitches` is the durable source of the `switched` frames, one per new
+`switchId`.
 
 ## Emission model
 
@@ -223,9 +230,10 @@ snapshot projection and once for the event projection. The event projection
 performs no store read of its own. Its source families are `queue.entry`
 (`entry`), `queue.dependency` (`dependency-edge`), `queue.lease` with
 `operation: released` (`release`), `queue.removal` (`remove`), the `queue.park`
-episode records (`park-edge` and, for peak-window episodes, the `dispatch.attempt`
-`stop`/`parked`/`resumed` frames), the `daemon.lane`
-and `dispatch.attempt` ledgers (`dispatch.attempt`),
+episode records (`park-edge` and, for peak-window and quota-exhausted episodes,
+the `dispatch.attempt` `stop`/`parked`/`resumed` frames), the `daemon.lane`,
+`dispatch.lane` and `dispatch.attempt` ledgers (`dispatch.attempt`, including one
+`switched` frame per new `switchId` from the lane records' `seatSwitches`),
 `phase.transition`
 (`phase.state`), and the blocker question and answer ledgers
 (`blockers.state`).
@@ -270,7 +278,7 @@ subscription's bounded buffer overflows, that subscription receives exactly one
 `degraded` event, only that subscription is dropped, and every other
 subscription keeps receiving. The degraded event's `data` carries
 `degraded: "subscriber-overflow"`, `overflow: "repoll"`, and
-`taxonomyVersion: "v2"`.
+`taxonomyVersion: "v3"`.
 
 The reference surface declares `overflow: "repoll"` on every topic, rendered
 from the same constant as the frame, so the declared remedy and the wire remedy
@@ -314,7 +322,7 @@ reference is exit `0` with `data`; `data` carries:
 | Key | Contract |
 |---|---|
 | `command` | `events list` or `events describe` |
-| `taxonomyVersion` | `v2` |
+| `taxonomyVersion` | `v3` |
 | `envelope[]` | The eight event-frame fields in declared order |
 | `topics[]` | One record per declared topic for `list`, exactly one for `describe` |
 
@@ -344,17 +352,18 @@ coverage inventory carries the command row and the page row.
 
 ## Versioning and v1 compatibility
 
-`TAXONOMY_VERSION` is one declaration constant whose value is `v2`; it renders
+`TAXONOMY_VERSION` is one declaration constant whose value is `v3`; it renders
 the stamp on event frames, degraded frames, and the reference surface, so the
 wire, the degraded carriage, and the reference page cannot disagree. Taxonomy
-v2 carries all six topics together, additively: every v1 kind and payload is
-byte-identical, and the envelope, per-`(topic, lane)` sequence, ordering, and
-overflow semantics are unchanged. v1 is retired, not served concurrently — v2
-is the single spoken version.
+v3 carries all six topics together, additively: the `dispatch.attempt/switched`
+kind joins with every v2 kind and payload field list unchanged and every v1 kind
+and payload byte-identical, and the envelope, per-`(topic, lane)` sequence,
+ordering, and overflow semantics are unchanged. v1 and v2 are retired, not
+served concurrently — v3 is the single spoken version (TDR-0029; TDR-0103).
 
-A v1-pinned consumer keeps working by construction. The four new
-`(topic, kind)` pairs are ignored-and-continued, never repolled: the
-per-`(topic, lane)` sequence stays contiguous across them, so a discontinuity
+A v2-pinned consumer keeps working by construction. The new `switched`
+`(topic, kind)` pair is ignored-and-continued, never repolled: the
+per-`(topic, lane)` sequence stays contiguous across it, so a discontinuity
 still means exactly what it meant. A foreign stamp is a version-drift signal,
 answered by re-reading the reference surface — never an error and never a
 disconnect. Repoll remains reserved for sequence gaps and overflow exactly as
@@ -372,6 +381,9 @@ declared (TDR-0029).
 - The peak-pause kinds render the scheduling engine's durable `queue.park`
   episode records; a peak park or resume episode adds no new record family and
   the projection writes nothing ([Provider Peak Pausing](feature-peak-pausing.md)).
+  The `switched` kind renders the `seatSwitches` entries on the newest
+  `dispatch.lane` or `daemon.lane` record, one frame per new `switchId`, and adds
+  no state record kind ([Provider Profiles](feature-provider-profiles.md)).
 - The `events` family adds no `--watch` topic to `queue` or `lanes`; the four
   event topics are consumed through the daemon's subscribe surface.
 - The typed change-folder working state is outside this taxonomy. The

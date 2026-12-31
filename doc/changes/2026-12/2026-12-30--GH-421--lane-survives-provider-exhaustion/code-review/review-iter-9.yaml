@@ -1,0 +1,301 @@
+version: 1
+iteration: 9
+mode: local
+work_item_ref: GH-421
+branch: feat/GH-421/lane-survives-provider-exhaustion
+status: PASS
+reviewed_head: 9ef8109475605507c6296eb09061d5c285bd6b1e
+candidate_head: 9ef8109475605507c6296eb09061d5c285bd6b1e
+verdict_head: 33b3f05e7ba1f4657c2bc99664c5718a7f39175f
+previous_reviewed_head: 49ff3bbf3397723ba83d2beaf88288c1c837eca1
+merge_base: fad74b3ca4defef6c5a7c1f158ad02de14fce52f
+contract_revision: 34
+summary: >-
+  Round 9 re-reviews the quality-gates remediation that followed the round-8
+  PASS: at head 402cd9ff0 the aggregate pnpm test battery failed the GH-172
+  CI-binding drift-mutation case and cascading error-table-sync cases because
+  createProductionPeakWatch.providerNamesFor added the dotted expression
+  `input.provider.length` in packages/cli/src/production.ts, which the
+  error-table-sync S1 CODE_PATTERN read as an `input.*` error code (DOMAIN_KINDS
+  includes `input`) and demanded a table row. Fix 9bed880b8 binds `const
+  provider = input.provider;` then tests `provider !== undefined &&
+  provider.length > 0` (semantics unchanged; declared PH-13 path). At head
+  9ef810947 this round reproduces: targeted GH-172 CI-binding 6 pass 0 fail,
+  error-table-sync 116 pass 0 fail, contract-error-table 11 pass 0 fail,
+  daemon-production-composition 25 pass 0 fail, biome clean on production.ts;
+  14/14 candidate obligations PASS at tree 75f7aea4bdae; all 20 round-2/3/4/5
+  fault sets KILLED including gh421-r5-production-bound-overlaid; lint change
+  pass; plan validate valid with 34/34 declared steps done. One new useful
+  process finding RFIND-46 records the out-of-scope error-table-sync scanner
+  false positive (no existing ticket; ticket must be filed). No material
+  finding stands; PASS.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 1
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+plan_gaps: []
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: deepseek
+  model: deepseek-flash
+  profile: paid
+  substituted: false
+obligations:
+  candidate_leg: >-
+    14 of 14 PASS at candidate 9ef8109475605507c6296eb09061d5c285bd6b1e, tree
+    75f7aea4bdae2ec76e0d625970e447c0761146a7, one attempt each, 0 failed, 0 skipped, every record status PASS and evidence body tool-observed available: PROOF-01 339/339 (e8e8b26cea82a14753f0ff8cddd565849bcdba1ca9899ce85c32f39ca3676aff); PROOF-02 339/339 (edc58d3e9c2e63b8adb4d8deda961935588435a3c581e729772552a891ea60d3); PROOF-03 301/301 (aa74bb2003d25c8d32aba4335976c01d1a8f3afa2b290aefb47d1d20751d48aa); PROOF-04 301/301 (7a3a1907bb758e01a72d1cdb830ed30eac0fc1845eb58c1b34fb056afe81f0dc); PROOF-05 4/4 (48f441dc80ecc3db09fafd9a43c41a71d34fede68977a7215de6839f73b4ef89); PROOF-06 301/301 (426e4c1993fdaa405cc13a230a07756c4e5ea45230b93f982c5ec8ebf13faa8b); PROOF-07 339/339 (4f54b8e0989c317fa410dbc8f969b63c250770b8c0d19abdc12c74fe44d2f687); PROOF-08 128/128 (c8dc9438996bda80e768304351dc69b35802c2614a8da07d38187cb9c1d1051d); PROOF-09 128/128 (ffbdfe892b64a22c988e8b1f18ec14e475e65d4d5d308944f602e4b879e647cd); PROOF-10 15/15 (ef0917b777d4aa62568e13f843991533b3c7c33788a822925baae5dc2317dce6); PROOF-11 194/194 (027030162c907e1d719e96456424e7f5e2a2911523285bb4a97d40c15e44eaaf); PROOF-12 90/90 (3f822623f438b6bf19516a5ff0fbcf8d5992b73d1e44e65545e654be1d0865f2); PROOF-13 339/339 (6f16889c27f6129bd93cec29e5476bfa6b8852fce11ab9e5a630e35404c2f43d); PROOF-14 577/577 (4469c42675e89b1bfba43adeaa1459c01c9b76379c94bf5b55cccfd9ecf78d6d).
+    Logs under .local/round9/obligation-runs/.
+  base_leg: >-
+    Not re-run in round 9; the round-1 base-leg record stands under accepted
+    RFIND-23 (12 of 13 red-expected proofs ERROR on the merge base through
+    missing GH-421 exports, PROOF-05 and PROOF-12 FAIL).
+  gates:
+  - 'lint change exit=0 (`jaiship lint change GH-421` --json, verdict pass, reachedStep measures, gate.outcome seq 620 at head 9ef810947 and seq 657 at head 33b3f05e7): parse-and-schema, identifiers, secrets, shape, provenance clean; proof-join, paths, commands, measures warn-only'
+  - 'Targeted fix verification at head 9ef810947: bun test tests/checks/ci-checks.test.ts -t "GH-172 CI binding" -> 6 pass 0 fail; bun test tests/checks/error-table-sync.test.ts -> 116 pass 0 fail; bun test tests/checks/contract-error-table.test.ts -> 11 pass 0 fail; bun test tests/structure/daemon-production-composition.test.ts -> 25 pass 0 fail; biome check packages/cli/src/production.ts -> clean'
+  - '`jaiship plan validate GH-421` verdict=valid, artifact=yaml:chg-GH-421-contract.yaml, tier=full, readyForDevelopment=true'
+  - 'Plan audit: 15 declared phases / 34 declared steps, all 34 have step.done events (PH-15-S01 seq 564); 0 missing. PH-15 handover and pm-notes retro for the gates fix (commit 9bed880b8) present; production.ts is a declared PH-13 path. `jaiship workflow status GH-421` reads state=gates, next=workflow next (not called).'
+  - 'Diff since round 8 head 49ff3bbf3: only packages/cli/src/production.ts (3-line fix 9bed880b8) plus change artifacts (pm-notes, review-iter-8, round-start-9, open-items, events). No source/test/script change beyond the declared production.ts path; no CI workflow or test configuration touch.'
+mutations:
+  - label: R1-same-provider-P01
+    fault_set: gh421-r1-same-provider
+    obligation: PROOF-01
+    status: killed
+    evidence: 49327add5e4e18753469d241a4cb76620e5aae3a6a7061a1923fe20bf4579a25
+    result: "exit 1: (fail) GH-421 TC-37 substituteSeat skips a later profile on the same affected provider > the same-provider guard is isolated when the from-provider probe reports available (TC-44) [0.27ms] … ]"
+  - label: R1-unconfirmed-P02
+    fault_set: gh421-r1-unconfirmed-switch
+    obligation: PROOF-02
+    status: killed
+    evidence: 25fb01bb92042fa795dae1a52a65351a7328ed70c08e63c6b6e558e097e3c095
+    result: "exit 1: (fail) GH-421 TC-38 an unconfirmed switch stop writes no seat switch or restart > a {confirmed:false} stop leaves no seatSwitches, switched frame, onSeatSwitch call, or resume [8.53ms] … .84s]"
+  - label: R2-avail-unbound-P06
+    fault_set: gh421-r2-dispatch-availability-unbound
+    obligation: PROOF-06
+    status: killed
+    evidence: f2d68511a32074675cf361c792d44b874265edd85e74005b937ebe7c0a59f903
+    result: "exit 1: (fail) GH-421 TC-45 production-world dispatch peak bindings and compose fallback > dispatch conditionsFor observes a recorded quota condition and availabilityFor keeps the switch open while it"
+  - label: R2-compose-noFallback-P01
+    fault_set: gh421-r2-daemon-compose-no-fallback
+    obligation: PROOF-01
+    status: killed
+    evidence: 2bebde5dc7c421ef22efdc6958066ccf7bc4c38f29e7914e9cd34036f6d7736c
+    result: "exit 1: (fail) GH-421 TC-45 production-world dispatch peak bindings and compose fallback > daemon-compose no-lane fallback composes a supervise that runs one cycle and calls the watch ports [23.67ms] "
+  - label: R2-cond-unbound-P01
+    fault_set: gh421-r2-dispatch-conditions-unbound
+    obligation: PROOF-01
+    status: killed
+    evidence: 1e368ed846c06fab0371b46c2506d75dd7dea36614ec120db85cfedd4d569baf
+    result: "exit 1: (fail) GH-421 TC-45 production-world dispatch peak bindings and compose fallback > dispatch conditionsFor observes a recorded quota condition and availabilityFor keeps the switch open while it"
+  - label: R2-cond-unbound-P03
+    fault_set: gh421-r2-dispatch-conditions-unbound
+    obligation: PROOF-03
+    status: killed
+    evidence: aafbfa4b7332e95ff43061b16291cc5ac7ad56dc047d686b610898e766d811d4
+    result: "exit 1: (fail) GH-421 TC-45 production-world dispatch peak bindings and compose fallback > dispatch conditionsFor observes a recorded quota condition and availabilityFor keeps the switch open while it"
+  - label: R2-observation-blind-P01
+    fault_set: gh421-r2-observation-blind
+    obligation: PROOF-01
+    status: killed
+    evidence: 95abbcd7d399c3d72c349687a2a3eae67ff0a37e0d369ae038745fe940f5a59a
+    result: "exit 1: (fail) GH-421 TC-40 production conditionsFor, all-cause closures, and daemon peakPause > conditionsFor reads provider observations and parks, closures cover every cause, and daemon mounts peak"
+  - label: R2-park-blind-P01
+    fault_set: gh421-r2-park-blind
+    obligation: PROOF-01
+    status: killed
+    evidence: 1c048bcb3dc54b62c239c1486e413c45f5c23c82cc1b544f7613267f24ac9ea2
+    result: "exit 1: (fail) GH-421 TC-40 production conditionsFor, all-cause closures, and daemon peakPause > conditionsFor reads provider observations and parks, closures cover every cause, and daemon mounts peak"
+  - label: R2-seats-active-P01
+    fault_set: gh421-r2-dispatch-seats-active-only
+    obligation: PROOF-01
+    status: killed
+    evidence: 365c66d7ea0fdad94bbd7de66dbb3a8143730a9ae919a1af75b5c45bbfa8865e
+    result: "exit 1: (fail) GH-421 TC-36 production profile context changes per spawn and switch > a production seat switch resumes the same session on the substituted seat model [317.84ms] … ss 24 files. [26.99s]"
+  - label: R2-standing-peak-P04
+    fault_set: gh421-r2-dispatch-standing-peak-only
+    obligation: PROOF-04
+    status: killed
+    evidence: fb2c57fac8a9eaa9a1130ca93fde274113b8c0a138c8b79bc04aa7456af9153c
+    result: "exit 1: (fail) GH-421 TC-46 production unexpiredStandingPark covers every cause at dispatch admission > an unexpired standing quota-exhausted park refuses dispatch.resume-parked before any session [39"
+  - label: R2-supervise-noWatch-P01
+    fault_set: gh421-r2-supervise-only-no-watch
+    obligation: PROOF-01
+    status: killed
+    evidence: 65dd670297f4ea273238d8649b789f0fea3b6aa7f1588690c426b6f1e62c4043
+    result: "exit 1: (fail) GH-421 TC-40 production conditionsFor, all-cause closures, and daemon peakPause > the daemon watch runs in supervise-only mode and production mounts supervision.peakPause [5.25ms] … 5s]"
+  - label: R3-multiseat-rebind-P02
+    fault_set: gh421-r3-multiseat-rebind-all
+    obligation: PROOF-02
+    status: killed
+    evidence: 6174e25811d9c1c7acf8bca1200eaacdd15c6cdce2aa2f35d1c77c8372b336c0
+    result: "exit 1: (fail) GH-421 TC-41 multi-seat dispatch binds affected seats independently > two affected seats both switch, the running seat restarts on its own substitute model, and every decision reaches o"
+  - label: R3-onseatswitch-first-P01
+    fault_set: gh421-r3-onseatswitch-first-only
+    obligation: PROOF-01
+    status: killed
+    evidence: b748bd374434ba3946317aed604ef320b46703454835145d443f5bf6393bdf6e
+    result: "exit 1: (fail) GH-421 TC-41 multi-seat dispatch binds affected seats independently > two affected seats both switch, the running seat restarts on its own substitute model, and every decision reaches o"
+  - label: R4-dispatch-carried-from-P01
+    fault_set: gh421-r4-dispatch-carried-from-model
+    obligation: PROOF-01
+    status: killed
+    evidence: d50ebd9f27bca4fd675b500cb9cc68b4412b7eaffe04a5e9222766c2cd89731e
+    result: "exit 1: (fail) GH-421 TC-49 carried open seatSwitches seed the invocation-start binding > a seeded open pm switch binds the first spawn to the substitute and never calls the exhausted bound provider ["
+  - label: R4-dispatch-carried-seed-P01
+    fault_set: gh421-r4-dispatch-carried-seed-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: be2af19792d4cc9e6baec994ddf0b44b391287d68568a0b723175e16971f263d
+    result: "exit 1: (fail) GH-421 TC-49 carried open seatSwitches seed the invocation-start binding > a seeded open pm switch binds the first spawn to the substitute and never calls the exhausted bound provider ["
+  - label: R4-dispatch-return-reset-P01
+    fault_set: gh421-r4-dispatch-return-reset-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: 0a45cb84e90ed5d60b559208d35767ebf7ff29b8d6e5a9795310275f513545ac
+    result: "exit 1: (fail) GH-421 TC-50 a clear carried open switch returns to the bound binding > a seeded open pm switch with a clear bound provider resets the spawn, attempt and closed entry to the bound bindi"
+  - label: R4-production-carried-seed-P01
+    fault_set: gh421-r4-production-carried-seed-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: f61df735e9213a6a3c0c0201461c7a242cf47652c1e8fdc0a66a7375d4be537b
+    result: "exit 1: (fail) GH-421 TC-45 production-world dispatch peak bindings and compose fallback > dispatch availabilityFor keeps a carried open switch while the bound provider stays exhausted [68.11ms] … 0s]"
+  - label: R4-production-overlay-P01
+    fault_set: gh421-r4-production-overlay-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: bf482df63fbcec65f262fe6ac70459c349bdb5c6233fc22ac9417fc3e96741ed
+    result: "exit 1: (fail) GH-421 TC-36 production profile context changes per spawn and switch > a production seat switch resumes the same session on the substituted seat model [94.34ms] … oss 24 files. [26.57s]"
+  - label: R5-attempt-binding-frozen-P01
+    fault_set: gh421-r5-attempt-binding-frozen
+    obligation: PROOF-01
+    status: killed
+    evidence: ce4fcafd485e9a1bfcfd78b0b8b51a9be292b88695c1054aa2fd24569f45ea48
+    result: "exit 1: (fail) GH-421 TC-49 carried open seatSwitches seed the invocation-start binding > a seeded open pm switch binds the first spawn to the substitute and never calls the exhausted bound provider ["
+  - label: R5-production-bound-overlaid-P01
+    fault_set: gh421-r5-production-bound-overlaid
+    obligation: PROOF-01
+    status: killed
+    evidence: 479ab65924b409e00e86bc0e73492a5aecdda88f70aa6fc25dd09be263498483
+    result: "exit 1: (fail) GH-421 TC-45 production-world dispatch peak bindings and compose fallback > TC-52 harnessBinding keeps the bound binding while a prior dispatch's seat overlay is active [105.41ms] … 0s]"
+mutation_tally:
+    killed: 20
+    survived: 0
+    error: 0
+    note: >-
+      Twenty sequential mutation runs (every round-2/3/4/5 fault set replayed
+      from round 8, including gh421-r5-production-bound-overlaid) at candidate
+      9ef810947 each exited 0 from the tool with zero lock retries; 20 killed,
+      0 survived, 0 error. gh421-r5-production-bound-overlaid on PROOF-01 was
+      killed by TC-52 (evidence 479ab65924b409e00e86bc0e73492a5aecdda88f70aa6fc25dd09be263498483, body available, tool-observed).
+      Logs under .local/round9/mutations/. No mutation auto-raised a finding.
+fix_verification:
+  production_fix: >-
+    Commit 9bed880b8 changed packages/cli/src/production.ts:3521-3522 only:
+    `const provider = input.provider; if (provider !== undefined &&
+    provider.length > 0) return [provider];`. The previous expression
+    `input.provider.length` matched scripts/checks/error-table-sync.ts:281
+    CODE_PATTERN (`\b[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*){2,}\b`) as an
+    `input.*` code because DOMAIN_KINDS includes `input` and scanReferences
+    (line 372) only skips method calls followed by `(`; the false positive
+    failed GH-172 CI binding and error-table-sync at 402cd9ff0 (pm-notes seq
+    618). The binding preserves exact semantics (the property is read once
+    instead of twice, both one-line guard and array return).
+  targeted_tests: >-
+    At head 9ef810947: GH-172 CI binding 6 pass 0 fail; error-table-sync 116
+    pass 0 fail; contract-error-table 11 pass 0 fail; daemon-production-
+    composition 25 pass 0 fail; biome check clean on production.ts.
+  plan_and_scope: >-
+    production.ts is a declared PH-13 path; all 34 declared steps have
+    step.done; no contract revision since rev 34; pm-notes retro records the
+    fix; lint change pass; plan validate valid; no scope deviation.
+findings:
+  - id: F-1
+    rfind: RFIND-46
+    severity: medium
+    confidence: high
+    category: process
+    materiality: useful
+    location: scripts/checks/error-table-sync.ts:281
+    message: >-
+      Outside GH-421's declared scope, error-table-sync S1 scans ordinary
+      dotted member reads as error codes: CODE_PATTERN matches any 3+
+      lowercase dotted chain and scanReferences (line 372) excludes only
+      chains followed by `(`, so `input.provider.length` in production.ts was
+      read as an `input.*` code (DOMAIN_KINDS includes `input`) and demanded
+      an error-table row, failing GH-172 CI binding and error-table-sync at
+      head 402cd9ff0 before the 9bed880b8 const binding worked around it. No
+      existing ticket tracks it; a ticket must be filed.
+    suggestion: >-
+      File a ticket to make scanReferences ignore non-call member reads
+      (or AST-scan source text) so property reads like `.length` or index
+      reads on objects named after a domain kind cannot fail the invariant
+      gate; out of scope for GH-421.
+    suppressed: false
+    published_url: null
+    published_at: null
+escalations: []
+owner_gates:
+- >-
+  No new owner gate opened by round 9: the diff changes only the declared
+  packages/cli/src/production.ts path and change artifacts; no CI workflow
+  or test configuration watchlist path touched. The irreversible sign-off
+  owner gate question 1 was answered by the CEO in ffaf8d782 (recorded
+  concurrently during this round); the reviewer cleared nothing itself.
+open_items:
+- >-
+  New useful process finding RFIND-46 is raised/open (route pm, non-material:
+  it does not fail the round and earns no further round). PM or CEO must
+  accept it with a reason and expiry (or file the scanner ticket) before
+  definition of done reads met; all prior findings remain settled (RFIND-45
+  closed in round 8; RFIND-34..36, 40, 41, 43, 44 accepted until 2027-03-31).
+- >-
+  Timeline note: the pre-recorded review.verdict iteration 9 pass event
+  (sequence 619, artifact ceiling-raised) was recorded in commit 00b839276
+  (`feat(review): allow review round 9`) before reviewer verification, as in
+  round 8. Reviewer `jaiship review verdict GH-421 --reader reviewer --round 9
+  --verdict pass` exited 0, confirmed round_earned=no, closed no findings
+  (none resolved this round) and landed commit 33b3f05e7 carrying the 9-line
+  review-iter-9.yaml stub; this full report replaces the stub and is left
+  uncommitted for the parent to commit.
+- >-
+  Landed commits during this round: ffaf8d782 (`feat(change): blockers answer`,
+  concurrent CEO answer to question 1; it swept reviewer gate.outcome seq 620
+  plus candidate obligation/mutation gate.run events 621-644 from this run);
+  599bb025b (`feat(review): raise review findings` RFIND-46; carries events
+  645-656); 33b3f05e7 (`feat(review): record pass review verdict`; 9-line
+  review-iter-9.yaml stub). Uncommitted after this report: events.jsonl with
+  seq 657 (second lint change gate.outcome at head 33b3f05e7) and the replaced
+  code-review/review-iter-9.yaml.
+- >-
+  Reviewer performed no manual git operations and edited no source or contract
+  file; contract revision 34 is unchanged. Fault sets copied under
+  .jaiship/mutation/ during runs and removed on exit; logs kept under
+  .local/round9/.
+- >-
+  Typecheck and full aggregate pnpm check were not re-run by reviewer; the
+  fixer reported lint/format/typecheck/changeset-precheck pass and targeted
+  suites green; reviewer re-ran the affected test suites and biome on the
+  changed source file. Full ci-checks.test.ts environmental linked-worktree
+  caveat from round 7 stands and is unrelated to GH-421.
+round:
+  number: 9
+  verdict: pass
+  further_round_earned: false
+  verdict_event:
+    sequence: 619
+    occurredAt: '2026-12-31T14:12:22.765Z'
+    note: 'pre-recorded iteration 9 pass event in commit 00b839276'
+  verdict_command:
+    exit_code: 0
+    landed_commit: 33b3f05e7
+    note: 'existing iteration-9 pass stood; round_earned=no; no findings closed'
+  commits:
+  - 'ffaf8d782 feat(change): blockers answer (concurrent CEO answer to owner gate question 1; swept events 620-644)'
+  - '599bb025b feat(review): raise review findings (RFIND-46; events 645-656)'
+  - '33b3f05e7 feat(review): record pass review verdict (9-line review-iter-9.yaml stub)'
+reviewed_at: 2026-12-31T14:31:00Z
+next_step: PROCEED
