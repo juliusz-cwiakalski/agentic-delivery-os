@@ -22,7 +22,12 @@ import {
   type CapsuleEvent,
 } from "../../packages/core/src/contracts/capsule";
 import {
+  EVIDENCE_DEFAULT_KIND,
   EVIDENCE_DEFAULT_TRUST_LEVEL,
+  EVIDENCE_KINDS,
+  EVIDENCE_PACKAGE_FILE_SUFFIX,
+  EVIDENCE_PACKAGE_MAX_BYTES,
+  EVIDENCE_PACKAGE_SCHEMA_ID,
   EVIDENCE_RECORD_SCHEMA_ID,
   EVIDENCE_RETENTION_DAYS,
   EVIDENCE_RETENTION_MS,
@@ -38,6 +43,9 @@ const read = (relative: string): string => readFileSync(join(ROOT, relative), "u
 
 const CONTRACT_PATH =
   "doc/changes/2026-12/2026-12-15--GH-438--verification-evidence/chg-GH-438-contract.yaml";
+const GH443_CONTRACT_PATH =
+  "doc/changes/2026-12/2026-12-30--GH-443--evidence-vault-archive-export-video/chg-GH-443-contract.yaml";
+const GH443_CHANGESET_PATH = ".changeset/gh-443-evidence-vault-archive-export-video-minor.md";
 const STATE_ADDITIVITY_BASELINE = "tests/fixtures/events/state-additivity-baseline.json";
 const CONTRACTS_DIRECTORY = "packages/core/src/contracts";
 const STATE_DIRECTORY = "packages/core/src/state";
@@ -229,6 +237,39 @@ const EXPECTED_REVERT_SCOPE = [
   "tests/types/capsule.type-test.ts",
 ] as const;
 
+/** The complete set of declared GH-443 work paths across PH-01..PH-05 — the recorded revert scope. */
+const EXPECTED_GH443_REVERT_SCOPE = [
+  ".changeset/gh-443-evidence-vault-archive-export-video-minor.md",
+  "doc/00-index.md",
+  "doc/overview/glossary.md",
+  "doc/planning/oss-tooling/cli-command-registry.md",
+  "doc/planning/oss-tooling/milestones/m6/commands/evidence.md",
+  "doc/spec/features/feature-cli-entrypoint.md",
+  "doc/spec/features/feature-delivery-lifecycle.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-verify-gates.md",
+  "packages/adapters/src/host/evidence-vault.ts",
+  "packages/cli/src/commands/evidence.ts",
+  "packages/cli/src/help.ts",
+  "packages/cli/src/output/evidence-text.ts",
+  "packages/core/src/contracts/evidence.ts",
+  "packages/core/src/contracts/index.ts",
+  "packages/core/src/domain/evidence-vault.ts",
+  "packages/core/src/domain/index.ts",
+  "packages/core/src/index.ts",
+  "tests/behaviour/evidence-vault-identity.test.ts",
+  "tests/behaviour/evidence-vault-provenance.test.ts",
+  "tests/checks/doc-conformance.test.ts",
+  "tests/checks/help-guide-coverage.test.ts",
+  "tests/checks/provider-alias-baseline.test.ts",
+  "tests/checks/t5-additive-rollback.test.ts",
+  "tests/checks/t5-current-truth.test.ts",
+  "tests/fixtures/entrypoint/alias-baseline.json",
+  "tests/fixtures/events/state-additivity-baseline.json",
+  "tests/fixtures/ports/v1-contract-inventory.json",
+  "tests/structure/content-inventory.test.ts",
+] as const;
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -274,6 +315,14 @@ const phaseScopesOf = (document: unknown): readonly PhaseScope[] => {
 };
 
 const sortedUnique = (values: readonly string[]): readonly string[] => [...new Set(values)].sort();
+
+const decisionChoiceOf = (document: unknown, id: string): string => {
+  if (!isRecord(document) || !isRecord(document.decisions)) return "";
+  const taken = document.decisions.taken;
+  if (!Array.isArray(taken)) return "";
+  const decision = taken.find((entry) => isRecord(entry) && entry.id === id);
+  return isRecord(decision) && typeof decision.choice === "string" ? decision.choice : "";
+};
 
 const capsuleEvent = (
   sequence: number,
@@ -526,5 +575,82 @@ describe("TC-17 additive-only rollback of GH-438", () => {
     const document: unknown = parseYaml(read(CONTRACT_PATH));
     const declared = sortedUnique(phaseScopesOf(document).flatMap((scope) => scope.paths));
     expect(declared).not.toContain("packages/core/src/contracts/state.ts");
+  });
+});
+
+describe("TC-06 additive-only rollback of GH-443", () => {
+  test("the recorded revert scope is the complete set of GH-443 declared work paths across PH-01..PH-05", () => {
+    const document: unknown = parseYaml(read(GH443_CONTRACT_PATH));
+    const scopes = phaseScopesOf(document);
+    expect(scopes.map((scope) => scope.id)).toEqual(["PH-01", "PH-02", "PH-03", "PH-04", "PH-05"]);
+    expect(scopes.length).toBeGreaterThan(0);
+    for (const scope of scopes) {
+      expect(scope.paths.length, scope.id).toBeGreaterThan(0);
+      for (const stepPath of scope.stepPaths) {
+        expect(scope.paths, `${scope.id} step path ${stepPath}`).toContain(stepPath);
+      }
+    }
+    const declared = sortedUnique(scopes.flatMap((scope) => scope.paths));
+    expect(declared).toEqual([...EXPECTED_GH443_REVERT_SCOPE]);
+    expect(declared).toContain("tests/checks/t5-additive-rollback.test.ts");
+    expect(declared).toContain(GH443_CHANGESET_PATH);
+    for (const path of declared) {
+      expect(existsSync(join(ROOT, path)), path).toBe(true);
+      expect(path.startsWith("/"), path).toBe(false);
+      expect(path.split("/"), path).not.toContain("..");
+      expect(path.includes("*"), path).toBe(false);
+    }
+    expect(declared.filter((path) => path.startsWith("packages/core/src/state/"))).toEqual([]);
+    expect(
+      declared.filter((path) => path.startsWith("packages/") && /migrat|backfill/iu.test(path)),
+    ).toEqual([]);
+    expect(declared).not.toContain("packages/core/src/contracts/state.ts");
+
+    const choice = decisionChoiceOf(document, "DEC-08");
+    expect(choice).toContain(
+      "a normal revert of the GH-443 change commits including .changeset/gh-443-evidence-vault-archive-export-video-minor.md restores the prior tree",
+    );
+    expect(choice).toContain(
+      "the recorded revert scope is the complete set of declared work paths across PH-01..PH-05 including the extended tests/checks/t5-additive-rollback.test.ts",
+    );
+
+    const changeset = read(GH443_CHANGESET_PATH);
+    expect(changeset).toContain("Rollback:");
+    expect(changeset).toContain(
+      "a normal revert of the GH-443 commits, including this changeset, restores the prior tree",
+    );
+    expect(changeset).toContain(
+      "with no state record kind, schema version, migration or capsule event kind added",
+    );
+  });
+
+  test("the GH-443 vault additions stay additive, host-level and outside state records", () => {
+    expect(STATE_SCHEMA_VERSION).toBe("delivery.state.v1");
+    expect(currentRecordKinds()).toEqual(baselineRecordKinds());
+    expect(EVIDENCE_VAULT_DIRECTORY).toBe("evidence");
+    expect(EVIDENCE_RECORD_SCHEMA_ID).toBe("delivery.evidence.record.v1");
+    expect([...EVIDENCE_KINDS]).toEqual(["evidence", "test-execution", "video"]);
+    expect(EVIDENCE_DEFAULT_KIND).toBe("evidence");
+    expect(EVIDENCE_PACKAGE_SCHEMA_ID).toBe("delivery.evidence.package.v1");
+    expect(EVIDENCE_PACKAGE_FILE_SUFFIX).toBe(".evidence-package.json");
+    expect(EVIDENCE_PACKAGE_MAX_BYTES).toBe(283_814_572);
+    expect(evidenceVaultRoot("/configured/state-root")).toBe("/configured/state-root/evidence");
+    expect(existsSync(join(ROOT, "packages/adapters/src/host/evidence-vault.ts"))).toBe(true);
+
+    const evidenceContract = read(`${CONTRACTS_DIRECTORY}/evidence.ts`);
+    expect(evidenceContract).not.toMatch(/\b[A-Z][A-Z0-9_]*_RECORD_KIND\b/u);
+    expect(evidenceContract).not.toContain("STATE_SCHEMA_VERSION");
+    const stateModules = readdirSync(join(ROOT, STATE_DIRECTORY));
+    expect(stateModules.filter((file) => /evidence|obligation/iu.test(file))).toEqual([]);
+    expect(
+      stateModules.filter((file) => file.endsWith(".ts") && /migrat|backfill|seed/iu.test(file)),
+    ).toEqual([]);
+    expect(CAPSULE_SCHEMA_ID).toBe("delivery.capsule.event.v5");
+    expect(CAPSULE_EVENT_KINDS).toHaveLength(17);
+
+    const document: unknown = parseYaml(read(GH443_CONTRACT_PATH));
+    const declared = sortedUnique(phaseScopesOf(document).flatMap((scope) => scope.paths));
+    expect(declared).not.toContain("packages/core/src/contracts/state.ts");
+    expect(declared).not.toContain("packages/core/src/state/");
   });
 });

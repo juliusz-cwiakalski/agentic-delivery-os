@@ -9,22 +9,26 @@
  * the runtime carries the repository identity, commit, tree, environment
  * fingerprint and attempt id. No release or keep-expiry surface exists in T5.
  */
-import {
-  EVIDENCE_DEFAULT_TRUST_LEVEL,
-  EVIDENCE_PUT_ROLE,
-  EVIDENCE_TRUST_LEVELS,
-  FALLBACK_INVOCATION_CODE,
-  type EvidenceRecord,
-  type EvidenceVaultContext,
-  type EvidenceVaultRefusal,
-  type EvidenceVaultStore,
-} from "@delivery-os/core/contracts";
+
 import {
   evidenceKeepRoleRefusal,
   evidencePutRoleRefusal,
   evidenceQualifiedChangeId,
+  isEvidenceKind,
   isEvidenceTrustLevel,
 } from "@delivery-os/core";
+import {
+  EVIDENCE_DEFAULT_KIND,
+  EVIDENCE_DEFAULT_TRUST_LEVEL,
+  EVIDENCE_KINDS,
+  EVIDENCE_PUT_ROLE,
+  EVIDENCE_TRUST_LEVELS,
+  type EvidenceRecord,
+  type EvidenceVaultContext,
+  type EvidenceVaultRefusal,
+  type EvidenceVaultStore,
+  FALLBACK_INVOCATION_CODE,
+} from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
 import { renderEvidenceText } from "../output/evidence-text.js";
 
@@ -152,7 +156,13 @@ const putHandler = (
       `the trust level ${String(trustRaw)} is not one of ${EVIDENCE_TRUST_LEVELS.join(", ")}`,
     );
   }
-  const kind = stringFlag(flags, "--kind") ?? "evidence";
+  const kind = stringFlag(flags, "--kind") ?? EVIDENCE_DEFAULT_KIND;
+  if (!isEvidenceKind(kind)) {
+    return refusalOf(
+      "change.schema.invalid",
+      `the evidence kind ${String(kind)} is not one of ${EVIDENCE_KINDS.join(", ")}`,
+    );
+  }
   const summary = stringFlag(flags, "--summary") ?? `evidence body (${kind})`;
   const bodyRead = runtime.readBodyFile(bodyPath);
   if (!bodyRead.ok) return refusalOf(bodyRead.code, bodyRead.summary);
@@ -283,7 +293,12 @@ const getHandler = (
   }
   const contextRead = contextFor(runtime, changeRef);
   if (!contextRead.ok) return contextRead.result;
-  const outcome = runtime.vault.get({ context: contextRead.context, ref });
+  const outPath = stringFlag(flags, "--out");
+  const outcome = runtime.vault.get({
+    context: contextRead.context,
+    ref,
+    ...(outPath === undefined ? {} : { outPath }),
+  });
   if (!outcome.ok) return refusalOf(outcome.code, outcome.detail);
   return {
     data: {
@@ -295,6 +310,7 @@ const getHandler = (
       contentHash: outcome.record.identity.contentHash,
       bodyBytes: outcome.bodyBytes,
       body: outcome.body,
+      ...(outcome.outPath === undefined ? {} : { outPath: outcome.outPath }),
       record: outcome.record,
     },
   };
@@ -347,6 +363,97 @@ const keepHandler = (
   };
 };
 
+const archiveHandler = (
+  runtime: EvidenceCommandRuntime,
+  positionals: readonly string[],
+  flags: Readonly<Record<string, string | true>>,
+): Record<string, unknown> => {
+  const changeRef = positionals[1];
+  if (!isChangeRef(changeRef)) {
+    return invocationFailure("evidence archive requires: archive <ref> --out <path>");
+  }
+  const destination = stringFlag(flags, "--out");
+  if (destination === undefined || destination.length === 0) {
+    return invocationFailure(`evidence archive ${changeRef} requires --out <path>`);
+  }
+  const contextRead = contextFor(runtime, changeRef);
+  if (!contextRead.ok) return contextRead.result;
+  const outcome = runtime.vault.archive({ context: contextRead.context, destination });
+  if (!outcome.ok) return refusalOf(outcome.code, outcome.detail);
+  return {
+    data: {
+      arm: "evidence",
+      verb: "archive",
+      changeRef,
+      packagePath: outcome.packagePath,
+      entries: outcome.entries,
+      bodyBytes: outcome.bodyBytes,
+      packageBytes: outcome.packageBytes,
+      packageSha256: outcome.packageSha256,
+    },
+  };
+};
+
+const exportHandler = (
+  runtime: EvidenceCommandRuntime,
+  positionals: readonly string[],
+  flags: Readonly<Record<string, string | true>>,
+): Record<string, unknown> => {
+  const changeRef = positionals[1];
+  if (!isChangeRef(changeRef)) {
+    return invocationFailure("evidence export requires: export <ref> --to <path-or-directory>");
+  }
+  const destination = stringFlag(flags, "--to");
+  if (destination === undefined || destination.length === 0) {
+    return invocationFailure(`evidence export ${changeRef} requires --to <path-or-directory>`);
+  }
+  const contextRead = contextFor(runtime, changeRef);
+  if (!contextRead.ok) return contextRead.result;
+  const outcome = runtime.vault.export({ context: contextRead.context, destination });
+  if (!outcome.ok) return refusalOf(outcome.code, outcome.detail);
+  return {
+    data: {
+      arm: "evidence",
+      verb: "export",
+      changeRef,
+      packagePath: outcome.packagePath,
+      entries: outcome.entries,
+      bodyBytes: outcome.bodyBytes,
+      packageBytes: outcome.packageBytes,
+      packageSha256: outcome.packageSha256,
+    },
+  };
+};
+
+const unpackHandler = (
+  runtime: EvidenceCommandRuntime,
+  positionals: readonly string[],
+  flags: Readonly<Record<string, string | true>>,
+): Record<string, unknown> => {
+  const changeRef = positionals[1];
+  if (!isChangeRef(changeRef)) {
+    return invocationFailure("evidence unpack requires: unpack <ref> --from <path>");
+  }
+  const packagePath = stringFlag(flags, "--from");
+  if (packagePath === undefined || packagePath.length === 0) {
+    return invocationFailure(`evidence unpack ${changeRef} requires --from <path>`);
+  }
+  const contextRead = contextFor(runtime, changeRef);
+  if (!contextRead.ok) return contextRead.result;
+  const outcome = runtime.vault.unpack({ context: contextRead.context, packagePath });
+  if (!outcome.ok) return refusalOf(outcome.code, outcome.detail);
+  return {
+    data: {
+      arm: "evidence",
+      verb: "unpack",
+      changeRef,
+      packagePath: outcome.packagePath,
+      restored: outcome.restored,
+      bodyBytes: outcome.bodyBytes,
+    },
+  };
+};
+
 /** Build the `evidence` command definition over the injected runtime. */
 export const createEvidenceCommandDefinition = (
   runtime: EvidenceCommandRuntime,
@@ -362,6 +469,9 @@ export const createEvidenceCommandDefinition = (
     "--ref",
     "--id",
     "--pin",
+    "--out",
+    "--to",
+    "--from",
   ],
   requiresValue: [
     "--kind",
@@ -373,6 +483,9 @@ export const createEvidenceCommandDefinition = (
     "--from-file",
     "--ref",
     "--id",
+    "--out",
+    "--to",
+    "--from",
   ],
   positionals: { max: 3 },
   humanSuccess: true,
@@ -384,8 +497,11 @@ export const createEvidenceCommandDefinition = (
     if (verb === "list") return listHandler(runtime, positionals);
     if (verb === "get") return getHandler(runtime, positionals, flags);
     if (verb === "keep") return keepHandler(runtime, positionals, flags);
+    if (verb === "archive") return archiveHandler(runtime, positionals, flags);
+    if (verb === "unpack") return unpackHandler(runtime, positionals, flags);
+    if (verb === "export") return exportHandler(runtime, positionals, flags);
     return invocationFailure(
-      "evidence supports: put, show, get, list and keep (no release surface in T5)",
+      "evidence supports: put, show, get, list, keep, archive, unpack and export (no release surface in T5)",
     );
   },
 });

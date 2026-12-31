@@ -68,6 +68,11 @@ const PAGES: readonly Page[] = [
       "a closed trust level of `claimed`, `tool-observed` or `independently-verified`",
       "A body is retained 90 days after closeout by default",
       "The vault adds no state record kind, schema version or migration",
+      "the host-level evidence vault with eight verbs (`put`, `show`, `get`, `list`, `keep`, `archive`, `unpack`, `export`)",
+      "the deterministic `delivery.evidence.package.v1` JSON+base64 package",
+      "the closed kinds including `video`",
+      "`get --out` raw-byte retrieval",
+      "byte-for-byte unpack restore",
       "recorded verdict additionally goes through the #93 test-execution evidence gate",
     ],
   },
@@ -143,6 +148,10 @@ const PAGES: readonly Page[] = [
       "a closed trust level (`claimed`, `tool-observed`, `independently-verified`; default `claimed`, never upgraded by having a body).",
       "A body is retained 90 days after closeout unless `evidence keep` pins it by PM or CEO",
       "The vault adds no state record kind, schema version, derived document, routing row or migration",
+      "The family serves eight verbs (`put`, `show`, `get`, `list`, `keep`, `archive`, `unpack`, `export`) over the closed kinds `evidence`, `test-execution` and `video` (default `evidence`)",
+      "`archive` and `export` write the deterministic self-contained `delivery.evidence.package.v1` JSON package with base64 bodies sorted by content-hash ref while refusing existing and vault-internal destinations",
+      "`get --out` writes verified raw bytes outside the vault root with the same destination refusals",
+      "`unpack` validates and restores every record metadata field and body byte-for-byte into a same-identity target vault idempotently",
       "| `evidence/<repositoryId>/<changeRef>/` | the host-level verification evidence vault",
       "the additive computed `verdict` (`pass` or `fail`; timed-out runs carry `fail`)",
       "The file is created with mode `0600`",
@@ -168,14 +177,22 @@ const PAGES: readonly Page[] = [
     ],
   },
   {
+    path: "doc/spec/features/feature-delivery-lifecycle.md",
+    phrases: [
+      "the host-level evidence vault with its eight verbs (`put`, `show`, `get`, `list`, `keep`, `archive`, `unpack`, `export`)",
+      "the deterministic `delivery.evidence.package.v1` package, the closed kinds including `video`, destination refusals, `get --out` raw-byte retrieval and byte-for-byte unpack restore",
+    ],
+  },
+  {
     path: "doc/spec/features/feature-cli-entrypoint.md",
     phrases: [
       "`PROMPT_REQUIRED_COMMANDS` is the exact set the entrypoint composes — forty-four families",
       "`message` (forty-first), `evidence` (forty-second), `doctor` (forty-third) and `archive` (forty-fourth and last)",
       "`review` is the thirty-ninth, `obligation` the fortieth, `message` the forty-first, `evidence` the forty-second, `doctor` the forty-third and `archive` the forty-fourth and last",
       "| `obligation` | `run`, `mutate` |",
-      "| `evidence` | `put`, `show`, `get`, `list`, `keep` |",
+      "| `evidence` | `put`, `show`, `get`, `list`, `keep`, `archive`, `unpack`, `export` |",
       "| `archive` | `retry`, `backfill` |",
+      "the mounted host-level `evidence` vault family (`put`, `show`, `get`, `list`, `keep`, `archive`, `unpack`, `export`) with the closed kinds including `video`, the deterministic `delivery.evidence.package.v1` package, `get --out`, destination refusals and byte-for-byte unpack restore",
       "Prompt-required membership of `obligation` as the fortieth family, of `evidence` as the forty-second and of `doctor` as the forty-third after `message`",
       "Prompt-required membership of `archive` as the forty-fourth and last family after `doctor`",
     ],
@@ -186,6 +203,7 @@ const PAGES: readonly Page[] = [
       "the forty-four-family prompt-required set — the forty-family prompt-required set through `obligation` plus `message`, `evidence`, `doctor` and `archive` last",
       "[`obligation` command reference](planning/oss-tooling/milestones/m6/commands/obligation.md)",
       "[`evidence` command reference](planning/oss-tooling/milestones/m6/commands/evidence.md)",
+      "the eight verbs `put` (tool-only), `show`, `get` (including `--out` raw-byte retrieval), `list`, `keep` (PM or CEO), `archive`, `unpack` and `export`, the closed kinds including `video`, the deterministic `delivery.evidence.package.v1` package, byte-for-byte unpack restore",
       "[`archive` command reference](planning/oss-tooling/milestones/m6/commands/archive.md)",
       "[Archive Landed Changes](spec/features/feature-archive.md)",
       "the `gate.run` verification record and the `archive.created` archive record under capsule schema v5",
@@ -195,6 +213,10 @@ const PAGES: readonly Page[] = [
     path: "doc/overview/glossary.md",
     phrases: [
       "| Evidence vault | The host-level store at `<configured project state root>/evidence/`",
+      "The family serves eight verbs (`put`, `show`, `get`, `list`, `keep`, `archive`, `unpack`, `export`), accepts the closed kinds `evidence`, `test-execution` and `video` (default `evidence`)",
+      "the deterministic self-contained `delivery.evidence.package.v1` JSON package with base64 bodies sorted by content-hash ref while refusing existing and vault-root destinations",
+      "restores every record metadata field and body byte-for-byte with idempotent `unpack`",
+      "retrieves verified raw bytes with `get --out` with the same destination refusals",
       "| Evidence trust level |",
       "| Execution-evidence gate (#93) |",
       "| Proof obligation |",
@@ -214,12 +236,13 @@ const PAGES: readonly Page[] = [
     path: "doc/planning/oss-tooling/cli-command-registry.md",
     phrases: [
       "GH-438 adds `obligation run`, `obligation mutate --removal` and the `evidence` family",
+      "GH-443 grows the `evidence` family to eight verbs (`put`, `show`, `get`, `list`, `keep`, `archive`, `unpack`, `export`) with `get --out` raw-byte retrieval, the closed `video` kind and the deterministic `delivery.evidence.package.v1` package",
       "GH-546 adds the `archive` family (`retry` and `backfill`) as the forty-fourth and last prompt-required family after `doctor`",
       "| `ados obligation` | The obligation run and mutation family",
-      "| `ados evidence` | The host-level evidence vault family",
+      "| `ados evidence` | The host-level evidence vault family with eight verbs",
       "| `ados archive` | The archive tag recovery family",
       "`obligation` | `run <ref>`, `mutate` | `mutate` delivered by GH-437; `run` and `mutate --removal` delivered by GH-438",
-      "`evidence` | `put`, `show`, `get`, `list`, `keep` | delivered by GH-438",
+      "`evidence` | `put`, `show`, `get`, `list`, `keep`, `archive`, `unpack`, `export` | delivered by GH-438; GH-443 adds `archive`, `unpack`, `export`, `get --out` raw-byte output and the closed `video` kind",
       "`archive` | `retry <ref>`, `backfill --since <date or ref> [--apply]` | delivered by GH-546",
     ],
   },
@@ -344,8 +367,14 @@ describe("TC-14 current truth describes the shipped verification-evidence surfac
       "evidence get",
       "evidence list",
       "evidence keep",
+      "evidence archive",
+      "evidence unpack",
+      "evidence export",
     ]) {
       expect(evidenceUsage).toContain(verb);
+    }
+    for (const flag of ["--out", "--to", "--from", "--kind"]) {
+      expect(evidenceUsage).toContain(flag);
     }
 
     const inventory = JSON.parse(read("tests/fixtures/help-guide/coverage.json")) as {
@@ -387,10 +416,22 @@ describe("TC-14 current truth describes the shipped verification-evidence surfac
         "evidence get",
         "evidence list",
         "evidence keep",
+        "evidence archive",
+        "evidence unpack",
+        "evidence export",
         "`claimed`, `tool-observed` or `independently-verified`",
         "A body is kept for 90 days after",
         "never inside a worktree",
         "audit facts stay in the change's capsule `gate.run` events",
+        "delivery.evidence.package.v1",
+        "`evidence`, `test-execution` and `video`",
+        "`state.write.failed`",
+        "`change.schema.invalid`",
+        "`change.ref.unresolved`",
+        "`state.store.torn`",
+        "--out",
+        "--to",
+        "--from",
       ]),
     ).toEqual([]);
     expect(
@@ -403,5 +444,57 @@ describe("TC-14 current truth describes the shipped verification-evidence surfac
         "40 pages of 25",
       ]),
     ).toEqual([]);
+  });
+
+  test("TC-05 (GH-443) the eight-verb vault, package format, video kind and refusals are pinned", () => {
+    const evidencePage = read(`${M6_ROOT}/evidence.md`);
+    expect(evidencePage).toContain("ados_distribution: redistributable");
+    expect(evidencePage).not.toContain("five verbs");
+    for (const phrase of [
+      "evidence put",
+      "evidence show",
+      "evidence get",
+      "evidence list",
+      "evidence keep",
+      "evidence archive",
+      "evidence unpack",
+      "evidence export",
+      "delivery.evidence.package.v1",
+      "`evidence`, `test-execution` and `video`",
+      "byte-for-byte",
+      "idempotent",
+      "`state.write.failed`",
+      "`change.schema.invalid`",
+      "`change.ref.unresolved`",
+      "`state.store.torn`",
+      "--out",
+      "--to",
+      "--from",
+      "--help",
+      "--version",
+    ]) {
+      expect(evidencePage).toContain(phrase);
+    }
+
+    const registry = read("doc/planning/oss-tooling/cli-command-registry.md");
+    expect(registry).not.toContain(
+      "`evidence` | `put`, `show`, `get`, `list`, `keep` | delivered by GH-438",
+    );
+    expect(registry).toContain(
+      "`evidence` | `put`, `show`, `get`, `list`, `keep`, `archive`, `unpack`, `export` | delivered by GH-438; GH-443 adds `archive`, `unpack`, `export`, `get --out` raw-byte output and the closed `video` kind",
+    );
+    expect(registry).toContain("GH-443 grows the `evidence` family to eight verbs");
+
+    const entrypoint = read("doc/spec/features/feature-cli-entrypoint.md");
+    expect(entrypoint).not.toContain("| `evidence` | `put`, `show`, `get`, `list`, `keep` |");
+    expect(entrypoint).toContain(
+      "| `evidence` | `put`, `show`, `get`, `list`, `keep`, `archive`, `unpack`, `export` |",
+    );
+
+    const inventory = JSON.parse(read("tests/fixtures/help-guide/coverage.json")) as {
+      readonly commands: readonly string[];
+    };
+    expect(inventory.commands).toHaveLength(44);
+    expect(inventory.commands[41]).toBe("evidence");
   });
 });
