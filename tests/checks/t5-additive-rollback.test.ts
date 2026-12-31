@@ -261,8 +261,11 @@ const EXPECTED_GH443_REVERT_SCOPE = [
   "tests/behaviour/evidence-vault-provenance.test.ts",
   "tests/checks/doc-conformance.test.ts",
   "tests/checks/help-guide-coverage.test.ts",
+  "tests/checks/provider-alias-baseline.test.ts",
   "tests/checks/t5-additive-rollback.test.ts",
   "tests/checks/t5-current-truth.test.ts",
+  "tests/fixtures/entrypoint/alias-baseline.json",
+  "tests/fixtures/events/state-additivity-baseline.json",
   "tests/fixtures/ports/v1-contract-inventory.json",
   "tests/structure/content-inventory.test.ts",
 ] as const;
