@@ -1186,3 +1186,27 @@ notes:
       the source fix, refresh obligations, re-run battery.
     type: retro
     date: "2026-12-31"
+
+  - text: >-
+      Local review round 9 (reader reviewer, round 9, model deepseek/
+      deepseek-flash, profile paid, receipt 9ef810947, contract rev 34): PASS
+      (findings/verdict commits 599bb025b RFIND-46 and 33b3f05e7 pass verdict
+      plus 9-line stub; full report code-review/review-iter-9.yaml committed
+      with PM notes; events seq657 lint event committed). Fix 9bed880b8
+      verified: production.ts:3521-3522 binds const provider; semantics
+      unchanged, declared path; targeted tests at head 9ef810947: GH-172 CI
+      binding 6/6 pass, error-table-sync 116/116 pass, contract-error-table
+      11/11 pass, daemon-production-composition 25/25 pass, biome clean, lint
+      change pass, plan validate valid, 34/34 steps done. 14/14 candidate
+      obligations PASS at tree 75f7aea4bdae; 20/20 mutations KILLED, 0
+      survived, 0 error including gh421-r5-production-bound-overlaid. New
+      useful non-material process finding RFIND-46 (error-table-sync S1
+      CODE_PATTERN treats ordinary dotted member reads as input.* error codes;
+      scanner out of scope, no ticket created) accepted by PM until 2027-03-31
+      with follow-up ticket proposal awaiting owner approval. Owner gate
+      questions#1 irreversible sign-off was cleared by concurrent CEO blockers
+      answer commit ffaf8d782 (open items empty, revision 6). Next: commit PM
+      notes/report, refresh 14 candidate obligations at final head, re-run
+      quality-gates battery, advance gates, DoD, PR.
+    type: info
+    date: "2026-12-31"
