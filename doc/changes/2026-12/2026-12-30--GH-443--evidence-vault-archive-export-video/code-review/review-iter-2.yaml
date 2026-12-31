@@ -1,5 +1,31 @@
+version: 1
 iteration: 2
+mode: local
+work_item_ref: GH-443
+branch: feat/GH-443/evidence-vault-archive-export-video
 status: PASS
+summary: >-
+  Targeted local re-review round 2 of GH-443 after round 1 remediation, over the
+  delta bec9e0efe..HEAD (commits 3f84b15cf, 386d9e7ec, 65d9b98bc, 116a07267).
+  The material finding RFIND-09 is fixed: resolvesInside now treats only
+  rel === ".." or a ".."+sep prefix as outside the root, so a destination whose
+  first segment under the vault root begins with `..` is refused
+  change.schema.invalid with zero writes. Reproduced against the store: archive,
+  export and get --out to `<stateRoot>/evidence/..foo/...` all refused and wrote
+  nothing while a normal outside destination still archived. Regression
+  assertions for archive, export and get --out exist in the identity and
+  provenance suites. Full change gates re-run green: 477 tests across identity,
+  provenance, retention, concurrency, inventory, doc, release and rollback
+  suites; pnpm typecheck exit 0; pnpm check:boundaries exit 0. No new findings;
+  RFIND-09 closed by the pass verdict and RFIND-10 accepted (expiry 2027-03-31).
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
 review_seat:
   seat: reviewer
   role: reviewer
@@ -7,3 +33,6 @@ review_seat:
   model: deepseek-flash
   profile: paid
   substituted: false
+findings: []
+reviewed_at: 2026-12-31T19:35:00Z
+next_step: PROCEED
