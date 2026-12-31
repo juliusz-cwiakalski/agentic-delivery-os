@@ -1,5 +1,32 @@
+version: 1
 iteration: 1
+mode: local
+work_item_ref: GH-443
+branch: feat/GH-443/evidence-vault-archive-export-video
 status: FAIL
+summary: >-
+  Local review round 1 of GH-443 (evidence vault archive, export, unpack and video
+  kind) against contract revision 12, the base-green suites, typecheck and
+  boundary checks. All reproduced gates are green (477 tests across the
+  identity, provenance, retention, concurrency, inventory, doc, release and
+  rollback suites; pnpm typecheck exit 0; pnpm check:boundaries exit 0), the
+  eight-verb CLI, delivery.evidence.package.v1 format, closed video kind,
+  byte-for-byte unpack restore, docs/pins, changeset and plan phases PH-01..PH-05
+  conform, and every declared path is inside phase scope. The change fails on one
+  reproduced correctness defect: the vault-root containment predicate
+  `resolvesInside` in the host adapter misclassifies a destination whose first
+  path segment under the vault root starts with `..`, so archive, export and
+  get --out write inside the configured vault root instead of refusing
+  change.schema.invalid with zero writes (AC-02, AC-03, DEC-03, DEC-05, API-2).
+  One useful quality finding records duplicated pure SHA-256/base64 code.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 1
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
 review_seat:
   seat: reviewer
   role: reviewer
@@ -7,3 +34,48 @@ review_seat:
   model: deepseek-flash
   profile: paid
   substituted: false
+findings:
+  - id: F-1
+    severity: high
+    confidence: high
+    category: code
+    location: packages/adapters/src/host/evidence-vault.ts:136
+    message: >-
+      resolvesInside computes relative(resolve(root), resolve(candidate)) and
+      returns `!rel.startsWith("..")`, so any destination inside the vault root
+      whose first segment begins with two dots (e.g. `<stateRoot>/evidence/..foo/pkg.json`)
+      is misclassified as outside. Reproduced at HEAD with
+      createNodeEvidenceVaultStore: archive({destination: '<stateRoot>/evidence/..foo/pkg.json'})
+      and get({outPath: '<stateRoot>/evidence/..foo/out.bin'}) both returned ok
+      and wrote files inside the configured vault root instead of refusing
+      change.schema.invalid with zero writes (AC-02, AC-03, AC-05, DEC-03, DEC-05,
+      API-2). The same helper guards archive, export and get --out.
+    suggestion: >-
+      Test the path boundary correctly (`rel === ".." || rel.startsWith(".." + sep)`
+      or a shared containment helper, ideally with realpath for symlinks) and add
+      a regression test for a `..`-prefixed segment under the vault root covering
+      archive, export and get --out.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    severity: low
+    confidence: high
+    category: code
+    location: packages/core/src/domain/evidence-vault.ts:515
+    message: >-
+      The change adds a second hand-rolled pure SHA-256 implementation
+      (sha256HexBytes with its own constants/rotates and a full-size number[]
+      padding array) and hand-rolled base64 encode/decode beside the existing
+      pure sha256Hex in packages/core/src/contracts/capsule.ts. Sampled digests
+      match node:crypto and a 10MB round-trip works, but two crypto
+      implementations can diverge; a 10MB body measured ~1.8s build + ~0.9s
+      parse.
+    suggestion: >-
+      Extend the existing pure digest (contracts/capsule.ts) with a bytes entry
+      point and reuse it, keeping one pure SHA-256 implementation.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2026-12-31T19:15:00Z
+next_step: RETURN_TO_DELIVERY
