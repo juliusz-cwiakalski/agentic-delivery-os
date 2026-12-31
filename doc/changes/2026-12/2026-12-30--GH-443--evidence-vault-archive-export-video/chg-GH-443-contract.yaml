@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-443"
-revision: 12
+revision: 13
 generatedBy: "contract path-sync@0.1.0"
 title: "Archive, export and unpack evidence packages with video support"
 kind: "feature"
@@ -263,6 +263,8 @@ work:
         - "tests/checks/doc-conformance.test.ts"
         - "tests/checks/help-guide-coverage.test.ts"
         - "tests/checks/t5-additive-rollback.test.ts"
+        - "tests/fixtures/entrypoint/alias-baseline.json"
+        - "tests/fixtures/events/state-additivity-baseline.json"
       steps:
         - id: "PH-05-S01"
           action: "Update doc/planning/oss-tooling/milestones/m6/commands/evidence.md for all eight verbs (put, show, get, list, keep, archive, unpack, export), --out/--to/--from and existing flags, EVIDENCE_KINDS with video, delivery.evidence.package.v1 package format, archive/export destination refusals, unpack restore, get --out raw bytes with existing/vault-root refusals, --help, --version, ados_distribution redistributable, superseding five-verb prose; update doc/planning/oss-tooling/cli-command-registry.md evidence row to eight verbs/video; update tests/checks/t5-current-truth.test.ts (TC-05 pins and old five-verb/previous-change registry rows), tests/checks/doc-conformance.test.ts (old registry row) and tests/checks/help-guide-coverage.test.ts (eight verbs/new flags) to the eight-verb/video truth, preserving non-superseded pinned phrases and 44 prompt-required families with evidence at index 41."

@@ -85,3 +85,6 @@ notes:
   - text: "Obligation proof legs run by @runner: candidate leg all 10 required proofs PASS fresh (evidence 286f0de4, 1655f95e, 0f4235cf, 751d8c16, d4ed58dc, 10e54a08, 8755b0f8, 52eab7db, 4ec841bf, 7eafd52d); scope acceptance command refused for both legs ('no obligation matches leg candidate/base scope acceptance') so each proof ran per --id. Base leg recorded: PROOF-06 FAIL assertion-failure red, other nine ERROR unresolved-import (expectedOnBase red; pre-change tree lacks new exports). Brief change criteriaProved=true, all 10 proofs fresh PASS."
     type: info
     date: "2026-12-31"
+  - text: "Retro: the first candidate obligation runs went STALE because a pm-notes/events commit landed between the proofs and the quality-gates battery; refresh proofs after the last commit and immediately run the battery. Second battery (fresh proofs PROOF-01..10 PASS) then failed the aggregate pnpm test: 9 of 18694 tests red (TC-BIN-002 alias help/version baseline, ci-baseline-parity depth-1, TC-XCTR-003 state additivity, TC-EVT-073 event-state additivity, TC-SUP-046 supervision additivity, TC-BIN-084 prior identity hermetic, TC-MOUNT-008 provider alias baseline twice, GH-593 TC-17 gate wiring fast tier); lint/format/typecheck/changeset-precheck passed. Delegating diagnosis and targeted fix to @fixer."
+    type: retro
+    date: "2026-12-31"
