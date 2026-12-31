@@ -22,7 +22,7 @@ import {
   statSync,
   writeSync,
 } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
   EVIDENCE_LOCK_FILE_NAME,
   EVIDENCE_LOCK_MAX_ATTEMPTS,
@@ -133,7 +133,7 @@ const removeTempQuietly = (path: string): void => {
 
 const resolvesInside = (root: string, candidate: string): boolean => {
   const rel = relative(resolve(root), resolve(candidate));
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 };
 
 const writeExclusive = (

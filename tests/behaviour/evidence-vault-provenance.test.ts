@@ -496,6 +496,20 @@ describe("TC-12 evidence provenance, trust levels and content-hash integrity", (
       });
       expect(errorOf(refusedInside)?.code).toBe("change.schema.invalid");
       expect(existsSync(vaultInsideOut)).toBe(false);
+
+      // A first segment starting with `..` is still inside the vault root and writes nothing.
+      const vaultInsideDotDotOut = join(
+        facts.stateRoot,
+        "evidence",
+        "..foo",
+        "inside-out-dotdot.bin",
+      );
+      const refusedDotDotInside = await call(runtime, ["get", "GH-438", ref], {
+        "--out": vaultInsideDotDotOut,
+      });
+      expect(errorOf(refusedDotDotInside)?.code).toBe("change.schema.invalid");
+      expect(existsSync(vaultInsideDotDotOut)).toBe(false);
+      expect(existsSync(join(facts.stateRoot, "evidence", "..foo"))).toBe(false);
       expect(
         readFileSync(join(facts.stateRoot, "evidence", "repo-1", "GH-438", "bodies", ref)),
       ).toEqual(Buffer.from(videoBytes));

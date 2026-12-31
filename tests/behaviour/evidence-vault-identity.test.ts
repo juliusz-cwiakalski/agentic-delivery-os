@@ -451,6 +451,20 @@ describe("TC-10 host-level evidence vault identity and command roles", () => {
       expect(errorOf(refusedInside)?.code).toBe("change.schema.invalid");
       expect(existsSync(archiveInside)).toBe(false);
 
+      // A first segment starting with `..` is still inside the vault root and writes nothing.
+      const archiveDotDotInside = join(
+        facts.facts.stateRoot,
+        "evidence",
+        "..foo",
+        "archive-inside-dotdot.evidence-package.json",
+      );
+      const refusedDotDotInside = await call(runtime, ["archive", "GH-438"], {
+        "--out": archiveDotDotInside,
+      });
+      expect(errorOf(refusedDotDotInside)?.code).toBe("change.schema.invalid");
+      expect(existsSync(archiveDotDotInside)).toBe(false);
+      expect(existsSync(join(facts.facts.stateRoot, "evidence", "..foo"))).toBe(false);
+
       // Missing body is refused change.ref.unresolved naming the reference with no partial file.
       const storedBody = join(facts.facts.stateRoot, "evidence", "repo-1", "GH-438", "bodies", ref);
       const storedBodyBytes = readFileSync(storedBody);
@@ -572,6 +586,20 @@ describe("TC-10 host-level evidence vault identity and command roles", () => {
       const inside = await call(runtime, ["export", "GH-438"], { "--to": vaultInside });
       expect(errorOf(inside)?.code).toBe("change.schema.invalid");
       expect(existsSync(vaultInside)).toBe(false);
+
+      // A first segment starting with `..` is still inside the vault root and writes nothing.
+      const exportDotDotInside = join(
+        facts.facts.stateRoot,
+        "evidence",
+        "..foo",
+        "export-inside-dotdot.evidence-package.json",
+      );
+      const dotDotInside = await call(runtime, ["export", "GH-438"], {
+        "--to": exportDotDotInside,
+      });
+      expect(errorOf(dotDotInside)?.code).toBe("change.schema.invalid");
+      expect(existsSync(exportDotDotInside)).toBe(false);
+      expect(existsSync(join(facts.facts.stateRoot, "evidence", "..foo"))).toBe(false);
       expect(snapshotVault()).toEqual(vaultBefore);
     } finally {
       facts.dispose();
