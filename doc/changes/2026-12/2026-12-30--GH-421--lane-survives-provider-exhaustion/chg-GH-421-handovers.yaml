@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-421"
-revision: 7
+revision: 8
 generatedBy: "step handover"
 handovers:
   - phase: "PH-02"
@@ -84,4 +84,13 @@ handovers:
       - "Stale production.ts comment; daemon mount observes no lane today."
     nextInputs:
       - "Review round 3 after RFIND-33 and RFIND-27..32 remediation."
+    evidence: []
+  - phase: "PH-11"
+    done:
+      - "S01: carried open seatSwitches seed dispatch start."
+      - "S02: TC-48 spawn model assert; TC-49 carried start test."
+    deviations: []
+    openRisks: []
+    nextInputs:
+      - "Production carried-switch behaviour and tests read by PH-12"
     evidence: []
