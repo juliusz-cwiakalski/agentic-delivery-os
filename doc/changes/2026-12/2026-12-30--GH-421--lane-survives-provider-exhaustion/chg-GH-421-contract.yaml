@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-421"
-revision: 31
-generatedBy: "contract path-sync@0.1.0"
+revision: 32
+generatedBy: "contract set@0.1.0"
 title: "Keep a running lane alive through provider exhaustion and peak windows by moving affected seats, parking only when no profile is eligible"
 kind: "feature"
 changeType: "feat"
@@ -955,276 +955,276 @@ work:
     - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}, timeoutMs: 480000}}
     - {name: "cmd-compat", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-admission-preflight.test.ts", "tests/behaviour/provider-nomination-admission.test.ts", "tests/structure/provider-contract.test.ts", "tests/structure/state-shard-routing.test.ts", "tests/structure/content-inventory.test.ts", "tests/structure/port-contract-inventory.test.ts", "tests/structure/provider-profile-contract.test.ts", "tests/structure/dispatch-contract.test.ts", "tests/structure/queue-scheduling-contract.test.ts", "tests/structure/supervision-contract.test.ts", "tests/structure/supervision-park-vocabulary.test.ts", "tests/structure/board-contract.test.ts", "tests/structure/owner-gate-sla-contract.test.ts", "tests/checks/provider-evidence-bounds.test.ts", "tests/behaviour/event-taxonomy-v2-compat.test.ts", "tests/checks/privacy-release.test.ts", "tests/structure/changeset-additivity.test.ts", "tests/checks/doc-conformance.test.ts", "tests/behaviour/queue-park-causes-s17.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}, timeoutMs: 480000}}
   impactAnswers:
-    - {path: "doc/changes/2026-12/2026-12-30--GH-421--lane-survives-provider-exhaustion/chg-GH-421-pm-notes.yaml", reason: "Change notes for this work item; no code or contract consumer reads its body and the change does not alter its milestone value."}
-    - {path: "tests/behaviour/dispatch-peak-production.test.ts", reason: "Existing production peak watch test references the delivered composition; the change extends watch scope additively without changing its existing case expectations."}
-    - {path: "tests/behaviour/status-peak-policy.test.ts", reason: "Existing status peak policy test references the delivered status runtime; the change adds additive optional switched facts and park causes while preserving existing fields."}
-    - {path: "tests/behaviour/status-providers-parked.test.ts", reason: "Existing provider park display test references delivered status output; the change keeps peak-window/owner-hold rows unchanged."}
-    - {path: "tests/behaviour/board-rows.test.ts", reason: "Existing board row tests reference delivered board shapes; additive optional switched and new park causes keep old rows byte-identical."}
-    - {path: "tests/behaviour/board-sections.test.ts", reason: "Existing board section tests reference the board sections; the change adds no section and keeps existing sections unchanged."}
-    - {path: "tests/behaviour/queue-lane-lease.test.ts", reason: "Existing queue lanes test references delivered QueueLane shape; additive optional fields leave existing cases unchanged."}
-    - {path: "tests/behaviour/message-command.test.ts", reason: "Existing message command test references message runtime; readDeliveryFacts gains an additive optional substitutedSeats field consumed by existing rendering."}
-    - {path: "tests/behaviour/message-context.test.ts", reason: "Existing message context test references message context shapes; message context and operation kinds are unchanged."}
-    - {path: "tests/behaviour/message-render.test.ts", reason: "Existing message render test references delivered renderers; no-substitution output stays byte-identical."}
-    - {path: "tests/behaviour/verify-gates-lifecycle.test.ts", reason: "Existing gate battery test references delivered verify-gates runtime; the change adds an additive name kind and optional facts field only."}
-    - {path: "tests/behaviour/verify-gates-surface.test.ts", reason: "Existing verify-gates surface test references gate output; no-substitution gate output stays byte-identical."}
-    - {path: "tests/behaviour/verify-gates-output.test.ts", reason: "Existing verify-gates output grammar test references gate lines; the new name list renders only when substitutions exist."}
-    - {path: "tests/behaviour/verify-gates-live.test.ts", reason: "Existing verify-gates live test references the read provider facts seam; the seam gains additive optional substitutedSeats without changing existing assertions."}
-    - {path: "tests/behaviour/verify-gates-owner-composition.test.ts", reason: "Existing owner gate composition test references verify-gates composition; the new optional field does not alter owner-gate output."}
-    - {path: "tests/structure/event-state-additivity.test.ts", reason: "Existing additivity test references exported record-kind/schema constants; the change adds no record kind or schema constant, only additive optional record fields and taxonomy v3 kind."}
-    - {path: "tests/structure/provider-watch-contract.test.ts", reason: "Existing provider watch contract test references provider read-only surfaces; the change does not alter provider watch or provider contract vocabularies."}
-    - {path: "tests/structure/provider-budgets-contract.test.ts", reason: "Existing provider budget contract test references provider evidence/taxonomy; the change adds no provider cause or evidence field."}
-    - {path: "tests/structure/provider-peak-days-contract.test.ts", reason: "Existing provider peak days contract test references peak window rules; peak window rules and evidence are unchanged."}
-    - {path: "tests/checks/state-shard-spec-current-truth.test.ts", reason: "Existing state-shard doc truth test references current shard counts; the change adds no record kind so counts 16/47/65 stay unchanged."}
-    - {path: "packages/core/src/index.ts", reason: "Leaf exports remain unchanged; new optional types on existing contracts are re-exported automatically from the contracts barrel and no new executable export is added."}
-    - {path: "packages/core/src/domain/index.ts", reason: "Domain barrel continues to re-export additive optional helpers/types; no new executable function is added."}
-    - {path: "tests/behaviour/provider-parks.test.ts", reason: "Existing provider parks test references provider park causes/evidence; provider vocabularies are unchanged by this change."}
-    - {path: "tests/behaviour/provider-policy-adoption.test.ts", reason: "Existing policy adoption test references the three delivered profiles and chain; the change edits no configuration."}
-    - {path: "tests/behaviour/dispatch-peak-isolation.test.ts", reason: "Existing peak isolation test references watch decision isolation; the change reuses the same pure decision seam."}
-    - {path: "tests/behaviour/dispatch-peak-mode.test.ts", reason: "Existing peak mode test references watch mode selection; the change keeps delivered watch mode behavior."}
-    - {path: "tests/behaviour/dispatch-peak-owner-hold.test.ts", reason: "Existing owner-hold watch test references owner-hold park behavior; owner-hold stays unchanged."}
-    - {path: "tests/behaviour/dispatch-peak-spend.test.ts", reason: "Existing peak spend test references parked interval accounting; the change does not alter spend accounting."}
-    - {path: "doc/spec/features/feature-result-contract.md", reason: "References the delivered message.layer.invalid identifier from packages/cli/src/commands/message.ts; the change adds an additive optional substitutedSeats message fact and keeps that identifier and its contract unchanged, so this doc needs no edit."}
-    - {path: "tests/structure/cross-repository-contract.test.ts", reason: "References the delivered message.layer.invalid identifier from packages/cli/src/commands/message.ts; the change keeps that identifier and its error contract unchanged, so this test needs no edit."}
-    - {path: "tests/acceptance/gh-582-gate-battery-concurrency-limit.acceptance.test.ts", reason: "References the delivered VerifyGatesQualityRuntime exported from packages/cli/src/commands/verify-gates.ts; the change adds only an additive optional facts field and name kind while keeping that runtime contract unchanged."}
-    - {path: "tests/behaviour/verify-gates-head-mode.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/structure/cli-edge-seam.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "doc/overview/architecture-overview.md", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "doc/spec/features/feature-cli-entrypoint.md", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "doc/spec/features/feature-closeout.md", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "doc/spec/features/feature-metrics.md", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "doc/spec/features/feature-retro-pipeline.md", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "doc/spec/features/feature-session-database-admin.md", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "doc/spec/features/feature-spend.md", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "doc/spec/features/feature-steer.md", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/action-store-boundary.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/blockers-edge-composition.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/board-waiver-recording.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/daemon-degradation-read-cost.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-lane-overlap-admission.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/doctor-state.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/economics-liveness-sourcing.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/harness-telemetry-attribution.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/provider-budget-ref.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/provider-budgets.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/provider-profile-probes.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/queue-plan-overlap.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/retro-report.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/verify-envelope.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/conformance/dispatch/dispatch-operator-behind-posture.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/board/selection.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/commit/harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/dispatch/attempts-harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/metrics/case.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/metrics/harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/pilot/harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/pilot/stubs.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/queue/cli/harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/queue/depend/multi-repo.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/telemetry/index.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-attempts-digest.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-handover-conditions.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/closeout-branch.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/daemon-lifecycle.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/daemon-start-detached.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-multi-repository.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-production-worktree.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/gh-582-gate-battery-slot-contention.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/harness-mode-selection.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/harness-opencode-resume-stream.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/harness-profile-composition-mount.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/harness-version-window-refusal.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/providers/github-cli-transport.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/providers/gitlab-transport-selection.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/seat-binding-admission.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/seat-binding-hostile-env.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/seat-binding-status-basis.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/telemetry-attribution.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/checks/provider-entrypoint-reachability.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/checks/provider-zone-refusal.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/verify-gates/production-composition.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/structure/contract-production-composition.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/structure/defect-f1-merge-refusal-containment.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/structure/merge-classification-conformance.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-peak-recovery.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-lane-push-fold.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-lane-sync-fold.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-lane-sync-record.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-lease-liveness.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-peak-lease-park.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/harness-version-gate.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/conformance/dispatch/controlled-repo.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/dispatch/golden/harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/dispatch/truth.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/queue/single-flight/harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/structure/dispatch-preflight-contract.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/checks/operator-contract-invariance.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/dispatch/operator/bounds.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/dispatch/operator/harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/dispatch/operator/probe.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/dispatch/parity/harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/golden/dispatch-status-seats.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/golden/dispatch-status-session-activity.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/golden/dispatch-status-worktree.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "doc/quality/test-specs/test-spec-dispatch-engine.md", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "doc/spec/features/feature-adapter-ports.md", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/config-schema.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-additive-stability.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-conditions-projection.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-divergence-count.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-evidence-class.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-failure-worktree-cleanup.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-lane-push-record.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-lane-push-resolution.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-lane-push.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-peak-setting.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-resolve-result.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-sync-bounds.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-sync-command.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-worktree-lifecycle.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/projects-handover.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/repos-handover-gate.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/seat-binding-pivot.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/checks/dispatch-contract-invariance.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/checks/dispatch-reserved-word.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/checks/seat-binding-evidence-bounds.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/dispatch/lane-sync-record.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/dispatch/ledger.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/dispatch/sync-harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/events/state-additivity-baseline.json", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/projects/production.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/projects/temp-repos.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/golden/lanes-seat-bounds.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/structure/dispatch-composition.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/structure/dispatch-sync-answer.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/structure/dispatch-token-home.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/types/dispatch-contract.type-test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "doc/spec/features/feature-owner-gate-sla.md", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/board-defaults.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/board-output.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/board-performance.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/board-purity.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/board-records.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/merge-classification.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/status-owner-gate-age.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/board/harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/board/sections.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/steer/ask-matrix.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/steer/cases.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/types/owner-gate-sla-audience.type-test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/credential-lane-model-only-proof.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/provider-profile-cli.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/provider-watch-currency-config.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/provider/profile/golden/data.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/provider/profile/lifecycle/fixtures.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/provider/profile/probes/fixtures.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/structure/harness-seat-binding-config.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/types/provider-profile.type-test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "doc/spec/features/feature-delivery-order.md", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/daemon-absent-degradation.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/delivery-order-declaration.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/delivery-order-spec-current-truth.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/delivery-order.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/queue-integrity.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/state-batch-fence.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/checks/queue-bounds.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/queue/integrity-breaches.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/queue/leases/fence-harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/queue/reconcile/harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/queue/removal/harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/queue/schedule/harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/supervise/harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/structure/queue-additivity.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/structure/queue-removal-contract.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/types/forbidden-acts.type-test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/brief-negative-controls.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/brief-shared-truth.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/queue-ready-readonly-determinism.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/queue-ready-repo-tier-owner.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/status-brief-park-fields.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/status-corpus.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/status-findings.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/status-hygiene.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/status-output.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/status-parked-conditions.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/status-ready-to-merge.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/status-tracker.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/queue-ready/harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/queue-ready/repo/cases.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/status/harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/status/matrix/cases.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/structure/status-contract.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/structure/status-findings-contract.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/structure/status-imports.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/types/status-additive-v1.type-test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/events/drift-mutants.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/structure/event-taxonomy-integrity.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/acceptance/gh-667-systemic-base-failure-classification.acceptance.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/merge-verification-record.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/quality-gates-execution-evidence.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/verify-gates-config-document-adapter.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/verify-gates-corpus.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/verify-gates-members.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/verify-gates-parity-suite-map.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/verify-gates-persistence.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/verify-gates-read-budget.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/verify-gates-suite-map.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/closeout/legacy-consumer.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/cross-repository/facts.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/cross-repository/review.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/structure/verify-gates-suite-map-contract.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/types/cross-repository-report.type-test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/types/verify-gates-suite-map.type-test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/dispatch-resume-observation-rules.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/structure/event-projection-bounds.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/harness-profile-neutrality.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/harness-profile-per-spawn.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/harness-profile-propagation.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/checks/harness-mutants.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/harness/profile.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/harness/propagation-harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/merge/harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/queue/lanes/harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/supervise/records.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/queue-precedence.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/merge-gate-set.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/merge-probe.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/verify-gates/cases/facts.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/verify-gates/cases/harness.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/verify-gates/suite-map/parity-corpus.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/structure/verify-gates-exports.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/provider-profile-config.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/behaviour/provider-profile-spawn.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/checks/provider-profile-evidence-bounds.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/checks/provider-profile-hermetic.test.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "tests/fixtures/provider/profile/selection/fixtures.ts", reason: "References a delivered identifier from a file modified additively by this change; the change preserves that identifier and its existing contract, so this path needs no edit."}
-    - {path: "doc/quality/test-specs/test-spec-merge-verify-deploy.md", reason: "Existing reference to expectedSetValid (packages/core/src/domain/verify-gates.ts); this change adds an additive optional substituted-seats name kind and bounded citation list while preserving the gate's existing verdicts and helpers."}
-    - {path: "tests/behaviour/message-registry.test.ts", reason: "Existing reference to message.registry.missing (packages/cli/src/commands/message.ts); this change keeps the message registry and its error identities unchanged and adds only an additive optional substituted-seats fact."}
-    - {path: "doc/spec/features/feature-branding-seam.md", reason: "References existing TelemetryEventSchemaName from packages/core/src/contracts/index.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/behaviour/daemon-crash-restart.test.ts", reason: "References existing DaemonLockPort from packages/core/src/contracts/daemon.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/behaviour/daemon-foreground-lifetime.test.ts", reason: "References existing DaemonLockPort from packages/core/src/contracts/daemon.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/behaviour/daemon-heartbeat.test.ts", reason: "References existing DaemonHeartbeatRecord from packages/core/src/contracts/daemon.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/behaviour/daemon-install-mount.test.ts", reason: "References existing DAEMON_SUPERVISOR_COMMAND_FORMS from packages/core/src/contracts/daemon.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/behaviour/daemon-lock-concurrency.test.ts", reason: "References existing DaemonLockRecord from packages/core/src/contracts/daemon.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/behaviour/daemon-lock.test.ts", reason: "References existing DaemonLockRecord from packages/core/src/contracts/daemon.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/behaviour/daemon-state-mediation.test.ts", reason: "References existing createBlockerAnswerConsumer from packages/cli/src/daemon-compose.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/behaviour/daemon-watch-state-changes.test.ts", reason: "References existing DaemonWakeKind from packages/core/src/contracts/daemon.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/behaviour/queue-help-lifecycle.test.ts", reason: "References existing QueueCommandRuntime from packages/cli/src/commands/queue.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/behaviour/supervision-watchdog-consumption.test.ts", reason: "References existing DaemonLaneLivenessClassification from packages/core/src/contracts/daemon.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/checks/daemon-mutants.test.ts", reason: "References existing DaemonLockRecord from packages/core/src/contracts/daemon.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/fixtures/daemon/mount-harness.ts", reason: "References existing DaemonLockPort from packages/core/src/contracts/daemon.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/fixtures/daemon/mount-states.ts", reason: "References existing DaemonHeartbeatRecord from packages/core/src/contracts/daemon.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/fixtures/events/event-harness.ts", reason: "References existing DaemonWakeKind from packages/core/src/contracts/daemon.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/fixtures/result/code-corpora/false-positives.json", reason: "References existing delivery.event.v1 from packages/core/src/contracts/index.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/golden/daemon-status-matrix.test.ts", reason: "References existing DaemonStatusData from packages/core/src/contracts/daemon.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/structure/branding-contract.test.ts", reason: "References existing TelemetryEventSchemaName from packages/core/src/contracts/index.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/structure/daemon-contract.test.ts", reason: "References existing COMMAND_RECEIPT_KEY_PREFIX from packages/core/src/contracts/daemon.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/structure/daemon-vocabulary.test.ts", reason: "References existing DAEMON_DEGRADATION_MARKERS from packages/core/src/contracts/daemon.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/structure/event-control-vocabulary.test.ts", reason: "References existing DAEMON_DEFAULT_SUBSCRIPTION_BUFFER from packages/core/src/contracts/daemon.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/structure/queue-surface.test.ts", reason: "References existing QueueCommandRuntime from packages/cli/src/commands/queue.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/structure/supervision-nonregression.test.ts", reason: "References existing DAEMON_START_MODES from packages/core/src/contracts/daemon.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/structure/supervision-watchdog-consumption.test.ts", reason: "References existing DAEMON_LANE_LIVENESS_CLASSIFICATIONS from packages/core/src/contracts/daemon.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
-    - {path: "tests/types/daemon-protocol.type-test.ts", reason: "References existing DaemonInstanceOperation from packages/core/src/contracts/daemon.ts; this change only adds optional fields or additive exports there and preserves that identifier and its tests unchanged, so no edit is needed."}
+    - {path: "doc/changes/2026-12/2026-12-30--GH-421--lane-survives-provider-exhaustion/chg-GH-421-pm-notes.yaml", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-peak-production.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-peak-policy.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-providers-parked.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-rows.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-sections.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-lane-lease.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/message-command.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/message-context.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/message-render.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/verify-gates-lifecycle.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/verify-gates-surface.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/verify-gates-output.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/verify-gates-live.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/verify-gates-owner-composition.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/event-state-additivity.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/provider-watch-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/provider-budgets-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/provider-peak-days-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/state-shard-spec-current-truth.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "packages/core/src/index.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "packages/core/src/domain/index.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/provider-parks.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/provider-policy-adoption.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-peak-isolation.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-peak-mode.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-peak-owner-hold.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-peak-spend.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-result-contract.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/cross-repository-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/acceptance/gh-582-gate-battery-concurrency-limit.acceptance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/verify-gates-head-mode.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/cli-edge-seam.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/overview/architecture-overview.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-cli-entrypoint.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-closeout.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-metrics.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-retro-pipeline.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-session-database-admin.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-spend.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-steer.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/action-store-boundary.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/blockers-edge-composition.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-waiver-recording.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/daemon-degradation-read-cost.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-lane-overlap-admission.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/doctor-state.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/economics-liveness-sourcing.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/harness-telemetry-attribution.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/provider-budget-ref.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/provider-budgets.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/provider-profile-probes.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-plan-overlap.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/retro-report.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/verify-envelope.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/conformance/dispatch/dispatch-operator-behind-posture.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/board/selection.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/commit/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/attempts-harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/metrics/case.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/metrics/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/pilot/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/pilot/stubs.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue/cli/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue/depend/multi-repo.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/telemetry/index.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-attempts-digest.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-handover-conditions.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/closeout-branch.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/daemon-lifecycle.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/daemon-start-detached.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-multi-repository.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-production-worktree.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/gh-582-gate-battery-slot-contention.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/harness-mode-selection.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/harness-opencode-resume-stream.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/harness-profile-composition-mount.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/harness-version-window-refusal.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/providers/github-cli-transport.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/providers/gitlab-transport-selection.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/seat-binding-admission.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/seat-binding-hostile-env.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/seat-binding-status-basis.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/telemetry-attribution.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/provider-entrypoint-reachability.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/provider-zone-refusal.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/verify-gates/production-composition.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/contract-production-composition.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/defect-f1-merge-refusal-containment.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/merge-classification-conformance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-peak-recovery.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-lane-push-fold.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-lane-sync-fold.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-lane-sync-record.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-lease-liveness.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-peak-lease-park.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/harness-version-gate.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/conformance/dispatch/controlled-repo.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/golden/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/truth.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue/single-flight/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/dispatch-preflight-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/operator-contract-invariance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/operator/bounds.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/operator/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/operator/probe.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/parity/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/golden/dispatch-status-seats.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/golden/dispatch-status-session-activity.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/golden/dispatch-status-worktree.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/quality/test-specs/test-spec-dispatch-engine.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-adapter-ports.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/config-schema.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-additive-stability.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-conditions-projection.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-divergence-count.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-evidence-class.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-failure-worktree-cleanup.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-lane-push-record.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-lane-push-resolution.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-lane-push.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-peak-setting.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-resolve-result.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-sync-bounds.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-sync-command.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-worktree-lifecycle.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/projects-handover.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/repos-handover-gate.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/seat-binding-pivot.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/dispatch-contract-invariance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/dispatch-reserved-word.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/seat-binding-evidence-bounds.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/lane-sync-record.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/ledger.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/sync-harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/events/state-additivity-baseline.json", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/projects/production.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/projects/temp-repos.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/golden/lanes-seat-bounds.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/dispatch-composition.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/dispatch-sync-answer.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/dispatch-token-home.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/types/dispatch-contract.type-test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-owner-gate-sla.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-defaults.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-output.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-performance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-purity.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-records.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/merge-classification.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-owner-gate-age.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/board/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/board/sections.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/steer/ask-matrix.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/steer/cases.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/types/owner-gate-sla-audience.type-test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/credential-lane-model-only-proof.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/provider-profile-cli.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/provider-watch-currency-config.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/provider/profile/golden/data.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/provider/profile/lifecycle/fixtures.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/provider/profile/probes/fixtures.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/harness-seat-binding-config.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/types/provider-profile.type-test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-delivery-order.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/daemon-absent-degradation.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/delivery-order-declaration.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/delivery-order-spec-current-truth.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/delivery-order.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-integrity.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/state-batch-fence.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/queue-bounds.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue/integrity-breaches.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue/leases/fence-harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue/reconcile/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue/removal/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue/schedule/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/supervise/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/queue-additivity.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/queue-removal-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/types/forbidden-acts.type-test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/brief-negative-controls.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/brief-shared-truth.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-ready-readonly-determinism.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-ready-repo-tier-owner.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-brief-park-fields.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-corpus.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-findings.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-hygiene.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-output.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-parked-conditions.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-ready-to-merge.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-tracker.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue-ready/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue-ready/repo/cases.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/status/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/status/matrix/cases.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/status-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/status-findings-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/status-imports.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/types/status-additive-v1.type-test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/events/drift-mutants.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/event-taxonomy-integrity.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/acceptance/gh-667-systemic-base-failure-classification.acceptance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/merge-verification-record.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/quality-gates-execution-evidence.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/verify-gates-config-document-adapter.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/verify-gates-corpus.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/verify-gates-members.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/verify-gates-parity-suite-map.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/verify-gates-persistence.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/verify-gates-read-budget.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/verify-gates-suite-map.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/closeout/legacy-consumer.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/cross-repository/facts.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/cross-repository/review.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/verify-gates-suite-map-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/types/cross-repository-report.type-test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/types/verify-gates-suite-map.type-test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-resume-observation-rules.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/event-projection-bounds.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/harness-profile-neutrality.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/harness-profile-per-spawn.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/harness-profile-propagation.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/harness-mutants.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/harness/profile.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/harness/propagation-harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/merge/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue/lanes/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/supervise/records.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-precedence.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/merge-gate-set.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/merge-probe.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/verify-gates/cases/facts.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/verify-gates/cases/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/verify-gates/suite-map/parity-corpus.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/verify-gates-exports.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/provider-profile-config.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/provider-profile-spawn.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/provider-profile-evidence-bounds.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/provider-profile-hermetic.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/provider/profile/selection/fixtures.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/quality/test-specs/test-spec-merge-verify-deploy.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/message-registry.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-branding-seam.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/daemon-crash-restart.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/daemon-foreground-lifetime.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/daemon-heartbeat.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/daemon-install-mount.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/daemon-lock-concurrency.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/daemon-lock.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/daemon-state-mediation.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/daemon-watch-state-changes.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-help-lifecycle.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/supervision-watchdog-consumption.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/daemon-mutants.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/daemon/mount-harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/daemon/mount-states.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/events/event-harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/result/code-corpora/false-positives.json", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/golden/daemon-status-matrix.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/branding-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/daemon-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/daemon-vocabulary.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/event-control-vocabulary.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/queue-surface.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/supervision-nonregression.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/supervision-watchdog-consumption.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/types/daemon-protocol.type-test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
 flags:
   active: ["thin-coverage", "contract", "first-of-a-kind", "irreversible"]
   removed: []
