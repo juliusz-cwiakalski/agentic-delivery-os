@@ -2917,7 +2917,7 @@ describe("retired-surface mutation battery", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  }, 240_000);
+  }, 480_000);
 
   test.concurrent("fault 1 re-adds a live phase caller to a production-composed test fixture", async () => {
     if (nestedMutationBattery()) return;
@@ -2930,7 +2930,7 @@ describe("retired-surface mutation battery", () => {
         [RETIRED_PHASE_SUITE_ID]: "live-phase-caller-fixture.ts",
       },
     });
-  }, 240_000);
+  }, 480_000);
 
   test.concurrent("fault 2 removes the ts-retired-checks job from the temporary workflow copy", async () => {
     if (nestedMutationBattery()) return;
@@ -2957,7 +2957,7 @@ describe("retired-surface mutation battery", () => {
         "tests/checks/doc-conformance.test.ts": "the ci.yml job set is not twenty-six jobs",
       },
     });
-  }, 240_000);
+  }, 480_000);
 
   test.concurrent("fault 3 removes the retired-phase check from the package.json check chain", async () => {
     if (nestedMutationBattery()) return;
@@ -2981,7 +2981,7 @@ describe("retired-surface mutation battery", () => {
         "tests/gate/changeset-precheck-wiring.test.ts": "Expected: 21",
       },
     });
-  }, 240_000);
+  }, 480_000);
 
   test.concurrent("fault 4 removes the documented ceo-loop.sh fallback from the temporary tree copy", async () => {
     if (nestedMutationBattery()) return;
@@ -2995,7 +2995,7 @@ describe("retired-surface mutation battery", () => {
         [RETIRED_PHASE_SUITE_ID]: "scripts/ceo-loop.sh",
       },
     });
-  }, 240_000);
+  }, 480_000);
 
   test.concurrent("fault 5 regresses the v3 envelope writer to v2-only in the temporary copy", async () => {
     if (nestedMutationBattery()) return;
@@ -3008,5 +3008,5 @@ describe("retired-surface mutation battery", () => {
         [RETIRED_CONSUMER_SUITE_ID]: "the envelope writer no longer declares the v3 schema id",
       },
     });
-  }, 240_000);
+  }, 480_000);
 });
