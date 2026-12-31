@@ -24,6 +24,7 @@ import {
 import {
   appendDaemonLane,
   appendDispatchLane,
+  readDispatchAttempts,
   readDispatchLanes,
   runSupervisionCycle,
 } from "../../packages/core/src/app/index";
@@ -1081,6 +1082,7 @@ ${extraLane}`;
       label: "gh421-tc45-availability",
       workingDirectory: checkout.directory,
       originUrl: ORIGIN,
+      processId: 4242,
       clock: { nowMs: () => startMs, nowIso: () => new Date(startMs).toISOString() },
     });
     try {
@@ -1150,8 +1152,191 @@ ${extraLane}`;
       const latestLane = [...lanesAfter.records]
         .reverse()
         .find((record) => record.ref === "GH-822");
+      // GH-421 RFIND-40: the lane-owner composition appends the invocation's
+      // own records, so the latest lane record is the invocation's and not the
+      // seeded lane; its attempt carries the effective substitute binding.
+      expect(latestLane?.attemptId).not.toBe("attempt-seed-gh-822");
+      expect(latestLane?.attemptId).toMatch(/^attempt-GH-822-/u);
+      expect(latestLane?.state).toBe("terminal");
       expect(latestLane?.seatSwitches).toHaveLength(1);
+      expect(latestLane?.seatSwitches?.[0]).toMatchObject({
+        switchId: "switch-seed-gh-822-pm",
+        seat: "pm",
+        fromProvider: "provider-a",
+        fromModel: "provider-a/model-large",
+        toProvider: "provider-b",
+        toModel: "provider-b/model-backup",
+      });
       expect(latestLane?.seatSwitches?.[0]?.endedAt).toBeUndefined();
+      const attemptsAfter = readDispatchAttempts(harness.store);
+      expect(attemptsAfter.ok).toBe(true);
+      if (!attemptsAfter.ok) return;
+      const latestAttempt = attemptsAfter.records.at(-1);
+      expect(latestAttempt?.ref).toBe("GH-822");
+      expect(latestAttempt?.binding?.resolvedModel).toBe("provider-b/model-backup");
+    } finally {
+      harness.dispose();
+      removeHome(root);
+    }
+  }, 60_000);
+
+  test("TC-51 a clear carried switch returns the production spawn, attempt and lane record to the bound binding", async () => {
+    const root = makeHarnessHome("gh421-tc51-clear");
+    const checkout = makeCheckout(root, "checkout", ORIGIN);
+    writeFileSync(
+      join(checkout.directory, productionBrand.configDirectoryName, PROVIDER_PROFILES_CONFIG_FILE),
+      switchConfig(),
+    );
+    const startMs = Date.parse("2026-11-12T05:59:50.000Z");
+    const harness = createProductionQueueHarness({
+      label: "gh421-tc51-clear",
+      workingDirectory: checkout.directory,
+      originUrl: ORIGIN,
+      processId: 4242,
+      clock: { nowMs: () => startMs, nowIso: () => new Date(startMs).toISOString() },
+    });
+    try {
+      expect((await harness.run(["queue", "add", "GH-823", "--json"])).exitCode).toBe(0);
+      const repository = harness.ledgerEntries()[0]?.repository;
+      expect(repository).toBeDefined();
+      const seeded = appendDispatchLane(harness.store, "seed-tc51-lane", {
+        schema: "delivery.dispatch.lane.v1",
+        ref: "GH-823",
+        repository: repository ?? "",
+        attemptId: "attempt-seed-gh-823",
+        sessionId: "session-seed-gh-823",
+        harnessKind: "opencode",
+        owner: { processId: 4242, startedAt: new Date(startMs).toISOString() },
+        iterationOrdinal: 1,
+        restartsConsumed: 0,
+        state: "active",
+        providerProfile: "base",
+        seatSwitches: [
+          {
+            switchId: "switch-seed-gh-823-pm",
+            seat: "pm",
+            fromProvider: "provider-a",
+            fromModel: "provider-a/model-large",
+            fromProfile: "base",
+            toProvider: "provider-b",
+            toModel: "provider-b/model-backup",
+            toProfile: "backup",
+            cause: "quota-exhausted",
+            switchedAt: new Date(startMs - 60_000).toISOString(),
+          },
+        ],
+        recordedAt: new Date(startMs - 60_000).toISOString(),
+      });
+      expect(seeded.ok).toBe(true);
+      await harness.run(["dispatch", "GH-823", "--json"]);
+      // GH-421 RFIND-39 / TC-51: with provider-a clear, the boundary closes the
+      // carried switch and returns the spawn, attempt and lane record to the
+      // bound binding instead of the frozen overlaid substitute.
+      expect(harness.spawns).toHaveLength(1);
+      expect(
+        harness.spawns
+          .map((spawn) => modelAfterFlag(spawn.args, "--model"))
+          .filter((model): model is string => model !== undefined),
+      ).toEqual(["provider-a/model-large"]);
+      const attemptsAfter = readDispatchAttempts(harness.store);
+      expect(attemptsAfter.ok).toBe(true);
+      if (!attemptsAfter.ok) return;
+      const latestAttempt = attemptsAfter.records.at(-1);
+      expect(latestAttempt?.ref).toBe("GH-823");
+      expect(latestAttempt?.binding?.resolvedModel).toBe("provider-a/model-large");
+      const lanesAfter = readDispatchLanes(harness.store);
+      expect(lanesAfter.ok).toBe(true);
+      if (!lanesAfter.ok) return;
+      const latestLane = [...lanesAfter.records]
+        .reverse()
+        .find((record) => record.ref === "GH-823");
+      expect(latestLane?.attemptId).not.toBe("attempt-seed-gh-823");
+      expect(latestLane?.attemptId).toMatch(/^attempt-GH-823-/u);
+      expect(latestLane?.state).toBe("terminal");
+      expect(latestLane?.seatSwitches).toHaveLength(1);
+      expect(latestLane?.seatSwitches?.[0]).toMatchObject({
+        switchId: "switch-seed-gh-823-pm",
+        seat: "pm",
+        fromProvider: "provider-a",
+        fromModel: "provider-a/model-large",
+        toProvider: "provider-b",
+        toModel: "provider-b/model-backup",
+      });
+      expect(latestLane?.seatSwitches?.[0]?.endedAt).toBeDefined();
+    } finally {
+      harness.dispose();
+      removeHome(root);
+    }
+  }, 60_000);
+
+  test("TC-51 a fromModel-absent clear carried switch records the production bound binding", async () => {
+    const root = makeHarnessHome("gh421-tc51-absent");
+    const checkout = makeCheckout(root, "checkout", ORIGIN);
+    writeFileSync(
+      join(checkout.directory, productionBrand.configDirectoryName, PROVIDER_PROFILES_CONFIG_FILE),
+      switchConfig(),
+    );
+    const startMs = Date.parse("2026-11-12T05:59:50.000Z");
+    const harness = createProductionQueueHarness({
+      label: "gh421-tc51-absent",
+      workingDirectory: checkout.directory,
+      originUrl: ORIGIN,
+      processId: 4242,
+      clock: { nowMs: () => startMs, nowIso: () => new Date(startMs).toISOString() },
+    });
+    try {
+      expect((await harness.run(["queue", "add", "GH-824", "--json"])).exitCode).toBe(0);
+      const repository = harness.ledgerEntries()[0]?.repository;
+      expect(repository).toBeDefined();
+      const seeded = appendDispatchLane(harness.store, "seed-tc51-absent-lane", {
+        schema: "delivery.dispatch.lane.v1",
+        ref: "GH-824",
+        repository: repository ?? "",
+        attemptId: "attempt-seed-gh-824",
+        sessionId: "session-seed-gh-824",
+        harnessKind: "opencode",
+        owner: { processId: 4242, startedAt: new Date(startMs).toISOString() },
+        iterationOrdinal: 1,
+        restartsConsumed: 0,
+        state: "active",
+        providerProfile: "base",
+        seatSwitches: [
+          {
+            switchId: "switch-seed-gh-824-pm",
+            seat: "pm",
+            fromProvider: "provider-a",
+            fromProfile: "base",
+            toProvider: "provider-b",
+            toModel: "provider-b/model-backup",
+            toProfile: "backup",
+            cause: "quota-exhausted",
+            switchedAt: new Date(startMs - 60_000).toISOString(),
+          },
+        ],
+        recordedAt: new Date(startMs - 60_000).toISOString(),
+      });
+      expect(seeded.ok).toBe(true);
+      await harness.run(["dispatch", "GH-824", "--json"]);
+      expect(harness.spawns).toHaveLength(1);
+      expect(
+        harness.spawns
+          .map((spawn) => modelAfterFlag(spawn.args, "--model"))
+          .filter((model): model is string => model !== undefined),
+      ).toEqual(["provider-a/model-large"]);
+      const attemptsAfter = readDispatchAttempts(harness.store);
+      expect(attemptsAfter.ok).toBe(true);
+      if (!attemptsAfter.ok) return;
+      const latestAttempt = attemptsAfter.records.at(-1);
+      expect(latestAttempt?.ref).toBe("GH-824");
+      expect(latestAttempt?.binding?.resolvedModel).toBe("provider-a/model-large");
+      const lanesAfter = readDispatchLanes(harness.store);
+      expect(lanesAfter.ok).toBe(true);
+      if (!lanesAfter.ok) return;
+      const latestLane = [...lanesAfter.records]
+        .reverse()
+        .find((record) => record.ref === "GH-824");
+      expect(latestLane?.attemptId).not.toBe("attempt-seed-gh-824");
+      expect(latestLane?.seatSwitches?.[0]?.endedAt).toBeDefined();
     } finally {
       harness.dispose();
       removeHome(root);

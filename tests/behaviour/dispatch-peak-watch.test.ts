@@ -8,7 +8,11 @@
  */
 import { describe, expect, test } from "bun:test";
 import { type DispatchPorts, runDispatch } from "../../packages/core/src/app/dispatch";
-import { appendDispatchLane, readDispatchLanes } from "../../packages/core/src/app/dispatch-ledger";
+import {
+  appendDispatchLane,
+  readDispatchAttempts,
+  readDispatchLanes,
+} from "../../packages/core/src/app/dispatch-ledger";
 import type {
   HarnessEvidence,
   HarnessResult,
@@ -969,6 +973,138 @@ describe("GH-421 TC-49 carried open seatSwitches seed the invocation-start bindi
       expect(latest?.seatSwitches).toHaveLength(1);
       expect(latest?.seatSwitches?.[0]?.switchId).toBe("switch-seed-gh-413-pm");
       expect(latest?.seatSwitches?.[0]?.endedAt).toBeUndefined();
+    } finally {
+      fixture.dispose();
+    }
+  }, 30_000);
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-421 TC-50 — a clear carried switch returns to the bound binding        */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-421 TC-50 a clear carried open switch returns to the bound binding", () => {
+  const seedOpenSwitch = (
+    fixture: ReturnType<typeof createSeatSwitchFixture>,
+    startMs: number,
+    includeFromModel: boolean,
+  ): void => {
+    const seeded = appendDispatchLane(fixture.state.store, fixture.state.fenceToken, {
+      schema: "delivery.dispatch.lane.v1",
+      ref: "GH-413",
+      repository: "github.com/owner/repo",
+      attemptId: "attempt-seed-gh-413",
+      sessionId: "session-seed-gh-413",
+      harnessKind: "opencode",
+      owner: { processId: 4242, startedAt: new Date(startMs).toISOString() },
+      iterationOrdinal: 1,
+      restartsConsumed: 0,
+      state: "active",
+      providerProfile: "delivery",
+      seatSwitches: [
+        {
+          switchId: "switch-seed-gh-413-pm",
+          seat: "pm",
+          fromProvider: "coding-plan",
+          ...(includeFromModel ? { fromModel: "coding-plan/claude-opus" } : {}),
+          fromProfile: "delivery",
+          toProvider: "deepseek",
+          toModel: "deepseek/deepseek-reasoner",
+          toProfile: "backup",
+          cause: "quota-exhausted",
+          switchedAt: new Date(startMs - 60_000).toISOString(),
+        },
+      ],
+      recordedAt: new Date(startMs - 60_000).toISOString(),
+    });
+    expect(seeded.ok).toBe(true);
+  };
+  const resolveAfterFirstLiveness = (
+    fixture: ReturnType<typeof createSeatSwitchFixture>,
+  ): DispatchPorts => {
+    let finishControl: (() => void) | undefined;
+    const harness = fixture.ports.harness;
+    return {
+      ...fixture.ports,
+      harness: {
+        ...harness,
+        collect: () =>
+          new Promise((resolve) => {
+            finishControl = () => resolve({ ok: true, value: COMPLETED_EVIDENCE });
+          }),
+        liveness: async (input) => {
+          const report = await harness.liveness(input);
+          finishControl?.();
+          return report;
+        },
+      },
+    };
+  };
+
+  test("a seeded open pm switch with a clear bound provider resets the spawn, attempt and closed entry to the bound binding", async () => {
+    const startMs = Date.parse("2026-11-12T05:59:30.000Z");
+    const fixture = createSeatSwitchFixture({
+      label: "tc50-clear-return",
+      startMs,
+      rules: {},
+      nomination: "delivery",
+      availabilityFor: (_profile, provider) => (provider === "coding-plan" ? true : undefined),
+    });
+    try {
+      seedOpenSwitch(fixture, startMs, true);
+      const result = await runDispatch(resolveAfterFirstLiveness(fixture));
+      expect(result.ok).toBe(true);
+      expect(fixture.spawns).toHaveLength(1);
+      expect(fixture.spawns[0]?.binding).toBe("coding-plan/claude-opus");
+      expect(
+        fixture.resumes.filter((resume) => resume.binding !== "coding-plan/claude-opus"),
+      ).toEqual([]);
+      // The carried entry closes at the boundary with no new switch decision or
+      // substitute request.
+      expect(fixture.returnsSeen).toContain("GH-413");
+      expect(fixture.switchesSeen).toEqual([]);
+      expect(fixture.substituteRequests).toEqual([]);
+      expect(fixture.stopCalls).toEqual([]);
+      const lanes = readDispatchLanes(fixture.state.store);
+      expect(lanes.ok).toBe(true);
+      if (!lanes.ok) return;
+      const latest = lanes.records.at(-1);
+      expect(latest?.seatSwitches).toHaveLength(1);
+      expect(latest?.seatSwitches?.[0]?.switchId).toBe("switch-seed-gh-413-pm");
+      expect(latest?.seatSwitches?.[0]?.endedAt).toBeDefined();
+      expect(latest?.seatSwitches?.[0]?.endedAt).toBe(new Date(startMs).toISOString());
+      const attempts = readDispatchAttempts(fixture.state.store);
+      expect(attempts.ok).toBe(true);
+      if (!attempts.ok) return;
+      expect(attempts.records.at(-1)?.binding?.resolvedModel).toBe("coding-plan/claude-opus");
+    } finally {
+      fixture.dispose();
+    }
+  }, 30_000);
+
+  test("a fromModel-absent carried switch closes to the true bound binding", async () => {
+    const startMs = Date.parse("2026-11-12T05:59:30.000Z");
+    const fixture = createSeatSwitchFixture({
+      label: "tc50-absent-from-model",
+      startMs,
+      rules: {},
+      nomination: "delivery",
+      availabilityFor: (_profile, provider) => (provider === "coding-plan" ? true : undefined),
+    });
+    try {
+      seedOpenSwitch(fixture, startMs, false);
+      const result = await runDispatch(resolveAfterFirstLiveness(fixture));
+      expect(result.ok).toBe(true);
+      expect(fixture.spawns).toHaveLength(1);
+      expect(fixture.spawns[0]?.binding).toBe("coding-plan/claude-opus");
+      const lanes = readDispatchLanes(fixture.state.store);
+      expect(lanes.ok).toBe(true);
+      if (!lanes.ok) return;
+      expect(lanes.records.at(-1)?.seatSwitches?.[0]?.endedAt).toBeDefined();
+      const attempts = readDispatchAttempts(fixture.state.store);
+      expect(attempts.ok).toBe(true);
+      if (!attempts.ok) return;
+      expect(attempts.records.at(-1)?.binding?.resolvedModel).toBe("coding-plan/claude-opus");
     } finally {
       fixture.dispose();
     }

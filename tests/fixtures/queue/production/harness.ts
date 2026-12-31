@@ -285,6 +285,12 @@ export type ProductionQueueHarnessOptions = {
     readonly promise: Promise<void>;
     readonly cancel: () => void;
   };
+  /**
+   * GH-421 RFIND-40: the composition's own process identity. Supplying it turns
+   * on the lane-owner record so a dispatch invocation appends active and
+   * terminal dispatch.lane records (absent keeps the pre-change no-owner path).
+   */
+  readonly processId?: number;
 };
 
 const resolvingCredentials: CredentialPort = {
@@ -357,6 +363,7 @@ export const createProductionQueueHarness = (
     ...(options.runCadenceWait === undefined ? {} : { runCadenceWait: options.runCadenceWait }),
     harnessSpawnRunner: spawnRunner,
     harnessSpawnStarter: streamStarterFromRunner(spawnRunner),
+    ...(options.processId === undefined ? {} : { processId: options.processId }),
     credentials: resolvingCredentials,
     githubTransport: {
       send: async (request) => {
