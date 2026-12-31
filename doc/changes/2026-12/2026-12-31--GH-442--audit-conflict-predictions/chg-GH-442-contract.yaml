@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-442"
 revision: 2
-generatedBy: "contract add@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Paths: the audit of conflict predictions (structured change artifacts, T7)"
 kind: "feature"
 changeType: "feat"
@@ -403,7 +403,7 @@ work:
     - {path: "tests/fixtures/events/state-additivity-baseline.json", reason: "Existing file references pre-existing exported identifiers that GH-442 keeps backward-compatible while adding the conflict-audit vocabulary, the bounded landed-diff read and the read-only retro conflicts verb; this change does not modify this file. (references RETRO_CONTEXT_TRACE_SUMMARY_SCHEMA from packages/core/src/contracts/retro.ts)"}
     - {path: "doc/spec/features/feature-monorepo-scaffold-toolchain.md", reason: "Existing file references pre-existing exported identifiers that GH-442 keeps backward-compatible while adding the conflict-audit vocabulary, the bounded landed-diff read and the read-only retro conflicts verb; this change does not modify this file. (references RuntimeAdapters from packages/core/src/index.ts)"}
 flags:
-  active: []
+  active: ["thin-coverage", "contract", "first-of-a-kind"]
   removed: []
   risks: []
 notes:
