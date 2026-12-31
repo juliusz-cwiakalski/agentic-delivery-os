@@ -1345,9 +1345,9 @@ notes:
       PR #727 CI re-entry after timeout fix: push head 7b5d2ecfc triggered CI
       run 53012309451, whose TS repository invariants job failed fast in
       privacy-literals: private.absolute-user-path at
-      code-review/review-iter-11.yaml:83 (TMPDIR=/home/juliusz/... absolute
-      workstation path recorded from reviewer run). Retro: review reports must
-      use portable placeholders, never /home/<user> paths. Remediated by
+      code-review/review-iter-11.yaml:83 (a workstation absolute user path in
+      the recorded TMPDIR from the reviewer run). Retro: change artifacts must
+      use portable placeholders, never absolute user-home paths. Remediated by
       replacing line 83 with TMPDIR="<changeFolder>/.local/tmp";
       `bun run scripts/checks/privacy-literals.ts` pass exit 0 (7934 files,
       0 violations). Next: commit artifact fix, rerun range lint, push, fresh
