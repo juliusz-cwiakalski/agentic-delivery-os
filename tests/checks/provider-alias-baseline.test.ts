@@ -83,6 +83,9 @@ const GH542_CLAUSE =
 /** The GH-546 clause: the archive recovery family appended after `doctor`. */
 const GH546_CLAUSE =
   " Regenerated deliberately for GH-546: the help cell's Commands list gained the `archive` line immediately after `doctor` (the forty-four-family set; `message` 41st, `evidence` 42nd, `doctor` 43rd, `archive` 44th and last), and every other cell is byte-unchanged.";
+/** The GH-443 clause: the evidence summary gained archive, unpack and export wording. */
+const GH443_CLAUSE =
+  " Regenerated deliberately for GH-443: the help cell's evidence summary gained archive, unpack and export wording, and every other cell is byte-unchanged.";
 
 /**
  * The capture environment: a PATH that cannot resolve `gh` (so the transport
@@ -348,9 +351,9 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
     expect(after.rows).toHaveLength(44);
   }, 30_000);
 
-  test("the provenance note gained exactly the GH-350, GH-416, GH-412, GH-408, GH-434, GH-435, GH-436, GH-437, GH-415, GH-521, GH-438, GH-542 and GH-546 clauses", () => {
+  test("the provenance note gained exactly the GH-350, GH-416, GH-412, GH-408, GH-434, GH-435, GH-436, GH-437, GH-415, GH-521, GH-438, GH-542, GH-546 and GH-443 clauses", () => {
     expect(working.captureProvenanceNote).toBe(
-      `${captured().captureProvenanceNote}${GH350_CLAUSE}${GH416_CLAUSE}${GH412_CLAUSE}${GH408_CLAUSE}${GH434_CLAUSE}${GH435_CLAUSE}${GH435_PREFLIGHT_CLAUSE}${GH415_CLAUSE}${GH436_CLAUSE}${GH436_STEP_WORKFLOW_CLAUSE}${GH436_REVIEW_CLAUSE}${GH436_PHASE_RETIREMENT_CLAUSE}${GH437_CLAUSE}${GH489_CLAUSE}${GH521_CLAUSE}${GH438_CLAUSE}${GH542_CLAUSE}${GH546_CLAUSE}`,
+      `${captured().captureProvenanceNote}${GH350_CLAUSE}${GH416_CLAUSE}${GH412_CLAUSE}${GH408_CLAUSE}${GH434_CLAUSE}${GH435_CLAUSE}${GH435_PREFLIGHT_CLAUSE}${GH415_CLAUSE}${GH436_CLAUSE}${GH436_STEP_WORKFLOW_CLAUSE}${GH436_REVIEW_CLAUSE}${GH436_PHASE_RETIREMENT_CLAUSE}${GH437_CLAUSE}${GH489_CLAUSE}${GH521_CLAUSE}${GH438_CLAUSE}${GH542_CLAUSE}${GH546_CLAUSE}${GH443_CLAUSE}`,
     );
   }, 30_000);
 
