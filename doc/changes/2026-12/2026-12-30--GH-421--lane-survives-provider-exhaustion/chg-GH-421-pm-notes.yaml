@@ -1082,3 +1082,23 @@ notes:
       advisory entry at the new candidate.
     type: info
     date: "2026-12-31"
+
+  - text: >-
+      Local review round 7 (reader reviewer, round 7, model deepseek/
+      deepseek-flash, profile paid, head 293fd04c2, contract rev 31): FAIL
+      (verdict commit a4a88cd91, auto-raised RFIND-45, report
+      code-review/review-iter-7.yaml). Verification: f6509190a production.ts
+      GH-585 fix correct and GH-585 TC-10 + dispatch-peak-watch targeted 113
+      pass 0 fail; f2c2157bc js-yaml accepted entry bounded/valid and targeted
+      vulnerability tests 9/9 pass; 14/14 candidate obligations PASS at
+      293fd04c2; 19 killed / 1 survived / 0 error mutations. Survived mutant
+      gh421-r5-production-bound-overlaid (production.ts harnessBinding
+      resolveBoundProfileContext -> resolveProfileContext) on PROOF-01
+      (338/338, evidence cea4128ee053) because post-claim seeding makes active
+      overlay empty when harnessBinding runs; TC-45/TC-51 cannot observe it.
+      Material coverage RFIND-45 (route coder): pin harnessBinding bound-vs-
+      overlay behavior while substitution overlay active so mutant is killed.
+      Reopened delivery on RFIND-45. Next: contract-author adds PH-15
+      test-only remediation; coder executes; review round 8.
+    type: info
+    date: "2026-12-31"
