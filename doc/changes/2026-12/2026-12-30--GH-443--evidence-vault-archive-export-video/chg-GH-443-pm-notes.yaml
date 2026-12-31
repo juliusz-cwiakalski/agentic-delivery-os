@@ -97,3 +97,6 @@ notes:
   - text: "Gates completed to dod (workflow next commit f3bbe66c8); its transition commit changed the tree and made the candidate proofs STALE again. blockers sync materialized the irreversible owner gate as typed question ref 1 'owner gate: irreversible requires sign-off' (owner owner, no default; commit 1f6b3c7a2). Refreshing candidate proofs PROOF-01..10 on the final head before stopping for the owner signature; owner answers with jaiship blockers answer GH-443 1 --flag irreversible, after which proofs must be refreshed once more before workflow next dod->pr because the answer commit changes the tree."
     type: info
     date: "2026-12-31"
+  - text: "Owner gate signed by CEO: question ref 1 answered with --flag irreversible at 2026-12-31T20:33Z (commit 128be97a4; open-items revision 2, 0 blockers/questions) approving the additive five-package minor changeset with normal-revert rollback and no state record kind, schema version, migration or capsule event kind. Candidate proofs PROOF-01..10 refreshed fresh PASS on head 128be97a4: cd5ab43b, 0510d8bc, 47402c84, 3fdaf9b2, 3e080774, 1eaef729, 6f197add, 8e5d5d14, 21bcc71c, df4860ae. Proceeding through dod completion to pr."
+    type: info
+    date: "2026-12-31"
