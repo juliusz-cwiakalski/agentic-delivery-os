@@ -1276,3 +1276,29 @@ notes:
       URL, final push/sync check, STOP for owner merge).
     type: info
     date: "2026-12-31"
+
+  - text: >-
+      DoD complete: candidate-leg PROOF-01..14 fresh PASS at head 443a3f064
+      (counts 339/339, 339/339, 301/301, 301/301, 4/4, 301/301, 339/339,
+      128/128, 128/128, 15/15, 194/194, 90/90, 339/339, 577/577); base legs
+      attempted for all 14 after contract rev 35 (PROOF-12 FAIL assertion,
+      PROOF-05 ERROR timeout 120s, PROOF-10 ERROR missing-symbol, others ERROR
+      unresolved imports/environment; none stale/unattempted); workflow status
+      facts gatesGreen/criteriaProved/docsReconciled/findingsClosed/
+      ownerGatesCleared all met; workflow next recorded dod complete commit
+      598bd8c33; state pr. `jaiship sync GH-421` result: outcome up-to-date,
+      behind false, consumed false, recorded true, branch
+      feat/GH-421/lane-survives-provider-exhaustion, base main-tools, baseHead
+      fad74b3ca4defef6c5a7c1f158ad02de14fce52f, headBefore
+      598bd8c339242e1b94ab60d684fe18009b405306. No-work arm: no pre-PR gate
+      re-run/push/CI read. PR created by @pr-manager:
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/727
+      (#727), title `feat(GH-421): keep lanes running through provider
+      exhaustion` verbatim from message pr, base main-tools, head branch
+      feat/GH-421/lane-survives-provider-exhaustion; github-mcp create failed
+      auth and gh pr create fallback used; jaiship push GH-421 succeeded at
+      head 598bd8c33 (branch on remote, no force-push; serialize conflicts
+      advisory with GH-336/GH-541). Next: workflow next pr completion, ticket
+      assignment/labels review, final push, sync --check.
+    type: info
+    date: "2026-12-31"
