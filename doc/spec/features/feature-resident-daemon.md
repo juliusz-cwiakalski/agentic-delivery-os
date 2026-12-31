@@ -468,12 +468,17 @@ window is open on its declared zone's clock (buffer included), or an affected
 seat's provider is observed `quota-exhausted` (with a limit reset) or
 `balance-below-floor` (with the top-up waited for), the watch first asks the
 seat-substitution seam for a later eligible profile. When a substitute exists
-for every affected seat the seat switches for every session spawned after the
-switch, with one bounded-grace stop and a preserved-state restart on the
-substituted seat in the same branch and worktree, no second session, one
-`dispatch.attempt/switched` frame under taxonomy v3 and additive bounded
-`seatSwitches` on the `daemon.lane` record (cap `DISPATCH_MAX_SEAT_SWITCHES = 8`,
-preserved through `shapeDaemonLane`); a seat returns to its bound provider
+for every affected seat the affected seats switch for every session spawned
+after the switch — each affected seat binding its own substitute, the switch
+set all-or-nothing per lane per observation — with one
+`dispatch.attempt/switched` frame under taxonomy v3 per switch and additive
+bounded `seatSwitches` on the
+`daemon.lane` record (cap `DISPATCH_MAX_SEAT_SWITCHES = 8`, preserved through
+`shapeDaemonLane`). The shared layer scopes a stop to the running session's own
+seat and leaves an unaffected healthy session running, and hands every decision
+to the seat-switch callback; this composition passes no running seat (a
+`daemon.lane` record carries none), so a daemon-supervised lane is watched at
+lane level. A seat returns to its bound provider
 between sessions when the condition clears, never mid-session
 ([TDR-0103](../../decisions/TDR-0103-lane-survives-provider-exhaustion-park-or-move.md)).
 When no profile is eligible for an affected seat (or no seam is injected), every
@@ -498,7 +503,14 @@ watch half of the port only: it has no `applySeatSwitch` restart callback and no
 window-end resume half-ports (`expiredPeakParks`), so a daemon-supervised lane
 stops and either records the switch on its lane record or parks, while the
 restart on the substituted seat and the resume at window end or reset remain the
-dispatch-owned run composition's path.
+dispatch-owned run composition's path. Production composes no lane executor and
+passes neither `lane` nor `executor`, so `daemon-compose` substitutes the
+unavailable-executor fallback and no delivering `daemon.lane` record is ever
+created: the mounted `peakPause` watch observes no in-flight `daemon.lane` lane
+in production today. The fallback, the one-cycle run and the `supervise-only`
+answer are proven over `createDaemonCommandRuntime` (TC-40, TC-45), and the
+daemon half of the switch, stop and park decisions on synthetic ports (TC-40,
+TC-43).
 
 At the effective window end (buffer included) or the limit reset, observed by
 read-time expiry, the resume half routes every lane parked for that window or

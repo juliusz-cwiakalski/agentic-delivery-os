@@ -337,8 +337,13 @@ than discovering work by hand.
   carries an additive optional `switched` fact with its current effective seats
   (seat, provider, model, profile, substituted, bound provider) derived from open
   `seatSwitches` entries on the newest `dispatch.lane` or `daemon.lane` record,
-  absent when no switch is open; the closed lane state sets are unchanged and
-  pre-change output is byte-identical (GH-421). A ready unleased lane carries `new-start`, or `resume-parked` when its
+  absent when no switch is open; each affected seat binds its own substitute,
+  the switch set is all-or-nothing per lane per observation, and only the
+  running session's own seat decides its stop while every decision reaches
+  `onSeatSwitch`; the resident daemon's mounted `peakPause` watch observes no
+  in-flight `daemon.lane` lane in production today because production composes
+  no lane executor and no delivering record is created until one is. The closed
+  lane state sets are unchanged and pre-change output is byte-identical (GH-421). A ready unleased lane carries `new-start`, or `resume-parked` when its
   rank class is `resume-parked`; a not-ready lane carries its first declared
   blocking reason. A lane carries its lease identity and scope when held, its
   weight class, and the delivered economics fold's restart count and

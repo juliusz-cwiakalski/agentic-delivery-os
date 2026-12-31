@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-421"
-revision: 6
+revision: 7
 generatedBy: "step handover"
 handovers:
   - phase: "PH-02"
@@ -74,4 +74,14 @@ handovers:
       - "Daemon mount watch-half only (no restart/resume ports)."
     nextInputs:
       - "Review round 2 after remediation of RFIND-14..19."
+    evidence: []
+  - phase: "PH-10"
+    done:
+      - "S01: TDR-0103 D-8 daemon-mount limit and per-seat semantics."
+      - "S02: 8 docs and doc-conformance pins reconciled; 339 pass."
+    deviations: []
+    openRisks:
+      - "Stale production.ts comment; daemon mount observes no lane today."
+    nextInputs:
+      - "Review round 3 after RFIND-33 and RFIND-27..32 remediation."
     evidence: []

@@ -58,16 +58,22 @@ engine's seat-substitution seam injected from the app caller. When a seat's
 bound provider is affected by a peak window, `quota-exhausted` or
 `balance-below-floor`, the watch first moves the affected seat to the next
 eligible profile for every session spawned after the switch (one bounded-grace
-stop and preserved-state restart in the same branch and worktree, one
-`dispatch.attempt/switched` event under taxonomy v3, additive bounded
-`seatSwitches` on the lane record with cap `DISPATCH_MAX_SEAT_SWITCHES = 8`, and
-a return to the bound provider between sessions when the condition clears — never
-mid-session). Only when no profile supplies a substitute does the lane park:
+stop and preserved-state restart on that seat's substitute model in the same
+branch and worktree, one `dispatch.attempt/switched` event under taxonomy v3,
+additive bounded `seatSwitches` on the lane record with cap
+`DISPATCH_MAX_SEAT_SWITCHES = 8`, and a return to the bound provider between
+sessions when the condition clears — never mid-session). Each affected seat
+binds its own substitute and the switch set is all-or-nothing per lane per
+observation; only the running session's own seat decides its stop, an
+unaffected healthy session keeps running, and every decision reaches
+`onSeatSwitch` so each later spawn carries each switched seat's own model. Only
+when no profile supplies a substitute does the lane park:
 `peak-window` with `until` at the effective window end, `quota-exhausted` with
 `until` at the limit reset, or `balance-below-floor` with no expiry and no
 automatic resume. Production injects `seatSubstitute`, `conditionsFor`,
 `availabilityFor` and `unexpiredStandingPark` and resolves profile context per
-spawn or seat switch, carrying the substituted seat model; `conditionsFor` is
+spawn or seat switch, carrying the substituted seat model, with one active
+substitution per switched seat recorded through `onSeatSwitch`; `conditionsFor` is
 bound over the recorded provider ledger (`provider.park` active views and the
 latest verified `provider.observation` record per provider: `quota-exhausted`
 with its reset expiry, `balance-below-floor` with no expiry) and its
@@ -75,7 +81,9 @@ standing-park (`unexpiredStandingPark`, `parkedRefs`) and resume
 `availabilityFor` closures cover all three causes. The resident daemon's
 production composition mounts `peakPause` through `daemon-compose` in
 supervise-only mode carrying the watch half of the port only (no restart
-callback or window-end resume half-ports). `dispatch status` carries additive `switched` facts
+callback or window-end resume half-ports); production composes no lane executor
+and creates no delivering `daemon.lane` record, so that mount observes no
+in-flight `daemon.lane` lane in production today. `dispatch status` carries additive `switched` facts
 derived from open `seatSwitches` and the park fact over the lane park causes
 (`peak-window`, `quota-exhausted`, `balance-below-floor`).
 

@@ -70,14 +70,19 @@ eligible profile in the preference chain supplies a valid available seat for an
 affected seat (TDR-0103):
 
 - When a substitute exists, the affected seat **switches** for every session
-  spawned after the switch. A session already running on the affected provider
-  receives exactly one bounded-grace stop and restarts from preserved state on
-  the substituted seat in the same branch and worktree, with no second session
-  and no re-dispatch. One `dispatch.attempt/switched` event per switch is emitted
-  under taxonomy v3; dispatch and daemon lane records carry additive bounded
-  `seatSwitches` entries (cap `DISPATCH_MAX_SEAT_SWITCHES = 8`); a seat returns
-  to its bound provider between sessions when the condition clears, never
-  mid-session. Between park and resume, and inside a window, the affected
+  spawned after the switch. Each affected seat binds its own substitute and the
+  switch set is all-or-nothing per lane per observation — every affected seat
+  switches or none does. Only the running session's own seat decides its stop: a
+  session already running on an affected seat receives exactly one bounded-grace
+  stop and restarts from preserved state on that seat's substitute model in the
+  same branch and worktree, with no second session and no re-dispatch, while a
+  switch decided for another seat leaves an unaffected healthy session running
+  and every decision reaches `onSeatSwitch`, so each later spawn carries each
+  switched seat's own model. One `dispatch.attempt/switched` event per switch is
+  emitted under taxonomy v3; dispatch and daemon lane records carry additive
+  bounded `seatSwitches` entries (cap `DISPATCH_MAX_SEAT_SWITCHES = 8`); a seat
+  returns to its bound provider between sessions when the condition clears,
+  never mid-session. Between park and resume, and inside a window, the affected
   provider receives zero model calls and is never retried while the condition
   remains.
 - When no profile supplies a substitute, the lane parks with one of three
@@ -100,7 +105,8 @@ affected seat (TDR-0103):
 
 The production dispatch watch injects `seatSubstitute`, `conditionsFor`,
 `availabilityFor` and `unexpiredStandingPark` and resolves profile context per
-spawn or seat switch, carrying the substituted seat model; `conditionsFor` is
+spawn or seat switch, carrying the substituted seat model, with one active
+substitution per switched seat recorded through `onSeatSwitch`; `conditionsFor` is
 bound over the recorded provider ledger (active `provider.park` views and the
 latest verified `provider.observation` record per provider: `quota-exhausted`
 with its reset expiry, `balance-below-floor` with no expiry), and the
@@ -109,7 +115,12 @@ cover all three causes. The resident daemon's production composition mounts
 `peakPause` through `daemon-compose` in supervise-only mode, carrying the watch
 half only: no `applySeatSwitch` restart callback and no window-end resume
 half-ports, so the restart on the substituted seat and the resume at window end
-or reset remain the dispatch-owned run composition's path. See
+or reset remain the dispatch-owned run composition's path. Production composes no
+lane executor and creates no delivering `daemon.lane` record, so that mount
+observes no in-flight `daemon.lane` lane in production today; its
+unavailable-executor fallback, one-cycle watch run and `supervise-only` answer
+are proven over `createDaemonCommandRuntime` (TC-40, TC-45) and the daemon half
+of the switch, stop and park decisions on synthetic ports (TC-40, TC-43). See
 [TDR-0103](../decisions/TDR-0103-lane-survives-provider-exhaustion-park-or-move.md).
 
 ## Budget conditions
