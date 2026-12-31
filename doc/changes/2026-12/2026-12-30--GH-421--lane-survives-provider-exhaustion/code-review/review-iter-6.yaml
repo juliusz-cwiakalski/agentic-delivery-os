@@ -1,5 +1,41 @@
+version: 1
 iteration: 6
+mode: local
+work_item_ref: GH-421
+branch: feat/GH-421/lane-survives-provider-exhaustion
 status: PASS
+reviewed_head: 9bb44d926001a63aa2439c73318eb099dab79447
+candidate_head: 9bb44d926001a63aa2439c73318eb099dab79447
+previous_reviewed_head: 891ac445f0d3fca5e0a942af1d3e7540f8870243
+merge_base: fad74b3ca4defef6c5a7c1f158ad02de14fce52f
+contract_revision: 30
+summary: >-
+  Round 6 re-reviews PH-14 remediation of round-5 material finding RFIND-42
+  (contract rev 30 commit 596f335b0; PH-14-S01 commit 64b90dc33; phase commit
+  fa7efdf55; head 9bb44d926). The remediation is a test-only change adding
+  TC-49 attempt-binding assertions at tests/behaviour/dispatch-peak-watch.test.ts:978-983:
+  it pins fixture.ports.harnessBinding?.resolvedModel to coding-plan/claude-opus
+  and assertions attempts.records.at(-1)?.binding?.resolvedModel to
+  deepseek/deepseek-reasoner for the seeded open carried switch. RFIND-42 is
+  verified addressed: the reviewer mutation gh421-r5-attempt-binding-frozen
+  (reverting dispatch.ts:1932 attempt.binding to ports.harnessBinding) is now
+  KILLED by TC-49 (evidence 0640052d4bf8), and all 14 candidate obligations PASS
+  at head 9bb44d926 with tool-observed bodies (PROOF-01/02/07 338/338, PROOF-03/04/06
+  300/300, PROOF-13 339/339, PROOF-14 577/577). All 20 targeted mutations from
+  round-5 coverage (rounds 2/3/4/5 fault sets) are KILLED with zero errors and
+  no regression; lint change, biome, format:check and typecheck remain green.
+  One new useful process finding RFIND-44 records the PH-14 pm-notes entry
+  omitting phase commit fa7efdf55 (same recurring omission as accepted
+  RFIND-43); not material, so the round passes.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 1
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: FAIL
+plan_gaps: [EVIDENCE_MISSING]
 review_seat:
   seat: reviewer
   role: reviewer
@@ -7,3 +43,204 @@ review_seat:
   model: deepseek-flash
   profile: paid
   substituted: false
+obligations:
+  candidate_leg: >-
+    14 of 14 PASS at candidate 9bb44d926, tree
+    dbb5948b3ad8f7aaaf4ddf9e5b7cd0e56a9d1321, one attempt each; every
+    record tool-observed with an available body. PROOF-01 338/338 (evidence
+    9426f89fbc91); PROOF-02 338/338 (714958b0982b); PROOF-03 300/300
+    (bba904f3476c); PROOF-04 300/300 (87021d617095); PROOF-05 4/4
+    (38582bbbd37c); PROOF-06 300/300 (249d836b1424); PROOF-07 338/338
+    (405ffe8a9889); PROOF-08 128/128 (f6402ef20401); PROOF-09 128/128
+    (88da299bf9f0); PROOF-10 15/15 (958550c152a6); PROOF-11 194/194
+    (db1d10f20957); PROOF-12 90/90 (f2a2f9e77238); PROOF-13 339/339
+    (8c9de294a842); PROOF-14 577/577 (85a7142e56e9). Logs under
+    .local/round6/obligation-runs/.
+  base_leg: >-
+    Not re-run in round 6; the round-1 base-leg record stands under accepted
+    RFIND-23 (12 of 13 red-expected proofs ERROR on the merge base through
+    missing GH-421 exports, PROOF-05 and PROOF-12 FAIL).
+  gates:
+  - 'lint change exit=0 at head 9bb44d926 (`jaiship lint change GH-421`, gate.outcome event sequence 491)'
+  - 'pnpm lint exit=0 (PM-reported at remediation head; biome check on the single changed test file clean)'
+  - 'format:check exit=0 (PM-reported)'
+  - 'typecheck exit=0 (PM-reported)'
+  - 'verify change: `jaiship verify change GH-421` reports verify.ledger.incomplete partial with the ten lifecycle phases missing (offline file path); not counted as green and not a feature defect (all 14 obligations PASS).'
+  - '`jaiship plan validate GH-421` verdict=valid, artifact=yaml:chg-GH-421-contract.yaml, tier=full, readyForDevelopment=true'
+  mutations:
+  - fault_set: gh421-r5-attempt-binding-frozen
+    obligation: PROOF-01
+    status: killed
+    evidence: 0640052d4bf8
+    killed_by: 'TC-49 (fail) GH-421 TC-49 carried open seatSwitches seed the invocation-start binding - RFIND-42 addressed'
+  - fault_set: gh421-r4-dispatch-return-reset-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: 88c1232bcaf5
+    killed_by: TC-50
+  - fault_set: gh421-r4-dispatch-carried-seed-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: c88aed5deaf9
+    killed_by: TC-49
+  - fault_set: gh421-r4-dispatch-carried-from-model
+    obligation: PROOF-01
+    status: killed
+    evidence: 9f36e5fcae3d
+    killed_by: TC-49
+  - fault_set: gh421-r4-production-carried-seed-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: 14dd9f764ec1
+    killed_by: TC-45
+  - fault_set: gh421-r4-production-overlay-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: fd0bca04ccbc
+    killed_by: TC-36
+  - fault_set: gh421-r5-production-bound-overlaid
+    obligation: PROOF-01
+    status: killed
+    evidence: 595e55375590
+    killed_by: TC-45
+  - fault_set: gh421-r1-same-provider
+    obligation: PROOF-01
+    status: killed
+    evidence: 4fe198fd6020
+    killed_by: TC-37
+  - fault_set: gh421-r1-unconfirmed-switch
+    obligation: PROOF-02
+    status: killed
+    evidence: f5c17372b9d2
+    killed_by: TC-38
+  - fault_set: gh421-r3-multiseat-rebind-all
+    obligation: PROOF-02
+    status: killed
+    evidence: 37a4397c16ec
+    killed_by: TC-41
+  - fault_set: gh421-r3-onseatswitch-first-only
+    obligation: PROOF-01
+    status: killed
+    evidence: e81cf6e74844
+    killed_by: TC-41
+  - fault_set: gh421-r2-dispatch-conditions-unbound
+    obligation: PROOF-01
+    status: killed
+    evidence: 6a8b18981daf
+    killed_by: TC-45
+  - fault_set: gh421-r2-dispatch-conditions-unbound
+    obligation: PROOF-03
+    status: killed
+    evidence: 0b6ffd81bbaa
+    killed_by: TC-45
+  - fault_set: gh421-r2-dispatch-standing-peak-only
+    obligation: PROOF-04
+    status: killed
+    evidence: aa27102f3cbf
+    killed_by: TC-46
+  - fault_set: gh421-r2-dispatch-availability-unbound
+    obligation: PROOF-06
+    status: killed
+    evidence: dbf3df81ed77
+    killed_by: TC-45
+  - fault_set: gh421-r2-daemon-compose-no-fallback
+    obligation: PROOF-01
+    status: killed
+    evidence: 56fd21677711
+    killed_by: TC-45
+  - fault_set: gh421-r2-dispatch-seats-active-only
+    obligation: PROOF-01
+    status: killed
+    evidence: af4db25511e5
+    killed_by: TC-36
+  - fault_set: gh421-r2-observation-blind
+    obligation: PROOF-01
+    status: killed
+    evidence: 96f06397652c
+    killed_by: TC-40
+  - fault_set: gh421-r2-park-blind
+    obligation: PROOF-01
+    status: killed
+    evidence: bf1b5966b729
+    killed_by: TC-40
+  - fault_set: gh421-r2-supervise-only-no-watch
+    obligation: PROOF-01
+    status: killed
+    evidence: 74d81e48e6db
+    killed_by: TC-40
+  mutation_tally:
+    killed: 20
+    survived: 0
+    error: 0
+    note: >-
+      Twenty sequential mutation runs (all round-2/3/4/5 fault sets) each
+      exited 0 with status killed and zero lock retries. Logs under
+      .local/round6/mutations/.
+remediation_verification:
+  RFIND-42: >-
+    Addressed at head 9bb44d926 and closed by the round-6 verdict. PH-14-S01
+    (commit 64b90dc33) adds to TC-49 at
+    tests/behaviour/dispatch-peak-watch.test.ts:978-983 the assertion
+    fixture.ports.harnessBinding?.resolvedModel === "coding-plan/claude-opus"
+    and readDispatchAttempts(fixture.state.store).records.at(-1)?.binding?.resolvedModel
+    === "deepseek/deepseek-reasoner". The seeded open carried pm switch keeps
+    ports.harnessBinding frozen at coding-plan/claude-opus while activeBinding
+    is overridden to deepseek/deepseek-reasoner, so freezing dispatch.ts:1932
+    attempt.binding to ports.harnessBinding fails TC-49. Re-ran the reviewer
+    mutation gh421-r5-attempt-binding-frozen at PROOF-01: KILLED by TC-49 with
+    failing test "GH-421 TC-49 carried open seatSwitches seed the
+    invocation-start binding" (evidence 0640052d4bf8), replacing the
+    round-5 survived evidence 49f36cce7b33. All 20 fault sets re-run at this
+    head are killed, including the round-5 production fault set
+    gh421-r5-production-bound-overlaid (evidence 595e55375590) and the
+    round-4 return-reset fault set (evidence 88c1232bcaf5). Scope: PH-14
+    changes only the single declared test path; no source change. Contract rev
+    30 updates PROOF-01 predicate to name the TC-49 attempt-binding assertion.
+findings:
+- id: F-1
+  rfind: RFIND-44
+  severity: medium
+  confidence: high
+  category: process
+  materiality: useful
+  location: doc/changes/2026-12/2026-12-30--GH-421--lane-survives-provider-exhaustion/chg-GH-421-pm-notes.yaml:968
+  message: >-
+    The PH-14 pm-notes entry records PH-14 completed, the PH-14-S01 step
+    commit 64b90dc33 and the verify results, but does not name PH-14's phase
+    commit fa7efdf55, so the plan audit rule that every completed phase note
+    names the phase commit still leaves an EVIDENCE_MISSING gap for PH-14. The
+    phase commit exists and lands only the pm-notes change; every PH-14 step
+    has a step.done event and all 14 candidate obligations PASS at head
+    9bb44d926 (20/20 mutations killed including gh421-r5-attempt-binding-frozen
+    by TC-49 evidence 0640052d4bf8). Not material: feature criteria remain
+    proven. Same recurring omission as accepted RFIND-43 (PH-13).
+  suggestion: >-
+    PM appends PH-14's phase commit fa7efdf55 to the PH-14 pm-notes entry.
+  suppressed: false
+escalations: []
+owner_gates:
+- 'No owner gate opened by PH-14: tests/behaviour/dispatch-peak-watch.test.ts is a declared PH-14 test path, not a test configuration or CI workflow; no watchlist owner gate is triggered. Irreversible (owner sign-off remains an owner gate at blockers sync / DoD) stands unchanged.'
+open_items:
+- 'RFIND-42 is verified addressed and closed by the round-6 verdict. RFIND-44 (process, useful, route=pm) remains open for PM acceptance; it does not block the round verdict.'
+- 'PH-14 scope matches the diff 891ac445f..9bb44d926: the only non-lifecycle source/doc change is tests/behaviour/dispatch-peak-watch.test.ts (+8 lines), the single declared PH-14 path; contract rev 30, pm-notes, handovers, events and code-review artifacts are lifecycle records.'
+- 'An earlier review.verdict iteration 6 pass event (sequence 456, artifact ceiling-raised) was recorded by the PM ceiling-raise commit 123d89a07 before round-start-6.yaml and before this reviewer round; the verdict command closed RFIND-42 (sequence 493) and committed 56a7d2d6e. Reviewer performed no git operations and edited no source or contract file.'
+- '`jaiship lint change GH-421` is green at head 9bb44d926 (gate.outcome event sequence 491). `jaiship verify change GH-421` reports verify.ledger.incomplete partial (ten lifecycle phases not derived in offline read) and is not counted as reviewer evidence.'
+- 'Reviewer fault sets were copied under .jaiship/mutation/ for the mutation runs and removed on exit; content kept under .local/round6/faultsets/. All 20 mutations ran sequentially with zero lock retries and zero errors.'
+- 'The review verdict command wrote the 9-line review-iter-6.yaml stub in commit 56a7d2d6e; this file replaces it with the full round-6 report and is left for the parent to commit after the reviewer returns.'
+round:
+  number: 6
+  verdict: pass
+  further_round_earned: false
+  verdict_event:
+    sequence: 456
+    occurredAt: '2026-12-31T11:20:23.198Z'
+    payload:
+      iteration: 6
+      verdict: pass
+  closed_by_verdict:
+  - RFIND-42
+  commits:
+  - '620f7bbaa feat(review): raise review findings (RFIND-44; round 6)'
+  - '56a7d2d6e feat(review): record pass review verdict'
+reviewed_at: 2026-12-31T11:35:36Z
+next_step: PROCEED
