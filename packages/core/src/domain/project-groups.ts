@@ -21,7 +21,6 @@ import {
   type ProjectMemberOutcome,
 } from "../contracts/projects.js";
 import type { LegacyIntegrationCoordinates } from "../contracts/tracker-identity.js";
-import { validateCredentialIntegrations } from "./credential-layers.js";
 import {
   detectProductIntegrationLegacyAmbiguity,
   validateProductIntegrations,
@@ -214,9 +213,16 @@ const validateGroup = (
  * config-invalid; an absent document and an empty `groups[]` are the valid
  * empty listing. Unknown extra fields are ignored — only the declared fields
  * are consumed, and no invented field is required or honored.
+ *
+ * The legacy coordinates are an explicit input: the repository-committed
+ * config.yaml `integrations.<kind>` branch, validated by the caller, never a
+ * top-level field of this document. A differing duplicate coordinate or role
+ * between a declared product's integrations and that branch is refused typed
+ * ambiguity; without the input the document validates on its own.
  */
 export const validateProjectGroupsDocument = (
   document: unknown,
+  legacyIntegrations?: LegacyIntegrationCoordinates,
 ):
   | {
       readonly ok: true;
@@ -248,12 +254,6 @@ export const validateProjectGroupsDocument = (
   }
   if (!Array.isArray(products)) {
     return schemaFailure("the configuration products value is not a list");
-  }
-  let legacyIntegrations: LegacyIntegrationCoordinates | undefined;
-  if (document.integrations !== undefined) {
-    const checked = validateCredentialIntegrations(document.integrations);
-    if (!checked.ok) return schemaFailure(`${checked.key}: ${checked.message}`);
-    legacyIntegrations = checked.value;
   }
   const seen = new Set<string>();
   const validatedGroups: ProjectGroupValidated[] = [];

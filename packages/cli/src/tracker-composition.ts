@@ -149,10 +149,19 @@ const failureOfProvider = (result: {
   message: result.detail ?? result.code,
 });
 
-const githubInstance = (reference: CredentialReference): ExternalSystemInstance => ({
+/**
+ * The GitHub REST base URL for one resolved tracker host: `github.com` (and its
+ * `api.github.com` REST identity, if ever declared) is the one cloud host the
+ * adapter documents, served by the cloud REST base URL; every other declared
+ * host is an instance addressed by its own host identity.
+ */
+const githubBaseUrl = (host: string): string =>
+  host === "github.com" || host === "api.github.com" ? "https://api.github.com" : `https://${host}`;
+
+const githubInstance = (host: string, reference: CredentialReference): ExternalSystemInstance => ({
   instanceName: "vcs-github",
   systemKind: "vcs",
-  baseUrl: "https://api.github.com",
+  baseUrl: githubBaseUrl(host),
   authMethod: { mechanism: "credential-reference", reference },
 });
 
@@ -238,7 +247,7 @@ export const createTrackerComposition = (
         };
       }
       const client = createGitHubClient({
-        instance: githubInstance(reference),
+        instance: githubInstance(route.tracker.host, reference),
         credentials: options.credentialPort,
         repository: { owner, name },
         ...(options.transports.github === undefined

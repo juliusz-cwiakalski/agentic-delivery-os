@@ -96,6 +96,17 @@ const writeConfig = (harness: ProductionProjectsHarness, text: string): string =
   return path;
 };
 
+/** The repository-committed config.yaml path (the legacy integrations branch). */
+const repoConfigPathOf = (harness: ProductionProjectsHarness): string =>
+  join(harness.checkout, harness.brand.configDirectoryName, "config.yaml");
+
+const writeRepoConfig = (harness: ProductionProjectsHarness, text: string): string => {
+  const path = repoConfigPathOf(harness);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text);
+  return path;
+};
+
 const yamlString = (value: string): string => JSON.stringify(value);
 
 type TwoMemberFixture = {
@@ -676,9 +687,11 @@ describe("GH-340 TC-01 product integrations block validation and compatibility",
       field: "integrations.github.credential",
     });
 
-    const conflicting = validateProjectGroupsDocument({
+    // The legacy coordinates are an explicit validator input (the
+    // repository-committed config.yaml integrations branch), never a field of
+    // the declared document itself.
+    const document = {
       schema: PRODUCTS_LOCAL_CONFIG_SCHEMA,
-      integrations: { github: { host: "other.example.test", credential: "work" } },
       products: [
         {
           productKey: "product-a",
@@ -687,24 +700,27 @@ describe("GH-340 TC-01 product integrations block validation and compatibility",
           integrations: product,
         },
       ],
+    };
+    const conflicting = validateProjectGroupsDocument(document, {
+      github: { host: "other.example.test", credential: "work" },
     });
     expect(conflicting.ok).toBe(false);
     expect(JSON.stringify(conflicting)).toContain("tracker.ambiguous");
     expect(JSON.stringify(conflicting)).toContain("integrations.github.host");
 
-    const identical = validateProjectGroupsDocument({
-      schema: PRODUCTS_LOCAL_CONFIG_SCHEMA,
-      integrations: { github: { host: "github.com", credential: "work" } },
-      products: [
-        {
-          productKey: "product-a",
-          name: "Product A",
-          members: [{ root: "/w/alpha-clone-1", trackerKind: "github" }],
-          integrations: product,
-        },
-      ],
+    const identical = validateProjectGroupsDocument(document, {
+      github: { host: "github.com", credential: "work" },
     });
     expect(identical.ok).toBe(true);
+
+    // A top-level document `integrations` is an unknown extra field: it is
+    // never the legacy branch and never fires the ambiguity probe on its own.
+    const documentLevelBranch = validateProjectGroupsDocument({
+      schema: PRODUCTS_LOCAL_CONFIG_SCHEMA,
+      integrations: { github: { host: "other.example.test", credential: "work" } },
+      products: document.products,
+    });
+    expect(documentLevelBranch.ok).toBe(true);
     expect(validateProductIntegrations(product).ok).toBe(true);
   }, 30_000);
 
@@ -739,6 +755,67 @@ describe("GH-340 TC-01 product integrations block validation and compatibility",
         ["groupKey", "members", "name", "workspaceRoot"].sort(),
       );
       expect(Object.hasOwn(group, "integrations")).toBe(false);
+    } finally {
+      fixture.dispose();
+    }
+  }, 30_000);
+
+  test("the repository-committed config.yaml integrations branch is the legacy ambiguity input", async () => {
+    const fixture = await twoMemberFixture("gh340-legacy-branch");
+    try {
+      writeConfig(
+        fixture.a,
+        [
+          `schema: ${PRODUCTS_LOCAL_CONFIG_SCHEMA}`,
+          "products:",
+          "  - productKey: core-team",
+          "    name: Core Team",
+          "    integrations:",
+          "      github:",
+          "        host: github.enterprise.test",
+          "        owner: acme",
+          "        repos: [alpha]",
+          "    members:",
+          `      - root: ${yamlString(fixture.alpha)}`,
+          "        trackerKind: github",
+          "",
+        ].join("\n"),
+      );
+      writeRepoConfig(
+        fixture.a,
+        ["integrations:", "  github:", `    host: ${yamlString("other.example.test")}`, ""].join(
+          "\n",
+        ),
+      );
+      const conflicting = await fixture.a.run([
+        "projects",
+        "list",
+        "--project",
+        "core-team",
+        "--json",
+      ]);
+      expect(conflicting.exitCode).toBe(1);
+      expect(errorCodeOf(conflicting)).toBe("projects.config-invalid");
+      expect(JSON.stringify(envelopeOf(conflicting))).toContain("tracker.ambiguous");
+      expect(JSON.stringify(envelopeOf(conflicting))).toContain("integrations.github.host");
+
+      writeRepoConfig(
+        fixture.a,
+        [
+          "integrations:",
+          "  github:",
+          `    host: ${yamlString("github.enterprise.test")}`,
+          "",
+        ].join("\n"),
+      );
+      const identical = await fixture.a.run([
+        "projects",
+        "list",
+        "--project",
+        "core-team",
+        "--json",
+      ]);
+      expect(identical.exitCode, identical.stderr).toBe(0);
     } finally {
       fixture.dispose();
     }
@@ -1152,13 +1229,14 @@ const compositionTransport = (
   },
 });
 
-const compositionCredentials = (jiraWork: boolean) => ({
+const compositionCredentials = (jiraWork: boolean, githubTargets?: readonly string[]) => ({
   credentials: {
     github: {
       profiles: {
         default: {
           sourceKey: { style: "literal" as const, name: "GITHUB_TOKEN" },
           audience: "*" as const,
+          ...(githubTargets === undefined ? {} : { targets: [...githubTargets] }),
         },
       },
     },
@@ -1180,6 +1258,7 @@ const createCompositionFixture = (input: {
   readonly declaration: unknown;
   readonly snapshot: unknown;
   readonly jiraWork?: boolean;
+  readonly githubTargets?: readonly string[];
   readonly respondGithub?: (request: CompositionRequest) => CompositionResponse;
   readonly respondJira?: (request: CompositionRequest) => CompositionResponse;
 }) => {
@@ -1207,7 +1286,7 @@ const createCompositionFixture = (input: {
     declaration: input.declaration,
     snapshot: input.snapshot,
     root: "/w/alpha-clone-1",
-    hostCredentials: compositionCredentials(input.jiraWork !== false),
+    hostCredentials: compositionCredentials(input.jiraWork !== false, input.githubTargets),
     credentialPort: {
       resolve: (reference) => {
         credentialReferences.push(reference);
@@ -1367,6 +1446,68 @@ describe("GH-340 TC-05 production composition routed reads and writes", () => {
       expect(fixture.history, `${item.label} history writes`).toEqual([]);
       expect(fixture.events, `${item.label} event writes`).toEqual([]);
     }
+  }, 30_000);
+
+  test("a declared instance host routes transport traffic to that host while the cloud host keeps the cloud REST base URL", async () => {
+    const enterpriseDeclaration = {
+      productKey: "product-a",
+      name: "Product A",
+      members: [{ root: "/w/alpha-clone-1", trackerKind: "github" }],
+      integrations: {
+        github: { host: "github.enterprise.test", owner: "acme", repos: ["alpha"] },
+      },
+    };
+    const enterpriseSnapshot = snapshotFor(enterpriseDeclaration);
+
+    // The credential profile admits exactly the declared host, so a successful
+    // selection proves the selection ran against the resolved tracker host.
+    const enterpriseFixture = createCompositionFixture({
+      declaration: enterpriseDeclaration,
+      snapshot: enterpriseSnapshot,
+      githubTargets: ["github.enterprise.test"],
+    });
+    const enterpriseRead = await enterpriseFixture.composition.read({
+      ref: "github:acme/alpha#42",
+    });
+    expect(enterpriseRead.ok).toBe(true);
+    if (!enterpriseRead.ok) throw new Error("enterprise read succeeds");
+    expect(enterpriseRead.trackerIdentity.host).toBe("github.enterprise.test");
+    expect(enterpriseFixture.githubCalls).toHaveLength(1);
+    expect(enterpriseFixture.githubCalls[0]?.url).toBe(
+      "https://github.enterprise.test/repos/acme/alpha/issues/42",
+    );
+    expect(enterpriseFixture.jiraCalls).toEqual([]);
+    expect(enterpriseFixture.credentialReferences).toHaveLength(1);
+    expect(JSON.stringify(enterpriseFixture.credentialReferences)).toContain("GITHUB_TOKEN");
+
+    // A profile that only admits the cloud host is refused before any provider
+    // call, proving the selection compared the declared instance host.
+    const cloudOnlyFixture = createCompositionFixture({
+      declaration: enterpriseDeclaration,
+      snapshot: enterpriseSnapshot,
+    });
+    const cloudOnlyRead = await cloudOnlyFixture.composition.read({
+      ref: "github:acme/alpha#42",
+    });
+    expect(cloudOnlyRead.ok).toBe(false);
+    if (!cloudOnlyRead.ok) {
+      expect(cloudOnlyRead.error.code).toBe("tracker.binding-missing");
+    }
+    expect(cloudOnlyFixture.githubCalls).toEqual([]);
+
+    const cloudDeclaration = sideBySideDeclaration();
+    const cloudFixture = createCompositionFixture({
+      declaration: cloudDeclaration,
+      snapshot: snapshotFor(cloudDeclaration),
+    });
+    const cloudRead = await cloudFixture.composition.read({ ref: "github:acme/alpha#42" });
+    expect(cloudRead.ok).toBe(true);
+    if (!cloudRead.ok) throw new Error("cloud read succeeds");
+    expect(cloudRead.trackerIdentity.host).toBe("github.com");
+    expect(cloudFixture.githubCalls).toHaveLength(1);
+    expect(cloudFixture.githubCalls[0]?.url).toBe(
+      "https://api.github.com/repos/acme/alpha/issues/42",
+    );
   }, 30_000);
 });
 

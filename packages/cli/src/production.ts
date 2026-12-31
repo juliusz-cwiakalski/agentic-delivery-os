@@ -371,6 +371,7 @@ import {
   type LaneProvisioningStep,
   type LaneSettings,
   type LaneWorktreeEnvironment,
+  type LegacyIntegrationCoordinates,
   LINT_CHANGE_GATE_SET,
   type LintChangeOutcome,
   type LintChangeRuntime,
@@ -546,6 +547,7 @@ import {
   type TelemetrySessionTotalsReader,
   typedBlockFactsOf,
   type VerifyDocumentClassification,
+  validateCredentialIntegrations,
   validateGateBatteryLimit,
   validateOpenItemsDocument,
   validateProjectGroupsDocument,
@@ -16425,6 +16427,23 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /**
+     * The repository-committed config.yaml `integrations.<kind>` legacy
+     * coordinates (GH-340 AC-01), read through the one composition-time
+     * configuration acquisition (GH-394 DM-5) so this adds no config read.
+     * An absent, failed or invalid branch contributes no coordinates: the
+     * config branch is validated independently on its own surface, and the
+     * ambiguity probe needs both sides declared to fire.
+     */
+    const legacyIntegrationCoordinates = (): LegacyIntegrationCoordinates | undefined => {
+      const { acquired, resolved } = projectConfigurationOnce;
+      if (!acquired.ok || resolved === undefined || !resolved.ok) return undefined;
+      const integrations = resolved.value.values.integrations;
+      if (integrations === undefined) return undefined;
+      const checked = validateCredentialIntegrations(integrations);
+      return checked.ok ? checked.value : undefined;
+    };
+
+    /**
      * Load and validate the configuration document once for every
      * group-scoped read (GH-309 F-1, F-2, F-5). An absent or empty
      * configuration is the valid empty listing (opt-in adoption); a readable
@@ -16466,7 +16485,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             "the document is not parsable YAML",
         };
       }
-      const validated = validateProjectGroupsDocument(read.value);
+      const validated = validateProjectGroupsDocument(read.value, legacyIntegrationCoordinates());
       if (!validated.ok) {
         return {
           ok: false,
