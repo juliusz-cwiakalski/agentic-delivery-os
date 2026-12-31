@@ -1322,3 +1322,21 @@ notes:
       change, range lint, push, and fresh CI read on new head.
     type: retro
     date: "2026-12-31"
+
+  - text: >-
+      Local review round 11 (reader reviewer, round 11, model deepseek/
+      deepseek-flash, profile paid, receipt 4eb1c0351, contract rev 36): PASS
+      (verdict e5edefda6; report code-review/review-iter-11.yaml). Targeted
+      delta after round 10 verified: rev36 path-sync eea5b7f6a adds
+      tests/checks/ci-checks.test.ts to PH-15 only; fcdb27319 changes exactly
+      six retired-surface mutation battery timeout literals 240_000->480_000;
+      targeted battery 6 pass 0 fail 85.06s; biome lint/format exit 0;
+      plan validate valid; lint change pass event 768; 169 files 0 undeclared;
+      34/34 steps done; 14/14 candidate obligations fresh PASS at 4eb1c0351/
+      tree 9b476bdd; preflight event 763 pass at eea5b7f6a. No new findings;
+      RFIND-47 accepted; round 12 not required. Next: commit report/PM notes,
+      run sync GH-421 + range lint, push 480s timeout head, read CI through
+      verify gates --head, report PR URL/push/sync/CI decision and stop for
+      owner merge.
+    type: info
+    date: "2026-12-31"
