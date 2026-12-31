@@ -11,7 +11,12 @@
  */
 import { describe, expect, test } from "bun:test";
 import type { ProviderProfilePeakRules } from "../../packages/core/src/contracts/index";
-import { decidePeakStops, type PeakWatchLane } from "../../packages/core/src/domain/index";
+import {
+  decidePeakStops,
+  decidePeakWatch,
+  type PeakWatchLane,
+  runPeakWatch,
+} from "../../packages/core/src/domain/index";
 
 // Two disjoint windows: profile-a 17:00-18:00 UTC, profile-b 04:00-05:00 UTC.
 const WINDOW_A = {
@@ -166,5 +171,267 @@ describe("TC-PAUSE-031 the park decision reads only the nomination and that prof
       newEpisodeId: episodes.next,
     });
     expect(decisions.map((decision) => decision.ref)).toEqual(["GH-900"]);
+  });
+});
+
+describe("GH-421 no-eligible conditions isolate to the affected profile and cause", () => {
+  test("a quota-exhausted or balance-below-floor condition on profile-a parks only profile-a lanes", () => {
+    const lanes: readonly PeakWatchLane[] = [
+      {
+        ref: "GH-900",
+        providerProfile: "profile-a",
+        sessionId: "session-GH-900",
+        seats: [
+          {
+            seat: "pm",
+            provider: "coding-plan",
+            model: "coding-plan/claude-opus",
+            profile: "profile-a",
+          },
+        ],
+      },
+      {
+        ref: "GH-901",
+        providerProfile: "profile-b",
+        sessionId: "session-GH-901",
+        seats: [
+          {
+            seat: "pm",
+            provider: "deepseek",
+            model: "deepseek/deepseek-reasoner",
+            profile: "profile-b",
+          },
+        ],
+      },
+    ];
+    const RESET = "2026-11-13T20:00:00.000Z";
+    const quota = decidePeakWatch({
+      lanes,
+      rulesFor: (name: string) => (name === "profile-a" ? rules([WINDOW_A]) : undefined),
+      nowMs: NOW_IN_B,
+      parkedRefs: [],
+      newEpisodeId: () => "episode-quota",
+      conditionsFor: ({ profile }) =>
+        profile === "profile-a" ? { kind: "quota-exhausted", resetAt: RESET } : undefined,
+      seatSubstitute: () => undefined,
+    });
+    expect(quota.switches).toEqual([]);
+    expect(quota.stops.map((decision) => decision.ref)).toEqual(["GH-900"]);
+    expect(quota.stops[0]).toMatchObject({
+      cause: "quota-exhausted",
+      providerProfile: "profile-a",
+      until: RESET,
+    });
+
+    const balance = decidePeakWatch({
+      lanes,
+      rulesFor: (name: string) => (name === "profile-a" ? rules([WINDOW_A]) : undefined),
+      nowMs: NOW_IN_B,
+      parkedRefs: [],
+      newEpisodeId: () => "episode-balance",
+      conditionsFor: ({ profile }) =>
+        profile === "profile-a" ? { kind: "balance-below-floor" } : undefined,
+      seatSubstitute: () => undefined,
+    });
+    expect(balance.stops.map((decision) => decision.ref)).toEqual(["GH-900"]);
+    expect(balance.stops[0]).toMatchObject({
+      cause: "balance-below-floor",
+      providerProfile: "profile-a",
+      conditionType: "provider-quota",
+    });
+    expect(balance.stops[0]?.until).toBeUndefined();
+  });
+});
+
+describe("GH-421 a lane already switched off the open-window profile is not parked or re-switched", () => {
+  test("the effective seat follows the open switch and the open-window profile is not consulted", () => {
+    let substituteCalls = 0;
+    const openSwitch = {
+      switchId: "switch-GH-900-pm-1",
+      seat: "pm",
+      fromProvider: "coding-plan",
+      fromModel: "coding-plan/claude-opus",
+      fromProfile: "profile-a",
+      toProvider: "deepseek",
+      toModel: "deepseek/deepseek-reasoner",
+      toProfile: "profile-b",
+      cause: "peak-window" as const,
+      switchedAt: "2026-11-13T16:50:00.000Z",
+    };
+    const decision = decidePeakWatch({
+      lanes: [
+        {
+          ref: "GH-900",
+          providerProfile: "profile-a",
+          sessionId: "session-GH-900",
+          seats: [
+            {
+              seat: "pm",
+              provider: "coding-plan",
+              model: "coding-plan/claude-opus",
+              profile: "profile-a",
+            },
+          ],
+          seatSwitches: [openSwitch],
+        },
+      ],
+      rulesFor: (name: string) => (name === "profile-a" ? rules([WINDOW_A]) : undefined),
+      nowMs: NOW_IN_A,
+      parkedRefs: [],
+      newEpisodeId: () => "episode-1",
+      seatSubstitute: () => {
+        substituteCalls += 1;
+        return undefined;
+      },
+    });
+    expect(decision.switches).toEqual([]);
+    expect(decision.stops).toEqual([]);
+    expect(substituteCalls).toBe(0);
+  });
+});
+
+/* ------------------------------------------------------------------------- */
+/* GH-421 TC-43 — daemon multi-seat watch binds seats independently (RFIND-33) */
+/* ------------------------------------------------------------------------- */
+
+describe("GH-421 TC-43 daemon multi-seat watch keeps a healthy running seat", () => {
+  const multiLane = (sessionSeat: string): PeakWatchLane => ({
+    ref: "GH-950",
+    providerProfile: "delivery",
+    sessionId: "session-GH-950",
+    sessionSeat,
+    seats: [
+      {
+        seat: "pm",
+        provider: "coding-plan",
+        model: "coding-plan/claude-opus",
+        profile: "delivery",
+      },
+      { seat: "coder", provider: "other", model: "other/other-model", profile: "delivery" },
+    ],
+  });
+  const RESET = "2026-11-13T20:00:00.000Z";
+  const conditionsFor: PeakConditionLookup = (input) =>
+    input.provider === "other" && input.nowMs < Date.parse(RESET)
+      ? { kind: "quota-exhausted", resetAt: RESET }
+      : undefined;
+
+  test("an affected non-running seat switches and is bound independently while the healthy pm session keeps running", async () => {
+    const stopped: string[] = [];
+    const switched: string[] = [];
+    const parks: QueueParkRecord[] = [];
+    const lane = multiLane("pm");
+    const decision = decidePeakWatch({
+      lanes: [lane],
+      rulesFor: () => undefined,
+      nowMs: NOW_IN_A,
+      parkedRefs: [],
+      newEpisodeId: () => "episode-multi",
+      conditionsFor,
+      seatSubstitute: (request) =>
+        request.provider === "other"
+          ? {
+              seat: request.seat,
+              toProvider: "deepseek",
+              toModel: "deepseek/deepseek-coder",
+              toProfile: "backup",
+              cause: request.cause,
+            }
+          : undefined,
+      newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}`,
+    });
+    expect(decision.stops).toEqual([]);
+    expect(decision.switches).toHaveLength(1);
+    expect(decision.switches[0]).toMatchObject({
+      seat: "coder",
+      fromProvider: "other",
+      toProvider: "deepseek",
+      toModel: "deepseek/deepseek-coder",
+    });
+    await runPeakWatch({
+      lanes: [lane],
+      rulesFor: () => undefined,
+      nowMs: NOW_IN_A,
+      parkedRefs: [],
+      newEpisodeId: () => "episode-multi",
+      conditionsFor,
+      seatSubstitute: (request) =>
+        request.provider === "other"
+          ? {
+              seat: request.seat,
+              toProvider: "deepseek",
+              toModel: "deepseek/deepseek-coder",
+              toProfile: "backup",
+              cause: request.cause,
+            }
+          : undefined,
+      newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}`,
+      stop: async ({ ref }) => {
+        stopped.push(ref);
+        return "preserved";
+      },
+      appendPark: (record) => {
+        parks.push(record);
+        return true;
+      },
+      nowIso: () => "2026-11-13T17:10:00.000Z",
+      applySwitch: ({ decision: applied }) => {
+        switched.push(applied.seat);
+        return true;
+      },
+    });
+    // The healthy pm running session is not stopped for coder's condition.
+    expect(stopped).toEqual([]);
+    expect(switched).toEqual(["coder"]);
+    expect(parks).toEqual([]);
+  });
+
+  test("when the affected seat has no substitute only a running affected seat parks; the healthy pm session is untouched", async () => {
+    const stopFor = async (sessionSeat: string) => {
+      const stopped: string[] = [];
+      const parks: QueueParkRecord[] = [];
+      const lane = multiLane(sessionSeat);
+      const decision = decidePeakWatch({
+        lanes: [lane],
+        rulesFor: () => undefined,
+        nowMs: NOW_IN_A,
+        parkedRefs: [],
+        newEpisodeId: () => "episode-multi-park",
+        conditionsFor,
+        seatSubstitute: () => undefined,
+      });
+      await runPeakWatch({
+        lanes: [lane],
+        rulesFor: () => undefined,
+        nowMs: NOW_IN_A,
+        parkedRefs: [],
+        newEpisodeId: () => "episode-multi-park",
+        conditionsFor,
+        seatSubstitute: () => undefined,
+        stop: async ({ ref }) => {
+          stopped.push(ref);
+          return "preserved";
+        },
+        appendPark: (record) => {
+          parks.push(record);
+          return true;
+        },
+        nowIso: () => "2026-11-13T17:10:00.000Z",
+      });
+      return { decision, stopped, parks };
+    };
+    const healthy = await stopFor("pm");
+    expect(healthy.decision.stops).toEqual([]);
+    expect(healthy.stopped).toEqual([]);
+    expect(healthy.parks).toEqual([]);
+    const affected = await stopFor("coder");
+    expect(affected.decision.stops).toHaveLength(1);
+    expect(affected.decision.stops[0]).toMatchObject({
+      seat: "coder",
+      cause: "quota-exhausted",
+    });
+    expect(affected.stopped).toEqual(["GH-950"]);
+    expect(affected.parks).toHaveLength(1);
+    expect(affected.parks[0]?.cause).toBe("quota-exhausted");
   });
 });

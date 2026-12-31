@@ -1,7 +1,9 @@
 # lanes(1)
 
 Status: shipped by GH-237 (M1-S17); `--watch` is accepted by GH-238 (M1-S18);
-the lane-scoped held state and bounded held block are delivered by GH-568.
+the lane-scoped held state and bounded held block are delivered by GH-568;
+the additive `switched` lane fact and the lane seat-switch/park causes are
+delivered by GH-421 (TDR-0103).
 
 ## NAME
 
@@ -41,7 +43,8 @@ Text: one line per lane with state and reason. Envelope `data` (schema
 `delivery.lanes.v1`): `lanes[]` (`id`, `ref`, `state`, `reason`, `lease`,
 `leaseScope`, `restarts`, `amplification`, `amplificationWarning`,
 `weightClass`, and the additive optional `leaseHolder`, `worktreePath`, `until`,
-`behind`, `held`, `seatBounds`, `seats`, and `seatVerification`), `findings[]`,
+`behind`, `held`, `seatBounds`, `seats`, `seatVerification`, and `switched`),
+`findings[]`,
 `degraded[]`, `truncated`, and `counts` (including `counts.held`, counting only
 lanes in state held).
 
@@ -53,6 +56,15 @@ only on a lane in state held. A cleared record removes both the state and the
 block. The lanes projection reads the held records and never evaluates CI or
 appends a record; queue entry state held and the `lease-held` idle reason stay
 unchanged.
+
+`switched` is the additive optional lane fact (GH-421): present when the
+lane's newest record carries open `seatSwitches` entries, it names the lane's
+current effective seats derived from those entries (seat, provider, model,
+profile, substituted, bound provider). It is absent, byte-identically, when no
+switch is open. A lane parked with cause `peak-window`, `quota-exhausted`, or
+`balance-below-floor` renders `parked:<cause>`; `balance-below-floor` carries
+no expiry (`until` absent), while `quota-exhausted` carries its limit reset as
+`until`.
 
 `behind` is the additive advisory boolean (GH-412): `true` when the lane's branch
 does not contain the base head its newest `dispatch.lane-sync` record fetched (and
@@ -160,7 +172,8 @@ entry state held. Each lane carries its lease holder
 and scope when held, `restarts` and `amplification` from the delivered economics
 fold (`null` plus a warning when underivable), its weight class, and the additive
 optional `leaseHolder`, `worktreePath`, `until`, `behind`, `held`, `seatBounds`,
-`seats`, and `seatVerification` facts (GH-412, GH-422, GH-568).
+`seats`, `seatVerification`, and `switched` facts (GH-412, GH-422, GH-568,
+GH-421).
 
 Machine envelope: `lanes[]`, `findings[]`, `degraded[]`, `truncated`, `counts`.
 An empty queue is an explicit observed-empty with counts. `show` returns one

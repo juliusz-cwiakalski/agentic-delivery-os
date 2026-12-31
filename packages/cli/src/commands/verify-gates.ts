@@ -14,8 +14,8 @@ import {
   capsuleDisclosureOf,
   capsuleGateEventKey,
   classifyVerifyDocument,
-  EvaluateVerifyChange,
   deriveSystemicBaseFailureEntry,
+  EvaluateVerifyChange,
   evaluateCrossRepositoryGates,
   evaluateDeclaredBattery,
   evaluateHeadCi,
@@ -460,6 +460,13 @@ export type VerifyGatesCommandRuntime = {
    * no variant; absent keeps the delivered `full` fallback.
    */
   readonly readShape?: (changeRef: string) => WorkflowShape | undefined;
+  /**
+   * The bounded substituted-seat report entries read from lane switch records
+   * with the injected clock (GH-421 AC-11); absent adds no name list.
+   */
+  readonly readSubstitutedSeats?: (
+    changeRef: string,
+  ) => NonNullable<VerifyGatesFacts["substitutedSeats"]>;
   /** R45: the injected clock and the `lane.ci-wait` bound for the head mode. */
   readonly sleep?: (ms: number) => Promise<void>;
   readonly ciWaitMs?: () => number;
@@ -1300,6 +1307,7 @@ const crossRepositoryEvaluation = async (
   const repository = runtime.readRepository();
   const evaluation = lifecycleEvaluation(runtime, changeRef);
   const workItem = await runtime.readWorkItem(changeRef);
+  const substitutedSeats = runtime.readSubstitutedSeats?.(changeRef) ?? [];
   const readings: { readonly member: PlanMemberDeclaration; readonly facts: VerifyGatesFacts }[] =
     [];
   for (const member of declared.slice(0, VERIFY_GATES_MAX_MEMBERS)) {
@@ -1315,6 +1323,7 @@ const crossRepositoryEvaluation = async (
         deliveryRequestDetail: reads.deliveryRequestDetail,
         checkRuns: reads.checkRuns,
         workItem,
+        ...(substitutedSeats.length === 0 ? {} : { substitutedSeats }),
       },
     });
   }
@@ -1448,12 +1457,14 @@ export const createVerifyGatesHandler = (runtime: VerifyGatesCommandRuntime): Co
             })
           : undefined;
       const provider = await readProviderFacts(runtime, ref, repository);
+      const substitutedSeats = runtime.readSubstitutedSeats?.(ref) ?? [];
       const facts: VerifyGatesFacts = {
         changeRef: ref,
         lifecycle: { evaluation },
         repository,
         workflow,
         ...provider,
+        ...(substitutedSeats.length === 0 ? {} : { substitutedSeats }),
       };
       const evaluated = evaluateDeclaredBattery(facts, gateSet.value.batteryEntries);
       // The narrowed refusal precedes the verdict projection, the classified

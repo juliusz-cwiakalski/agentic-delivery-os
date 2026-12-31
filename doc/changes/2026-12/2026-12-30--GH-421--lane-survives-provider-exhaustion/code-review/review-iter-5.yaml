@@ -1,0 +1,309 @@
+version: 1
+iteration: 5
+mode: local
+work_item_ref: GH-421
+branch: feat/GH-421/lane-survives-provider-exhaustion
+status: FAIL
+reviewed_head: 891ac445f0d3fca5e0a942af1d3e7540f8870243
+candidate_head: 891ac445f0d3fca5e0a942af1d3e7540f8870243
+previous_reviewed_head: 64f8da4610babf1b93eeba5d6389dcff754895b2
+merge_base: fad74b3ca4defef6c5a7c1f158ad02de14fce52f
+contract_revision: 29
+summary: >-
+  Round 5 re-reviews PH-13 remediation of round-4 material findings RFIND-38
+  and RFIND-39 at head 891ac445f (PH-13 commits f5bfb4019, ddfcfdf44, 1b70784cc,
+  77f8d0313; contract revision 29). All 14 candidate obligations PASS at the
+  candidate with available tool-observed bodies (PROOF-01/02/07 338/338,
+  PROOF-03/04/06 300/300, PROOF-13 339/339, PROOF-14 577/577), typecheck,
+  pnpm lint, format:check and `jaiship lint change` exit 0. Both round-4
+  defects are genuinely fixed and pinned: the updated return-reset mutant
+  gh421-r4-dispatch-return-reset-ignored is now KILLED by TC-50 (evidence
+  41ee268e126f), and the clear-carried-switch production probe reproduces
+  spawn `--model provider-a/model-large`, attempt.binding
+  `provider-a/model-large` and a closed terminal lane record with endedAt
+  2026-11-12T05:59:50.000Z. But a new reviewer mutation,
+  gh421-r5-attempt-binding-frozen (dispatch.ts:1932 reverts attempt.binding to
+  ports.harnessBinding), SURVIVES PROOF-01 (evidence 49f36cce7b33): no test
+  pins the effective activeBinding attempt record where it differs from the
+  frozen composition binding. RFIND-42 (coverage, material) is raised
+  automatically by the mutation and remains open; RFIND-43 (process, useful)
+  records the PH-13 pm-notes entry omitting phase commit 77f8d0313. The round-5
+  verdict fail closes RFIND-38 and RFIND-39; a further round is not earned.
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 1
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+plan_gaps: [EVIDENCE_MISSING]
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: deepseek
+  model: deepseek-flash
+  profile: paid
+  substituted: false
+obligations:
+  candidate_leg: >-
+    14 of 14 PASS at candidate 891ac445f, tree
+    01ecaab96daaabcc025533f06ea15610bcb0f890, one attempt each; every record
+    tool-observed with an available body. PROOF-01 338/338 (evidence
+    2cb4cc2be132); PROOF-02 338/338 (0f1436c11ea5); PROOF-03 300/300
+    (fad8dabbd157); PROOF-04 300/300 (476f06b2ab47); PROOF-05 4/4
+    (c3a689e12b13); PROOF-06 300/300 (a42930987642); PROOF-07 338/338
+    (d55ccbcc202b); PROOF-08 128/128 (7e7b1ee078bf); PROOF-09 128/128
+    (0e3e2bfbd732); PROOF-10 15/15 (e227e6ceb141); PROOF-11 194/194
+    (853b42f8063b); PROOF-12 90/90 (a4afce7bc8d6); PROOF-13 339/339
+    (a41e1ea777c1); PROOF-14 577/577 (ece45d3d18fa). Logs under
+    .local/round5/obligation-runs/.
+  base_leg: >-
+    Not re-run in round 5; the round-1 base-leg record stands under accepted
+    RFIND-23 (12 of 13 red-expected proofs ERROR on the merge base through
+    missing GH-421 exports, PROOF-05 and PROOF-12 FAIL).
+  gates:
+  - lint exit=0 (`jaiship lint change GH-421`, gate.outcome appended sequence 409)
+  - pnpm lint exit=0 (biome, 240 warnings / 316 infos, no errors)
+  - format:check exit=0
+  - typecheck exit=0
+  - 'preflight: rerun started at 891ac445f was stopped after >8 minutes of repeated cited-command execution; not counted as reviewer evidence (PM-reported pass stands on earlier head)'
+  - DONE
+  mutations:
+  - fault_set: gh421-r4-dispatch-return-reset-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: 41ee268e126f
+    killed_by: TC-50 clear carried open switch returns the bound binding
+  - fault_set: gh421-r5-attempt-binding-frozen
+    obligation: PROOF-01
+    status: survived
+    evidence: 49f36cce7b33
+    note: >-
+      dispatch.ts:1932 reverted from `binding: activeBinding` to
+      `binding: ports.harnessBinding`; all 338 tests pass (exit 0).
+      RFIND-42 raised material coverage.
+  - fault_set: gh421-r5-production-bound-overlaid
+    obligation: PROOF-01
+    status: killed
+    evidence: 870400be3538
+    killed_by: TC-51 fromModel-absent clear carried switch production truth
+  - fault_set: gh421-r4-dispatch-carried-seed-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: 61a82cb1b45c
+    killed_by: TC-49 carried open switch
+  - fault_set: gh421-r4-dispatch-carried-from-model
+    obligation: PROOF-01
+    status: killed
+    evidence: ff6deca53be3
+    killed_by: TC-49 carried open switch
+  - fault_set: gh421-r4-production-carried-seed-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: 4e15f638dac1
+    killed_by: TC-45 availabilityFor carried open switch
+  - fault_set: gh421-r4-production-overlay-ignored
+    obligation: PROOF-01
+    status: killed
+    evidence: 2b8bc978747b
+    killed_by: TC-36 production seat switch
+  - fault_set: gh421-r1-same-provider
+    obligation: PROOF-01
+    status: killed
+    evidence: 8697213bc839
+    killed_by: TC-37
+  - fault_set: gh421-r1-unconfirmed-switch
+    obligation: PROOF-02
+    status: killed
+    evidence: 6812cfb8efc0
+    killed_by: TC-38
+  - fault_set: gh421-r2-dispatch-conditions-unbound
+    obligation: PROOF-01
+    status: killed
+    evidence: e6eb87af8be1
+    killed_by: TC-45
+  - fault_set: gh421-r2-dispatch-conditions-unbound
+    obligation: PROOF-03
+    status: killed
+    evidence: 4a623604c500
+    killed_by: TC-45
+  - fault_set: gh421-r2-dispatch-standing-peak-only
+    obligation: PROOF-04
+    status: killed
+    evidence: c2a17bc12e2f
+    killed_by: TC-46
+  - fault_set: gh421-r2-dispatch-availability-unbound
+    obligation: PROOF-06
+    status: killed
+    evidence: 2ea94932ba51
+    killed_by: TC-45
+  - fault_set: gh421-r2-daemon-compose-no-fallback
+    obligation: PROOF-01
+    status: killed
+    evidence: 5553b4d212d3
+    killed_by: TC-45 daemon-compose no-lane fallback
+  - fault_set: gh421-r2-dispatch-seats-active-only
+    obligation: PROOF-01
+    status: killed
+    evidence: fd9ad5afa8aa
+    killed_by: TC-36
+  - fault_set: gh421-r2-observation-blind
+    obligation: PROOF-01
+    status: killed
+    evidence: 579b5d798af8
+    killed_by: TC-40
+  - fault_set: gh421-r2-park-blind
+    obligation: PROOF-01
+    status: killed
+    evidence: a52c0bf25c44
+    killed_by: TC-40
+  - fault_set: gh421-r2-supervise-only-no-watch
+    obligation: PROOF-01
+    status: killed
+    evidence: 210801412f34
+    killed_by: TC-40
+  - fault_set: gh421-r3-multiseat-rebind-all
+    obligation: PROOF-02
+    status: killed
+    evidence: e75b99938d5c
+    killed_by: TC-41
+  - fault_set: gh421-r3-onseatswitch-first-only
+    obligation: PROOF-01
+    status: killed
+    evidence: 1ae337db4143
+    killed_by: TC-41
+  mutation_tally:
+    killed: 19
+    survived: 1
+    error: 0
+    note: >-
+      Twenty mutation runs recorded: the 18 round-4 fault sets plus two new
+      PH-13 fault sets (gh421-r5-attempt-binding-frozen survives; 
+      gh421-r5-production-bound-overlaid killed). An initial two-worker
+      concurrent batch hit ENOENT collisions in test tmp/tmpdir (exit 2
+      state.write.failed, neither kill nor survival); every run was re-executed
+      sequentially and the tally above includes only clean killed/survived
+      results. Logs under .local/round5/mutations and
+      .local/round5/mutations-seq/.
+remediation_verification:
+  RFIND-38: >-
+    Addressed at head 891ac445f and closed by the round-5 verdict. TC-50
+    (tests/behaviour/dispatch-peak-watch.test.ts:981-1111) seeds open carried
+    pm switches present and absent fromModel, runs the session boundary with
+    the bound provider clear, asserts spawn model coding-plan/claude-opus,
+    closed endedAt at startMs and attempt.binding coding-plan/claude-opus. The
+    updated fault set gh421-r4-dispatch-return-reset-ignored (reset replaced by
+    activeBinding = currentBinding) is KILLED by TC-50 with evidence
+    41ee268e126f (failing test "GH-421 TC-50 ... a seeded open pm switch with
+    a clear bound provider resets the spawn, attempt and closed entry").
+  RFIND-39: >-
+    Addressed at head 891ac445f and closed by the round-5 verdict. dispatch.ts
+    now records attempt.binding from the effective activeBinding (1932) and
+    resets a closed carried switch to boundBinding when fromModel is absent
+    (1634); production.ts exposes resolveBoundProfileContext through
+    harnessBinding while keeping seedSeatSubstitutionsFor overlay and clearing
+    it in onSeatReturn. Re-ran the clear-carried-switch probe
+    (.local/round5/probe-clear-attempts.ts, output
+    .local/round5/probe-clear-attempts.out, processId 4242): one spawn
+    `--model provider-a/model-large`, attempt binding
+    `provider-a/model-large`, three lane records (active open, active closed
+    endedAt 2026-11-12T05:59:50.000Z, terminal closed), switch entry carries
+    endedAt. TC-51 asserts the same production truth for present and absent
+    fromModel; TC-48 now asserts invocation-appended attempt/lane binding and
+    closed-carried behavior; gh421-r5-production-bound-overlaid killed by TC-51
+    absent (870400be3538). However the dispatch.ts effective-binding line
+    itself is unpinned: see RFIND-42.
+  RFIND-40: >-
+    Addressed: tests/fixtures/queue/production/harness.ts gained processId
+    (contract path-sync rev 29) so TC-48/TC-51 append the invocation's own lane
+    records; TC-48 now asserts attemptId != attempt-seed-gh-822, attempt
+    provider-b/model-backup, terminal state and carried switch fields; probe
+    clear case shows 3 appended records. RFIND-40 remains accepted useful
+    (settled).
+  RFIND-41: >-
+    PM notes now record PH-11 (including phase commit d6fc02a86) and PH-12
+    (step bbfeb3325, phase commit skipped) entries; PH-13 entry added but
+    omits phase commit 77f8d0313 (new useful RFIND-43).
+findings:
+- id: F-1
+  rfind: RFIND-42
+  severity: high
+  confidence: high
+  category: coverage
+  materiality: material
+  location: packages/core/src/app/dispatch.ts:1932
+  message: >-
+    The reviewer mutation gh421-r5-attempt-binding-frozen
+    (.local/round5/faultsets/gh421-r5-attempt-binding-frozen.yaml, reverting
+    dispatch.ts:1932 from `binding: activeBinding` to
+    `binding: ports.harnessBinding`) SURVIVED PROOF-01: all 338 cmd-switch
+    tests pass (exit 0, evidence 49f36cce7b33). No test pins attempt.binding
+    where the effective activeBinding differs from the composition's frozen
+    ports.harnessBinding. The existing assertions cannot kill it: in TC-48 the
+    provider-a quota observation lets selectProfile resolve the bound pm seat
+    to provider-b/model-backup, so ports.harnessBinding equals the carried
+    substitute; in TC-50/TC-51 the clear reset returns activeBinding to the
+    bound provider, equal to ports.harnessBinding; in TC-49 the direct fixture
+    carries ports.harnessBinding coding-plan/claude-opus while spawn runs
+    deepseek/deepseek-reasoner, but TC-49 asserts only spawn binding, not
+    attempt.binding. Consequence: a direct carried-open-switch invocation (or
+    a mid-session watch switch that updates activeBinding at dispatch.ts:2420)
+    records the stale admission binding in attempt.binding while spawn/resume
+    ran the effective binding, contradicting the recorded-binding contract
+    (feature-dispatch-engine.md:1687; contracts/dispatch.ts:369-374) and the
+    PH-13 change itself - a test that passes without dispatch.ts:1932
+    establishes nothing for that line (RFIND-38/RFIND-39 remediation).
+  suggestion: >-
+    Add an assertion to TC-49 (or TC-50) that reads
+    attempts.records.at(-1)?.binding?.resolvedModel and expects
+    "deepseek/deepseek-reasoner" for the seeded open carried switch where
+    ports.harnessBinding stays coding-plan/claude-opus (and/or a mid-session
+    switch attempt binding), so reverting dispatch.ts:1932 kills PROOF-01.
+  suppressed: false
+- id: F-2
+  rfind: RFIND-43
+  severity: medium
+  confidence: high
+  category: process
+  materiality: useful
+  location: doc/changes/2026-12/2026-12-30--GH-421--lane-survives-provider-exhaustion/chg-GH-421-pm-notes.yaml:912
+  message: >-
+    The PH-13 pm-notes entry records PH-13 completed, the step commits
+    f5bfb4019/1b70784cc and the verify results, but does not name PH-13's
+    phase commit 77f8d0313. The plan audit rule that every completed phase
+    note names the phase commit, so the plan audit still has an
+    EVIDENCE_MISSING gap for PH-13; the phase commit exists and lands only the
+    pm-notes change and all 14 candidate obligations PASS. Not material;
+    consistent with accepted RFIND-41.
+  suggestion: >-
+    PM appends the PH-13 phase commit 77f8d0313 to the PH-13 pm-notes entry.
+  suppressed: false
+escalations: []
+owner_gates:
+- 'No owner gate opened by PH-13: tests/fixtures/queue/production/harness.ts is a test fixture (path-synced into PH-13), not a test configuration or CI workflow; the watchlist reports ownerGateRequired false. Irreversible (owner sign-off remains an owner gate at blockers sync / DoD) stands unchanged.'
+open_items:
+- 'RFIND-38 and RFIND-39 are verified addressed and closed by the round-5 verdict. RFIND-42 (coverage, material, auto-raised by obligation mutate with round field 15 - known auto-round mismatch under accepted RFIND-24) remains open and returns to delivery through the contract/phase path; RFIND-43 (process, useful) remains open for PM acceptance.'
+- 'PH-13 scope matches the diff: changed non-doc files are packages/cli/src/production.ts, packages/core/src/app/dispatch.ts, tests/behaviour/dispatch-peak-watch.test.ts, tests/fixtures/queue/production/harness.ts, tests/structure/daemon-production-composition.test.ts, all declared in PH-13 paths.'
+- 'An earlier review.verdict iteration 5 pass event (sequence 407, artifact ceiling-raised) was recorded by the PM ceiling-raise commit 482d50fae before round-start-5.yaml and before this reviewer round; it stands separately from this round-5 fail verdict (sequence 445), like sequence 352 in round 4. Reviewer performed no git operations and edited no source, contract or state file.'
+- 'The `jaiship preflight GH-421` rerun at 891ac445f was stopped after >8 minutes of repeated cited-command execution and recorded only an empty log; it is not counted as reviewer evidence. `jaiship lint change GH-421` is green at head 891ac445f (event sequence 409).'
+- 'Reviewer fault sets were untracked tool inputs copied under .jaiship/mutation/ and removed on exit; content kept under .local/round5/faultsets/. Concurrency abort runs (exit 2 ENOENT in test tmp/tmpdir) were discarded and all 20 mutations re-run sequentially clean.' 
+- 'The review verdict command wrote the 9-line review-iter-5.yaml stub in commit cad597171; this file replaces it with the full round-5 report and is left for the parent to commit after the reviewer returns.'
+round:
+  number: 5
+  verdict: fail
+  further_round_earned: false
+  verdict_event:
+    sequence: 445
+    occurredAt: '2026-12-31T10:53:07.526Z'
+    payload:
+      iteration: 5
+      verdict: fail
+  closed_by_verdict:
+  - RFIND-38
+  - RFIND-39
+  commits:
+  - '71a93ed02 feat(review): raise review findings (RFIND-43; round 5)'
+  - 'cad597171 feat(review): record fail review verdict'
+reviewed_at: 2026-12-31T10:53:07Z
+next_step: RETURN_TO_DELIVERY

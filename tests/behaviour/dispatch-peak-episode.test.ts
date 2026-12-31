@@ -8,12 +8,34 @@ import { observeDispatchPeak } from "../../packages/core/src/app/dispatch-peak-p
 import type {
   ProviderProfilePeakRules,
   QueueParkRecord,
+  StateRecord,
 } from "../../packages/core/src/contracts/index";
+import type {
+  PeakConditionLookup,
+  PeakSeatSubstituteSeam,
+  PeakWatchSeatBinding,
+} from "../../packages/core/src/domain/daemon-peak-pause";
+import { createEventProjector } from "../../packages/core/src/domain/event-projection";
 import {
   atUtcHour,
   GRACE_ABOVE_CADENCE_RULES,
   SINGLE_WINDOW_RULES,
 } from "../fixtures/provider/profile/gh413-rules";
+
+const projectParks = (parks: readonly QueueParkRecord[]) => {
+  const projector = createEventProjector();
+  projector.project([]);
+  return projector.project(
+    parks.map((park, index) => ({
+      schemaVersion: "delivery.state.record.v1",
+      kind: "queue.park",
+      key: `queue.parks:${park.ref}:${String(index)}`,
+      sequence: index + 1,
+      checksum: "",
+      payload: park as never,
+    })) as readonly StateRecord[],
+  );
+};
 
 const OVERLAP_RULES: ProviderProfilePeakRules = {
   windows: [
@@ -43,6 +65,9 @@ const observe = async (input: {
   readonly rules: ProviderProfilePeakRules;
   readonly parks?: QueueParkRecord[];
   readonly stopGraceMs?: number[];
+  readonly conditionsFor?: PeakConditionLookup;
+  readonly seats?: readonly PeakWatchSeatBinding[];
+  readonly seatSubstitute?: PeakSeatSubstituteSeam;
 }) => {
   const parks = input.parks ?? [];
   let nowMs = input.nowMs;
@@ -51,6 +76,9 @@ const observe = async (input: {
     sessionId: "session-1",
     providerProfile: "delivery",
     rulesFor: () => input.rules,
+    ...(input.conditionsFor === undefined ? {} : { conditionsFor: input.conditionsFor }),
+    ...(input.seats === undefined ? {} : { seats: input.seats }),
+    ...(input.seatSubstitute === undefined ? {} : { seatSubstitute: input.seatSubstitute }),
     nowMs,
     nowIso: () => new Date(nowMs).toISOString(),
     killGraceMs: 20_000,
@@ -131,6 +159,102 @@ describe("TC-PEAK-007 the observation-to-park bound is derived from the record",
     expect(Date.parse(park?.stoppedAt ?? "")).toBeLessThanOrEqual(
       observationFromRecord + appliedGraceMs,
     );
+  });
+
+  test("GH-421 TC-03 quota exhaustion with no eligible profile issues one stop and parks until the reset", async () => {
+    const RESET = "2026-11-12T13:00:00.000Z";
+    const stopGraceMs: number[] = [];
+    const conditionsFor: PeakConditionLookup = ({ profile }) =>
+      profile === "delivery" ? { kind: "quota-exhausted", resetAt: RESET } : undefined;
+    const { observed, parks } = await observe({
+      nowMs: atUtcHour(11, 30),
+      rules: SINGLE_WINDOW_RULES,
+      conditionsFor,
+      stopGraceMs,
+    });
+    expect(observed.outcome).toBe("parked");
+    expect(stopGraceMs).toHaveLength(1);
+    expect(parks).toHaveLength(1);
+    const park = parks[0];
+    expect(park?.cause).toBe("quota-exhausted");
+    expect(park?.conditionType).toBe("provider-window");
+    expect(park?.condition).toEqual({ type: "provider-window", expiresAt: RESET });
+    expect(park?.until).toBe(RESET);
+    expect(park?.windowEnd).toBe(RESET);
+    expect(park?.graceDeadline).toBeDefined();
+    expect(park?.stoppedAt).toBeDefined();
+    expect(park?.preservation).toBe("preserved");
+    expect(park?.episodeId).toBe("episode-1");
+    // A later observation is occupancy: no second stop and no second park.
+    const again = await observe({
+      nowMs: atUtcHour(11, 40),
+      rules: SINGLE_WINDOW_RULES,
+      parks,
+      conditionsFor,
+      stopGraceMs,
+    });
+    expect(again.observed.outcome).toBe("already-parked");
+    expect(stopGraceMs).toHaveLength(1);
+    expect(parks).toHaveLength(1);
+    // Projection: exactly one stop, one parked (reason quota-exhausted, until
+    // reset), and one park-edge for the episode.
+    const frames = projectParks(parks);
+    expect(frames.map((frame) => `${frame.topic}/${frame.kind}`)).toEqual([
+      "dispatch.attempt/stop",
+      "dispatch.attempt/parked",
+      "queue.graph/park-edge",
+    ]);
+    const parkedFrame = frames.find((frame) => frame.kind === "parked");
+    expect(parkedFrame?.payload).toMatchObject({
+      reason: "quota-exhausted",
+      until: RESET,
+    });
+    const edge = frames.find((frame) => frame.kind === "park-edge");
+    expect(edge?.payload).toMatchObject({ cause: "quota-exhausted", until: RESET });
+  });
+
+  test("GH-421 TC-03 an open peak window with no eligible seat substitute issues one stop and parks until the effective window end", async () => {
+    const stopGraceMs: number[] = [];
+    const { observed, parks } = await observe({
+      nowMs: atUtcHour(6, 30),
+      rules: SINGLE_WINDOW_RULES,
+      seats: [
+        {
+          seat: "pm",
+          provider: "coding-plan",
+          model: "coding-plan/claude-opus",
+          profile: "delivery",
+        },
+      ],
+      seatSubstitute: () => undefined,
+      stopGraceMs,
+    });
+    expect(observed.outcome).toBe("parked");
+    expect(stopGraceMs).toHaveLength(1);
+    expect(parks).toHaveLength(1);
+    const park = parks[0];
+    expect(park?.cause).toBe("peak-window");
+    expect(park?.conditionType).toBe("provider-window");
+    expect(park?.condition).toEqual({
+      type: "provider-window",
+      expiresAt: "2026-11-12T10:00:00.000Z",
+    });
+    expect(park?.until).toBe("2026-11-12T10:00:00.000Z");
+    expect(park?.windowEnd).toBe("2026-11-12T10:00:00.000Z");
+    expect(park?.graceDeadline).toBeDefined();
+    expect(park?.stoppedAt).toBeDefined();
+    expect(park?.preservation).toBe("preserved");
+    expect(park?.episodeId).toBe("episode-1");
+    const frames = projectParks(parks);
+    expect(frames.map((frame) => `${frame.topic}/${frame.kind}`)).toEqual([
+      "dispatch.attempt/stop",
+      "dispatch.attempt/parked",
+      "queue.graph/park-edge",
+    ]);
+    expect(frames.find((frame) => frame.kind === "parked")?.payload).toMatchObject({
+      reason: "peak-window",
+      until: "2026-11-12T10:00:00.000Z",
+    });
   });
 
   test("the applied grace is the time to the effective end when that is smallest", async () => {

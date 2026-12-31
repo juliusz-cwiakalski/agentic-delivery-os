@@ -1,7 +1,7 @@
 /**
  * TC-EVT-001 and the declaration half of TC-EVT-002 — the closed six-topic set,
- * the per-topic required keys, the exact kind enumeration under v2, and the
- * four peak-pause kinds' declared placement (GH-294 TDR-0029 D2).
+ * the per-topic required keys, the exact kind enumeration under v3, and the
+ * peak-pause and switched kinds' declared placement (GH-294 TDR-0029 D2; GH-421 DEC-02).
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -36,8 +36,8 @@ describe("TC-EVT-001 the declared topic set", () => {
     expect(topics.map((topic) => topic.name)).toEqual([...TOPIC_NAMES]);
     expect(topics).toHaveLength(6);
     expect(topics.some((topic) => topic.name === "status")).toBe(false);
-    expect(TAXONOMY.version).toBe("v2");
-    expect(topics.every((topic) => topic.version === "v2")).toBe(true);
+    expect(TAXONOMY.version).toBe("v3");
+    expect(topics.every((topic) => topic.version === "v3")).toBe(true);
   });
 
   test("queue.graph is the only topic with a parent, and its parent is queue", () => {
@@ -125,20 +125,20 @@ describe("TC-EVT-002 the declared kind enumeration", () => {
     expect(byName("lanes")?.payloadFields).toEqual([]);
   });
 
-  test("kind counts are exactly 5/6/3/3 and the peak-pause additions ride their declared topics", () => {
+  test("kind counts are exactly 5/7/3/3 and the v3 additions ride their declared topics", () => {
     const counts = (
       ["queue.graph", "dispatch.attempt", "phase.state", "blockers.state"] as const
     ).map((topic) => byName(topic)?.kinds.length);
-    expect(counts).toEqual([5, 6, 3, 3]);
-    for (const topic of topics) expect(topic.kinds.length).toBeLessThanOrEqual(6);
+    expect(counts).toEqual([5, 7, 3, 3]);
+    for (const topic of topics) expect(topic.kinds.length).toBeLessThanOrEqual(7);
   });
 
-  test("the four S17 kinds are declared under v2 on their contracted topics, in declared order", () => {
+  test("the S17 kinds and v3 switched are declared on their contracted topics, in declared order", () => {
     expect(
       byName("dispatch.attempt")
         ?.kinds.map((kind) => kind.name)
         .slice(3),
-    ).toEqual(["stop", "parked", "resumed"]);
+    ).toEqual(["stop", "parked", "resumed", "switched"]);
     expect(
       byName("queue.graph")
         ?.kinds.map((kind) => kind.name)
@@ -146,7 +146,7 @@ describe("TC-EVT-002 the declared kind enumeration", () => {
     ).toBe("park-edge");
   });
 
-  test("every declared v1 kind keeps its declared payload list byte-identical under v2", () => {
+  test("every declared v1 kind keeps its declared payload list byte-identical under v3", () => {
     for (const [topic, kinds] of Object.entries(CONTRACT_PAYLOAD_FIELDS)) {
       for (const [name, fields] of Object.entries(kinds)) {
         if (S17_KIND_NAMES.includes(name as never)) continue;
@@ -156,11 +156,11 @@ describe("TC-EVT-002 the declared kind enumeration", () => {
     }
   });
 
-  test("v2 declares no non-emitted kind", () => {
+  test("v3 declares no non-emitted kind", () => {
     const notEmitted = topics.flatMap((topic) =>
       topic.kinds.filter((kind) => !kind.emitted).map((kind) => `${topic.name}/${kind.name}`),
     );
     expect(notEmitted).toEqual([]);
-    expect(TAXONOMY_VERSION).toBe("v2");
+    expect(TAXONOMY_VERSION).toBe("v3");
   });
 });

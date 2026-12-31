@@ -1,0 +1,196 @@
+version: 1
+iteration: 11
+mode: local
+work_item_ref: GH-421
+branch: feat/GH-421/lane-survives-provider-exhaustion
+status: PASS
+reviewed_head: 4eb1c03519f8754b6c84173b76ddc73953771aa8
+candidate_head: 4eb1c03519f8754b6c84173b76ddc73953771aa8
+verdict_head: e5edefda6855e220ecbcc22fa5f516b7c9cb9787
+previous_reviewed_head: 36a1ac2f08b77dc3fa3f4ca492b01aacd17a6729
+merge_base: fad74b3ca4defef6c5a7c1f158ad02de14fce52f
+contract_revision: 36
+summary: >-
+  Round 11 is a targeted delta re-review after PR #727 GitHub Actions CI failed
+  only on the TS aggregate check: retired-surface mutation battery fault 4 and
+  fault 5 timed out at 240000ms on the 2-vCPU runner (prior main-tools-era runs
+  already 172-196s; GH-421's doc-conformance addition measured only ~2.7s).
+  Since round 10 PASS at head 36a1ac2f0 only six files changed: contract rev 36
+  path-sync eea5b7f6a adds tests/checks/ci-checks.test.ts to PH-15 paths and
+  nothing else (revision 35->36; 14 criteria, 14 proofs, decisions, facts,
+  flags, goal and deliveryRequest byte-equal; 15 phases and 34 steps unchanged);
+  coder fcdb27319 changes exactly the six per-test timeout literals 240_000 ->
+  480_000 in describe("retired-surface mutation battery") (unmutated plus
+  faults 1-5) and no other code; lint event 3c22a4e1e; PM notes retro ce24b4d4e;
+  allow-round commit 49521e417; round-start-11 receipt 4eb1c0351. At reviewed
+  head 4eb1c0351 this round reproduces targeted battery 6 pass 0 fail (253
+  expect() calls, 85.06s, matching the coder's 86.98s), plan validate valid,
+  lint change exit 0 pass (event 768), biome lint/format on ci-checks.test.ts
+  exit 0, full branch scope 169 files 0 undeclared, 34/34 steps done, and all
+  14 candidate obligations freshly PASS at candidate 4eb1c0351 / tree
+  9b476bdd3bada (events 769-782). No new finding; round 10 findings remain
+  settled (RFIND-47 accepted). PASS.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+plan_gaps: []
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: deepseek
+  model: deepseek-flash
+  profile: paid
+  substituted: false
+obligations:
+  candidate_leg: >-
+    14 of 14 PASS freshly re-run this round at candidate
+    4eb1c03519f8754b6c84173b76ddc73953771aa8, tree
+    9b476bdd3bada545e670510b0e0b2ce76eef3c68, one attempt each, 0 failed, 0
+    skipped, every record status PASS and evidence body tool-observed available:
+    PROOF-01 339/339 (742e39a95c63544997892c03b00195af586ebc38fccff8efcefe4d5e764788f3);
+    PROOF-02 339/339 (84c0f385ae28ae7dda915571d056072f1ca9e3f689aacc3e3a8599e73f0dd37a);
+    PROOF-03 301/301 (66f21a78778d5e146d8a88064ad567545e18ab1507db7ce0056821c5c8178bab);
+    PROOF-04 301/301 (eb2543bbcaa52d8d53f948051694d29906cd2eb6c2bc7151d62a5b377a4135f1);
+    PROOF-05 4/4 (e9fcd59b10bdff507065c13d6568e314690deaacdd56a2081ec7f236876703ec);
+    PROOF-06 301/301 (371fb9f4d675ba26d531d1be930014de152c141a11d297a3debeb3ecf090ecd4);
+    PROOF-07 339/339 (65d9fcb15d97f6dd0f8ccf11c957cac66b696a7cb97963e43b3c07f9c820f928);
+    PROOF-08 128/128 (a54931d1b9ccf5033449fc5548264236a4c6b7bc2391ea7fd0431b9f1f2cf7ee);
+    PROOF-09 128/128 (015d91508d00235d01db203e0029afe3cf1a7cbaddd48b57374750a3fa0b2a1a);
+    PROOF-10 15/15 (9a92a025d3decdccd2bc99874f1fb17b21a56541b529fa566e7693c15365e193);
+    PROOF-11 194/194 (629ad97d24fb70dab45d4d58a7cdc58c5262734c5e49c5465d6f98769700f046);
+    PROOF-12 90/90 (72692a45b1b954a2624113c43f2b4bc8a5460ea402afa80cc175e869c8d06b2d);
+    PROOF-13 339/339 (3344b51d5e094fba10c38bc07d1d7fa1610ba04094d909765fbeaf0574a24f11);
+    PROOF-14 577/577 (b4699d6fa8ea8902e8c3ad34865a7870cb4ac7bffa89f9ff2322c996a1a7e7b9).
+    Logs under .local/round11/obligations.log; gate.run events 769-782 landed
+    in verdict commit e5edefda6. Freshness note: the verdict commit changes only
+    change artifacts (9-line review-iter-11 stub and review events), no source
+    tree file, and the evidence is fresh at the reviewed head 4eb1c0351.
+  base_leg: >-
+    Not re-run in round 11; the round-1 base-leg record stands under accepted
+    RFIND-23 (12 of 13 red-expected proofs ERROR on the merge base through
+    missing GH-421 exports, PROOF-05 and PROOF-12 FAIL). Since round 10 the
+    only source-tree edit is the six per-test timeout literals in
+    tests/checks/ci-checks.test.ts, which no obligation command or watchlist
+    covers.
+  gates:
+  - 'Contract rev 36 path-sync eea5b7f6a: `git diff eea5b7f6a^..eea5b7f6a` changes only contract.yaml and events.jsonl (event 762 contract.written revision 36 sections [work] throughCommand path-sync). YAML delta walk finds only /revision 35->36 and /work/phases[14]/paths length 3->4 adding tests/checks/ci-checks.test.ts; criteria (14), proofs, decisions, facts (13), flags, goal, deliveryRequest, phases (15) and steps (34) all equal.'
+  - 'Coder delta fcdb27319: `git diff 36a1ac2f0..4eb1c0351 -- tests/checks/ci-checks.test.ts` shows exactly six 240_000 -> 480_000 timeout literal changes in describe("retired-surface mutation battery") (unmutated and faults 1-5); no other source or test edits across the six changed files since round 10.'
+  - 'Targeted reproduction at 4eb1c0351: `TMPDIR="<changeFolder>/.local/tmp" bun test tests/checks/ci-checks.test.ts -t "retired-surface mutation battery"` -> 6 pass, 71 filtered out, 0 fail, 253 expect() calls, 85.06s.'
+  - 'Biome on tests/checks/ci-checks.test.ts: `bunx biome lint tests/checks/ci-checks.test.ts` exit 0 (11 warnings, 1 info, none on changed lines); `bunx biome format tests/checks/ci-checks.test.ts` exit 0. `bunx biome check` assist organizeImports reports the pre-existing import ordering at line 8 that is identical at main-tools merge-base and outside pnpm lint (biome lint) and format:check (biome format); not introduced by this change and not a gate failure.'
+  - '`jaiship lint change GH-421` at 4eb1c0351 exit 0 verdict pass, all gates pass (parse-and-schema, identifiers, secrets, shape, provenance clean; paths/commands/proof-join/measures warn-only), recorded change.lint.v1 gate.outcome event 768 in verdict commit e5edefda6.'
+  - '`jaiship plan validate GH-421` verdict=valid, artifact=yaml:chg-GH-421-contract.yaml, tier=full, readyForDevelopment=true.'
+  - 'Preflight: recorded `change.preflight.v1` gate.outcome event 763 at rev36 head eea5b7f6a passes all gates (citations, versions, commands, literals, gates, obligations clean; impact noted; typed-block skipped). A reviewer re-run at 4eb1c0351 was stopped before completion to bound round time because preflight re-executes the proof commands; it appended no event. Current-head scope evidence is rendered by lint change event 768 and the fresh 14/14 obligation runs.'
+  - 'Plan/scope audit at 4eb1c0351: 15 declared phases / 34 declared steps, all 34 have step.done events; full branch diff merge-base..HEAD 169 files, 0 undeclared non-change-artifact files (both rev36 contract addition tests/checks/ci-checks.test.ts and all prior files are declared). Since round 10: contract rev36, pm-notes retro (+20 lines naming CI failure, timeout fix, targeted battery 6 pass 0 fail 86.98s, typecheck exit 0, lint change pass), events, review-iter-10, round-start-11, and tests/checks/ci-checks.test.ts only.'
+  - 'Watchlist: tests/checks/ci-checks.test.ts is not any obligation test file (no proof command cites it), not a test-config path (package.json, bunfig.toml, tsconfig*.json, biome.json) and not a CI workflow (.github/workflows/*.yml); no watchlist touch and no owner gate opened. Bundle watchlist is absent/empty for this diff.'
+mutations:
+  note: >-
+    No mutation was requested in round 11: no source code changed since round
+    10's 20 killed mutations (round 10 mutation tally killed 20, survived 0,
+    error 0 at candidate 36a1ac2f0); the only source-tree edit is the six
+    per-test timeout literals in tests/checks/ci-checks.test.ts, which changes
+    no product behavior or proof assertion.
+fix_verification:
+  ci_timeout_remediation: >-
+    PR #727 CI failed twice only on TS aggregate check with retired-surface
+    mutation battery fault 4 and fault 5 timing out at 240s on the 2-vCPU
+    runner (attempt 2 timings: unmutated 115.4s, fault1 124.9s, fault2 163.5s,
+    fault3 240.7s pass, fault4/5 timeout; prior main-tools runs 172-196s;
+    GH-421's added doc-conformance block only ~2.7s / 5.8%). Commit fcdb27319
+    raises exactly the six per-test timeouts in
+    describe("retired-surface mutation battery") from 240_000 to 480_000; no
+    assertions, test bodies or other tests changed. Contract rev 36 path-sync
+    eea5b7f6a declares tests/checks/ci-checks.test.ts on PH-15; preflight
+    (event 763) passes and lint change passes at fcdb27319, 3c22a4e1e and
+    4eb1c0351 (events 765, 766, 768). Event 764 was the expected
+    change.paths.unmodified failure at the rev36-only head eea5b7f6a before
+    the coder commit touched the newly declared path.
+  targeted_tests: >-
+    At reviewed head 4eb1c0351: targeted battery 6 pass 0 fail (71 filtered
+    out, 253 expect() calls, 85.06s); biome lint and format exit 0 on
+    tests/checks/ci-checks.test.ts; typecheck not re-run by reviewer this
+    round (coder reported typecheck exit 0; no product source changed). Full
+    aggregate pnpm test battery not re-run by reviewer.
+  plan_and_scope: >-
+    Contract rev 36 path-sync only (PH-15 paths); plan validate valid; all 34
+    declared steps have step.done; pm-notes retro ce24b4d4e present; full
+    branch scope 169 files 0 undeclared; lint change pass; 14/14 fresh
+    candidate obligations PASS at 4eb1c0351; no scope deviation; no CI workflow
+    or test-config watchlist path touched; no new owner gate.
+findings: []
+escalations: []
+owner_gates:
+- >-
+  No new owner gate opened by round 11: the diff changes only the declared
+  tests/checks/ci-checks.test.ts path plus change artifacts; no CI workflow
+  (.github/workflows/*.yml) or test-configuration watchlist path touched. The
+  irreversible owner gate question 1 stays cleared (open-items revision 6,
+  questions empty); the reviewer cleared nothing itself.
+open_items:
+- >-
+  No new review finding was raised in round 11; all 47 findings are settled
+  (RFIND-47 accepted before this round; definition of done reads met, open
+  empty). Round 11 verdict pass with further round not earned; round 12 is
+  not required.
+- >-
+  Timeline note: the pre-recorded review.verdict iteration 11 pass event
+  (sequence 767, artifact ceiling-raised) was recorded in commit 49521e417
+  before reviewer verification, as in rounds 8-10. Reviewer `jaiship review
+  verdict GH-421 --reader reviewer --round 11 --verdict pass` exited 0 with
+  round_earned=no, closed no findings, merged the round-start-11 review_seat
+  block (deepseek/deepseek-flash, profile paid, substituted=false, independent)
+  and landed commit e5edefda6 carrying the 9-line review-iter-11.yaml stub and
+  sweeping events 768-782 (lint gate.outcome + 14 fresh candidate gate.run
+  PASS). This full report replaces the stub and is left uncommitted for the
+  parent to commit.
+- >-
+  Landed commits since round 10 head 36a1ac2f0 before this report: eea5b7f6a
+  (`feat(contract): contract path-sync`, rev36 adds tests/checks/ci-checks.test.ts
+  to PH-15 paths, event 762); fcdb27319 (six timeout literals 240_000->480_000
+  in tests/checks/ci-checks.test.ts plus events 763-764 preflight/lint at
+  eea5b7f6a); 3c22a4e1e (lint pass event 765 at fcdb27319); ce24b4d4e (pm-notes
+  retro + event 766); 49521e417 (`feat(review): allow review round 11`,
+  pre-recorded verdict event 767); 4eb1c0351 (round-start-11 receipt); reviewer
+  verdict commit e5edefda6 (9-line stub + events 768-782). Uncommitted after
+  this report: the replaced code-review/review-iter-11.yaml.
+- >-
+  Reviewer performed no manual git operations and edited no source or contract
+  file; contract revision 36 is unchanged. Reviewer ran targeted battery,
+  biome lint/format on the changed test file, plan validate, lint change, and
+  14 candidate obligation runs (sequential, ~3 minutes; logs under
+  .local/round11/). No mutation run was needed in this delta round. TMPDIR used
+  was the repository-shared local-scope temp path outside the worktree.
+- >-
+  Full aggregate pnpm test battery, typecheck and a current-head preflight
+  re-run were not completed by the reviewer within round 11; coder/PM reported
+  typecheck exit 0, lint change pass and targeted battery 6 pass 0 fail
+  86.98s after the timeout change, and this round independently re-ran the
+  targeted battery (85.06s) and all 14 candidate obligations fresh PASS. The
+  full ci-checks.test.ts environmental linked-worktree caveat from round 7
+  stands and is unrelated to GH-421.
+round:
+  number: 11
+  verdict: pass
+  further_round_earned: false
+  verdict_event:
+    sequence: 767
+    occurredAt: '2026-12-31T17:42:49.115Z'
+    note: 'pre-recorded iteration 11 pass event in commit 49521e417'
+  verdict_command:
+    exit_code: 0
+    landed_commit: e5edefda6
+    note: 'existing iteration-11 pass stood; round_earned=no; no findings closed'
+  commits:
+  - 'eea5b7f6a feat(contract): contract path-sync (rev36; event 762)'
+  - 'fcdb27319 six retired-surface mutation battery timeouts 240_000->480_000 (+events 763-764)'
+  - '3c22a4e1e lint pass event 765 at fcdb27319'
+  - 'ce24b4d4e pm-notes retro + event 766'
+  - '49521e417 feat(review): allow review round 11 (event 767 pre-recorded verdict)'
+  - '4eb1c0351 chore(review): record round-start receipt round 11'
+  - 'e5edefda6 feat(review): record pass review verdict (9-line stub + events 768-782)'
+reviewed_at: 2026-12-31T17:55:00Z
+next_step: PROCEED

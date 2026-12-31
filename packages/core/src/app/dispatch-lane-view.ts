@@ -84,14 +84,23 @@ const probed = (
   record: DispatchLaneRecord | undefined,
 ): DispatchProbeVerdict | undefined => (record === undefined ? undefined : probe(record.owner));
 
-/** The latest open peak-window park for the ref, projected as the additive fact. */
+/** The lane park causes the status surface reports (GH-421 AC-09 extends peak-window). */
+const STATUS_PARK_FACT_CAUSES: readonly string[] = [
+  "peak-window",
+  "quota-exhausted",
+  "balance-below-floor",
+];
+
+/** The latest open park for the ref, projected as the additive fact. */
 export const dispatchStatusParkFact = (
   parks: readonly QueueParkRecord[],
   ref: string,
 ): DispatchStatusParkFact | undefined => {
   for (let index = parks.length - 1; index >= 0; index -= 1) {
     const park = parks[index];
-    if (park === undefined || park.ref !== ref || park.cause !== "peak-window") continue;
+    if (park === undefined || park.ref !== ref || !STATUS_PARK_FACT_CAUSES.includes(park.cause)) {
+      continue;
+    }
     if (park.recoveryState !== "parked" && park.recoveryState !== "clear-observed") {
       return undefined;
     }

@@ -56,7 +56,12 @@ describe("TC-BOARD-002/050/064 board contract", () => {
       "park-control",
     ]);
     expect([...BOARD_ASK_DEFAULT_STATES]).toEqual(["none", "pending", "applied"]);
-    expect([...BOARD_PARKED_REASONS]).toEqual(["peak-window", "owner-hold"]);
+    expect([...BOARD_PARKED_REASONS]).toEqual([
+      "peak-window",
+      "owner-hold",
+      "quota-exhausted",
+      "balance-below-floor",
+    ]);
     expect([...BOARD_COLLECTOR_IDS]).toEqual(["tracker", "lanes"]);
   });
 

@@ -213,6 +213,139 @@ describe("TC-SURFACES-002 the board lane rows carry the worktree path", () => {
   }, 30_000);
 });
 
+describe("GH-421 TC-13 switched lane facts on the board", () => {
+  const switchedFact = {
+    switched: true as const,
+    seats: [
+      {
+        seat: "pm",
+        provider: "deepseek",
+        model: "deepseek/deepseek-reasoner",
+        profile: "backup",
+        substituted: true,
+        boundProvider: "coding-plan",
+        boundModel: "coding-plan/claude-opus",
+      },
+    ],
+  };
+
+  test("a BoardLaneFact carrying switched projects and renders the marker and seats", async () => {
+    const board = createBoardHarness({
+      repositories: [
+        {
+          key: BOARD_REPOSITORY,
+          gates: [],
+          asks: [],
+          parks: [],
+          lanes: [deliveringLane({ switched: switchedFact }), failedLane()],
+        },
+      ],
+    });
+    try {
+      const jsonRun = await board.run([], { json: true });
+      const lanes = boardLanes(jsonRun);
+      expect(lanes[0]?.switched).toEqual(switchedFact);
+      expect(Object.hasOwn(lanes[1] ?? {}, "switched")).toBe(false);
+      const humanRun = await board.run([], { json: false });
+      expect(humanRun.stdout).toContain("switched=true");
+      expect(humanRun.stdout).toContain(
+        "switchedSeats=pm:deepseek:deepseek/deepseek-reasoner@backup:substituted=true:bound=coding-plan/coding-plan/claude-opus",
+      );
+      expect(humanRun.stdout).toContain("bound=coding-plan/coding-plan/claude-opus");
+      const failedLines = humanRun.stdout.split("\n").filter((line) => line.includes("GH-3002"));
+      expect(failedLines).toHaveLength(1);
+      expect(failedLines[0]).not.toContain("switched=true");
+    } finally {
+      board.cleanup();
+    }
+  }, 30_000);
+
+  test("the real board edge joins the newest dispatch.lane open switch", async () => {
+    const harness = createSelectionHarness({
+      label: "gh421-board-switched",
+      repositories: [{ cloneKey: "beta" }],
+      invokingKey: "beta",
+    });
+    try {
+      const store = harness.storeFor("beta");
+      seedProject(store, "beta", BETA_BASE);
+      const appended = appendDispatchLane(store, "seed-lane-switched-beta", {
+        ...laneAt("beta"),
+        seats: {
+          entries: [
+            {
+              agent: "pm",
+              seat: "pm",
+              model: "coding-plan/claude-opus",
+              variable: "AGENT_PM_MODEL",
+            },
+          ],
+        },
+        seatSwitches: [
+          {
+            switchId: "switch-GH-500-pm-1",
+            seat: "pm",
+            fromProvider: "coding-plan",
+            fromModel: "coding-plan/claude-opus",
+            fromProfile: "delivery",
+            toProvider: "deepseek",
+            toModel: "deepseek/deepseek-reasoner",
+            toProfile: "backup",
+            cause: "peak-window",
+            switchedAt: "2026-11-06T12:00:00.000Z",
+          },
+        ],
+      });
+      expect(appended.ok).toBe(true);
+      const run = await harness.run(["board", "--project", "beta"]);
+      expect(run.exitCode).toBe(0);
+      const lanes = run.data?.lanes as readonly Record<string, unknown>[] | undefined;
+      expect(lanes?.[0]?.ref).toBe(BEHIND_REF);
+      expect(lanes?.[0]?.switched).toEqual({
+        switched: true,
+        seats: [
+          {
+            seat: "pm",
+            provider: "deepseek",
+            model: "deepseek/deepseek-reasoner",
+            profile: "backup",
+            substituted: true,
+            boundProvider: "coding-plan",
+            boundModel: "coding-plan/claude-opus",
+          },
+        ],
+      });
+    } finally {
+      harness.dispose();
+    }
+  }, 30_000);
+
+  test("a lane without a switch omits the switched fact (pre-change byte identity)", async () => {
+    const board = projectBoard({
+      audience: "owner",
+      scope: { kind: "workspace" },
+      selection: { repositories: [], refs: [] },
+      repositories: [
+        {
+          key: BOARD_REPOSITORY,
+          gates: [],
+          decisions: [],
+          asks: [],
+          actions: [],
+          parks: [],
+          lanes: [deliveringLane()],
+        },
+      ],
+      omittedRepositories: 0,
+      ownerHold: { active: false },
+      policy: OWNER_GATE_SLA_POLICY,
+      nowMs: 0,
+      nowIso: "2026-11-25T12:00:00.000Z",
+    });
+    expect(Object.hasOwn(board.data.lanes[0] ?? {}, "switched")).toBe(false);
+  }, 30_000);
+});
+
 const boardObservationSummary = {
   providerName: "zai-coding-plan",
   observedAtMs: Date.parse("2026-11-06T11:58:00Z"),

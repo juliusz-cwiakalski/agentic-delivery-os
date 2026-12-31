@@ -1,6 +1,7 @@
 # board(1)
 
-Status: Delivered (M2, GH-297)
+Status: Delivered (M2, GH-297); lane seat switches and park causes
+`quota-exhausted`/`balance-below-floor` delivered by GH-421 (TDR-0103)
 
 ## NAME
 
@@ -22,7 +23,16 @@ coordination stops re-deriving the world. The additive `HELD` section (GH-568)
 sits immediately after `LANES` and carries active held-landing episodes with
 `ref`, `state: held`, `headSha`, `heldSince`, `ageMs`, `budgetSeconds`, bounded
 `failingChecks`, `failureClass`, and optional `wakeQuestionId` when the budget
-wake question is recorded; a cleared episode leaves the section. It
+wake question is recorded; a cleared episode leaves the section. A `LANES` row
+carries the additive optional `switched` fact when the lane's newest record has
+open `seatSwitches` entries (GH-421): its current effective seats derived from
+those entries, absent and byte-identical when no switch is open. The `PARKED`
+section population carries the closed four-reason set `peak-window`,
+`owner-hold`, `quota-exhausted`, and `balance-below-floor`; a `quota-exhausted`
+park carries its limit reset as `until`, and a `balance-below-floor` park
+carries `until: null` with the additive token
+`BOARD_BALANCE_BELOW_FLOOR_NO_RESUME = balance-below-floor-no-resume`, because
+it has no automatic resume. It
 reads managed
 repository checkouts through the per-repository state scope and host index
 delivered by M2-S11, so one board can span several repositories without mixing
@@ -77,12 +87,12 @@ Envelope `data` carries:
 | `scope` | `repository` or `unbound` |
 | `selection` | `current`, `project`, or `all` |
 | `repositories[]` | The included clone identities, ascending, unique, at most 128 |
-| `lanes[]` | Active lanes with ref, phase, lease holder, owner, and the additive optional `worktreePath` and `behind` |
+| `lanes[]` | Active lanes with ref, phase, lease holder, owner, and the additive optional `worktreePath`, `behind`, and `switched` |
 | `held[]` | Active held-landing episodes with `ref`, `state: "held"`, `headSha`, `heldSince`, `ageMs`, `budgetSeconds`, `failureClass`, bounded `failingChecks`, and optional `wakeQuestionId` |
 | `gates[]` | Open gates with ref, condition, SLA state, drawn default, and owner |
 | `asks[]` | Owner asks with age, drawn default, and default state |
 | `actions[]` | Open retro improvement actions with owner, level, age, aging state, and window count/limit |
-| `parked[]` | Parked work with reason and until timestamp |
+| `parked[]` | Parked work with reason, until timestamp (null with token `balance-below-floor-no-resume` for `balance-below-floor`), and optional switched facts per lane |
 | `collectors[]` | Per-repository `{ collector, outcome, repository }` evidence |
 | `ownerHold` | The host-wide owner-hold fact |
 | `stateSource` | `delivery.status-facts.v1`, equal to the status and brief member |

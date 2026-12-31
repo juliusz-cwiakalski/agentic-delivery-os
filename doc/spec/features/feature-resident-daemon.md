@@ -6,10 +6,10 @@ created: 2026-11-08
 last_updated: 2026-12-29
 owners: ["engineering"]
 service: delivery-os
-summary: "The resident dispatch daemon: the start/stop/status/install family, composed unconditionally and mounted at the production entrypoint, with a signal-owned foreground lifetime, the composing pid recorded, a brand-derived install identity, and queue/lanes degradation derived from durable state, fence-style single-instance ownership, durable instance/heartbeat/lane/reconciliation/preemption records, control protocol v1 over stdio and unix with the published six-topic event taxonomy v2 (two snapshot topics, four event topics with every declared kind emitted including `queue.graph/remove` and the peak-pause kinds `stop`/`parked`/`resumed`/`park-edge`, the eight-field envelope, per-lane sequence, overflow-to-repoll carriage, and the unknown-topic refusal), state-mediated truth and the daemon-down one-shot surface, startup reconciliation with launcher execution identity and census-or-vouch survivor recognition plus parked unvouchable lanes and quarantined capacity, lane supervision through the composed lane-launch planner and lane executor seam with the conditional owner-hold and per-ref single-flight claim guarantees and lane-owned file-backed output, the supervision-supplied profile-window watch with bounded-grace in-flight peak parking, classification-routed window-end resume, and the composition-fact peak-enforcement read, the external-effect protocol with message-independent commit crash safety and effect-owner provider evidence for external-operation capacity release, safe-boundary preemption, bounded live watch, per-platform polling, the optional systemd user unit with `KillMode=process`, the cross-process detached-lane stop report and `daemon status` listing, the supervised post-install daemon restart, the daemon-path dispatch attempt record, and the host-scoped resident state service's async outbox drain with its per-loaded-shard loop, bounded in-flight, durable attempt count and backoff, dead-letter bound, per-shard lag and `state outbox` inspection and replay, one host lock, socket and logical database over isolated per-root ledgers serving every canonical root under the host root, its daemon-owned lifecycle on the daemon's own build, its marker-consistency migration verdict with extent-named verified backup, idempotent `ensure`, status guidance that names the fixing command, and the shared read-only verdict read by `install status` and the production-mounted `doctor`."
+summary: "The resident dispatch daemon: the start/stop/status/install family, composed unconditionally and mounted at the production entrypoint, with a signal-owned foreground lifetime, the composing pid recorded, a brand-derived install identity, and queue/lanes degradation derived from durable state, fence-style single-instance ownership, durable instance/heartbeat/lane/reconciliation/preemption records, control protocol v1 over stdio and unix with the published six-topic event taxonomy v3 (two snapshot topics, four event topics with every declared kind emitted including `queue.graph/remove`, the peak-pause kinds `stop`/`parked`/`resumed`/`park-edge` and `dispatch.attempt/switched`, the eight-field envelope, per-lane sequence, overflow-to-repoll carriage, and the unknown-topic refusal), state-mediated truth and the daemon-down one-shot surface, startup reconciliation with launcher execution identity and census-or-vouch survivor recognition plus parked unvouchable lanes and quarantined capacity, lane supervision through the composed lane-launch planner and lane executor seam with the conditional owner-hold and per-ref single-flight claim guarantees and lane-owned file-backed output, the supervision-supplied shared switch-or-park watch with bounded-grace in-flight seat switching and peak parking, classification-routed window-end resume, and the composition-fact peak-enforcement read, the external-effect protocol with message-independent commit crash safety and effect-owner provider evidence for external-operation capacity release, safe-boundary preemption, bounded live watch, per-platform polling, the optional systemd user unit with `KillMode=process`, the cross-process detached-lane stop report and `daemon status` listing, the supervised post-install daemon restart, the daemon-path dispatch attempt record, and the host-scoped resident state service's async outbox drain with its per-loaded-shard loop, bounded in-flight, durable attempt count and backoff, dead-letter bound, per-shard lag and `state outbox` inspection and replay, one host lock, socket and logical database over isolated per-root ledgers serving every canonical root under the host root, its daemon-owned lifecycle on the daemon's own build, its marker-consistency migration verdict with extent-named verified backup, idempotent `ensure`, status guidance that names the fixing command, and the shared read-only verdict read by `install status` and the production-mounted `doctor`."
 links:
-  related_changes: ["GH-238", "GH-239", "GH-241", "GH-280", "GH-284", "GH-286", "GH-288", "GH-290", "GH-292", "GH-294", "GH-295", "GH-293", "GH-347", "GH-348", "GH-350", "GH-404", "GH-412", "GH-413", "GH-420", "GH-436", "GH-487", "GH-489", "GH-490", "GH-518", "GH-529", "GH-541", "GH-542", "GH-585", "GH-565", "GH-579", "GH-686", "GH-417"]
-  related_decisions: ["TDR-0025", "TDR-0029", "TDR-0030", "TDR-0049", "ADR-0013", "TDR-0056", "TDR-0057", "TDR-0090", "TDR-0092", "TDR-0093", "TDR-0095"]
+  related_changes: ["GH-238", "GH-239", "GH-241", "GH-280", "GH-284", "GH-286", "GH-288", "GH-290", "GH-292", "GH-294", "GH-295", "GH-293", "GH-347", "GH-348", "GH-350", "GH-404", "GH-412", "GH-413", "GH-420", "GH-436", "GH-487", "GH-489", "GH-490", "GH-518", "GH-529", "GH-541", "GH-542", "GH-585", "GH-565", "GH-579", "GH-686", "GH-417", "GH-421"]
+  related_decisions: ["TDR-0025", "TDR-0029", "TDR-0030", "TDR-0049", "ADR-0013", "TDR-0056", "TDR-0057", "TDR-0090", "TDR-0092", "TDR-0093", "TDR-0095", "TDR-0103"]
   contracts:
     - "packages/core/src/contracts/daemon.ts"
     - "packages/core/src/contracts/control.ts"
@@ -195,7 +195,7 @@ A control stream error or closed client connection closes only that connection,
 never ends the daemon, and is recorded as one bounded closed-connection log line
 naming only the connection id, with no error text, payload, secret or host path.
 
-### Event taxonomy v2
+### Event taxonomy v3
 
 The subscribe surface publishes a versioned taxonomy over six topics. `queue` and
 `lanes` are snapshot topics: their frames stay exactly
@@ -217,12 +217,12 @@ detects and answers with a repoll. The `cursor` appears on no event frame.
 
 The declared kind sets are `queue.graph` = `entry`, `dependency-edge`, `release`,
 `remove`, `park-edge`; `dispatch.attempt` = `started`, `refused`, `completed`,
-`stop`, `parked`, `resumed`; `phase.state` = `began`, `completed`, `reopened`;
+`stop`, `parked`, `resumed`, `switched`; `phase.state` = `began`, `completed`, `reopened`;
 `blockers.state` = `published`, `updated`, `cleared`. The version stamp is
-`v2` — one declaration constant renders it on event frames, degraded frames, and
-the reference surface — and every delivered v1 kind and payload is
-byte-identical under it: taxonomy v2 is the single spoken version, v1 is retired
-rather than served concurrently, and a v1-pinned consumer keeps working by
+`v3` — one declaration constant renders it on event frames, degraded frames, and
+the reference surface — and every delivered v1 and v2 kind and payload is
+byte-identical under it: taxonomy v3 is the single spoken version, v1 and v2 are
+retired rather than served concurrently, and a v1- or v2-pinned consumer keeps working by
 construction (new kinds are ignored-and-continued without repolling, and a
 foreign stamp is a version-drift signal answered by re-reading the reference
 surface, never an error or a disconnect). Every declared kind has a producer:
@@ -448,42 +448,84 @@ is not scheduled in the same pass. `withdrawn` is a declared read-only state.
 
 ## Peak-window watch, park, and resume
 
-The supervision cycle runs the profile-window watch once per cycle, before
+The supervision cycle runs the shared switch-or-park watch once per cycle, before
 action handling, when the composition supplies the peak-pause ports; a
-composition without them keeps the delivered cycle unchanged. The watch reads
-each in-flight lane's recorded provider profile nomination and only that
-profile's effective resolved peak-policy rules — inherited from nominated
-providers' central `provider.peakDefaults` (with a legacy provider entry peak
-converted only when that provider has no central default), overridden by
-`peakPolicy.override` or legacy `peakWindows`, or disabled by
-`peakPolicy.enabled: false`
-([Provider Peak Pausing](feature-peak-pausing.md)):
+composition without them keeps the delivered cycle unchanged. The watch
+(`decidePeakWatch` in `packages/core/src/domain/daemon-peak-pause.ts`) is the
+same pure decision layer the dispatch-owned watch calls, with the admission
+profile engine's pure seat-substitution function injected as a seam from the
+app-layer caller. It reads each in-flight lane's recorded provider profile
+nomination, its effective seat bindings, only that profile's effective resolved
+peak-policy rules — inherited from nominated providers' central
+`provider.peakDefaults` (with a legacy provider entry peak converted only when
+that provider has no central default), overridden by `peakPolicy.override` or
+legacy `peakWindows`, or disabled by `peakPolicy.enabled: false`
+([Provider Peak Pausing](feature-peak-pausing.md)) — and any observed provider
+condition from the injected condition-observation seam:
 a window whose day set does not govern the instant's declared-zone civil weekday is
 skipped and the scan continues to the next declared window, and when a governing
-window is open on its declared zone's clock (buffer included), every
-in-flight lane nominated to it receives a bounded-grace stop — the deadline is
+window is open on its declared zone's clock (buffer included), or an affected
+seat's provider is observed `quota-exhausted` (with a limit reset) or
+`balance-below-floor` (with the top-up waited for), the watch first asks the
+seat-substitution seam for a later eligible profile. When a substitute exists
+for every affected seat the affected seats switch for every session spawned
+after the switch — each affected seat binding its own substitute, the switch
+set all-or-nothing per lane per observation — with one
+`dispatch.attempt/switched` frame under taxonomy v3 per switch and additive
+bounded `seatSwitches` on the
+`daemon.lane` record (cap `DISPATCH_MAX_SEAT_SWITCHES = 8`, preserved through
+`shapeDaemonLane`). The shared layer scopes a stop to the running session's own
+seat and leaves an unaffected healthy session running, and hands every decision
+to the seat-switch callback; this composition passes no running seat (a
+`daemon.lane` record carries none), so a daemon-supervised lane is watched at
+lane level. A seat returns to its bound provider
+between sessions when the condition clears, never mid-session
+([TDR-0103](../../decisions/TDR-0103-lane-survives-provider-exhaustion-park-or-move.md)).
+When no profile is eligible for an affected seat (or no seam is injected), every
+in-flight lane affected receives a bounded-grace stop — the deadline is
 recorded and can never outlast the window buffer — and the lane lands parked
-with cause `peak-window`, the profile named, and `until` at the effective
-window end, as one `queue.park` record appended under one fence, exactly once
+with the condition-specific cause `peak-window` (`until` at the effective window
+end), `quota-exhausted` (`until` at the limit reset) or `balance-below-floor`
+(no expiry, no automatic resume, a classified stop naming the top-up), the
+profile named, as one `queue.park` record appended under one fence, exactly once
 per episode. A disabled profile contributes no rules and produces no stop while
 a sibling enabled profile still parks at the same instant. The park carries the closed preservation classification
 `preserved | session-state-not-preserved`; a preservation failure never
 refuses the park and never extends the grace. Lanes on other providers are
-untouched: the decision reads the nomination and that profile's window state
-only.
+untouched: the decision reads the nomination, its seat bindings and that
+profile's window state only. The production composition mounts
+`supervision.peakPause` through `daemon-compose` in supervise-only mode, with
+`conditionsFor` bound over the recorded provider ledger (active `provider.park`
+views and the latest verified `provider.observation` record per provider:
+`quota-exhausted` with its reset expiry, `balance-below-floor` with no expiry)
+and all-cause `parkedRefs` and `availabilityFor` closures. The mount carries the
+watch half of the port only: it has no `applySeatSwitch` restart callback and no
+window-end resume half-ports (`expiredPeakParks`), so a daemon-supervised lane
+stops and either records the switch on its lane record or parks, while the
+restart on the substituted seat and the resume at window end or reset remain the
+dispatch-owned run composition's path. Production composes no lane executor and
+passes neither `lane` nor `executor`, so `daemon-compose` substitutes the
+unavailable-executor fallback and no delivering `daemon.lane` record is ever
+created: the mounted `peakPause` watch observes no in-flight `daemon.lane` lane
+in production today. The fallback, the one-cycle run and the `supervise-only`
+answer are proven over `createDaemonCommandRuntime` (TC-40, TC-45), and the
+daemon half of the switch, stop and park decisions on synthetic ports (TC-40,
+TC-43).
 
-At the effective window end (buffer included), observed by read-time expiry,
-the resume half routes every lane parked for that window by its
-classification. A `preserved` lane resumes through the delivered session
+At the effective window end (buffer included) or the limit reset, observed by
+read-time expiry, the resume half routes every lane parked for that window or
+reset by its classification; a `balance-below-floor` park never auto-resumes.
+A `preserved` lane resumes through the delivered session
 resume path — attach-and-continue on the same branch, no restart ordinal. A
 `session-state-not-preserved` lane routes to the delivered interrupted-lane
 recovery: resume from the ledger position on the same branch, exactly one
 restart ordinal under the restart budget and resume economics, with budget
 exhaustion appending the delivered terminal record and raising a typed
 question. Resume is automatic — no operator command and no dispatch
-invocation — and never re-dispatches from scratch; the episode events
-(`stop`, `parked`, `resumed`, `park-edge`) are the taxonomy v2 kinds above,
-exactly one of each per episode.
+invocation — and never re-dispatches from scratch, makes zero calls to the
+affected provider between park and resume, and emits the taxonomy v3 kinds
+above (`stop`, `parked`, `resumed`, `park-edge`, and `switched` from the lane
+record's `seatSwitches`), exactly one of each per episode/switch.
 
 The delivered owner-hold precedence applies unchanged: the hold is a read-time
 gate that parks nothing and writes no park record, so the watcher still parks
@@ -604,11 +646,14 @@ daemon-hosted periodic gate evaluation — the per-repository gate is evaluated 
 read time on `repos list` ([Repositories and the Host Overview](feature-projects.md)).
 The peak-pause episode the watch produces is visible on the delivered surfaces the
 mapping names — `status.laneParks`, the brief park fields, `lanes`
-`peakEnforcement`, the board `PARKED` section, the `stop`/`parked` events, and the
-window-scoped spend evidence — and a declared window has no read surface of its
-own ([Provider Peak Pausing](feature-peak-pausing.md)). A produced park is
-`peak-window` with `until` and `preservation`, and the mode reads
-`iteration-start-gating` whenever the composition supplies no watcher.
+`peakEnforcement` and the additive `switched` facts, the board `PARKED` section
+and additive `switched` lane facts, the `stop`/`parked`/`resumed`/`park-edge`/
+`switched` events, and the window-scoped spend evidence — and a declared window
+has no read surface of its own ([Provider Peak Pausing](feature-peak-pausing.md)).
+A produced park is `peak-window` or `quota-exhausted` with `until` and
+`preservation`, or `balance-below-floor` with no expiry and no automatic resume,
+and the mode reads `iteration-start-gating` whenever the composition supplies no
+watcher.
 The dispatch engine composes the lane seam and proves the daemon-path attempt
 producer; the production composition mounts the daemon family without a lane
 composition, so supplying it remains resident-daemon production scope (GH-238).

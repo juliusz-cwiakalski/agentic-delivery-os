@@ -147,6 +147,16 @@ describe("TC-PORT-001 v1 contract surface inventory", () => {
     expect(compareInventory(collectInventory(ROOT), expected)).toEqual([]);
   });
 
+  test("GH-421 switched facts and board no-expiry token are in the inventory and barrel", () => {
+    const modules = collectInventory(ROOT);
+    expect(modules["dispatch.ts"]).toContain("DispatchSwitchedFact");
+    expect(modules["dispatch.ts"]).toContain("DispatchSwitchedSeat");
+    expect(modules["owner-gate-sla.ts"]).toContain("BOARD_BALANCE_BELOW_FLOOR_NO_RESUME");
+    expect(modules["index.ts"]).toContain("DispatchSwitchedFact");
+    expect(modules["index.ts"]).toContain("DispatchSwitchedSeat");
+    expect(modules["index.ts"]).toContain("BOARD_BALANCE_BELOW_FLOOR_NO_RESUME");
+  });
+
   test("GH-420 observation vocabulary is in the inventory and re-exported by the barrel", () => {
     const modules = collectInventory(ROOT);
     expect(modules["provider.ts"]).toContain("PROVIDER_OBSERVATION_RECORD_KEY_PREFIX");

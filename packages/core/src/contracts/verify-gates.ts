@@ -119,6 +119,7 @@ export const VERIFY_GATES_NAME_KINDS = [
   "pending-jobs",
   "owner-labels",
   "squash-signals",
+  "substituted-seats",
 ] as const;
 export type VerifyGateNameKind = (typeof VERIFY_GATES_NAME_KINDS)[number];
 
@@ -750,7 +751,7 @@ export const VERIFY_GATES_GATE_NAME_KINDS = {
   "ci-green": ["missing-jobs", "failed-jobs", "pending-jobs"],
   "push-parity": [],
   "owner-gate": ["owner-labels"],
-  "squash-preflight": ["squash-signals"],
+  "squash-preflight": ["squash-signals", "substituted-seats"],
 } as const satisfies Record<VerifyGateId, readonly VerifyGateNameKind[]>;
 
 /** One citation source. */

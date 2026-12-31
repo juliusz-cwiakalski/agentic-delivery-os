@@ -2085,6 +2085,8 @@ export type VerifyGatesRuntimeOptions = {
   readonly sleep?: (ms: number) => Promise<void>;
   /** The contract shape read (AC-16); absent keeps the delivered fallback. */
   readonly readShape?: VerifyGatesCommandRuntime["readShape"];
+  /** The bounded substituted-seat report entries seam (GH-421 AC-11). */
+  readonly readSubstitutedSeats?: VerifyGatesCommandRuntime["readSubstitutedSeats"];
   /** The non-gating capsule producer port (GH-240 F-2). */
   readonly capsule?: CapsuleProducerPort;
   /** The lifecycle quality-gates recorder seam (GH-517 API-2). */
@@ -2287,6 +2289,9 @@ export const createVerifyGatesCommandRuntime = (
     ...(options.members === undefined ? {} : { members: options.members }),
     ...(options.readSuiteMap === undefined ? {} : { readSuiteMap: options.readSuiteMap }),
     ...(options.readShape === undefined ? {} : { readShape: options.readShape }),
+    ...(options.readSubstitutedSeats === undefined
+      ? {}
+      : { readSubstitutedSeats: options.readSubstitutedSeats }),
   };
 };
 
@@ -4818,6 +4823,43 @@ export const createStatusCommandRuntime = (
 };
 
 /**
+ * Derive the additive switched fact from the newest dispatch.lane or
+ * daemon.lane record (GH-421 AC-08): the dispatch record wins when it carries
+ * an open switch, else the daemon record. Absent when no switch is open.
+ */
+const switchedFactForLane = (input: {
+  readonly dispatch?: import("@delivery-os/core/contracts").DispatchLaneRecord;
+  readonly daemon?: import("@delivery-os/core/contracts").DaemonLaneRecord;
+}): import("@delivery-os/core/contracts").DispatchSwitchedFact | undefined => {
+  const openOf = (
+    switches: readonly import("@delivery-os/core/contracts").DispatchSeatSwitch[] | undefined,
+  ) => (switches ?? []).filter((entry) => entry.endedAt === undefined);
+  const dispatchOpen = openOf(input.dispatch?.seatSwitches);
+  const chosen = dispatchOpen.length > 0 ? dispatchOpen : openOf(input.daemon?.seatSwitches);
+  if (chosen.length === 0) return undefined;
+  const bySeat = new Map<string, import("@delivery-os/core/contracts").DispatchSeatSwitch>();
+  for (const entry of chosen) bySeat.set(entry.seat, entry);
+  const bindingBySeat = new Map<string, import("@delivery-os/core/contracts").SeatBindingEntry>();
+  for (const entry of input.dispatch?.seats?.entries ?? []) {
+    if (entry.seat !== null) bindingBySeat.set(entry.seat, entry);
+  }
+  const seats = [...bySeat.values()].map((entry) => {
+    const binding = bindingBySeat.get(entry.seat);
+    const boundModel = entry.fromModel ?? binding?.model ?? undefined;
+    return {
+      seat: entry.seat,
+      provider: entry.toProvider,
+      model: entry.toModel,
+      profile: entry.toProfile,
+      substituted: true,
+      boundProvider: entry.fromProvider,
+      ...(boundModel === undefined ? {} : { boundModel }),
+    };
+  });
+  return { switched: true, seats };
+};
+
+/**
  * The `QueueParkRecord -> StatusLanePark` producer (GH-294 F-3, NFR-8, DM-4;
  * AMB-P3): ONE bounded park read per collector pass, folded to the latest
  * record per ref, filtered to the open episodes — causes `peak-window` /
@@ -4836,9 +4878,16 @@ const laneParkViews = (store: StateStorePort, nowMs: number): readonly StatusLan
   for (const record of read.records) latest.set(record.ref, record);
   const parks: StatusLanePark[] = [];
   for (const record of latest.values()) {
-    if (record.cause !== "peak-window" && record.cause !== "owner-hold") continue;
+    if (
+      record.cause !== "peak-window" &&
+      record.cause !== "owner-hold" &&
+      record.cause !== "quota-exhausted" &&
+      record.cause !== "balance-below-floor"
+    ) {
+      continue;
+    }
     if (record.recoveryState !== "parked") continue;
-    if (record.cause === "peak-window") {
+    if (record.cause === "peak-window" || record.cause === "quota-exhausted") {
       const until = record.until === undefined ? undefined : Date.parse(record.until);
       if (until === undefined || !Number.isFinite(until) || nowMs >= until) continue;
     }
@@ -5691,17 +5740,30 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
     for (const record of parkRead.records) latestPark.set(record.ref, record);
     const parks: BoardParkedFact[] = [];
     for (const record of latestPark.values()) {
-      if (record.cause !== "peak-window" && record.cause !== "owner-hold") continue;
+      if (
+        record.cause !== "peak-window" &&
+        record.cause !== "owner-hold" &&
+        record.cause !== "quota-exhausted" &&
+        record.cause !== "balance-below-floor"
+      ) {
+        continue;
+      }
       if (record.recoveryState !== "parked") continue;
-      if (record.cause === "peak-window") {
+      if (record.cause === "peak-window" || record.cause === "quota-exhausted") {
         const until = record.until === undefined ? undefined : Date.parse(record.until);
         if (until === undefined || !Number.isFinite(until) || nowMs >= until) continue;
       }
+      const untilReason =
+        record.cause === "owner-hold"
+          ? ("owner-hold-no-expiry" as const)
+          : record.cause === "balance-below-floor"
+            ? ("balance-below-floor-no-resume" as const)
+            : undefined;
       parks.push({
         ref: record.ref,
         reason: record.cause,
-        until: record.until ?? null,
-        ...(record.cause === "owner-hold" ? { untilReason: "owner-hold-no-expiry" as const } : {}),
+        until: record.cause === "balance-below-floor" ? null : (record.until ?? null),
+        ...(untilReason === undefined ? {} : { untilReason }),
         ...(record.preservation === undefined ? {} : { preservation: record.preservation }),
         ...(record.providerProfile === undefined
           ? {}
@@ -5729,7 +5791,12 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
         summary: `repository ${repository} daemon lane ledger is unavailable`,
       };
     }
+    const newestDaemonByRef = new Map<
+      string,
+      import("@delivery-os/core/contracts").DaemonLaneRecord
+    >();
     for (const lane of daemonRead.records) {
+      newestDaemonByRef.set(lane.ref, lane);
       if (lane.state === "failed") failedRefs.add(lane.ref);
     }
     // Cap BEFORE phase resolution so NFR-5's "<= 1 phase read per active lane
@@ -5758,6 +5825,11 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
       }
       const lease = candidate.lease;
       const laneRecord = newestLaneByRef.get(candidate.ref);
+      const daemonRecord = newestDaemonByRef.get(candidate.ref);
+      const switched = switchedFactForLane({
+        ...(laneRecord === undefined ? {} : { dispatch: laneRecord }),
+        ...(daemonRecord === undefined ? {} : { daemon: daemonRecord }),
+      });
       const providerObservation = providerObservationByRef.get(candidate.ref);
       lanes.push({
         ref: candidate.ref,
@@ -5777,6 +5849,7 @@ export const createBoardCommandRuntime = (composition: BoardComposition): BoardC
           ? {}
           : { providerProfile: laneRecord.providerProfile }),
         ...(providerObservation === undefined ? {} : { providerObservation }),
+        ...(switched === undefined ? {} : { switched }),
       });
     }
 
@@ -9856,18 +9929,21 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
           code: "input.value.rejected",
           summary:
             `reason=park-${input.parkCause}-battery-only; ` +
-            `accepted=provider-window|provider-quota|preempted-for-close-item|peak-window|owner-hold`,
+            `accepted=provider-window|provider-quota|preempted-for-close-item|peak-window|owner-hold|quota-exhausted|balance-below-floor`,
         };
       }
-      // GH-294 F-2: both expiry-carrying window causes pair with `--until`
+      // GH-294 F-2 / GH-421: every expiry-carrying cause pairs with `--until`
       // exactly alike at the edge runtime — required and accepted (the
       // command-layer grammar already enforces the same rule; this is the
-      // defense-in-depth twin). Every other cause (owner-hold included)
-      // refuses `--until`: an owner-hold park's `until` is a declared
-      // classified absence (DEC-12), never a synthesized timestamp.
-      const windowCause =
-        input.parkCause === "provider-window" || input.parkCause === "peak-window";
-      if (windowCause && input.parkUntil === undefined) {
+      // defense-in-depth twin). Every other cause (owner-hold and
+      // balance-below-floor included) refuses `--until`: an owner-hold park's
+      // `until` is a declared classified absence (DEC-12), and a below-floor
+      // park has no expiry — never a synthesized timestamp.
+      const untilCause =
+        input.parkCause === "provider-window" ||
+        input.parkCause === "peak-window" ||
+        input.parkCause === "quota-exhausted";
+      if (untilCause && input.parkUntil === undefined) {
         return {
           ok: false,
           kind: "input",
@@ -9875,12 +9951,13 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
           summary: `${input.parkCause} park requires --until <iso>`,
         };
       }
-      if (!windowCause && input.parkUntil !== undefined) {
+      if (!untilCause && input.parkUntil !== undefined) {
         return {
           ok: false,
           kind: "input",
           code: "input.value.rejected",
-          summary: "--until is accepted only with --park provider-window or --park peak-window",
+          summary:
+            "--until is accepted only with --park provider-window, --park peak-window or --park quota-exhausted",
         };
       }
       const park =
@@ -10063,6 +10140,19 @@ export const createLanesCommandRuntime = (
     if (heldRead.ok) {
       for (const record of heldRead.records) heldLandings[record.changeRef] = record;
     }
+    const dispatchJoinRecords:
+      | readonly import("@delivery-os/core/contracts").DispatchLaneRecord[]
+      | undefined =
+      alreadyRead !== undefined
+        ? alreadyRead
+        : (() => {
+            const read = readDispatchLanes(composition.store);
+            return read.ok ? read.records : undefined;
+          })();
+    const dispatchJoin =
+      dispatchJoinRecords === undefined
+        ? {}
+        : { dispatchWorktreePaths: newestDispatchLaneWorktreePaths(dispatchJoinRecords) };
     return {
       ok: true as const,
       data: foldLanes({
@@ -10078,15 +10168,9 @@ export const createLanesCommandRuntime = (
         // contributes paths to existing rows only; a store read failure
         // contributes nothing (the classified absence — the lanes surface
         // renders exactly as today).
-        ...(() => {
-          if (alreadyRead !== undefined) {
-            return { dispatchWorktreePaths: newestDispatchLaneWorktreePaths(alreadyRead) };
-          }
-          const dispatchLanes = readDispatchLanes(composition.store);
-          return dispatchLanes.ok
-            ? { dispatchWorktreePaths: newestDispatchLaneWorktreePaths(dispatchLanes.records) }
-            : {};
-        })(),
+        ...dispatchJoin,
+        // GH-421 AC-08: the dispatch lane records feed the switched-fact join.
+        ...(dispatchJoinRecords === undefined ? {} : { dispatchLanes: dispatchJoinRecords }),
 
         peakEnforcement: {
           mode: watchComposed ? "window-watch" : "iteration-start-gating",

@@ -1,6 +1,6 @@
 /**
- * The public event-taxonomy v2 declaration (GH-290 F-1, DM-1, DM-7; GH-294
- * EVT-1..EVT-4, DEC-3, DEC-10; TDR-0029 D1..D7).
+ * The public event-taxonomy v3 declaration (GH-290 F-1, DM-1, DM-7; GH-294
+ * EVT-1..EVT-4, DEC-3, DEC-10; TDR-0029 D1..D7; GH-421 DEC-02).
  *
  * One authored source for six topics: the delivered `queue` and `lanes`
  * snapshot topics (which declare no kind), and the four event topics
@@ -9,12 +9,12 @@
  * `emitted` flag and payload fields, the derived payload-field union, the
  * ordering rule, and the overflow policy.
  *
- * v2 supersedes v1 as the single spoken version (TDR-0029 D5): the four
- * peak-pause kinds join — `stop`, `parked`, and `resumed` on
- * `dispatch.attempt`, `park-edge` on `queue.graph` — with every v1 kind and
- * payload byte-identical, the envelope, per-`(topic, lane)` sequence, and
+ * v3 supersedes v2 as the single spoken version (GH-421 DEC-02): the
+ * `switched` kind joins `dispatch.attempt` with every v2 kind and payload field
+ * list byte-identical, the envelope, per-`(topic, lane)` sequence, and
  * overflow model unchanged, and the stamp rendered from this module's one
- * version constant.
+ * version constant. v2 added the four peak-pause kinds — `stop`, `parked`,
+ * and `resumed` on `dispatch.attempt`, `park-edge` on `queue.graph`.
  *
  * Runtime-neutral by construction: types and `as const` data only. The module's
  * one executable export is the pure integrity validator below; it reads no
@@ -23,7 +23,7 @@
 import type { ControlTopic } from "./control.js";
 
 /** The served taxonomy version. A kind, ordering, overflow, envelope, or parentage change is a new version. */
-export const TAXONOMY_VERSION = "v2" as const;
+export const TAXONOMY_VERSION = "v3" as const;
 
 /** The closed topic shapes (DEC-B). */
 export const TAXONOMY_SHAPES = ["snapshot", "event"] as const;
@@ -256,6 +256,22 @@ export const TAXONOMY = {
           emitted: true,
           payloadFields: ["ref", "sessionRef", "branch", "reDispatched", "resumedAt", "episodeId"],
         },
+        {
+          name: "switched",
+          emitted: true,
+          payloadFields: [
+            "ref",
+            "seat",
+            "fromProvider",
+            "fromModel?",
+            "toProvider",
+            "toModel",
+            "toProfile",
+            "cause",
+            "switchedAt",
+            "episodeId?",
+          ],
+        },
       ],
       payloadFields: [
         "ref",
@@ -288,6 +304,15 @@ export const TAXONOMY = {
         "branch",
         "reDispatched",
         "resumedAt",
+        "seat",
+        "fromProvider",
+        "fromModel?",
+        "toProvider",
+        "toModel",
+        "toProfile",
+        "cause",
+        "switchedAt",
+        "episodeId?",
       ],
       ordering: "sequence-per-lane",
       overflow: TAXONOMY_OVERFLOW,

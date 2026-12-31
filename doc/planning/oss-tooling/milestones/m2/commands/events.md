@@ -1,6 +1,6 @@
 # events(1)
 
-Delivered (M2-S13); taxonomy v2 delivered by M2-S17 (GH-294)
+Delivered (M2-S13); taxonomy v2 delivered by M2-S17 (GH-294); taxonomy v3 delivered by GH-421
 
 ## NAME
 
@@ -19,7 +19,7 @@ The subscribe-taxonomy reference. It documents and lists the versioned topics th
 resident daemon publishes, so any client - a watch command, a script, a board -
 consumes one contract instead of scraping state files.
 
-Event taxonomy v2 declares six topics. `queue` and `lanes` are the delivered
+Event taxonomy v3 declares six topics. `queue` and `lanes` are the delivered
 snapshot topics: their frames are exactly `{topic, cursor, snapshot}`, they
 declare no kind at all, and their ordering value is `snapshot-revision` (the
 delivered cursor, which is not an ordering guarantee). `queue.graph` extends
@@ -27,10 +27,12 @@ delivered cursor, which is not an ordering guarantee). `queue.graph` extends
 event topics. Each event topic declares its kind set, one ordering rule, and one
 overflow policy.
 
-v2 supersedes v1 as the single spoken version: the four peak-pause kinds join
-additively (`stop`, `parked`, and `resumed` on `dispatch.attempt`; `park-edge`
-on `queue.graph`), every v1 kind and payload stays byte-identical, and the
-envelope, per-`(topic, lane)` sequence, and overflow model are unchanged. v1 is
+v3 supersedes v1 and v2 as the single spoken version: the `dispatch.attempt/switched`
+kind joins additively while the four peak-pause kinds (`stop`, `parked`, and
+`resumed` on `dispatch.attempt`; `park-edge` on `queue.graph`) keep their v2
+place, every v2 kind and payload field list is unchanged, every v1 kind and
+payload stays byte-identical, and the envelope, per-`(topic, lane)` sequence,
+and overflow model are unchanged. v1 is
 retired, not served concurrently; the v1 declaration remains the historical
 contract of record.
 
@@ -39,7 +41,7 @@ contract of record.
 | `queue` | snapshot | - | none (no kind) |
 | `lanes` | snapshot | - | none (no kind) |
 | `queue.graph` | event | `queue` | `entry`, `dependency-edge`, `release`, `remove`, `park-edge` |
-| `dispatch.attempt` | event | - | `started`, `refused`, `completed`, `stop`, `parked`, `resumed` |
+| `dispatch.attempt` | event | - | `started`, `refused`, `completed`, `stop`, `parked`, `resumed`, `switched` |
 | `phase.state` | event | - | `began`, `completed`, `reopened` |
 | `blockers.state` | event | - | `published`, `updated`, `cleared` |
 
@@ -50,16 +52,21 @@ non-empty string on `queue.graph`, `dispatch.attempt`, and `phase.state`, and is
 the question record's string or explicit `null` on `blockers.state`. `occurredAt`
 copies the source record's own timestamp.
 
-The peak-pause payloads are bounded evidence (each kind carries at most seven
-declared payload fields, well under the twenty-field evidence cap): `stop`
-records the bounded-grace deadline, the profile, the window end, and the
-recorded stop instant; `parked` records reason `peak-window`, the profile,
-`until` at the window end, and the preservation classification
-(`preserved | session-state-not-preserved`); `resumed` records the preserved
-session-state reference, the same branch, and the `reDispatched: false` fact;
-`park-edge` records the park lifecycle edge - ref, cause (`peak-window` or
-`owner-hold`), the episode identity, and `until` where the cause carries an
-expiry (an `owner-hold` park's `until` is a declared classified absence).
+The peak-pause and switch payloads are bounded evidence (each kind carries at
+most ten declared payload fields, well under the twenty-field evidence cap):
+`stop` records the bounded-grace deadline, the profile, the window end or reset,
+and the recorded stop instant; `parked` records reason `peak-window` or
+`quota-exhausted`, the profile, `until` at the window end or limit reset, and
+the preservation classification (`preserved | session-state-not-preserved`);
+`resumed` records the preserved session-state reference, the same branch, and
+the `reDispatched: false` fact; `switched` records the seat, the provider left,
+the provider, model and profile moved to, the cause (`peak-window`,
+`quota-exhausted` or `balance-below-floor`), the switch instant and optional
+`fromModel?`/`episodeId?`; `park-edge` records the park lifecycle edge - ref,
+cause (`peak-window`, `quota-exhausted`, `balance-below-floor` or `owner-hold`),
+the episode identity, and `until` where the cause carries an expiry (an
+`owner-hold` park's and a `balance-below-floor` park's `until` is a declared
+classified absence).
 
 Ordering: an event topic's `sequence` is monotonic per `(topic, lane)`, increasing
 by exactly one per emitted event, allocated once per event by the publishing
@@ -73,9 +80,9 @@ ordering signal, and the delivered `cursor` appears on no event frame.
 
 Overflow: a subscription's bounded buffer overflowing yields exactly one
 `degraded` event carrying `degraded: "subscriber-overflow"`, `overflow: "repoll"`,
-and `taxonomyVersion: "v2"`; only that subscription is dropped and every other
+and `taxonomyVersion: "v3"`; only that subscription is dropped and every other
 subscription keeps receiving. The declared remedy and the wire remedy are the same
-value. Every declared kind is emitted under v2: `remove` projects the delivered
+value. Every declared kind is emitted under v3: `remove` projects the delivered
 `queue.removal` ledger, and the peak-pause kinds render the durable
 `queue.park` episode records.
 
@@ -104,7 +111,7 @@ order), and `topics[]`. A topic record carries exactly:
 | Key | Contract |
 |---|---|
 | `name` | The topic name, a member of the closed six-topic set |
-| `version` | `v2` |
+| `version` | `v3` |
 | `shape` | `snapshot` or `event` |
 | `parent` | Present only on `queue.graph`, value `queue` |
 | `frame` | `topic,cursor,snapshot` on a snapshot topic; the eight declared fields on an event topic |
@@ -126,20 +133,20 @@ order), and `topics[]`. A topic record carries exactly:
 
 ```
 $ <binary> events list
-queue             v2  shape=snapshot   kinds=0  ordered by snapshot revision  overflow=repoll
-lanes             v2  shape=snapshot   kinds=0  ordered by snapshot revision  overflow=repoll
-queue.graph       v2  shape=event      kinds=5  parent=queue  ordered per lane  overflow=repoll
-dispatch.attempt  v2  shape=event      kinds=6  ordered per lane  overflow=repoll
-phase.state       v2  shape=event      kinds=3  ordered per lane  overflow=repoll
-blockers.state    v2  shape=event      kinds=3  ordered per lane  overflow=repoll
+queue             v3  shape=snapshot   kinds=0  ordered by snapshot revision  overflow=repoll
+lanes             v3  shape=snapshot   kinds=0  ordered by snapshot revision  overflow=repoll
+queue.graph       v3  shape=event      kinds=5  parent=queue  ordered per lane  overflow=repoll
+dispatch.attempt  v3  shape=event      kinds=7  ordered per lane  overflow=repoll
+phase.state       v3  shape=event      kinds=3  ordered per lane  overflow=repoll
+blockers.state    v3  shape=event      kinds=3  ordered per lane  overflow=repoll
 ```
 
-The kind counts are `0/0/5/6/3/3`: the two snapshot topics declare no kind, and
-the four event topics declare five, six, three, and three.
+The kind counts are `0/0/5/7/3/3`: the two snapshot topics declare no kind, and
+the four event topics declare five, seven, three, and three.
 
 ```
 $ <binary> events describe queue.graph --json
-{ "data": { "command": "events describe", "taxonomyVersion": "v2", "envelope": ["topic", "kind", "lane", "ref", "sequence", "occurredAt", "payload", "taxonomyVersion"], "topics": [ { "name": "queue.graph", "shape": "event", "kinds": ["..."] } ] } }
+{ "data": { "command": "events describe", "taxonomyVersion": "v3", "envelope": ["topic", "kind", "lane", "ref", "sequence", "occurredAt", "payload", "taxonomyVersion"], "topics": [ { "name": "queue.graph", "shape": "event", "kinds": ["..."] } ] } }
 ```
 
 ## ERRORS
@@ -152,21 +159,23 @@ $ <binary> events describe queue.graph --json
 
 ## V1-CONSUMER COMPATIBILITY (v2)
 
-Published with the v2 declaration (TDR-0029 D6), six points:
+Published with the v2 declaration (TDR-0029 D6) and carried to v3 (GH-421,
+TDR-0103), six points:
 
 1. Frames keep their shape: the eight `data` keys and their order are unchanged,
    so every v2 frame is structurally decodable by a v1 consumer.
 2. Nothing a v1 consumer listens for changed: every v1 `(topic, kind)` pair and
    its payload field list is unchanged - no rename, removal, or re-semantics.
-3. The four new pairs are decodable and ignorable: `stop`, `parked`, `resumed`,
-   and `park-edge` are additive `(topic, kind)` identities; a consumer's kind
-   switch must carry a default-ignore branch. They are not a discontinuity -
+3. The new pairs are decodable and ignorable: `stop`, `parked`, `resumed`,
+   `park-edge` and `switched` are additive `(topic, kind)` identities; a
+   consumer's kind switch must carry a default-ignore branch. They are not a
+   discontinuity -
    `sequence` stays contiguous per `(topic, lane)` - so the correct reaction is
    ignore-and-continue, never repoll (a repoll would loop: the condition
    persists).
 4. A foreign stamp is a version-drift signal, not an error: a consumer that
    validates `taxonomyVersion` against its pin treats a stamp it does not pin
-   as a prompt to re-read this reference surface, repin if it can speak `v2`,
+   as a prompt to re-read this reference surface, repin if it can speak `v3`,
    and otherwise keep default-ignoring unknown kinds. It forces no disconnect
    and changes no ordering behavior.
 5. Ordering and overflow semantics are untouched: gap-to-repoll,

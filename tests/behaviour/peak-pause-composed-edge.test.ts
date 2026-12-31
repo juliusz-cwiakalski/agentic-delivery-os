@@ -52,6 +52,7 @@ import {
   type ExternalSystemInstance,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
+import { decidePeakWatch } from "../../packages/core/src/domain/daemon-peak-pause";
 import { createEventProjector } from "../../packages/core/src/domain/event-projection";
 import { createLaneLaunchPlanner } from "../../packages/core/src/domain/lane-launch-plan";
 import {
@@ -862,5 +863,62 @@ describe("F-5 the lanes machine read derives the mode from the composition fact"
       mode: "iteration-start-gating",
       parkClaimed: true,
     });
+  }, 30_000);
+});
+
+describe("GH-421 the shared switch-or-park layer switches only when a later eligible profile exists", () => {
+  test("the same lane and window switch with a substitute and stop when none is supplied", () => {
+    const rules = {
+      windows: [
+        {
+          timezone: "UTC",
+          startSecondsOfDay: 6 * 3_600,
+          endSecondsOfDay: 10 * 3_600,
+          multiplier: 2,
+          bufferBeforeSeconds: 0,
+          bufferAfterSeconds: 0,
+        },
+      ],
+      graceSecondsDefault: 20,
+      graceSecondsMax: 60,
+    };
+    const input = {
+      lanes: [
+        {
+          ref: "GH-900",
+          providerProfile: "delivery",
+          sessionId: "session-900",
+          seats: [
+            {
+              seat: "pm",
+              provider: "coding-plan",
+              model: "coding-plan/claude-opus",
+              profile: "delivery",
+            },
+          ],
+        },
+      ],
+      rulesFor: (profile: string) => (profile === "delivery" ? rules : undefined),
+      nowMs: Date.parse("2026-11-12T07:00:00.000Z"),
+      parkedRefs: [],
+      newEpisodeId: () => "episode-1",
+      nowIso: () => "2026-11-12T07:00:00.000Z",
+    };
+    const switched = decidePeakWatch({
+      ...input,
+      seatSubstitute: () => ({
+        seat: "pm",
+        toProvider: "deepseek",
+        toModel: "deepseek/deepseek-reasoner",
+        toProfile: "backup",
+        cause: "peak-window",
+      }),
+      newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}`,
+    });
+    expect(switched.switches).toHaveLength(1);
+    expect(switched.stops).toEqual([]);
+    const parked = decidePeakWatch(input);
+    expect(parked.switches).toEqual([]);
+    expect(parked.stops).toHaveLength(1);
   }, 30_000);
 });

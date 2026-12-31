@@ -1,0 +1,138 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-421"
+revision: 12
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-02"
+    done:
+      - "PH-02-S01: park causes 6->8, pairs, grammar, pins."
+      - "PH-02-S02: shared watch stop/park/resume for 3 causes."
+      - "PH-02-S03: TC-03..TC-06 dispatch/daemon tests."
+    deviations: []
+    openRisks:
+      - "production unexpiredStandingPark stays peak-window-only."
+    nextInputs:
+      - "Seat switch record and switched event from PH-01"
+      - "PH-06: PH-02 exports are type-only; no allowances row."
+    evidence:
+      - kind: "run"
+        digest: "bc0ba893299da33815b174eb99c5023bb14b957a0a09c57c7da323a568076426"
+        bytes: 180
+        runId: "step-write"
+        summary: "3 step event(s) recorded in PH-02"
+  - phase: "PH-03"
+    done:
+      - "PH-03: switched facts and extended park surfaces."
+    deviations: []
+    openRisks: []
+    nextInputs:
+      - "Switched seats and new park causes from PH-02"
+    evidence: []
+  - phase: "PH-04"
+    done:
+      - "PH-04: substituted seats in PR report, landing and preflight."
+      - "PH-04: lane-switch facts and verify-gates composition wiring."
+      - "PH-04: TC-10/15/16/17/18 byte identity and bounds tests."
+    deviations:
+      - "path-sync added content-inventory allowance for seat max."
+    openRisks:
+      - "PH-02 production unexpiredStandingPark stays peak-window-only."
+    nextInputs:
+      - "Bounded lane seatSwitches record from PH-01/PH-03"
+      - "PH-06: confirm MESSAGE_SUBSTITUTED_SEAT_MAX allowance."
+    evidence: []
+  - phase: "PH-05"
+    done:
+      - "PH-05-S01: TDR-0103 and decisions index/register rows."
+      - "PH-05-S02: 29 declared docs reconciled to delivered truth."
+      - "PH-05-S03: doc-conformance TC-21 refreshed; cmd-docs 337 pass."
+    deviations: []
+    openRisks:
+      - "Register last_updated pinned at 2026-12-29; production seam limits documented."
+    nextInputs:
+      - "Reconciled docs and TDR-0103 read back by PH-06."
+    evidence: []
+  - phase: "PH-06"
+    done:
+      - "PH-06-S01: doc-conformance pins; cmd-docs green."
+      - "PH-06-S02: changeset verified; cmd-compat green."
+      - "PH-06-S03: scope confirmed; typecheck+check green."
+    deviations:
+      - "path-sync rev 20-22 added fix paths to PH-06."
+      - "formatted 23 files; 27 timeouts; pins fixed."
+    openRisks:
+      - "production unexpiredStandingPark peak-window-only."
+    nextInputs: []
+    evidence: []
+  - phase: "PH-08"
+    done:
+      - "S01: TDR-0103 and index/register updated for wiring."
+      - "S02: 8 declared docs reconciled to production truth."
+      - "S03: doc-conformance 339, cmd-compat 577, typecheck pass."
+    deviations: []
+    openRisks:
+      - "Daemon mount watch-half only (no restart/resume ports)."
+    nextInputs:
+      - "Review round 2 after remediation of RFIND-14..19."
+    evidence: []
+  - phase: "PH-10"
+    done:
+      - "S01: TDR-0103 D-8 daemon-mount limit and per-seat semantics."
+      - "S02: 8 docs and doc-conformance pins reconciled; 339 pass."
+    deviations: []
+    openRisks:
+      - "Stale production.ts comment; daemon mount observes no lane today."
+    nextInputs:
+      - "Review round 3 after RFIND-33 and RFIND-27..32 remediation."
+    evidence: []
+  - phase: "PH-11"
+    done:
+      - "S01: carried open seatSwitches seed dispatch start."
+      - "S02: TC-48 spawn model assert; TC-49 carried start test."
+    deviations: []
+    openRisks: []
+    nextInputs:
+      - "Production carried-switch behaviour and tests read by PH-12"
+    evidence: []
+  - phase: "PH-12"
+    done:
+      - "S01: TDR-0103, 4 docs, and doc-conformance pins updated."
+      - "S01: cmd-docs 339, cmd-compat 577, typecheck pass."
+    deviations: []
+    openRisks:
+      - "Stale production.ts comment still accepted (RFIND-35)."
+    nextInputs:
+      - "Review round 4 after RFIND-37 remediation."
+    evidence: []
+  - phase: "PH-13"
+    done:
+      - "S01: effective binding, bound return reset, prod overlay."
+      - "S02: TC-50/TC-51 clear return and production truth; pins."
+    deviations:
+      - "path-sync rev 29 added the fixture harness processId."
+    openRisks:
+      - "Accepted RFIND-35 stale production.ts comment remains."
+    nextInputs:
+      - "Review round 5 after RFIND-38..40 remediation."
+    evidence: []
+  - phase: "PH-14"
+    done:
+      - "S01: TC-49 pins attempt.binding resolvedModel."
+      - "S01: expects deepseek/deepseek-reasoner, not claude-opus."
+    deviations: []
+    openRisks:
+      - "Test-only fix; reviewer round 6 confirms mutation kill."
+    nextInputs:
+      - "Reviewer round 6 PROOF-01 mutation re-run."
+    evidence: []
+  - phase: "PH-15"
+    done:
+      - "S01: TC-52 pins bound binding under active seat overlay."
+      - "S01: first dispatch seeds overlay; second sees bound."
+      - "S01: mutant resolveProfileContext is killed by TC-52."
+    deviations: []
+    openRisks:
+      - "Test-only fix; round-7 mutant gh421-r5-production-bound-overlaid killed."
+    nextInputs:
+      - "Reviewer round 8 PROOF-01 mutation re-run."
+    evidence: []

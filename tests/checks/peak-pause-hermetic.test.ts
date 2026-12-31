@@ -9,7 +9,7 @@ import { describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
-import { decidePeakStops } from "../../packages/core/src/domain/index";
+import { decidePeakStops, decidePeakWatch } from "../../packages/core/src/domain/index";
 
 const ROOT = process.cwd();
 
@@ -84,6 +84,73 @@ describe("TC-PAUSE-092 the delivering suite is hermetic", () => {
         });
       })();
       expect(appended).toHaveLength(1);
+      expect(networkCalls).toBe(0);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  test("GH-421: no-eligible condition watches reach zero network and append the expected records", async () => {
+    const original = globalThis.fetch;
+    let networkCalls = 0;
+    globalThis.fetch = (async () => {
+      networkCalls += 1;
+      throw new Error("network forbidden");
+    }) as typeof fetch;
+    try {
+      const { runPeakWatch } = await import("../../packages/core/src/domain/index");
+      const RESET = "2026-11-13T20:00:00.000Z";
+      const lanes = [
+        {
+          ref: "GH-900",
+          providerProfile: "profile-a",
+          sessionId: "s-900",
+          seats: [
+            {
+              seat: "pm",
+              provider: "coding-plan",
+              model: "coding-plan/claude-opus",
+              profile: "profile-a",
+            },
+          ],
+        },
+      ];
+      const quota: unknown[] = [];
+      await runPeakWatch({
+        lanes,
+        rulesFor: () => undefined,
+        nowMs: Date.parse("2026-11-13T16:55:00.000Z"),
+        parkedRefs: [],
+        newEpisodeId: () => "episode-quota-canary",
+        conditionsFor: ({ profile }) =>
+          profile === "profile-a" ? { kind: "quota-exhausted", resetAt: RESET } : undefined,
+        stop: async () => "preserved",
+        appendPark: (record) => {
+          quota.push(record);
+          return true;
+        },
+        nowIso: () => "2026-11-13T16:55:00.000Z",
+      });
+      expect(quota).toHaveLength(1);
+      expect((quota[0] as { cause: string }).cause).toBe("quota-exhausted");
+      const balance: unknown[] = [];
+      await runPeakWatch({
+        lanes,
+        rulesFor: () => undefined,
+        nowMs: Date.parse("2026-11-13T16:55:00.000Z"),
+        parkedRefs: [],
+        newEpisodeId: () => "episode-balance-canary",
+        conditionsFor: ({ profile }) =>
+          profile === "profile-a" ? { kind: "balance-below-floor" } : undefined,
+        stop: async () => "preserved",
+        appendPark: (record) => {
+          balance.push(record);
+          return true;
+        },
+        nowIso: () => "2026-11-13T16:55:00.000Z",
+      });
+      expect(balance).toHaveLength(1);
+      expect((balance[0] as { cause: string }).cause).toBe("balance-below-floor");
       expect(networkCalls).toBe(0);
     } finally {
       globalThis.fetch = original;
@@ -291,5 +358,74 @@ describe("GH-382 TC-WDAY-035 the day predicate is pure and has one home", () => 
     } finally {
       guard.mockRestore();
     }
+  });
+});
+
+describe("GH-421 TC-PAUSE-092 the shared switch-or-park layer stays hermetic", () => {
+  test("the pure decision swaps the seat with no ambient reach when a substitute exists", () => {
+    const decision = decidePeakWatch({
+      lanes: [
+        {
+          ref: "GH-900",
+          providerProfile: "profile-a",
+          sessionId: "session-1",
+          seats: [
+            {
+              seat: "pm",
+              provider: "coding-plan",
+              model: "coding-plan/claude-opus",
+              profile: "profile-a",
+            },
+          ],
+        },
+      ],
+      rulesFor: () => ({
+        windows: [
+          {
+            timezone: "UTC",
+            startSecondsOfDay: 61_200,
+            endSecondsOfDay: 64_800,
+            multiplier: 2,
+            bufferBeforeSeconds: 300,
+            bufferAfterSeconds: 300,
+          },
+        ],
+        graceSecondsDefault: 120,
+        graceSecondsMax: 300,
+      }),
+      nowMs: Date.parse("2026-11-13T16:55:00.000Z"),
+      parkedRefs: [],
+      newEpisodeId: () => "episode-switch-1",
+      nowIso: () => "2026-11-13T16:55:00.000Z",
+      seatSubstitute: () => ({
+        seat: "pm",
+        toProvider: "deepseek",
+        toModel: "deepseek/deepseek-reasoner",
+        toProfile: "profile-b",
+        cause: "peak-window",
+      }),
+      newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}`,
+    });
+    expect(decision.switches).toHaveLength(1);
+    expect(decision.stops).toEqual([]);
+  });
+
+  test("both app watches inject the substitution seam into the shared decision layer", () => {
+    const dispatch = readFileSync(
+      join(ROOT, "packages/core/src/app/dispatch-peak-pause.ts"),
+      "utf8",
+    );
+    const daemon = readFileSync(join(ROOT, "packages/core/src/app/daemon-supervision.ts"), "utf8");
+    const domain = readFileSync(
+      join(ROOT, "packages/core/src/domain/daemon-peak-pause.ts"),
+      "utf8",
+    );
+    expect(dispatch).toContain("decidePeakWatch");
+    expect(dispatch).toContain("seatSubstitute");
+    expect(daemon).toContain("runPeakWatch");
+    expect(daemon).toContain("seatSubstitute");
+    expect(domain).toContain("export const decidePeakWatch");
+    expect(domain).toContain("export const effectivePeakSeats");
+    expect(domain).toContain("reconcileSeatSwitches");
   });
 });

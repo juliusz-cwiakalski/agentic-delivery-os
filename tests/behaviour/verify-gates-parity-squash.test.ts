@@ -1,7 +1,12 @@
 /** TC-VGATES-028..031, 035..039, 060, 061, 064, 067 — parity and squash. */
 import { describe, expect, test } from "bun:test";
-import type { DeliveryRequest } from "../../packages/core/src/contracts/index";
+import {
+  type DeliveryRequest,
+  VERIFY_GATES_MAX_CITATION_NAMES,
+  VERIFY_GATES_MAX_NAME_CHARS,
+} from "../../packages/core/src/contracts/index";
 import { evaluateVerifyGates, resolveOpenPr } from "../../packages/core/src/domain/index";
+import type { MessageSubstitutedSeat } from "../../packages/core/src/messages/delivery-text";
 import {
   baseFacts,
   clone,
@@ -20,6 +25,9 @@ const countOf = (record: ReturnType<typeof parity>, name: string): number | unde
 
 const signals = (record: ReturnType<typeof squash>): readonly string[] =>
   record.citation.names.find((entry) => entry.kind === "squash-signals")?.values ?? [];
+
+const substitutedNames = (record: ReturnType<typeof squash>) =>
+  record.citation.names.find((entry) => entry.kind === "substituted-seats");
 
 const withList = (items: readonly DeliveryRequest[], pageItemCount = items.length) => {
   const facts = clone(baseFacts());
@@ -175,6 +183,91 @@ describe("TC-VGATES-031/061/067 read-specific 404 and read failures", () => {
       expect(squashRecord.verdict).toBe("unknown");
       expect(signals(squashRecord)).toEqual([]);
     }
+  });
+});
+
+describe("GH-421 TC-16 squash-preflight substituted-seats citation names", () => {
+  const seat = (overrides: Partial<MessageSubstitutedSeat> = {}): MessageSubstitutedSeat => ({
+    seat: "pm",
+    fromProvider: "coding-plan",
+    fromModel: "coding-plan/claude-opus",
+    toProvider: "deepseek",
+    toModel: "deepseek/deepseek-reasoner",
+    toProfile: "backup",
+    cause: "peak-window",
+    durationSeconds: 125,
+    ...overrides,
+  });
+
+  test("no substitutions emits no substituted-seats list and keeps the gate output byte-identical", () => {
+    const baseline = squash(baseFacts());
+    const withEmpty = squash({ ...baseFacts(), substitutedSeats: [] });
+    expect(JSON.stringify(withEmpty)).toBe(JSON.stringify(baseline));
+    expect(substitutedNames(baseline)).toBeUndefined();
+    expect(baseline.reason).toBe("squash-ready");
+  });
+
+  test("substitutions emit one bounded name list naming seat, from/to and duration", () => {
+    const record = squash({
+      ...baseFacts(),
+      substitutedSeats: [
+        seat(),
+        seat({
+          seat: "coder",
+          fromProvider: "minimax",
+          fromModel: undefined,
+          toProvider: "deepseek",
+          toModel: "deepseek-chat",
+          cause: "quota-exhausted",
+          durationSeconds: 90,
+        }),
+      ],
+    });
+    expect(record.verdict).toBe("pass");
+    expect(record.reason).toBe("squash-ready");
+    expect(record.citation.names.map((entry) => entry.kind)).toEqual([
+      "squash-signals",
+      "substituted-seats",
+    ]);
+    expect(substitutedNames(record)?.values).toEqual([
+      "pm:coding-plan/claude-opus->deepseek/deepseek-reasoner cause=peak-window 125s",
+      "coder:minimax->deepseek/deepseek-chat cause=quota-exhausted 90s",
+    ]);
+    expect(substitutedNames(record)?.omitted).toBe(0);
+  });
+
+  test("more than eight substitutions and over-long names stay within the citation bounds", () => {
+    const many = Array.from({ length: VERIFY_GATES_MAX_CITATION_NAMES + 2 }, (_, index) =>
+      seat({
+        seat: `seat-${String(index)}`,
+        fromModel: `coding-plan/${"m".repeat(140)}`,
+        toModel: `deepseek/${"n".repeat(140)}`,
+      }),
+    );
+    const record = squash({ ...baseFacts(), substitutedSeats: many });
+    const names = substitutedNames(record);
+    expect(names).toBeDefined();
+    expect(names?.values.length).toBeLessThanOrEqual(VERIFY_GATES_MAX_CITATION_NAMES);
+    expect(names?.values.length).toBe(VERIFY_GATES_MAX_CITATION_NAMES);
+    expect(names?.omitted).toBe(2);
+    for (const value of names?.values ?? []) {
+      expect(value.length).toBeLessThanOrEqual(VERIFY_GATES_MAX_NAME_CHARS);
+    }
+    expect(record.reason).toBe("squash-ready");
+  });
+
+  test("non-finite and negative durations never escape the bounds", () => {
+    const record = squash({
+      ...baseFacts(),
+      substitutedSeats: [
+        seat({ seat: "a", durationSeconds: Number.NaN }),
+        seat({ seat: "b", durationSeconds: -5 }),
+      ],
+    });
+    expect(substitutedNames(record)?.values).toEqual([
+      "a:coding-plan/claude-opus->deepseek/deepseek-reasoner cause=peak-window 0s",
+      "b:coding-plan/claude-opus->deepseek/deepseek-reasoner cause=peak-window 0s",
+    ]);
   });
 });
 

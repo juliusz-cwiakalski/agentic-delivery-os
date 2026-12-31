@@ -12,7 +12,9 @@
     "preempted-for-close-item",
     "peak-window",
     "owner-hold",
-    "liveness-stall"
+    "liveness-stall",
+    "quota-exhausted",
+    "balance-below-floor"
   ],
   "parkPairing": [
     {
@@ -38,6 +40,14 @@
     {
       "cause": "liveness-stall",
       "conditionType": "provider-window"
+    },
+    {
+      "cause": "quota-exhausted",
+      "conditionType": "provider-window"
+    },
+    {
+      "cause": "balance-below-floor",
+      "conditionType": "provider-quota"
     }
   ],
   "recoveryStates": ["parked", "clear-observed", "recovered", "released"],

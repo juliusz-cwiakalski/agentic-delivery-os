@@ -49,7 +49,7 @@ describe("TC-EVT-003 drift localization", () => {
     expect(violations[0]?.topic).toBe("queue.graph");
     expect(violations[0]?.field).toBe("version");
     expect(violations[0]?.detail).toContain("v1");
-    expect(violations[0]?.detail).toContain("v2");
+    expect(violations[0]?.detail).toContain("v3");
   });
 
   test("kind drift names the topic, the kind field, and both values, localized to one topic", async () => {
