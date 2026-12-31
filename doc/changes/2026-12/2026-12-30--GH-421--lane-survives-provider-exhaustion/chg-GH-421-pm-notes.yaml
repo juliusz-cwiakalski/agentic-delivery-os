@@ -1143,3 +1143,20 @@ notes:
       obligations at final head, run quality-gates battery, DoD, PR.
     type: info
     date: "2026-12-31"
+
+  - text: >-
+      Post-review gates preparation: PM notes/report commit d04c2bc92;
+      blockers sync commit 9fff479ac materialized owner gate questions#1
+      (irreversible requires sign-off) in chang eopen-items revision 5; owner
+      must answer via `jaiship blockers answer GH-421 questions#1 --flag
+      irreversible` (or item-ref per tool output). Commit-range lint gate
+      `./scripts/lint-commit-range.sh --base main-tools` VERDICT PASS —
+      merge-base fad74b3ca4defef6c5a7c1f158ad02de14fce52f head
+      9fff479ac6811b0ad74c3a91584c22c4ba4466e8, 228 commits in range, 0
+      offending commits, 0 distinct rules, mode none, binary
+      node_modules/.bin/commitlint repository-local ref
+      refs/remotes/origin/main-tools. Next: refresh 14 candidate obligations at
+      final head after this note commit, run quality-gates battery, advance
+      gates; DoD/PR remain blocked on owner irreversible sign-off.
+    type: info
+    date: "2026-12-31"
