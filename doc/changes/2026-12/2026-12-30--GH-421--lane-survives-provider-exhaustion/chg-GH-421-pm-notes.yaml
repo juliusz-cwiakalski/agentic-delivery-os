@@ -1004,3 +1004,16 @@ notes:
       verify gates --quality-gates), DoD, PR.
     type: info
     date: "2026-12-31"
+
+  - text: >-
+      Quality gates state: commit-range lint gate `./scripts/lint-commit-range.sh
+      --base main-tools` VERDICT PASS — base=main-tools merge-base
+      fad74b3ca4defef6c5a7c1f158ad02de14fce52f head
+      0e65dce646d6a81661f94024318e74a75652fb6a, 201 commits in range, 0
+      offending commits, 0 distinct rules hit, mode none, binary
+      node_modules/.bin/commitlint origin repository-local, ref
+      refs/remotes/origin/main-tools. Next: @runner runs the delivery
+      quality-gates battery `jaiship verify gates GH-421 --quality-gates` at the
+      head and records delivery.quality-gates.v1.
+    type: info
+    date: "2026-12-31"
