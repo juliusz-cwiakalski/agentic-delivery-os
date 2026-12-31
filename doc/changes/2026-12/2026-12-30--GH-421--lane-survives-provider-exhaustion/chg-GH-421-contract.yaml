@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-421"
-revision: 30
-generatedBy: "contract revise@0.1.0"
+revision: 31
+generatedBy: "contract path-sync@0.1.0"
 title: "Keep a running lane alive through provider exhaustion and peak windows by moving affected seats, parking only when no profile is eligible"
 kind: "feature"
 changeType: "feat"
@@ -918,6 +918,7 @@ work:
         - "tests/behaviour/dispatch-peak-preservation.test.ts"
         - "tests/structure/daemon-production-composition.test.ts"
         - "tests/fixtures/queue/production/harness.ts"
+        - "scripts/checks/vulnerability-accepted.json"
       steps:
         - id: "PH-13-S01"
           action: "Fix attempt binding/return reset: dispatch.ts records attempt.binding from effective activeBinding used for spawn, not frozen ports.harnessBinding overlay; resets closed carried switch to true bound fromModel including absent fallback; keeps closed endedAt/state consistent; production.ts clears closed seat overlay on return, exposes bound binding."
