@@ -842,3 +842,18 @@ notes:
       start, and treat carried state records as inputs to every spawn boundary.
     type: retro
     date: "2026-12-31"
+  - text: >-
+      PH-11 completed (executor coder): PH-11-S01 landed 1ffa46015 and
+      PH-11-S02 landed a5a1b1afd with handover confirmed. RFIND-37 fixed:
+      dispatch.ts seeds running-seat activeBinding from the newest lane
+      record's open seatSwitches toModel before first spawn/resume and resets
+      to the bound provider only at a session boundary after availabilityFor
+      clears; production.ts seeds activeSeatSubstitutions from the newest
+      dispatch lane's open switches and overlays resolveProfileContext; the
+      watch leaves open entries un-rewitched. TC-48 asserts single spawn
+      --model provider-b/model-backup with zero provider-a calls; TC-49 added
+      for carried open pm switch binding first spawn/resume. Verify:
+      cmd-switch 334 pass, cmd-park 298 pass, pnpm typecheck exit 0, changed
+      files format green.
+    type: info
+    date: "2026-12-31"
