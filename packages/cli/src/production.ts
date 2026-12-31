@@ -13057,12 +13057,21 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       }
       activeSeatSubstitutions = seeded;
     };
-    const resolveProfileContext = (): HarnessProfileContext | undefined => {
+    /**
+     * GH-421 RFIND-39: the bound (un-substituted) profile context is the
+     * composition's true bound binding, exposed separately from the effective
+     * per-seat substitution overlay so a closed carried switch returns to the
+     * bound provider rather than to a frozen overlaid binding.
+     */
+    const resolveBoundProfileContext = (): HarnessProfileContext | undefined => {
       const acquired = acquireProjectConfiguration(gitRootForConfig());
       if (!acquired.ok) return undefined;
       const resolved = resolveConfig({ sources: acquired.sources });
       if (!resolved.ok) return undefined;
-      const base = resolveProfileContextFrom(resolved.value.values, nowMs(), { store });
+      return resolveProfileContextFrom(resolved.value.values, nowMs(), { store });
+    };
+    const resolveProfileContext = (): HarnessProfileContext | undefined => {
+      const base = resolveBoundProfileContext();
       if (base === undefined) return undefined;
       const entries = Object.entries(activeSeatSubstitutions).filter(
         ([seat]) => base.profile.seats[seat] !== undefined,
@@ -14484,8 +14493,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       // The deterministic fresh-spawn title is a composition fact.
       freshTitle: (ref) => spawnTitleFor(ref),
       harnessBinding: (ref) => {
+        // Seeding still arms the per-spawn substitution overlay for a carried
+        // open switch; the binding itself is the true bound binding, and the
+        // dispatch layer applies the carried switch from the lane record.
         seedSeatSubstitutionsFor(ref, repository);
-        const context = resolveProfileContext();
+        const context = resolveBoundProfileContext();
         if (context === undefined) return undefined;
         const resolved = resolveBinding(context.profile, context.selection, "pm");
         return resolved.outcome === "binding" ? resolved.binding : undefined;

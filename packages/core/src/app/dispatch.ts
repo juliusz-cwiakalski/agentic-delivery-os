@@ -1631,7 +1631,7 @@ const runDispatchOnce = async (
           const closedEntry = closed.find((entry) => entry.seat === currentBinding.seat);
           activeBinding =
             closedEntry?.fromModel === undefined
-              ? ports.harnessBinding
+              ? boundBinding
               : { ...currentBinding, resolvedModel: closedEntry.fromModel };
         }
         peak.onSeatReturn?.({ ref: ports.ref, seatSwitches });
@@ -1929,7 +1929,7 @@ const runDispatchOnce = async (
         // GH-426 DM-1, DEC-12: present exactly when this attempt's terminal
         // iteration observed its resumed run from start to end.
         ...(observedRun === undefined ? {} : { observedRun }),
-        ...(ports.harnessBinding === undefined ? {} : { binding: ports.harnessBinding }),
+        ...(activeBinding === undefined ? {} : { binding: activeBinding }),
         // GH-335 F-1/F-2: the recorded outcome facts this run actually holds.
         ...(ports.harnessFacts === undefined
           ? {}
