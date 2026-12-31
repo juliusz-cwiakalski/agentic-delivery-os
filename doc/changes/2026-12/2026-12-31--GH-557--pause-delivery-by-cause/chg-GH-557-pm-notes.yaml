@@ -101,3 +101,19 @@ notes:
       @readiness-reviewer on contract revision 2.
     type: info
     date: "2026-12-31"
+  - text: >-
+      Pre-code read round 1 (reader=pre-code-reader, round=1, contract rev 2,
+      report readiness-review/readiness-iter-1.md, findings commit 310a2c3aa,
+      verdict commit b2911dc8d): NOT_READY/FAIL. Material RFIND-01
+      cross_artifact_consistency: VFACT-09/DEC-05/goal claim the metrics report
+      is the delivered GH-368 history-and-statistics export answer, but GH-368
+      is undelivered (no commits, no spec page) and OQ-01 contradicts DEC-05
+      in-contract; the choice (metrics wait entry) can stand once the premise is
+      restated. Useful RFIND-02: AC-10/PROOF-10 omit landed dependency GH-475
+      from the shared-stop-path protection list (already proven via TC-14 and
+      aggregate); accepted by PM with expiry 2027-03-31. Reopened contract on
+      RFIND-01 (commit 0ecb692108ace147d8d1101e7068e558517df6d9). Next:
+      @contract-author revision addressing RFIND-01, then lint/plan validate/
+      preflight and targeted pre-code round 2 on the delta.
+    type: info
+    date: "2026-12-31"
