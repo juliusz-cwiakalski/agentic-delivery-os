@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-421"
-revision: 10
+revision: 11
 generatedBy: "step handover"
 handovers:
   - phase: "PH-02"
@@ -114,4 +114,14 @@ handovers:
       - "Accepted RFIND-35 stale production.ts comment remains."
     nextInputs:
       - "Review round 5 after RFIND-38..40 remediation."
+    evidence: []
+  - phase: "PH-14"
+    done:
+      - "S01: TC-49 pins attempt.binding resolvedModel."
+      - "S01: expects deepseek/deepseek-reasoner, not claude-opus."
+    deviations: []
+    openRisks:
+      - "Test-only fix; reviewer round 6 confirms mutation kill."
+    nextInputs:
+      - "Reviewer round 6 PROOF-01 mutation re-run."
     evidence: []

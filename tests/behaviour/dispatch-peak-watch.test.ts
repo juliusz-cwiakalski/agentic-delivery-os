@@ -973,6 +973,14 @@ describe("GH-421 TC-49 carried open seatSwitches seed the invocation-start bindi
       expect(latest?.seatSwitches).toHaveLength(1);
       expect(latest?.seatSwitches?.[0]?.switchId).toBe("switch-seed-gh-413-pm");
       expect(latest?.seatSwitches?.[0]?.endedAt).toBeUndefined();
+      // RFIND-42: pin the effective attempt binding where it differs from the
+      // composition's frozen harness binding, so freezing attempt.binding to
+      // ports.harnessBinding fails this test.
+      expect(fixture.ports.harnessBinding?.resolvedModel).toBe("coding-plan/claude-opus");
+      const attempts = readDispatchAttempts(fixture.state.store);
+      expect(attempts.ok).toBe(true);
+      if (!attempts.ok) return;
+      expect(attempts.records.at(-1)?.binding?.resolvedModel).toBe("deepseek/deepseek-reasoner");
     } finally {
       fixture.dispose();
     }
