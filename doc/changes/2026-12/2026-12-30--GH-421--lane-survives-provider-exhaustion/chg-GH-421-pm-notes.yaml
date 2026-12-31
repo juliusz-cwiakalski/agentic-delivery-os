@@ -1017,3 +1017,50 @@ notes:
       head and records delivery.quality-gates.v1.
     type: info
     date: "2026-12-31"
+
+  - text: >-
+      Quality gates battery failed at head 621149bfc (event seq 509, gateSet
+      delivery.quality-gates.v1:tests,lint,format,typecheck,boundaries,
+      prompt-conformance,help-guide-coverage,exports-parity; boundMs=3600000
+      adaptive, elapsedMs=850534, verdict fail 0/8; log
+      tmp/tmpdir/gh421-quality-gates-2.log): pnpm lint/format:check/typecheck/
+      changeset-precheck pass; pnpm test exited 1 with 2 of 77 executed tests
+      failed: GH-585 TC-10 production pre-fence scope resolution retries a
+      transient tear and admits the resuming lease > a transient
+      (tests/behaviour/dispatch-lane-overlap-admission.test.ts) and
+      vulnerability gate > the committed lockfile has no high/critical
+      advisories (tests/checks/ci-checks.test.ts). Evidence PROOF-01..14 PASS
+      recorded. Preceding battery attempt refused admission on stale proofs;
+      refreshed all 14 candidate obligations PASS at 621149bfc/tree 728d938.
+      Retro: quality gates were run only after multiple PM-notes commits moved
+      the head and stale proofs; prevention: run final obligations and battery
+      with no intervening commits, and check environment-dependent gate tests
+      (state fence contention, advisory DB/network) before the long battery.
+      @fixer delegated to diagnose/fix the two failures; re-run battery after.
+    type: retro
+    date: "2026-12-31"
+
+  - text: >-
+      Quality gates diagnosis (@fixer): (1) GH-585 TC-10 failure was a real
+      GH-421 regression in packages/cli/src/production.ts: pre-claim
+      harnessBinding called seedSeatSubstitutionsFor, consuming a transient
+      dispatch-lane read tear before laneDeclaredScope in claim-fence retry.
+      Fix deferred seeding to after a successful claimLease;
+      tests/behaviour/dispatch-lane-overlap-admission.test.ts targeted run 3
+      pass 0 fail stable x3; dispatch-peak-watch 17 pass; daemon-production-
+      composition 24 pass; typecheck and biome pass. (2) vulnerability gate
+      failure is environmental/pre-existing: committed lockfile js-yaml@4.3.2
+      (via cosmiconfig/@commitlint dev-only chain, lockfile unchanged by
+      GH-421) now flagged high advisory "js-yaml: Uncontrolled Resource
+      Consumption" (GHSA-2xrw-5p2q-h55j, patched >=4.3.3); main-tools baseline
+      has same lockfile and failure today. NG-06 forbids lockfile changes, so
+      remediation is a time-boxed accepted-advisory entry in
+      scripts/checks/vulnerability-accepted.json (precedent GH-599/NG-06
+      lockfile constraint; GH-651 later bumped es-toolkit and removed it).
+      Decision (PM, reversible, bounded expiry): accept js-yaml advisory with
+      reason and expiresOn 2027-01-31, noting patched 4.3.3 and follow-up
+      transitive bump; irreversible owner sign-off remains at DoD. Next:
+      contract-author adds PH-15 for the accepted-advisory entry; coder
+      executes; then review round 7 for production.ts fix plus PH-15.
+    type: info
+    date: "2026-12-31"

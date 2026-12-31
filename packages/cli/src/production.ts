@@ -14492,11 +14492,11 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       harnessAgent: () => "pm",
       // The deterministic fresh-spawn title is a composition fact.
       freshTitle: (ref) => spawnTitleFor(ref),
-      harnessBinding: (ref) => {
-        // Seeding still arms the per-spawn substitution overlay for a carried
-        // open switch; the binding itself is the true bound binding, and the
-        // dispatch layer applies the carried switch from the lane record.
-        seedSeatSubstitutionsFor(ref, repository);
+      harnessBinding: (_ref) => {
+        // The binding itself is the true bound binding, and the dispatch layer
+        // applies the carried switch from the lane record. Seeding the
+        // substitution overlay happens after the claim so this pre-claim read
+        // never consumes a transient ledger tear from the claim-fence retry.
         const context = resolveBoundProfileContext();
         if (context === undefined) return undefined;
         const resolved = resolveBinding(context.profile, context.selection, "pm");
@@ -14608,7 +14608,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             sessionActivityRead: sessionActivityReadFor(settings),
             supportsSessionIntrospection: supportsSessionIntrospectionFor(),
           });
-          if (claim.ok) return claim;
+          if (claim.ok) {
+            seedSeatSubstitutionsFor(ref, repository);
+            return claim;
+          }
           if (claim.kind === "internal") {
             if (!resume) {
               return {
