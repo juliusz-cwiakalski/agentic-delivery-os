@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-557"
-revision: 15
+revision: 16
 generatedBy: "contract path-sync@0.1.0"
 title: "Pause a delivery by command on a declared cause, record the pause on the change, and resume when it ends"
 kind: "feature"
@@ -171,7 +171,6 @@ work:
       criteria: ["AC-01"]
       paths:
         - "packages/core/src/contracts/dispatch-operator.ts"
-        - "packages/core/src/contracts/dispatch.ts"
         - "packages/core/src/contracts/queue.ts"
         - "packages/core/src/contracts/status.ts"
         - "packages/core/src/contracts/owner-gate-sla.ts"
@@ -189,7 +188,6 @@ work:
           action: "Extend the contracts: widen the stop-request cause on `DispatchStopCause` (packages/core/src/contracts/dispatch-operator.ts) and the stop grammar types (packages/core/src/contracts/dispatch.ts) to the closed union with the declared `--until` rules per cause; append `maintenance` to `QUEUE_PARK_CAUSES` and add its `QUEUE_PARK_CAUSE_CONDITION_PAIRS` entry on the expiry-carrying condition type; add `parked:maintenance` to `STATUS_LANE_PARK_REASONS` (packages/core/src/contracts/status.ts) and `BOARD_PARKED_REASONS` (packages/core/src/contracts/owner-gate-sla.ts); keep every delivered member, pair and refusal shape unchanged."
           paths:
             - "packages/core/src/contracts/dispatch-operator.ts"
-            - "packages/core/src/contracts/dispatch.ts"
             - "packages/core/src/contracts/queue.ts"
             - "packages/core/src/contracts/status.ts"
             - "packages/core/src/contracts/owner-gate-sla.ts"
