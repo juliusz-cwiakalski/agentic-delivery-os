@@ -296,3 +296,36 @@ notes:
       follow-up, not silently joined.
     type: retro
     date: "2027-01-01"
+  - text: >-
+      RFIND-17 (process, material) authorized correction: the declared
+      acceptance test tests/acceptance/gh-557-pause-by-cause.acceptance.test.ts
+      was edited by a coder role in 4ab9fa3d8 during PH-07 in breach of
+      AC-12's no-coder-edit clause. At review round 1 remediation the PM
+      handed the file back to the acceptance-author, which re-validated and
+      re-authored it (commit 5e538b611): V4-2 restored as the stop-driven
+      production-composition vector (real dispatch stop --cause maintenance
+      --until, paused frame, recovery park, window-end resumed frame), V4
+      gains the source-level maintenance-wait vector, V5 gains the
+      recheck-elapsed and daemon-start owner-hold precedence checks, V8 adds
+      the automatic peak-window production park frame test; acceptance file
+      16 pass / 0 fail; the three PROOF-12 surviving mutants
+      (maintenance-wait-off, auto-park-frame-off, owner-hold-pass) are killed
+      by the acceptance suite. The file is acceptance-author-owned from here.
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      RFIND-21 evidence (reconstructed at review round 1 remediation): PH-01
+      (executor acceptance-author) wrote the declared acceptance test
+      tests/acceptance/gh-557-pause-by-cause.acceptance.test.ts before any
+      coder phase edited source; the recorded PROOF-12 base leg ERRORs with
+      unresolved-import (Cannot find package 'yaml' in the tool's merge-base
+      copy), so expected-red-on-base is not established by an obligation base
+      run and stands as a recorded limitation; the file was re-authored by
+      the acceptance-author at 5e538b611 (see the RFIND-17 entry). PH-02
+      (extend the stop cause vocabulary and grammar) landed through coder
+      steps: contracts widened (f576de8fe), stop cause vocabulary/grammar
+      (357c6f47a) and the dispatch-stop-cause / dispatch-stop-refusal test
+      extensions (cee09877c and the step commits around it); the step verify
+      commands cmd-stop-cause and cmd-stop-refusal pass.
+    type: info
+    date: "2027-01-01"
