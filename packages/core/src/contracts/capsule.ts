@@ -6,6 +6,7 @@
  * `candidates/` directory in place. Every vocabulary that the specification
  * pins is declared here exactly once and consumed everywhere else.
  */
+import type { TrackerIdentity } from "./tracker-identity.js";
 
 /** The machine schema identifier of one capsule event line (EVT-1, DM-1; GH-546 advances to v5). */
 export const CAPSULE_SCHEMA_ID = "delivery.capsule.event.v5" as const;
@@ -141,7 +142,7 @@ export const CAPSULE_PAYLOAD_FIELDS = {
   },
   "closeout.step": {
     required: ["stepId", "outcome"],
-    optional: ["detail", "filePath", "lineHash", "markerKind", "workItemRef"],
+    optional: ["detail", "filePath", "lineHash", "markerKind", "workItemRef", "trackerIdentity"],
   },
   "capsule.promotion": {
     required: ["id", "class", "decision"],
@@ -182,7 +183,7 @@ export const CAPSULE_PAYLOAD_FIELDS = {
   // step and its phase; the handover reference names the one committed file.
   "step.done": {
     required: ["step", "phase", "role"],
-    optional: ["session", "evidence", "handover"],
+    optional: ["session", "evidence", "handover", "trackerIdentity"],
   },
   // `review.finding` carries the finding record across its five-status life
   // cycle; the tool allocates the identifier in the event log (03-schemas).
@@ -597,7 +598,7 @@ export type CapsuleContractWrittenPayload = {
   readonly storedIds?: readonly string[];
 };
 
-/** The `step.done` event payload (DEC-12, 03-schemas). */
+/** The `step.done` event payload (DEC-12, 03-schemas; GH-340 additive tracker identity). */
 export type CapsuleStepDonePayload = {
   readonly step: string;
   readonly phase: string;
@@ -605,6 +606,7 @@ export type CapsuleStepDonePayload = {
   readonly session?: string;
   readonly evidence?: readonly Readonly<Record<string, unknown>>[];
   readonly handover?: string;
+  readonly trackerIdentity?: TrackerIdentity;
 };
 
 /** The `archive.created` event payload (GH-546 DEC-05). */

@@ -2,14 +2,14 @@
 id: TOOLING-TECH-STACK
 status: Draft
 created: 2026-11-01
-last_updated: 2026-12-20
+last_updated: 2026-12-30
 owners: [engineering]
 area: engineering
 document_classification: working-analysis
 links:
   related_decisions: [ADR-0003, TDR-0003, TDR-0004, TDR-0006, TDR-0007, TDR-0032, TDR-0085, TDR-0099]
-  related_changes: [GH-200, GH-222, GH-227, GH-231, GH-337, GH-336]
-summary: "Phase 3 evidence-based OSS tooling stack inventory, decision rationale, existing alternatives, compatibility limits, and validation risks."
+  related_changes: [GH-200, GH-222, GH-227, GH-231, GH-337, GH-336, GH-340]
+summary: "Phase 3 evidence-based OSS tooling stack inventory, decision rationale, existing alternatives, compatibility limits, and validation risks, reconciled for GH-340 offline production Jira tracker composition over injected transports and the M7 physical single-SQLite boundary."
 ---
 
 # OSS tooling tech stack
@@ -145,6 +145,16 @@ establish human acceptance. Retention direction is forever under Accepted
 ADR-0003; no automatic pruning/retention engine or general export/erasure sink
 is established. The declared `project` and `global` state levels are vocabulary only.
 
+**M7 physical storage boundary (GH-340).** Logical repository/product/issue
+identity and pinned authorized membership revision resolution
+(`<hostStateRoot>/product-memberships.yaml`, `delivery.products.memberships.v1`)
+run over the existing per-root durable state. GH-340 changes no state schema,
+record kind or migration; one host service behind one logical database surface
+over isolated per-root ledgers is the delivered TDR-0095 C-11 state, and **one
+physical SQLite database remains M7 work under TDR-0095 C-11**. The delivered
+SQLite binding stays a disposable index over the JSONL ledger, not the physical
+single-database store.
+
 POSIX creation/open checks require directory `0700` and files `0600`. Windows
 has an `icacls` branch with fail-closed verification, but real Windows evidence
 is explicitly platform-conditional. Config path mappings for Linux/macOS/Windows
@@ -177,10 +187,9 @@ and Node import probes do not demonstrate all three operating systems tested.
   excluded by plan rather than by provider limitation; Jira is four supported /
   seven `provider-unsupported` gapped (including `archive-tag`) with the MCP
   transport proven offline over injected child runners and transports (zero
-  network, zero live child processes) and no production Jira composition yet —
-  production composition and
-  live claim/phases/PR-link/done delivery are owed by M3-S6 and M3 EC-5
-  (GH-336,
+  network, zero live child processes) and offline production Jira tracker
+  composition wired over injected transports (GH-340) — live end-to-end
+  claim/phases/PR-link/done delivery remains owed by M3 EC-5 (GH-336,
   [TDR-0099](../decisions/TDR-0099-jira-mcp-transport-and-workflow-mapping.md));
   live conformance is read-only, not live-write parity or create/teardown evidence.
 

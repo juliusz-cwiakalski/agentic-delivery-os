@@ -42,8 +42,18 @@ const GH439_RECONCILED_PAGES = new Set([
   "doc/guides/change-lifecycle.md",
   "doc/planning/oss-tooling/milestones/m4/commands/push.md",
 ]);
+/** The GH-340 reconciled pages that were last reconciled by GH-439 now carry 2026-12-30. */
+const GH340_RECONCILED_DATE = "2026-12-30";
+const GH340_RECONCILED_PAGES = new Set([
+  "doc/spec/features/feature-adapter-reference-behavior.md",
+  "doc/spec/features/feature-config-layer.md",
+]);
 const expectedReconciledDate = (page: string, fallback: string): string =>
-  GH439_RECONCILED_PAGES.has(page) ? GH439_RECONCILED_DATE : fallback;
+  GH340_RECONCILED_PAGES.has(page)
+    ? GH340_RECONCILED_DATE
+    : GH439_RECONCILED_PAGES.has(page)
+      ? GH439_RECONCILED_DATE
+      : fallback;
 
 type PhraseRow = {
   readonly page?: string;
@@ -14756,7 +14766,7 @@ const GH658_FRONT_MATTER: readonly {
   },
   {
     page: "doc/spec/features/feature-state-layer.md",
-    lastUpdated: "2026-12-29",
+    lastUpdated: "2026-12-30",
     keepsRelatedChanges: ["GH-586", "GH-614"],
     needsTdr0098: false,
   },
@@ -15165,7 +15175,7 @@ const GH599_FRONT_MATTER: readonly {
   {
     page: "doc/spec/features/feature-capsule.md",
     distribution: "internal",
-    lastUpdated: "2026-12-23",
+    lastUpdated: "2026-12-30",
     tracesChange: true,
   },
   {
@@ -15195,7 +15205,7 @@ const GH599_FRONT_MATTER: readonly {
   {
     page: "doc/spec/features/feature-closeout.md",
     distribution: "internal",
-    lastUpdated: "2026-12-23",
+    lastUpdated: "2026-12-30",
     tracesChange: true,
   },
   {
@@ -16202,7 +16212,7 @@ const GH586_ROWS: readonly Gh586Row[] = [
   },
   {
     page: "doc/spec/features/feature-closeout.md",
-    lastUpdated: "2026-12-23",
+    lastUpdated: "2026-12-30",
     required: [
       "**Uncommitted files preserved.**",
       "`<state root>/closeout-lane-files/<workItemRef>/`",
@@ -16233,7 +16243,7 @@ const GH586_ROWS: readonly Gh586Row[] = [
   },
   {
     page: "doc/spec/features/feature-capsule.md",
-    lastUpdated: "2026-12-23",
+    lastUpdated: "2026-12-30",
     required: [
       "Closeout also appends one pr completion `phase.transition` under the `phase` writer before the terminal `capsule.closed`",
       "when the capsule is open, no pr completion is present and a delivery request was observed",
@@ -16256,7 +16266,7 @@ const GH586_ROWS: readonly Gh586Row[] = [
   },
   {
     page: "doc/spec/features/feature-state-layer.md",
-    lastUpdated: "2026-12-29",
+    lastUpdated: "2026-12-30",
     required: [
       "**Closeout lane-file destination:**",
       "`<state root>/closeout-lane-files/<workItemRef>/`",
@@ -17318,13 +17328,13 @@ const GH672_FRONT_MATTER: readonly {
     page: GH672_ADAPTER_PORTS_SPEC,
     distribution: "internal",
     metadata: true,
-    lastUpdated: "2026-12-29",
+    lastUpdated: "2026-12-30",
   },
   {
     page: GH672_PROVIDER_SEEDS_SPEC,
     distribution: "internal",
     metadata: true,
-    lastUpdated: "2026-12-23",
+    lastUpdated: "2026-12-30",
   },
   { page: GH672_M6_ARCHIVE_PAGE, distribution: "redistributable", metadata: false },
 ];
@@ -17653,7 +17663,7 @@ const GH677_ROWS: readonly Gh677Row[] = [
       "verification checks the target SHA and the create-path read-back message",
     ],
     distribution: "internal",
-    lastUpdated: "2026-12-29",
+    lastUpdated: "2026-12-30",
     relatedChanges: ["GH-496", "GH-336", "GH-672", "GH-677"],
   },
 ];
@@ -18444,7 +18454,7 @@ const GH669_ROWS: readonly Gh669Row[] = [
     ],
     distribution: "internal",
     metadata: true,
-    lastUpdated: "2026-12-29",
+    lastUpdated: "2026-12-30",
   },
   {
     page: GH669_VERIFY_GATES_SPEC,
@@ -18736,7 +18746,7 @@ const GH593_GLOBAL_STALE = [
 const GH593_ROWS: readonly Gh593Row[] = [
   {
     page: "doc/spec/features/feature-state-layer.md",
-    lastUpdated: "2026-12-29",
+    lastUpdated: "2026-12-30",
     required: [
       "Resource accounting is not a state record",
       "`<projectStateRoot>/resource-accounting/<changeRef>/resource-accounting.jsonl`",
@@ -19017,7 +19027,7 @@ const GH593_ROWS: readonly Gh593Row[] = [
   },
   {
     page: "doc/spec/features/feature-config-layer.md",
-    lastUpdated: "2026-12-29",
+    lastUpdated: "2026-12-30",
     required: [
       "## The resources configuration branch",
       "`resources.enabled`",
@@ -19055,7 +19065,7 @@ const GH593_ROWS: readonly Gh593Row[] = [
   },
   {
     page: "doc/spec/features/feature-adapter-reference-behavior.md",
-    lastUpdated: "2026-12-29",
+    lastUpdated: "2026-12-30",
     required: [
       "169 configuration keys",
       "additive `resources` branch after `compaction`",
@@ -19642,7 +19652,7 @@ const GH660_FRONT_MATTER: readonly {
 }[] = [
   {
     page: "doc/spec/features/feature-config-layer.md",
-    lastUpdated: "2026-12-29",
+    lastUpdated: "2026-12-30",
     keepsRelatedChanges: ["GH-173", "GH-669"],
     needsTdr0098: true,
   },
@@ -19802,10 +19812,10 @@ describe("GH-660 TC-20 both overlay specs state the admission projection and the
     const failures: string[] = [];
     const staleDate = (target: string): string | undefined =>
       target === page
-        ? original.replace("last_updated: 2026-12-29", "last_updated: 2026-12-23")
+        ? original.replace("last_updated: 2026-12-30", "last_updated: 2026-12-23")
         : pageText(target);
     if (
-      !gh660FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-29")
+      !gh660FrontMatterViolations(staleDate).join("\n").includes("last_updated is not 2026-12-30")
     ) {
       failures.push("a stale last_updated was not detected");
     }
@@ -20052,7 +20062,7 @@ const GH667_FRONT_MATTER: readonly {
   },
   {
     page: GH667_STATE_LAYER_PAGE,
-    lastUpdated: "2026-12-29",
+    lastUpdated: "2026-12-30",
     distribution: "internal",
     keepsRelatedChanges: ["GH-568", "GH-586"],
     needsTdr0098: false,
@@ -21831,7 +21841,7 @@ export const gh566DocViolations = (
 };
 
 const GH566_FRONT_MATTER_DATES: Readonly<Record<string, string>> = {
-  "doc/spec/features/feature-config-layer.md": "2026-12-29",
+  "doc/spec/features/feature-config-layer.md": "2026-12-30",
   "doc/spec/features/feature-harness-adapters.md": "2026-12-29",
   "doc/spec/features/feature-doctor.md": "2026-12-29",
 };
@@ -22117,10 +22127,10 @@ describe("GH-566 TC-09 the reconciled docs, pins and changeset state the declare
     const original = read(target);
     const stale = (page: string): string | undefined =>
       page === target
-        ? original.replace("last_updated: 2026-12-29", "last_updated: 2026-12-25")
+        ? original.replace("last_updated: 2026-12-30", "last_updated: 2026-12-25")
         : pageText(page);
     expect(gh566FrontMatterViolations(GH566_FRONT_MATTER_PAGES, stale).join("\n")).toContain(
-      `${target}: last_updated is not 2026-12-29`,
+      `${target}: last_updated is not 2026-12-30`,
     );
     const withoutGh566 = (page: string): string | undefined =>
       page === target ? original.replace('"GH-566"', '"GH-999"') : pageText(page);
@@ -22368,7 +22378,7 @@ const GH567_RECONCILED_DOCS: readonly Gh567ReconciledDoc[] = [
   {
     page: "doc/spec/features/feature-config-layer.md",
     distribution: "internal",
-    lastUpdated: "2026-12-29",
+    lastUpdated: "2026-12-30",
     keepsRelatedChanges: ["GH-528", "GH-660"],
     checksRelated: true,
   },
@@ -22755,7 +22765,7 @@ const GH555_ROWS: readonly Gh555Row[] = [
   {
     page: "doc/spec/features/feature-config-layer.md",
     distribution: "internal",
-    lastUpdated: "2026-12-29",
+    lastUpdated: "2026-12-30",
     required: [
       "harness.mode | string | managed-background-service",
       "The declared integration mode; the closed set is per-invocation-private-server (--standalone), managed-background-service (client run/session without --standalone, reusing the harness-owned shared background service), and running-server-client (--server/api)",
@@ -22830,6 +22840,7 @@ const GH555_ROWS: readonly Gh555Row[] = [
   {
     page: "doc/spec/features/feature-adapter-conformance.md",
     distribution: "internal",
+    lastUpdated: "2026-12-30",
     required: [
       "mode-unavailable (a declared-but-refused running-server-client request is unavailable and the refusal names the requested mode and both supported modes, while managed-background-service is the delivered default and per-invocation-private-server remains supported and selectable)",
     ],
@@ -24067,14 +24078,23 @@ export const gh396DecisionViolations = (
   ) {
     failures.push("decision register: missing Proposed ADR-0016 binding row");
   }
-  if (!/^last_updated:\s*2026-12-29\s*$/mu.test(register)) {
-    failures.push("decision register: last_updated is not 2026-12-29");
+  if (!/^last_updated:\s*2026-12-30\s*$/mu.test(register)) {
+    failures.push("decision register: last_updated is not 2026-12-30");
   }
   const adr15 = pageText("doc/decisions/ADR-0015-batch-landing-policy.md");
   if (adr15 === undefined || !/batch/iu.test(adr15) || adr15.includes("ADR-0016")) {
     failures.push("ADR-0015 batch-landing-policy record is missing or edited");
   }
   return failures;
+};
+
+const GH396_SPEC_DATES: Readonly<Record<string, string>> = {
+  "doc/spec/features/feature-config-layer.md": "2026-12-30",
+  "doc/spec/features/feature-adapter-ports.md": "2026-12-30",
+  "doc/spec/features/feature-projects.md": "2026-12-30",
+  "doc/spec/features/feature-project-groups.md": "2026-12-30",
+  "doc/spec/features/feature-vocabulary-conformance.md": "2026-12-29",
+  "doc/spec/features/feature-adapter-reference-behavior.md": "2026-12-30",
 };
 
 export const gh396SpecViolations = (pageText: (page: string) => string | undefined): string[] => {
@@ -24087,8 +24107,9 @@ export const gh396SpecViolations = (pageText: (page: string) => string | undefin
     }
     if (!text.includes("GH-396")) failures.push(`${page}: missing GH-396 reference`);
     if (!text.includes("169")) failures.push(`${page}: missing 169 configuration-key count`);
-    if (!/^last_updated:\s*2026-12-29\s*$/mu.test(text)) {
-      failures.push(`${page}: last_updated is not 2026-12-29`);
+    const expectedDate = GH396_SPEC_DATES[page] ?? "2026-12-29";
+    if (!new RegExp(`^last_updated:\\s*${expectedDate}\\s*$`, "mu").test(text)) {
+      failures.push(`${page}: last_updated is not ${expectedDate}`);
     }
     if (!/related_changes:[^\n]*GH-396/u.test(text)) {
       failures.push(`${page}: related_changes does not include GH-396`);
@@ -24157,7 +24178,7 @@ describe("GH-396 TC-12 credentials guide, ADR-0016, reconciled specs and changes
     expect(gh396DecisionViolations(pageText)).toEqual([]);
   });
 
-  test("the six reconciled specs carry GH-396, 169 keys and 2026-12-29 dates", () => {
+  test("the six reconciled specs carry GH-396, 169 keys and current reconciled dates", () => {
     expect(gh396SpecViolations(pageText)).toEqual([]);
   });
 
@@ -24186,10 +24207,10 @@ describe("GH-396 TC-12 credentials guide, ADR-0016, reconciled specs and changes
     expect(
       gh396SpecViolations((page) =>
         page === "doc/spec/features/feature-config-layer.md"
-          ? (pageText(page) ?? "").replace("last_updated: 2026-12-29", "last_updated: 2026-12-26")
+          ? (pageText(page) ?? "").replace("last_updated: 2026-12-30", "last_updated: 2026-12-26")
           : pageText(page),
       ).join("\n"),
-    ).toContain("doc/spec/features/feature-config-layer.md: last_updated is not 2026-12-29");
+    ).toContain("doc/spec/features/feature-config-layer.md: last_updated is not 2026-12-30");
     expect(gh396ChangesetViolations(undefined).join("\n")).toContain(
       `missing changeset: ${GH396_CHANGESET}`,
     );
@@ -24359,6 +24380,470 @@ describe("GH-721 the reconciled specs pin round-start refresh, stale distinctnes
       }
     }
     expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * GH-340 TC-12 — the thirteen reconciled current-truth pages state per-product
+ * integrations and data-only validation, qualified and legacy work-item
+ * identity, routing and closed typed refusals with zero provider calls, the
+ * pinned authorized membership revision, logical issue identity with clone
+ * collapse, additive trackerIdentity in events and history, the unchanged
+ * 169-key catalog, truthful offline production Jira tracker composition with
+ * live M3 EC-5 still owed, and the physical single-SQLite M7 boundary under
+ * TDR-0095 C-11; prior phrases and front matter stay preserved where true.
+ */
+const GH340_PAGES = [
+  "doc/overview/architecture-overview.md",
+  "doc/overview/tech-stack.md",
+  "doc/overview/ubiquitous-language.md",
+  "doc/spec/features/feature-adapter-conformance.md",
+  "doc/spec/features/feature-adapter-ports.md",
+  "doc/spec/features/feature-adapter-reference-behavior.md",
+  "doc/spec/features/feature-capsule.md",
+  "doc/spec/features/feature-closeout.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-project-groups.md",
+  "doc/spec/features/feature-projects.md",
+  "doc/spec/features/feature-provider-client-seeds.md",
+  "doc/spec/features/feature-state-layer.md",
+] as const;
+
+type Gh340Row = {
+  readonly page: string;
+  readonly distribution?: string;
+  readonly required: readonly string[];
+  readonly keepsRelatedChanges: readonly string[];
+};
+
+const GH340_STALE_PHRASES: readonly string[] = [
+  "No production composition constructs or wires a Jira client",
+  "no production composition constructs or wires a Jira client",
+  "no production composition constructs",
+  "wires a Jira client",
+  "no production Jira composition yet",
+  "No shipped command composes a GitLab or Jira client yet",
+] as const;
+
+const GH340_ROWS: readonly Gh340Row[] = [
+  {
+    page: "doc/overview/architecture-overview.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-336", "GH-420"],
+    required: [
+      "closed product integration kinds, qualified and legacy carriers, the closed tracker.* refusal codes, membership revision and issue identity types",
+      "GH-340 tracker identity validation, routing, membership revision and logical issue identity model",
+      "offline production tracker composition wiring the GitHub Issues and Jira backlog adapters over injected transports",
+      "live M3 EC-5 end-to-end Jira delivery remains owed",
+      "GH-340 wires offline production Jira tracker composition over injected transports alongside GitHub Issues routing through the production tracker composition",
+      "no workflow-state→delivery-alias mirror consumes WORKFLOW_TRACKER_COLUMNS",
+      "live end-to-end claim/phases/PR-link/done delivery remains owed by M3 EC-5",
+      "GH-340 resolves logical repository/product/issue identity and the pinned authorized membership revision (<hostStateRoot>/product-memberships.yaml, delivery.products.memberships.v1) over the existing per-root state and adds no state schema, record kind or migration",
+      "one physical SQLite database behind one host service remains M7 work under TDR-0095 C-11",
+      "routes each resolved tracker identity to exactly one GitHub Issues or Jira backlog adapter over injected transports with closed tracker.* refusals and zero provider calls",
+    ],
+  },
+  {
+    page: "doc/overview/tech-stack.md",
+    keepsRelatedChanges: ["GH-336", "GH-337"],
+    required: [
+      "GH-340 offline production Jira tracker composition over injected transports and the M7 physical single-SQLite boundary",
+      "Logical repository/product/issue identity and pinned authorized membership revision resolution (<hostStateRoot>/product-memberships.yaml, delivery.products.memberships.v1) run over the existing per-root durable state",
+      "GH-340 changes no state schema, record kind or migration",
+      "one host service behind one logical database surface over isolated per-root ledgers is the delivered TDR-0095 C-11 state",
+      "one physical SQLite database remains M7 work under TDR-0095 C-11",
+      "offline production Jira tracker composition wired over injected transports (GH-340)",
+      "live end-to-end claim/phases/PR-link/done delivery remains owed by M3 EC-5",
+    ],
+  },
+  {
+    page: "doc/overview/ubiquitous-language.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-404", "GH-406"],
+    required: [
+      "per-product, data-only integrations",
+      "qualified carriers jira:<KEY> and github:<owner>/<repo>#<number> beside the unchanged legacy PREFIX-N grammar",
+      "Every work item resolves to exactly one container or refuses typed",
+      "never the clone identity",
+      "two clones of one repository collapse to one logical identity",
+      "trackerIdentity",
+      "closeout.step/step.done payloads",
+      "without a schema bump",
+      "<hostStateRoot>/product-memberships.yaml",
+      "delivery.products.memberships.v1",
+      "deterministic revision digest over the product declaration",
+      "authorized: true",
+      "closed tracker.* refusals with zero provider calls",
+      "physical single SQLite database remains M7 work under TDR-0095 C-11",
+      "no state schema or record-kind change",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-adapter-conformance.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-555", "GH-336"],
+    required: [
+      "GH-340 multi-tracker routing, pinned authorized membership revision, logical issue identity and additive tracker identity behaviour coverage",
+      "GH-340 wires offline production tracker composition over injected transports (GitHub Issues and Jira backlog)",
+      "closed tracker.* refusal matrix with zero provider calls and zero event/history writes over counting transports",
+      "<hostStateRoot>/product-memberships.yaml",
+      "delivery.products.memberships.v1",
+      "logical issue identity with clone collapse (repository identity plus tracker container plus numeric issue ID)",
+      "additive optional trackerIdentity on events/history with capsule v5 unchanged",
+      "no workflow-state→delivery-alias lifecycle mirror consumes WORKFLOW_TRACKER_COLUMNS",
+      "no lifecycle consumer posts a PR/MR link",
+      "live end-to-end claim/phases/PR-link/done delivery remains owed by M3 EC-5",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-adapter-ports.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-396", "GH-677"],
+    required: [
+      "packages/core/src/contracts/tracker-identity.ts",
+      "Per-product integration block",
+      "jira:<JIRA_KEY>",
+      "github:<owner>/<repo>#<number>",
+      "unchanged legacy PREFIX-N grammar",
+      "Composition is per product, never per member",
+      "the 169-key catalog stay unchanged",
+      "TRACKER_ROUTING_ERROR_CODES",
+      "tracker.ambiguous",
+      "tracker.binding-missing",
+      "tracker.membership-unauthorized",
+      "tracker.identity-invalid",
+      "tracker.transfer-ambiguous",
+      "zero provider calls and writes no event or history record",
+      "no operation falls back to another tracker, and code-host operations never route to a backlog tracker",
+      "two repositories with the same numeric issue ID produce distinct identities, two clones of one repository with different clone key or root collapse to one logical identity",
+      "<hostStateRoot>/product-memberships.yaml",
+      "delivery.products.memberships.v1",
+      "whose authorized is true",
+      "tracker.membership-unauthorized on an absent, malformed, unparsable, unpinned, unauthorized or digest-mismatched document",
+      "committed manifest cannot authorize itself, the host credentials file still refuses integrations",
+      "Additive tracker identity",
+      "no state record kind, schema constant, capsule schema bump or migration is added",
+      "packages/cli/src/tracker-composition.ts",
+      "createProductionTrackerComposition",
+      "wires the GitHub Issues and Jira backlog adapters over injected transports",
+      "live M3 EC-5 end-to-end Jira delivery remains out of scope",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-adapter-reference-behavior.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-396", "GH-593"],
+    required: [
+      "One product declares its tracker composition once through the optional per-product integrations block",
+      "The block is data only",
+      "credential-role string only (omitted selects the default role)",
+      "unknown kinds, unknown fields, credential source/material and host trust/approval fields",
+      "composition is per product and never per member",
+      "existing 169-key catalog integrations.<kind> branch stays accepted",
+      "tracker.ambiguous",
+      "<hostStateRoot>/product-memberships.yaml",
+      "delivery.products.memberships.v1",
+      "deterministic revision digest over the canonical product declaration",
+      "authorized: true",
+      "tracker.membership-unauthorized",
+      "committed manifest never approves a host",
+      "additive qualified carriers",
+      "jira:<JIRA_KEY>",
+      "github:<owner>/<repo>#<number>",
+      "unchanged legacy PREFIX-N grammar",
+      "two repositories with the same numeric issue ID produce distinct identities, two clones of one repository collapse to one logical identity",
+      "closed refusal set is tracker.ambiguous, tracker.binding-missing, tracker.membership-unauthorized, tracker.identity-invalid and tracker.transfer-ambiguous",
+      "every refusal returns its typed error with zero provider calls and no event or history write",
+      "no cross-tracker fallback and no code-host operation routed to a backlog tracker",
+      "tracker.transfer-ambiguous with zero provider calls",
+      "Resolved TrackerIdentity",
+      "closeout.step and step.done",
+      "delivery.capsule.event.v5",
+      "no migration or rewrite exists",
+      "GH-340 wires offline production Jira tracker composition over injected transports through the production tracker composition alongside GitHub Issues routing",
+      "live end-to-end claim/phases/PR-link/done delivery remains owed by M3 EC-5",
+      "no state schema, record-kind or migration change; one physical SQLite database behind one host service remains M7 work under TDR-0095 C-11",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-capsule.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-586", "GH-599"],
+    required: [
+      "Additive tracker identity (GH-340)",
+      "trackerIdentity",
+      "optional additive payload key on closeout.step and step.done only",
+      "CAPSULE_SCHEMA_ID stays delivery.capsule.event.v5",
+      "accepted v1-v5 schema ids stay accepted",
+      "seventeen event kinds, eight writers, required payload fields and every other kind's payload key set stay unchanged",
+      "no schema constant, record kind or migration enters the state-additivity baseline",
+      "Old events without the field parse unchanged and are never rewritten",
+      "written only after unique tracker resolution (refusals write nothing), and carries no secret or absolute host path",
+      "repository identity plus tracker container plus numeric issue ID, excluding clone identity",
+      "The GH-340 additive trackerIdentity is an optional payload field only; it adds no event kind, writer, schema constant or state record kind",
+      "one physical SQLite database remains M7 work under TDR-0095 C-11",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-closeout.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-586", "GH-599"],
+    required: [
+      "GH-340 additive optional trackerIdentity on CrossRepositoryCloseoutObservation and CloseoutOperationRecord with no record-kind or schema change",
+      "GH-340 adds an additive optional trackerIdentity ({kind, host, scope, repositoryId}) to the record contract",
+      "written only after unique tracker resolution and carrying no secret or absolute host path",
+      "records without the field parse unchanged, no new record kind or schema identity enters the state-additivity baseline, and no migration or rewrite exists",
+      "an old observation without the field plans unchanged, a refusal writes nothing, and no field is synthesized",
+      "additive qualified tracker carriers (jira:<KEY>, github:<owner>/<repo>#<number>) and legacy PREFIX-N resolution",
+      "GH-340 wires offline production Jira tracker composition over injected transports through the production tracker composition alongside GitHub Issues routing",
+      "createJiraClient is constructed by that production tracker composition over the injected transport",
+      "no lifecycle consumer posts a PR/MR link",
+      "live end-to-end claim/phases/PR-link/done delivery remains owed by M3 EC-5",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-config-layer.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-396", "GH-669"],
+    required: [
+      "The product declaration document (<configDirectoryName>/products.local.yaml live, legacy projects.yaml read) carries two things that are not members of this seven-layer stack: the optional per-product integrations block and the operator-local membership declaration",
+      "The per-product integrations block declares tracker composition per product",
+      "is data only",
+      "credential is a host credential-profile role string (omitted selects the worker default role), never a source key or secret material, and no host trust or approval field is accepted",
+      "Unknown integration kinds and unknown fields are refused by dotted field as projects.config-invalid",
+      "composition is per product, never per member",
+      "refused as typed tracker.ambiguous ambiguity naming the conflicting field",
+      "the ordinary production catalog stays at 169 configuration keys",
+      "<hostStateRoot>/product-memberships.yaml",
+      "delivery.products.memberships.v1",
+      "not in any configuration layer and outside the state store",
+      "host credentials file still accepts only credentials and bindings and refuses integrations",
+      "resolution uses only a pinned authorized snapshot whose revision digest matches the product declaration",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-project-groups.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-396", "GH-408"],
+    required: [
+      "Per-product tracker composition (GH-340)",
+      "Host-layer pinned membership revision (GH-340)",
+      "site (non-empty), projects (non-empty unique list of Jira project keys matching ^[A-Z][A-Z0-9]*$), optional credential",
+      "host (non-empty), owner (non-empty), repos (non-empty unique list of repository names), optional credential",
+      "unknown integration kinds, unknown fields, any credential source or material field, and any host trust or approval field are refused by dotted field as projects.config-invalid",
+      "A committed manifest requests a role and never supplies a secret or approves a host",
+      "Composition is per product, never per member",
+      "accepted unchanged at 169 catalog keys",
+      "typed tracker.ambiguous ambiguity naming the conflicting field",
+      "<hostStateRoot>/product-memberships.yaml",
+      "delivery.products.memberships.v1",
+      "64-hex revision digest over the canonical product declaration",
+      "authorized: true",
+      "refuses an absent, malformed, unparsable, unpinned or unauthorized snapshot, or a revision-digest mismatch, as typed tracker.membership-unauthorized with zero provider calls",
+      "A committed manifest cannot authorize itself or approve a host, live manifest drift never silently changes resolution, and the host credentials file still refuses integrations",
+      "GH-340 adds no new CLI command or state record kind",
+      "portable manifest import and pinning belong to GH-401",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-projects.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-396", "GH-408"],
+    required: [
+      "Repository identity and the pinned membership revision (GH-340)",
+      "a logical identity carried through the pinned authorized membership revision at <host root>/product-memberships.yaml (schema delivery.products.memberships.v1)",
+      "deterministic 64-hex revision digest over the canonical product declaration",
+      "authorized: true",
+      "A repository identity is never the clone identity: two clones of one repository share one repository identity, while two repositories carry distinct identities even when their tracker issue numbers coincide",
+      "The host credentials file still refuses integrations and the committed product manifest cannot authorize itself or approve a host",
+      "refuses an absent, malformed, unparsable, unpinned or unauthorized snapshot, or a revision-digest mismatch, as typed tracker.membership-unauthorized with zero provider calls",
+      "Live manifest drift never silently changes resolution",
+      "The logical issue identity composes this repository identity with the resolved tracker container and numeric issue ID",
+      "closed tracker.* refusals and zero-call guarantees",
+      "GH-340 changes no packages/core/src/state/** path, no state record kind, schema version or migration, adds no daemon or host service",
+      "one host service and one logical database surface over isolated per-root ledgers is the delivered TDR-0095 C-11 state",
+      "one physical SQLite database behind one host service remains M7 work under TDR-0095 C-11 and GH-417 OQ-01",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-provider-client-seeds.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-336", "GH-672"],
+    required: [
+      "Offline-vs-EC-5 boundary",
+      "GH-340 wires offline production tracker composition over injected transports",
+      "createTrackerComposition and createProductionTrackerComposition",
+      "GitHub Issues and Jira backlog adapters behind the pure tracker router and pinned authorized membership revision",
+      "<hostStateRoot>/product-memberships.yaml",
+      "delivery.products.memberships.v1",
+      "select the credential role through the existing host binding, product request and default role selection",
+      "route reads and writes to exactly one resolved tracker container with no cross-tracker fallback",
+      "Every refusal returns the closed tracker.* error with zero provider calls and no event or history write",
+      "No workflow-state→delivery-alias lifecycle mirror consumes WORKFLOW_TRACKER_COLUMNS",
+      "no lifecycle consumer posts a PR/MR link",
+      "live end-to-end claim/phases/PR-link/done delivery remains owed by M3 EC-5",
+      "GH-340 production tracker composition composes the Jira client over its injected provider transport alongside the GitHub Issues adapter",
+      "no shipped CLI command routes a user-facing command through that composition yet",
+      "a GitLab or Jira transport selection remains composition data a caller supplies",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-state-layer.md",
+    distribution: "internal",
+    keepsRelatedChanges: ["GH-586", "GH-614"],
+    required: [
+      "Physical storage boundary and logical identity (GH-340)",
+      "GH-340 resolves logical repository, tracker-container and issue identity and the pinned authorized membership revision over the existing per-root durable state",
+      "changes no packages/core/src/state/** path, adds no state record kind, key prefix, schema identity or payload schema constant, bumps no schema version and introduces no migration",
+      "state-additivity baseline stays unchanged",
+      "<host root>/product-memberships.yaml",
+      "delivery.products.memberships.v1",
+      "its reader refuses an absent, malformed, unpinned, unauthorized or digest-mismatched snapshot as tracker.membership-unauthorized with zero provider calls",
+      "committed manifest cannot authorize a host",
+      "two repositories with the same numeric issue ID distinct and two clones of one repository collapse to one logical identity",
+      "One host service and one logical database surface over isolated per-root ledgers, snapshots and change shards is the delivered TDR-0095 C-11 state",
+      "One physical SQLite database behind one host service remains M7 work under TDR-0095 C-11",
+      "delivered SQLite driver stays a disposable index over the per-root JSONL ledger",
+      "optional additive trackerIdentity carried on closeout observations and capsule closeout.step/step.done payloads rides those existing contracts with no new state record kind or schema",
+    ],
+  },
+];
+
+const gh340DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+
+export const gh340DocViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = GH340_ROWS.map((row) => row.page).sort();
+  if (JSON.stringify(declared) !== JSON.stringify([...GH340_PAGES].sort())) {
+    failures.push("GH-340 page set is not the thirteen declared goal.docs pages");
+  }
+  for (const row of GH340_ROWS) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = gh340DocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(gh340DocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of GH340_STALE_PHRASES) {
+      if (normalized.includes(gh340DocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh340FrontMatterViolations = (
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of GH340_ROWS) {
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const parsed = gh586FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.last_updated) !== "2026-12-30") {
+      failures.push(`${row.page}: last_updated is not 2026-12-30`);
+    }
+    if (row.distribution !== undefined && String(parsed.ados_distribution) !== row.distribution) {
+      failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const related = Array.isArray(links.related_changes) ? links.related_changes.map(String) : [];
+    if (!related.includes("GH-340")) {
+      failures.push(`${row.page}: related_changes does not include GH-340`);
+    }
+    for (const kept of row.keepsRelatedChanges) {
+      if (!related.includes(kept)) {
+        failures.push(`${row.page}: related_changes lost prior entry ${kept}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-340 TC-12 the thirteen reconciled docs state multi-tracker composition, identity, routing and boundaries", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the thirteen goal docs carry every required phrase, no stale production-composition claim and reconciled front matter", () => {
+    expect(GH340_ROWS).toHaveLength(13);
+    expect(gh340DocViolations(pageText)).toEqual([]);
+    expect(gh340FrontMatterViolations(pageText)).toEqual([]);
+  });
+
+  test("a removed required phrase or injected stale production-composition claim fails by name", () => {
+    const failures: string[] = [];
+    for (const row of GH340_ROWS) {
+      const original = pageText(row.page) ?? "";
+      const flatOriginal = gh340DocText(original);
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page
+            ? withoutPhrase(flatOriginal, gh340DocText(phrase))
+            : pageText(page);
+        const found = gh340DocViolations(injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of GH340_STALE_PHRASES) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh340DocViolations(injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("front matter mutations fail by name for date, GH-340, lost prior entry and altered distribution", () => {
+    const target = "doc/spec/features/feature-state-layer.md";
+    const original = pageText(target) ?? "";
+    const stale = (page: string): string | undefined =>
+      page === target
+        ? original.replace("last_updated: 2026-12-30", "last_updated: 2026-12-29")
+        : pageText(page);
+    expect(gh340FrontMatterViolations(stale).join("\n")).toContain(
+      `${target}: last_updated is not 2026-12-30`,
+    );
+    const missingChange = (page: string): string | undefined =>
+      page === target ? original.replace('"GH-340"', '"GH-000"') : pageText(page);
+    expect(gh340FrontMatterViolations(missingChange).join("\n")).toContain(
+      `${target}: related_changes does not include GH-340`,
+    );
+    const lostPrior = (page: string): string | undefined =>
+      page === target ? original.replace('"GH-586"', '"GH-000"') : pageText(page);
+    expect(gh340FrontMatterViolations(lostPrior).join("\n")).toContain(
+      `${target}: related_changes lost prior entry GH-586`,
+    );
+    const wrongDistribution = (page: string): string | undefined =>
+      page === target
+        ? original.replace("ados_distribution: internal", "ados_distribution: redistributable")
+        : pageText(page);
+    expect(gh340FrontMatterViolations(wrongDistribution).join("\n")).toContain(
+      `${target}: ados_distribution is not preserved as internal`,
+    );
   });
 });
 

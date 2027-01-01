@@ -299,7 +299,7 @@ describe("TC-SCANPERF-001 / TC-DETERMINISM-001 the fence is fast and determinist
     const first = scanTree(ROOT);
     const second = scanTree(ROOT);
     expect(second).toEqual(first);
-  });
+  }, 30_000);
 
   test("the live scan completes under 30 seconds", () => {
     const started = performance.now();

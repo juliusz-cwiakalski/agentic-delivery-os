@@ -3,13 +3,13 @@ ados_distribution: internal
 id: TOOLING-UBIQUITOUS-LANGUAGE
 status: Draft
 created: 2026-11-02
-last_updated: 2026-11-25
+last_updated: 2026-12-30
 owners: [engineering]
 area: domain
 document_classification: working-analysis
 links:
-  related_changes: [GH-200, GH-231, GH-225, GH-233, GH-232, GH-234, GH-240, GH-309, GH-406, GH-404]
-summary: "Thin tooling vocabulary relationship map and disambiguation draft for Gate 4."
+  related_changes: [GH-200, GH-231, GH-225, GH-233, GH-232, GH-234, GH-240, GH-309, GH-406, GH-404, GH-340]
+summary: "Thin tooling vocabulary relationship map and disambiguation draft for Gate 4, amended for the GH-340 multi-tracker per-product vocabulary (per-product data-only integrations, qualified and legacy work-item references, tracker containers, repository identity, logical issue identity and pinned authorized membership revision)."
 ---
 
 # Tooling ubiquitous language
@@ -62,6 +62,13 @@ the identity or checkout layer owns it.
 | Work item | A ticket. | Durable in the tracker |
 | Clone identity | The identity minted once per clone into the git-directory marker, shared by the main checkout and every linked worktree of that clone. | Per clone |
 | Product key | A product's own key: `productKey` in the live local `products.local.yaml` layer, the legacy spelling `groupKey` in `projects.yaml`, and `product.key` in the portable manifest (GH-401); the contract names keep the *declared* qualifier while the legacy names exist. | Durable |
+| Product integration | The optional per-product, data-only `integrations` block in the product declaration document (`products.local.yaml` live, legacy `projects.yaml` read): Jira `site`/`projects`/optional `credential`, GitHub and GitLab `host`/`owner`/`repos`/optional `credential`. `credential` is a credential-profile role string only (omitted selects `default`), never a source or secret material, and no host trust or approval field exists; composition is per product, never per member. | Durable in the product declaration |
+| Work item reference | The additive qualified carriers `jira:<KEY>` and `github:<owner>/<repo>#<number>` beside the unchanged legacy `PREFIX-N` grammar; a qualified reference compares by tracker identity, and a legacy reference resolves only when one declared tracker container matches. | Durable in the tracker |
+| Tracker container | One tracker destination: the closed tracker kind (`github` Issues or `jira` backlog), its host or Jira site, and its scope (the Jira project key or `owner/repo`). Every work item resolves to exactly one container or refuses typed. | Durable in the product integration |
+| Repository identity | The logical identity of one repository carried in the pinned authorized membership revision (`repositoryId`, `name`, optional `roots` and `cloneKeys`), never the clone identity. Two clones of one repository share one repository identity; two repositories stay distinct even with the same numeric issue ID. | Durable per product membership |
+| Issue identity | The logical issue identity `repository identity + tracker container + numeric issue ID`. Clone identity is excluded, so two repositories with the same numeric issue ID are distinct and two clones of one repository collapse to one logical identity. | Durable in the tracker |
+| Tracker identity | The resolved `{kind, host, scope, repositoryId}` for one work item, recorded additively and optionally as `trackerIdentity` on capsule `closeout.step`/`step.done` payloads and closeout observation/history records without a schema bump. | Durable evidence |
+| Membership revision | The host-layer pinned authorized per-product snapshot at `<hostStateRoot>/product-memberships.yaml` (`delivery.products.memberships.v1`): product key, deterministic revision digest over the product declaration, `authorized: true`, repository identities and integrations. Resolution uses only a pinned snapshot whose digest matches and which the worker authorized; a committed manifest never approves a host. | Per worker (host) |
 
 The owner's vocabulary amendment (comment 7138707234) fixes the table's nouns:
 the delivery unit is the *product*, its member is the *repository*, and the
@@ -119,15 +126,30 @@ deduplicated), and `scripts/install.sh`. New code names the two delivery concept
   `products.local.yaml` layer, legacy `groupKey` in `projects.yaml`);
   a repository is a git repository included in a product through a member
   declaration; a workspace is an optional discovery root and is never required.
-  A product owns no store, and a scan locates declared members only. The flat
-  record set enumerates checkouts by clone identity (`clones list`, with the
-  `repos` alias); the product
-  surface enumerates products (`products list`, with the `projects` alias); the
-  clone identity names the
+  A product declares its tracker composition once through its optional
+  per-product `integrations` block (never per member), while the legacy member
+  `trackerKind` stays valid; the committed manifest is data only and never
+  approves a host. A product owns no store, and a scan locates declared members
+  only. The flat record set enumerates checkouts by clone identity (`clones
+  list`, with the `repos` alias); the product surface enumerates products
+  (`products list`, with the `projects` alias); the clone identity names the
   per-clone marker, never a product. See the
   [delivery vocabulary](#the-delivery-vocabulary) above,
   [Repositories and the Host Overview](../spec/features/feature-projects.md),
   and [Project Groups](../spec/features/feature-project-groups.md).
+- **Repository identity / clone identity / issue identity:** repository identity
+  is the logical repository entry in the pinned authorized membership revision
+  (`<hostStateRoot>/product-memberships.yaml`, `delivery.products.memberships.v1`)
+  and never the clone identity; clone identity is the per-clone marker shared by
+  a clone's main checkout and its worktrees. Two clones of one repository produce one repository
+  identity and one logical issue identity; two repositories with the same numeric
+  issue ID produce distinct issue identities. Resolution, the closed `tracker.*`
+  refusals with zero provider calls, and the additive `trackerIdentity` in events
+  and history are stated in [Adapter Ports](../spec/features/feature-adapter-ports.md)
+  and [Adapter Reference Behavior](../spec/features/feature-adapter-reference-behavior.md);
+  the physical single SQLite database remains M7 work under TDR-0095 C-11 while
+  logical identity and pinned revision resolution run over the existing per-root
+  state with no state schema or record-kind change.
 - **Model profile / profile class:** a profile is a named agent-to-model mapping;
   a class groups profiles by task difficulty. Class working names are not profiles
   or newly frozen names. Model policy is planned. Current provider v1 evaluates

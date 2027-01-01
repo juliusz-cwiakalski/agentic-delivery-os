@@ -20,6 +20,11 @@ import {
   type ProjectMemberHealth,
   type ProjectMemberOutcome,
 } from "../contracts/projects.js";
+import type { LegacyIntegrationCoordinates } from "../contracts/tracker-identity.js";
+import {
+  detectProductIntegrationLegacyAmbiguity,
+  validateProductIntegrations,
+} from "./tracker-identity.js";
 
 /** One declared-member selector shape: exactly one of the two keys carries a non-empty string. */
 type MemberSelectorShape =
@@ -147,6 +152,7 @@ const validateMembers = (
 const validateGroup = (
   productKey: string,
   declaration: Record<string, unknown>,
+  legacyIntegrations: LegacyIntegrationCoordinates | undefined,
 ):
   | { readonly ok: true; readonly group: ProjectGroupValidated }
   | { readonly ok: false; readonly reason: ProjectConfigInvalidReason } => {
@@ -169,6 +175,25 @@ const validateGroup = (
     }
     workspaceRoot = declaredWorkspaceRoot;
   }
+  let integrations: ProjectGroupValidated["integrations"];
+  if (declaration.integrations !== undefined) {
+    const validatedIntegrations = validateProductIntegrations(declaration.integrations);
+    if (!validatedIntegrations.ok) {
+      return schemaFailure(`${validatedIntegrations.field}: ${validatedIntegrations.message}`);
+    }
+    if (legacyIntegrations !== undefined) {
+      const ambiguity = detectProductIntegrationLegacyAmbiguity(
+        validatedIntegrations.value,
+        legacyIntegrations,
+      );
+      if (!ambiguity.ok) {
+        return schemaFailure(
+          `group ${productKey} ${ambiguity.field}: ${ambiguity.code} ${ambiguity.message}`,
+        );
+      }
+    }
+    integrations = validatedIntegrations.value;
+  }
   return {
     ok: true,
     group: {
@@ -176,6 +201,7 @@ const validateGroup = (
       name: declaration.name,
       ...(workspaceRoot === undefined ? {} : { workspaceRoot }),
       members: validated.members,
+      ...(integrations === undefined ? {} : { integrations }),
     },
   };
 };
@@ -187,9 +213,16 @@ const validateGroup = (
  * config-invalid; an absent document and an empty `groups[]` are the valid
  * empty listing. Unknown extra fields are ignored — only the declared fields
  * are consumed, and no invented field is required or honored.
+ *
+ * The legacy coordinates are an explicit input: the repository-committed
+ * config.yaml `integrations.<kind>` branch, validated by the caller, never a
+ * top-level field of this document. A differing duplicate coordinate or role
+ * between a declared product's integrations and that branch is refused typed
+ * ambiguity; without the input the document validates on its own.
  */
 export const validateProjectGroupsDocument = (
   document: unknown,
+  legacyIntegrations?: LegacyIntegrationCoordinates,
 ):
   | {
       readonly ok: true;
@@ -246,7 +279,7 @@ export const validateProjectGroupsDocument = (
       return { ok: false, reason: { case: "duplicate-productKey", productKey } };
     }
     seen.add(productKey);
-    const validated = validateGroup(productKey, entry);
+    const validated = validateGroup(productKey, entry, legacyIntegrations);
     if (!validated.ok) return validated;
     validatedGroups.push(validated.group);
   }

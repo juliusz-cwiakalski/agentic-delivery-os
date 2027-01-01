@@ -227,6 +227,13 @@ export {
   stagePmNotesPhaseEntry,
 } from "./pm-notes-parser.js";
 export {
+  nodeProductMembershipsFileSystem,
+  type ProductMembershipsConfigFailure,
+  type ProductMembershipsConfigRead,
+  type ProductMembershipsFileSystem,
+  readProductMembershipsConfig,
+} from "./product-membership-config.js";
+export {
   ensureProjectIdentityMarkerText,
   projectIdentityMarkerPath,
   readProjectIdentityMarker,

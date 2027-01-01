@@ -814,7 +814,7 @@ const GH567_FORBIDDEN_CLAUSES = [
 ] as const;
 const GH567_AMENDED_DATED_DOCS: readonly (readonly [string, string])[] = [
   ["doc/spec/features/feature-harness-adapters.md", "2026-12-29"],
-  ["doc/spec/features/feature-config-layer.md", "2026-12-29"],
+  ["doc/spec/features/feature-config-layer.md", "2026-12-30"],
   ["doc/spec/features/feature-context-bundle.md", "2026-12-27"],
   ["doc/guides/engine-first-operations.md", "2026-12-29"],
   [GH567_TDR, "2026-12-27"],
@@ -920,7 +920,7 @@ describe("GH-567 TC-08 the engineering docs, TDR amendment, index row and change
     expect(read("doc/spec/features/feature-harness-adapters.md")).toContain(
       "last_updated: 2026-12-29",
     );
-    expect(read("doc/spec/features/feature-config-layer.md")).toContain("last_updated: 2026-12-29");
+    expect(read("doc/spec/features/feature-config-layer.md")).toContain("last_updated: 2026-12-30");
     expect(read("doc/spec/features/feature-context-bundle.md")).toContain(
       "last_updated: 2026-12-27",
     );

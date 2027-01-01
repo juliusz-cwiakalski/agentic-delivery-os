@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-FEATURE-PROJECTS
 status: Current
 created: 2026-11-11
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 owners: ["engineering"]
 service: delivery-os
-summary: "The host overview and the flat record set: the two-layer state scope (host root plus a per-clone clone state root), the clone-identity marker and its minted key, the additive declared-product-key and clone-key contract exports beside the served `cloneKey` on the resolved clone scope, the host-only credential layer file `<host root>/credentials/config.yaml` and the credential consumer's first-use declared-product-key validation, uniqueness refusal naming the key and both products, and clone-identity exclusion (the additive credential branches bring the catalog to 169 keys), the derived host index with bounded maintenance, the registration root pinned to the main checkout's physical path, and the DEC-18 key guard, the live read-only `clones list [--json]` surface with its `clones.v1` payload and the permanent byte-compatible `repos list` / `repos.v1` alias, deterministic `CLONE` table, exit projection, three `repos.*` contract error identities, handover and daemon projections, the four state-location outcomes, and the delivered `projects list --flat` alias that serves the byte-compatible `projects.v1` payload; the persisted field and file names stay frozen while a new marker and a maintained index carry `delivery.products.*`; the board reads the host index once per `--all`/`--clone` run, unions it with the invoking checkout, and never maintains it."
+summary: "The host overview and the flat record set: the two-layer state scope (host root plus a per-clone clone state root), the clone-identity marker and its minted key, the additive declared-product-key and clone-key contract exports beside the served `cloneKey` on the resolved clone scope, the host-only credential layer file `<host root>/credentials/config.yaml` and the credential consumer's first-use declared-product-key validation, uniqueness refusal naming the key and both products, and clone-identity exclusion (the additive credential branches bring the catalog to 169 keys), the derived host index with bounded maintenance, the registration root pinned to the main checkout's physical path, and the DEC-18 key guard, the live read-only `clones list [--json]` surface with its `clones.v1` payload and the permanent byte-compatible `repos list` / `repos.v1` alias, deterministic `CLONE` table, exit projection, three `repos.*` contract error identities, handover and daemon projections, the four state-location outcomes, and the delivered `projects list --flat` alias that serves the byte-compatible `projects.v1` payload; the persisted field and file names stay frozen while a new marker and a maintained index carry `delivery.products.*`; the board reads the host index once per `--all`/`--clone` run, unions it with the invoking checkout, and never maintains it; the host-layer pinned authorized membership revision `<hostStateRoot>/product-memberships.yaml` (`delivery.products.memberships.v1`) and the logical repository identity resolved from it."
 links:
-  related_changes: ["GH-288", "GH-289", "GH-309", "GH-320", "GH-297", "GH-293", "GH-365", "GH-406", "GH-404", "GH-408", "GH-482", "GH-396"]
+  related_changes: ["GH-288", "GH-289", "GH-309", "GH-320", "GH-297", "GH-293", "GH-365", "GH-406", "GH-404", "GH-408", "GH-482", "GH-396", "GH-340"]
   related_decisions: ["TDR-0022", "ODR-0004", "TDR-0031", "ODR-0006", "ODR-0007"]
 ---
 
@@ -21,9 +21,10 @@ Delivery state is scoped per clone. Two layers resolve it: the **host root**
 injected home plus `brand.stateDirectoryName` — and a **clone state root**
 `<host root>/projects/<clone identity>` minted once from the checkout's
 clone-identity marker. The host root keeps only host-wide documents: the derived
-host index `host-index.json`, the host-wide owner-hold marker and the host-only
-credential layer `<host root>/credentials/config.yaml`; a pre-migration store
-left at the host root is detected there, never read from it.
+host index `host-index.json`, the host-wide owner-hold marker, the host-only
+credential layer `<host root>/credentials/config.yaml` and the pinned
+authorized membership revision `<host root>/product-memberships.yaml`; a
+pre-migration store left at the host root is detected there, never read from it.
 
 The delivery vocabulary — product, repository, main checkout, worktree,
 lane, work item, clone identity, product key — is defined once in the
@@ -58,7 +59,7 @@ in [ODR-0007](../../decisions/ODR-0007-mechanical-rename-product-vocabulary.md).
 
 | Layer | Path | Holds |
 |---|---|---|
-| Host root | an absolute `<PREFIX>_STATE_DIR` override, else the current default root when it exists, else the prior-identity default root when it exists, else the current default root (first use) | `host-index.json`, `owner-hold`, `projects/`, `unbound/`, and the host-only credential layer `credentials/config.yaml` |
+| Host root | an absolute `<PREFIX>_STATE_DIR` override, else the current default root when it exists, else the prior-identity default root when it exists, else the current default root (first use) | `host-index.json`, `owner-hold`, `projects/`, `unbound/`, the host-only credential layer `credentials/config.yaml`, and the host-layer pinned membership revision `product-memberships.yaml` |
 | Repository root | `<host root>/projects/<clone identity>` | The delivered store layout under workspace `default`: ledger, header, index, fence, `documents.<ws>/`, `quarantine.<ws>/`, the audit chain key, the retro sidecar and its lock, and the retro chain key |
 
 The state-scope policy lives once, in the app tier
@@ -78,7 +79,8 @@ The host-only credential layer at `<host root>/credentials/config.yaml` carries
 `bindings.<productKey>.<integration>` (GH-396). There is no project-local
 credential layer; the additive `credentials`, `bindings` and `integrations`
 configuration branches bring the ordinary production catalog to 169
-configuration keys. See the [Credentials guide](../../guides/credentials.md).
+configuration keys. The host credentials file accepts only `credentials` and
+`bindings` and refuses `integrations`. See the [Credentials guide](../../guides/credentials.md).
 
 ### Prior-identity host root
 
@@ -184,6 +186,38 @@ scope refusal classifies the same identity and state conditions under `repos.*`
 for the live `clones list`, the `repos list` alias, and the
 `projects list --flat` alias, and under `projects.*` for every other command,
 including the live `products list` surface and the `projects list` group alias.
+
+### Repository identity and the pinned membership revision (GH-340)
+
+The **repository identity** is a logical identity carried through the pinned
+authorized membership revision at `<host root>/product-memberships.yaml`
+(schema `delivery.products.memberships.v1`): each snapshot records a
+`productKey`, a deterministic 64-hex `revision` digest over the canonical
+product declaration, `authorized: true`, the product's `repositories[]`
+(`repositoryId`, `name`, optional `roots` and `cloneKeys`) and its per-product
+`integrations`. A repository identity is never the clone identity: two clones
+of one repository share one repository identity, while two repositories carry
+distinct identities even when their tracker issue numbers coincide. The host
+credentials file still refuses `integrations` and the committed product
+manifest cannot authorize itself or approve a host.
+
+The membership reader takes injected filesystem facts, validates the document
+through the pure core model, and refuses an absent, malformed, unparsable,
+unpinned or unauthorized snapshot, or a revision-digest mismatch, as typed
+`tracker.membership-unauthorized` with zero provider calls. Live manifest drift
+never silently changes resolution. The logical issue identity composes this
+repository identity with the resolved tracker container and numeric issue ID;
+the tracker carriers, routing rules, closed `tracker.*` refusals and zero-call
+guarantees are stated in [Adapter Ports](feature-adapter-ports.md) and the
+per-product declaration in [Project Groups](feature-project-groups.md).
+
+This logical identity and pinned revision resolution runs over the existing
+per-root durable state. GH-340 changes no `packages/core/src/state/**` path, no
+state record kind, schema version or migration, adds no daemon or host service,
+and claims no physical storage consolidation: one host service and one logical
+database surface over isolated per-root ledgers is the delivered TDR-0095 C-11
+state, while one physical SQLite database behind one host service remains M7
+work under TDR-0095 C-11 and GH-417 OQ-01.
 
 ## Host index
 

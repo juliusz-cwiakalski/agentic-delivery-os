@@ -444,7 +444,7 @@ describe("TC-GRPSURF-003 mixed tracker kinds classify not-yet-supported", () => 
           workspaceRoot: fixture.workspace,
           members: [
             { selector: "cloneKey", value: fixture.a.cloneKey },
-            { selector: "cloneKey", value: fixture.b.cloneKey, trackerKind: "jira" },
+            { selector: "cloneKey", value: fixture.b.cloneKey, trackerKind: "linear" },
           ],
         }),
       );
@@ -454,9 +454,44 @@ describe("TC-GRPSURF-003 mixed tracker kinds classify not-yet-supported", () => 
       const members = membersOf(run);
       const byKey = new Map(members.map((member) => [member.repoKey, member]));
       expect(byKey.get(fixture.a.cloneKey)?.trackerKind).toBe("github");
-      expect(byKey.get(fixture.b.cloneKey)?.trackerKind).toBe("jira");
+      expect(byKey.get(fixture.b.cloneKey)?.trackerKind).toBe("linear");
       expect(byKey.get(fixture.b.cloneKey)?.health).toBe("not-yet-supported");
       expect(Object.hasOwn(dataOf(run), "partial")).toBe(false);
+    } finally {
+      fixture.dispose();
+    }
+  }, 30_000);
+});
+
+describe("GH-340 AC-02 implemented jira tracker kind", () => {
+  test("a declared jira member classifies as implemented while an unimplemented kind stays not-yet-supported", async () => {
+    const fixture = createWorkspaceFixture("gh340-jira-implemented");
+    try {
+      writeProjectGroupsConfig(
+        fixture.harness,
+        projectGroupsDocument({
+          productKey: "platform",
+          workspaceRoot: fixture.workspace,
+          members: [
+            { selector: "cloneKey", value: fixture.a.cloneKey, trackerKind: "jira" },
+            { selector: "cloneKey", value: fixture.b.cloneKey, trackerKind: "linear" },
+          ],
+        }),
+      );
+      const run = await scopedList(fixture.harness, "platform");
+      expect(run.exitCode, run.stderr).toBe(0);
+      expect(errorCodeOf(run)).toBeUndefined();
+      const members = membersOf(run);
+      const byKey = new Map(members.map((member) => [member.repoKey, member]));
+      expect(byKey.get(fixture.a.cloneKey)?.trackerKind).toBe("jira");
+      expect(byKey.get(fixture.a.cloneKey)?.health).not.toBe("not-yet-supported");
+      expect(byKey.get(fixture.b.cloneKey)?.trackerKind).toBe("linear");
+      expect(byKey.get(fixture.b.cloneKey)?.health).toBe("not-yet-supported");
+      for (const member of members) {
+        expect(Object.keys(member).sort()).toEqual(
+          ["daemonReachable", "health", "repoKey", "root", "state", "trackerKind"].sort(),
+        );
+      }
     } finally {
       fixture.dispose();
     }
