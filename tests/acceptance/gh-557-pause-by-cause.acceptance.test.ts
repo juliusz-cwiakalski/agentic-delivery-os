@@ -1003,7 +1003,15 @@ describe("V5 AC-05 an owner-hold park survives every automatic pass until the op
       expect((await harness.run(["--json", "queue", "add", "GH-5699"])).exit).toBe(0);
       expect(JSON.stringify(newestParkFor(readParks(harness), ref) ?? null)).toBe(parkBytesBefore);
 
-      const afterRecheckMs = Date.parse(harness.clock.nowIso());
+      // Advance past the park's own recheck interval so the evaluation is due:
+      // the owner-hold precedence must hold on the due path too, never only
+      // because the not-yet-due branch short-circuits.
+      const parkEvaluatedAtMs = Date.parse(parkBefore.evaluatedAt);
+      const afterRecheckMs = Math.max(
+        Date.parse(harness.clock.nowIso()),
+        Number.isFinite(parkEvaluatedAtMs) ? parkEvaluatedAtMs + parkBefore.recheckMs : 0,
+      );
+      expect(afterRecheckMs - parkEvaluatedAtMs).toBeGreaterThanOrEqual(parkBefore.recheckMs);
       const evaluation = evaluateParkRecord(parkBefore, afterRecheckMs, {
         providerAvailable: true,
         leaseHeldRepositories: [],
