@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-468"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract path-sync@0.1.0"
 title: "Guard lane shell and glob and bound tool calls via a committed plugin"
 kind: "feature"
 changeType: "feat"
@@ -219,7 +219,7 @@ work:
         - "doc/guides/migrating-to-per-repository-state.md"
         - "doc/00-index.md"
         - "doc/decisions/TDR-0089-lane-containment-committed-permission-and-tool-call-bound.md"
-        - "doc/decisions/00-index.md"
+        - {path: "doc/decisions/00-index.md", access: "read"}
       steps:
         - id: "PH-03-S01"
           action: "Reconcile feature-harness-adapters.md (lane containment section and 2.6.7 real tool set with no list and shell tool named shell), feature-state-layer.md, feature-config-layer.md, feature-agents-and-commands.md, engine-first-operations.md, migrating-to-per-repository-state.md and doc/00-index.md with the committed plugin best-effort shell/glob guard, exact named refusals, bound policy, limits and one-time TDR-0105 pointer, no stale residuals and no decision provenance or pending-review wording; update TDR-0089 related_changes to include GH-468 with a one-time TDR-0105 pointer without changing its decision text and confirm the doc/decisions/00-index.md TDR-0105 row; preserve prior tokens and update dates/related_changes as needed."
