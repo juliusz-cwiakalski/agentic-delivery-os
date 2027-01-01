@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-468"
 revision: 5
-generatedBy: "contract set@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "Guard lane shell and glob and bound tool calls via a committed plugin"
 kind: "feature"
 changeType: "feat"
@@ -242,7 +242,7 @@ work:
     - {name: "cmd-release", spec: {argv: ["bun", "test", "tests/structure/changeset-additivity.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}, timeoutMs: 120000}}
     - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts", "tests/checks/engine-first-doc-reconciliation.test.ts", "tests/checks/seat-prompts-name-state.test.ts", "tests/structure/changeset-additivity.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}, timeoutMs: 300000}}
 flags:
-  active: []
+  active: ["first-of-a-kind"]
   removed: []
   risks: []
 notes:
