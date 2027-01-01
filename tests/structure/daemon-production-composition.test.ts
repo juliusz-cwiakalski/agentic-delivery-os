@@ -749,7 +749,7 @@ describe("GH-421 TC-40 production conditionsFor, all-cause closures, and daemon 
     expect(source).toContain("seatsForProfile: productionPeakWatch.seatsForProfile");
     expect(source).toContain("providersForProfile: productionPeakWatch.providersForProfile");
     expect(source).toContain("seatSubstitute: productionPeakWatch.seatSubstitute");
-    expect(source).toContain("appendPark: (record) => appendQueueParkRecord(record)");
+    expect(source).toContain("appendPark: (record) => appendParkRecordWithPauseFrame(record)");
 
     const root = makeTempRoot("gh421-daemon-supervise-only");
     const { store } = openStore(makeIdentity(root));

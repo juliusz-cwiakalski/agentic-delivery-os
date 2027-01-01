@@ -524,7 +524,10 @@ describe("GH-340 TC-10 additive trackerIdentity payload compatibility", () => {
 // GH-557 — the reader accepts the v6 envelope beside v1–v5 and refuses an
 // unknown later envelope.
 // ===========================================================================
-import { buildCapsulePauseFrame, buildCapsuleResumeFrame } from "../../packages/core/src/domain/capsule";
+import {
+  buildCapsulePauseFrame,
+  buildCapsuleResumeFrame,
+} from "../../packages/core/src/domain/capsule";
 
 describe("GH-557 the reader accepts the v6 pause frames beside v1–v5", () => {
   test("v6 pause and resumed frames parse with their payloads beside delivered v1–v5 events", () => {

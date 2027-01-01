@@ -9951,6 +9951,18 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
             `accepted=provider-window|provider-quota|preempted-for-close-item|peak-window|owner-hold|quota-exhausted|balance-below-floor`,
         };
       }
+      // GH-557: the maintenance cause is `dispatch stop`-written only; the
+      // mirrored edge runtime refuses it identically to the command layer.
+      if (input.parkCause === "maintenance") {
+        return {
+          ok: false,
+          kind: "input",
+          code: "input.value.rejected",
+          summary:
+            "result=refused; reason=park-maintenance-dispatch-stop-only; " +
+            "writer=dispatch stop --cause maintenance --until <iso-end>",
+        };
+      }
       // GH-294 F-2 / GH-421: every expiry-carrying cause pairs with `--until`
       // exactly alike at the edge runtime — required and accepted (the
       // command-layer grammar already enforces the same rule; this is the
@@ -10000,7 +10012,10 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
         // append byte-for-byte.
         ...(composition.closePauseFrame === undefined
           ? {}
-          : { closePause: ({ record }) => composition.closePauseFrame?.({ record, resumedBy: "operator" }) }),
+          : {
+              closePause: ({ record }) =>
+                composition.closePauseFrame?.({ record, resumedBy: "operator" }),
+            }),
         nowIso: composition.nowIso(),
         nowMs: composition.nowMs(),
         fenceToken: composition.newFenceToken(),

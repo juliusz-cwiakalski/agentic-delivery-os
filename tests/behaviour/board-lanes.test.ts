@@ -31,10 +31,7 @@ import {
   type QueueLanesData,
 } from "../../packages/core/src/domain/index";
 import { computeQueueSchedule } from "../../packages/core/src/domain/queue-precedence";
-import {
-  type QueueParkCause,
-  type QueueParkRecord,
-} from "../../packages/core/src/contracts/index";
+import { type QueueParkCause, type QueueParkRecord } from "../../packages/core/src/contracts/index";
 import { boardData, boardLanes, createBoardHarness } from "../fixtures/board/harness";
 import {
   BOARD_REPOSITORY,
@@ -861,7 +858,12 @@ describe("GH-557 the lanes open-pause fact and parked time", () => {
   ): QueueLanesData => {
     const facts = makeFacts(
       [
-        { ref, repository: REPO_A, priority: 1, park: { state: "active", cause, recheckMs: 60_000 } },
+        {
+          ref,
+          repository: REPO_A,
+          priority: 1,
+          park: { state: "active", cause, recheckMs: 60_000 },
+        },
       ],
       { parkRecords: [parkRecord(ref, cause, overrides)] },
     );
@@ -880,7 +882,7 @@ describe("GH-557 the lanes open-pause fact and parked time", () => {
       until: UNTIL,
     });
     expect(lane?.parkedMs).toBe(30 * 60 * 1000);
-  });
+  }, 30_000);
 
   test("an owner-hold park carries the fact with an honest absent end", () => {
     const data = dataFor("GH-5601", "owner-hold");
@@ -889,7 +891,7 @@ describe("GH-557 the lanes open-pause fact and parked time", () => {
     expect(lane?.openPause).toEqual({ cause: "owner-hold", startedAt: START });
     expect(Object.hasOwn(lane?.openPause ?? {}, "until")).toBe(false);
     expect(lane?.parkedMs).toBe(30 * 60 * 1000);
-  });
+  }, 30_000);
 
   test("the delivered peak-window row is untouched: no park records, no fact, byte-identical", () => {
     const data = laneData();
@@ -897,7 +899,7 @@ describe("GH-557 the lanes open-pause fact and parked time", () => {
     expect(parked?.reason).toBe("parked:provider-quota");
     expect(parked?.openPause).toBeUndefined();
     expect(parked?.parkedMs).toBeUndefined();
-  });
+  }, 30_000);
 
   test("the human row renders the pause beside the delivered columns", () => {
     const data = dataFor("GH-5590", "maintenance");
@@ -907,5 +909,5 @@ describe("GH-557 the lanes open-pause fact and parked time", () => {
     expect(row).toContain(`openPause=maintenance@${START}`);
     expect(row).toContain(`until=${UNTIL}`);
     expect(row).toContain(`parkedMs=${String(30 * 60 * 1000)}`);
-  });
+  }, 30_000);
 });

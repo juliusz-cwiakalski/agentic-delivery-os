@@ -234,6 +234,7 @@ describe("TC-SLA-001 policy contract data pinned", () => {
       "owner-hold",
       "quota-exhausted",
       "balance-below-floor",
+      "maintenance",
     ]);
     expect(BOARD_OWNER_HOLD_NO_EXPIRY).toBe("owner-hold-no-expiry");
     expect(BOARD_BALANCE_BELOW_FLOOR_NO_RESUME).toBe("balance-below-floor-no-resume");

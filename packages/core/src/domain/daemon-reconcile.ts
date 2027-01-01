@@ -291,7 +291,10 @@ export type DaemonStartParkRecoveryPorts = {
     readonly sessionRef: string;
     readonly branch: string;
   }) => Promise<boolean>;
-  readonly reenterLane: (input: { readonly ref: string; readonly ordinal: number }) => Promise<boolean>;
+  readonly reenterLane: (input: {
+    readonly ref: string;
+    readonly ordinal: number;
+  }) => Promise<boolean>;
   readonly escalateExhaustion: (input: { readonly ref: string; readonly code: string }) => void;
 };
 

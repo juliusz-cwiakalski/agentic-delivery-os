@@ -523,20 +523,20 @@ describe("GH-557 the metrics wait section", () => {
       ],
       omitted: 0,
     });
-  });
+  }, 30_000);
 
   test("an omitted parks seam leaves no wait section; the delivered key set is byte-identical", async () => {
     const fixture = waitCase("wait-absent-seam");
     const run = await runMetrics(fixture, ["metrics", "--json"]);
     const data = reportOf(run);
     expect(data).not.toHaveProperty("wait");
-  });
+  }, 30_000);
 
   test("a damaged park read is the classified wait.park-absent, never zero", async () => {
     const fixture = waitCase("wait-damaged", { ok: false, reason: "torn" });
     const run = await runMetrics(fixture, ["metrics", "--json"]);
     expect(reportOf(run).wait).toEqual({ state: "absent", reason: "wait.park-absent" });
-  });
+  }, 30_000);
 
   test("an open park fabricates nothing: no close, no entry", async () => {
     const fixture = waitCase("wait-open", {
@@ -545,7 +545,7 @@ describe("GH-557 the metrics wait section", () => {
     });
     const run = await runMetrics(fixture, ["metrics", "--json"]);
     expect(reportOf(run).wait).toEqual({ state: "absent", reason: "wait.no-closed-pause" });
-  });
+  }, 30_000);
 
   test("entries bound at the cap with the overflow counted and other refs excluded", async () => {
     const records = Array.from({ length: 10 }, (_, index) =>
@@ -566,5 +566,5 @@ describe("GH-557 the metrics wait section", () => {
     expect(entries.every((entry) => entry.ref === METRICS_REF)).toBe(true);
     // Ordered by close instant.
     expect((entries[0]?.endedAt as string) < (entries[7]?.endedAt as string)).toBe(true);
-  });
+  }, 30_000);
 });

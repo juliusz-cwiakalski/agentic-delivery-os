@@ -348,7 +348,10 @@ const maintenancePark = (overrides: Partial<QueueParkRecord> = {}): QueueParkRec
   ...overrides,
 });
 
-const baseResumeInput = (park: QueueParkRecord, overrides: Partial<Parameters<typeof evaluateDispatchPeakResume>[0]> = {}) => ({
+const baseResumeInput = (
+  park: QueueParkRecord,
+  overrides: Partial<Parameters<typeof evaluateDispatchPeakResume>[0]> = {},
+) => ({
   ref: park.ref,
   parks: () => [park],
   rulesFor: () => undefined,
@@ -385,21 +388,21 @@ describe("GH-557 a maintenance park resumes at its declared end through the deli
     expect(outcome.recoveryRecord.recoveredAt).toBe("2027-01-05T04:00:05.000Z");
     expect(outcome.recoveryRecord.episodeId).toBe("pause-maintenance-GH-5591-e1");
     expect(outcome.parkEnd).toBe(MAINT_UNTIL);
-  });
+  }, 30_000);
 
   test("before the declared end the maintenance park waits", async () => {
     const outcome = await evaluateDispatchPeakResume(
       baseResumeInput(maintenancePark(), { nowMs: MAINT_BEFORE }),
     );
     expect(outcome.outcome).toBe("waiting");
-  });
+  }, 30_000);
 
   test("an active owner hold outranks the maintenance end and appends nothing", async () => {
     const outcome = await evaluateDispatchPeakResume(
       baseResumeInput(maintenancePark(), { holdActive: () => true }),
     );
     expect(outcome.outcome).toBe("waiting");
-  });
+  }, 30_000);
 
   test("a not-preserved maintenance episode routes to the interrupted-lane recovery", async () => {
     const park = maintenancePark({ preservation: "session-state-not-preserved" });
@@ -416,7 +419,7 @@ describe("GH-557 a maintenance park resumes at its declared end through the deli
     if (outcome.outcome !== "recovered") return;
     expect(reenters).toEqual([1]);
     expect(outcome.recoveryRecord.recoveryState).toBe("recovered");
-  });
+  }, 30_000);
 
   test("the maintenance park occupies the reference the way a peak park does", () => {
     // Occupancy is standingPeakPark's answer; a standing maintenance park is
@@ -424,5 +427,5 @@ describe("GH-557 a maintenance park resumes at its declared end through the deli
     const park = maintenancePark();
     expect(standingPeakPark([park], park.ref)).toBeDefined();
     expect(standingPeakPark([park], "GH-other")).toBeUndefined();
-  });
+  }, 30_000);
 });

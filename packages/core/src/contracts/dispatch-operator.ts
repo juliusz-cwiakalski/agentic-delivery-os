@@ -359,11 +359,7 @@ export type DispatchLastMessageData = {
  * requires the declared end. The GH-596 `DispatchStopCause` gate-stop union
  * stays separate; this is the `dispatch stop` command grammar's own vocabulary.
  */
-export const DISPATCH_OPERATOR_STOP_CAUSES = [
-  "peak-window",
-  "owner-hold",
-  "maintenance",
-] as const;
+export const DISPATCH_OPERATOR_STOP_CAUSES = ["peak-window", "owner-hold", "maintenance"] as const;
 
 export type DispatchOperatorStopCause = (typeof DISPATCH_OPERATOR_STOP_CAUSES)[number];
 

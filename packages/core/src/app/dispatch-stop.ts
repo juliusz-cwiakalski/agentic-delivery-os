@@ -209,7 +209,9 @@ export const executeDispatchStop = async (
     };
   }
   const remainingMs =
-    normalizedUntil === undefined ? Number.POSITIVE_INFINITY : Math.max(0, Date.parse(normalizedUntil) - request.nowMs);
+    normalizedUntil === undefined
+      ? Number.POSITIVE_INFINITY
+      : Math.max(0, Date.parse(normalizedUntil) - request.nowMs);
   const profileGraceMs = ports.profileGraceMsFor(lane.providerProfile);
   const graceMs = Math.max(
     0,

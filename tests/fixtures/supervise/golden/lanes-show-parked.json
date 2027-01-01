@@ -14,6 +14,11 @@
         "state": "parked",
         "reason": "parked:liveness-stall",
         "until": "2026-11-17T00:01:00.000Z",
+        "openPause": {
+          "cause": "liveness-stall",
+          "startedAt": "2026-11-17T00:00:00.000Z",
+          "until": "2026-11-17T00:01:00.000Z"
+        },
         "restarts": 1,
         "amplification": 2,
         "weightClass": "standard"

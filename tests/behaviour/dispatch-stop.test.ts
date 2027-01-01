@@ -13,7 +13,11 @@ import { executeDispatchStop } from "../../packages/core/src/app/dispatch-stop";
 import { appendDispatchLane, readDispatchLanes } from "../../packages/core/src/app/dispatch-ledger";
 import { readQueueParks } from "../../packages/core/src/app/queue";
 import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
-import { createNodeStateEdge, createSingleStateStore, STATE_SCHEMA_VERSION } from "../../packages/core/src/state/index";
+import {
+  createNodeStateEdge,
+  createSingleStateStore,
+  STATE_SCHEMA_VERSION,
+} from "../../packages/core/src/state/index";
 import type {
   CapsuleProducerRequest,
   CredentialPort,
@@ -345,7 +349,9 @@ type AllStopWorld = {
   readonly refs: readonly string[];
   readonly sessions: Readonly<Record<string, string>>;
   readonly signals: { readonly pid: number; readonly signal: "SIGTERM" | "SIGKILL" }[];
-  readonly run: (argv: readonly string[]) => Promise<{ readonly exit: number; readonly stdout: string }>;
+  readonly run: (
+    argv: readonly string[],
+  ) => Promise<{ readonly exit: number; readonly stdout: string }>;
   readonly parks: () => readonly QueueParkRecord[];
   readonly newestLaneJson: (ref: string) => string;
   readonly laneBytesBefore: (ref: string) => string;
@@ -448,7 +454,7 @@ const makeAllStopWorld = (label: string): AllStopWorld => {
     dispatchDelay: async () => {},
     environment: {
       HOME: home,
-      PATH: process.env.PATH ?? "",
+      PATH: "/usr/bin",
       HARNESS_MODEL: "synthetic/model-large",
       HARNESS_SMALL_MODEL: "synthetic/model-small",
     },
@@ -486,7 +492,11 @@ const makeAllStopWorld = (label: string): AllStopWorld => {
   writeFileSync(commitLock, "");
   // The lock's mtime must read fresh against the composition's pinned clock,
   // not the wall clock the fixture wrote it with.
-  utimesSync(commitLock, new Date(Date.parse(ALL_STOP_CLOCK)), new Date(Date.parse(ALL_STOP_CLOCK)));
+  utimesSync(
+    commitLock,
+    new Date(Date.parse(ALL_STOP_CLOCK)),
+    new Date(Date.parse(ALL_STOP_CLOCK)),
+  );
 
   const newestLaneJson = (ref: string): string => {
     const read = readDispatchLanes(store);

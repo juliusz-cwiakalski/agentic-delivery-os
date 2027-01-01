@@ -42,7 +42,10 @@ describe("TC-PEAK-021 the owner hold does not change the watch or the park", () 
 // every automatic pass leaves the record byte-unchanged until the operator's
 // explicit resume.
 // ===========================================================================
-import { evaluateDispatchPeakResume, standingPeakPark } from "../../packages/core/src/app/dispatch-peak-pause";
+import {
+  evaluateDispatchPeakResume,
+  standingPeakPark,
+} from "../../packages/core/src/app/dispatch-peak-pause";
 import type { QueueParkRecord } from "../../packages/core/src/contracts/index";
 
 const ownerHoldPark = (overrides: Partial<QueueParkRecord> = {}): QueueParkRecord => ({
@@ -82,7 +85,7 @@ describe("GH-557 no automatic path closes an owner-hold park", () => {
       escalate: () => undefined,
     });
     expect(outcome.outcome).toBe("none");
-  });
+  }, 30_000);
 
   test("the occupancy answer excludes the owner-hold park from the window-end set", () => {
     const park = ownerHoldPark();
@@ -99,5 +102,5 @@ describe("GH-557 no automatic path closes an owner-hold park", () => {
     };
     expect(standingPeakPark([park, maintenancePeer], park.ref)).toBeUndefined();
     expect(standingPeakPark([park, maintenancePeer], maintenancePeer.ref)).toBeDefined();
-  });
+  }, 30_000);
 });

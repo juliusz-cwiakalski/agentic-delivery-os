@@ -12,22 +12,33 @@ import { describe, expect, test } from "bun:test";
 import {
   claimQueueLease,
   declareQueueEntry,
+  queueParkRecordKey,
   readQueueEntries,
   readQueueLeases,
   readQueueParks,
   releaseQueueLease,
 } from "../../packages/core/src/app/index";
 import { createStateSupervisionWritePort } from "../../packages/core/src/app/index";
+import { executeDispatchStop } from "../../packages/core/src/app/dispatch-stop";
 import {
   QUEUE_BATTERY_ONLY_PARK_CAUSES,
   QUEUE_PARK_CAUSES,
   QUEUE_PARK_RECHECK_DEFAULTS,
+  QUEUE_PARK_RECORD_KIND,
+  type DispatchLaneRecord,
   type QueueParkCause,
   type QueueParkCondition,
+  type StateJsonValue,
 } from "../../packages/core/src/contracts/index";
 import { parkConditionForCause } from "../../packages/core/src/domain/index";
 import { createQueueEdgeHarness } from "../fixtures/queue/cli/harness";
-import { makeIdentity, makeTempRoot, openStore, removeRoot } from "../fixtures/state/harness";
+import {
+  makeIdentity,
+  makeTempRoot,
+  openStore,
+  removeRoot,
+  withinFence,
+} from "../fixtures/state/harness";
 
 const NOW = "2026-11-17T00:00:00.000Z";
 const NOW_MS = Date.parse(NOW);
@@ -40,7 +51,10 @@ const isBatteryOnly = (cause: QueueParkCause): boolean =>
 
 const parkArgsFor = (cause: QueueParkCause): readonly string[] => {
   const untilCarrying =
-    cause === "provider-window" || cause === "peak-window" || cause === "quota-exhausted";
+    cause === "provider-window" ||
+    cause === "peak-window" ||
+    cause === "quota-exhausted" ||
+    cause === "maintenance";
   return [
     "queue",
     "release",
@@ -80,6 +94,89 @@ describe("TC-SUP-100 every cause–writer pair round-trips or is refused by name
   test("one accounting row per closed-set member, validated on read-back", async () => {
     const rows: { cause: QueueParkCause; writer: string; outcome: string }[] = [];
     for (const cause of QUEUE_PARK_CAUSES) {
+      if (cause === "maintenance") {
+        // GH-557: the maintenance cause's writer is `dispatch stop` only; the
+        // release grammar refuses it by name and appends nothing.
+        const refused = createQueueEdgeHarness(`writers-refuse-${cause}`);
+        const refusedStore = refused.composition.store;
+        seedClaimableLane(refusedStore);
+        const parksBefore = readQueueParks(refusedStore);
+        if (!parksBefore.ok) throw new Error("park read failed");
+        const run = await refused.run(parkArgsFor(cause));
+        expect(run.exitCode).toBe(1);
+        expect(run.stdout).toContain("fallback.invocation");
+        expect(run.stdout).toContain(cause);
+        expect(run.stdout).toContain("dispatch stop");
+        const parksAfter = readQueueParks(refusedStore);
+        if (!parksAfter.ok) throw new Error("park read failed after refusal");
+        expect(parksAfter.records).toHaveLength(parksBefore.records.length);
+
+        // The sanctioned writer is `dispatch stop`, which appends a
+        // provider-window maintenance park carrying the declared end.
+        const maintenanceRoot = makeTempRoot(`maintenance-writer-${cause}`);
+        try {
+          const { store } = openStore(makeIdentity(maintenanceRoot));
+          const lane: DispatchLaneRecord = {
+            schema: "delivery.dispatch.lane.v1",
+            ref: "GH-320",
+            repository: REPOSITORY,
+            attemptId: "attempt-1",
+            sessionId: "ses-1",
+            harnessKind: "opencode",
+            owner: { processId: 4242, startedAt: NOW },
+            iterationOrdinal: 1,
+            restartsConsumed: 0,
+            state: "active",
+            recordedAt: NOW,
+          };
+          const outcome = await executeDispatchStop(
+            {
+              resolveRepository: () => REPOSITORY,
+              lanes: () => [lane],
+              parks: () => {
+                const current = readQueueParks(store);
+                return current.ok ? current.records : [];
+              },
+              terminate: async () => ({ ok: true, terminated: true }),
+              appendPark: (record) => {
+                let appended = false;
+                withinFence(store, `fence-maintenance-${cause}`, (handle) => {
+                  appended = store.append(handle, {
+                    kind: QUEUE_PARK_RECORD_KIND,
+                    recordKey: queueParkRecordKey(record.ref),
+                    payload: record as unknown as StateJsonValue,
+                  }).ok;
+                });
+                return appended;
+              },
+              newEpisodeId: () => `episode-${cause}`,
+              profileGraceMsFor: () => undefined,
+              killGraceMs: 1_000,
+              mainCheckout: ROOT,
+            },
+            {
+              ref: "GH-320",
+              cause: "maintenance",
+              until: UNTIL,
+              nowIso: NOW,
+              nowMs: NOW_MS,
+            },
+          );
+          expect(outcome.ok).toBe(true);
+          const read = readQueueParks(store);
+          expect(read.ok).toBe(true);
+          if (!read.ok) continue;
+          const record = read.records.at(-1);
+          expect(record?.cause).toBe(cause);
+          expect(record?.conditionType).toBe("provider-window");
+          expect(record?.until).toBe(UNTIL);
+          rows.push({ cause, writer: "dispatch stop", outcome: "accepted; operator refused" });
+        } finally {
+          removeRoot(maintenanceRoot);
+        }
+        continue;
+      }
+
       if (isBatteryOnly(cause)) {
         // The operator path refuses by name and appends nothing.
         const refused = createQueueEdgeHarness(`writers-refuse-${cause}`);
@@ -138,11 +235,12 @@ describe("TC-SUP-100 every cause–writer pair round-trips or is refused by name
 
     expect(rows.map((row) => row.cause)).toEqual([...QUEUE_PARK_CAUSES]);
     expect(rows.filter((row) => row.writer === "operator")).toHaveLength(
-      QUEUE_PARK_CAUSES.length - QUEUE_BATTERY_ONLY_PARK_CAUSES.length,
+      QUEUE_PARK_CAUSES.length - QUEUE_BATTERY_ONLY_PARK_CAUSES.length - 1,
     );
     expect(rows.filter((row) => row.writer === "battery")).toHaveLength(
       QUEUE_BATTERY_ONLY_PARK_CAUSES.length,
     );
+    expect(rows.filter((row) => row.writer === "dispatch stop")).toHaveLength(1);
   });
 });
 

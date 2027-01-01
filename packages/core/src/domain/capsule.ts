@@ -327,9 +327,10 @@ export const capsuleStepEventKey = (input: {
  */
 
 /** The pause episode id shared by the park record and both frames. */
-export const capsulePauseEpisodeId = (input: { readonly ref: string; readonly token: string }):
-  string =>
-  `pause-${input.ref}-${input.token}`;
+export const capsulePauseEpisodeId = (input: {
+  readonly ref: string;
+  readonly token: string;
+}): string => `pause-${input.ref}-${input.token}`;
 
 /** The deterministic pause event key: change + kind + episode. */
 export const capsulePauseEventKey = (changeRef: string, episodeId: string): string =>

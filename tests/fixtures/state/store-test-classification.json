@@ -686,6 +686,10 @@
       "class": "contract"
     },
     {
+      "path": "tests/behaviour/dispatch-stop.test.ts",
+      "class": "contract"
+    },
+    {
       "path": "tests/behaviour/dispatch-worktree-lifecycle.test.ts",
       "class": "contract"
     },
@@ -1527,7 +1531,8 @@
     },
     {
       "path": "tests/behaviour/supervision-park-writers.test.ts",
-      "class": "contract"
+      "class": "file-only",
+      "reason": "raw store operation withinFence"
     },
     {
       "path": "tests/behaviour/supervision-restart.test.ts",

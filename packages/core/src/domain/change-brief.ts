@@ -125,9 +125,7 @@ export type ChangeBriefOpenPause = {
 export const openPauseOfFrames = (
   frames: readonly { readonly kind: string; readonly payload: unknown }[],
 ): ChangeBriefOpenPause | undefined => {
-  const payloadOf = (
-    frame: { readonly payload: unknown },
-  ): Record<string, unknown> | undefined =>
+  const payloadOf = (frame: { readonly payload: unknown }): Record<string, unknown> | undefined =>
     typeof frame.payload === "object" && frame.payload !== null && !Array.isArray(frame.payload)
       ? (frame.payload as Record<string, unknown>)
       : undefined;

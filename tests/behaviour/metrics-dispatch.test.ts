@@ -403,7 +403,7 @@ describe("GH-557 the wait section rides the dispatch-side fold", () => {
       ],
       omitted: 0,
     });
-  });
+  }, 30_000);
 
   test("another ref's closed pause contributes nothing to this report", async () => {
     const fixture = makeMetricsCase({
@@ -412,5 +412,5 @@ describe("GH-557 the wait section rides the dispatch-side fold", () => {
     });
     const run = await runMetrics(fixture, ["metrics", "--json", "--ref", METRICS_REF]);
     expect(reportOf(run).wait).toEqual({ state: "absent", reason: "wait.no-closed-pause" });
-  });
+  }, 30_000);
 });

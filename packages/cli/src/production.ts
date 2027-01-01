@@ -14600,7 +14600,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           const read = readQueueParks(store);
           return read.ok ? read.records : [];
         },
-        terminate: async ({ handle, graceMs }: {
+        terminate: async ({
+          handle,
+          graceMs,
+        }: {
           readonly handle: HarnessSessionHandle;
           readonly graceMs: number;
         }) => {
@@ -14628,16 +14631,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         capsule: pauseCapsule,
       });
       const runStop = (ref: string, cause: DispatchOperatorStopCause, until: string | undefined) =>
-        executeDispatchStop(
-          stopPorts(),
-          {
-            ref,
-            cause,
-            ...(until === undefined ? {} : { until }),
-            nowIso: nowIso(),
-            nowMs: nowMs(),
-          },
-        );
+        executeDispatchStop(stopPorts(), {
+          ref,
+          cause,
+          ...(until === undefined ? {} : { until }),
+          nowIso: nowIso(),
+          nowMs: nowMs(),
+        });
       return {
         stop: async ({ ref, cause, until }) => {
           const outcome = await runStop(ref, cause, until);
@@ -14685,7 +14685,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           if (!read.ok) {
             return {
               ok: false,
-              error: { kind: "state", code: "state.read.failed" },
+              error: { kind: "state", code: read.code },
             };
           }
           // The product's live lanes: the newest record per ref under this
@@ -14720,16 +14720,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               lanes.push({ ref: entry.record.ref, outcome: entry.decision });
               continue;
             }
-            const outcome = await executeDispatchStop(
-              stopPorts(),
-              {
-                ref: entry.record.ref,
-                cause,
-                ...(until === undefined ? {} : { until }),
-                nowIso: decidedAtIso,
-                nowMs: decidedAtMs,
-              },
-            );
+            const outcome = await executeDispatchStop(stopPorts(), {
+              ref: entry.record.ref,
+              cause,
+              ...(until === undefined ? {} : { until }),
+              nowIso: decidedAtIso,
+              nowMs: decidedAtMs,
+            });
             if (outcome.ok) {
               lanes.push({
                 ref: entry.record.ref,
@@ -21417,9 +21414,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         readResources: readProductionResources,
         readParks: () => {
           const read = readQueueParks(store);
-          return read.ok
-            ? { ok: true, records: read.records }
-            : { ok: false, reason: read.reason };
+          return read.ok ? { ok: true, records: read.records } : { ok: false, reason: read.reason };
         },
       },
       retro: {

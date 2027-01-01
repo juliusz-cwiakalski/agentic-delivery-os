@@ -111,9 +111,7 @@ export type ChangeBriefRuntime = {
     | readonly BriefConflictEntry[]
     | undefined;
   /** The open pause read from the change's own capsule frames (GH-557); absent adds nothing. */
-  readonly readOpenPause?: (
-    changeRef: string,
-  ) => ChangeBriefOpenPause | undefined;
+  readonly readOpenPause?: (changeRef: string) => ChangeBriefOpenPause | undefined;
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;

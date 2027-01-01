@@ -2130,12 +2130,10 @@ const runDispatchOnce = async (
             const cadence = renewalCadenceMs;
             const waitedOwn =
               cadence > 0
-                ? await waitForOwnSpan(
-                    Math.min(cadence, untilMs - nowMs),
-                    (ms) =>
-                      ports.delay !== undefined
-                        ? { promise: ports.delay(ms, "terminate-grace") }
-                        : ports.waitForCadence?.(ms),
+                ? await waitForOwnSpan(Math.min(cadence, untilMs - nowMs), (ms) =>
+                    ports.delay !== undefined
+                      ? { promise: ports.delay(ms, "terminate-grace") }
+                      : ports.waitForCadence?.(ms),
                   )
                 : true;
             if (waitedOwn !== true) break;
@@ -2148,16 +2146,16 @@ const runDispatchOnce = async (
           const laneSessionRef = (() => {
             const read = readDispatchLanes(ports.store);
             if (!read.ok) return undefined;
-            const lane = read.records
-              .filter((entry) => entry.ref === ports.ref)
-              .at(-1);
+            const lane = read.records.filter((entry) => entry.ref === ports.ref).at(-1);
             return lane?.sessionId;
           })();
           const outcome = await evaluateDispatchPeakResume({
             ref: ports.ref,
             parks: peakPorts.parks,
             rulesFor: peakPorts.resumeRulesFor ?? peakPorts.rulesFor,
-            ...(peakPorts.zoneFactsFor === undefined ? {} : { zoneFactsFor: peakPorts.zoneFactsFor }),
+            ...(peakPorts.zoneFactsFor === undefined
+              ? {}
+              : { zoneFactsFor: peakPorts.zoneFactsFor }),
             ...(peakPorts.conditionsFor === undefined
               ? {}
               : { conditionsFor: peakPorts.conditionsFor }),
@@ -2777,22 +2775,20 @@ const runDispatchOnce = async (
             if (!waitedOwn) break;
           }
         }
-        const latestPark = [...ports.peak.parks()]
-          .reverse()
-          .find(
-            (park) =>
-              park.ref === ports.ref &&
-              (park.cause === "peak-window" ||
-                park.cause === "quota-exhausted" ||
-                park.cause === "balance-below-floor" ||
-                // GH-557: the operator stop's park is the same cross-process
-                // hand-off — a `maintenance` park enters the owning
-                // invocation's window-end wait, an `owner-hold` park ends the
-                // run classified with the park standing until the operator's
-                // resume (AC-05).
-                park.cause === "maintenance" ||
-                park.cause === "owner-hold"),
-          );
+        const latestPark = [...ports.peak.parks()].reverse().find(
+          (park) =>
+            park.ref === ports.ref &&
+            (park.cause === "peak-window" ||
+              park.cause === "quota-exhausted" ||
+              park.cause === "balance-below-floor" ||
+              // GH-557: the operator stop's park is the same cross-process
+              // hand-off — a `maintenance` park enters the owning
+              // invocation's window-end wait, an `owner-hold` park ends the
+              // run classified with the park standing until the operator's
+              // resume (AC-05).
+              park.cause === "maintenance" ||
+              park.cause === "owner-hold"),
+        );
         const openPark =
           latestPark !== undefined &&
           (latestPark.recoveryState === "parked" ||

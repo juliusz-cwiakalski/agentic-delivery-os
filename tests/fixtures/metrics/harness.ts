@@ -20,7 +20,10 @@ import type {
   MetricsCommandRuntime,
   StateStorePort,
 } from "../../../packages/core/src/contracts/index";
-import type { MetricsParksRead, MetricsResourcesRead } from "../../../packages/core/src/contracts/metrics";
+import type {
+  MetricsParksRead,
+  MetricsResourcesRead,
+} from "../../../packages/core/src/contracts/metrics";
 import { bufferSink, type CliStreams, SYNTHETIC_BRAND } from "../../golden/helpers";
 import { makeIdentity, openStore } from "../state/harness";
 

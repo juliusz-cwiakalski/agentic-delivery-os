@@ -174,7 +174,12 @@ const PAUSE_EPISODE = "pause-GH-240-e1";
 const pauseAppendRequest = (
   eventKey: string,
   payload: {
-    readonly cause: "peak-window" | "quota-exhausted" | "balance-below-floor" | "owner-hold" | "maintenance";
+    readonly cause:
+      | "peak-window"
+      | "quota-exhausted"
+      | "balance-below-floor"
+      | "owner-hold"
+      | "maintenance";
     readonly startedAt: string;
     readonly episodeId: string;
     readonly until?: string;
@@ -232,7 +237,12 @@ describe("GH-557 the pause frames append exactly once and disclose non-gating", 
     for (const cause of CAPSULE_PAUSE_EPISODE_CAUSES) {
       expect(isCapsulePauseEpisodeCause(cause)).toBe(true);
     }
-    for (const cause of ["liveness-stall", "provider-window", "provider-quota", "preempted-for-close-item"]) {
+    for (const cause of [
+      "liveness-stall",
+      "provider-window",
+      "provider-quota",
+      "preempted-for-close-item",
+    ]) {
       expect(isCapsulePauseEpisodeCause(cause)).toBe(false);
     }
     expect([...CAPSULE_PAUSE_RESUMED_BY]).toEqual(["operator", "window-end", "daemon-recovery"]);
@@ -337,8 +347,12 @@ describe("GH-557 the pause frames append exactly once and disclose non-gating", 
     const read = runtime.read(CAPSULE_REF);
     expect(read.ok).toBe(true);
     if (!read.ok) return;
-    expect(read.events[0]).toEqual(makeEvent(1, "capsule.opened", "closeout", payloadFor("capsule.opened")));
-    expect(read.events[1]).toEqual(makeEvent(2, "commit.landed", "commit", payloadFor("commit.landed")));
+    expect(read.events[0]).toEqual(
+      makeEvent(1, "capsule.opened", "closeout", payloadFor("capsule.opened")),
+    );
+    expect(read.events[1]).toEqual(
+      makeEvent(2, "commit.landed", "commit", payloadFor("commit.landed")),
+    );
     expect(read.events[2]?.schemaId).toBe(CAPSULE_V6_SCHEMA_ID);
   });
 
@@ -369,7 +383,9 @@ describe("GH-557 the pause frames append exactly once and disclose non-gating", 
     // The runtime's own absence: no change folder, no frame, no partial bytes.
     const memory = makeMemoryFs({ directories: [changes] });
     const runtime = makeMemoryRuntime(memory, changes);
-    const refused = runtime.append(pauseAppendRequest(capsulePauseEventKey(CAPSULE_REF, PAUSE_EPISODE)));
+    const refused = runtime.append(
+      pauseAppendRequest(capsulePauseEventKey(CAPSULE_REF, PAUSE_EPISODE)),
+    );
     expect(refused.ok).toBe(false);
     if (!refused.ok) expect(refused.code).toBe("capsule.folder-absent");
     expect(memory.files.get(`${folder}/events.jsonl`)).toBeUndefined();
