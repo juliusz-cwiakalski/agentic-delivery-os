@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-557"
-revision: 18
-generatedBy: "contract path-sync@0.1.0"
+revision: 19
+generatedBy: "contract add@0.1.0"
 title: "Pause a delivery by command on a declared cause, record the pause on the change, and resume when it ends"
 kind: "feature"
 changeType: "feat"
@@ -483,7 +483,7 @@ work:
             - {path: "tests/structure/changeset-additivity.test.ts", access: "read"}
           verify: [{cite: "cmd-changeset"}]
         - id: "PH-07-S02"
-          action: "Run every cited proof and invariant command through the contract commands: cmd-stop-cause, cmd-stop-refusal, cmd-stop, cmd-capsule-append, cmd-capsule-reader, cmd-peak-resume, cmd-peak-owner-hold, cmd-peak-recovery, cmd-daemon-resume, cmd-hold-park-resume, cmd-brief-change, cmd-board-lanes, cmd-board-parked, cmd-metrics-report, cmd-metrics-dispatch, cmd-peak-byte-identical, cmd-peak-parity, cmd-docs, cmd-changeset and cmd-typecheck all exit 0, with the PH-01 acceptance file green; confirm the delivered stop-safety, stop-handoff, stop-race, standing-park, stop-grace and daemon peak-window suites stay green and the spec-reconciliation obligation (AC-11) holds."
+          action: "Run every cited proof command of this step through the contract commands; all exit 0 with the PH-01 acceptance file green, the delivered stop-safety, stop-handoff, stop-race, standing-park, stop-grace and daemon peak-window suites stay green, and the spec-reconciliation obligation (AC-11) holds."
           paths:
             - {path: "tests/behaviour/dispatch-stop-safety.test.ts", access: "read"}
             - {path: "tests/behaviour/dispatch-stop-handoff.test.ts", access: "read"}
