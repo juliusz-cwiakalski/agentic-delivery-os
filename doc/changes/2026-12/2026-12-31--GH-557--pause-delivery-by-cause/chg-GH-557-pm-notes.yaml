@@ -418,3 +418,27 @@ notes:
       workflow next; RFIND-38 and RFIND-39 resolved by PM. Next: review round 4.
     type: info
     date: "2027-01-01"
+  - text: >-
+      Review round 4 (reader=reviewer, round=4, seat deepseek/deepseek-flash)
+      verdict PASS, commit 77c9d74bf (report code-review/review-iter-4.yaml).
+      No new findings; RFIND-37, 38, 39, 40 verified and closed; definition of
+      done met. Probes 6 pass (live owner lease skip; preserved orphan child
+      resume; not-preserved ordinal 1 session-interrupted; spawn failure
+      records nothing; stale lease recovered; child route resume 1 / spawn 0).
+      Gate at 4f3605e73: pnpm check exit 0 (18840 pass / 0 fail in 2002
+      files), lint/format/typecheck/checks OK, doc-distribution OK, PROOF-01..12
+      fresh PASS; guide residual accepted (GH-468 lock). Review complete ->
+      state gates.
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      Range lint gate: `./scripts/lint-commit-range.sh --base origin/main-tools`
+      verdict PASS - base=origin/main-tools, merge-base f0223df7a, 146 commits
+      in range, 0 offending commits, mode none, commitlint binary
+      node_modules/.bin/commitlint (origin repository-local). Quality-gates
+      battery first attempt refused admission `verify.gates.failed` because
+      PROOF-01/02 were stale (candidate/tree changed after the round-4
+      verdict commit and the PM notes edit); next: commit, refresh candidate
+      obligations, re-run the battery.
+    type: info
+    date: "2027-01-01"
