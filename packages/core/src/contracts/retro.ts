@@ -1106,9 +1106,7 @@ export type RetroAuditDiscoveryRead =
  */
 export type RetroConflictAuditDeps = {
   /** The bounded landed-request discovery since the base commit date (counted truncation). */
-  readonly landedRequestsSince: (
-    sinceIso: string,
-  ) => Promise<RetroAuditDiscoveryRead>;
+  readonly landedRequestsSince: (sinceIso: string) => Promise<RetroAuditDiscoveryRead>;
   /** One stored-contract blob read at a landed head. */
   readonly readStoredContractAt: (input: {
     readonly headSha: string;

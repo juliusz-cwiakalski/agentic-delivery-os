@@ -148,10 +148,7 @@ describe("GH-442 TC-08 the conflict-audit verb keeps the retro page parity", () 
   test("the reconciled M2 page carries the conflicts verb beside the M1 snapshot and the help targets stay", async () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
-    const m2 = readFileSync(
-      join(process.cwd(), `${M2_PAGE_ROOT}/retro.md`),
-      "utf8",
-    );
+    const m2 = readFileSync(join(process.cwd(), `${M2_PAGE_ROOT}/retro.md`), "utf8");
     expect(m2).toContain("retro conflicts <ref> --base <base> [--json]");
     expect(m2).toContain("`--base <base>`");
     expect(m2).toContain("delivery.retro.conflict-audit.v1");

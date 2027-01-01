@@ -60,7 +60,9 @@ type ActionHandlerError = {
   readonly partial?: string;
 };
 
-const isRetroSubcommand = (value: string | undefined): value is "collect" | "report" | "action" | "conflicts" =>
+const isRetroSubcommand = (
+  value: string | undefined,
+): value is "collect" | "report" | "action" | "conflicts" =>
   value === "collect" || value === "report" || value === "action" || value === "conflicts";
 
 const isActionVerb = (value: string | undefined): value is RetroActionVerb =>

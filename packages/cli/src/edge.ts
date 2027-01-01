@@ -8620,7 +8620,9 @@ const composeRetroConflictAudit = (
       };
     }
     const records = discovery.items.filter(
-      (item): item is import("@delivery-os/core/contracts").LandedRequest & {
+      (
+        item,
+      ): item is import("@delivery-os/core/contracts").LandedRequest & {
         readonly changeRef: string;
       } => typeof item.changeRef === "string",
     );
@@ -8658,8 +8660,7 @@ const composeRetroConflictAudit = (
     for (const item of records) {
       const peerRef: string = item.changeRef;
       if (peerRef === ref) continue;
-      const peerHead =
-        typeof item.mergedHeadSha === "string" ? item.mergedHeadSha : undefined;
+      const peerHead = typeof item.mergedHeadSha === "string" ? item.mergedHeadSha : undefined;
       let work:
         | { readonly phases: readonly import("@delivery-os/core").ContractConflictPhase[] }
         | undefined;

@@ -21660,15 +21660,17 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               { cwd },
             );
             if (listing.status !== 0) {
-              return { ok: false as const, reason: "read-failed" as const, detail: "ls-tree failed" };
+              return {
+                ok: false as const,
+                reason: "read-failed" as const,
+                detail: "ls-tree failed",
+              };
             }
             const suffix = `chg-${input.changeRef}-contract.yaml`;
             const path = listing.stdout
               .split("\n")
               .map((entry) => entry.trim())
-              .find(
-                (entry) => entry.endsWith(suffix) && entry.includes(`--${input.changeRef}--`),
-              );
+              .find((entry) => entry.endsWith(suffix) && entry.includes(`--${input.changeRef}--`));
             if (path === undefined) {
               return { ok: false as const, reason: "record-missing" as const };
             }

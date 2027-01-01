@@ -14,7 +14,10 @@ import {
   type RetroConflictAuditPayload,
 } from "../../packages/core/src/contracts/index";
 import { createGitLandedDiffReadPort } from "../../packages/adapters/src/git/landed-diff";
-import { compileContractScope, evaluateContractConflict } from "../../packages/core/src/domain/index";
+import {
+  compileContractScope,
+  evaluateContractConflict,
+} from "../../packages/core/src/domain/index";
 import {
   commitFile,
   createRepository,
@@ -588,7 +591,9 @@ const snapshotOf = (root: string): Map<string, string> => {
       else {
         snapshot.set(
           next,
-          createHash("sha256").update(readFileSync(join(root, next))).digest("hex"),
+          createHash("sha256")
+            .update(readFileSync(join(root, next)))
+            .digest("hex"),
         );
       }
     }
@@ -612,17 +617,13 @@ describe("GH-442 the read-only retro conflicts audit command", () => {
       readonly truncated?: boolean;
     },
   ): Promise<{ readonly exitCode: number; readonly stdout: string }> => {
-    const [
-      { createRetroCommandRuntime },
-      { createRetroCommandDefinition },
-      { runCli },
-      helpers,
-    ] = await Promise.all([
-      import("../../packages/cli/src/edge"),
-      import("../../packages/cli/src/commands/retro"),
-      import("../../packages/cli/src/index"),
-      import("../golden/helpers"),
-    ]);
+    const [{ createRetroCommandRuntime }, { createRetroCommandDefinition }, { runCli }, helpers] =
+      await Promise.all([
+        import("../../packages/cli/src/edge"),
+        import("../../packages/cli/src/commands/retro"),
+        import("../../packages/cli/src/index"),
+        import("../golden/helpers"),
+      ]);
     const deps: RetroConflictAuditDeps = {
       landedRequestsSince: async (sinceIso) => {
         const since = Date.parse(sinceIso);
@@ -644,9 +645,7 @@ describe("GH-442 the read-only retro conflicts audit command", () => {
         const path = listing
           .split("\n")
           .map((entry) => entry.trim())
-          .find(
-            (entry) => entry.endsWith(suffix) && entry.includes(`--${input.changeRef}--`),
-          );
+          .find((entry) => entry.endsWith(suffix) && entry.includes(`--${input.changeRef}--`));
         if (path === undefined) return { ok: false, reason: "record-missing" as const };
         try {
           return {
@@ -663,7 +662,9 @@ describe("GH-442 the read-only retro conflicts audit command", () => {
         const trimmed = ref.trim();
         if (trimmed.length === 0 || trimmed.startsWith("-")) return undefined;
         try {
-          const parsed = Date.parse(git(audit.root, ["show", "-s", "--format=%cI", trimmed]).trim());
+          const parsed = Date.parse(
+            git(audit.root, ["show", "-s", "--format=%cI", trimmed]).trim(),
+          );
           return Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString();
         } catch {
           return undefined;

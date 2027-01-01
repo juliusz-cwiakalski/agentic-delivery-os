@@ -131,10 +131,7 @@ describe("GH-442 pure conflict-audit fold", () => {
     ],
   };
 
-  const confirmedPeer = (
-    ref: string,
-    storedWriteAt: string,
-  ): RetroConflictAuditPeerChange => ({
+  const confirmedPeer = (ref: string, storedWriteAt: string): RetroConflictAuditPeerChange => ({
     ref,
     storedWriteAt,
     work: {
@@ -231,7 +228,11 @@ describe("GH-442 pure conflict-audit fold", () => {
         storedWriteAt: "2026-12-31T10:00:00Z",
       }),
     );
-    expect(prediction).toMatchObject({ verdict: "parallel", conflictClass: "disjoint", reason: "no-overlap" });
+    expect(prediction).toMatchObject({
+      verdict: "parallel",
+      conflictClass: "disjoint",
+      reason: "no-overlap",
+    });
     const row = completeRowOf(payload.rows, "GH-443");
     expect(row.outcome).toBe("mispredicted");
     expect(row.prediction).toEqual({
@@ -272,7 +273,11 @@ describe("GH-442 pure conflict-audit fold", () => {
             phases: [
               {
                 paths: [
-                  { path: "packages/adapters/src/git/landed-diff.ts", access: "write", edit: "add" },
+                  {
+                    path: "packages/adapters/src/git/landed-diff.ts",
+                    access: "write",
+                    edit: "add",
+                  },
                 ],
               },
             ],
@@ -316,9 +321,7 @@ describe("GH-442 pure conflict-audit fold", () => {
       work: {
         phases: [
           {
-            paths: [
-              { path: "tests/structure/inventory.json", access: "write", edit: "modify" },
-            ],
+            paths: [{ path: "tests/structure/inventory.json", access: "write", edit: "modify" }],
           },
         ],
       },
@@ -356,7 +359,11 @@ describe("GH-442 pure conflict-audit fold", () => {
       phases: [
         {
           paths: [
-            { path: "packages/adapters/src/git/one.ts", access: "write" as const, edit: "add" as const },
+            {
+              path: "packages/adapters/src/git/one.ts",
+              access: "write" as const,
+              edit: "add" as const,
+            },
           ],
         },
       ],

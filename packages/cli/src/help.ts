@@ -758,7 +758,9 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
     ...entry(
       ["retro"],
       "Collect and report retro evidence; file, close, and list follow-through actions; audit conflict predictions",
-      ["<binary> retro <collect|report|action <file|close|list>|conflicts <ref>> [--level <name>] [--base <base>]"],
+      [
+        "<binary> retro <collect|report|action <file|close|list>|conflicts <ref>> [--level <name>] [--base <base>]",
+      ],
       [
         ["--level <name>", "Retro level (change, session, incident, window, project)"],
         ["--base <base>", "Git ref the audit reads each landed diff over (conflicts; required)"],

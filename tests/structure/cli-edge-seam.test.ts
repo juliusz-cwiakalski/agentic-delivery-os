@@ -919,7 +919,10 @@ describe("TC-RETRO-006 composition-only retro registration", () => {
     );
     expect(absentExit).toBe(1);
     expect(JSON.parse(absentStdout.value)).toMatchObject({
-      error: { code: "input.value.rejected", summary: "retro: the conflict audit is not composed in this invocation" },
+      error: {
+        code: "input.value.rejected",
+        summary: "retro: the conflict audit is not composed in this invocation",
+      },
     });
 
     // With the deps the composition seam carries the audit runtime: the

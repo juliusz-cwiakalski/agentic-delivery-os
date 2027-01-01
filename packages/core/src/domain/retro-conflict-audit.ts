@@ -136,10 +136,7 @@ const comparePeerOrder = (
 };
 
 /** Paths both landed diffs modify, normalized and sorted. */
-const sharedPathsOf = (
-  left: readonly string[],
-  right: readonly string[],
-): readonly string[] => {
+const sharedPathsOf = (left: readonly string[], right: readonly string[]): readonly string[] => {
   const rightPaths = new Set(right.map(normalizeRepoPath));
   return sortedUnique(left.map(normalizeRepoPath).filter((path) => rightPaths.has(path)));
 };
@@ -156,8 +153,7 @@ const declaredPathAuditOf = (
   const changed = sortedUnique(changedPaths.map(normalizeRepoPath));
   const undeclared = sortedUnique(
     changed.filter(
-      (changedPath) =>
-        !declared.paths.some((entry) => packageCovers(entry.path, changedPath)),
+      (changedPath) => !declared.paths.some((entry) => packageCovers(entry.path, changedPath)),
     ),
   );
   const unmodifiedDeclared = sortedUnique(
@@ -184,9 +180,7 @@ const rowOutcomeOf = (
   return predictedNoSharedPath ? "mispredicted" : "confirmed";
 };
 
-const isFalseParallelRow = (
-  row: RetroConflictAuditPeerRow,
-): row is RetroConflictAuditVerdictRow =>
+const isFalseParallelRow = (row: RetroConflictAuditPeerRow): row is RetroConflictAuditVerdictRow =>
   row.outcome === "mispredicted" &&
   row.prediction.verdict === "parallel" &&
   row.prediction.conflictClass === "disjoint" &&
@@ -346,9 +340,7 @@ export const retroConflictAuditFold = (
       ref: input.audited.ref,
       base: input.audited.base,
       landedHead: input.audited.landedHead,
-      ...(input.audited.revision === undefined
-        ? {}
-        : { contractRevision: input.audited.revision }),
+      ...(input.audited.revision === undefined ? {} : { contractRevision: input.audited.revision }),
     },
     ...(declaredPathAudit === undefined
       ? { auditedAbsenceReason: "diff-unavailable" as RetroConflictAuditAbsenceReason }

@@ -33,15 +33,10 @@ export const RETRO_CONFLICT_AUDIT_ABSENCE_REASONS = [
 ] as const;
 
 /** The closed row-outcome set for one peer verdict row. */
-export const RETRO_CONFLICT_AUDIT_ROW_OUTCOMES = [
-  "confirmed",
-  "mispredicted",
-  "absence",
-] as const;
+export const RETRO_CONFLICT_AUDIT_ROW_OUTCOMES = ["confirmed", "mispredicted", "absence"] as const;
 
 /** One closed absence reason. */
-export type RetroConflictAuditAbsenceReason =
-  (typeof RETRO_CONFLICT_AUDIT_ABSENCE_REASONS)[number];
+export type RetroConflictAuditAbsenceReason = (typeof RETRO_CONFLICT_AUDIT_ABSENCE_REASONS)[number];
 
 /** One closed peer-row outcome. */
 export type RetroConflictAuditRowOutcome = (typeof RETRO_CONFLICT_AUDIT_ROW_OUTCOMES)[number];

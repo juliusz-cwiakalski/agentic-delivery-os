@@ -910,7 +910,9 @@ Rollback is the normal revert of the change commits and restores the prior surfa
     );
     expect(gh442ChangesetViolations(valid)).toEqual([]);
     expect(
-      gh442ChangesetViolations(valid.replace('"@delivery-os/cli": minor', '"@delivery-os/cli": patch')).join("\n"),
+      gh442ChangesetViolations(
+        valid.replace('"@delivery-os/cli": minor', '"@delivery-os/cli": patch'),
+      ).join("\n"),
     ).toContain("@delivery-os/cli is declared patch, expected minor");
     expect(
       gh442ChangesetViolations(
