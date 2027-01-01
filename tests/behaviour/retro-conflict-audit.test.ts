@@ -19,20 +19,20 @@ import {
 import {
   compileContractScope,
   evaluateContractConflict,
-  retroConflictAuditFold,
   type RetroConflictAuditAuditedChange,
   type RetroConflictAuditPayload,
   type RetroConflictAuditPeerChange,
   type RetroConflictAuditPeerRow,
   type RetroConflictAuditVerdictRow,
+  retroConflictAuditFold,
 } from "../../packages/core/src/domain/index";
+import { APPROVED_BASE } from "../fixtures/projects/state-scope";
 import {
   commitFile,
   createRepository,
   git,
   removeDirectory,
 } from "../fixtures/projects/temp-repos";
-import { APPROVED_BASE } from "../fixtures/projects/state-scope";
 import { makeRetroDir } from "../fixtures/retro/harness";
 
 describe("GH-442 conflict-audit vocabulary closure", () => {
@@ -546,9 +546,7 @@ describe("GH-442 pure conflict-audit fold", () => {
     // modifies a path inside the audited change's own folder still collides.
     const folderPeer: RetroConflictAuditPeerChange = {
       ...confirmedPeer("GH-504", "2027-01-01T00:00:04Z"),
-      changedPaths: [
-        "doc/changes/2026-12/2026-12-31--GH-442--audit-conflict-predictions/notes.md",
-      ],
+      changedPaths: ["doc/changes/2026-12/2026-12-31--GH-442--audit-conflict-predictions/notes.md"],
     };
     const shared = retroConflictAuditFold({
       audited: ownFolderAudited,
@@ -562,9 +560,7 @@ describe("GH-442 pure conflict-audit fold", () => {
     expect(row.outcome).toBe("mispredicted");
     expect(shared.learningSignal.falseParallelPairs).toContainEqual({
       peer: "GH-504",
-      sharedPaths: [
-        "doc/changes/2026-12/2026-12-31--GH-442--audit-conflict-predictions/notes.md",
-      ],
+      sharedPaths: ["doc/changes/2026-12/2026-12-31--GH-442--audit-conflict-predictions/notes.md"],
     });
   }, 30_000);
 
@@ -672,14 +668,11 @@ describe("GH-442 TC-10 the composed base-facts range and window", () => {
       ]);
     const deps = {
       landedRequestsSince: async () => ({ ok: true as const, items, truncated: false }),
-      readStoredContractAt: async (input: { readonly headSha: string; readonly changeRef: string }) => {
-        const listing = git(root, [
-          "ls-tree",
-          "-r",
-          "--name-only",
-          input.headSha,
-          "doc/changes",
-        ]);
+      readStoredContractAt: async (input: {
+        readonly headSha: string;
+        readonly changeRef: string;
+      }) => {
+        const listing = git(root, ["ls-tree", "-r", "--name-only", input.headSha, "doc/changes"]);
         const suffix = `chg-${input.changeRef}-contract.yaml`;
         const path = listing
           .split("\n")
@@ -820,7 +813,11 @@ describe("GH-442 TC-10 the composed base-facts range and window", () => {
         root,
         [
           { changeRef: "GH-951", mergedHeadSha: head951, baseSha: base2, mergedAt: before2 },
-          { changeRef: "GH-952", mergedHeadSha: head952, mergedAt: new Date(base2Date + 5_000).toISOString() },
+          {
+            changeRef: "GH-952",
+            mergedHeadSha: head952,
+            mergedAt: new Date(base2Date + 5_000).toISOString(),
+          },
         ],
       );
       expect(result.exitCode).toBe(0);
@@ -871,7 +868,9 @@ describe("GH-442 TC-10 the composed base-facts range and window", () => {
         { changeRef: "GH-950", mergedHeadSha: head950, baseSha: base0, mergedAt: at(1_000) },
       ]);
       expect(withFacts.exitCode).toBe(0);
-      const okEnvelope = JSON.parse(withFacts.stdout.trim()) as { data?: RetroConflictAuditPayload };
+      const okEnvelope = JSON.parse(withFacts.stdout.trim()) as {
+        data?: RetroConflictAuditPayload;
+      };
       expect(okEnvelope.data?.audited.base).toBe(base0);
       expect(okEnvelope.data?.declaredPathAudit?.undeclared).toEqual(["src/undeclared-early.ts"]);
 

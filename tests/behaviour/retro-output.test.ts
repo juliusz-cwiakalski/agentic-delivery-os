@@ -6,29 +6,29 @@ import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { createGitLandedDiffReadPort } from "../../packages/adapters/src/git/landed-diff";
 import {
+  type LandedRequest,
   RETRO_CONFLICT_AUDIT_MAX_DIFF_PATHS,
   RETRO_CONFLICT_AUDIT_SCHEMA_VERSION,
-  type LandedRequest,
   type RetroConflictAuditDeps,
   type RetroConflictAuditPayload,
 } from "../../packages/core/src/contracts/index";
-import { createGitLandedDiffReadPort } from "../../packages/adapters/src/git/landed-diff";
 import {
   compileContractScope,
   evaluateContractConflict,
 } from "../../packages/core/src/domain/index";
+import { recordRetroRun } from "../../packages/core/src/state/index";
+import { conformingDraft } from "../fixtures/action/builders";
+import { NOW_MS } from "../fixtures/action/clock";
+import { fileAction } from "../fixtures/action/seed";
+import { APPROVED_BASE } from "../fixtures/projects/state-scope";
 import {
   commitFile,
   createRepository,
   git,
   removeDirectory,
 } from "../fixtures/projects/temp-repos";
-import { APPROVED_BASE } from "../fixtures/projects/state-scope";
-import { recordRetroRun } from "../../packages/core/src/state/index";
-import { conformingDraft } from "../fixtures/action/builders";
-import { NOW_MS } from "../fixtures/action/clock";
-import { fileAction } from "../fixtures/action/seed";
 import {
   appendEvidence,
   auditOutcome,
@@ -881,7 +881,12 @@ describe("GH-442 the read-only retro conflicts audit command", () => {
               { changeRef: "GH-903", mergedAt: at(4_000) },
               // A readable carrier whose recorded range read is empty: the
               // empty-diff absence, never a zero-collision row (DEC-03).
-              { changeRef: "GH-904", mergedHeadSha: head904, baseSha: head904, mergedAt: at(5_000) },
+              {
+                changeRef: "GH-904",
+                mergedHeadSha: head904,
+                baseSha: head904,
+                mergedAt: at(5_000),
+              },
               // A ref-less landed record: counted in the coverage block, in no
               // row (RFIND-14).
               { mergedAt: at(6_000) },

@@ -108,7 +108,6 @@ import {
 } from "@delivery-os/adapters/session";
 import { createIntlZonePort } from "@delivery-os/adapters/time-zone";
 import type { ArchiveLandingFacts } from "@delivery-os/core";
-import { retroConflictAuditFold } from "@delivery-os/core";
 import {
   type ActionArtifactVerdict,
   acceptancePhaseOrderInputOf,
@@ -276,6 +275,7 @@ import {
   resolveQueueWeight,
   resumeCeremony,
   retroActionCeremonyFacts,
+  retroConflictAuditFold,
   revertDispatchHandoverEvidence,
   runCeremony,
   runCloseout,
@@ -343,9 +343,9 @@ import {
   CANONICAL_PHASE_IDS,
   CAPSULE_MAX_SESSIONS,
   type CapabilityGapReason,
+  type CapsuleDisclosure,
   type CapsuleFileRuntime,
   type CapsuleFileSystemFacts,
-  type CapsuleDisclosure,
   type CapsuleProducerPort,
   CEREMONY_NOTE_MAX_BYTES,
   type CeremonyDeclaration,
@@ -425,7 +425,6 @@ import {
   type OwnerGateCollectorRead,
   type OwnerGateSlaDecisionRecord,
   type OwnerHoldFact,
-  type QueueParkRecord,
   PHASE_STATE_DOCUMENT_PREFIX,
   PHASE_STATE_DOCUMENT_SUFFIX,
   PHASE_TRANSITION_KIND,
@@ -454,6 +453,7 @@ import {
   QUEUE_MAX_NEXT_ACTIONS,
   QUEUE_OVERLAP_MAX_REFS,
   type QueueDegradationReason,
+  type QueueParkRecord,
   type QueueTrackerRead,
   type QuotaLimit,
   type QuotaTransport,
@@ -507,8 +507,6 @@ import {
   isWatchObservationStale,
   normaliseProviderPathEvidence,
   normaliseZoneName,
-  projectQuotaLimits,
-  providerProjectionSamplesFromHistory,
   PROVIDER_MIGRATE_TARGET_NAME,
   PROVIDER_WATCH_DEFAULT_BURN_WINDOW_SECONDS,
   PROVIDER_WATCH_DEFAULT_EXPIRE_PERCENT,
@@ -518,15 +516,17 @@ import {
   type ProviderMigrateAssignment,
   type ProviderMigrateRefusalReason,
   type ProviderMigrateSourceState,
-  type QuotaProjectionSample,
   parseAndValidateProfileConfiguration,
   parseAndValidateProviderConfiguration,
   parseProfileConfiguration,
   parseProviderMigrateSource,
   parseProviderSimulateFixture,
   persistProfileTarget,
+  projectQuotaLimits,
   providerMigrateNoCheckoutRefusal,
   providerMigrateRefusalSummary,
+  providerProjectionSamplesFromHistory,
+  type QuotaProjectionSample,
   readProfileTarget,
   readProviderLedger,
   readProviderObservationHistory,
@@ -8629,8 +8629,7 @@ const composeRetroConflictAudit = (
       }
       const keptAt = Date.parse(existing.mergedAt);
       const nextAt = Date.parse(item.mergedAt);
-      const replaces =
-        !Number.isNaN(keptAt) && !Number.isNaN(nextAt) ? nextAt >= keptAt : true;
+      const replaces = !Number.isNaN(keptAt) && !Number.isNaN(nextAt) ? nextAt >= keptAt : true;
       if (replaces) latest.set(item.changeRef, item);
     }
     return latest;
@@ -8733,7 +8732,9 @@ const composeRetroConflictAudit = (
       };
     }
     const secondaryBase =
-      primaryBase === recordedBase && base !== undefined && base !== recordedBase ? base : undefined;
+      primaryBase === recordedBase && base !== undefined && base !== recordedBase
+        ? base
+        : undefined;
     let auditedDiff = await deps.readLandedDiff({ base: primaryBase, head: auditedHead });
     let auditedBase = primaryBase;
     if (!auditedDiff.ok && secondaryBase !== undefined) {
@@ -8750,10 +8751,7 @@ const composeRetroConflictAudit = (
       // The peer window opens at the effective since date (the audited
       // change's own base commit date when its recorded base facts resolve,
       // else the --base commit date — DEC-04); older landings stay outside.
-      if (
-        effectiveSince !== undefined &&
-        Date.parse(item.mergedAt) < Date.parse(effectiveSince)
-      ) {
+      if (effectiveSince !== undefined && Date.parse(item.mergedAt) < Date.parse(effectiveSince)) {
         continue;
       }
       const peerHead = typeof item.mergedHeadSha === "string" ? item.mergedHeadSha : undefined;
@@ -8768,9 +8766,7 @@ const composeRetroConflictAudit = (
         continue;
       }
       const read = await deps.readStoredContractAt({ headSha: peerHead, changeRef: peerRef });
-      let work:
-        | { readonly phases: readonly ContractPhase[] }
-        | undefined;
+      let work: { readonly phases: readonly ContractPhase[] } | undefined;
       let revision: number | undefined;
       let storeUnreadable = false;
       if (read.ok) {
