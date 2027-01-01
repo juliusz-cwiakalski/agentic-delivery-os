@@ -969,7 +969,8 @@ describe("TC-RETRO-006 composition-only retro registration", () => {
     expect(JSON.parse(composedStdout.value)).toMatchObject({
       error: {
         code: "input.value.rejected",
-        summary: 'retro conflicts: the base "main" does not resolve to a commit date',
+        summary:
+          'retro conflicts: "GH-1" does not resolve to a landed change with a resolvable landed head',
       },
     });
     rmSync(stateDirectory, { recursive: true, force: true });
