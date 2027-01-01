@@ -1,0 +1,24 @@
+change_id: GH-469
+title: "T3 follow-up: the acceptance-admission seam (from GH-436)"
+branch: feat/GH-469/acceptance-admission-seam
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: "Start (not a resume): no change folder existed for GH-469 (workflow status answered fallback.internal, summary 'no change folder contains --GH-469--'), no GH-469 branch existed, and no pull request existed. Worktree was detached at main-tools tip f0223df7a, equal to the local and origin main-tools ref observed; branch feat/GH-469/acceptance-admission-seam created from that tip. Ticket GH-469 is OPEN with label change and milestone 'M6: Efficient change delivery' (M6) attached; no ticket comments."
+    type: info
+    date: "2027-01-01"
+  - text: "Intake. Ticket scope: the acceptance-admission seam from GH-436 (T3 follow-up): model acceptance admission the way the shipped pm.md behaves (a PM-read note naming the segmented order, acceptance author before coder, or a typed mechanism that makes the PM pause and dispatch); declare the acceptance suite path in a phase scope so the author's admission commit is not stray and prove the acceptance author's commit lands before the coder's first implementation commit; make the criteria base-run a separate observable record and give the criterion a recording home the lifecycle reads (DoD, closeout, or a tracker fact - not pm-notes prose); one live probe of the shipped prompt path, never model a step or criterion the delivered PM cannot execute; keep the change small (seam only, not T3's bundles/state/handovers). Spec cross-check: context bundle notes are never served to any role (no mandatory set carries notes and all notes would be unfiltered); declaredAcceptanceTestPaths silently yields an empty set when the acceptance-author phase declares no path; pm.md step 6 dispatches the acceptance-author phase by prose but the PM bundle carries no notes or work. Active lanes GH-442 and GH-557 hold packages/adapters/src/git, packages/core/src/app/dispatch.ts, packages/core/src/contracts/queue.ts, packages/cli/src/production.ts and edge.ts; the seam keeps clear of those paths."
+    type: info
+    date: "2027-01-01"
