@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-557"
-revision: 23
-generatedBy: "contract revise@0.1.0"
+revision: 24
+generatedBy: "contract path-sync@0.1.0"
 title: "Pause a delivery by command on a declared cause, record the pause on the change, and resume when it ends"
 kind: "feature"
 changeType: "feat"
@@ -277,6 +277,9 @@ work:
         - "packages/cli/src/edge.ts"
         - "packages/core/src/domain/queue-park.ts"
         - "tests/fixtures/dispatch/parity/harness.ts"
+        - "packages/cli/src/daemon-compose.ts"
+        - "packages/core/src/app/daemon-runtime.ts"
+        - "packages/core/src/app/daemon-supervision.ts"
       steps:
         - id: "PH-04-S01"
           action: "Extend the resume routing (packages/core/src/app/dispatch.ts, packages/core/src/app/dispatch-peak-pause.ts, packages/core/src/domain/daemon-peak-pause.ts) so a `maintenance` park routes through the delivered preservation-routed resume at its declared `until` with the `delivery.resumed` frame (`resumedBy: window-end`) on close, while the peak-window and quota/balance rules stay as delivered; the operator's explicit resume (packages/cli/src/commands/dispatch.ts resume admission) closes an `owner-hold` park and writes the frame with `resumedBy: operator`."
