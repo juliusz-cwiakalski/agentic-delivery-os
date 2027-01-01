@@ -24,7 +24,7 @@ resolved_verified:
     verdict: fixed
     evidence: "lint change exit 0 (verdict pass), plan validate valid, preflight exit 0 (8 checks, 0 misses) at head 8bf3c895a; 33 declared write paths with 0 unchanged in the branch diff; every non-change-folder diff path declared; the ten added impactAnswers name unchanged existing referrers of identifiers this change keeps name- and signature-stable."
   - rfind: RFIND-13
-    verdict: "stated defect fixed; not closable while RFIND-19 stands"
+    verdict: "stated defect fixed; closed by the round-2 verdict, which closes a resolution at the next verdict whatever its value; the incomplete consequence is carried by the open RFIND-19"
     evidence: "acceptanceTestPathViolation's pinned arm matches by acceptancePathMatches; folder tests/acceptance/ admitted by the pure guard and plan validate; glob tests/acceptance/** refused naming the glob; acceptance-author-guard suite 25 pass; PROOF-04 and PROOF-05 removal mutations killed."
 review_seat:
   seat: reviewer
