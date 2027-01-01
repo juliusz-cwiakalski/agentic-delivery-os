@@ -997,6 +997,11 @@ export type CapsuleAppendRequest = {
   readonly runId: string;
   readonly occurredAt?: string;
   readonly requireExisting?: boolean;
+  /**
+   * The envelope the frame stamps (GH-557): absent keeps the delivered v5
+   * write identity, the pause frames declare v6.
+   */
+  readonly schemaId?: CapsuleEventSchemaId;
 };
 
 /** One non-gating capsule append requested by an owning command (F-2). */
@@ -1008,6 +1013,11 @@ export type CapsuleProducerRequest = {
   readonly payload: CapsulePayload;
   readonly runId?: string;
   readonly occurredAt?: string;
+  /**
+   * The envelope the frame stamps (GH-557): absent keeps the delivered v5
+   * write identity, the pause frames declare v6.
+   */
+  readonly schemaId?: CapsuleEventSchemaId;
 };
 
 /** The bounded disclosure a producer returns without changing its outcome (F-2). */

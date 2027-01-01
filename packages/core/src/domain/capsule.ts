@@ -343,7 +343,8 @@ export const capsuleResumeEventKey = (changeRef: string, episodeId: string): str
 export const buildCapsulePauseFrame = (input: {
   readonly workItemRef: string;
   readonly runId: string;
-  readonly sequence: number;
+  /** The durable sequence is assigned by the append runtime; direct builders may omit it. */
+  readonly sequence?: number;
   readonly occurredAt: string;
   readonly cause: CapsulePauseEpisodeCause;
   readonly startedAt: string;
@@ -351,7 +352,7 @@ export const buildCapsulePauseFrame = (input: {
   readonly until?: string;
 }): CapsuleEvent => ({
   schemaId: CAPSULE_V6_SCHEMA_ID,
-  sequence: input.sequence,
+  sequence: input.sequence ?? 0,
   eventKey: capsulePauseEventKey(input.workItemRef, input.episodeId),
   workItemRef: input.workItemRef,
   runId: input.runId,
@@ -370,7 +371,8 @@ export const buildCapsulePauseFrame = (input: {
 export const buildCapsuleResumeFrame = (input: {
   readonly workItemRef: string;
   readonly runId: string;
-  readonly sequence: number;
+  /** The durable sequence is assigned by the append runtime; direct builders may omit it. */
+  readonly sequence?: number;
   readonly occurredAt: string;
   readonly episodeId: string;
   readonly endedAt: string;
@@ -378,7 +380,7 @@ export const buildCapsuleResumeFrame = (input: {
   readonly preservation?: string;
 }): CapsuleEvent => ({
   schemaId: CAPSULE_V6_SCHEMA_ID,
-  sequence: input.sequence,
+  sequence: input.sequence ?? 0,
   eventKey: capsuleResumeEventKey(input.workItemRef, input.episodeId),
   workItemRef: input.workItemRef,
   runId: input.runId,
