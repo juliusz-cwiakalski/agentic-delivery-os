@@ -1,14 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-468"
-revision: 3
+revision: 4
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-62e71c345090455766344fee66099704"
+  key: "idem-5093f06903ef9ba036dffc864f34f1b6"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 2
-    text: "Owner signature required: protected-path for GH-468. The delivery updates the comment block in .opencode/opencode.jsonc (config/protected surface; permission rules unchanged) and adds .opencode/plugin/lane-containment.ts; answer with --flag protected-path."
-    owner: "owner"
-    askedAt: "2027-01-01T13:53:38.100Z"
+questions: []
 decisions: []
