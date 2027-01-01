@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-442"
-revision: 10
-generatedBy: "contract set@0.1.0"
+revision: 9
+generatedBy: "contract path-sync@0.1.0"
 title: "Paths: the audit of conflict predictions (structured change artifacts, T7)"
 kind: "feature"
 changeType: "feat"
@@ -255,31 +255,6 @@ work:
       handover:
         required: false
         nextInputs: []
-    - id: "PH-04"
-      title: "Verify and reconcile delivered documentation"
-      goal: "The nine declared current-truth pages are verified and reconciled against the delivered `retro conflicts` audit by the doc-syncer executor, with the docs and changeset checks green."
-      criteria: ["AC-06"]
-      paths:
-        - "doc/spec/features/feature-retro-pipeline.md"
-        - "doc/spec/features/feature-cli-entrypoint.md"
-        - "doc/spec/features/feature-contract.md"
-        - "doc/spec/features/feature-delivery-order.md"
-        - "doc/guides/change-lifecycle.md"
-        - "doc/planning/oss-tooling/milestones/m1/commands/retro.md"
-        - "doc/planning/oss-tooling/milestones/m2/commands/retro.md"
-        - "doc/planning/oss-tooling/cli-command-registry.md"
-        - "doc/planning/oss-tooling/delivery-master-plan.md"
-      steps:
-        - id: "PH-04-S01"
-          action: "As the doc-syncer, verify that the nine declared current-truth pages describe the delivered `retro conflicts` audit command accurately: the retro pipeline spec command surface with its never-gate and absence-never-zero semantics, the CLI entrypoint family line and composition paragraph, the contract page audit-consumer sentence, the delivery-order audit note, the change-lifecycle post-landing sentence, the M1 and M2 retro command pages, the command registry delivered rows and the master plan T7 row; reconcile any residual gap within the declared paths, and run the docs and changeset checks."
-          paths:
-          verify: [{cite: "cmd-docs"}, {cite: "cmd-changeset"}]
-      verify: [{cite: "cmd-docs"}]
-      dependsOn: ["PH-03"]
-      handover:
-        required: false
-        nextInputs: []
-      executor: "doc-syncer"
   commands:
     - {name: "cmd-core-audit", spec: {argv: ["bun", "test", "tests/behaviour/retro-conflict-audit.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
     - {name: "cmd-cli-audit", spec: {argv: ["bun", "test", "tests/behaviour/retro-output.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
