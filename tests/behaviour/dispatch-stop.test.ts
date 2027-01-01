@@ -358,7 +358,10 @@ type AllStopWorld = {
   readonly dispose: () => void;
 };
 
-const makeAllStopWorld = (label: string): AllStopWorld => {
+const makeAllStopWorld = (
+  label: string,
+  options: { readonly advanceClock?: boolean; readonly skipCommitLock?: boolean } = {},
+): AllStopWorld => {
   const root = mkdtempSync(join(tmpdir(), `gh557-stop-all-${label}-`));
   const repo = join(root, "repo");
   mkdirSync(repo, { recursive: true });
@@ -445,13 +448,17 @@ const makeAllStopWorld = (label: string): AllStopWorld => {
   const credentials: CredentialPort = {
     resolve: () => ({ ok: true, material: { value: "synthetic-credential" } }),
   };
+  let nowMs = Date.parse(ALL_STOP_CLOCK);
+  const nowIso = (): string => new Date(nowMs).toISOString();
   const program = createProductionComposer({
-    clock: { nowMs: () => Date.parse(ALL_STOP_CLOCK), nowIso: () => ALL_STOP_CLOCK },
+    clock: { nowMs: () => nowMs, nowIso },
     harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
     harnessSpawnRunner: spawnRunner,
     harnessSpawnStarter: streamStarterFromRunner(spawnRunner),
     harnessTerminateTree: terminateTree,
-    dispatchDelay: async () => {},
+    dispatchDelay: async (ms: number) => {
+      if (options.advanceClock === true) nowMs += ms;
+    },
     environment: {
       HOME: home,
       PATH: "/usr/bin",
@@ -487,16 +494,18 @@ const makeAllStopWorld = (label: string): AllStopWorld => {
   }
   // The live change lock for the second ref: the commit primitive's own
   // host-local lock path, non-stale against the declared staleness bound.
-  mkdirSync(join(hostRoot, "state", "change-locks"), { recursive: true });
-  const commitLock = changeLockFilePath(hostRoot, "GH-5572");
-  writeFileSync(commitLock, "");
-  // The lock's mtime must read fresh against the composition's pinned clock,
-  // not the wall clock the fixture wrote it with.
-  utimesSync(
-    commitLock,
-    new Date(Date.parse(ALL_STOP_CLOCK)),
-    new Date(Date.parse(ALL_STOP_CLOCK)),
-  );
+  if (options.skipCommitLock !== true) {
+    mkdirSync(join(hostRoot, "state", "change-locks"), { recursive: true });
+    const commitLock = changeLockFilePath(hostRoot, "GH-5572");
+    writeFileSync(commitLock, "");
+    // The lock's mtime must read fresh against the composition's pinned clock,
+    // not the wall clock the fixture wrote it with.
+    utimesSync(
+      commitLock,
+      new Date(Date.parse(ALL_STOP_CLOCK)),
+      new Date(Date.parse(ALL_STOP_CLOCK)),
+    );
+  }
 
   const newestLaneJson = (ref: string): string => {
     const read = readDispatchLanes(store);
@@ -516,7 +525,7 @@ const makeAllStopWorld = (label: string): AllStopWorld => {
     ordinal += 1;
     const exit = await runCli(argv, streams, {
       brand: ALL_BRAND,
-      clock: { now: () => Date.parse(ALL_STOP_CLOCK) },
+      clock: { now: () => nowMs },
       newRunId: () => `run-gh557-all-${String(ordinal)}`,
       secrets: [],
       program,
@@ -594,6 +603,98 @@ describe("GH-557 dispatch stop --all decides every lane before any signal", () =
       expect(world.signals[0]?.signal).toBe("SIGTERM");
     } finally {
       world.dispose();
+    }
+  }, 60_000);
+});
+
+describe("GH-557 RFIND-18 / RFIND-23 the --all report stamps each lane and discloses its capsule append", () => {
+  test("RFIND-18: every lane's park is stamped from its own stop instant, not the decision instant", async () => {
+    const world = makeAllStopWorld("per-lane-stamps", {
+      advanceClock: true,
+      skipCommitLock: true,
+    });
+    try {
+      const stop = await world.run([
+        "dispatch",
+        "stop",
+        "--all",
+        "--cause",
+        "maintenance",
+        "--until",
+        ALL_STOP_UNTIL,
+      ]);
+      expect(stop.exit).toBe(0);
+      const parks = world.parks().filter((record) => record.cause === "maintenance");
+      const first = parks.find((record) => record.ref === "GH-5571");
+      const second = parks.find((record) => record.ref === "GH-5572");
+      expect(first?.recoveryState).toBe("parked");
+      expect(second?.recoveryState).toBe("parked");
+      expect(Date.parse(second?.stoppedAt ?? "")).toBeGreaterThan(
+        Date.parse(first?.stoppedAt ?? ""),
+      );
+    } finally {
+      world.dispose();
+    }
+  }, 60_000);
+
+  test("RFIND-23: the --all JSON report carries each lane's capsule disclosure", async () => {
+    const world = makeAllStopWorld("capsule-all-json", { skipCommitLock: true });
+    try {
+      const stop = await world.run([
+        "--json",
+        "dispatch",
+        "stop",
+        "--all",
+        "--cause",
+        "owner-hold",
+      ]);
+      expect(stop.exit).toBe(0);
+      const envelope = JSON.parse(stop.stdout) as {
+        readonly data?: { readonly lanes?: readonly Record<string, unknown>[] };
+      };
+      const lane = envelope.data?.lanes?.find((entry) => entry.ref === "GH-5571");
+      const capsule = lane?.capsule as { readonly appended?: boolean; readonly code?: string } | undefined;
+      expect(capsule?.appended).toBe(false);
+      expect(capsule?.code).toBe("capsule.folder-absent");
+    } finally {
+      world.dispose();
+    }
+  }, 60_000);
+
+  test("RFIND-23: the human stop lines render the failed capsule append beside the unchanged parked answer", async () => {
+    const world = makeAllStopWorld("capsule-all-human", { skipCommitLock: true });
+    try {
+      const all = await world.run([
+        "dispatch",
+        "stop",
+        "--all",
+        "--cause",
+        "owner-hold",
+      ]);
+      expect(all.exit).toBe(0);
+      const line = all.stdout
+        .split("\n")
+        .find((candidate) => candidate.includes("ref=GH-5571")) ?? "";
+      expect(line).toContain("parked cause=owner-hold");
+      expect(line).toContain("capsuleAppend=failed code=capsule.folder-absent");
+    } finally {
+      world.dispose();
+    }
+
+    const singleWorld = makeAllStopWorld("capsule-single-human");
+    try {
+      const single = await singleWorld.run([
+        "dispatch",
+        "stop",
+        "GH-5571",
+        "--cause",
+        "owner-hold",
+      ]);
+      expect(single.exit).toBe(0);
+      expect(single.stdout).toContain("stopped GH-5571 cause=owner-hold");
+      expect(single.stdout).toContain("capsuleAppend=failed code=capsule.folder-absent");
+    } finally {
+      singleWorld.dispose();
     }
   }, 60_000);
 });

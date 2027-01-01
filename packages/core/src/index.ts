@@ -1327,7 +1327,9 @@ export {
 export {
   type DaemonLaneDecision,
   type DaemonLaneEvidence,
+  type DaemonStartParkRecoveryPorts,
   decideDaemonLane,
+  runDaemonStartParkRecovery,
 } from "./domain/daemon-reconcile.js";
 export {
   describeSupervisor,

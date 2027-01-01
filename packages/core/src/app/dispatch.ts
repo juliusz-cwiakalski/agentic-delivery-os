@@ -540,6 +540,13 @@ export type DispatchPeakWatchPorts = {
     readonly resumedBy: "window-end" | "daemon-recovery" | "operator";
     readonly runId: string;
   }) => void;
+  /**
+   * RFIND-23: the failed/absent pause-frame append warnings the composition
+   * recorded during this invocation; drained once into the run's success
+   * warnings so a refused or `capsule.folder-absent` append is disclosed
+   * beside the unchanged outcome.
+   */
+  readonly takePauseDisclosureWarnings?: () => readonly string[];
   readonly holdActive: () => boolean;
   readonly newEpisodeId: (ref: string) => string;
   readonly branch: () => string;
@@ -1272,9 +1279,12 @@ const runDispatchOnce = async (
         error: {
           kind: "dispatch",
           code: "dispatch.resume-parked",
-          summary: `standing ${standing.cause} park${
-            standing.until === undefined ? "" : ` until ${standing.until}`
-          }; resume after it ends`,
+          summary:
+            standing.cause === "owner-hold"
+              ? `standing owner-hold park; resume by the operator (queue release ${ports.ref} --holder <operator>)`
+              : `standing ${standing.cause} park${
+                  standing.until === undefined ? "" : ` until ${standing.until}`
+                }; resume after it ends`,
         },
       };
     }
@@ -1993,14 +2003,19 @@ const runDispatchOnce = async (
       };
       releaseCause = "completed";
       const overlay = provisionedWorktree?.overlay;
+      const pauseWarnings = ports.peak?.takePauseDisclosureWarnings?.() ?? [];
+      const warnings = [
+        ...(overlay === undefined
+          ? []
+          : [`lane worktree config overlay ${overlay.state} at ${overlay.path}`]),
+        ...pauseWarnings,
+      ];
       return {
         ok: true,
         data,
         attempt,
         projectionClass: projectionOf(input.token),
-        ...(overlay === undefined
-          ? {}
-          : { warnings: [`lane worktree config overlay ${overlay.state} at ${overlay.path}`] }),
+        ...(warnings.length === 0 ? {} : { warnings }),
       };
     };
 
@@ -2120,13 +2135,13 @@ const runDispatchOnce = async (
       })();
       if (maintenancePark !== undefined) {
         const untilMs = Date.parse(maintenancePark.until ?? "");
-        if (Number.isFinite(untilMs)) {
-          for (;;) {
-            if (leaseLost) break;
-            await maybeRenewLease();
-            if (leaseLost) break;
-            const nowMs = Date.parse(ports.nowIso());
-            if (!Number.isFinite(nowMs) || nowMs >= untilMs) break;
+        let outcome: Awaited<ReturnType<typeof evaluateDispatchPeakResume>> | undefined;
+        for (;;) {
+          if (leaseLost) break;
+          await maybeRenewLease();
+          if (leaseLost) break;
+          const nowMs = Date.parse(ports.nowIso());
+          if (Number.isFinite(untilMs) && (!Number.isFinite(nowMs) || nowMs < untilMs)) {
             const cadence = renewalCadenceMs;
             const waitedOwn =
               cadence > 0
@@ -2137,9 +2152,8 @@ const runDispatchOnce = async (
                   )
                 : true;
             if (waitedOwn !== true) break;
+            continue;
           }
-        }
-        if (!leaseLost) {
           // The preserved route resumes the park's own session: the newest
           // lane record's session identity is the preserved session this
           // routing re-attaches (GH-557 AC-04).
@@ -2149,7 +2163,7 @@ const runDispatchOnce = async (
             const lane = read.records.filter((entry) => entry.ref === ports.ref).at(-1);
             return lane?.sessionId;
           })();
-          const outcome = await evaluateDispatchPeakResume({
+          outcome = await evaluateDispatchPeakResume({
             ref: ports.ref,
             parks: peakPorts.parks,
             rulesFor: peakPorts.resumeRulesFor ?? peakPorts.rulesFor,
@@ -2176,6 +2190,20 @@ const runDispatchOnce = async (
             reenter: ({ ordinal }) => peakPorts?.reenter({ ref: ports.ref, ordinal }),
             escalate: peakPorts.escalate,
           });
+          // RFIND-20: a `waiting` answer at the declared end (a profile window
+          // still open / an active hold) loops on the cadence until the answer
+          // is no longer waiting, exactly as the in-run window-end wait does.
+          if (outcome.outcome !== "waiting") break;
+          const cadence = renewalCadenceMs;
+          if (cadence <= 0) break;
+          const waitedOwn = await waitForOwnSpan(cadence, (ms) =>
+            ports.delay !== undefined
+              ? { promise: ports.delay(ms, "terminate-grace") }
+              : ports.waitForCadence?.(ms),
+          );
+          if (waitedOwn !== true) break;
+        }
+        if (!leaseLost && outcome !== undefined) {
           if (outcome.outcome === "resumed" || outcome.outcome === "recovered") {
             const closedAt = ports.nowIso();
             if (!peakPorts.appendRecovery(outcome.recoveryRecord)) {

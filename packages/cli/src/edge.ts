@@ -344,6 +344,7 @@ import {
   type CapabilityGapReason,
   type CapsuleFileRuntime,
   type CapsuleFileSystemFacts,
+  type CapsuleDisclosure,
   type CapsuleProducerPort,
   CEREMONY_NOTE_MAX_BYTES,
   type CeremonyDeclaration,
@@ -9175,13 +9176,24 @@ export type QueueComposition = {
    * GH-557 AC-05: the composition's pause-close producer. When the operator
    * release recovers a standing lane-episode park in the same fenced write,
    * the producer appends the one `delivery.resumed` frame
-   * (`resumedBy: operator`) beside it. Absent keeps the delivered release
-   * append; a failed frame append is non-gating.
+   * (`resumedBy: operator`) beside it; the automatic park-recovery pass
+   * closes with `resumedBy: window-end`. Absent keeps the delivered release
+   * append; a failed frame append is non-gating and its disclosure rides the
+   * release outcome.
    */
   readonly closePauseFrame?: (input: {
     readonly record: QueueParkRecord;
     readonly resumedBy: "operator";
-  }) => void;
+  }) => CapsuleDisclosure | undefined | void;
+  /**
+   * GH-557 AC-04 (RFIND-15): the automatic park-recovery close producer for a
+   * read-time lane-episode recovery; appends the `delivery.resumed` frame with
+   * `resumedBy: window-end`. Absent keeps the recovery record only.
+   */
+  readonly recoverPauseFrame?: (input: {
+    readonly record: QueueParkRecord;
+    readonly resumedBy: "window-end";
+  }) => CapsuleDisclosure | undefined | void;
   /**
    * The group-scoped work read behind `queue list --project <productKey>`
    * (GH-309 F-5, F-6); absent leaves the repository-scoped read only.
@@ -9377,6 +9389,14 @@ const recoverParksForMutation = (
     context,
     fenceToken: composition.newFenceToken(),
     ...(composition.readOwnerHold === undefined ? {} : { ownerHold: composition.readOwnerHold() }),
+    // GH-557 AC-04/AC-06 (RFIND-15): the automatic park-recovery pass closes
+    // each recovered lane-episode pause with the one `delivery.resumed` frame.
+    ...(composition.recoverPauseFrame === undefined
+      ? {}
+      : {
+          closePause: ({ record }) =>
+            composition.recoverPauseFrame?.({ record, resumedBy: "window-end" }),
+        }),
   });
   if (recovered.ok) return undefined;
   return mapQueueFailure(recovered);
@@ -10047,6 +10067,9 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
                 ...(parkRecord.clearedAt === undefined ? {} : { clearedAt: parkRecord.clearedAt }),
               },
             }),
+        ...(released.value.capsule === undefined
+          ? {}
+          : { capsule: released.value.capsule }),
         degraded: resolveDegraded(composition.degraded),
       };
     },

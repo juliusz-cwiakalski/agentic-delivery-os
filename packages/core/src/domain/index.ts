@@ -585,7 +585,9 @@ export {
 export {
   type DaemonLaneDecision,
   type DaemonLaneEvidence,
+  type DaemonStartParkRecoveryPorts,
   decideDaemonLane,
+  runDaemonStartParkRecovery,
 } from "./daemon-reconcile.js";
 export {
   type DaemonStatusFoldInput,

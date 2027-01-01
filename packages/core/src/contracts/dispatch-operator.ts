@@ -399,6 +399,11 @@ export type DispatchStopAllLaneReport = {
   readonly episodeId?: string;
   /** The delivered refusal summary; present exactly on `refused`. */
   readonly detail?: string;
+  /**
+   * The non-gating pause-frame append disclosure (GH-557 AC-06), carried from
+   * the stopped lane's outcome; absent when no frame producer ran.
+   */
+  readonly capsule?: CapsuleDisclosure;
 };
 
 /**

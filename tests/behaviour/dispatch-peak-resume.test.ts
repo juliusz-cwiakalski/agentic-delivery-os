@@ -4,13 +4,18 @@
  * and never resumes into an open window (GH-413 F-4, AC-F4-1, NFR-4, RSK-6).
  */
 import { describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   evaluateDispatchPeakResume,
   standingPeakPark,
 } from "../../packages/core/src/app/dispatch-peak-pause";
+import { readQueueParks } from "../../packages/core/src/app/queue";
 import type { QueueParkRecord } from "../../packages/core/src/contracts/index";
+import { parseCapsuleEvents } from "../../packages/core/src/domain/capsule";
 import type { PeakConditionLookup } from "../../packages/core/src/domain/daemon-peak-pause";
 import { createPeakScenario } from "../fixtures/dispatch/golden/harness";
+import { createOperatorHarness } from "../fixtures/dispatch/operator/harness";
 import {
   atUtcHour,
   RULES_BY_PROFILE,
@@ -428,4 +433,128 @@ describe("GH-557 a maintenance park resumes at its declared end through the deli
     expect(standingPeakPark([park], park.ref)).toBeDefined();
     expect(standingPeakPark([park], "GH-other")).toBeUndefined();
   }, 30_000);
+});
+
+// ===========================================================================
+// GH-557 PROOF-04 / RFIND-15 / RFIND-20 — the production run-path maintenance
+// resume: stamps and frames from the real production composition.
+// ===========================================================================
+const capsuleFramesOf = (checkout: string, ref: string, atIso: string) => {
+  const folder = join(
+    checkout,
+    "doc",
+    "changes",
+    atIso.slice(0, 7),
+    `${atIso.slice(0, 10)}--${ref}--pause-proof`,
+  );
+  mkdirSync(folder, { recursive: true });
+  const eventsPath = join(folder, "events.jsonl");
+  return {
+    eventsPath,
+    read: () => {
+      const parsed = parseCapsuleEvents(
+        existsSync(eventsPath) ? readFileSync(eventsPath, "utf8") : "",
+      );
+      expect(parsed.ok).toBe(true);
+      return parsed.ok ? parsed.events : [];
+    },
+  };
+};
+
+describe("GH-557 the production run-path maintenance wait resumes at the declared end", () => {
+  test("PROOF-04: a maintenance park resumes at its end and the capsule gains one window-end resumed frame", async () => {
+    const ref = "GH-5591";
+    const harness = createOperatorHarness({ label: "gh557-proof04-maint", ref });
+    try {
+      harness.seedLane({ ref, sessionId: "ses-maint-1" });
+      const capsule = capsuleFramesOf(harness.checkout, ref, harness.clock.nowIso());
+      const until = new Date(Date.parse(harness.clock.nowIso()) + 2_000).toISOString();
+
+      const stop = await harness.run([
+        "--json",
+        "dispatch",
+        "stop",
+        ref,
+        "--cause",
+        "maintenance",
+        "--until",
+        until,
+      ]);
+      expect(stop.exit).toBe(0);
+
+      const run = await harness.run(["--json", "dispatch", ref]);
+      expect(run.exit).toBe(0);
+
+      const read = readQueueParks(harness.store);
+      expect(read.ok).toBe(true);
+      if (!read.ok) return;
+      const park = [...read.records].reverse().find((record) => record.ref === ref);
+      expect(park?.recoveryState).toBe("recovered");
+      expect(park?.cause).toBe("maintenance");
+
+      const frames = capsule.read();
+      const paused = frames.filter((event) => event.kind === "delivery.paused");
+      const resumed = frames.filter((event) => event.kind === "delivery.resumed");
+      expect(paused).toHaveLength(1);
+      expect(resumed).toHaveLength(1);
+      const pausedPayload = paused[0]?.payload as Record<string, unknown> | undefined;
+      const resumedPayload = resumed[0]?.payload as Record<string, unknown> | undefined;
+      expect(resumedPayload?.resumedBy).toBe("window-end");
+      expect(resumedPayload?.episodeId).toBe(pausedPayload?.episodeId);
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
+
+  test("RFIND-20: a declared end that lands inside an open window waits on the cadence until the window closes", async () => {
+    const startMs = Date.parse("2026-11-12T09:00:05.000Z");
+    const { peak, scenario } = createPeakScenario({
+      label: "gh557-rfind20-maint-wait",
+      startMs,
+      rules: {
+        delivery: {
+          windows: [
+            {
+              timezone: "UTC",
+              startSecondsOfDay: 6 * 3_600,
+              endSecondsOfDay: 11 * 3_600,
+              multiplier: 2,
+              bufferBeforeSeconds: 0,
+              bufferAfterSeconds: 0,
+            },
+          ],
+          graceSecondsDefault: 20,
+          graceSecondsMax: 60,
+        },
+      },
+      nomination: "delivery",
+    });
+    try {
+      const park = maintenancePark({
+        ref: "GH-413",
+        sessionRef: "ses-maint-wait",
+        until: "2026-11-12T09:00:00.000Z",
+        condition: { type: "provider-window", expiresAt: "2026-11-12T09:00:00.000Z" },
+        windowEnd: "2026-11-12T09:00:00.000Z",
+        evaluatedAt: "2026-11-12T08:50:00.000Z",
+        recordedAt: "2026-11-12T08:50:00.000Z",
+        stoppedAt: "2026-11-12T08:50:00.000Z",
+        episodeId: "pause-maint-wait",
+      });
+      peak.parks.push(park);
+
+      const run = await scenario.invoke(["dispatch", "GH-413", "--json"]);
+      expect(run.exit).toBe(0);
+      const recovered = peak.parks.find(
+        (record) => record.ref === "GH-413" && record.recoveryState === "recovered",
+      );
+      expect(recovered?.cause).toBe("maintenance");
+      expect(Date.parse(recovered?.recoveredAt ?? "")).toBeGreaterThanOrEqual(
+        Date.parse("2026-11-12T11:00:00.000Z"),
+      );
+      expect(peak.resumed()).toBe(1);
+    } finally {
+      scenario.dispose();
+    }
+  }, 60_000);
 });

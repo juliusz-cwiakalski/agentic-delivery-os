@@ -19,6 +19,7 @@ import type {
   ContractConflictReason,
   ContractConflictVerdict,
 } from "./contract-conflicts.js";
+import type { CapsuleDisclosure } from "./capsule.js";
 import type { CredentialFailureReason } from "./credentials.js";
 import type { EffectEvidence } from "./effects.js";
 import type {
@@ -1004,6 +1005,8 @@ export type QueueReleaseData = {
   readonly result: QueueReleaseResult;
   readonly lease?: QueueClaimLease;
   readonly park?: QueueParkProjection;
+  /** The pause-close frame disclosure (GH-557 AC-06), when a producer closed one. */
+  readonly capsule?: CapsuleDisclosure;
   readonly degraded: readonly QueueDegradationReason[];
 };
 

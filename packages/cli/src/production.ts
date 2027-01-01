@@ -568,6 +568,7 @@ import {
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import type {
+  CapsuleDisclosure,
   CapsuleProducerPort,
   CapsuleProducerRequest,
   CapsuleReviewArtifact,
@@ -851,7 +852,9 @@ import { buildTokenOf, injectedBuildIdentity } from "./build-identity.js";
 import {
   buildCapsulePauseFrame,
   buildCapsuleResumeFrame,
+  capsuleDisclosureOf,
   isCapsulePauseEpisodeCause,
+  runDaemonStartParkRecovery,
 } from "@delivery-os/core";
 import type { ArchiveCommandRuntime } from "./commands/archive.js";
 import type { ClonesRuntimeRead } from "./commands/clones.js";
@@ -3800,14 +3803,21 @@ export const createProductionPeakWatch = (
         park.ref !== ref ||
         (park.cause !== "peak-window" &&
           park.cause !== "quota-exhausted" &&
-          park.cause !== "balance-below-floor")
+          park.cause !== "balance-below-floor" &&
+          park.cause !== "owner-hold")
       ) {
         continue;
       }
       if (park.recoveryState !== "parked" && park.recoveryState !== "clear-observed") {
         return undefined;
       }
-      if (park.cause === "balance-below-floor") return { cause: park.cause };
+      // GH-557 AC-05 / RFIND-19: a standing `owner-hold` park is admission
+      // occupancy — only the operator's explicit resume closes it, so a direct
+      // dispatch refuses `dispatch.resume-parked` naming that resume instead of
+      // spawning a session while the park stays parked.
+      if (park.cause === "balance-below-floor" || park.cause === "owner-hold") {
+        return { cause: park.cause };
+      }
       const untilMs = park.until === undefined ? undefined : Date.parse(park.until);
       if (untilMs !== undefined && Number.isFinite(untilMs) && untilMs > now) {
         return {
@@ -7052,6 +7062,69 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         environment,
         homeDirectory,
       });
+      const daemonSessionRefOf = (ref: string): string | undefined => {
+        const daemonLanes = readDaemonLanes(store);
+        if (daemonLanes.ok) {
+          const record = daemonLanes.records.filter((lane) => lane.ref === ref).at(-1);
+          if (record?.sessionId !== undefined && record.sessionId.length > 0) {
+            return record.sessionId;
+          }
+        }
+        const lanes = readDispatchLanes(store);
+        if (!lanes.ok) return undefined;
+        const lane = lanes.records.filter((record) => record.ref === ref).at(-1);
+        return lane?.sessionId !== undefined && lane.sessionId.length > 0
+          ? lane.sessionId
+          : undefined;
+      };
+      const daemonParks = (): readonly QueueParkRecord[] => {
+        const read = readQueueParks(store);
+        return read.ok ? read.records : [];
+      };
+      const daemonRestartCountOf = (ref: string): number => {
+        const restarts = readEconomicsRecords(store, ref);
+        return restarts.ok ? restarts.restarts.length : 0;
+      };
+      const daemonEscalateExhaustion = ({
+        ref,
+        code,
+      }: {
+        readonly ref: string;
+        readonly code: string;
+      }): void => {
+        if (code === "dispatch.restart-budget-exceeded") {
+          createSupervisionEconomicsWritePort({ store, newFenceToken }).raiseQuestion({
+            ref,
+            restarts: daemonRestartCountOf(ref),
+            askedAt: nowIso(),
+          });
+        }
+      };
+      const daemonParkRecovery = async (): Promise<void> => {
+        await runDaemonStartParkRecovery({
+          parks: daemonParks(),
+          nowMs: nowMs(),
+          nowIso,
+          holdActive: readOwnerHold().active === true,
+          conditionsFor: productionPeakWatch.conditionsFor,
+          sessionRefOf: daemonSessionRefOf,
+          branchOf: () => dispatchBaseBranch,
+          restartCountOf: daemonRestartCountOf,
+          restartBound: () => configuration.restartBound,
+          economicsOf: () => ({ prefillCost: null, uniqueProgress: null }),
+          appendRecovery: appendQueueParkRecord,
+          appendResumeFrame: ({ record, resumedBy }) => {
+            appendPauseResumeFrame({
+              record,
+              resumedBy,
+              runId: `daemon-recovery-${record.ref}-${record.episodeId ?? "pause"}`,
+            });
+          },
+          resumeSession: async () => true,
+          reenterLane: async () => true,
+          escalateExhaustion: daemonEscalateExhaustion,
+        });
+      };
       const composed = createDaemonCommandRuntime({
         store,
         lock,
@@ -7096,6 +7169,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         nowIso,
         landingPass: async () =>
           runDaemonLandingDuty === undefined ? { ok: true } : await runDaemonLandingDuty(),
+        // GH-557 AC-04: the production daemon start runs the daemon-start
+        // park recovery once after reconciliation (RFIND-15).
+        parkRecovery: daemonParkRecovery,
+        takePauseDisclosureWarnings: () => takePauseDisclosureWarnings(),
         providerObservation: {
           resolve: () => {
             const acquired = acquireProjectConfiguration(gitRootForConfig());
@@ -7177,6 +7254,27 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             conditionsFor: productionPeakWatch.conditionsFor,
             availabilityFor: productionPeakWatch.availabilityFor,
             newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}-${newFenceToken()}`,
+            // GH-557 AC-04/AC-06 (RFIND-15): the daemon supervision window-end
+            // resume half is wired to the production parks and the shared
+            // `delivery.resumed` frame producer.
+            expiredPeakParks: daemonParks,
+            holdActive: () => readOwnerHold().active === true,
+            sessionRefOf: daemonSessionRefOf,
+            branchOf: () => dispatchBaseBranch,
+            restartCountOf: daemonRestartCountOf,
+            restartBound: () => configuration.restartBound,
+            economicsOf: () => ({ prefillCost: null, uniqueProgress: null }),
+            appendRecovery: (record) => appendQueueParkRecord(record),
+            appendResumeFrame: ({ record, resumedBy }) => {
+              appendPauseResumeFrame({
+                record,
+                resumedBy,
+                runId: `daemon-watch-${record.ref}-${record.episodeId ?? "pause"}`,
+              });
+            },
+            resumeSession: async () => true,
+            reenterLane: async () => true,
+            escalateExhaustion: daemonEscalateExhaustion,
           },
         },
       });
@@ -8845,25 +8943,19 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         // write lands; a refused append is non-gating and the pause record
         // stays the gate.
         closePauseFrame: ({ record }) => {
-          if (record.episodeId === undefined || record.episodeId.length === 0) return;
-          const frame = buildCapsuleResumeFrame({
-            workItemRef: record.ref,
-            runId: `queue-release-${record.ref}-${record.episodeId}`,
-            occurredAt: record.recoveredAt ?? record.recordedAt,
-            episodeId: record.episodeId,
-            endedAt: record.recoveredAt ?? record.recordedAt,
+          return appendPauseResumeFrame({
+            record,
             resumedBy: "operator",
-            ...(record.preservation === undefined ? {} : { preservation: record.preservation }),
+            runId: `queue-release-${record.ref}-${record.episodeId ?? "pause"}`,
+            occurredAt: record.recoveredAt ?? record.recordedAt,
           });
-          pauseCapsule.append({
-            changeRef: record.ref,
-            writer: frame.writer,
-            kind: frame.kind,
-            eventKey: frame.eventKey,
-            payload: frame.payload,
-            runId: frame.runId,
-            occurredAt: frame.occurredAt,
-            schemaId: frame.schemaId,
+        },
+        recoverPauseFrame: ({ record }) => {
+          return appendPauseResumeFrame({
+            record,
+            resumedBy: "window-end",
+            runId: `park-recovery-${record.ref}-${record.episodeId ?? "pause"}`,
+            occurredAt: record.recoveredAt ?? record.recordedAt,
           });
         },
         // Lazily resolved only when the `lanes` read executes, so a command that
@@ -14307,13 +14399,93 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     })();
 
     /**
+     * RFIND-23: the failed/absent pause-frame append warnings the automatic
+     * producers record; drained beside the unchanged command outcome (dispatch
+     * run warnings, daemon log line).
+     */
+    const pauseDisclosureWarnings: string[] = [];
+    const takePauseDisclosureWarnings = (): readonly string[] => {
+      const drained = [...pauseDisclosureWarnings];
+      pauseDisclosureWarnings.length = 0;
+      return drained;
+    };
+    const notePauseDisclosure = (
+      frame: { readonly kind: string; readonly eventKey: string; readonly workItemRef: string },
+      appended: { readonly ok: boolean; readonly code?: string; readonly detail?: string },
+    ): void => {
+      if (appended.ok) return;
+      const detail =
+        appended.detail === undefined || appended.detail.length === 0
+          ? ""
+          : ` (${appended.detail})`;
+      pauseDisclosureWarnings.push(
+        `${frame.kind} capsule append failed for ${frame.workItemRef} (${frame.eventKey}): ${
+          appended.code ?? "unknown"
+        }${detail}`,
+      );
+    };
+    const appendPauseCapsuleFrame = (input: {
+      readonly workItemRef: string;
+      readonly frame: {
+        readonly writer: CapsuleProducerRequest["writer"];
+        readonly kind: CapsuleProducerRequest["kind"];
+        readonly eventKey: string;
+        readonly payload: CapsuleProducerRequest["payload"];
+        readonly runId: string;
+        readonly occurredAt: string;
+        readonly schemaId: CapsuleProducerRequest["schemaId"];
+      };
+    }): CapsuleDisclosure => {
+      const appended = pauseCapsule.append({
+        changeRef: input.workItemRef,
+        writer: input.frame.writer,
+        kind: input.frame.kind,
+        eventKey: input.frame.eventKey,
+        payload: input.frame.payload,
+        runId: input.frame.runId,
+        occurredAt: input.frame.occurredAt,
+        ...(input.frame.schemaId === undefined ? {} : { schemaId: input.frame.schemaId }),
+      });
+      notePauseDisclosure(
+        {
+          kind: input.frame.kind,
+          eventKey: input.frame.eventKey,
+          workItemRef: input.workItemRef,
+        },
+        appended.ok ? { ok: true } : appended,
+      );
+      return capsuleDisclosureOf(appended, input.frame.eventKey);
+    };
+    const appendPauseResumeFrame = (input: {
+      readonly record: QueueParkRecord;
+      readonly resumedBy: "operator" | "window-end" | "daemon-recovery";
+      readonly runId: string;
+      readonly occurredAt?: string;
+    }): CapsuleDisclosure | undefined => {
+      const record = input.record;
+      if (record.episodeId === undefined || record.episodeId.length === 0) return undefined;
+      const at = input.occurredAt ?? nowIso();
+      const frame = buildCapsuleResumeFrame({
+        workItemRef: record.ref,
+        runId: input.runId,
+        occurredAt: at,
+        episodeId: record.episodeId,
+        endedAt: at,
+        resumedBy: input.resumedBy,
+        ...(record.preservation === undefined ? {} : { preservation: record.preservation }),
+      });
+      return appendPauseCapsuleFrame({ workItemRef: record.ref, frame });
+    };
+
+    /**
      * The shared pause-frame producer beside the delivered park-record write
      * path (GH-557 AC-06). The park record lands first and stays the gate; a
      * confirmed park of a closed lane-episode cause appends exactly one
      * `delivery.paused` frame to the parked ref's own capsule. The frame is
      * non-gating: a refused or failed append (including the classified
      * `capsule.folder-absent` absence for a ref with no change folder) never
-     * changes the park outcome and writes nothing elsewhere. The operator stop
+     * changes the park outcome and writes nothing elsewhere; the failure is
+     * disclosed beside the unchanged outcome (RFIND-23). The operator stop
      * engine appends its own frame through its producer port; the automatic
      * park write sites (the run path's peak watch ports and the daemon's
      * watch composition) ride this wrapper.
@@ -14336,16 +14508,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         episodeId: record.episodeId,
         ...(record.until === undefined ? {} : { until: record.until }),
       });
-      pauseCapsule.append({
-        changeRef: record.ref,
-        writer: frame.writer,
-        kind: frame.kind,
-        eventKey: frame.eventKey,
-        payload: frame.payload,
-        runId: frame.runId,
-        occurredAt: frame.occurredAt,
-        schemaId: frame.schemaId,
-      });
+      appendPauseCapsuleFrame({ workItemRef: record.ref, frame });
       return true;
     };
 
@@ -14708,11 +14871,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             }
             return { record, decision: "parkable" as const };
           });
-          // One decision instant for the whole enumeration (GH-557 AC-03):
-          // every lane's stop validates the same declared end against the
-          // instant the decisions were made, so an earlier lane's bounded
-          // grace never invalidates a later lane's park.
-          const decidedAtIso = nowIso();
+          // GH-557 AC-03: every lane validates the same declared end against
+          // the single decision instant; RFIND-18: each lane's park stamp
+          // (`stoppedAt`, `evaluatedAt`, `graceDeadline`) is taken right before
+          // that lane's own stop.
           const decidedAtMs = nowMs();
           const lanes: DispatchStopAllLaneReport[] = [];
           for (const entry of decided) {
@@ -14724,14 +14886,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               ref: entry.record.ref,
               cause,
               ...(until === undefined ? {} : { until }),
-              nowIso: decidedAtIso,
-              nowMs: decidedAtMs,
+              nowIso: nowIso(),
+              nowMs: nowMs(),
+              validationNowMs: decidedAtMs,
             });
             if (outcome.ok) {
               lanes.push({
                 ref: entry.record.ref,
                 outcome: "parked",
                 episodeId: outcome.data.episodeId,
+                ...(outcome.data.capsule === undefined
+                  ? {}
+                  : { capsule: outcome.data.capsule }),
               });
             } else if (
               outcome.code === "queue.precondition.unmet" &&
@@ -15059,6 +15225,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               },
               fenceToken: newFenceToken(),
               ownerHold: readOwnerHold(),
+              // GH-557 AC-04/AC-06: an automatic park recovery closes the
+              // pause with the same `window-end` `delivery.resumed` frame the
+              // run path writes (RFIND-15).
+              closePause: ({ record }) =>
+                appendPauseResumeFrame({
+                  record,
+                  resumedBy: "window-end",
+                  runId: `dispatch-recover-${record.ref}-${record.episodeId ?? "pause"}`,
+                  occurredAt: record.recoveredAt ?? record.recordedAt,
+                }),
             });
             if (!recovered.ok) {
               return {
@@ -15091,27 +15267,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           // lane-episode pause with exactly one `delivery.resumed` frame
           // beside the recovered record, non-gating on a refused append.
           appendResumeFrame: ({ record, resumedBy, runId }) => {
-            if (record.episodeId === undefined || record.episodeId.length === 0) return;
-            const frame = buildCapsuleResumeFrame({
-              workItemRef: record.ref,
-              runId,
-              occurredAt: nowIso(),
-              episodeId: record.episodeId,
-              endedAt: nowIso(),
-              resumedBy,
-              ...(record.preservation === undefined ? {} : { preservation: record.preservation }),
-            });
-            pauseCapsule.append({
-              changeRef: record.ref,
-              writer: frame.writer,
-              kind: frame.kind,
-              eventKey: frame.eventKey,
-              payload: frame.payload,
-              runId: frame.runId,
-              occurredAt: frame.occurredAt,
-              schemaId: frame.schemaId,
-            });
+            appendPauseResumeFrame({ record, resumedBy, runId });
           },
+          takePauseDisclosureWarnings,
           holdActive: () => readOwnerHold().active === true,
           newEpisodeId: (ref: string) => `peak-${ref}-${newFenceToken()}`,
           branch: () => dispatchBaseBranch,

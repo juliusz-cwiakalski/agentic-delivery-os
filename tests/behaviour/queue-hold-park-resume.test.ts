@@ -26,6 +26,7 @@ import {
   foldLanes,
 } from "../../packages/core/src/domain/index";
 import { activeLease, makeFacts, REPO_A } from "../fixtures/queue/schedule/harness";
+import { createOperatorHarness } from "../fixtures/dispatch/operator/harness";
 import { makeAuditStore } from "../fixtures/state/harness";
 
 const NOW_ISO = "2026-11-07T10:00:00Z";
@@ -278,7 +279,7 @@ describe("GH-557 the operator release closes the owner-hold pause", () => {
     expect(states[states.length - 1]).toBe("parked");
   });
 
-  test("a live successor lease does not block the operator pause close and is not taken over", () => {
+  test("RFIND-16: a live successor lease still refuses queue.lease-conflict while the operator pause close lands", () => {
     const fixture = makeAuditStore("owner-hold-release-successor");
     seedEntry(fixture.store);
     seedOwnerHoldPark(fixture.store, REF);
@@ -306,9 +307,11 @@ describe("GH-557 the operator release closes the owner-hold pause", () => {
         closed.push({ record, resumedBy });
       },
     });
-    if (!released.ok) console.log("REL3", JSON.stringify(released));
-    expect(released.ok).toBe(true);
-    if (released.ok) expect(released.value.result).toBe("noop");
+    // RFIND-16: the holder mismatch keeps the delivered queue.lease-conflict
+    // refusal even when a pause close producer is wired; the pause close still
+    // lands in the same fenced write.
+    expect(released.ok).toBe(false);
+    if (!released.ok) expect(released.code).toBe("queue.lease-conflict");
     const read = readQueueParks(fixture.store);
     const states = read.ok ? read.records.map((record) => record.recoveryState) : [];
     expect(states[states.length - 1]).toBe("recovered");
@@ -319,4 +322,25 @@ describe("GH-557 the operator release closes the owner-hold pause", () => {
     const operations = leases.ok ? leases.records.map((record) => record.operation) : [];
     expect(operations.filter((operation) => operation === "released")).toEqual([]);
   });
+});
+
+describe("GH-557 RFIND-22 the maintenance park refusal keeps one identity across layers", () => {
+  test("queue release --park maintenance refuses input.value.rejected with the dispatch-stop writer hint", async () => {
+    const harness = createOperatorHarness({ label: "gh557-rfind22-maint-refusal", ref: "GH-320" });
+    try {
+      const run = await harness.run([
+        "--json",
+        "queue",
+        "release",
+        "GH-320",
+        "--park",
+        "maintenance",
+      ]);
+      expect(run.exit).toBe(1);
+      expect(run.errorCode).toBe("input.value.rejected");
+      expect(run.stdout).toContain("park-maintenance-dispatch-stop-only");
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
 });

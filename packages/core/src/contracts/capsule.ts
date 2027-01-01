@@ -104,7 +104,7 @@ export const CAPSULE_EVENT_KINDS = [
   "delivery.resumed",
 ] as const;
 
-/** The closed eight-writer vocabulary (Appendix C; GH-434 adds `contract`; GH-436 adds `step` and `review`; GH-546 adds `archive`). */
+/** The closed nine-writer vocabulary (Appendix C; GH-434 adds `contract`; GH-436 adds `step` and `review`; GH-546 adds `archive`; GH-557 adds `dispatch`). */
 export const CAPSULE_WRITERS = [
   "phase",
   "commit",

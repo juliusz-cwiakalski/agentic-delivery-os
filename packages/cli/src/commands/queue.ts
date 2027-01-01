@@ -39,6 +39,7 @@ import {
   QUEUE_RELEASE_RESULTS,
   QUEUE_REMOVAL_REASONS,
   QUEUE_REMOVAL_RESULTS,
+  type CapsuleDisclosure,
   type QueueBlocking,
   type QueueClaimLease,
   type QueueDegradationReason,
@@ -192,6 +193,8 @@ export type QueueRuntimeRelease =
       readonly result: "released" | "parked" | "noop";
       readonly lease?: QueueClaimLease;
       readonly park?: QueueParkProjection;
+      /** The pause-close frame disclosure (GH-557 AC-06), when a producer closed one. */
+      readonly capsule?: CapsuleDisclosure;
       readonly degraded: readonly QueueDegradationReason[];
     }
   | QueueRuntimeFailure;
@@ -398,8 +401,10 @@ const batteryOnlyParkRefusal = (cause: string): { readonly error: Record<string,
  */
 const maintenanceParkRefusal = (): { readonly error: Record<string, string> } => ({
   error: {
-    kind: "fallback",
-    code: "fallback.invocation",
+    // RFIND-22: one refusal identity with the mirrored edge runtime
+    // (`input.value.rejected`), not a layer-specific fallback code.
+    kind: "input",
+    code: "input.value.rejected",
     summary:
       "result=refused; reason=park-maintenance-dispatch-stop-only; " +
       "writer=dispatch stop --cause maintenance --until <iso-end>",
@@ -501,6 +506,7 @@ const releaseData = (release: QueueRuntimeRelease): QueueReleaseData => {
     result: release.result,
     ...(release.lease === undefined ? {} : { lease: release.lease }),
     ...(release.park === undefined ? {} : { park: release.park }),
+    ...(release.capsule === undefined ? {} : { capsule: release.capsule }),
     degraded: release.degraded,
   };
 };

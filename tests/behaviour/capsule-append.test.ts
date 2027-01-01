@@ -6,8 +6,17 @@
  * plan-mode absence complete in P3.
  */
 import { describe, expect, test } from "bun:test";
-import type { CapsuleEvent } from "../../packages/core/src/contracts/index";
-import { capsuleDigest } from "../../packages/core/src/domain/capsule";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { queueParkRecordKey, readQueueParks } from "../../packages/core/src/app/queue";
+import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
+import {
+  QUEUE_PARK_RECORD_KIND,
+  type CapsuleEvent,
+  type QueueParkRecord,
+  type StateStorePort,
+} from "../../packages/core/src/contracts/index";
+import { capsuleDigest, parseCapsuleEvents } from "../../packages/core/src/domain/capsule";
 import {
   CAPSULE_FOLDER,
   CAPSULE_NOW,
@@ -18,6 +27,15 @@ import {
   makeMemoryRuntime,
   payloadFor,
 } from "../fixtures/capsule/harness";
+import { createOperatorHarness } from "../fixtures/dispatch/operator/harness";
+import {
+  createProductionQueueHarness,
+  DEFAULT_MODE_PROVIDER_PROFILES_CONFIG,
+  makeCheckout,
+  makeHarnessHome,
+  PROVIDER_PROFILES_CONFIG_FILE,
+  removeHome,
+} from "../fixtures/queue/production/harness";
 
 const changes = "/changes";
 const folder = `/changes/2026-11/${CAPSULE_FOLDER}`;
@@ -442,4 +460,247 @@ describe("GH-557 the resumed-frame closures", () => {
     expect(resumes).toHaveLength(1);
     expect((resumes[0] as CapsuleEvent).payload.resumedBy).toBe("operator");
   });
+});
+
+// ===========================================================================
+// GH-557 PROOF-06 / RFIND-15 / RFIND-23 — the production composition's
+// automatic park and read-time recovery frames, plus the non-gating failure
+// disclosure beside the unchanged command outcome.
+// ===========================================================================
+const PEAK_PROOF_CONFIG = `${DEFAULT_MODE_PROVIDER_PROFILES_CONFIG}`
+  .replace(
+    `      base:
+        tier: build`,
+    `      base:
+        tier: build
+        peakWindows:
+          graceSeconds: 5
+          windows:
+            - { timezone: UTC, startSecondsOfDay: 21600, endSecondsOfDay: 36001, multiplier: 2, bufferBeforeSeconds: 5, bufferAfterSeconds: 5 }`,
+  )
+  .concat("lane:\n  liveness-interval: 1000\n  restart-budget: 3\n  disable-worktrees: true\n");
+
+const admissionBeforeWindowClock = (admissionIso: string, watchStartIso: string) => {
+  const admissionMs = Date.parse(admissionIso);
+  let watchMs = Date.parse(watchStartIso);
+  return {
+    clock: {
+      nowMs: () => admissionMs,
+      nowIso: () => new Date(watchMs).toISOString(),
+    },
+    runCadenceWait: (cadenceMs: number) => {
+      watchMs += cadenceMs;
+      return { promise: Promise.resolve(), cancel: () => {} };
+    },
+  };
+};
+
+const seedParkRecord = (store: StateStorePort, record: QueueParkRecord): void => {
+  const acquired = store.acquireFence("seed-pause-proof");
+  expect(acquired.ok).toBe(true);
+  if (!acquired.ok) return;
+  try {
+    const appended = store.append(acquired.value.handle, {
+      kind: QUEUE_PARK_RECORD_KIND,
+      recordKey: queueParkRecordKey(record.ref),
+      payload: record as never,
+    });
+    expect(appended.ok).toBe(true);
+  } finally {
+    store.releaseFence(acquired.value.handle);
+  }
+};
+
+const capsuleEventsAt = (eventsPath: string) => {
+  const parsed = parseCapsuleEvents(existsSync(eventsPath) ? readFileSync(eventsPath, "utf8") : "");
+  expect(parsed.ok).toBe(true);
+  return parsed.ok ? parsed.events : [];
+};
+
+describe("GH-557 the production automatic park and read-time recovery append their capsule frames", () => {
+  test("PROOF-06: a window-open run-path park through the production park wiring appends one delivery.paused frame", async () => {
+    const ref = "GH-5591";
+    const origin = "https://github.com/owner/repo.git";
+    const brandResult = resolveBrandIdentity({ workingName: "delivery-os" });
+    if (!brandResult.ok) throw new Error("brand resolution failed");
+    const brand = brandResult.value;
+    const root = makeHarnessHome("gh557-proof06-auto-park-frame");
+    let harness: ReturnType<typeof createProductionQueueHarness> | undefined;
+    try {
+      const checkout = makeCheckout(root, "checkout", origin);
+      const folder = join(
+        checkout.directory,
+        "doc",
+        "changes",
+        "2026-11",
+        `2026-11-08--${ref}--pause-proof`,
+      );
+      mkdirSync(folder, { recursive: true });
+      const eventsPath = join(folder, "events.jsonl");
+      writeFileSync(
+        join(checkout.directory, brand.configDirectoryName, PROVIDER_PROFILES_CONFIG_FILE),
+        PEAK_PROOF_CONFIG,
+      );
+      harness = createProductionQueueHarness({
+        label: "gh557-proof06-auto-park-frame",
+        workingDirectory: checkout.directory,
+        originUrl: origin,
+        ...admissionBeforeWindowClock("2026-11-08T05:59:50.000Z", "2026-11-08T10:00:00.000Z"),
+      });
+      expect((await harness.run(["queue", "add", ref, "--json"])).exitCode).toBe(0);
+      await harness.run(["dispatch", ref, "--json"]);
+
+      const parks = readQueueParks(harness.store);
+      expect(parks.ok).toBe(true);
+      if (!parks.ok) return;
+      const parked = parks.records.find(
+        (record) =>
+          record.ref === ref && record.cause === "peak-window" && record.recoveryState === "parked",
+      );
+      expect(parked).toBeDefined();
+
+      const frames = capsuleEventsAt(eventsPath);
+      const paused = frames.filter((event) => event.kind === "delivery.paused");
+      expect(paused).toHaveLength(1);
+      const payload = paused[0]?.payload as Record<string, unknown> | undefined;
+      expect(payload?.cause).toBe("peak-window");
+      expect(payload?.until).toBe(parked?.until);
+      expect(payload?.episodeId).toBe(parked?.episodeId);
+    } finally {
+      harness?.dispose();
+      removeHome(root);
+    }
+  }, 60_000);
+
+  test("RFIND-15: a read-time expired maintenance park recovers with one window-end resumed frame", async () => {
+    const ref = "GH-5599";
+    const origin = "https://github.com/owner/repo.git";
+    const root = makeHarnessHome("gh557-rfind15-read-time-frame");
+    let harness: ReturnType<typeof createProductionQueueHarness> | undefined;
+    try {
+      const checkout = makeCheckout(root, "checkout", origin);
+      const folder = join(
+        checkout.directory,
+        "doc",
+        "changes",
+        "2026-11",
+        `2026-11-08--${ref}--pause-proof`,
+      );
+      mkdirSync(folder, { recursive: true });
+      const eventsPath = join(folder, "events.jsonl");
+      harness = createProductionQueueHarness({
+        label: "gh557-rfind15-read-time-frame",
+        workingDirectory: checkout.directory,
+        originUrl: origin,
+        clock: {
+          nowMs: () => Date.parse("2026-11-08T10:00:00.000Z"),
+          nowIso: () => "2026-11-08T10:00:00.000Z",
+        },
+      });
+      seedParkRecord(harness.store, {
+        schema: "delivery.queue.park.v1",
+        ref,
+        repository: "github.com/owner/repo",
+        cause: "maintenance",
+        conditionType: "provider-window",
+        condition: { type: "provider-window", expiresAt: "2026-11-08T09:00:00.000Z" },
+        recheckMs: 60_000,
+        evaluatedAt: "2026-11-08T08:00:00.000Z",
+        recoveryState: "parked",
+        providerProfile: "base",
+        until: "2026-11-08T09:00:00.000Z",
+        windowEnd: "2026-11-08T09:00:00.000Z",
+        stoppedAt: "2026-11-08T08:00:00.000Z",
+        preservation: "preserved",
+        episodeId: "pause-maintenance-GH-5599-e1",
+        recordedAt: "2026-11-08T08:00:00.000Z",
+      });
+
+      expect((await harness.run(["queue", "add", ref, "--json"])).exitCode).toBe(0);
+
+      const parks = readQueueParks(harness.store);
+      expect(parks.ok).toBe(true);
+      if (!parks.ok) return;
+      const latest = [...parks.records].reverse().find((record) => record.ref === ref);
+      expect(latest?.recoveryState).toBe("recovered");
+
+      const frames = capsuleEventsAt(eventsPath);
+      const resumed = frames.filter((event) => event.kind === "delivery.resumed");
+      expect(resumed).toHaveLength(1);
+      const payload = resumed[0]?.payload as Record<string, unknown> | undefined;
+      expect(payload?.resumedBy).toBe("window-end");
+      expect(payload?.episodeId).toBe("pause-maintenance-GH-5599-e1");
+    } finally {
+      harness?.dispose();
+      removeHome(root);
+    }
+  }, 60_000);
+
+  test("RFIND-23: an automatic park whose capsule append fails discloses the failure beside the unchanged run outcome", async () => {
+    const ref = "GH-5598";
+    const origin = "https://github.com/owner/repo.git";
+    const brandResult = resolveBrandIdentity({ workingName: "delivery-os" });
+    if (!brandResult.ok) throw new Error("brand resolution failed");
+    const brand = brandResult.value;
+    const root = makeHarnessHome("gh557-rfind23-auto-disclosure");
+    let harness: ReturnType<typeof createProductionQueueHarness> | undefined;
+    try {
+      const checkout = makeCheckout(root, "checkout", origin);
+      writeFileSync(
+        join(checkout.directory, brand.configDirectoryName, PROVIDER_PROFILES_CONFIG_FILE),
+        PEAK_PROOF_CONFIG,
+      );
+      harness = createProductionQueueHarness({
+        label: "gh557-rfind23-auto-disclosure",
+        workingDirectory: checkout.directory,
+        originUrl: origin,
+        ...admissionBeforeWindowClock("2026-11-08T05:59:50.000Z", "2026-11-08T10:00:00.000Z"),
+      });
+      expect((await harness.run(["queue", "add", ref, "--json"])).exitCode).toBe(0);
+      const run = await harness.run(["dispatch", ref, "--json"]);
+      // The park outcome is unchanged and the absent change folder is
+      // disclosed beside it.
+      const parks = readQueueParks(harness.store);
+      expect(parks.ok).toBe(true);
+      if (!parks.ok) return;
+      expect(
+        parks.records.some(
+          (record) =>
+            record.ref === ref && record.cause === "peak-window" && record.recoveryState === "parked",
+        ),
+      ).toBe(true);
+      expect(run.stderr).toContain("capsule append failed");
+      expect(run.stderr).toContain("capsule.folder-absent");
+    } finally {
+      harness?.dispose();
+      removeHome(root);
+    }
+  }, 60_000);
+});
+
+describe("GH-557 RFIND-23 the operator release carries its failed pause-close disclosure", () => {
+  test("a release close with no change folder discloses capsule.folder-absent beside the unchanged release outcome", async () => {
+    const ref = "GH-5597";
+    const harness = createOperatorHarness({ label: "gh557-rfind23-release-disclosure", ref });
+    try {
+      harness.seedLane({ ref, sessionId: "ses-release-1" });
+      const stop = await harness.run(["--json", "dispatch", "stop", ref, "--cause", "owner-hold"]);
+      expect(stop.exit).toBe(0);
+      const release = await harness.run([
+        "--json",
+        "queue",
+        "release",
+        ref,
+        "--holder",
+        "operator-proof",
+      ]);
+      expect(release.exit).toBe(0);
+      const data = release.envelope?.data as Record<string, unknown> | undefined;
+      const capsule = data?.capsule as { readonly appended?: boolean; readonly code?: string } | undefined;
+      expect(capsule?.appended).toBe(false);
+      expect(capsule?.code).toBe("capsule.folder-absent");
+    } finally {
+      harness.dispose();
+    }
+  }, 60_000);
 });

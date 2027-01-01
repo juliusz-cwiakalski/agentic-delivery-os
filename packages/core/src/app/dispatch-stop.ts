@@ -115,6 +115,13 @@ export const executeDispatchStop = async (
     readonly until?: string;
     readonly nowIso: string;
     readonly nowMs: number;
+    /**
+     * The instant `--until` is validated against on an `--all` enumeration
+     * (GH-557 AC-03): every lane validates the same declared end against the
+     * decision instant while each lane's park is stamped from its own `nowIso`
+     * / `nowMs` (RFIND-18). Absent validates against `nowMs`.
+     */
+    readonly validationNowMs?: number;
   },
 ): Promise<DispatchStopOutcome> => {
   const repository = ports.resolveRepository(request.ref);
@@ -161,7 +168,7 @@ export const executeDispatchStop = async (
         summary: "the declared end is not a canonical instant",
       };
     }
-    if (untilMs <= request.nowMs) {
+    if (untilMs <= (request.validationNowMs ?? request.nowMs)) {
       return {
         ok: false,
         kind: "input",

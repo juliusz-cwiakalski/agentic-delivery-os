@@ -1050,7 +1050,6 @@ const resourceSectionOf = (input: MetricsFoldInput): ResourceReportSection => {
   });
 };
 
-/** Fold one report: entries, dispatch, alarms, comparisons, resources, and bounds. */
 /**
  * The additive bounded wait section (GH-557 AC-09): whole seconds from each
  * closed park's start to its close, projected inside the delivered fold with
@@ -1102,6 +1101,7 @@ const waitSectionOf = (input: MetricsFoldInput): MetricsWaitSection | undefined 
   };
 };
 
+/** Fold one report: entries, dispatch, alarms, comparisons, resources, and bounds. */
 export const computeMetricsReport = (input: MetricsFoldInput): MetricsReport => {
   const rawEntries = buildEntries({
     baseline: input.baseline,
