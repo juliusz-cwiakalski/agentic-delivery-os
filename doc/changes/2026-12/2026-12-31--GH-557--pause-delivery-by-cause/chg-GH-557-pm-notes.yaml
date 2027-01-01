@@ -505,3 +505,34 @@ notes:
       arm with owner ceo naming the refusal and the remedy.
     type: blocker
     date: "2027-01-01"
+  - text: >-
+      Resume after CEO answer 9c89f2683 (open items revision 8: 0 blockers,
+      0 questions). Merge of origin/main-tools a13f42630 (GH-469) into the
+      change branch: merge commit 2692b8403 (parents 9c89f2683 and a13f42630;
+      no textual conflicts; additive union of both sides' exports/entries in
+      packages/core/src/index.ts, packages/core/src/domain/index.ts and
+      tests/structure/content-inventory.test.ts verified; GH-469 files
+      intact), follow-up event commit f44b10f92; full `pnpm check` exit 0
+      (18870 pass / 0 fail in 2002 files); `jaiship lint change GH-557` pass.
+      Re-entry `jaiship sync GH-557` answered outcome=up-to-date (behind
+      false, baseRef main-tools, baseHead a13f42630, headBefore f44b10f92,
+      consumed=true, recorded=true). PR-tail three acts: range lint
+      `./scripts/lint-commit-range.sh --base origin/main-tools` VERDICT PASS
+      (merge-base a13f42630, 154 commits in range, 0 offending, mode none,
+      commitlint node_modules/.bin/commitlint repository-local); `jaiship
+      push GH-557` verdict pushed head f44b10f92 recorded; CI head read
+      `jaiship verify gates GH-557 --head f44b10f92` verdict pass reason
+      ci-green runs 26 (decision label green). Proofs refreshed at the merge:
+      base legs PROOF-01..12 re-recorded at merge base a13f42630 (red as
+      declared; PROOF-10 PASS green; PROOF-12 FAIL red), candidate
+      obligations PROOF-01..12 fresh PASS at f44b10f92; fresh quality-gates
+      battery outcome seq 432 verdict pass 8/8 at f44b10f92 (18870 selected /
+      executed / passed, 0 failed, 0 skipped, eventKey 08d9fe2d...);
+      `brief change GH-557` criteriaProved=true, missing none. PR created:
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/731
+      (base main-tools, head feat/GH-557/pause-delivery-by-cause, title
+      feat(GH-557): pause delivery by cause and record it on the change,
+      state OPEN) from the service-rendered message text. Next: complete pr,
+      final push, sync --check.
+    type: info
+    date: "2027-01-01"
