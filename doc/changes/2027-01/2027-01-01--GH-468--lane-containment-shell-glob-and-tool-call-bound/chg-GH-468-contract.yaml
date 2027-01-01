@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-468"
-revision: 6
+revision: 7
 generatedBy: "contract revise@0.1.0"
 title: "Guard lane shell and glob and bound tool calls via a committed plugin"
 kind: "feature"
@@ -57,7 +57,7 @@ criteria:
   - {id: "AC-07", type: "example", statement: "Given the changed paths include the release-affecting `.opencode/plugin/` path, when the changeset additivity suite reads `.changeset/gh-468-lane-containment-plugin-shell-glob-tool-call-bound-minor.md`, then it declares exactly `@delivery-os/core`, `@delivery-os/adapters`, `@delivery-os/cli`, `@delivery-os/mcp` and `@delivery-os/opencode` at minor with `@delivery-os/testkit` absent and a non-empty body naming release and rollback."}
 facts:
   - {id: "VFACT-01", statement: "The installed harness is opencode v2.6.7, not the 2.3.2 the predecessor record's checks used.",
-     check: {kind: "version", target: "opencode --version", observed: "opencode v2.6.7 from the host's node bin path."}}
+     check: {kind: "read", target: "doc/changes/2027-01/2027-01-01--GH-468--lane-containment-shell-glob-and-tool-call-bound/chg-GH-468-pm-notes.yaml#notes", observed: "The pm-notes probe records `opencode --version` output as opencode v2.6.7 from the host's node bin path."}}
   - {id: "VFACT-02", statement: "The coder seat's tool surface on 2.6.7 is eleven tools: execute, edit, glob, grep, read, shell, skill, subagent, webfetch, websearch and write; no list tool exists and the shell tool is named shell, not bash.",
      check: {kind: "read", target: "doc/changes/2027-01/2027-01-01--GH-468--lane-containment-shell-glob-and-tool-call-bound/chg-GH-468-pm-notes.yaml#notes", observed: "The pre-contract probe note lists exactly those eleven tools for the coder seat, states no list tool exists and names shell rather than bash."}}
   - {id: "VFACT-03", statement: "The committed permission block still refuses an external read, grep, edit and write on 2.6.7 with `Permission denied: external_directory`, while in-worktree read, grep, edit and write succeed.",
