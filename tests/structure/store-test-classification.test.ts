@@ -308,10 +308,10 @@ describe("GH-604 AC-09 content-based state test classification", () => {
 
   test("completed-tree scan matches the measured store-using counts by directory", () => {
     expect(scanned.length).toBe(2005);
-    expect(storeUsingPaths.length).toBe(418);
+    expect(storeUsingPaths.length).toBe(419);
     expect(countByDirectory(storeUsingPaths)).toEqual({
       acceptance: 15,
-      behaviour: 349,
+      behaviour: 350,
       checks: 15,
       conformance: 9,
       golden: 6,
@@ -320,7 +320,7 @@ describe("GH-604 AC-09 content-based state test classification", () => {
     expect(statePrefixedAll.length).toBe(81);
     expect(statePrefixedUsing.length).toBe(71);
     expect(statePrefixedAll.length - statePrefixedUsing.length).toBe(10);
-    expect(nonPrefixed.length).toBe(347);
+    expect(nonPrefixed.length).toBe(348);
   });
 
   test("base scan without the two new contract test files matches the measured base counts", () => {
@@ -331,24 +331,24 @@ describe("GH-604 AC-09 content-based state test classification", () => {
       .filter((entry) => entry.scan.storeUsing)
       .map((entry) => entry.path);
     expect(baseScanned.length).toBe(2003);
-    expect(baseUsing.length).toBe(416);
+    expect(baseUsing.length).toBe(417);
     expect(countByDirectory(baseUsing)).toEqual({
       acceptance: 15,
-      behaviour: 348,
+      behaviour: 349,
       checks: 15,
       conformance: 9,
       golden: 6,
       structure: 23,
     });
     expect(baseUsing.filter(isStatePrefixed).length).toBe(71);
-    expect(baseUsing.filter((path) => !isStatePrefixed(path)).length).toBe(345);
+    expect(baseUsing.filter((path) => !isStatePrefixed(path)).length).toBe(346);
     expect(baseUsing.length + NEW_CONTRACT_TESTS.length).toBe(storeUsingPaths.length);
   });
 
   test("the checked-in list covers every store-using file in sorted order with valid classes and reasons", () => {
     expect(list.schemaVersion).toBe(SCHEMA_VERSION);
     expect(Array.isArray(list.entries)).toBe(true);
-    expect(list.entries.length).toBe(418);
+    expect(list.entries.length).toBe(419);
     expect(classificationViolations(scanned, list.entries)).toEqual([]);
     expect(new Set(list.entries.map((entry) => entry.path)).size).toBe(list.entries.length);
   });

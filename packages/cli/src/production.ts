@@ -7110,18 +7110,26 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       };
       const daemonProcessPort = facts.daemonProcessPort ?? createNodeProcessPort();
       const daemonRecoveryEntry = facts.daemonEntry ?? brand.binaryName;
-      // GH-557 RFIND-28: the daemon-start park recovery performs the resume by
-      // spawning one detached one-shot `dispatch <ref>` child per expired park
-      // ref through the daemon's detached-process seam. A failed spawn answers
-      // false so the pass writes no recovered record and no close frame and the
-      // park stays standing. On success the parent records the recovered record
-      // and the sole `delivery.resumed` frame (`resumedBy: daemon-recovery`)
-      // before the child's process boot completes; the child then finds the
-      // park already recovered and appends no second frame.
+      // GH-557 RFIND-28/RFIND-37: the daemon-start park recovery hands the
+      // resume to one detached `dispatch <ref> --resume-prompt <guidance>`
+      // child per orphan park ref: the delivered existing-lane resolution
+      // resumes a `preserved` park's recorded session, and the operator-resume
+      // claim runs with the resume retry budget. A `session-state-not-preserved`
+      // ref routes through the interrupted-lane recovery and records its restart
+      // ordinal below. A failed spawn answers false so the pass writes no
+      // recovered record and no close frame and the park stays standing. On
+      // spawn success the parent synchronously records the recovered record and
+      // the sole `delivery.resumed` frame (`resumedBy: daemon-recovery`) while
+      // the child process is still booting, so the child's own run path finds
+      // the park already recovered and can neither recover it a second time nor
+      // write a competing `window-end` frame (the capsule event key is also
+      // unique per episode and kind, so at most one resume frame ever lands).
+      const daemonRecoveryResumePrompt =
+        "resume this paused delivery lane after its park ended and continue from the recorded lane state";
       const spawnRecoveryDispatch = (ref: string): boolean => {
         const spawned = daemonProcessPort.spawnDetached({
           entry: daemonRecoveryEntry,
-          args: ["dispatch", ref],
+          args: ["dispatch", ref, "--resume-prompt", daemonRecoveryResumePrompt],
           environment: {
             ...reentryEnvironment,
             [stateScopeEnvironmentName(brand.environmentPrefix)]: hostRoot,
@@ -7131,6 +7139,18 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         return spawned.pid !== undefined;
       };
       const daemonParkRecovery = async (): Promise<void> => {
+        // RFIND-37: a ref whose owning invocation holds a live lease is the
+        // owner's episode and is skipped before the resume selection. An
+        // unreadable lease read fails closed (every ref skipped) so the daemon
+        // never races a possible live owner.
+        const activeLeases = readActiveLeases(store, nowMs());
+        const liveLeaseRefs = activeLeases.ok
+          ? new Set(
+              activeLeases.active
+                .filter((lease) => !isLeaseStale(lease.heartbeatAgeMs, lease.ttlMs))
+                .map((lease) => lease.ref),
+            )
+          : undefined;
         await runDaemonStartParkRecovery({
           parks: daemonParks(),
           nowMs: nowMs(),
@@ -7142,6 +7162,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           restartCountOf: daemonRestartCountOf,
           restartBound: () => configuration.restartBound,
           economicsOf: () => ({ prefillCost: null, uniqueProgress: null }),
+          recoveryAdmission: "budget-only",
+          leaseHeldFor: (ref) => liveLeaseRefs === undefined || liveLeaseRefs.has(ref),
           appendRecovery: appendQueueParkRecord,
           appendResumeFrame: ({ record, resumedBy }) => {
             appendPauseResumeFrame({
@@ -7151,7 +7173,21 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             });
           },
           resumeSession: async ({ ref }) => spawnRecoveryDispatch(ref),
-          reenterLane: async ({ ref }) => spawnRecoveryDispatch(ref),
+          reenterLane: async ({ ref, ordinal }) => {
+            // The delivered interrupted-lane recovery consumes one restart
+            // ordinal; record it only after the resume is handed to the child.
+            if (!spawnRecoveryDispatch(ref)) return false;
+            const appended = appendEconomicsRestartEvent(store, newFenceToken(), {
+              schemaId: ECONOMICS_RESTART_SCHEMA_ID,
+              workItemRef: ref,
+              runId: `daemon-recovery-${ref}`,
+              sessionId: daemonSessionRefOf(ref) ?? `recovered-${ref}`,
+              ordinal,
+              reason: "session-interrupted",
+              recordedAt: nowIso(),
+            });
+            return appended.ok;
+          },
           escalateExhaustion: daemonEscalateExhaustion,
         });
       };

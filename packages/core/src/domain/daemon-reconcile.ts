@@ -280,7 +280,15 @@ export type DaemonStartParkRecoveryPorts = {
     readonly prefillCost: number | null;
     readonly uniqueProgress: number | null;
   };
+  readonly recoveryAdmission?: "budget-only" | "budget-and-economics";
   readonly appendRecovery: (record: QueueParkRecord) => boolean;
+  /**
+   * GH-557 RFIND-37: whether a live lease is held for the ref by an owning
+   * invocation that is still waiting on its park. A held ref is skipped before
+   * the resume selection: the owner owns the resume and closes the episode,
+   * so the daemon-start pass writes nothing for that ref.
+   */
+  readonly leaseHeldFor?: (ref: string) => boolean;
   /** The composition's close-frame producer; absent keeps the recovery append. */
   readonly appendResumeFrame?: (input: {
     readonly record: QueueParkRecord;
@@ -305,6 +313,8 @@ export const runDaemonStartParkRecovery = async (
   readonly recovered: readonly string[];
   /** The refs whose standing park is an `owner-hold` and stayed byte-unchanged. */
   readonly skippedOwnerHold: readonly string[];
+  /** The refs skipped because an owning invocation still holds a live lease. */
+  readonly skippedLeaseHeld: readonly string[];
 }> => {
   // The owner-hold refs are named for the reconciliation report and never
   // enter the resume selection: `decidePeakResumes` considers only the
@@ -322,8 +332,22 @@ export const runDaemonStartParkRecovery = async (
   for (const record of latestByRef.values()) {
     if (record.cause === "owner-hold") skippedOwnerHold.push(record.ref);
   }
+  // RFIND-37: a ref whose owning invocation holds a live lease is left to that
+  // owner; the daemon-start pass never selects it and writes nothing for it.
+  const skippedLeaseHeld: string[] = [];
+  if (input.leaseHeldFor !== undefined) {
+    const seen = new Set<string>();
+    for (const record of input.parks) {
+      if (seen.has(record.ref)) continue;
+      seen.add(record.ref);
+      if (input.leaseHeldFor(record.ref)) skippedLeaseHeld.push(record.ref);
+    }
+  }
+  const heldRefs = new Set(skippedLeaseHeld);
+  const eligibleParks =
+    heldRefs.size === 0 ? input.parks : input.parks.filter((record) => !heldRefs.has(record.ref));
   const pass = await runPeakResume({
-    parks: input.parks,
+    parks: eligibleParks,
     nowMs: input.nowMs,
     nowIso: input.nowIso,
     holdActive: input.holdActive,
@@ -333,6 +357,9 @@ export const runDaemonStartParkRecovery = async (
     restartCountOf: input.restartCountOf,
     restartBound: input.restartBound,
     economicsOf: input.economicsOf,
+    ...(input.recoveryAdmission === undefined
+      ? {}
+      : { recoveryAdmission: input.recoveryAdmission }),
     appendRecovery: input.appendRecovery,
     resumeSession: input.resumeSession,
     reenterLane: input.reenterLane,
@@ -345,5 +372,6 @@ export const runDaemonStartParkRecovery = async (
     resumed: pass.resumed,
     recovered: pass.recovered,
     skippedOwnerHold,
+    skippedLeaseHeld,
   };
 };

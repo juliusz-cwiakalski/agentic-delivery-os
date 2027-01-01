@@ -587,6 +587,10 @@
       "class": "contract"
     },
     {
+      "path": "tests/behaviour/daemon-peak-window-resume.test.ts",
+      "class": "contract"
+    },
+    {
       "path": "tests/behaviour/daemon-preemption.test.ts",
       "class": "contract"
     },

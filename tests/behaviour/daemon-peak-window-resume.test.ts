@@ -18,7 +18,15 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createProductionComposer } from "../../packages/cli/src/production";
-import { queueParkRecordKey, readQueueParks } from "../../packages/core/src/app/queue";
+import {
+  queueParkRecordKey,
+  claimQueueLease,
+  declareQueueEntry,
+  readQueueParks,
+} from "../../packages/core/src/app/queue";
+import { readEconomicsRecords } from "../../packages/core/src/state/index";
+import { createCommandScenario } from "../fixtures/dispatch/golden/harness";
+import { createParityHarness, PARITY_REPOSITORY } from "../fixtures/dispatch/parity/harness";
 import {
   QUEUE_PARK_RECORD_KIND,
   type DaemonProcessPort,
@@ -771,6 +779,52 @@ describe("GH-557 the daemon window-end resume and the daemon-start recovery", ()
     expect(frames).toEqual([]);
     expect(park.recoveryState).toBe("parked");
   }, 30_000);
+
+  test("the daemon-start recovery skips a ref whose owner holds a live lease", async () => {
+    const heldPark = parkedRecord({
+      ref: "GH-901",
+      cause: "maintenance",
+      condition: { type: "provider-window", expiresAt: UNTIL },
+    });
+    const orphanPark = parkedRecord({
+      ref: "GH-902",
+      cause: "maintenance",
+      condition: { type: "provider-window", expiresAt: UNTIL },
+    });
+    const resumedSessions: string[] = [];
+    const recoveries: QueueParkRecord[] = [];
+    const frames: string[] = [];
+    const pass = await runDaemonStartParkRecovery({
+      parks: [heldPark, orphanPark],
+      nowMs: AFTER_END,
+      nowIso: () => "2026-11-13T18:06:00.000Z",
+      holdActive: false,
+      sessionRefOf: (ref) => `ses-${ref}`,
+      branchOf: () => "main-tools",
+      restartCountOf: () => 0,
+      restartBound: () => 3,
+      economicsOf: () => ({ prefillCost: null, uniqueProgress: null }),
+      appendRecovery: (record) => {
+        recoveries.push(record);
+        return true;
+      },
+      appendResumeFrame: ({ record }) => {
+        frames.push(record.ref);
+      },
+      leaseHeldFor: (ref) => ref === "GH-901",
+      resumeSession: async ({ ref }) => {
+        resumedSessions.push(ref);
+        return true;
+      },
+      reenterLane: async () => true,
+      escalateExhaustion: () => undefined,
+    });
+    expect(pass.skippedLeaseHeld).toEqual(["GH-901"]);
+    expect(pass.resumed).toEqual(["GH-902"]);
+    expect(resumedSessions).toEqual(["GH-902"]);
+    expect(recoveries.map((record) => record.ref)).toEqual(["GH-902"]);
+    expect(frames).toEqual(["GH-902"]);
+  }, 30_000);
 });
 
 /* -------------------------------------------------------------------------- */
@@ -821,6 +875,8 @@ const runDaemonRecoveryCase = async (input: {
   readonly label: string;
   readonly ref: string;
   readonly spawnPid: number | undefined;
+  readonly preservation?: QueueParkRecord["preservation"];
+  readonly seedLease?: boolean;
 }) => {
   const root = createMountRoot(input.label);
   const home = join(root, "home");
@@ -852,6 +908,7 @@ const runDaemonRecoveryCase = async (input: {
     stoppedAt: "2026-12-31T22:00:00.000Z",
     episodeId: "pause-daemon-recovery-1",
     sessionRef: "ses-daemon-recovery-1",
+    ...(input.preservation === undefined ? {} : { preservation: input.preservation }),
   });
   const fence = store.acquireFence(`seed-${input.ref}`);
   if (!fence.ok) throw new Error("fixture park fence refused");
@@ -862,6 +919,28 @@ const runDaemonRecoveryCase = async (input: {
   });
   store.releaseFence(fence.value.handle);
   if (!appended.ok) throw new Error("fixture park append refused");
+  if (input.seedLease === true) {
+    const declared = declareQueueEntry(store, {
+      ref: input.ref,
+      repository: "github.com/example/repo",
+      repositoryRoot: root,
+      recordedAt: fixedNowIso,
+      fenceToken: `seed-entry-${input.ref}`,
+    });
+    if (!declared.ok) {
+      throw new Error(`fixture queue entry seed refused: ${JSON.stringify(declared)}`);
+    }
+    const claimed = claimQueueLease(store, {
+      ref: input.ref,
+      holder: "dispatch",
+      runner: "dispatch",
+      weightClass: "standard",
+      nowIso: fixedNowIso,
+      nowMs: fixedNowMs,
+      fenceToken: `seed-lease-${input.ref}`,
+    });
+    if (!claimed.ok) throw new Error("fixture lease seed refused");
+  }
   const capsuleFolder = join(
     root,
     "doc",
@@ -923,6 +1002,7 @@ const runDaemonRecoveryCase = async (input: {
     brand,
     environment,
     projectRoot,
+    store,
     dispose: () => removeMountRoot(root),
   };
 };
@@ -938,7 +1018,12 @@ describe("GH-557 RFIND-28 production daemon-start park recovery spawns the one-s
       expect(spawns).toHaveLength(1);
       const spawn = spawns[0];
       expect(spawn?.entry).toBe(brand.binaryName);
-      expect(spawn?.args).toEqual(["dispatch", ref]);
+      // RFIND-37: the detached child is the delivered existing-lane resume
+      // route (`--resume-prompt`), not a plain fresh dispatch invocation.
+      expect(spawn?.args.slice(0, 3)).toEqual(["dispatch", ref, "--resume-prompt"]);
+      expect(spawn?.args).toHaveLength(4);
+      expect(typeof spawn?.args[3]).toBe("string");
+      expect((spawn?.args[3] ?? "").length).toBeGreaterThan(0);
       expect(spawn?.cwd).toBe(root);
       const stateEnvName = stateDirectoryName(brand);
       expect(spawn?.environment).toEqual({
@@ -975,7 +1060,7 @@ describe("GH-557 RFIND-28 production daemon-start park recovery spawns the one-s
       const { result, spawns, events, parks } = state;
       expect(result !== undefined && !("error" in (result as object))).toBe(true);
       expect(spawns).toHaveLength(1);
-      expect(spawns[0]?.args).toEqual(["dispatch", ref]);
+      expect(spawns[0]?.args.slice(0, 3)).toEqual(["dispatch", ref, "--resume-prompt"]);
       const recovered = parks.filter(
         (record) => record.ref === ref && record.recoveryState === "recovered",
       );
@@ -985,6 +1070,213 @@ describe("GH-557 RFIND-28 production daemon-start park recovery spawns the one-s
       expect(events.filter((event) => event.kind === "delivery.resumed")).toEqual([]);
     } finally {
       state?.dispose();
+    }
+  }, 60_000);
+
+  test("an orphan not-preserved park hands the resume to the resume-prompt child and records one restart ordinal", async () => {
+    const ref = "GH-5573";
+    let state: Awaited<ReturnType<typeof runDaemonRecoveryCase>> | undefined;
+    try {
+      state = await runDaemonRecoveryCase({
+        label: "gh557-rfind37-not-preserved",
+        ref,
+        spawnPid: 4322,
+        preservation: "session-state-not-preserved",
+      });
+      const { spawns, events, parks, store } = state;
+      expect(spawns).toHaveLength(1);
+      expect(spawns[0]?.args.slice(0, 3)).toEqual(["dispatch", ref, "--resume-prompt"]);
+      const recovered = parks.filter(
+        (record) => record.ref === ref && record.recoveryState === "recovered",
+      );
+      expect(recovered).toHaveLength(1);
+      expect(recovered[0]?.preservation).toBe("session-state-not-preserved");
+      const restarts = readEconomicsRecords(store, ref);
+      expect(restarts.ok).toBe(true);
+      if (!restarts.ok) return;
+      expect(restarts.restarts).toHaveLength(1);
+      expect(restarts.restarts[0]?.ordinal).toBe(1);
+      expect(restarts.restarts[0]?.reason).toBe("session-interrupted");
+      const resumed = events.filter((event) => event.kind === "delivery.resumed");
+      expect(resumed).toHaveLength(1);
+      expect(resumed[0]?.payload).toMatchObject({ resumedBy: "daemon-recovery" });
+    } finally {
+      state?.dispose();
+    }
+  }, 60_000);
+
+  test("a ref whose owning invocation holds a live lease is skipped with no spawn, record, or frame", async () => {
+    const ref = "GH-5574";
+    let state: Awaited<ReturnType<typeof runDaemonRecoveryCase>> | undefined;
+    try {
+      state = await runDaemonRecoveryCase({
+        label: "gh557-rfind37-live-owner",
+        ref,
+        spawnPid: 4323,
+        seedLease: true,
+      });
+      const { spawns, events, parks } = state;
+      expect(spawns).toEqual([]);
+      expect(
+        parks.filter((record) => record.ref === ref && record.recoveryState === "recovered"),
+      ).toEqual([]);
+      const latest = [...parks].reverse().find((record) => record.ref === ref);
+      expect(latest?.recoveryState).toBe("parked");
+      expect(events.filter((event) => event.kind === "delivery.resumed")).toEqual([]);
+    } finally {
+      state?.dispose();
+    }
+  }, 60_000);
+
+  test("a daemon start inside the owning invocation's wait skips the held ref and the owner exits 0 and resumes", async () => {
+    const ref = "GH-5595";
+    let releaseOwnerWait: (() => void) | undefined;
+    let markOwnerWaiting: (() => void) | undefined;
+    const ownerWaiting = new Promise<void>((resolve) => {
+      markOwnerWaiting = resolve;
+    });
+    const ownerPause = new Promise<void>((resolve) => {
+      releaseOwnerWait = resolve;
+    });
+    let delayCalls = 0;
+    const signals = daemonSignalHost();
+    const spawns: DaemonRecoverySpawn[] = [];
+    const parity = createParityHarness({
+      label: "gh557-rfind37-owner-wait",
+      ref,
+      noService: true,
+      signalHost: signals.host,
+      daemonProcessPort: {
+        spawnDetached: (request) => {
+          spawns.push({
+            entry: request.entry,
+            args: [...request.args],
+            environment: { ...request.environment },
+          });
+          return { pid: 9101 };
+        },
+        signal: () => ({ ok: true }),
+        isAlive: () => false,
+      },
+      delay: async () => {
+        delayCalls += 1;
+        if (delayCalls === 1) {
+          markOwnerWaiting?.();
+          await ownerPause;
+        }
+      },
+    });
+    try {
+      const nowMs = parity.clock.nowMs();
+      const nowIso = parity.clock.nowIso();
+      const until = new Date(nowMs + 10_000).toISOString();
+      const park = parkedRecord({
+        ref,
+        repository: PARITY_REPOSITORY,
+        cause: "maintenance",
+        condition: { type: "provider-window", expiresAt: until },
+        until,
+        windowEnd: until,
+        evaluatedAt: nowIso,
+        recordedAt: nowIso,
+        stoppedAt: nowIso,
+        episodeId: "pause-owner-wait",
+        sessionRef: "ses-owner-wait",
+      });
+      const fence = parity.store.acquireFence(`seed-park-${ref}`);
+      if (!fence.ok) throw new Error("fixture park fence refused");
+      const appended = parity.store.append(fence.value.handle, {
+        kind: QUEUE_PARK_RECORD_KIND,
+        recordKey: queueParkRecordKey(ref),
+        payload: park as never,
+      });
+      parity.store.releaseFence(fence.value.handle);
+      if (!appended.ok) throw new Error("fixture park append refused");
+      const capsuleFolder = join(
+        parity.checkout,
+        "doc",
+        "changes",
+        "2026-11",
+        `2026-11-19--${ref}--pause-proof`,
+      );
+      mkdirSync(capsuleFolder, { recursive: true });
+      const eventsPath = join(capsuleFolder, "events.jsonl");
+
+      const ownerRun = parity.run(["dispatch", ref, "--json"]);
+      await ownerWaiting;
+      const daemonRun = parity.run(["--json", "daemon", "start", "--foreground"]);
+      await signals.waitRegistered();
+      signals.deliver("SIGINT");
+      const daemonResult = await daemonRun;
+      expect(daemonResult.exit).toBe(0);
+      // The daemon start skipped the held ref: no spawn, no recovered record,
+      // no resumed frame.
+      expect(spawns).toEqual([]);
+      const parksDuringWait = readQueueParks(parity.store);
+      expect(parksDuringWait.ok).toBe(true);
+      if (!parksDuringWait.ok) return;
+      expect(
+        parksDuringWait.records.filter(
+          (record) => record.ref === ref && record.recoveryState === "recovered",
+        ),
+      ).toEqual([]);
+      const eventsDuringWait = parseCapsuleEvents(
+        existsSync(eventsPath) ? readFileSync(eventsPath, "utf8") : "",
+      );
+      expect(eventsDuringWait.ok).toBe(true);
+      if (eventsDuringWait.ok) {
+        expect(
+          eventsDuringWait.events.filter((event) => event.kind === "delivery.resumed"),
+        ).toEqual([]);
+      }
+
+      // The owner still wakes, resumes the park and exits 0.
+      releaseOwnerWait?.();
+      const ownerResult = await ownerRun;
+      expect(ownerResult.exit).toBe(0);
+      const parksAfter = readQueueParks(parity.store);
+      expect(parksAfter.ok).toBe(true);
+      if (!parksAfter.ok) return;
+      const recovered = parksAfter.records.filter(
+        (record) => record.ref === ref && record.recoveryState === "recovered",
+      );
+      expect(recovered).toHaveLength(1);
+      expect(recovered[0]?.cause).toBe("maintenance");
+      const eventsAfter = parseCapsuleEvents(
+        existsSync(eventsPath) ? readFileSync(eventsPath, "utf8") : "",
+      );
+      expect(eventsAfter.ok).toBe(true);
+      if (!eventsAfter.ok) return;
+      const resumed = eventsAfter.events.filter((event) => event.kind === "delivery.resumed");
+      expect(resumed).toHaveLength(1);
+      expect(resumed[0]?.payload).toMatchObject({ resumedBy: "window-end" });
+      expect(parity.guarded.spawns + parity.guarded.resumes).toBeGreaterThanOrEqual(1);
+    } finally {
+      releaseOwnerWait?.();
+      parity.dispose();
+    }
+  }, 60_000);
+
+  test("the spawned dispatch resume-prompt child resolves the existing lane and resumes its recorded session", async () => {
+    const scenario = createCommandScenario({
+      label: "gh557-rfind37-child-route",
+      lane: { completedPhases: [], adapterSupportsResumeInjection: true },
+    });
+    try {
+      const run = await scenario.invoke([
+        "dispatch",
+        "GH-301",
+        "--resume-prompt",
+        "resume this paused delivery lane after its park ended and continue from the recorded lane state",
+        "--json",
+      ]);
+      expect(run.exit).toBe(0);
+      // Delivered existing-lane resolution: the recorded session resumes and
+      // no fresh spawn is made.
+      expect(scenario.scripted.calls.filter((call) => call === "resume")).toHaveLength(1);
+      expect(scenario.scripted.calls.filter((call) => call === "spawn")).toEqual([]);
+    } finally {
+      scenario.dispose();
     }
   }, 60_000);
 });

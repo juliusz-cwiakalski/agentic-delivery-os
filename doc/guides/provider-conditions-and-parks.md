@@ -122,7 +122,7 @@ product-wide `--all` form): `peak-window` and `maintenance` require a canonical
 (`queue release <ref> --holder <operator>`). A `maintenance` park resumes at its
 declared end through the delivered preservation-routed resume, and a daemon that
 starts after the window has ended runs the daemon-start park recovery once after
-its reconciliation and resumes the lanes parked for that window. Every lane park
+its reconciliation and resumes the lanes parked for that window; that pass skips every ref whose owning invocation holds a live lease (leaving the park to its owner with no daemon write) and hands each orphan ref to one detached `dispatch <ref> --resume-prompt` child, with a `session-state-not-preserved` orphan recording one restart ordinal under the budget-only admission and the recovered record and sole `daemon-recovery` frame written only after the spawn succeeds. Every lane park
 episode of the closed lane-episode causes (`peak-window`, `quota-exhausted`,
 `balance-below-floor`, `owner-hold`, `maintenance`) writes exactly one
 `delivery.paused` frame to the ref's own change capsule `events.jsonl` under the
@@ -147,7 +147,7 @@ half of the port only: no `applySeatSwitch` restart callback and no window-end
 resume half-ports (`expiredPeakParks`), so the restart on the substituted seat
 and the resume at window end or reset remain the dispatch-owned run composition's
 path; the daemon start also runs the daemon-start park recovery once after its
-reconciliation with `resumedBy: daemon-recovery`. Production composes no
+reconciliation with `resumedBy: daemon-recovery`, skipping refs whose owning invocation holds a live lease and handing each orphan ref to one detached `dispatch <ref> --resume-prompt` child. Production composes no
 lane executor and creates no delivering `daemon.lane` record, so that mount
 observes no in-flight `daemon.lane` lane in production today; its
 unavailable-executor fallback, one-cycle watch run and `supervise-only` answer

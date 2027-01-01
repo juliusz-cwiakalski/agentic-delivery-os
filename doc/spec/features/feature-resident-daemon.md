@@ -505,7 +505,7 @@ stops and either records the switch on its lane record or parks, while the
 restart on the substituted seat and the resume at window end or reset remain the
 dispatch-owned run composition's path, and the daemon start runs the
 daemon-start park recovery once after reconciliation with `resumedBy:
-daemon-recovery`. Production composes no lane executor and
+daemon-recovery`. The daemon-start recovery skips a ref whose owning invocation holds a live lease (leaving the park and its resume to the owner, writing nothing for that ref) and hands each orphan ref to one detached `dispatch <ref> --resume-prompt` child through the delivered existing-lane resolution and resume claim; a `session-state-not-preserved` orphan routes through the interrupted-lane recovery with one restart ordinal recorded under the budget-only admission, and the recovered record and single `daemon-recovery` frame are recorded only after the spawn succeeds. Production composes no lane executor and
 passes neither `lane` nor `executor`, so `daemon-compose` substitutes the
 unavailable-executor fallback and no delivering `daemon.lane` record is ever
 created: the mounted `peakPause` watch observes no in-flight `daemon.lane` lane

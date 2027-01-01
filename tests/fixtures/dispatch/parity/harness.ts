@@ -38,6 +38,7 @@ import type {
   DispatchDelay,
   DispatchEnvelopeData,
   DispatchLaneRecord,
+  DaemonProcessPort,
   DispatchLogFileSystem,
   DispatchOwnerProbe,
   HarnessKind,
@@ -265,6 +266,15 @@ export type ParityHarnessOptions = {
    * delivered default is the seam's 60 000 ms.
    */
   readonly pushTimeoutMs?: number;
+  /** GH-557: signal seam for daemon foreground runs in the composed program. */
+  readonly signalHost?: {
+    readonly once: (event: "SIGINT" | "SIGTERM", listener: () => void) => void;
+    readonly removeListener: (event: "SIGINT" | "SIGTERM", listener: () => void) => void;
+  };
+  /** GH-557: detached-process seam for the daemon-start park recovery child. */
+  readonly daemonProcessPort?: DaemonProcessPort;
+  /** Force the offline file state path rather than the resident service. */
+  readonly noService?: boolean;
 };
 
 export type ParityHarness = {
@@ -562,6 +572,10 @@ lane:
       };
     },
     clock: { nowMs: clock.nowMs, nowIso: clock.nowIso },
+    ...(options.signalHost === undefined ? {} : { signalHost: options.signalHost }),
+    ...(options.daemonProcessPort === undefined
+      ? {}
+      : { daemonProcessPort: options.daemonProcessPort }),
     ...(options.ownerProbe === undefined ? {} : { ownerProbe: options.ownerProbe }),
     ...(options.artifactRoot === undefined ? {} : { dispatchLogFamilyRoot: options.artifactRoot }),
     ...(options.artifactFs === undefined ? {} : { dispatchLogFileSystem: options.artifactFs }),
@@ -607,6 +621,7 @@ lane:
   const program = composer(brand, {
     command: "dispatch",
     groupScoped: false,
+    ...(options.noService === true ? { noService: true } : {}),
     ...(options.fenceWaitMs === undefined ? {} : { fenceWaitMs: options.fenceWaitMs }),
   });
 

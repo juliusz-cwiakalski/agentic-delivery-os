@@ -965,6 +965,13 @@ export const runPeakResume = async (input: {
     readonly prefillCost: number | null;
     readonly uniqueProgress: number | null;
   };
+  /**
+   * The admission the not-preserved recovery uses. Default
+   * `budget-and-economics` keeps the delivered recovery admission; production
+   * run-path compositions pass `budget-only`, matching the in-run
+   * `evaluateDispatchPeakResume` routing.
+   */
+  readonly recoveryAdmission?: "budget-only" | "budget-and-economics";
   readonly appendRecovery: PeakRecoveryAppendPort;
   readonly resumeSession: PeakSessionResumePort;
   readonly reenterLane: PeakReentryPort;
@@ -1028,11 +1035,36 @@ export const runPeakResume = async (input: {
       recovered.push(decision.ref);
       continue;
     }
-    const admission = recoverInterruptedLane({
-      restartCount: input.restartCountOf(decision.ref),
-      restartBound: input.restartBound(),
-      economics: input.economicsOf(decision.ref),
-    });
+    const admission = (() => {
+      if (input.recoveryAdmission === "budget-only") {
+        const bound = input.restartBound();
+        const count = input.restartCountOf(decision.ref);
+        if (bound <= 0) {
+          return {
+            admitted: false as const,
+            code: "dispatch.restart-budget-exceeded" as const,
+            terminal: true,
+          };
+        }
+        const restart = admitDispatchRestart({
+          count,
+          bound,
+          scope: "budget-consulting",
+        });
+        return restart.admitted
+          ? { admitted: true as const, ordinal: restart.nextOrdinal }
+          : {
+              admitted: false as const,
+              code: restart.reason,
+              terminal: restart.terminal,
+            };
+      }
+      return recoverInterruptedLane({
+        restartCount: input.restartCountOf(decision.ref),
+        restartBound: input.restartBound(),
+        economics: input.economicsOf(decision.ref),
+      });
+    })();
     if (!admission.admitted) {
       if (admission.terminal) {
         input.escalateExhaustion({ ref: decision.ref, code: admission.code });
