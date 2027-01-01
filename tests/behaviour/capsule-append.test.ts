@@ -10,6 +10,7 @@ import type { CapsuleEvent } from "../../packages/core/src/contracts/index";
 import { capsuleDigest } from "../../packages/core/src/domain/capsule";
 import {
   CAPSULE_FOLDER,
+  CAPSULE_NOW,
   CAPSULE_REF,
   eventsText,
   makeEvent,
@@ -141,5 +142,236 @@ describe("TC-CAP-006 terminal close", () => {
       expect(second.reason).toBe("already-closed");
     }
     expect(memory.files.get(`${folder}/events.jsonl`)).toBe(text);
+  });
+});
+
+// ===========================================================================
+// GH-557 — the pause frames over the file runtime: the v6 kinds and writer,
+// exactly-once frames per park episode, v1–v5 byte-identity, the non-gating
+// disclosure mapping, the classified folder-absent absence, and the no-frame
+// causes outside the closed lane-episode set.
+// ===========================================================================
+import {
+  CAPSULE_ACCEPTED_SCHEMA_IDS,
+  CAPSULE_EVENT_KINDS,
+  CAPSULE_PAUSE_EPISODE_CAUSES,
+  CAPSULE_PAUSE_RESUMED_BY,
+  CAPSULE_PAYLOAD_FIELDS,
+  CAPSULE_V6_SCHEMA_ID,
+  CAPSULE_WRITERS,
+} from "../../packages/core/src/contracts/index";
+import {
+  buildCapsulePauseFrame,
+  buildCapsuleResumeFrame,
+  capsuleDisclosureOf,
+  capsulePauseEventKey,
+  capsuleResumeEventKey,
+  isCapsulePauseEpisodeCause,
+} from "../../packages/core/src/domain/capsule";
+
+const PAUSE_EPISODE = "pause-GH-240-e1";
+
+const pauseAppendRequest = (
+  eventKey: string,
+  payload: {
+    readonly cause: "peak-window" | "quota-exhausted" | "balance-below-floor" | "owner-hold" | "maintenance";
+    readonly startedAt: string;
+    readonly episodeId: string;
+    readonly until?: string;
+  } = {
+    cause: "owner-hold",
+    startedAt: CAPSULE_NOW,
+    episodeId: PAUSE_EPISODE,
+  },
+) => ({
+  changeRef: CAPSULE_REF,
+  workspaceChangesDirectory: changes,
+  writer: "dispatch" as const,
+  kind: "delivery.paused" as const,
+  eventKey,
+  payload,
+  runId: "run-0001",
+  schemaId: CAPSULE_V6_SCHEMA_ID,
+});
+
+describe("GH-557 the pause frames append exactly once and disclose non-gating", () => {
+  test("the v6 vocabulary: envelope identity, kinds, writer and payload field sets", () => {
+    expect(CAPSULE_V6_SCHEMA_ID).toBe("delivery.capsule.event.v6");
+    expect([...CAPSULE_ACCEPTED_SCHEMA_IDS]).toEqual([
+      "delivery.capsule.event.v1",
+      "delivery.capsule.event.v2",
+      "delivery.capsule.event.v3",
+      "delivery.capsule.event.v4",
+      "delivery.capsule.event.v5",
+      "delivery.capsule.event.v6",
+    ]);
+    expect([...CAPSULE_EVENT_KINDS]).toContain("delivery.paused");
+    expect([...CAPSULE_EVENT_KINDS]).toContain("delivery.resumed");
+    expect([...CAPSULE_WRITERS]).toContain("dispatch");
+    expect([...CAPSULE_PAYLOAD_FIELDS["delivery.paused"].required]).toEqual([
+      "cause",
+      "startedAt",
+      "episodeId",
+    ]);
+    expect([...CAPSULE_PAYLOAD_FIELDS["delivery.paused"].optional]).toEqual(["until"]);
+    expect([...CAPSULE_PAYLOAD_FIELDS["delivery.resumed"].required]).toEqual([
+      "episodeId",
+      "endedAt",
+      "resumedBy",
+    ]);
+    expect([...CAPSULE_PAYLOAD_FIELDS["delivery.resumed"].optional]).toEqual(["preservation"]);
+    // The closed lane-episode cause set: every delivered lane-episode cause is
+    // in; `liveness-stall` and the queue-entry condition causes stay out.
+    expect([...CAPSULE_PAUSE_EPISODE_CAUSES]).toEqual([
+      "peak-window",
+      "quota-exhausted",
+      "balance-below-floor",
+      "owner-hold",
+      "maintenance",
+    ]);
+    for (const cause of CAPSULE_PAUSE_EPISODE_CAUSES) {
+      expect(isCapsulePauseEpisodeCause(cause)).toBe(true);
+    }
+    for (const cause of ["liveness-stall", "provider-window", "provider-quota", "preempted-for-close-item"]) {
+      expect(isCapsulePauseEpisodeCause(cause)).toBe(false);
+    }
+    expect([...CAPSULE_PAUSE_RESUMED_BY]).toEqual(["operator", "window-end", "daemon-recovery"]);
+  });
+
+  test("one park episode appends exactly one paused frame and closes with exactly one resumed frame", () => {
+    const memory = makeMemoryFs({ directories: dirs });
+    const runtime = makeMemoryRuntime(memory, changes);
+    const frame = buildCapsulePauseFrame({
+      workItemRef: CAPSULE_REF,
+      runId: "run-gh557",
+      occurredAt: CAPSULE_NOW,
+      cause: "maintenance",
+      startedAt: CAPSULE_NOW,
+      episodeId: PAUSE_EPISODE,
+      until: "2027-01-05T04:00:00.000Z",
+    });
+    expect(frame.schemaId).toBe(CAPSULE_V6_SCHEMA_ID);
+    expect(frame.writer).toBe("dispatch");
+    expect(frame.eventKey).toBe(capsulePauseEventKey(CAPSULE_REF, PAUSE_EPISODE));
+    const first = runtime.append(pauseAppendRequest(frame.eventKey, frame.payload));
+    expect(first.ok).toBe(true);
+    if (first.ok) expect(first.appended).toBe(true);
+
+    // The exactly-once rule: the deterministic event key replays as an
+    // appended:false idempotent answer and the bytes stay unchanged.
+    const textAfterFirst = memory.files.get(`${folder}/events.jsonl`) ?? "";
+    const replay = runtime.append(pauseAppendRequest(frame.eventKey, frame.payload));
+    expect(replay.ok).toBe(true);
+    if (replay.ok) {
+      expect(replay.appended).toBe(false);
+      expect(replay.reason).toBe("duplicate");
+    }
+    expect(memory.files.get(`${folder}/events.jsonl`)).toBe(textAfterFirst);
+
+    // The episode closes with exactly one resumed frame under its own key.
+    const resumed = buildCapsuleResumeFrame({
+      workItemRef: CAPSULE_REF,
+      runId: "run-gh557",
+      occurredAt: CAPSULE_NOW,
+      episodeId: PAUSE_EPISODE,
+      endedAt: CAPSULE_NOW,
+      resumedBy: "operator",
+      preservation: "preserved",
+    });
+    expect(resumed.eventKey).toBe(capsuleResumeEventKey(CAPSULE_REF, PAUSE_EPISODE));
+    const closed = runtime.append({
+      changeRef: CAPSULE_REF,
+      workspaceChangesDirectory: changes,
+      writer: resumed.writer,
+      kind: resumed.kind,
+      eventKey: resumed.eventKey,
+      payload: resumed.payload,
+      runId: resumed.runId,
+      schemaId: resumed.schemaId,
+    });
+    expect(closed.ok).toBe(true);
+
+    const read = runtime.read(CAPSULE_REF);
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    const paused = read.events.filter((event) => event.kind === "delivery.paused");
+    const resumes = read.events.filter((event) => event.kind === "delivery.resumed");
+    expect(paused).toHaveLength(1);
+    expect(resumes).toHaveLength(1);
+    expect((paused[0] as CapsuleEvent).payload).toEqual(frame.payload);
+    expect((paused[0] as CapsuleEvent).schemaId).toBe(CAPSULE_V6_SCHEMA_ID);
+    expect((resumes[0] as CapsuleEvent).payload).toEqual(resumed.payload);
+  });
+
+  test("a v6 pause frame appends after v1–v5 lines and the delivered bytes stay identical", () => {
+    const before = eventsText([
+      makeEvent(1, "capsule.opened", "closeout", payloadFor("capsule.opened")),
+      makeEvent(2, "commit.landed", "commit", payloadFor("commit.landed")),
+    ]);
+    const memory = makeMemoryFs({
+      directories: dirs,
+      files: { [`${folder}/events.jsonl`]: before },
+    });
+    const runtime = makeMemoryRuntime(memory, changes);
+    const frame = buildCapsulePauseFrame({
+      workItemRef: CAPSULE_REF,
+      runId: "run-gh557",
+      occurredAt: CAPSULE_NOW,
+      cause: "peak-window",
+      startedAt: CAPSULE_NOW,
+      episodeId: PAUSE_EPISODE,
+    });
+    const appended = runtime.append({
+      changeRef: CAPSULE_REF,
+      workspaceChangesDirectory: changes,
+      writer: frame.writer,
+      kind: frame.kind,
+      eventKey: frame.eventKey,
+      payload: frame.payload,
+      runId: frame.runId,
+      schemaId: frame.schemaId,
+    });
+    expect(appended.ok).toBe(true);
+    const after = memory.files.get(`${folder}/events.jsonl`) ?? "";
+    expect(after.startsWith(before)).toBe(true);
+    const read = runtime.read(CAPSULE_REF);
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.events[0]).toEqual(makeEvent(1, "capsule.opened", "closeout", payloadFor("capsule.opened")));
+    expect(read.events[1]).toEqual(makeEvent(2, "commit.landed", "commit", payloadFor("commit.landed")));
+    expect(read.events[2]?.schemaId).toBe(CAPSULE_V6_SCHEMA_ID);
+  });
+
+  test("the disclosure mapping is bounded and a folder-absent capsule answers the classified absence", () => {
+    // The ok mapping carries the appended fact and the deterministic key.
+    const ok = capsuleDisclosureOf(
+      { ok: true, appended: true, sequence: 4, eventKey: "key" },
+      "key",
+    );
+    expect(ok.appended).toBe(true);
+    expect(ok.eventKey).toBe("key");
+    const replayed = capsuleDisclosureOf(
+      { ok: true, appended: false, eventKey: "key", reason: "duplicate" },
+      "key",
+    );
+    expect(replayed.appended).toBe(false);
+    expect(replayed.detail).toBe("duplicate");
+
+    // The failure mapping carries the classified code without inventing a pass.
+    const failed = capsuleDisclosureOf(
+      { ok: false, code: "capsule.folder-absent", detail: "the change folder does not exist" },
+      "key",
+    );
+    expect(failed.appended).toBe(false);
+    expect(failed.code).toBe("capsule.folder-absent");
+    expect(failed.detail).toBe("the change folder does not exist");
+
+    // The runtime's own absence: no change folder, no frame, no partial bytes.
+    const memory = makeMemoryFs({ directories: [changes] });
+    const runtime = makeMemoryRuntime(memory, changes);
+    const refused = runtime.append(pauseAppendRequest(capsulePauseEventKey(CAPSULE_REF, PAUSE_EPISODE)));
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.code).toBe("capsule.folder-absent");
+    expect(memory.files.get(`${folder}/events.jsonl`)).toBeUndefined();
   });
 });

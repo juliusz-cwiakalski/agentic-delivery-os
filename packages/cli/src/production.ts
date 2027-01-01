@@ -15377,6 +15377,37 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             terminate: harnessFor(resolution.settings.kind).terminate,
           }).stop(input);
         },
+        // GH-557 AC-03: the --all enumeration rides the same composition, so
+        // the operator surface carries it beside the per-ref stop.
+        all: async (input) => {
+          const resolution = resolveProductionHarnessSettings();
+          if (!resolution.ok) {
+            return {
+              ok: false,
+              error: {
+                kind: "input",
+                code: "input.value.rejected",
+                summary: `harness configuration rejected (${resolution.code})`,
+              },
+            };
+          }
+          const stopRuntime = composeStopRuntime({
+            killGraceMs: resolution.killGraceMs,
+            terminate: harnessFor(resolution.settings.kind).terminate,
+          });
+          const stopAll = stopRuntime.all;
+          if (stopAll === undefined) {
+            return {
+              ok: false,
+              error: {
+                kind: "input",
+                code: "input.value.rejected",
+                summary: "the --all enumeration is not wired in this composition",
+              },
+            };
+          }
+          return stopAll(input);
+        },
       },
       // The operator read surfaces (GH-354 DEC-7): the same single store, a
       // persistence-disabled repository resolution, and the advisory probe.
