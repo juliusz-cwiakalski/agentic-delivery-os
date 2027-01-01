@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-468"
-revision: 1
+revision: 2
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -15,4 +15,16 @@ handovers:
     openRisks: []
     nextInputs:
       - "Committed plugin, bound tests and comment-only config update read by the pin and documentation phases"
+    evidence: []
+  - phase: "PH-02"
+    done:
+      - "PH-02-S01: TDR-0105 checked, changeset added"
+      - "PH-02-S02: AGENTS, pins, harness comment updated"
+      - "PH-02-S03: live harness arm; guard and bound observed"
+      - "Live: refusals named, allowed calls ok, 257 ms cut"
+      - "Tests: harness 48, seat+harness 61, behaviour 17 pass"
+    deviations: []
+    openRisks: []
+    nextInputs:
+      - "TDR-0105, changeset, AGENTS.md, updated harness comment and GH-468 pins, and the recorded live-harness arm output read by PH-03 doc-syncer"
     evidence: []
