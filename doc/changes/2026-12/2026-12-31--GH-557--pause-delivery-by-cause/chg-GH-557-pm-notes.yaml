@@ -387,3 +387,34 @@ notes:
       resolved by coder. Next: review round 3.
     type: info
     date: "2027-01-01"
+  - text: >-
+      Review round 3 (reader=reviewer, round=3) verdict FAIL, commit 8aa2cb742;
+      findings commit 5367eb4d0: RFIND-37 (material code: daemon-start park
+      recovery took an expired park without checking a live owning invocation
+      and spawned a plain dispatch <ref> refused the lease, while an orphan
+      child fresh-spawned even for a preserved park and recorded no restart
+      ordinal; composition tests never ran the child), RFIND-38 (useful
+      process, out of scope: jaiship obligation mutate copies pre-built
+      packages/core/dist and runs no build so a src fault reached through the
+      package export is never executed - proposed follow-up ticket, not
+      remediated here; PM does not create tickets autonomously), RFIND-39
+      (useful process: round-2 remediation rode no declared plan step and
+      delivery was not recorded complete), RFIND-40 (useful contract: TC-04
+      case text named a daemon-start test its mapped file does not contain).
+      Round-3 remediation: coder 3a5f2593a (RFIND-37: daemon-start recovery
+      reads live leases, fails closed on unreadable lease data, skips
+      lease-held refs, spawns orphan refs as detached dispatch <ref>
+      --resume-prompt children; preserved resumes the recorded session,
+      not-preserved routes through interrupted-lane recovery with one restart
+      ordinal; recovered record and single daemon-recovery frame only after
+      spawn success; tests for lease skip, in-wait daemon start, child route,
+      spawn failure; pnpm check exit 0 - 18840 pass / 0 fail in 2002 files;
+      lint pass; doc-conformance 346/0, doc-distribution OK); contract rev 28
+      5c82e0db5 (RFIND-40 TC-04/TC-17 mapping); RFIND-40 resolved d89ebfbe1.
+      Guide patch for doc/guides/engine-first-operations.md stayed pending
+      because live lane GH-468 holds the hard lock on that path (patch saved at
+      tmp/tmpdir/gh557-engine-first-pending.patch); spec pages carry the
+      delivered daemon-start behavior. Delivery completion recorded via
+      workflow next; RFIND-38 and RFIND-39 resolved by PM. Next: review round 4.
+    type: info
+    date: "2027-01-01"
