@@ -3,8 +3,19 @@
  * discipline, and human partial output before the diagnostic.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import {
+  RETRO_CONFLICT_AUDIT_MAX_DIFF_PATHS,
+} from "../../packages/core/src/contracts/index";
+import { createGitLandedDiffReadPort } from "../../packages/adapters/src/git/landed-diff";
+import {
+  commitFile,
+  createRepository,
+  git,
+  removeDirectory,
+} from "../fixtures/projects/temp-repos";
+import { APPROVED_BASE } from "../fixtures/projects/state-scope";
 import { recordRetroRun } from "../../packages/core/src/state/index";
 import { conformingDraft } from "../fixtures/action/builders";
 import { NOW_MS } from "../fixtures/action/clock";
@@ -405,4 +416,74 @@ describe("GH-556 human context output", () => {
     );
     expect(absentHuman.stdout).not.toContain("context");
   });
+});
+
+describe("GH-442 the landed-diff read port over a real repository", () => {
+  const mkApprovedParent = (): string => {
+    mkdirSync(APPROVED_BASE, { recursive: true });
+    return mkdtempSync(join(APPROVED_BASE, "landed-diff-"));
+  };
+
+  test("TC-06 the adapter reads exactly the landed range's changed paths", async () => {
+    const parent = mkApprovedParent();
+    try {
+      const root = createRepository(parent, "exact-range");
+      const first = commitFile(root, "src/one.ts", "export const one = 1;\n", "fixture: one");
+      const second = commitFile(root, "src/two.ts", "export const two = 2;\n", "fixture: two");
+      const port = createGitLandedDiffReadPort({ cwd: root, timeoutMs: 10_000 });
+      const read = await port.readLandedDiff({ base: first, head: second });
+      expect(read.ok).toBe(true);
+      if (read.ok) {
+        expect(read.paths).toEqual(["src/two.ts"]);
+        expect(read.diffPathsOmitted).toBe(0);
+      }
+    } finally {
+      removeDirectory(parent);
+    }
+  }, 30_000);
+
+  test("TC-06 a 501-path landed diff lists 500 paths with omission 1", async () => {
+    const parent = mkApprovedParent();
+    try {
+      const root = createRepository(parent, "truncated-range");
+      const base = git(root, ["rev-parse", "HEAD"]).trim();
+      for (let index = 0; index < 501; index += 1) {
+        const target = join(root, `generated/file-${String(index)}.ts`);
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, `// ${String(index)}\n`);
+      }
+      git(root, ["add", "generated"]);
+      git(root, ["commit", "-m", "fixture: 501 paths"]);
+      const head = git(root, ["rev-parse", "HEAD"]).trim();
+      const port = createGitLandedDiffReadPort({ cwd: root, timeoutMs: 10_000 });
+      const read = await port.readLandedDiff({ base, head });
+      expect(read.ok).toBe(true);
+      if (read.ok) {
+        expect(read.paths).toHaveLength(RETRO_CONFLICT_AUDIT_MAX_DIFF_PATHS);
+        expect(read.diffPathsOmitted).toBe(1);
+      }
+    } finally {
+      removeDirectory(parent);
+    }
+  }, 30_000);
+
+  test("TC-06 an unresolvable or unsafe range is the classified diff-unavailable refusal", async () => {
+    const parent = mkApprovedParent();
+    try {
+      const root = createRepository(parent, "unresolved-range");
+      const port = createGitLandedDiffReadPort({ cwd: root, timeoutMs: 10_000 });
+      const base = git(root, ["rev-parse", "HEAD"]).trim();
+      const unresolved = await port.readLandedDiff({ base, head: "no-such-ref-anywhere" });
+      expect(unresolved.ok).toBe(false);
+      if (!unresolved.ok) expect(unresolved.code).toBe("diff-unavailable");
+      const unsafe = await port.readLandedDiff({ base, head: "--upload-pack=evil" });
+      expect(unsafe.ok).toBe(false);
+      if (!unsafe.ok) {
+        expect(unsafe.code).toBe("diff-unavailable");
+        expect(unsafe.detail).toContain("unsafe");
+      }
+    } finally {
+      removeDirectory(parent);
+    }
+  }, 30_000);
 });

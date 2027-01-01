@@ -10,7 +10,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { DISPATCH_IDENTITY_MARKER_NAME } from "../../../packages/core/src/contracts/index";
 import { DISPATCH_IDENTITY_SCHEMA } from "../../../packages/core/src/domain/dispatch-identity";
 import { APPROVED_BASE, guardStateFixtureRoot } from "./state-scope";
@@ -41,6 +41,25 @@ export const git = (cwd: string, args: readonly string[]): string => {
     );
   }
   return result.stdout;
+};
+
+/**
+ * Write one repository-relative file with real content, commit it and return
+ * the commit sha (GH-442 TC-06): the landed-diff fixtures need real landed
+ * ranges whose changed paths the adapter reads.
+ */
+export const commitFile = (
+  root: string,
+  path: string,
+  content: string,
+  message: string,
+): string => {
+  const absolute = join(root, path);
+  mkdirSync(dirname(absolute), { recursive: true });
+  writeFileSync(absolute, content);
+  git(root, ["add", path]);
+  git(root, ["commit", "-m", message]);
+  return git(root, ["rev-parse", "HEAD"]).trim();
 };
 
 const commitInitial = (root: string): void => {
