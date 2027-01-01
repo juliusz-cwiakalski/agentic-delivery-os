@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-442"
-revision: 2
+revision: 3
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -29,3 +29,12 @@ handovers:
         bytes: 105
         runId: "step-write"
         summary: "2 step event(s) recorded in PH-02"
+  - phase: "PH-03"
+    done:
+      - "PH-03-S01: docs reconciled; M1/M2 pages, registry, T7 row."
+      - "PH-03-S02: pins moved (rows, coverage, parity, count 65)."
+      - "PH-03-S02: five-package minor changeset with rollback body."
+    deviations: []
+    openRisks: []
+    nextInputs: []
+    evidence: []
