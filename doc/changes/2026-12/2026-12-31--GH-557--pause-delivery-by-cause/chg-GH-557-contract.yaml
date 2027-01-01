@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-557"
-revision: 21
+revision: 22
 generatedBy: "contract path-sync@0.1.0"
 title: "Pause a delivery by command on a declared cause, record the pause on the change, and resume when it ends"
 kind: "feature"
@@ -477,6 +477,31 @@ work:
         - {path: "tests/structure/defect-f1-merge-refusal-containment.test.ts", access: "read"}
         - {path: "tests/structure/merge-classification-conformance.test.ts", access: "read"}
         - {path: "tests/checks/vocabulary-prose.test.ts", access: "read"}
+        - "packages/testkit/src/conformance/capsule.ts"
+        - "scripts/checks/vocabulary-prose.baseline.json"
+        - "tests/acceptance/tracker-credential.acceptance.test.ts"
+        - "tests/behaviour/contract-events.test.ts"
+        - "tests/behaviour/review-finding-lifecycle.test.ts"
+        - "tests/behaviour/supervision-park-writers.test.ts"
+        - "tests/checks/capsule-bounds.test.ts"
+        - "tests/checks/ci-baseline-parity.test.ts"
+        - "tests/checks/t5-additive-rollback.test.ts"
+        - "tests/fixtures/events/state-additivity-baseline.json"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "tests/fixtures/queue/vocabulary/closed-sets.json"
+        - "tests/fixtures/state/store-test-classification.json"
+        - "tests/fixtures/supervise/golden/lanes-show-parked.json"
+        - "tests/fixtures/supervise/golden/lanes-show-parked.txt"
+        - "tests/structure/board-contract.test.ts"
+        - "tests/structure/capsule-contract.test.ts"
+        - "tests/structure/event-additivity-inventory.test.ts"
+        - "tests/structure/event-taxonomy-single-source.test.ts"
+        - "tests/structure/metrics-imports.test.ts"
+        - "tests/structure/owner-gate-sla-contract.test.ts"
+        - "tests/structure/queue-scheduling-contract.test.ts"
+        - "tests/structure/store-test-classification.test.ts"
+        - "tests/structure/supervision-contract.test.ts"
+        - "tests/structure/supervision-park-vocabulary.test.ts"
       steps:
         - id: "PH-07-S01"
           action: "Add `.changeset/gh-557-pause-delivery-by-cause-minor.md` declaring exactly `@delivery-os/core`, `@delivery-os/adapters`, `@delivery-os/cli`, `@delivery-os/mcp` and `@delivery-os/opencode` at minor with a non-empty body naming the rollback (revert this change's code, tests, docs and changeset paths; no ledger, capsule or schema-version rewrite), and verify tests/structure/changeset-additivity.test.ts pins it."
