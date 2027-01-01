@@ -196,3 +196,21 @@ notes:
       commit.staging-blocked-untracked (pre-approved sweep mode).
     type: info
     date: "2027-01-01"
+  - text: >-
+      PH-05 (open-pause and parked-time surfaces) complete: steps PH-05-S01..S03
+      landed as c5fa6ce03, 9c5a54093, 35fde5cb9 (S03 re-landed 287c0d5eb with
+      the confirmed handover after a reopen solely to attach it); path-sync
+      revisions 11-14 carried dispatch-lane-view.ts, commands/brief.ts,
+      production.ts, edge.ts, queue-precedence.ts, the three barrel indexes,
+      metrics fixtures and queue-park-causes-s17.test.ts. Verifies
+      cmd-brief-change, cmd-board-lanes, cmd-board-parked, cmd-metrics-report,
+      cmd-metrics-dispatch, cmd-typecheck all pass; delivered suites green
+      (queue-lease, lanes, board, capsule, dispatch-stop families). Regression
+      found and fixed: the PH-04 closePause edit had dropped the delivered
+      released-lease append in queue.ts release (TC-LEASE-010) - restored.
+      Acceptance 11 pass / 3 fail, all three frozen-file defects reported to
+      the PM: V2 brief line needs a contract the folder never seeds;
+      V4-2 defaultSessionAnswer(invocation.args) helper mis-call; V7 fixture
+      folder never matches the delivered resolver scan.
+    type: info
+    date: "2027-01-01"
