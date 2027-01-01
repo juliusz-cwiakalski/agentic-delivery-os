@@ -11,6 +11,7 @@
  */
 
 import {
+  CAPSULE_PAUSE_EPISODE_CAUSES,
   type CloseoutQueueRemovalData,
   type CompiledContractScope,
   type ContractConflictPayload,
@@ -4993,6 +4994,17 @@ export const releaseQueueLease = (
       readonly kind: "confirmed-finish" | "kernel-identity-absent" | "service-manager-report";
       readonly detail?: string;
     };
+    /**
+     * GH-557 AC-05: the composition's pause-close producer. When the operator
+     * release recovers a standing lane-episode park in the same fenced write,
+     * the producer appends the one `delivery.resumed` frame
+     * (`resumedBy: operator`) beside it. Absent keeps the delivered release
+     * append; a failed frame append is non-gating.
+     */
+    readonly closePause?: (input: {
+      readonly record: QueueParkRecord;
+      readonly resumedBy: "operator";
+    }) => void;
     readonly nowIso: string;
     readonly nowMs: number;
     readonly fenceToken: string;
@@ -5019,6 +5031,47 @@ export const releaseQueueLease = (
   ): BridgeAttempt<QueueReleaseResult> => {
     const append = (appends: readonly StateAppendRequest[]) =>
       appendLeaseRecords(store, handle, appends, scope);
+    // GH-557 AC-05: the operator release closes a standing lane-episode pause
+    // in the same fenced write — the recovered record and the composition's
+    // close producer (`resumedBy: operator`). The close rides the
+    // operator-command composition only: a release without the pause-close
+    // producer (the run path's own lease release) never closes a pause, and
+    // the close never depends on a live lease remaining.
+    const closeStandingPause = (): { ok: true } | ReturnType<typeof append> => {
+      if (request.closePause === undefined) return { ok: true };
+      const parksForRelease = (): readonly QueueParkRecord[] => {
+        if (scope !== undefined) {
+          const q = scopeEnsureQueue(scope);
+          if (!q.ok) return [];
+          if (!tailBridged(scope)) return [];
+          const read = parksFromVerifiedSnapshot(scopeSnapshotView(scope, q));
+          return read.ok ? read.records : [];
+        }
+        const read = readQueueParks(store);
+        return read.ok ? read.records : [];
+      };
+      const standingPause = latestParkRecords(parksForRelease()).find(
+        (park) =>
+          park.ref === ref &&
+          park.recoveryState === "parked" &&
+          (CAPSULE_PAUSE_EPISODE_CAUSES as readonly string[]).includes(park.cause),
+      );
+      if (standingPause === undefined) return { ok: true };
+      const closedRecord = recoveredRecord(standingPause, {
+        nowIso: request.nowIso,
+        nowMs: request.nowMs,
+      });
+      const pauseAppended = append([
+        {
+          kind: QUEUE_PARK_RECORD_KIND,
+          recordKey: queueParkRecordKey(ref),
+          payload: closedRecord as unknown as StateJsonValue,
+        },
+      ]);
+      if (!pauseAppended.ok) return pauseAppended;
+      request.closePause({ record: closedRecord, resumedBy: "operator" });
+      return { ok: true };
+    };
     let activeRead: QueueActiveLeaseRead;
     if (scope !== undefined) {
       const q = scopeEnsureQueue(scope);
@@ -5043,6 +5096,12 @@ export const releaseQueueLease = (
         (lease) => lease.repository === repository && lease.ref === ref,
       );
       if (existing === undefined) {
+        // GH-557 AC-05: the operator release closes a standing pause even
+        // when no live lease remains (a stopped lane holds none) — the same
+        // fenced pause close, the same `delivery.resumed` frame, and the
+        // delivered `noop` lease answer.
+        const closed = closeStandingPause();
+        if (!closed.ok) return closed;
         return { ok: true, value: { result: "noop" } };
       }
       if (
@@ -5054,6 +5113,16 @@ export const releaseQueueLease = (
         return { ok: true, value: { result: "noop" } };
       }
       if (request.holder !== undefined && existing.holder !== request.holder) {
+        // GH-557 AC-05: the operator's explicit resume closes the standing
+        // pause even when a successor lease is still live — the pause close
+        // proceeds without taking the lease over (the delivered `noop` lease
+        // answer), while a release without the pause-close producer keeps the
+        // delivered conflict byte-for-byte.
+        if (request.closePause !== undefined) {
+          const closed = closeStandingPause();
+          if (!closed.ok) return closed;
+          return { ok: true, value: { result: "noop" } };
+        }
         const conflict = leaseConflict(existing);
         return {
           ok: false,
@@ -5115,14 +5184,11 @@ export const releaseQueueLease = (
         ],
       });
       if (request.park === undefined) {
-        const appended = append([
-          {
-            kind: QUEUE_LEASE_RECORD_KIND,
-            recordKey: queueLeaseRecordKey(repository),
-            payload: leasePayload(record),
-          },
-        ]);
-        if (!appended.ok) return appended;
+        // GH-557 AC-05: the operator release closes a standing pause beside
+        // the delivered released-lease append; the pause record is the gate
+        // and a refused close refuses the release.
+        const closed = closeStandingPause();
+        if (!closed.ok) return closed;
         return { ok: true, value: { result: "released", lease: record } };
       }
       const expectedConditionType = conditionTypeForCause(request.park.cause);

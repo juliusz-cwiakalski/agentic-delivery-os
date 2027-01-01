@@ -375,3 +375,55 @@ describe("GH-557 the pause frames append exactly once and disclose non-gating", 
     expect(memory.files.get(`${folder}/events.jsonl`)).toBeUndefined();
   });
 });
+
+describe("GH-557 the resumed-frame closures", () => {
+  test("each resumedBy verdict builds one valid closure frame and the pair shares the episode key pair", () => {
+    const memory = makeMemoryFs({ directories: dirs });
+    const runtime = makeMemoryRuntime(memory, changes);
+    const episodeId = "pause-GH-240-close";
+    const paused = buildCapsulePauseFrame({
+      workItemRef: CAPSULE_REF,
+      runId: "run-gh557",
+      occurredAt: CAPSULE_NOW,
+      cause: "owner-hold",
+      startedAt: CAPSULE_NOW,
+      episodeId,
+    });
+    expect(runtime.append(pauseAppendRequest(paused.eventKey, paused.payload)).ok).toBe(true);
+    for (const resumedBy of ["operator", "window-end", "daemon-recovery"] as const) {
+      const resumed = buildCapsuleResumeFrame({
+        workItemRef: CAPSULE_REF,
+        runId: "run-gh557",
+        occurredAt: CAPSULE_NOW,
+        episodeId,
+        endedAt: CAPSULE_NOW,
+        resumedBy,
+        preservation: "preserved",
+      });
+      expect(resumed.schemaId).toBe(CAPSULE_V6_SCHEMA_ID);
+      expect(resumed.eventKey).toBe(capsuleResumeEventKey(CAPSULE_REF, episodeId));
+      const appended = runtime.append({
+        changeRef: CAPSULE_REF,
+        workspaceChangesDirectory: changes,
+        writer: resumed.writer,
+        kind: resumed.kind,
+        eventKey: resumed.eventKey,
+        payload: resumed.payload,
+        runId: resumed.runId,
+        schemaId: resumed.schemaId,
+      });
+      // The deterministic key keeps the closure exactly-once per episode: the
+      // first verdict lands, the replays answer appended:false.
+      expect(appended.ok).toBe(true);
+      if (appended.ok) {
+        expect([true, false]).toContain(appended.appended);
+      }
+    }
+    const read = runtime.read(CAPSULE_REF);
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    const resumes = read.events.filter((event) => event.kind === "delivery.resumed");
+    expect(resumes).toHaveLength(1);
+    expect((resumes[0] as CapsuleEvent).payload.resumedBy).toBe("operator");
+  });
+});

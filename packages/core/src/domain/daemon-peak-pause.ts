@@ -816,7 +816,14 @@ export const decidePeakResumes = (input: {
   for (const record of input.parks) {
     // GH-421: peak-window and quota-exhausted episodes resume at their until;
     // balance-below-floor has no expiry and never resumes automatically.
-    if (record.cause === "peak-window" || record.cause === "quota-exhausted") {
+    // GH-557 AC-04/AC-06: a `maintenance` park resumes at its declared end
+    // through the same routing; an `owner-hold` park stays outside — no
+    // automatic pass closes one.
+    if (
+      record.cause === "peak-window" ||
+      record.cause === "quota-exhausted" ||
+      record.cause === "maintenance"
+    ) {
       latest.set(record.ref, record);
     }
   }
@@ -965,6 +972,8 @@ export const runPeakResume = async (input: {
 }): Promise<{
   readonly resumed: readonly string[];
   readonly recovered: readonly string[];
+  /** GH-557 AC-04: the recovered episode records, for the close-frame producers. */
+  readonly recoveredRecords: readonly QueueParkRecord[];
   readonly refusals: readonly PeakResumeRefusal[];
   readonly exhausted: readonly string[];
 }> => {
@@ -976,13 +985,16 @@ export const runPeakResume = async (input: {
   });
   const resumed: string[] = [];
   const recovered: string[] = [];
+  const recoveredRecords: QueueParkRecord[] = [];
   const exhausted: string[] = [];
   for (const decision of resumes) {
     const latest = input.parks
       .filter(
         (record) =>
           record.ref === decision.ref &&
-          (record.cause === "peak-window" || record.cause === "quota-exhausted"),
+          (record.cause === "peak-window" ||
+            record.cause === "quota-exhausted" ||
+            record.cause === "maintenance"),
       )
       .at(-1);
     if (latest === undefined) continue;
@@ -1000,7 +1012,7 @@ export const runPeakResume = async (input: {
         branch,
       });
       if (!resumedOk) continue;
-      input.appendRecovery({
+      const recoveredRecord: QueueParkRecord = {
         ...latest,
         recoveryState: "recovered",
         evaluatedAt: input.nowIso(),
@@ -1009,7 +1021,9 @@ export const runPeakResume = async (input: {
         recoveredAt: input.nowIso(),
         sessionRef,
         branch,
-      });
+      };
+      input.appendRecovery(recoveredRecord);
+      recoveredRecords.push(recoveredRecord);
       resumed.push(decision.ref);
       recovered.push(decision.ref);
       continue;
@@ -1033,15 +1047,17 @@ export const runPeakResume = async (input: {
       ordinal: admission.ordinal,
     });
     if (!reentered) continue;
-    input.appendRecovery({
+    const reenteredRecord: QueueParkRecord = {
       ...latest,
       recoveryState: "recovered",
       evaluatedAt: input.nowIso(),
       recordedAt: input.nowIso(),
       clearedAt: input.nowIso(),
       recoveredAt: input.nowIso(),
-    });
+    };
+    input.appendRecovery(reenteredRecord);
+    recoveredRecords.push(reenteredRecord);
     recovered.push(decision.ref);
   }
-  return { resumed, recovered, refusals, exhausted };
+  return { resumed, recovered, recoveredRecords, refusals, exhausted };
 };

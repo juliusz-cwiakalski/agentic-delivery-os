@@ -849,6 +849,7 @@ import {
 import { buildTokenOf, injectedBuildIdentity } from "./build-identity.js";
 import {
   buildCapsulePauseFrame,
+  buildCapsuleResumeFrame,
   isCapsulePauseEpisodeCause,
 } from "@delivery-os/core";
 import type { ArchiveCommandRuntime } from "./commands/archive.js";
@@ -8837,6 +8838,33 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         nowMs,
         newFenceToken,
         degraded: daemonReachability,
+        // GH-557 AC-05: the operator release closes a standing lane-episode
+        // pause with exactly one `delivery.resumed` frame
+        // (`resumedBy: operator`) beside the recovered record the same fenced
+        // write lands; a refused append is non-gating and the pause record
+        // stays the gate.
+        closePauseFrame: ({ record }) => {
+          if (record.episodeId === undefined || record.episodeId.length === 0) return;
+          const frame = buildCapsuleResumeFrame({
+            workItemRef: record.ref,
+            runId: `queue-release-${record.ref}-${record.episodeId}`,
+            occurredAt: record.recoveredAt ?? record.recordedAt,
+            episodeId: record.episodeId,
+            endedAt: record.recoveredAt ?? record.recordedAt,
+            resumedBy: "operator",
+            ...(record.preservation === undefined ? {} : { preservation: record.preservation }),
+          });
+          pauseCapsule.append({
+            changeRef: record.ref,
+            writer: frame.writer,
+            kind: frame.kind,
+            eventKey: frame.eventKey,
+            payload: frame.payload,
+            runId: frame.runId,
+            occurredAt: frame.occurredAt,
+            schemaId: frame.schemaId,
+          });
+        },
         // Lazily resolved only when the `lanes` read executes, so a command that
         // never reads lanes performs no extra configuration acquisition.
         peakWatchComposed: peakPausingEnabled,
@@ -14679,13 +14707,28 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             }
             return { record, decision: "parkable" as const };
           });
+          // One decision instant for the whole enumeration (GH-557 AC-03):
+          // every lane's stop validates the same declared end against the
+          // instant the decisions were made, so an earlier lane's bounded
+          // grace never invalidates a later lane's park.
+          const decidedAtIso = nowIso();
+          const decidedAtMs = nowMs();
           const lanes: DispatchStopAllLaneReport[] = [];
           for (const entry of decided) {
             if (entry.decision !== "parkable") {
               lanes.push({ ref: entry.record.ref, outcome: entry.decision });
               continue;
             }
-            const outcome = await runStop(entry.record.ref, cause, until);
+            const outcome = await executeDispatchStop(
+              stopPorts(),
+              {
+                ref: entry.record.ref,
+                cause,
+                ...(until === undefined ? {} : { until }),
+                nowIso: decidedAtIso,
+                nowMs: decidedAtMs,
+              },
+            );
             if (outcome.ok) {
               lanes.push({
                 ref: entry.record.ref,
@@ -15045,6 +15088,32 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           stop,
           appendPark: appendParkRecordWithPauseFrame,
           appendRecovery: appendParkRecord,
+          // GH-557 AC-04/AC-05: the pause close frames — the owning
+          // invocation's window-end wait and the read-time routing close a
+          // lane-episode pause with exactly one `delivery.resumed` frame
+          // beside the recovered record, non-gating on a refused append.
+          appendResumeFrame: ({ record, resumedBy, runId }) => {
+            if (record.episodeId === undefined || record.episodeId.length === 0) return;
+            const frame = buildCapsuleResumeFrame({
+              workItemRef: record.ref,
+              runId,
+              occurredAt: nowIso(),
+              episodeId: record.episodeId,
+              endedAt: nowIso(),
+              resumedBy,
+              ...(record.preservation === undefined ? {} : { preservation: record.preservation }),
+            });
+            pauseCapsule.append({
+              changeRef: record.ref,
+              writer: frame.writer,
+              kind: frame.kind,
+              eventKey: frame.eventKey,
+              payload: frame.payload,
+              runId: frame.runId,
+              occurredAt: frame.occurredAt,
+              schemaId: frame.schemaId,
+            });
+          },
           holdActive: () => readOwnerHold().active === true,
           newEpisodeId: (ref: string) => `peak-${ref}-${newFenceToken()}`,
           branch: () => dispatchBaseBranch,

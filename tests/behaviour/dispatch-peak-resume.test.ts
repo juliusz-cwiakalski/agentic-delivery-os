@@ -4,7 +4,10 @@
  * and never resumes into an open window (GH-413 F-4, AC-F4-1, NFR-4, RSK-6).
  */
 import { describe, expect, test } from "bun:test";
-import { evaluateDispatchPeakResume } from "../../packages/core/src/app/dispatch-peak-pause";
+import {
+  evaluateDispatchPeakResume,
+  standingPeakPark,
+} from "../../packages/core/src/app/dispatch-peak-pause";
 import type { QueueParkRecord } from "../../packages/core/src/contracts/index";
 import type { PeakConditionLookup } from "../../packages/core/src/domain/daemon-peak-pause";
 import { createPeakScenario } from "../fixtures/dispatch/golden/harness";
@@ -312,4 +315,114 @@ describe("TC-PEAK-008 a failed resume reports the pause and the failure, never r
       scenario.dispose();
     }
   }, 30_000);
+});
+
+// ===========================================================================
+// GH-557 — a `maintenance` park rides the delivered window-end resume: the
+// declared end is the resume boundary, the delivered admissions (owner hold,
+// observed conditions, open windows) apply unchanged, and the preserved route
+// resumes the park's own session with the recovery record carrying the
+// episode close.
+// ===========================================================================
+const MAINT_UNTIL = "2027-01-05T04:00:00.000Z";
+const MAINT_AFTER = Date.parse("2027-01-05T04:00:05.000Z");
+const MAINT_BEFORE = Date.parse("2027-01-05T03:59:55.000Z");
+
+const maintenancePark = (overrides: Partial<QueueParkRecord> = {}): QueueParkRecord => ({
+  schema: "delivery.queue.park.v1",
+  ref: "GH-5591",
+  repository: "github.com/example/repo",
+  cause: "maintenance",
+  conditionType: "provider-window",
+  condition: { type: "provider-window", expiresAt: MAINT_UNTIL },
+  recheckMs: 60_000,
+  evaluatedAt: "2027-01-05T03:00:00.000Z",
+  recoveryState: "parked",
+  recordedAt: "2027-01-05T03:00:00.000Z",
+  providerProfile: "delivery",
+  until: MAINT_UNTIL,
+  windowEnd: MAINT_UNTIL,
+  stoppedAt: "2027-01-05T03:00:00.000Z",
+  preservation: "preserved",
+  episodeId: "pause-maintenance-GH-5591-e1",
+  ...overrides,
+});
+
+const baseResumeInput = (park: QueueParkRecord, overrides: Partial<Parameters<typeof evaluateDispatchPeakResume>[0]> = {}) => ({
+  ref: park.ref,
+  parks: () => [park],
+  rulesFor: () => undefined,
+  nowMs: MAINT_AFTER,
+  nowIso: () => "2027-01-05T04:00:05.000Z",
+  holdActive: () => false,
+  sessionRef: "ses-maint-1",
+  branch: "main-tools",
+  restartCount: 0,
+  restartBound: 3,
+  economics: { prefillCost: null, uniqueProgress: null },
+  resumeSession: async () => true,
+  reenter: async () => true,
+  escalate: () => undefined,
+  ...overrides,
+});
+
+describe("GH-557 a maintenance park resumes at its declared end through the delivered routing", () => {
+  test("a preserved maintenance episode resumes the park's own session at the declared end", async () => {
+    const park = maintenancePark();
+    const resumedSessions: string[] = [];
+    const outcome = await evaluateDispatchPeakResume(
+      baseResumeInput(park, {
+        resumeSession: async (input) => {
+          resumedSessions.push(input.sessionRef);
+          return true;
+        },
+      }),
+    );
+    expect(outcome.outcome).toBe("resumed");
+    if (outcome.outcome !== "resumed") return;
+    expect(resumedSessions).toEqual(["ses-maint-1"]);
+    expect(outcome.recoveryRecord.recoveryState).toBe("recovered");
+    expect(outcome.recoveryRecord.recoveredAt).toBe("2027-01-05T04:00:05.000Z");
+    expect(outcome.recoveryRecord.episodeId).toBe("pause-maintenance-GH-5591-e1");
+    expect(outcome.parkEnd).toBe(MAINT_UNTIL);
+  });
+
+  test("before the declared end the maintenance park waits", async () => {
+    const outcome = await evaluateDispatchPeakResume(
+      baseResumeInput(maintenancePark(), { nowMs: MAINT_BEFORE }),
+    );
+    expect(outcome.outcome).toBe("waiting");
+  });
+
+  test("an active owner hold outranks the maintenance end and appends nothing", async () => {
+    const outcome = await evaluateDispatchPeakResume(
+      baseResumeInput(maintenancePark(), { holdActive: () => true }),
+    );
+    expect(outcome.outcome).toBe("waiting");
+  });
+
+  test("a not-preserved maintenance episode routes to the interrupted-lane recovery", async () => {
+    const park = maintenancePark({ preservation: "session-state-not-preserved" });
+    const reenters: number[] = [];
+    const outcome = await evaluateDispatchPeakResume(
+      baseResumeInput(park, {
+        reenter: async ({ ordinal }) => {
+          reenters.push(ordinal);
+          return true;
+        },
+      }),
+    );
+    expect(outcome.outcome).toBe("recovered");
+    if (outcome.outcome !== "recovered") return;
+    expect(reenters).toEqual([1]);
+    expect(outcome.recoveryRecord.recoveryState).toBe("recovered");
+  });
+
+  test("the maintenance park occupies the reference the way a peak park does", () => {
+    // Occupancy is standingPeakPark's answer; a standing maintenance park is
+    // the resume subject and the watch's already-parked answer at once.
+    const park = maintenancePark();
+    expect(standingPeakPark([park], park.ref)).toBeDefined();
+    expect(standingPeakPark([park], "GH-other")).toBeUndefined();
+  });
 });

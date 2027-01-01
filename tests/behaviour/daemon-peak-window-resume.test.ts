@@ -621,3 +621,137 @@ describe("GH-421 a switchable lane has no park episode", () => {
     expect(parks).toEqual([]);
   });
 });
+
+// ===========================================================================
+// GH-557 — the daemon window-end resume covers the `maintenance` cause and
+// the daemon-start recovery closes each recovered episode with the
+// `daemon-recovery` frame while skipping an `owner-hold` park byte-unchanged.
+// ===========================================================================
+import { runDaemonStartParkRecovery } from "../../packages/core/src/domain/daemon-reconcile";
+
+describe("GH-557 the daemon window-end resume and the daemon-start recovery", () => {
+  test("a maintenance park resumes at its declared end through runPeakResume", async () => {
+    const park = parkedRecord({
+      cause: "maintenance",
+      condition: { type: "provider-window", expiresAt: UNTIL },
+    });
+    const resumedSessions: string[] = [];
+    const recoveries: QueueParkRecord[] = [];
+    const pass = await runPeakResume({
+      parks: [park],
+      nowMs: AFTER_END,
+      nowIso: () => "2026-11-13T18:06:00.000Z",
+      holdActive: false,
+      sessionRefOf: () => "ses-maint-daemon",
+      branchOf: () => "main-tools",
+      restartCountOf: () => 0,
+      restartBound: () => 3,
+      economicsOf: () => ({ prefillCost: null, uniqueProgress: null }),
+      appendRecovery: (record) => {
+        recoveries.push(record);
+        return true;
+      },
+      resumeSession: async (input) => {
+        resumedSessions.push(input.sessionRef);
+        return true;
+      },
+      reenterLane: async () => true,
+      escalateExhaustion: () => undefined,
+    });
+    expect(pass.resumed).toEqual([park.ref]);
+    expect(resumedSessions).toEqual(["ses-maint-daemon"]);
+    expect(recoveries).toHaveLength(1);
+    expect(recoveries[0]?.recoveryState).toBe("recovered");
+    expect(pass.recoveredRecords).toHaveLength(1);
+    expect(pass.recoveredRecords[0]?.episodeId).toBe("episode-1");
+  });
+
+  test("an owner-hold park is never a resume decision", () => {
+    const park = parkedRecord({
+      cause: "owner-hold",
+      conditionType: "preemption",
+      condition: { type: "preemption" },
+      until: undefined,
+      windowEnd: undefined,
+    });
+    const { resumes, refusals } = decidePeakResumes({
+      parks: [park],
+      nowMs: AFTER_END,
+      holdActive: false,
+    });
+    expect(resumes).toEqual([]);
+    expect(refusals).toEqual([]);
+  });
+
+  test("the daemon-start recovery resumes the maintenance episode with the daemon-recovery frame", async () => {
+    const park = parkedRecord({
+      cause: "maintenance",
+      condition: { type: "provider-window", expiresAt: UNTIL },
+    });
+    const frames: { readonly ref: string; readonly resumedBy: string }[] = [];
+    const recoveries: QueueParkRecord[] = [];
+    const pass = await runDaemonStartParkRecovery({
+      parks: [park],
+      nowMs: AFTER_END,
+      nowIso: () => "2026-11-13T18:06:00.000Z",
+      holdActive: false,
+      sessionRefOf: () => "ses-maint-daemon",
+      branchOf: () => "main-tools",
+      restartCountOf: () => 0,
+      restartBound: () => 3,
+      economicsOf: () => ({ prefillCost: null, uniqueProgress: null }),
+      appendRecovery: (record) => {
+        recoveries.push(record);
+        return true;
+      },
+      appendResumeFrame: ({ record, resumedBy }) => {
+        frames.push({ ref: record.ref, resumedBy });
+      },
+      resumeSession: async () => true,
+      reenterLane: async () => true,
+      escalateExhaustion: () => undefined,
+    });
+    expect(pass.recovered).toEqual([park.ref]);
+    expect(frames).toEqual([{ ref: park.ref, resumedBy: "daemon-recovery" }]);
+    expect(recoveries[0]?.recoveryState).toBe("recovered");
+  });
+
+  test("the daemon-start recovery skips an owner-hold park byte-unchanged", async () => {
+    const park = parkedRecord({
+      cause: "owner-hold",
+      conditionType: "preemption",
+      condition: { type: "preemption" },
+      until: undefined,
+      windowEnd: undefined,
+    });
+    const appends: QueueParkRecord[] = [];
+    const frames: unknown[] = [];
+    const pass = await runDaemonStartParkRecovery({
+      parks: [park],
+      nowMs: AFTER_END,
+      nowIso: () => "2026-11-13T18:06:00.000Z",
+      holdActive: false,
+      sessionRefOf: () => "ses-oh-daemon",
+      branchOf: () => "main-tools",
+      restartCountOf: () => 0,
+      restartBound: () => 3,
+      economicsOf: () => ({ prefillCost: null, uniqueProgress: null }),
+      appendRecovery: (record) => {
+        appends.push(record);
+        return true;
+      },
+      appendResumeFrame: ({ record }) => {
+        frames.push(record);
+      },
+      resumeSession: async () => true,
+      reenterLane: async () => true,
+      escalateExhaustion: () => undefined,
+    });
+    expect(pass.resumed).toEqual([]);
+    expect(pass.recovered).toEqual([]);
+    expect(pass.skippedOwnerHold).toEqual([park.ref]);
+    expect(appends).toEqual([]);
+    expect(frames).toEqual([]);
+    expect(park.recoveryState).toBe("parked");
+  });
+});

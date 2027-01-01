@@ -528,6 +528,18 @@ export type DispatchPeakWatchPorts = {
   }) => Promise<DispatchPeakStopAnswer>;
   readonly appendPark: (record: QueueParkRecord) => boolean;
   readonly appendRecovery: (record: QueueParkRecord) => boolean;
+  /**
+   * GH-557 AC-04/AC-05: the pause-episode close producer. When a resume closes
+   * a standing lane-episode park, the composition appends exactly one
+   * `delivery.resumed` frame to the parked ref's own capsule with the closed
+   * `resumedBy` verdict. Absent keeps the delivered recovery append without a
+   * frame; a failed append is non-gating beside the recovery record.
+   */
+  readonly appendResumeFrame?: (input: {
+    readonly record: QueueParkRecord;
+    readonly resumedBy: "window-end" | "daemon-recovery" | "operator";
+    readonly runId: string;
+  }) => void;
   readonly holdActive: () => boolean;
   readonly newEpisodeId: (ref: string) => string;
   readonly branch: () => string;
@@ -2081,6 +2093,188 @@ const runDispatchOnce = async (
       }
     }
 
+    // GH-557 AC-04: a standing `maintenance` park is the owning invocation's
+    // wait, not an admission refusal — the run claims the lease, waits on the
+    // renewal cadence until the declared end, and routes the episode through
+    // the delivered preservation-routed resume exactly as an in-run window-end
+    // wait does (the recovered record and the one `delivery.resumed` frame
+    // land when the pause closes). An `owner-hold` park never enters this
+    // wait: no automatic path closes one (AC-05).
+    if (ports.peak !== undefined) {
+      const peakPorts = ports.peak;
+      const maintenancePark = (() => {
+        const parks = peakPorts.parks();
+        for (let index = parks.length - 1; index >= 0; index -= 1) {
+          const park = parks[index];
+          if (
+            park === undefined ||
+            park.ref !== ports.ref ||
+            park.cause !== "maintenance" ||
+            (park.recoveryState !== "parked" && park.recoveryState !== "clear-observed")
+          ) {
+            continue;
+          }
+          return park;
+        }
+        return undefined;
+      })();
+      if (maintenancePark !== undefined) {
+        const untilMs = Date.parse(maintenancePark.until ?? "");
+        if (Number.isFinite(untilMs)) {
+          for (;;) {
+            if (leaseLost) break;
+            await maybeRenewLease();
+            if (leaseLost) break;
+            const nowMs = Date.parse(ports.nowIso());
+            if (!Number.isFinite(nowMs) || nowMs >= untilMs) break;
+            const cadence = renewalCadenceMs;
+            const waitedOwn =
+              cadence > 0
+                ? await waitForOwnSpan(
+                    Math.min(cadence, untilMs - nowMs),
+                    (ms) =>
+                      ports.delay !== undefined
+                        ? { promise: ports.delay(ms, "terminate-grace") }
+                        : ports.waitForCadence?.(ms),
+                  )
+                : true;
+            if (waitedOwn !== true) break;
+          }
+        }
+        if (!leaseLost) {
+          // The preserved route resumes the park's own session: the newest
+          // lane record's session identity is the preserved session this
+          // routing re-attaches (GH-557 AC-04).
+          const laneSessionRef = (() => {
+            const read = readDispatchLanes(ports.store);
+            if (!read.ok) return undefined;
+            const lane = read.records
+              .filter((entry) => entry.ref === ports.ref)
+              .at(-1);
+            return lane?.sessionId;
+          })();
+          const outcome = await evaluateDispatchPeakResume({
+            ref: ports.ref,
+            parks: peakPorts.parks,
+            rulesFor: peakPorts.resumeRulesFor ?? peakPorts.rulesFor,
+            ...(peakPorts.zoneFactsFor === undefined ? {} : { zoneFactsFor: peakPorts.zoneFactsFor }),
+            ...(peakPorts.conditionsFor === undefined
+              ? {}
+              : { conditionsFor: peakPorts.conditionsFor }),
+            nowMs: Date.parse(ports.nowIso()),
+            nowIso: ports.nowIso,
+            holdActive: peakPorts.holdActive,
+            ...(laneSessionRef === undefined || laneSessionRef.length === 0
+              ? {}
+              : { sessionRef: laneSessionRef }),
+            branch: peakPorts.branch(),
+            restartCount: peakPorts.restartCount(ports.ref),
+            restartBound: budget,
+            ...(peakPorts.recoveryAdmission === undefined
+              ? {}
+              : { admission: peakPorts.recoveryAdmission }),
+            economics: peakPorts.economics(ports.ref),
+            resumeSession: peakPorts.resumeSession,
+            reenter: ({ ordinal }) => peakPorts?.reenter({ ref: ports.ref, ordinal }),
+            escalate: peakPorts.escalate,
+          });
+          if (outcome.outcome === "resumed" || outcome.outcome === "recovered") {
+            const closedAt = ports.nowIso();
+            if (!peakPorts.appendRecovery(outcome.recoveryRecord)) {
+              return record({
+                token: su,
+                outcome: O_FAILED,
+                errorCode: "dispatch.state-unverified",
+                comparison: comparisonFor({
+                  token: su,
+                  errorCode: "dispatch.state-unverified",
+                  reads: staleReads(),
+                  urlResolved: false,
+                }),
+                corroboration: buildCorroborationRecord({ token: su }),
+                falseSuccess: false,
+                prUrl: "",
+                urlResolved: false,
+                lastMessage: "the maintenance recovery record could not be appended",
+                evidenceRefs: ["park:recovery", "maintenance:window-end"],
+              });
+            }
+            peakPorts.appendResumeFrame?.({
+              record: outcome.recoveryRecord,
+              resumedBy: "window-end",
+              runId: attemptId,
+            });
+            if (outcome.outcome === "recovered") {
+              restarts += 1;
+              const restartRecorded =
+                ports.appendRestart === undefined ||
+                ports.appendRestart({
+                  ref: ports.ref,
+                  runId: attemptId,
+                  sessionId: ports.existingHandle?.sessionId ?? "",
+                  ordinal: restarts,
+                  reason: "session-interrupted",
+                  recordedAt: closedAt,
+                });
+              if (!restartRecorded) {
+                return record({
+                  token: su,
+                  outcome: O_FAILED,
+                  errorCode: "dispatch.state-unverified",
+                  comparison: comparisonFor({
+                    token: su,
+                    errorCode: "dispatch.state-unverified",
+                    reads: staleReads(),
+                    urlResolved: false,
+                  }),
+                  corroboration: buildCorroborationRecord({ token: su }),
+                  falseSuccess: false,
+                  prUrl: "",
+                  urlResolved: false,
+                  lastMessage: "the interrupted-lane recovery record could not be appended",
+                  evidenceRefs: ["economics:restart-failed", "park:recovery"],
+                });
+              }
+            }
+            setParkSummary(outcome.recoveryRecord);
+          } else if (outcome.outcome === "refused" && outcome.terminal) {
+            const exhaustionRef = ensureExhaustion(
+              ports,
+              ports.existingHandle?.sessionId ?? "",
+              restarts,
+              ports.nowIso(),
+            );
+            const reads = await ports.readTruth();
+            return record({
+              token: su,
+              outcome: O_FAILED,
+              errorCode: outcome.code,
+              comparison: comparisonFor({
+                token: su,
+                errorCode: outcome.code,
+                reads,
+                urlResolved: false,
+              }),
+              corroboration: buildCorroborationRecord({ token: su }),
+              falseSuccess: false,
+              prUrl: "",
+              urlResolved: false,
+              lastMessage: `parked until ${
+                maintenancePark.until ?? "an unrecorded end"
+              }; the window-end recovery refused (${outcome.code})`,
+              evidenceRefs: [
+                ...(exhaustionRef === undefined ? [] : [exhaustionRef]),
+                "park:recovery-refused",
+                "maintenance:window-end",
+              ],
+            });
+          }
+          // A non-terminal refusal or an unanswered evaluation keeps the park
+          // standing; the run proceeds and later observations re-evaluate.
+        }
+      }
+    }
+
     let handle: HarnessSessionHandle | undefined = ports.existingHandle;
     let spawnPrompt: string | undefined = ports.resumePrompt;
     /** Whether the next resume is an automatic gate-stop re-admission (lifecycle prompt). */
@@ -2245,6 +2439,15 @@ const runDispatchOnce = async (
           parkSummary = { ...parkSummary, resumedAt: pendingResumeAt };
         }
         if (!ports.peak.appendRecovery(pendingRecovery)) peakRecoveryAppendFailed = true;
+        // GH-557 AC-04: the owning invocation's window-end wait closes the
+        // pause with exactly one `delivery.resumed` frame beside the recovered
+        // record; a composition without the producer keeps the delivered
+        // append byte-for-byte.
+        ports.peak.appendResumeFrame?.({
+          record: pendingRecovery,
+          resumedBy: "window-end",
+          runId: attemptId,
+        });
         pendingRecovery = undefined;
         pendingResumeAt = undefined;
         pendingPreservation = undefined;
@@ -2581,7 +2784,14 @@ const runDispatchOnce = async (
               park.ref === ports.ref &&
               (park.cause === "peak-window" ||
                 park.cause === "quota-exhausted" ||
-                park.cause === "balance-below-floor"),
+                park.cause === "balance-below-floor" ||
+                // GH-557: the operator stop's park is the same cross-process
+                // hand-off — a `maintenance` park enters the owning
+                // invocation's window-end wait, an `owner-hold` park ends the
+                // run classified with the park standing until the operator's
+                // resume (AC-05).
+                park.cause === "maintenance" ||
+                park.cause === "owner-hold"),
           );
         const openPark =
           latestPark !== undefined &&
@@ -2809,6 +3019,30 @@ const runDispatchOnce = async (
           });
         }
         if (waitOutcome.outcome === "none") {
+          // GH-557 AC-05: an `owner-hold` park never enters the automatic
+          // resume routing — the run ends classified with the park standing
+          // and byte-unchanged until the operator's explicit resume.
+          if (peakPark?.cause === "owner-hold") {
+            const reads = staleReads();
+            return record({
+              token: su,
+              outcome: O_FAILED,
+              errorCode: "dispatch.resume-parked",
+              comparison: comparisonFor({
+                token: su,
+                errorCode: "dispatch.resume-parked",
+                reads,
+                urlResolved: false,
+              }),
+              corroboration: buildCorroborationRecord({ token: su }),
+              falseSuccess: false,
+              prUrl: "",
+              urlResolved: false,
+              lastMessage:
+                "standing owner-hold park; no automatic resume — the operator's explicit resume closes it",
+              evidenceRefs: ["park:owner-hold"],
+            });
+          }
           return record({
             token: su,
             outcome: O_FAILED,

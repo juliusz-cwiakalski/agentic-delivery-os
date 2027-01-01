@@ -10,6 +10,7 @@ import {
   declareQueueEntry,
   queueParkRecordKey,
   readQueueIncidents,
+  readQueueLeases,
   readQueueParkPass,
   readQueueParks,
   recoverQueueParks,
@@ -196,5 +197,126 @@ describe("TC-HOLDQUEUE-012 a delivering lane is not signalled, killed, or parked
     expect(lane?.state).toBe("delivering");
     expect(lane?.reason).toBeUndefined();
     expect(schedule.nextActions).toEqual([]);
+  });
+});
+
+// ===========================================================================
+// GH-557 — the operator's explicit release is the resume that closes an
+// `owner-hold` pause: the recovered record lands in the same fenced write and
+// the composition's close producer carries `resumedBy: operator`. A release
+// without the pause-close producer keeps the delivered refusal and the park
+// byte-unchanged; the close never depends on a live lease remaining.
+// ===========================================================================
+import { releaseQueueLease } from "../../packages/core/src/app/index";
+
+const OWNER_HOLD_NOW_ISO = "2026-11-07T10:00:00Z";
+const OWNER_HOLD_NOW_MS = Date.parse(OWNER_HOLD_NOW_ISO);
+
+const seedOwnerHoldPark = (store: Parameters<typeof readQueueParks>[0], ref: string): void => {
+  const record = createParkRecord({
+    ref,
+    repository: REPO,
+    cause: "owner-hold",
+    condition: { type: "preemption" },
+    recheckMs: 60_000,
+    evaluatedAt: OWNER_HOLD_NOW_ISO,
+    recordedAt: OWNER_HOLD_NOW_ISO,
+    stoppedAt: OWNER_HOLD_NOW_ISO,
+    preservation: "preserved",
+    episodeId: `pause-owner-hold-${ref}-e1`,
+  });
+  const acquired = store.acquireFence("seed-owner-hold-park");
+  expect(acquired.ok).toBe(true);
+  if (!acquired.ok) return;
+  try {
+    const appended = store.append(acquired.value.handle, {
+      kind: QUEUE_PARK_RECORD_KIND,
+      recordKey: queueParkRecordKey(record.ref),
+      payload: record as never,
+    });
+    expect(appended.ok).toBe(true);
+  } finally {
+    store.releaseFence(acquired.value.handle);
+  }
+};
+
+describe("GH-557 the operator release closes the owner-hold pause", () => {
+  test("the release recovers the standing pause and the close producer names the operator", () => {
+    const fixture = makeAuditStore("owner-hold-release");
+    seedEntry(fixture.store);
+    seedOwnerHoldPark(fixture.store, REF);
+    const closed: { readonly ref: string; readonly resumedBy: string }[] = [];
+    const released = releaseQueueLease(fixture.store, {
+      ref: REF,
+      nowIso: OWNER_HOLD_NOW_ISO,
+      nowMs: OWNER_HOLD_NOW_MS,
+      fenceToken: "operator-release",
+      closePause: ({ record, resumedBy }) => {
+        closed.push({ ref: record.ref, resumedBy });
+      },
+    });
+    expect(released.ok).toBe(true);
+    const read = readQueueParks(fixture.store);
+    const states = read.ok ? read.records.map((record) => record.recoveryState) : [];
+    expect(states[states.length - 1]).toBe("recovered");
+    expect(closed).toEqual([{ ref: REF, resumedBy: "operator" }]);
+  });
+
+  test("without the pause-close producer the delivered release answer keeps the park byte-unchanged", () => {
+    const fixture = makeAuditStore("owner-hold-release-delivered");
+    seedEntry(fixture.store);
+    seedOwnerHoldPark(fixture.store, REF);
+    const released = releaseQueueLease(fixture.store, {
+      ref: REF,
+      nowIso: OWNER_HOLD_NOW_ISO,
+      nowMs: OWNER_HOLD_NOW_MS,
+      fenceToken: "operator-release-delivered",
+    });
+    expect(released.ok).toBe(true);
+    const read = readQueueParks(fixture.store);
+    const states = read.ok ? read.records.map((record) => record.recoveryState) : [];
+    expect(states[states.length - 1]).toBe("parked");
+  });
+
+  test("a live successor lease does not block the operator pause close and is not taken over", () => {
+    const fixture = makeAuditStore("owner-hold-release-successor");
+    seedEntry(fixture.store);
+    seedOwnerHoldPark(fixture.store, REF);
+    const claimed = claimQueueLease(fixture.store, {
+      ref: REF,
+      repository: REPO,
+      repositoryRoot: "/work/repo-alpha",
+      holder: "dispatch",
+      runner: "opencode",
+      weightClass: "standard",
+      nowIso: OWNER_HOLD_NOW_ISO,
+      recordedAt: OWNER_HOLD_NOW_ISO,
+      nowMs: OWNER_HOLD_NOW_MS,
+      fenceToken: "successor-claim",
+    });
+    expect(claimed.ok).toBe(true);
+    const closed: { readonly resumedBy: string }[] = [];
+    const released = releaseQueueLease(fixture.store, {
+      ref: REF,
+      holder: "operator-acceptance",
+      nowIso: OWNER_HOLD_NOW_ISO,
+      nowMs: OWNER_HOLD_NOW_MS,
+      fenceToken: "operator-release-successor",
+      closePause: ({ record, resumedBy }) => {
+        closed.push({ record, resumedBy });
+      },
+    });
+    if (!released.ok) console.log("REL3", JSON.stringify(released));
+    expect(released.ok).toBe(true);
+    if (released.ok) expect(released.value.result).toBe("noop");
+    const read = readQueueParks(fixture.store);
+    const states = read.ok ? read.records.map((record) => record.recoveryState) : [];
+    expect(states[states.length - 1]).toBe("recovered");
+    expect(closed).toHaveLength(1);
+    expect(closed[0]?.resumedBy).toBe("operator");
+    // The successor's live lease is untouched: no released-lease record lands.
+    const leases = readQueueLeases(fixture.store);
+    const operations = leases.ok ? leases.records.map((record) => record.operation) : [];
+    expect(operations.filter((operation) => operation === "released")).toEqual([]);
   });
 });

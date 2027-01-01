@@ -423,6 +423,7 @@ import {
   type OwnerGateCollectorRead,
   type OwnerGateSlaDecisionRecord,
   type OwnerHoldFact,
+  type QueueParkRecord,
   PHASE_STATE_DOCUMENT_PREFIX,
   PHASE_STATE_DOCUMENT_SUFFIX,
   PHASE_TRANSITION_KIND,
@@ -9164,6 +9165,17 @@ export type QueueComposition = {
   /** The per-pass owner-hold reader supplied by the production composition. */
   readonly readOwnerHold?: () => OwnerHoldFact;
   /**
+   * GH-557 AC-05: the composition's pause-close producer. When the operator
+   * release recovers a standing lane-episode park in the same fenced write,
+   * the producer appends the one `delivery.resumed` frame
+   * (`resumedBy: operator`) beside it. Absent keeps the delivered release
+   * append; a failed frame append is non-gating.
+   */
+  readonly closePauseFrame?: (input: {
+    readonly record: QueueParkRecord;
+    readonly resumedBy: "operator";
+  }) => void;
+  /**
    * The group-scoped work read behind `queue list --project <productKey>`
    * (GH-309 F-5, F-6); absent leaves the repository-scoped read only.
    */
@@ -9976,6 +9988,12 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
         ref: input.ref,
         ...(input.holder === undefined ? {} : { holder: input.holder }),
         ...(park === undefined ? {} : { park }),
+        // GH-557 AC-05: the composition's pause-close producer rides the
+        // release; a composition without it keeps the delivered release
+        // append byte-for-byte.
+        ...(composition.closePauseFrame === undefined
+          ? {}
+          : { closePause: ({ record }) => composition.closePauseFrame?.({ record, resumedBy: "operator" }) }),
         nowIso: composition.nowIso(),
         nowMs: composition.nowMs(),
         fenceToken: composition.newFenceToken(),

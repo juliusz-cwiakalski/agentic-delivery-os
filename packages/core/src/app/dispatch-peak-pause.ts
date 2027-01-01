@@ -44,7 +44,12 @@ export const standingPeakPark = (
       park.ref !== ref ||
       (park.cause !== "peak-window" &&
         park.cause !== "quota-exhausted" &&
-        park.cause !== "balance-below-floor")
+        park.cause !== "balance-below-floor" &&
+        // GH-557 AC-04: a `maintenance` park rides the delivered window-end
+        // resume routing at its declared end, so it occupies the reference the
+        // same way a peak park does. An `owner-hold` park stays outside: only
+        // the operator's explicit resume closes one.
+        park.cause !== "maintenance")
     ) {
       continue;
     }
