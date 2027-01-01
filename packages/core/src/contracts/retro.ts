@@ -1127,10 +1127,10 @@ export type RetroConflictAuditOutcome =
   | { readonly ok: true; readonly payload: RetroConflictAuditPayload }
   | { readonly ok: false; readonly code: string; readonly summary: string };
 
-/** The read-only `retro conflicts <ref> --base <base>` runtime (GH-442 DEC-01). */
+/** The read-only `retro conflicts <ref> [--base <base>]` runtime (GH-442 DEC-01, DEC-05): `--base` is the documented fallback when the audited landed record carries no resolvable recorded base facts. */
 export type RetroConflictAuditRuntime = (input: {
   readonly ref: string;
-  readonly base: string;
+  readonly base?: string;
 }) => Promise<RetroConflictAuditOutcome>;
 
 /* -------------------------------- bounds ---------------------------------- */

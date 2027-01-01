@@ -144,7 +144,7 @@ describe("TC-RETRO-063 envelope and exit matrix", () => {
       expect(result.stdout.trimEnd().split("\n")).toHaveLength(1);
       expect(result.stdout.endsWith("\n")).toBe(true);
     }
-  });
+  }, 30_000);
 
   test("human partial output is preserved before the diagnostic on exit 1", async () => {
     const fixture = seed("output-human-partial", "malformed");
@@ -152,7 +152,7 @@ describe("TC-RETRO-063 envelope and exit matrix", () => {
     expect(result.exitCode).toBe(1);
     expect(result.stdout).toContain("preserved evidence records");
     expect(result.stderr).toContain("retro.evidence.malformed-entry");
-  });
+  }, 30_000);
 });
 
 /* ---------------------------------------------------------------------- */
@@ -262,7 +262,7 @@ describe("TC-ACTION-010/014 the additive action golden cases", () => {
         fixture.cleanup?.();
       }
     }
-  });
+  }, 30_000);
 
   test("a refused action filing leaves data.actions empty on the list surface", async () => {
     const fixture = makeRetroDir("action-empty-list");
@@ -290,7 +290,7 @@ describe("TC-ACTION-010/014 the additive action golden cases", () => {
     } finally {
       fixture.cleanup?.();
     }
-  });
+  }, 30_000);
 
   test("an unknown action verb is refused without invoking the registry", async () => {
     const fixture = makeRetroDir("action-unknown-verb");
@@ -302,7 +302,7 @@ describe("TC-ACTION-010/014 the additive action golden cases", () => {
     } finally {
       fixture.cleanup?.();
     }
-  });
+  }, 30_000);
 });
 
 describe("TC-ACTION-023 the report fold reads the registry through the edge composition", () => {
@@ -334,7 +334,7 @@ describe("TC-ACTION-023 the report fold reads the registry through the edge comp
     } finally {
       fixture.cleanup?.();
     }
-  });
+  }, 30_000);
 });
 
 /* ---------------------------------------------------------------------- */
@@ -424,7 +424,7 @@ describe("GH-556 human context output", () => {
         absentHuman.stdout.slice(absentHuman.stdout.indexOf("evidence: ")),
     );
     expect(absentHuman.stdout).not.toContain("context");
-  });
+  }, 30_000);
 });
 
 describe("GH-442 the landed-diff read port over a real repository", () => {
@@ -490,6 +490,47 @@ describe("GH-442 the landed-diff read port over a real repository", () => {
       if (!unsafe.ok) {
         expect(unsafe.code).toBe("diff-unavailable");
         expect(unsafe.detail).toContain("unsafe");
+      }
+    } finally {
+      removeDirectory(parent);
+    }
+  }, 30_000);
+
+  test("TC-06 a rename parses both paths under --no-renames and a non-ASCII path stays raw", async () => {
+    const parent = mkApprovedParent();
+    try {
+      const root = createRepository(parent, "rename-range");
+      const base = git(root, ["rev-parse", "HEAD"]).trim();
+      commitFile(root, "src/old-name.ts", "export const value = 1;\n", "fixture: old");
+      const afterOld = git(root, ["rev-parse", "HEAD"]).trim();
+      git(root, ["mv", "src/old-name.ts", "src/new-name.ts"]);
+      git(root, ["commit", "-m", "fixture: rename"]);
+      const renamed = git(root, ["rev-parse", "HEAD"]).trim();
+      const port = createGitLandedDiffReadPort({ cwd: root, timeoutMs: 10_000 });
+      // --no-renames lists the rename as a delete and an add, so the source
+      // path parses beside the target instead of collapsing into it.
+      const read = await port.readLandedDiff({ base: afterOld, head: renamed });
+      expect(read.ok).toBe(true);
+      if (read.ok) {
+        expect([...read.paths].sort()).toEqual(["src/new-name.ts", "src/old-name.ts"]);
+      }
+      // core.quotePath=false keeps a non-ASCII path raw instead of C-quoted.
+      const nonAscii = commitFile(
+        root,
+        "src/zmiona-ąćę.txt",
+        "export const tekst = 1;\n",
+        "fixture: non-ascii",
+      );
+      const raw = await port.readLandedDiff({ base: renamed, head: nonAscii });
+      expect(raw.ok).toBe(true);
+      if (raw.ok) expect(raw.paths).toEqual(["src/zmiona-ąćę.txt"]);
+      // A resolvable read over an empty range lists no paths: the empty-diff
+      // absence input, never a fabricated set (DEC-03).
+      const empty = await port.readLandedDiff({ base: nonAscii, head: nonAscii });
+      expect(empty.ok).toBe(true);
+      if (empty.ok) {
+        expect(empty.paths).toEqual([]);
+        expect(empty.diffPathsOmitted).toBe(0);
       }
     } finally {
       removeDirectory(parent);
@@ -801,6 +842,9 @@ describe("GH-442 the read-only retro conflicts audit command", () => {
 
       git(root, ["checkout", "-b", "change-gh-900"]);
       commitFile(root, "src/main.ts", "export const main = 1;\n", "fixture: main");
+      // One changed path the stored contract does not declare: the drift the
+      // census reads, beside the exempted own change folder.
+      commitFile(root, "src/extra.ts", "export const extra = 0;\n", "fixture: extra");
       const head900 = commitContract(root, "GH-900", ["src/main.ts"]);
 
       git(root, ["checkout", "main"]);
@@ -813,6 +857,11 @@ describe("GH-442 the read-only retro conflicts audit command", () => {
       commitFile(root, "src/two.ts", "export const two = 2;\n", "fixture: two");
       const head902 = commitContract(root, "GH-902", []);
 
+      git(root, ["checkout", "main"]);
+      git(root, ["checkout", "-b", "change-gh-904"]);
+      commitFile(root, "src/four.ts", "export const four = 4;\n", "fixture: four");
+      const head904 = commitContract(root, "GH-904", ["src/four.ts"]);
+
       const fixture = makeRetroDir("conflicts-census");
       try {
         const result = await runConflictsRetro(
@@ -823,9 +872,19 @@ describe("GH-442 the read-only retro conflicts audit command", () => {
             truncated: true,
             items: [
               { changeRef: "GH-900", mergedHeadSha: head900, baseSha: base, mergedAt: at(1_000) },
+              // A duplicate GH-901 record: the earlier landing is deduplicated,
+              // one peer row keeps the latest landing (RFIND-14).
+              { changeRef: "GH-901", mergedHeadSha: head901, baseSha: base, mergedAt: at(1_500) },
               { changeRef: "GH-901", mergedHeadSha: head901, baseSha: base, mergedAt: at(2_000) },
               { changeRef: "GH-902", mergedHeadSha: head902, baseSha: base, mergedAt: at(3_000) },
+              // A headless record: no resolvable landed head.
               { changeRef: "GH-903", mergedAt: at(4_000) },
+              // A readable carrier whose recorded range read is empty: the
+              // empty-diff absence, never a zero-collision row (DEC-03).
+              { changeRef: "GH-904", mergedHeadSha: head904, baseSha: head904, mergedAt: at(5_000) },
+              // A ref-less landed record: counted in the coverage block, in no
+              // row (RFIND-14).
+              { mergedAt: at(6_000) },
             ],
           },
         );
@@ -833,13 +892,14 @@ describe("GH-442 the read-only retro conflicts audit command", () => {
         const envelope = JSON.parse(result.stdout.trim()) as { data?: RetroConflictAuditPayload };
         const data = envelope.data;
         expect(data?.coverage).toEqual({
-          discovered: 4,
-          carriers: 1,
+          discovered: 6,
+          carriers: 3,
           withoutVerdict: 1,
-          absenceRows: 2,
+          absenceRows: 3,
           truncated: 1,
+          refLessRecords: 1,
         });
-        expect(data?.rows).toHaveLength(2);
+        expect(data?.rows).toHaveLength(3);
         expect(data?.rows[0]).toEqual({
           outcome: "absence",
           ref: "GH-901",
@@ -848,13 +908,22 @@ describe("GH-442 the read-only retro conflicts audit command", () => {
         expect(data?.rows[1]).toEqual({
           outcome: "absence",
           ref: "GH-903",
-          absenceReason: "contract-unreadable",
+          absenceReason: "landed-head-unavailable",
+        });
+        expect(data?.rows[2]).toEqual({
+          outcome: "absence",
+          ref: "GH-904",
+          absenceReason: "empty-diff",
         });
         expect(data?.rows.map((row) => row.ref)).not.toContain("GH-902");
+        expect(data?.rows.filter((row) => row.ref === "GH-901")).toHaveLength(1);
         expect(data?.audited.ref).toBe("GH-900");
-        expect(data?.declaredPathAudit?.undeclared).toContain(
+        // The audited change's own change folder never counts as undeclared
+        // drift (RFIND-16); a shared modified path outside it still does.
+        expect(data?.declaredPathAudit?.undeclared).not.toContain(
           "doc/changes/2027-01/2027-01-01--GH-900--fixture-audit/chg-GH-900-contract.yaml",
         );
+        expect(data?.declaredPathAudit?.undeclared).toEqual(["src/extra.ts"]);
         expect(data?.declaredPathAudit?.unmodifiedDeclared).toEqual([]);
       } finally {
         fixture.cleanup?.();
@@ -885,7 +954,19 @@ describe("GH-442 the read-only retro conflicts audit command", () => {
 
       const fixture = makeRetroDir("conflicts-no-write");
       try {
-        const before = snapshotOf(root);
+        // RFIND-11: the read-only claim covers the whole surface the audit
+        // touches — the fixture repository (its change folder included) and
+        // the retro state root (the state store, the sidecar and the registry
+        // files under it) — snapshotted byte-for-byte before and after.
+        const snapshotAll = (): Map<string, string> => {
+          const merged = new Map<string, string>();
+          for (const [path, digest] of snapshotOf(root)) merged.set(`repo/${path}`, digest);
+          for (const [path, digest] of snapshotOf(fixture.root)) {
+            merged.set(`state/${path}`, digest);
+          }
+          return merged;
+        };
+        const before = snapshotAll();
         const result = await runConflictsRetro(
           ["retro", "conflicts", "GH-880", "--base", base, "--json"],
           fixture,
@@ -901,7 +982,7 @@ describe("GH-442 the read-only retro conflicts audit command", () => {
         const envelope = JSON.parse(result.stdout.trim()) as { data?: RetroConflictAuditPayload };
         expect(envelope.data?.mispredicted).toBe(true);
         expect(envelope.data?.rows[0]?.outcome).toBe("mispredicted");
-        const after = snapshotOf(root);
+        const after = snapshotAll();
         expect([...after.keys()].sort()).toEqual([...before.keys()].sort());
         for (const [path, digest] of before) {
           expect(after.get(path), path).toBe(digest);

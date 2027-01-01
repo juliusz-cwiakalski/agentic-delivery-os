@@ -511,9 +511,15 @@ export const createRetroCommandDefinition = (
       }
       const parsed = parseFlags(tokens, ["--base"], 3);
       if (!parsed.ok) return reject(parsed.detail);
+      // `--base` is the documented fallback (DEC-05): the audited landed
+      // record's own recorded base facts win when they resolve, so a missing
+      // --base reaches the runtime and is refused there only when no
+      // resolvable recorded base facts exist.
       const base = parsed.values["--base"];
-      if (base === undefined) return reject('retro conflicts requires "--base <base>"');
-      const outcome = await runtime.conflicts({ ref, base });
+      const outcome = await runtime.conflicts({
+        ref,
+        ...(base === undefined ? {} : { base }),
+      });
       if (!outcome.ok) {
         return {
           error: {

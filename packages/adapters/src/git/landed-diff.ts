@@ -2,10 +2,14 @@
  * `@delivery-os/adapters/git` landed-diff read seam (GH-442 DEC-03).
  *
  * One name-status changed-path read per landed range: fixed argv, no shell, no
- * network, local only, and a non-zero exit is data, not a throw. At most
- * `RETRO_CONFLICT_AUDIT_MAX_DIFF_PATHS` paths are listed with the remainder
- * counted in `diffPathsOmitted`; an unresolvable range or an unsafe ref is the
- * classified `diff-unavailable` refusal, never a fabricated empty set.
+ * network, local only, and a non-zero exit is data, not a throw. The read
+ * passes `--no-renames` (so a rename's source and target paths both parse as
+ * changed paths instead of collapsing into the target) and
+ * `-c core.quotePath=false` (so non-ASCII paths arrive raw instead of
+ * C-quoted). At most `RETRO_CONFLICT_AUDIT_MAX_DIFF_PATHS` paths are listed
+ * with the remainder counted in `diffPathsOmitted`; an unresolvable range or
+ * an unsafe ref is the classified `diff-unavailable` refusal, never a
+ * fabricated empty set.
  */
 import { execFile } from "node:child_process";
 import {
@@ -113,7 +117,16 @@ export const createGitLandedDiffReadPort = (
     }
     const result = await runner(
       "git",
-      ["diff", "--name-status", "--no-color", query.base, query.head],
+      [
+        "-c",
+        "core.quotePath=false",
+        "diff",
+        "--name-status",
+        "--no-renames",
+        "--no-color",
+        query.base,
+        query.head,
+      ],
       {
         timeout: timeoutMs,
         killSignal: "SIGKILL",

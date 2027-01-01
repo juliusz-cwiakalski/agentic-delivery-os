@@ -23,11 +23,14 @@ export const RETRO_CONFLICT_AUDIT_MAX_DIFF_PATHS = 500 as const;
 /**
  * The closed absence-reason set. Missing or unavailable data is reported as
  * absence with exactly one reason, never rendered as zero and never silently
- * omitted (AC-02).
+ * omitted (AC-02). `empty-diff` marks a resolvable bounded read that yielded
+ * no changed paths (DEC-03): the range resolved but the diff is empty, which
+ * is absence data, never a fabricated zero-collision outcome.
  */
 export const RETRO_CONFLICT_AUDIT_ABSENCE_REASONS = [
   "contract-unreadable",
   "diff-unavailable",
+  "empty-diff",
   "landed-head-unavailable",
   "store-unreadable",
 ] as const;
@@ -87,7 +90,10 @@ export type RetroConflictAuditPeerRow =
  * classified exactly once — a verdict carrier (complete data or one absence
  * reason), a readable contract with zero declared paths (`withoutVerdict`, no
  * row), or an absence classification. `truncated` carries the counted
- * discovery truncation.
+ * discovery truncation. `refLessRecords` counts discovered landed records
+ * that carry no resolvable change ref (RFIND-14): they are counted here,
+ * never silently dropped, and they classify into no row because no ref names
+ * them.
  */
 export type RetroConflictAuditCoverage = {
   readonly discovered: number;
@@ -95,6 +101,7 @@ export type RetroConflictAuditCoverage = {
   readonly withoutVerdict: number;
   readonly absenceRows: number;
   readonly truncated: number;
+  readonly refLessRecords?: number;
 };
 
 /**
@@ -110,7 +117,7 @@ export type RetroConflictFalseParallelPair = {
 /** The payload `retro conflicts <ref> --base <base>` returns (DEC-02, AC-05). */
 export type RetroConflictAuditPayload = {
   readonly schemaVersion: typeof RETRO_CONFLICT_AUDIT_SCHEMA_VERSION;
-  /** The audited change: its ref, the invocation base, its landed head and stored contract revision. */
+  /** The audited change: its ref, the effective diff base (its recorded base facts when resolvable, else the invocation `--base` fallback), its landed head and stored contract revision. */
   readonly audited: {
     readonly ref: string;
     readonly base: string;

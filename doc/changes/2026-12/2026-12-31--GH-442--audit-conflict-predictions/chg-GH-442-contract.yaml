@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-442"
-revision: 11
-generatedBy: "contract set@0.1.0"
+revision: 12
+generatedBy: "contract path-sync@0.1.0"
 title: "Paths: the audit of conflict predictions (structured change artifacts, T7)"
 kind: "feature"
 changeType: "feat"
@@ -300,6 +300,7 @@ work:
         - "tests/checks/engine-first-doc-reconciliation.test.ts"
         - "tests/structure/store-test-classification.test.ts"
         - "tests/fixtures/state/store-test-classification.json"
+        - "tests/fixtures/entrypoint/alias-baseline.json"
       steps:
         - id: "PH-05-S01"
           action: "Fix the audit semantics and coverage: derive the audited diff range and peer discovery window from the audited landed record's own base facts (baseSha/baseRef) when resolvable, --base as documented fallback; classify an empty changed-path read as the new empty-diff absence, never zero; exempt the audited change's own doc/changes/** folder from undeclared drift; collisions still count; pass only the audited read's omission as diffPathsOmitted; resolve peer landed heads so readable carriers report landed-head-unavailable; map store read failures to delivered state identities; count ref-less records and deduplicate peers by ref (latest landing wins); read diffs with --no-renames and -c core.quotePath=false; extend the audit and output suites with the declared new cases TC-02, TC-03, TC-06 and TC-10."

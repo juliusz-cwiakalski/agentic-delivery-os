@@ -916,7 +916,9 @@ describe("GH-567 TC-08 the engineering docs, TDR amendment, index row and change
     }
     const lifecycle = gh567FrontMatter(read("doc/guides/change-lifecycle.md"));
     expect(lifecycle.includes('"GH-567"')).toBe(true);
-    expect(lifecycle).toContain("last_updated: 2026-12-29");
+    // GH-442 re-reconciled the guide (2027-01-01) after the GH-567 amendment;
+    // the GH-567 tokens stay pinned beside the newer date.
+    expect(lifecycle).toContain("last_updated: 2027-01-01");
     expect(read("doc/spec/features/feature-harness-adapters.md")).toContain(
       "last_updated: 2026-12-29",
     );
