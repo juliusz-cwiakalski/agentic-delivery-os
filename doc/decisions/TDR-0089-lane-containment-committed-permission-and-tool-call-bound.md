@@ -66,7 +66,7 @@ links:
   # ends at TDR-0088, and the sibling local worktree for GH-436 carries no
   # TDR-0089. A sibling lane that lands its own TDR-0089 first renumbers the
   # record that lands second.
-  related_changes: ["GH-427", "GH-528", "GH-567"]
+  related_changes: ["GH-427", "GH-528", "GH-567", "GH-468"]
   supersedes: []
   superseded_by: []
   spec:
@@ -99,6 +99,8 @@ links:
 # TDR-0089: A Lane's Containment Is a Committed Ordered Permission Rule List Scoped to Read, Grep and Edit: External Reads, Searches and Edits Denied for Every Seat, the Default State Root a Static Allow, and Shell, Glob, List and the Tool-Call Bound Declared Residuals Tracked by #468
 
 > **Traceability.** Change GH-427 (milestone story M4-S55), whose contract, at revision 47, states the containment in §decisions **DEC-01** (the carrier and the boundary), **DEC-02** (the bound withdrawn), **DEC-04** (the seat state stanza) and **DEC-05** (the governing record), with §criteria **AC-01** to **AC-04**, §proofs **PROOF-01** to **PROOF-04** and tests **TC-01** and **TC-03**, §flags `security` and `first-of-a-kind`, and §work PH-01 (the block), PH-02 (the seat state stanza), PH-03 (the bound removal) and PH-04 (the pages and the manual check). The Definition of Ready gate's iteration 1 returns NOT_READY with finding 10: the committed global permission block "is a durable system-wide security boundary: it applies to every seat, every future change and every project checkout loaded from this repository ... That is precedent-setting, not a change-local choice", and asks for a record. The reference-host check of 2026-12-07 then refuted four of the assumed arms, and the owner's answer **CEO-D-197** (2026-12-08) narrowed this delivery to read, grep and edit containment; shell, glob, list and the tool-call bound's live source are explicit residuals tracked by #468. The state-location stanza (required behaviour 2) was not refuted and stays. The record is `Proposed`; the owner accepts it at the GH-427 pull-request review, and this record is the decision the change's DEC-01, DEC-02, DEC-04 and DEC-05 are the local statement of, not a second decision.
+
+**GH-468 amendment.** Change GH-468 delivers the shell, glob and tool-call-bound mechanism this record declares as residuals, through the committed OpenCode Plugin API v2 plugin at `.opencode/plugin/lane-containment.ts` recorded in TDR-0105. The record's decision text and `Proposed` status stand, and its links extend the earlier `related_changes: ["GH-427", "GH-528", "GH-567"]` list with GH-468.
 
 ## Context
 
@@ -333,7 +335,7 @@ Legend: ✅ passes, ❌ fails. Every constraint is `Negotiable: no`, so no accep
 
 ## Decision
 
-- **Decision:** Adopt **ALT-3**. The containment is a top-level ordered `permissions` list in the committed `.opencode/opencode.jsonc`, scoped to external `read`, `grep` and `edit`. The state-location stanza is delivered to every agent definition. Shell, glob, list and the tool-call bound are explicit residuals tracked by #468 and are not delivered by GH-427.
+- **Decision:** Adopt ALT-3. The containment is a top-level ordered `permissions` list in the committed `.opencode/opencode.jsonc`, scoped to external `read`, `grep` and `edit`. The state-location stanza is delivered to every agent definition. Shell, glob, list and the tool-call bound are explicit residuals tracked by #468 and are not delivered by GH-427.
 - **Rationale (tied to drivers):** The boundary is stated once where every seat inherits it (driver 2) and precedes the read, grep and edit rules (driver 1). The claim is scoped to what the rules do, with the residuals named (drivers 3 and 5). The carrier is the configuration the lane already loads (driver 4), the delivered arms are live-confirmed (driver 6), and the change is reversible configuration with no new platform dependency (drivers 7 to 10). The state stanza names where state lives without pretending to be a permission boundary (driver 8).
 - **Status, narrowed by CEO-D-197 (2026-12-08):** This record remains `Proposed`; the owner accepts it at the GH-427 pull-request review, and `decision_date` stays null until then. The owner's answer to the GH-427 owner gate narrowed this delivery to read, grep and edit containment. Shell, glob, list and the tool-call bound's live source are explicit residuals tracked by #468. The narrowing is decided; it does not accept the record.
 - **What the human decider accepts at the pull-request review:** (1) the committed top-level rule list as the containment carrier and its ordering; (2) the default-root-only state allow and the accepted, disclosed limitation for an override or prior-identity root, with the remedy; (3) the truthful edit contract (external denied for every seat; the state-root edit deny overridden for four seats) and the decision not to duplicate the deny per seat; (4) read, grep and edit as the delivered external class, with shell, glob, list and the tool-call bound declared residuals tracked by #468; (5) the state-location stanza as delivered required behaviour 2 that is not a containment mechanism; and (6) the boundary of this record: network egress, a generated sandbox, a Claude Code bound, a shell allowlist and the bound's redesign are not decided here.

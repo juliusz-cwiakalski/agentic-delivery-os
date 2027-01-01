@@ -4,8 +4,8 @@
 source: https://github.com/juliusz-cwiakalski/agentic-delivery-os/blob/main-tools/doc/guides/local-install.md
 ados_distribution: redistributable
 links:
-  related_changes: ["GH-365", "GH-415", "GH-417", "GH-480", "GH-482", "GH-519"]
-  related_decisions: ["TDR-0084", "TDR-0091"]
+  related_changes: ["GH-365", "GH-415", "GH-417", "GH-480", "GH-482", "GH-519", "GH-468"]
+  related_decisions: ["TDR-0084", "TDR-0091", "TDR-0105"]
 ---
 # Local Install, Delivery, and Re-Install
 
@@ -68,10 +68,20 @@ This guide describes the operator cadence the tool exists to make possible — *
    before `commit` and lets a calling agent invoke the primitive directly where
    its seat permits. The installed `agents/pm.md`, `agents/runner.md` and
    `agents/committer.md` therefore resolve the same contract as the source. The
-   boundary is a role boundary, not a sandbox: harness 2.3.2 does not contain
-   shell, so a composition or wrapper shape can evade a whole-command rule
-   (#468). The generated Claude Code plugin mirrors the prompt body and carries
-   a fixed `allowed-tools` list, never the OpenCode `permissions` block.
+   boundary is a role boundary, not a sandbox, and a composition or wrapper shape
+   can evade a whole-command rule; shell and glob containment and the
+   per-tool-call bound are carried by the committed OpenCode Plugin API v2 plugin
+   at `.opencode/plugin/lane-containment.ts`, whose `permission.evaluate` hook is
+   a best-effort textual path guard, not a sandbox, that refuses an escaping
+   `shell` command or `glob` pattern with session-visible named
+   `LANE_BOUNDARY(GH-468)` messages and whose `tool.transform` wrapper bounds
+   each tool call at 2,700,000 ms by default (`0` disables, the factory is the
+   only override) while composing `execCtx.signal`; the bound guarantees the
+   session-visible error, not that the underlying work stopped. The plugin is
+   not installed by the installer: it loads for every OpenCode session from a
+   checkout that carries `.opencode/plugin/`. See TDR-0105. The generated Claude
+   Code plugin mirrors the prompt body and carries a fixed `allowed-tools` list,
+   never the OpenCode `permissions` block.
 
 ## Admissible installation origins
 

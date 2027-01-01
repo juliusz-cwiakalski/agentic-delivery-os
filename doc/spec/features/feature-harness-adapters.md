@@ -6,10 +6,10 @@ created: 2026-11-06
 last_updated: 2026-12-29
 owners: ["engineering"]
 service: delivery-os
-summary: "The delivered harness adapter seam: the HarnessInstance and HarnessSession primitive ports with closed harness-kind, operation, lifecycle-capability, and liveness-kind vocabularies and explicit capability gaps, including the additive optional capability-gated `terminate` operation and the additive optional session process id on the handle; the opencode delivery adapter (line-acquired streaming spawn and resume/steer over the JSONL stream with completion-scoped collection, the caller-supplied fresh-spawn `--title` rendering, read-only session listing, sourced liveness, heartbeat-age and token-delta sourced-signal declarations, and the supported terminate with its server exclusion and mode-based stop targeting: exact-pid only for `managed-background-service` and `running-server-client`, and the group-content rule for `per-invocation-private-server`); the additive streaming spawn starter beside the one-shot runner, the process-group tree runner for delivery-completion static checks, with the benign child-stdin observer at all three host seams and the optional lane-owned file-backed stdout/stderr destinations on spawn, resume and the streaming options (opened before spawn, inherited as the child's descriptors with no parent pipe, and tailed under the same output bounds); the Claude Code headless adapter (spawn and collect) with deliver, resume/steer, session listing, terminate, liveness kinds, and both sourced-signal kinds declared as gaps; the built delivery-lifecycle prompt with its five stable sections; the additive sourced-signal carriage beside the exact-three liveness kinds; the deny-by-default execution-environment descriptor with build-from-declaration spawn environments and use-time credential resolution; the variable-only optional marker and the record-only marker on a declared environment variable, with the session-bearing path declaring one record-only entry per lane binding entry; the typed harness configuration branch; one shared harness-neutral classifier with the outcome-to-delivery-result token projection; read-only bounded telemetry extraction from both stores into one harness-neutral statistics shape at one record per session group, with a bounded Claude byte read and held-identity-scoped reads, beside the additive identity-only projection over the session row and every message row's identity fields; the optional per-step stream ingest sink feeding attributed telemetry-step records with a bounded per-session totals read at stream close; the non-gating, idempotent closeout capture into additive harness.telemetry state records with bounded output, union session attribution for the closeout compaction checkpoint, and the code-level GH-233 review-deferral record; the optional configured supported-version window with its shipped default and origin, the probe grammar with the version refusals, the declared integration mode with its origin and supported-mode set (`managed-background-service` as the delivered default, `per-invocation-private-server` supported and selectable, `running-server-client` declared but refused `harness.mode.unavailable` naming the requested and supported modes), the per-spawn caller-supplied agent identity and single-seat binding mapped onto the honoured surface (the dispatch `pm` identity and the loop `ceo` identity), the observed-store telemetry contract with seat, resolved-model, duration, and observed-axis-absence facts, and the conformance extension scenarios on the delivered registry; the adapter-owned transcript read seam as the content use of the existing `session-introspection` lifecycle capability with its additive run-lifecycle `run` facts, implemented by opencode and a declared gap on Claude Code (whose statistics-only telemetry capture is `telemetry-extraction`, not this seam); the typed dispatch engine and the `loop` supervision profile are the production consumers of the session port; the committed lane permission block that confines a lane's read, grep and edit to the active worktree, its temporary directory, the repository-shared local scope and the default `~/.jaiship-state` root, with the managed-worktree sibling external deny, the repository-shared local external/read/edit carve-outs, the restated `.env`/`.env.*` ask with `.env.example` allow after the state-root read allow, the worktree and local-scope edit allows after the state-root edit deny (the rest of the state store stays edit-denied for coder/pm/contract-author and the four edit-* seats keep their override), its default-root-only allow and disclosed override and explicit-root limits, beside the declared shell, glob and list residuals and the withdrawn tool-call bound's live-source residual, all tracked by #468; the read-only context-trace grammars and extractors over held root session trees including delegate child sessions with observed agent/model propagation and classified absence, and the opt-in non-gating worker-span decorator that wraps an injected session port and clock to record one bounded `delivery.resource.span.v1` worker span per spawned, resumed or delivered session with existing identity refs only and no raw payload."
+summary: "The delivered harness adapter seam: the HarnessInstance and HarnessSession primitive ports with closed harness-kind, operation, lifecycle-capability, and liveness-kind vocabularies and explicit capability gaps, including the additive optional capability-gated `terminate` operation and the additive optional session process id on the handle; the opencode delivery adapter (line-acquired streaming spawn and resume/steer over the JSONL stream with completion-scoped collection, the caller-supplied fresh-spawn `--title` rendering, read-only session listing, sourced liveness, heartbeat-age and token-delta sourced-signal declarations, and the supported terminate with its server exclusion and mode-based stop targeting: exact-pid only for `managed-background-service` and `running-server-client`, and the group-content rule for `per-invocation-private-server`); the additive streaming spawn starter beside the one-shot runner, the process-group tree runner for delivery-completion static checks, with the benign child-stdin observer at all three host seams and the optional lane-owned file-backed stdout/stderr destinations on spawn, resume and the streaming options (opened before spawn, inherited as the child's descriptors with no parent pipe, and tailed under the same output bounds); the Claude Code headless adapter (spawn and collect) with deliver, resume/steer, session listing, terminate, liveness kinds, and both sourced-signal kinds declared as gaps; the built delivery-lifecycle prompt with its five stable sections; the additive sourced-signal carriage beside the exact-three liveness kinds; the deny-by-default execution-environment descriptor with build-from-declaration spawn environments and use-time credential resolution; the variable-only optional marker and the record-only marker on a declared environment variable, with the session-bearing path declaring one record-only entry per lane binding entry; the typed harness configuration branch; one shared harness-neutral classifier with the outcome-to-delivery-result token projection; read-only bounded telemetry extraction from both stores into one harness-neutral statistics shape at one record per session group, with a bounded Claude byte read and held-identity-scoped reads, beside the additive identity-only projection over the session row and every message row's identity fields; the optional per-step stream ingest sink feeding attributed telemetry-step records with a bounded per-session totals read at stream close; the non-gating, idempotent closeout capture into additive harness.telemetry state records with bounded output, union session attribution for the closeout compaction checkpoint, and the code-level GH-233 review-deferral record; the optional configured supported-version window with its shipped default and origin, the probe grammar with the version refusals, the declared integration mode with its origin and supported-mode set (`managed-background-service` as the delivered default, `per-invocation-private-server` supported and selectable, `running-server-client` declared but refused `harness.mode.unavailable` naming the requested and supported modes), the per-spawn caller-supplied agent identity and single-seat binding mapped onto the honoured surface (the dispatch `pm` identity and the loop `ceo` identity), the observed-store telemetry contract with seat, resolved-model, duration, and observed-axis-absence facts, and the conformance extension scenarios on the delivered registry; the adapter-owned transcript read seam as the content use of the existing `session-introspection` lifecycle capability with its additive run-lifecycle `run` facts, implemented by opencode and a declared gap on Claude Code (whose statistics-only telemetry capture is `telemetry-extraction`, not this seam); the typed dispatch engine and the `loop` supervision profile are the production consumers of the session port; the committed lane permission block that confines a lane's read, grep and edit to the active worktree, its temporary directory, the repository-shared local scope and the default `~/.jaiship-state` root, with the managed-worktree sibling external deny, the repository-shared local external/read/edit carve-outs, the restated `.env`/`.env.*` ask with `.env.example` allow after the state-root read allow, the worktree and local-scope edit allows after the state-root edit deny (the rest of the state store stays edit-denied for coder/pm/contract-author and the four edit-* seats keep their override), its default-root-only allow and disclosed override and explicit-root limits, beside the committed OpenCode Plugin API v2 plugin at `.opencode/plugin/lane-containment.ts`, whose `permission.evaluate` hook is a best-effort textual path guard for shell and glob with named boundary refusals and whose `tool.transform` wrapper bounds each tool call at 2,700,000 ms by default, stated as not a sandbox; the read-only context-trace grammars and extractors over held root session trees including delegate child sessions with observed agent/model propagation and classified absence, and the opt-in non-gating worker-span decorator that wraps an injected session port and clock to record one bounded `delivery.resource.span.v1` worker span per spawned, resumed or delivered session with existing identity refs only and no raw payload."
 links:
-  related_changes: ["GH-233", "GH-234", "GH-235", "GH-236", "GH-238", "GH-239", "GH-240", "GH-241", "GH-275", "GH-277", "GH-286", "GH-291", "GH-335", "GH-347", "GH-348", "GH-354", "GH-422", "GH-426", "GH-427", "GH-480", "GH-495", "GH-528", "GH-532", "GH-541", "GH-581", "GH-556", "GH-593", "GH-567", "GH-555", "GH-566", "GH-417", "GH-721"]
-  related_decisions: ["ADR-0008", "TDR-0005", "TDR-0016", "TDR-0021", "TDR-0040", "TDR-0041", "TDR-0042", "TDR-0043", "TDR-0051", "TDR-0054", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0082", "TDR-0088", "TDR-0089", "TDR-0091", "TDR-0100", "TDR-0101"]
+  related_changes: ["GH-233", "GH-234", "GH-235", "GH-236", "GH-238", "GH-239", "GH-240", "GH-241", "GH-275", "GH-277", "GH-286", "GH-291", "GH-335", "GH-347", "GH-348", "GH-354", "GH-422", "GH-426", "GH-427", "GH-480", "GH-495", "GH-528", "GH-532", "GH-541", "GH-581", "GH-556", "GH-593", "GH-567", "GH-555", "GH-566", "GH-417", "GH-721", "GH-468"]
+  related_decisions: ["ADR-0008", "TDR-0005", "TDR-0016", "TDR-0021", "TDR-0040", "TDR-0041", "TDR-0042", "TDR-0043", "TDR-0051", "TDR-0054", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0082", "TDR-0088", "TDR-0089", "TDR-0091", "TDR-0100", "TDR-0101", "TDR-0105"]
   contracts:
     - "packages/core/src/contracts/harness.ts"
     - "packages/core/src/contracts/compaction.ts"
@@ -133,23 +133,46 @@ local-state scopes instead. A harness refusal reads
 path, and the message prints no literal directory string. See the TDR-0089
 GH-567 amendment.
 
-**Declared residuals (#468).** Shell, glob and list are not contained, and the
-withdrawn tool-call bound's live source does not exist on the installed harness.
-Each is disclosed with its refuting reference-host evidence on harness `2.3.2`:
+**Shell and glob containment and the per-tool-call bound.** One committed OpenCode
+Plugin API v2 module at `.opencode/plugin/lane-containment.ts` carries the shell
+command and glob pattern boundary and the per-tool-call bound beside the committed
+rules; its default export is `{ id, setup(ctx) }` and the module also exports the
+factory `createLaneContainmentPlugin(boundMs)`. Through
+`ctx.permission.hook('evaluate')` it denies a `shell` command or a `glob` pattern
+whose literal text references a path outside the lane's declared directories — the
+active worktree from `ctx.location.directory` (never `process.cwd()`), the default
+state root `~/.jaiship-state` minus the sibling managed worktrees under
+`~/.jaiship-state/worktrees/**`, and the closed device-path list `/dev/null` — with
+session-visible named refusals (`permission.rejected`):
+`LANE_BOUNDARY(GH-468): shell command references an absolute path outside the worktree boundary`,
+`LANE_BOUNDARY(GH-468): shell command traverses outside the worktree boundary`,
+`LANE_BOUNDARY(GH-468): glob pattern targets an absolute path outside the worktree boundary`
+and `LANE_BOUNDARY(GH-468): glob pattern traverses outside the worktree boundary`;
+for ordinary commands and patterns it leaves the input unchanged and never sets an
+allow. The glob `path` option is left to the harness built-in
+`external_directory` check. Through `ctx.tool.transform(registry)` it bounds every
+tool call: each execute races against an `AbortSignal` composed with the
+harness-supplied `execCtx.signal`, the bound defaults to 2,700,000 ms, `0` disables,
+the factory is the only override, and an over-bound call settles with the
+session-visible `LANE_TOOL_CALL_BOUND(GH-468): <tool> call exceeded the <bound> ms tool-call bound`
+while the session continues; the bound is per call and guarantees the
+session-visible error, not that the underlying work stopped. The plugin reads no
+product configuration, environment variable or flag and imports no product package,
+and no `list` tool is modelled because the installed harness exposes none.
 
-- **Shell** is not contained: `bash: find / -maxdepth 2 -name passwd` succeeded and
-  returned `/etc/passwd`; only the kernel refused restricted directories.
-- **Glob** is not contained: an external `glob /etc/*.conf` returned `0 matches`
-  with no refusal and no directory named, although the directory held matches.
-- **List** cannot be contained: the installed `2.3.2` exposes no list tool, so no
-  list action exists to bound.
-- **The tool-call bound's live source does not exist**: the `2.3.2` store keeps
-  `session_part` empty (0 rows) and writes live data to `session_message`, so the
-  persisted running-part read the withdrawn `lane.tool-call-bound` design assumed
-  is unavailable; the key and its terminate arm are not delivered.
-
-No mechanism for these residuals is chosen here; #468 owns each, and a proposal is
-a new decision against TDR-0089.
+The plugin guard is a best-effort textual path check and not a sandbox: a
+runtime-built path, a nested interpreter, obfuscation, a symlink or native code
+still reaches the host, and network egress (`webfetch`, `websearch`) stays the base
+policy. The tools outside the guard arm — `execute`, `skill`, `subagent`,
+`webfetch` and `websearch` — are still wrapped by the per-call bound but are not
+covered by the shell/glob permission guard, and subagent reach is unprobed. The
+installed harness in the probe is `opencode v2.6.7`, whose coder-seat surface is
+the eleven tools `execute`, `edit`, `glob`, `grep`, `read`, `shell`, `skill`,
+`subagent`, `webfetch`, `websearch` and `write`: no list tool exists, and the shell
+tool is named `shell`. The plugin is proven on `2.6.7` only; the shipped
+supported-window constant remains `2.3/2.2`, plugin load on 2.3/2.2 is unprobed, a
+relative escaping glob `path` is unprobed, and the installer does not copy the
+plugin to adopter projects. See TDR-0105.
 
 The spawn path carries an execution-environment descriptor whose environment is
 a deny-by-default allowlist. The child environment is built from the declared
@@ -610,9 +633,11 @@ defaults.
 The supported harness window is policy data with one authored default and one
 optional operator declaration. The shipped default is the constant
 `HARNESS_SUPPORTED_VERSION_WINDOW`: its rule is the current minor line at
-delivery time plus one previous minor, and its value at delivery is `2.3.x` plus
-`2.2.x` (derived from the installed `opencode v2.3.2`), which leaves `2.1.x`
-outside the window. The optional typed `harness.versionWindow` key declares an
+delivery time plus one previous minor, and its value is `2.3.x` plus
+`2.2.x`, which leaves `2.1.x` outside the window; the GH-468 probe ran on the
+installed `opencode v2.6.7` (admitted through the operator `harness.versionWindow`
+key), the shipped constant remains `2.3/2.2`, and plugin load on 2.3/2.2 is
+unprobed. The optional typed `harness.versionWindow` key declares an
 explicit list of minor lines: absent, the effective window is the shipped minors
 in order with origin `shipped`; present, the declared list replaces the window
 with origin `configured`. A declared list is validated non-empty, at most 16
