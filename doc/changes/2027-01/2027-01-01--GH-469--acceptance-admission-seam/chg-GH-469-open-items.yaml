@@ -1,0 +1,14 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-469"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-b26a0c6061ec726f4e4aeacff39511a8"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "Review round 1 cannot start: jaiship review round-start GH-469 --round 1 --role reviewer refused provider.profile.unavailable exit 2 (reviewer seat reviewer on provider zai-coding-plan, deepseek recorded unavailable: zai-coding-plan provider-outage park, deepseek credential-missing). Recorded jaiship review launch-refused GH-469 --round 1 --provider zai-coding-plan --failure-class availability (cause provider-outage, park provider:zai-coding-plan 300s); retried round-start, same provider.profile.unavailable refusal. Need an eligible provider profile/credentials (or a resume after the peak window 10:00Z). No substitute reviewer launched; round 1 not started; downstream review, gates, DoD and PR states wait."
+    owner: "owner"
+    askedAt: "2027-01-01T06:23:14.989Z"
+decisions: []
