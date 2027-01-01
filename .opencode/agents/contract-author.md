@@ -113,7 +113,7 @@ Write the seven sections in one pass, plus at most three notes:
 6. `work`: phases (title, goal, criteria, paths, steps, verify, dependsOn, handover; optional `executor`) and steps (action, verify); a command is defined once in `commands` and cited by name elsewhere; with `security` or `data` active, an acceptance-author phase with `executor: acceptance-author` precedes every coder phase in phase-array and dependency order and declares the acceptance test path the acceptance author writes first
 7. `flags`: `active`, `removed` with a reason, and `risks` (statement and mitigation)
 
-Notes carry the only free text, each naming its reader (`readBy`) or `archived`.
+Notes carry the only free text, each naming its reader (`readBy`) or `archived`. For a `security` or `data` change, carry a PM-read dispatch-order note: a contract `notes` entry with `readBy: ["pm"]` naming the segmented dispatch order (the acceptance-author phase before every coder phase), so the shipped PM receives the order through its bundle's notes section.
 </contract_sections>
 
 <stored_form>
