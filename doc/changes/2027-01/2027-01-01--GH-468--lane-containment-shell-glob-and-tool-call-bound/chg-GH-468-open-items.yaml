@@ -1,10 +1,16 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-468"
-revision: 6
-generatedBy: "blockers add@0.1.0"
+revision: 7
+generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-93c7e3e7536effa81ece3b491019ba94"
+  key: "idem-865df6935e3eae96a78ac7a28e942613"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "PH-03 commit refused commit.path.hard-locked: live lane GH-557 holds the hard lock on doc/guides/engine-first-operations.md, a declared PH-03 write path already reconciled in the worktree. Docs are reconciled and cmd-docs passes (408 pass, 0 fail); commit and step PH-03-S01 wait for GH-557 to release the hard lock."
+    owner: "ceo"
+    askedAt: "2027-01-01T15:34:49.974Z"
+    expires: "2027-01-08T00:00:00Z"
+    default: "Wait for live lane GH-557 to release the hard lock on doc/guides/engine-first-operations.md, then resume GH-468 PH-03 commit, lint change, step done and handover"
 decisions: []
