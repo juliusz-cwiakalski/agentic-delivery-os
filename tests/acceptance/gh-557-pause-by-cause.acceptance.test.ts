@@ -24,22 +24,37 @@
  *   V7  concurrency rehearsal: a stop close and a resume close
  *       appending to the same capsule under the delivered
  *       append lock ............................................ AC-06
+ *   V8  an automatic peak-window park's `delivery.paused` frame
+ *       through the production run-path park wiring ........... AC-06
  *
  * No coder phase edits this file. All cases ride the delivered fixture
  * harnesses (the dispatch golden scenario, the operator production harness,
- * the capsule append fixtures) and the shipped pure reader — no host systemd,
- * no provider internals, no real child process.
+ * the production composition harnesses, the capsule append fixtures) and the
+ * shipped pure readers — no host systemd, no provider internals, no real
+ * child process.
  */
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createCapsuleFileRuntime } from "../../packages/adapters/src/file/capsule";
-import { queueParkRecordKey, readQueueParks } from "../../packages/core/src/app/queue";
-import {
-  QUEUE_PARK_RECORD_KIND,
-  type QueueParkRecord,
+import { type CliStreams, runCli } from "../../packages/cli/src/index";
+import { createProductionComposer } from "../../packages/cli/src/production";
+import { type DispatchPorts, runDispatch } from "../../packages/core/src/app/dispatch";
+import { evaluateDispatchPeakResume } from "../../packages/core/src/app/dispatch-peak-pause";
+import { readQueueParks } from "../../packages/core/src/app/queue";
+import { resolveBrandIdentity } from "../../packages/core/src/branding/index";
+import type {
+  HarnessSessionPort,
+  QueueParkRecord,
+  StateStorePort,
 } from "../../packages/core/src/contracts/index";
 import { parseCapsuleEvents, serializeCapsuleEvent } from "../../packages/core/src/domain/capsule";
+import { evaluateParkRecord } from "../../packages/core/src/domain/queue-park";
+import {
+  createNodeStateEdge,
+  createSingleStateStore,
+  STATE_SCHEMA_VERSION,
+} from "../../packages/core/src/state/index";
 import {
   CAPSULE_NOW,
   capsuleRules,
@@ -49,9 +64,24 @@ import {
   payloadFor,
 } from "../fixtures/capsule/harness";
 import { createCommandScenario, readsFrom } from "../fixtures/dispatch/golden/harness";
-import { COMPLETED_EVIDENCE } from "../fixtures/dispatch/harness";
+import {
+  COMPLETED_EVIDENCE,
+  createDispatchState,
+  createScriptedHarness,
+} from "../fixtures/dispatch/harness";
 import { createOperatorHarness, type OperatorHarness } from "../fixtures/dispatch/operator/harness";
+import { seedDispatchLane } from "../fixtures/dispatch/parity/lane";
 import { createGuardedRunner } from "../fixtures/dispatch/parity/process-runner";
+import { streamStarterFromRunner } from "../fixtures/harness/stream";
+import { cloneScopeFor } from "../fixtures/projects/state-scope";
+import {
+  createProductionQueueHarness,
+  DEFAULT_MODE_PROVIDER_PROFILES_CONFIG,
+  makeCheckout,
+  makeHarnessHome,
+  PROVIDER_PROFILES_CONFIG_FILE,
+  removeHome,
+} from "../fixtures/queue/production/harness";
 
 /* ------------------------------------------------------------------ */
 /* Shared loose-record helpers (validate unknown once, then read).     */
@@ -77,7 +107,7 @@ const newestParkFor = (
   return undefined;
 };
 
-const readParks = (harness: OperatorHarness): readonly QueueParkRecord[] => {
+const readParks = (harness: { readonly store: StateStorePort }): readonly QueueParkRecord[] => {
   const read = readQueueParks(harness.store);
   if (!read.ok) throw new Error(`park read failed: ${read.code}`);
   return read.records;
@@ -549,6 +579,154 @@ describe("V3 AC-03 dispatch stop --all reports one line per live lane and signal
 /* V4 — AC-04: the end-of-window maintenance resume.                   */
 /* ------------------------------------------------------------------ */
 
+/**
+ * One composed production program whose process tree keeps the lane's session
+ * alive across the first TERM, so the real `dispatch stop --cause maintenance`
+ * path classifies the escalated stop as `session-state-not-preserved`.
+ */
+const createEscalatingStopWorld = (options: {
+  readonly label: string;
+  readonly ref: string;
+  readonly failingSession: string;
+}) => {
+  const origin = "https://github.com/owner/repo.git";
+  const repository = "github.com/owner/repo";
+  const root = makeHarnessHome(options.label);
+  const checkout = makeCheckout(root, "checkout", origin);
+  const brandResult = resolveBrandIdentity({ workingName: "delivery-os" });
+  if (!brandResult.ok) throw new Error("brand resolution failed");
+  const brand = brandResult.value;
+  const home = join(root, "home");
+  mkdirSync(home, { recursive: true });
+  const stateDirectory = cloneScopeFor({
+    cwd: checkout.directory,
+    hostRoot: join(home, brand.stateDirectoryName),
+    home,
+    brand,
+  }).scope.stateLocation;
+  const store = createSingleStateStore(
+    {
+      level: "local",
+      workspaceId: "default",
+      fenceNamespace: "cli",
+      schemaVersion: STATE_SCHEMA_VERSION,
+      stateDirectory,
+    },
+    { driver: "jsonl", edge: createNodeStateEdge() },
+  );
+  let nowMs = Date.parse("2026-11-12T06:30:00.000Z");
+  const nowIso = (): string => new Date(nowMs).toISOString();
+  let survivesTerm = true;
+  const pid = 480557;
+  const signal = (_pid: number, sig: "SIGTERM" | "SIGKILL"): boolean => {
+    if (sig === "SIGKILL") survivesTerm = false;
+    return true;
+  };
+  const terminateTree = {
+    list: () =>
+      survivesTerm ? [{ pid, argv: ["opencode", "run", "--session", options.failingSession] }] : [],
+    signalTree: signal,
+    signalPid: signal,
+    signalGroup: signal,
+  };
+  let spawnOrdinal = 0;
+  let failingSessionResumes = 0;
+  const guarded = createGuardedRunner({
+    session: (invocation) => {
+      const marker = invocation.args.indexOf("--session");
+      const resumed = marker >= 0 ? invocation.args[marker + 1] : undefined;
+      if (resumed === options.failingSession) failingSessionResumes += 1;
+      const sessionId = resumed ?? `ses-acceptance-${String(++spawnOrdinal)}`;
+      return {
+        sessionId,
+        stdout: JSON.stringify({
+          session: { id: sessionId },
+          result: { completion: "complete" },
+        }),
+        stderr: "",
+        status: 0,
+        timedOut: false,
+      };
+    },
+  });
+  const program = createProductionComposer({
+    harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+    environment: {
+      HOME: home,
+      PATH: "/synthetic/bin:/synthetic/usr/bin",
+      HARNESS_MODEL: "synthetic/model-large",
+      HARNESS_SMALL_MODEL: "synthetic/model-small",
+    },
+    cwd: checkout.directory,
+    homeDirectory: home,
+    workingName: "delivery-os",
+    repositoryFacts: { originUrl: origin },
+    harnessTerminateTree: terminateTree,
+    harnessSpawnRunner: guarded.runner,
+    harnessSpawnStarter: streamStarterFromRunner(guarded.runner),
+    gitChildRunner: guarded.gitRunner,
+    gitPushRunner: guarded.pushRunner,
+    credentials: {
+      resolve: () => ({ ok: true, material: { value: "synthetic-acceptance" } }),
+    },
+    githubTransport: {
+      send: async (request) =>
+        request.url.includes("/issues/")
+          ? {
+              status: 200,
+              body: { number: 1, title: "Acceptance issue", state: "open", labels: [], body: "" },
+            }
+          : { status: 200, body: { items: [] } },
+    },
+    dispatchDelay: async (ms: number) => {
+      nowMs += ms;
+    },
+    clock: { nowMs: () => nowMs, nowIso },
+    processId: process.pid,
+  })(brand);
+  let runOrdinal = 0;
+  const run = async (argv: readonly string[]) => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const streams: CliStreams = {
+      stdout: { write: (chunk: string) => out.push(chunk) },
+      stderr: { write: (chunk: string) => err.push(chunk) },
+    };
+    runOrdinal += 1;
+    const exit = await runCli(argv, streams, {
+      brand,
+      clock: { now: () => nowMs },
+      newRunId: () => `run-acceptance-${String(runOrdinal)}`,
+      secrets: [],
+      program,
+    });
+    const stdout = out.join("");
+    const trimmed = stdout.trim();
+    const envelope =
+      trimmed.startsWith("{") && trimmed.endsWith("}")
+        ? (JSON.parse(trimmed) as { readonly data?: unknown })
+        : undefined;
+    return { exit, stdout, stderr: err.join(""), envelope };
+  };
+  return {
+    checkout: checkout.directory,
+    repository,
+    store,
+    clock: { nowIso },
+    run,
+    failingSessionResumes: () => failingSessionResumes,
+    seed: () => {
+      seedDispatchLane(store, {
+        ref: options.ref,
+        repository,
+        sessionId: options.failingSession,
+        recordedAt: nowIso(),
+      });
+    },
+    dispose: () => removeHome(root),
+  };
+};
+
 describe("V4 AC-04 a maintenance park resumes at its declared end with preservation routing", () => {
   test("a preserved session resumes through the delivered route and the capsule gains one resumed frame", async () => {
     const ref = "GH-5591";
@@ -601,124 +779,192 @@ describe("V4 AC-04 a maintenance park resumes at its declared end with preservat
     }
   }, 60_000);
 
-  test("a session that cannot be preserved routes to the interrupted-lane recovery with the verdict recorded", async () => {
+  test("a stop-driven session that cannot be preserved routes to the interrupted-lane recovery with the verdict recorded", async () => {
     const ref = "GH-5592";
-    let scriptedSessionCounter = 0;
-    let sessionResumeAttempts = 0;
     const failingSession = "ses-maint-2";
-    const guarded = createGuardedRunner({
-      session: (invocation) => {
-        const marker = invocation.args.indexOf("--session");
-        const id = marker >= 0 ? invocation.args[marker + 1] : undefined;
-        if (id === failingSession) {
-          sessionResumeAttempts += 1;
-          return {
-            sessionId: failingSession,
-            stdout: "",
-            stderr: "session state not preserved",
-            status: 3,
-            timedOut: false,
-          };
-        }
-        scriptedSessionCounter += 1;
-        const answer = defaultSessionAnswer(invocation);
-        return {
-          sessionId:
-            answer.sessionId === "ses-acceptance-default"
-              ? `ses-parity-${scriptedSessionCounter}`
-              : answer.sessionId,
-          stdout: answer.stdout,
-          stderr: answer.stderr,
-          status: answer.status,
-          timedOut: answer.timedOut,
-        };
-      },
-    });
-    const harness = createOperatorHarness({
+    const world = createEscalatingStopWorld({
       label: "gh557-maint-recovery",
       ref,
-      guarded,
+      failingSession,
     });
     try {
-      harness.seedLane({ ref, sessionId: failingSession });
-      const folder = changeFolderFor(harness, ref);
-      const eventsPath = join(folder, "events.jsonl");
-      const now = harness.clock.nowIso();
-      const until = isoAheadOf(harness, 2_000);
-      const episodeId = `pause-maintenance-${ref}-acceptance`;
-      const park: QueueParkRecord = {
-        schema: "delivery.queue.park.v1",
-        ref,
-        repository: harness.repository,
-        cause: "maintenance",
-        conditionType: "provider-window",
-        condition: { type: "provider-window", expiresAt: until },
-        recheckMs: 60_000,
-        evaluatedAt: now,
-        recoveryState: "parked",
-        until,
-        graceDeadline: new Date(Date.parse(now) + 20_000).toISOString(),
-        windowEnd: until,
-        stoppedAt: now,
-        preservation: "session-state-not-preserved",
-        episodeId,
-        recordedAt: now,
-      };
-      const fence = harness.store.acquireFence(`seed-park-${ref}`);
-      expect(fence.ok).toBe(true);
-      if (fence.ok) {
-        try {
-          const appended = harness.store.append(fence.value.handle, {
-            kind: QUEUE_PARK_RECORD_KIND,
-            recordKey: queueParkRecordKey(ref),
-            payload: park as never,
-          });
-          expect(appended.ok).toBe(true);
-        } finally {
-          harness.store.releaseFence(fence.value.handle);
-        }
-      }
-      writeFileSync(
-        eventsPath,
-        `${openedLine(ref, "acceptance-maint-opened")}${frameLine(
-          {
-            sequence: 2,
-            eventKey: "acceptance-maint-paused",
-            kind: PAUSED_KIND,
-            writer: DISPATCH_WRITER,
-            occurredAt: CAPSULE_NOW,
-            payload: { cause: "maintenance", startedAt: now, episodeId, until },
-          },
-          ref,
-        )}`,
-        "utf8",
+      world.seed();
+      const folder = join(
+        world.checkout,
+        "doc",
+        "changes",
+        "2026-11",
+        `2026-11-12--${ref}--pause-acceptance`,
       );
+      mkdirSync(folder, { recursive: true });
+      const eventsPath = join(folder, "events.jsonl");
+      expect((await world.run(["--json", "queue", "add", ref])).exit).toBe(0);
+      const until = new Date(Date.parse(world.clock.nowIso()) + 2_000).toISOString();
 
-      await harness.run(["--json", "dispatch", ref]);
+      const stop = await world.run([
+        "--json",
+        "dispatch",
+        "stop",
+        ref,
+        "--cause",
+        "maintenance",
+        "--until",
+        until,
+      ]);
+      expect(stop.exit).toBe(0);
+      const stopData = dataRecord(stop.envelope?.data);
+      expect(stopData.cause).toBe("maintenance");
+      expect(stopData.until).toBe(until);
+      expect(stopData.preservation).toBe("session-state-not-preserved");
+      const episodeId = typeof stopData.episodeId === "string" ? stopData.episodeId : "";
+      expect(episodeId.length).toBeGreaterThan(0);
 
-      const parks = readParks(harness);
+      const parkedAfterStop = newestParkFor(readParks(world), ref);
+      expect(parkedAfterStop?.recoveryState).toBe("parked");
+      expect(parkedAfterStop?.cause).toBe("maintenance");
+      expect(parkedAfterStop?.preservation).toBe("session-state-not-preserved");
+      expect(parkedAfterStop?.until).toBe(until);
+      expect(parkedAfterStop?.episodeId).toBe(episodeId);
+
+      await world.run(["--json", "dispatch", ref]);
+
+      const parks = readParks(world);
       const recovered = newestParkFor(parks, ref);
       expect(recovered?.recoveryState).toBe("recovered");
       expect(recovered?.cause).toBe("maintenance");
       expect(recovered?.preservation).toBe("session-state-not-preserved");
       expect(recovered?.episodeId).toBe(episodeId);
-      expect(sessionResumeAttempts).toBe(0);
-      const preservedRecords = parks.filter(
-        (park) => park.ref === ref && park.preservation === "session-state-not-preserved",
-      );
-      expect(preservedRecords.length).toBeGreaterThanOrEqual(1);
+      expect(Date.parse(recovered?.recoveredAt ?? "")).toBeGreaterThanOrEqual(Date.parse(until));
+      expect(world.failingSessionResumes()).toBe(0);
 
       const parsed = parseCapsuleEvents(
         existsSync(eventsPath) ? readFileSync(eventsPath, "utf8") : "",
       );
       expect(parsed.ok).toBe(true);
       const frames = parsed.ok ? parsed.events : [];
+      const paused = frames.filter((event) => event.kind === PAUSED_KIND);
       const resumed = frames.filter((event) => event.kind === RESUMED_KIND);
+      expect(paused).toHaveLength(1);
       expect(resumed).toHaveLength(1);
+      const pausedPayload = dataRecord(paused[0]?.payload);
       const resumedPayload = dataRecord(resumed[0]?.payload);
+      expect(pausedPayload.cause).toBe("maintenance");
+      expect(pausedPayload.until).toBe(until);
+      expect(pausedPayload.episodeId).toBe(episodeId);
+      expect(resumedPayload.episodeId).toBe(episodeId);
       expect(resumedPayload.preservation).toBe("session-state-not-preserved");
+      expect(RESUMED_BY_VALUES).toContain(String(resumedPayload.resumedBy));
     } finally {
-      harness.dispose();
+      world.dispose();
+    }
+  }, 60_000);
+
+  test("the owning invocation sources the maintenance wait and holds the session until the declared end", async () => {
+    const state = createDispatchState("gh557-maint-wait");
+    const scripted = createScriptedHarness({ sessionId: "ses-wait-1" });
+    try {
+      const ref = "GH-5691";
+      seedDispatchLane(state.store, {
+        ref,
+        repository: "github.com/owner/repo",
+        sessionId: "ses-wait-1",
+      });
+      let nowMs = Date.parse("2026-11-12T06:30:00.000Z");
+      const until = "2026-11-12T06:31:00.000Z";
+      const park: QueueParkRecord = {
+        schema: "delivery.queue.park.v1",
+        ref,
+        repository: "github.com/owner/repo",
+        cause: "maintenance",
+        conditionType: "provider-window",
+        condition: { type: "provider-window", expiresAt: until },
+        recheckMs: 60_000,
+        evaluatedAt: new Date(nowMs).toISOString(),
+        recoveryState: "parked",
+        until,
+        graceDeadline: "2026-11-12T06:30:20.000Z",
+        windowEnd: until,
+        stoppedAt: new Date(nowMs).toISOString(),
+        preservation: "preserved",
+        episodeId: "pause-maintenance-GH-5691-acceptance",
+        recordedAt: new Date(nowMs).toISOString(),
+      };
+      const parks = [park];
+      const recoveries: QueueParkRecord[] = [];
+      const resumeFrames: string[] = [];
+      let spawnAt: string | undefined;
+      const harness: HarnessSessionPort = {
+        ...scripted.port,
+        spawn: async (input) => {
+          spawnAt = new Date(nowMs).toISOString();
+          return scripted.port.spawn(input);
+        },
+      };
+      const ports: DispatchPorts = {
+        store: state.store,
+        fenceToken: state.fenceToken,
+        harness,
+        harnessKind: "opencode",
+        descriptor: { kind: "host", workDirectory: state.root, environment: [] },
+        prompt: "deliver GH-5691",
+        ref,
+        evidenceClass: "pilot",
+        repository: "github.com/owner/repo",
+        handoverState: "dual-run",
+        nowIso: () => new Date(nowMs).toISOString(),
+        newAttemptId: () => "attempt-gh557-wait",
+        newDivergenceId: () => "DIV-gh557-wait",
+        readTruth: async () => readsFrom(),
+        claimLease: () => ({
+          ok: true as const,
+          leaseId: "lease-gh557-wait",
+          heartbeatAt: new Date(nowMs).toISOString(),
+        }),
+        releaseLease: () => true,
+        phaseLedger: { completed: 3, total: 9, variant: "full" as const },
+        waitForCadence: (cadenceMs: number) => {
+          nowMs += cadenceMs;
+          return { promise: Promise.resolve(), cancel: () => {} };
+        },
+        peak: {
+          watchEnabled: false,
+          rulesFor: () => undefined,
+          parks: () => parks,
+          recoverParks: () => ({ ok: true as const }),
+          unexpiredStandingPark: () => undefined,
+          stop: async () => "preserved" as const,
+          appendPark: (record) => {
+            parks.push(record);
+            return true;
+          },
+          appendRecovery: (record) => {
+            recoveries.push(record);
+            parks.push(record);
+            return true;
+          },
+          appendResumeFrame: ({ resumedBy }) => {
+            resumeFrames.push(resumedBy ?? "");
+          },
+          holdActive: () => false,
+          newEpisodeId: () => "episode-maint",
+          branch: () => "main-tools",
+          resumeSession: async () => true,
+          reenter: async () => true,
+          restartCount: () => 0,
+          restartBound: () => 3,
+          economics: () => ({ prefillCost: null, uniqueProgress: null }),
+          recoveryAdmission: "budget-only",
+          escalate: () => {},
+        },
+      };
+      const result = await runDispatch(ports);
+      expect(result.ok).toBe(true);
+      expect(spawnAt).toBeDefined();
+      expect(Date.parse(spawnAt ?? "")).toBeGreaterThanOrEqual(Date.parse(until));
+      expect(recoveries.some((record) => record.recoveryState === "recovered")).toBe(true);
+      expect(resumeFrames).toEqual(["window-end"]);
+    } finally {
+      state.dispose();
     }
   }, 60_000);
 });
@@ -741,7 +987,8 @@ describe("V5 AC-05 an owner-hold park survives every automatic pass until the op
 
       const parkBefore = newestParkFor(readParks(harness), ref);
       expect(parkBefore?.recoveryState).toBe("parked");
-      const parkBytesBefore = JSON.stringify(parkBefore ?? null);
+      if (parkBefore === undefined) throw new Error("expected an owner-hold park");
+      const parkBytesBefore = JSON.stringify(parkBefore);
 
       await harness.run(["--json", "dispatch", ref]);
       await harness.run(["--json", "dispatch", ref]);
@@ -749,6 +996,79 @@ describe("V5 AC-05 an owner-hold park survives every automatic pass until the op
       const parkAfter = newestParkFor(readParks(harness), ref);
       expect(JSON.stringify(parkAfter ?? null)).toBe(parkBytesBefore);
       expect(parkAfter?.recoveryState).toBe("parked");
+
+      // The recheck interval has elapsed across the automatic passes; a queue
+      // mutation's recovery pass (no lease held on the repository) must still
+      // leave the owner-hold record byte-unchanged.
+      expect((await harness.run(["--json", "queue", "add", "GH-5699"])).exit).toBe(0);
+      expect(JSON.stringify(newestParkFor(readParks(harness), ref) ?? null)).toBe(parkBytesBefore);
+
+      const afterRecheckMs = Date.parse(harness.clock.nowIso());
+      const evaluation = evaluateParkRecord(parkBefore, afterRecheckMs, {
+        providerAvailable: true,
+        leaseHeldRepositories: [],
+      });
+      expect(evaluation.state).toBe("active");
+      expect(evaluation.cause).toBe("owner-hold");
+
+      const resumeCalls: string[] = [];
+      const reenterCalls: number[] = [];
+      const windowOutcome = await evaluateDispatchPeakResume({
+        ref,
+        parks: () => readParks(harness),
+        rulesFor: () => undefined,
+        nowMs: afterRecheckMs + 3_600_000,
+        nowIso: () => new Date(afterRecheckMs + 3_600_000).toISOString(),
+        holdActive: () => false,
+        sessionRef: "ses-oh-2",
+        branch: "main-tools",
+        restartCount: 0,
+        restartBound: 3,
+        economics: { prefillCost: null, uniqueProgress: null },
+        resumeSession: async (input) => {
+          resumeCalls.push(input.sessionRef);
+          return true;
+        },
+        reenter: async ({ ordinal }) => {
+          reenterCalls.push(ordinal);
+          return true;
+        },
+        escalate: () => undefined,
+      });
+      expect(windowOutcome.outcome).toBe("none");
+      expect(resumeCalls).toEqual([]);
+      expect(reenterCalls).toEqual([]);
+
+      const daemonRecovery = await import("../../packages/core/src/domain/daemon-reconcile");
+      const daemonAppends: QueueParkRecord[] = [];
+      const daemonFrames: unknown[] = [];
+      const daemonPass = await daemonRecovery.runDaemonStartParkRecovery({
+        parks: readParks(harness),
+        nowMs: afterRecheckMs + 3_600_000,
+        nowIso: () => new Date(afterRecheckMs + 3_600_000).toISOString(),
+        holdActive: false,
+        sessionRefOf: () => "ses-oh-2",
+        branchOf: () => "main-tools",
+        restartCountOf: () => 0,
+        restartBound: () => 3,
+        economicsOf: () => ({ prefillCost: null, uniqueProgress: null }),
+        appendRecovery: (record) => {
+          daemonAppends.push(record);
+          return true;
+        },
+        appendResumeFrame: (input) => {
+          daemonFrames.push(input);
+        },
+        resumeSession: async () => true,
+        reenterLane: async () => true,
+        escalateExhaustion: () => undefined,
+      });
+      expect(daemonPass.resumed).toEqual([]);
+      expect(daemonPass.recovered).toEqual([]);
+      expect(daemonPass.skippedOwnerHold).toContain(ref);
+      expect(daemonAppends).toEqual([]);
+      expect(daemonFrames).toEqual([]);
+      expect(JSON.stringify(newestParkFor(readParks(harness), ref) ?? null)).toBe(parkBytesBefore);
 
       const framesWhileHeld = parseCapsuleEvents(
         existsSync(eventsPath) ? readFileSync(eventsPath, "utf8") : "",
@@ -1070,4 +1390,98 @@ describe("V7 AC-06 a stop close and a resume close serialize on the same capsule
     const eventKeys = parsed.events.map((event) => event.eventKey);
     expect(new Set(eventKeys).size).toBe(eventKeys.length);
   }, 30_000);
+});
+
+/* ------------------------------------------------------------------ */
+/* V8 — AC-06: an automatic peak-window park's paused frame.           */
+/* ------------------------------------------------------------------ */
+
+const PEAK_ACCEPTANCE_CONFIG = `${DEFAULT_MODE_PROVIDER_PROFILES_CONFIG}`
+  .replace(
+    `      base:
+        tier: build`,
+    `      base:
+        tier: build
+        peakWindows:
+          graceSeconds: 5
+          windows:
+            - { timezone: UTC, startSecondsOfDay: 21600, endSecondsOfDay: 36001, multiplier: 2, bufferBeforeSeconds: 5, bufferAfterSeconds: 5 }`,
+  )
+  .concat("lane:\n  liveness-interval: 1000\n  restart-budget: 3\n  disable-worktrees: true\n");
+
+const admissionBeforeWindowClock = (admissionIso: string, watchStartIso: string) => {
+  const admissionMs = Date.parse(admissionIso);
+  let watchMs = Date.parse(watchStartIso);
+  return {
+    clock: {
+      nowMs: () => admissionMs,
+      nowIso: () => new Date(watchMs).toISOString(),
+    },
+    runCadenceWait: (cadenceMs: number) => {
+      watchMs += cadenceMs;
+      return { promise: Promise.resolve(), cancel: () => {} };
+    },
+  };
+};
+
+describe("V8 AC-06 an automatic peak-window park writes its delivery.paused frame to the ref's capsule", () => {
+  test("a window-open run-path park appends one delivery.paused frame with cause, until and episodeId", async () => {
+    const ref = "GH-5591";
+    const origin = "https://github.com/owner/repo.git";
+    const brandResult = resolveBrandIdentity({ workingName: "delivery-os" });
+    if (!brandResult.ok) throw new Error("brand resolution failed");
+    const brand = brandResult.value;
+    const root = makeHarnessHome("gh557-auto-park-frame");
+    let harness: ReturnType<typeof createProductionQueueHarness> | undefined;
+    try {
+      const checkout = makeCheckout(root, "checkout", origin);
+      const folder = join(
+        checkout.directory,
+        "doc",
+        "changes",
+        "2026-11",
+        `2026-11-08--${ref}--pause-acceptance`,
+      );
+      mkdirSync(folder, { recursive: true });
+      const eventsPath = join(folder, "events.jsonl");
+      writeFileSync(
+        join(checkout.directory, brand.configDirectoryName, PROVIDER_PROFILES_CONFIG_FILE),
+        PEAK_ACCEPTANCE_CONFIG,
+      );
+      harness = createProductionQueueHarness({
+        label: "gh557-auto-park-frame",
+        workingDirectory: checkout.directory,
+        originUrl: origin,
+        ...admissionBeforeWindowClock("2026-11-08T05:59:50.000Z", "2026-11-08T10:00:00.000Z"),
+      });
+      expect((await harness.run(["queue", "add", ref, "--json"])).exitCode).toBe(0);
+      await harness.run(["dispatch", ref, "--json"]);
+
+      const parks = readQueueParks(harness.store);
+      expect(parks.ok).toBe(true);
+      if (!parks.ok) return;
+      const parked = parks.records.find(
+        (record) =>
+          record.ref === ref && record.cause === "peak-window" && record.recoveryState === "parked",
+      );
+      expect(parked).toBeDefined();
+
+      const parsed = parseCapsuleEvents(
+        existsSync(eventsPath) ? readFileSync(eventsPath, "utf8") : "",
+      );
+      expect(parsed.ok).toBe(true);
+      const frames = parsed.ok ? parsed.events : [];
+      const paused = frames.filter((event) => event.kind === PAUSED_KIND);
+      expect(paused).toHaveLength(1);
+      const payload = dataRecord(paused[0]?.payload);
+      expect(payload.cause).toBe("peak-window");
+      expect(payload.until).toBe(parked?.until);
+      expect(payload.episodeId).toBe(parked?.episodeId);
+      expect(paused[0]?.writer).toBe(DISPATCH_WRITER);
+      expect(paused[0]?.workItemRef).toBe(ref);
+    } finally {
+      harness?.dispose();
+      removeHome(root);
+    }
+  }, 60_000);
 });
