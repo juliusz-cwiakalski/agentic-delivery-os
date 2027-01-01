@@ -442,3 +442,15 @@ notes:
       obligations, re-run the battery.
     type: info
     date: "2027-01-01"
+  - text: >-
+      Quality-gates battery (`jaiship verify gates GH-557 --quality-gates`)
+      recorded `gate.outcome` seq 381, verdict pass, gates 8/8 at head
+      37b27c00b; aggregate ts-aggregate 18840 selected / 18840 executed /
+      18840 passed, 0 failed, 0 skipped; eventKey
+      91d1118314d6b3abe115ad884c0d6067e26346e35be405a491b38d60fdf2cf99;
+      evidence 4bae0d4ebdc67994d99b8b9e66d5a77c99619f0943e0231cf5b79d922781b1b4;
+      log tmp/run-logs-runner/2027-01-01/160900-verify-gates-gh557-quality-gates.log.
+      Candidate obligations PROOF-01..12 fresh PASS at 37b27c00b (base leg
+      unattempted recorded with its reason). Gates state complete -> dod.
+    type: info
+    date: "2027-01-01"
