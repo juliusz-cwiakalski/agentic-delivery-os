@@ -21,6 +21,7 @@ import {
   type DispatchLogData,
   type DispatchResolveData,
   type DispatchStatusData,
+  type DispatchStopAllData,
   type DispatchStopData,
   type DispatchSummaryData,
   type DispatchWaveData,
@@ -320,6 +321,26 @@ export const renderDispatchStatusText = (data: DispatchStatusData): string => {
 /** `dispatch stop` success output: one human line (GH-413 DM-8). */
 export const renderDispatchStopText = (data: DispatchStopData): string =>
   `stopped ${data.ref} cause=${data.cause} until=${data.until ?? "none"} episode=${data.episodeId} preservation=${data.preservation}\n`;
+
+/**
+ * `dispatch stop --all` output (GH-557 AC-03): exactly one line per live lane,
+ * printed after the decisions — a lane the report says is running was never
+ * signalled.
+ */
+export const renderDispatchStopAllText = (data: DispatchStopAllData): string => {
+  const lines = data.lanes.map((lane) => {
+    if (lane.outcome === "parked") {
+      return `ref=${lane.ref} parked cause=${data.cause} episode=${lane.episodeId ?? ""}${
+        data.until === undefined ? "" : ` until=${data.until}`
+      }`;
+    }
+    if (lane.outcome === "refused") {
+      return `ref=${lane.ref} refused ${lane.detail ?? "the lane answered a delivered refusal"}`;
+    }
+    return `ref=${lane.ref} left running ${lane.outcome}`;
+  });
+  return `${lines.join("\n")}\n`;
+};
 
 /** `is-delivering` as the declared key=value set. */
 export const renderDispatchDeliveringText = (data: DispatchDeliveringData): string => {

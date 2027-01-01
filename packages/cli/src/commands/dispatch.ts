@@ -38,6 +38,7 @@ import {
   type DispatchOperatorStopCause,
   type DispatchResolveData,
   type DispatchStatusData,
+  type DispatchStopAllData,
   type DispatchStopData,
   type DispatchSummaryData,
   type DispatchWaveData,
@@ -52,6 +53,7 @@ import {
   renderDispatchLogText,
   renderDispatchResolveText,
   renderDispatchStatusText,
+  renderDispatchStopAllText,
   renderDispatchStopText,
   renderDispatchSummaryText,
   renderDispatchText,
@@ -67,6 +69,19 @@ export type DispatchStopRuntime = {
     readonly until?: string;
   }) => Promise<
     | { readonly ok: true; readonly data: DispatchStopData }
+    | { readonly ok: false; readonly error: DispatchRuntimeFailure }
+  >;
+  /**
+   * The `--all` enumeration (GH-557 AC-03): the composition enumerates the
+   * product's live lanes and decides each before any signal; the command owns
+   * the grammar and the one-line-per-lane report. Absent keeps the accepted
+   * `--all` grammar on the typed unwired refusal.
+   */
+  readonly all?: (input: {
+    readonly cause: DispatchOperatorStopCause;
+    readonly until?: string;
+  }) => Promise<
+    | { readonly ok: true; readonly data: DispatchStopAllData }
     | { readonly ok: false; readonly error: DispatchRuntimeFailure }
   >;
 };
@@ -297,6 +312,10 @@ const isStopData = (data: unknown): data is DispatchStopData =>
   typeof data === "object" &&
   data !== null &&
   (data as { readonly query?: unknown }).query === "stop";
+
+/** The `--all` report shares the stop query and carries the `all` marker (GH-557). */
+const isStopAllData = (data: unknown): data is DispatchStopAllData =>
+  isStopData(data) && (data as { readonly all?: unknown }).all === true;
 
 const isResolveData = (data: unknown): data is DispatchResolveData =>
   typeof data === "object" &&
@@ -536,6 +555,7 @@ export const createDispatchCommandDefinition = (
       if (isWaveData(data)) return renderDispatchWaveText(data);
       if (isAttemptsData(data)) return renderDispatchAttemptsText(data);
       if (isStatusData(data)) return renderDispatchStatusText(data);
+      if (isStopAllData(data)) return renderDispatchStopAllText(data);
       if (isStopData(data)) return renderDispatchStopText(data);
       if (isDeliveringData(data)) return renderDispatchDeliveringText(data);
       if (isLogData(data)) return renderDispatchLogText(data);
@@ -670,11 +690,17 @@ export const createDispatchCommandDefinition = (
           return failure("input.value.rejected", "until-required");
         }
         if (all) {
-          // The admitted --all grammar is executed by the stop-composition
-          // enumeration wired beside the stop runtime; until that wiring lands
-          // the accepted grammar answers the typed refusal and signals
-          // nothing.
-          return failure("input.value.rejected", "stop-all-unwired");
+          if (runtime.stop.all === undefined) {
+            // The admitted --all grammar is executed by the stop-composition
+            // enumeration; a runtime without it answers the typed refusal and
+            // signals nothing.
+            return failure("input.value.rejected", "stop-all-unwired");
+          }
+          const result = await runtime.stop.all({
+            cause: stopCause,
+            ...(typeof until === "string" ? { until } : {}),
+          });
+          return result.ok ? { data: result.data } : runtimeFailureOf(result.error);
         }
         const result = await runtime.stop.stop({
           ref: second as string,

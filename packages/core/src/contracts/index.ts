@@ -1620,6 +1620,7 @@ export {
   DISPATCH_OPERATOR_PROBE_VALUES,
   DISPATCH_OPERATOR_QUERIES,
   DISPATCH_OPERATOR_STOP_CAUSES,
+  DISPATCH_STOP_ALL_LANE_OUTCOMES,
   DISPATCH_PROBE_TOLERANCE_MS,
   DISPATCH_PROBE_VERDICTS,
   DISPATCH_SESSION_ACTIVITY_STATES,
@@ -1652,6 +1653,9 @@ export {
   type DispatchStatusGateStopFact,
   type DispatchStatusLanePushFact,
   type DispatchStatusParkFact,
+  type DispatchStopAllData,
+  type DispatchStopAllLaneOutcome,
+  type DispatchStopAllLaneReport,
   type DispatchStopData,
 } from "./dispatch-operator.js";
 // The `delivery.doctor.v1` vocabulary (GH-224 F-2, DM-1..DM-8): constants and

@@ -385,13 +385,48 @@ export type DispatchStopData = {
   readonly capsule?: CapsuleDisclosure;
 };
 
+/** The closed per-lane outcome set of one `--all` report (GH-557 AC-03). */
+export const DISPATCH_STOP_ALL_LANE_OUTCOMES = [
+  "parked",
+  "commit-in-flight",
+  "harness-cannot-preserve",
+  "refused",
+] as const;
+
+export type DispatchStopAllLaneOutcome = (typeof DISPATCH_STOP_ALL_LANE_OUTCOMES)[number];
+
+/** One live lane's decision in a `--all` report (GH-557 AC-03). */
+export type DispatchStopAllLaneReport = {
+  readonly ref: string;
+  readonly outcome: DispatchStopAllLaneOutcome;
+  /** The parked episode identity; present exactly on `parked`. */
+  readonly episodeId?: string;
+  /** The delivered refusal summary; present exactly on `refused`. */
+  readonly detail?: string;
+};
+
+/**
+ * `dispatch stop --all --cause <cause> [--until <iso>]` (GH-557 AC-03): the
+ * per-lane decision record. Decisions complete for every live lane before any
+ * signal, so nothing is signalled that the report says is running.
+ */
+export type DispatchStopAllData = {
+  readonly query: "stop";
+  readonly all: true;
+  readonly cause: DispatchOperatorStopCause;
+  /** The declared end; present exactly on the expiry-carrying causes. */
+  readonly until?: string;
+  readonly lanes: readonly DispatchStopAllLaneReport[];
+};
+
 /** Any operator answer payload; the `query` member is the only discriminator. */
 export type DispatchOperatorData =
   | DispatchStatusData
   | DispatchLogData
   | DispatchDeliveringData
   | DispatchLastMessageData
-  | DispatchStopData;
+  | DispatchStopData
+  | DispatchStopAllData;
 
 /* ------------------------------------------------------------------------- */
 /* The injected read seams (API-8, API-9, API-10).                            */

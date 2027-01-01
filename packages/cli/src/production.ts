@@ -571,6 +571,9 @@ import type {
   CapsuleProducerRequest,
   CapsuleReviewArtifact,
   CapsuleReviewArtifactsReadResult,
+  DispatchLaneRecord,
+  DispatchOperatorStopCause,
+  DispatchStopAllLaneReport,
   DispatchWorktreeRecoveryRefusalReason,
   WorkflowGuardFactObservation,
   WorkflowGuardFactSource,
@@ -14551,48 +14554,53 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * `stop` member and the operator surface spread this same factory, so the
      * single terminate call, the one park append and the delivered refusals are
      * shared. The automatic in-lane peak watch's own stop closure is a different
-     * member and stays unchanged.
+     * member and stays unchanged. GH-557 adds the `--all` enumeration over the
+     * same ports: every live lane is decided before any signal.
      */
     const composeStopRuntime = (input: {
       readonly killGraceMs: number;
       readonly terminate: HarnessSessionPort["terminate"];
-    }): NonNullable<DispatchCommandRuntime["stop"]> => ({
-      stop: async ({ ref, cause, until }) => {
-        const outcome = await executeDispatchStop(
-          {
-            resolveRepository: stopRepositoryFor,
-            lanes: () => {
-              const read = readDispatchLanes(store);
-              return read.ok ? read.records : [];
-            },
-            parks: () => {
-              const read = readQueueParks(store);
-              return read.ok ? read.records : [];
-            },
-            terminate: async ({ handle, graceMs }) => {
-              if (input.terminate === undefined) {
-                return { ok: false, terminated: false };
+    }): NonNullable<DispatchCommandRuntime["stop"]> => {
+      const stopPorts = () => ({
+        resolveRepository: stopRepositoryFor,
+        lanes: () => {
+          const read = readDispatchLanes(store);
+          return read.ok ? read.records : [];
+        },
+        parks: () => {
+          const read = readQueueParks(store);
+          return read.ok ? read.records : [];
+        },
+        terminate: async ({ handle, graceMs }: {
+          readonly handle: HarnessSessionHandle;
+          readonly graceMs: number;
+        }) => {
+          if (input.terminate === undefined) {
+            return { ok: false, terminated: false };
+          }
+          const result = await input.terminate({ handle, graceMs });
+          return result.ok
+            ? {
+                ok: true,
+                terminated: result.value.terminated,
+                escalated: result.value.escalated,
+                reaped: result.value.reaped,
               }
-              const result = await input.terminate({ handle, graceMs });
-              return result.ok
-                ? {
-                    ok: true,
-                    terminated: result.value.terminated,
-                    escalated: result.value.escalated,
-                    reaped: result.value.reaped,
-                  }
-                : { ok: false, terminated: false };
-            },
-            appendPark: appendQueueParkRecord,
-            newEpisodeId: (target, stopCause) =>
-              stopCause === "peak-window"
-                ? `peak-${target}-${newFenceToken()}`
-                : `pause-${stopCause}-${target}-${newFenceToken()}`,
-            profileGraceMsFor: peakProfileGraceMsFor,
-            killGraceMs: input.killGraceMs,
-            mainCheckout: cwd,
-            capsule: pauseCapsule,
-          },
+            : { ok: false, terminated: false };
+        },
+        appendPark: appendQueueParkRecord,
+        newEpisodeId: (target: string, stopCause: DispatchOperatorStopCause) =>
+          stopCause === "peak-window"
+            ? `peak-${target}-${newFenceToken()}`
+            : `pause-${stopCause}-${target}-${newFenceToken()}`,
+        profileGraceMsFor: peakProfileGraceMsFor,
+        killGraceMs: input.killGraceMs,
+        mainCheckout: cwd,
+        capsule: pauseCapsule,
+      });
+      const runStop = (ref: string, cause: DispatchOperatorStopCause, until: string | undefined) =>
+        executeDispatchStop(
+          stopPorts(),
           {
             ref,
             cause,
@@ -14601,18 +14609,115 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             nowMs: nowMs(),
           },
         );
-        return outcome.ok
-          ? { ok: true, data: outcome.data }
-          : {
+      return {
+        stop: async ({ ref, cause, until }) => {
+          const outcome = await runStop(ref, cause, until);
+          return outcome.ok
+            ? { ok: true, data: outcome.data }
+            : {
+                ok: false,
+                error: {
+                  kind: outcome.kind,
+                  code: outcome.code,
+                  ...(outcome.summary === undefined ? {} : { summary: outcome.summary }),
+                },
+              };
+        },
+        // GH-557 AC-03: every live lane is decided before any signal — a live
+        // change lock for the ref is `commit-in-flight`, a harness that
+        // declares no terminate capability (or whose stop stays unconfirmed)
+        // is `harness-cannot-preserve` — and only parkable lanes are signalled
+        // through the same ports the per-ref stop uses. The report carries
+        // exactly one entry per live lane after the decisions.
+        all: async ({ cause, until }) => {
+          const resolution = resolveProductionHarnessSettings();
+          if (!resolution.ok) {
+            return {
               ok: false,
               error: {
-                kind: outcome.kind,
-                code: outcome.code,
-                ...(outcome.summary === undefined ? {} : { summary: outcome.summary }),
+                kind: "input",
+                code: "input.value.rejected",
+                summary: `harness configuration rejected (${resolution.code})`,
               },
             };
-      },
-    });
+          }
+          const identity = resolveProductionRepository(undefined, { persist: false });
+          if (identity === undefined) {
+            return {
+              ok: false,
+              error: {
+                kind: "input",
+                code: "input.value.rejected",
+                summary: "repository identity is unresolvable",
+              },
+            };
+          }
+          const read = readDispatchLanes(store);
+          if (!read.ok) {
+            return {
+              ok: false,
+              error: { kind: "state", code: "state.read.failed" },
+            };
+          }
+          // The product's live lanes: the newest record per ref under this
+          // checkout's identity that is active with a session identity.
+          const newestByRef = new Map<string, DispatchLaneRecord>();
+          for (const record of read.records) {
+            if (record.repository !== identity) continue;
+            newestByRef.set(record.ref, record);
+          }
+          const live = [...newestByRef.values()].filter(
+            (record) => record.state === "active" && record.sessionId.length > 0,
+          );
+          const decided = live.map((record) => {
+            const lockAgeMs = changeLockPort.ageMs(changeLockFilePath(hostRoot, record.ref));
+            if (lockAgeMs !== undefined && lockAgeMs <= CHANGE_LOCK_STALENESS_MS) {
+              return { record, decision: "commit-in-flight" as const };
+            }
+            if (harnessFor(record.harnessKind).terminate === undefined) {
+              return { record, decision: "harness-cannot-preserve" as const };
+            }
+            return { record, decision: "parkable" as const };
+          });
+          const lanes: DispatchStopAllLaneReport[] = [];
+          for (const entry of decided) {
+            if (entry.decision !== "parkable") {
+              lanes.push({ ref: entry.record.ref, outcome: entry.decision });
+              continue;
+            }
+            const outcome = await runStop(entry.record.ref, cause, until);
+            if (outcome.ok) {
+              lanes.push({
+                ref: entry.record.ref,
+                outcome: "parked",
+                episodeId: outcome.data.episodeId,
+              });
+            } else if (
+              outcome.code === "queue.precondition.unmet" &&
+              (outcome.summary ?? "").includes("state=unconfirmed-terminate")
+            ) {
+              lanes.push({ ref: entry.record.ref, outcome: "harness-cannot-preserve" });
+            } else {
+              lanes.push({
+                ref: entry.record.ref,
+                outcome: "refused",
+                ...(outcome.summary === undefined ? {} : { detail: outcome.summary }),
+              });
+            }
+          }
+          return {
+            ok: true,
+            data: {
+              query: "stop",
+              all: true,
+              cause,
+              ...(until === undefined ? {} : { until }),
+              lanes,
+            },
+          };
+        },
+      };
+    };
 
     const dispatchComposition = (
       settings: HarnessSettings,
