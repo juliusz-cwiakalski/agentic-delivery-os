@@ -214,3 +214,15 @@ notes:
       folder never matches the delivered resolver scan.
     type: info
     date: "2027-01-01"
+  - text: >-
+      PH-06 (reconcile the operator guide and current-truth pages) complete:
+      steps PH-06-S01..S03 landed as b9c29d1da, 8a878087c, a860b11a9 (the
+      doc-syncer step landings swept the guide, the nine spec pages and the
+      GH-557 doc-conformance block together); docs and distribution guards
+      green (bun test tests/checks/doc-conformance.test.ts 346 pass; doc
+      distribution 97 in-scope docs, no drift; engine-first, owner-hold and
+      t5 current-truth suites pass). Deviation: `commit --from-phase PH-06`
+      refused commit.staging-blocked-untracked because the step-done
+      whole-worktree sweep had already committed all eleven declared paths.
+    type: info
+    date: "2027-01-01"
