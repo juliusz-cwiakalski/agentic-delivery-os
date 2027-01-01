@@ -471,3 +471,20 @@ notes:
       then run workflow next.
     type: info
     date: "2027-01-01"
+  - text: >-
+      Definition of done met at bd42dc996. Base legs recorded at merge base
+      f0223df7a for PROOF-01..11 (PROOF-01..05, 08, 09, 11 FAIL red as
+      expected; PROOF-06, 07 ERROR missing-symbol red; PROOF-10 PASS green);
+      PROOF-12 base leg ERROR (unresolved-import) from the acceptance run.
+      Candidate obligations PROOF-01..12 refreshed at bd42dc996 and all fresh
+      PASS with available evidence bodies (PROOF-01 dfe5e192..., PROOF-02/03
+      0ea61187..., PROOF-04 1d61eba6..., PROOF-05 bbe71f37..., PROOF-06
+      40aa2300..., PROOF-07 4f437ecc..., PROOF-08 421536ab..., PROOF-09
+      7e458d93..., PROOF-10 f4bd9c07..., PROOF-11 5c47e881..., PROOF-12
+      db0f035a...). `brief change GH-557` reports criteriaProved=true and
+      missing none; PROOF-13 is requiredForMerge=false and stays UNATTEMPTED
+      (the ts-aggregate gate is confirmed by the quality-gates outcome seq
+      381); every finding is settled, open items none, flags met, blockers
+      synchronized. DoD state complete -> pr.
+    type: info
+    date: "2027-01-01"
