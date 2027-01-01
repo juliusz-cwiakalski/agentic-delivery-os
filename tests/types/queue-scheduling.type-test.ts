@@ -58,6 +58,7 @@ type ParkCauseUnion = Expect<
     | "liveness-stall"
     | "quota-exhausted"
     | "balance-below-floor"
+    | "maintenance"
   >
 >;
 type ParkConditionUnion = Expect<

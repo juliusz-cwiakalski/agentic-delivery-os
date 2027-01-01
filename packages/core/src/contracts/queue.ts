@@ -19,6 +19,7 @@ import type {
   ContractConflictReason,
   ContractConflictVerdict,
 } from "./contract-conflicts.js";
+import type { CapsuleDisclosure } from "./capsule.js";
 import type { CredentialFailureReason } from "./credentials.js";
 import type { EffectEvidence } from "./effects.js";
 import type {
@@ -185,7 +186,9 @@ export type QueueParkConditionType = (typeof QUEUE_PARK_CONDITION_TYPES)[number]
  * delivered five keep their position and spelling unchanged (DM-2, RSK-6).
  * GH-421 appends the two no-eligible-profile watch causes in seventh and
  * eighth position: `quota-exhausted` (until the limit reset) and
- * `balance-below-floor` (no expiry, no automatic resume).
+ * `balance-below-floor` (no expiry, no automatic resume). GH-557 appends the
+ * operator maintenance cause in ninth position: `maintenance` (until the
+ * operator-declared end, written by `dispatch stop` only).
  */
 export const QUEUE_PARK_CAUSES = [
   "provider-window",
@@ -196,6 +199,7 @@ export const QUEUE_PARK_CAUSES = [
   "liveness-stall",
   "quota-exhausted",
   "balance-below-floor",
+  "maintenance",
 ] as const;
 export type QueueParkCause = (typeof QUEUE_PARK_CAUSES)[number];
 
@@ -221,7 +225,9 @@ export type QueueBatteryOnlyParkCause = (typeof QUEUE_BATTERY_ONLY_PARK_CAUSES)[
  * type so its non-null re-entry instant has a declared home. GH-421 appends
  * `quota-exhausted` on the expiry-carrying `provider-window` type (until the
  * limit reset) and `balance-below-floor` on the no-expiry `provider-quota`
- * type (until absent, no automatic resume).
+ * type (until absent, no automatic resume). GH-557 appends `maintenance` on
+ * the expiry-carrying `provider-window` type with `until` at the
+ * operator-declared end.
  */
 export const QUEUE_PARK_CAUSE_CONDITION_PAIRS = [
   { cause: "provider-window", conditionType: "provider-window" },
@@ -232,6 +238,7 @@ export const QUEUE_PARK_CAUSE_CONDITION_PAIRS = [
   { cause: "liveness-stall", conditionType: "provider-window" },
   { cause: "quota-exhausted", conditionType: "provider-window" },
   { cause: "balance-below-floor", conditionType: "provider-quota" },
+  { cause: "maintenance", conditionType: "provider-window" },
 ] as const satisfies readonly {
   readonly cause: QueueParkCause;
   readonly conditionType: QueueParkConditionType;
@@ -380,6 +387,17 @@ export type QueueLaneIdleReason = (typeof QUEUE_LANE_IDLE_REASONS)[number];
 
 /** A parked reason is the template over the closed cause set. */
 export type QueueParkedReason = `parked:${QueueParkCause}`;
+
+/**
+ * The lane's open pause (GH-557 AC-08): the active park's cause and start with
+ * the declared end where the park carries one. Projected from the same
+ * schedule parks the delivered fold reads; absent renders byte-identically.
+ */
+export type QueueLaneOpenPause = {
+  readonly cause: QueueParkCause;
+  readonly startedAt: string;
+  readonly until?: string;
+};
 
 /** A blocking reason names a scheduler hold, a gate reason, or a condition id. */
 export const QUEUE_BLOCKING_REASONS = [
@@ -765,6 +783,8 @@ export type QueueParkProjection = {
   readonly clearObservedAt?: string;
   readonly recoveryState: QueueParkRecoveryState;
   readonly clearedAt?: string;
+  /** The park's stop instant (GH-557): the open-pause fact's start field. */
+  readonly stoppedAt?: string;
 };
 
 /** One bounded finding (report-only on reads). */
@@ -985,6 +1005,8 @@ export type QueueReleaseData = {
   readonly result: QueueReleaseResult;
   readonly lease?: QueueClaimLease;
   readonly park?: QueueParkProjection;
+  /** The pause-close frame disclosure (GH-557 AC-06), when a producer closed one. */
+  readonly capsule?: CapsuleDisclosure;
   readonly degraded: readonly QueueDegradationReason[];
 };
 
@@ -1019,6 +1041,18 @@ export type QueueLane = {
    * record's `until`; absent otherwise, never inferred and never defaulted.
    */
   readonly until?: string;
+  /**
+   * The open pause (GH-557 AC-08): the active park's cause and start with the
+   * declared end where one stands, for every cause. Absent without an active
+   * park — never inferred, never defaulted.
+   */
+  readonly openPause?: QueueLaneOpenPause;
+  /**
+   * Parked time (GH-557 AC-08): whole milliseconds from the open pause's start
+   * to the fold's clock, for every cause including `parked:maintenance`.
+   * Absent without an open pause or a supplied clock.
+   */
+  readonly parkedMs?: number;
   readonly restarts: number | null;
   readonly amplification: number | null;
   readonly amplificationWarning?: string;

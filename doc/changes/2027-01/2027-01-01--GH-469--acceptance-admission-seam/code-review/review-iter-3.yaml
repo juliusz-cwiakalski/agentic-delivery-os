@@ -1,0 +1,74 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-469
+branch: feat/GH-469/acceptance-admission-seam
+status: PASS
+summary: "Round 3 is a targeted delta re-review of the commits after the round-2 verdict ed7eba18b through head 65b5e2704 against contract revision 10 (bundle hash unchanged): the RFIND-19 fix in declaredAcceptanceTestPaths and its regression cases. The fix is verified: a declared phase path that covers a pinned proof path by folder prefix is now selected as the declared acceptance path, so a folder declaration tests/acceptance/ yields [\"tests/acceptance\"] and arms both runtime guards. Reproduced on the delivered head through the shipped commit composition with the acceptance-path facts computed by the delivered declaredAcceptanceTestPaths: a coder commit editing the suite file is refused commit.atomic-abort with HEAD unmoved; a coder commit touching only implementation is refused by the commit-order arm while the acceptance-author phase records no done step and admitted once it does; the acceptance author's own suite commit is admitted. The exact-file control is unchanged, the glob form stays refused by the declaration guard and its message stays accurate now that the folder form is armed end to end. No new finding. Known conservative edge, recorded and not raised: an over-broad declared folder that contains a pinned proof test (for example tests/) is selected as the acceptance path and refuses every coder change under it, failing closed until the declaration is narrowed. Recurrence evidence for the accepted RFIND-18 root cause, not a new finding: the fix landed inside c5f6d5ca1, a commit whose message records delivery complete."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+plan_status: ALL_STEPS_DONE
+plan_gaps:
+  OPEN_PHASES: []
+  EVIDENCE_MISSING: []
+  SCOPE_DEVIATION: []
+  DECLARED_BUT_UNTOUCHED: []
+resolved_verified:
+  - rfind: RFIND-19
+    verdict: fixed
+    evidence: "declaredAcceptanceTestPaths selects by exact pin or folder-prefix acceptancePathMatches coverage (acceptance-guard.ts:235); folder tests/acceptance/ yields [\"tests/acceptance\"]; coder write and pre-step coder commit refused, author admitted, both through the pure guards and the shipped commit composition; acceptance-author-guard suite 27 pass; PROOF-04, PROOF-05 and PROOF-09 removal mutations killed."
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings: []
+evidence:
+  base: f0223df7af5f0ae6336cd86d3203c06f14a22e2e
+  reviewed_head: "65b5e270464f54dbf2df76ac0553227c58e04746"
+  delta_since: ed7eba18b
+  bundle: "sha256:8ad3b8f6597c5a6146f9a0261ac708be9846987216865f64b430af2f7ee4e703"
+  contract_revision: 10
+  delta_files:
+    - packages/core/src/domain/acceptance-guard.ts
+    - tests/behaviour/acceptance-author-guard.test.ts
+  tests:
+    - command: "bun test --timeout 60000 tests/behaviour/acceptance-author-guard.test.ts"
+      result: "27 pass, 0 fail"
+    - command: "affected suites (lint-change, plan-validate, preflight, contract-write, commit-from-phase, step-done, bundle, doc and plugin checks; 16 files)"
+      result: "554 pass, 0 fail"
+    - command: "tests/structure/content-inventory.test.ts (the only other suite naming the selection or the guard)"
+      result: "14 pass, 0 fail"
+    - command: "jaiship lint change GH-469"
+      result: "exit 0, verdict pass"
+    - command: "jaiship plan validate GH-469"
+      result: "verdict=valid, exit 0"
+    - command: "jaiship preflight GH-469"
+      result: "exit 0, verdict pass, checks=8 misses=0"
+    - command: "jaiship obligation mutate GH-469 --id PROOF-04 --removal --role reviewer; --id PROOF-05; --id PROOF-09"
+      result: "3 killed, 0 survived"
+    - command: "pnpm lint; pnpm format:check; pnpm typecheck"
+      result: "all exit 0"
+    - command: "bun run scripts/checks/prompt-conformance.ts"
+      result: "19 prompts clean"
+    - command: "bun run tmp/tmpdir/review-r2/probe-commit.ts (shipped commit composition, facts from the delivered declaredAcceptanceTestPaths)"
+      result: "exact-file and folder declarations both refuse the coder commit, commit.atomic-abort, HEAD unmoved"
+    - command: "bun run tmp/tmpdir/review-r3/probe-order.ts (commit-order arm through the shipped composition, folder-scoped projected phase)"
+      result: "coder src-only commit refused while PH-01 open, admitted once PH-01-S01 done; acceptance-author suite commit admitted"
+    - command: "bun run tmp/tmpdir/review-r2/probe-r2.ts (pure guards)"
+      result: "folder tests/acceptance/ armed (coder refused, order refused); exact file unchanged; glob refused by the declaration guard; folder tests/ armed over-broad"
+  hygiene:
+    - "no locked sibling-lane path written (whole branch and delta)"
+    - "no absolute /home or /Users path added since round 2"
+    - "only GH-469 tracker refs in commit messages since round 2"
+  logs: tmp/tmpdir/review-r3/
+reviewed_at: "2027-01-01T11:01:21Z"
+next_step: PROCEED

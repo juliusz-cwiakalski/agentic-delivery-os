@@ -14,13 +14,17 @@ import {
   CAPSULE_MAX_BYTES,
   CAPSULE_MAX_EVENT_PAYLOAD_BYTES,
   CAPSULE_MAX_EVENTS,
+  CAPSULE_PAUSE_EPISODE_CAUSES,
   CAPSULE_PAYLOAD_FIELDS,
+  CAPSULE_V6_SCHEMA_ID,
   CAPSULE_WRITERS,
   deriveCapsuleEventKey,
   type CapsuleAppendResult,
   type CapsuleDisclosure,
   type CapsuleEvent,
   type CapsuleEventKind,
+  type CapsulePauseEpisodeCause,
+  type CapsulePauseResumedBy,
   type CapsulePayload,
   type CapsuleReadResult,
   type CapsuleRefusalCode,
@@ -306,6 +310,95 @@ export const capsuleStepEventKey = (input: {
   readonly ordinal: number;
 }): string =>
   deriveCapsuleEventKey([input.changeRef, input.step, input.operation, String(input.ordinal)]);
+
+/**
+ * The pause-frame producer helpers (GH-557 AC-06).
+ *
+ * One lane park episode of a closed lane-episode cause appends exactly one
+ * `delivery.paused` frame and its resume closes with exactly one
+ * `delivery.resumed` frame in the parked ref's own capsule, both under the
+ * additive v6 envelope with the `dispatch` writer and one shared episode id.
+ * The frames are pure builds: the caller supplies the episode id, the
+ * sequence, the clock stamp and the run identity, and the delivered append
+ * runtime owns the lock, the per-capsule sequences and the torn-tail rules.
+ * A failed append discloses non-gating beside the unchanged command outcome
+ * through `capsuleDisclosureOf`, including the classified
+ * `capsule.folder-absent` absence for a ref with no change folder.
+ */
+
+/** The pause episode id shared by the park record and both frames. */
+export const capsulePauseEpisodeId = (input: {
+  readonly ref: string;
+  readonly token: string;
+}): string => `pause-${input.ref}-${input.token}`;
+
+/** The deterministic pause event key: change + kind + episode. */
+export const capsulePauseEventKey = (changeRef: string, episodeId: string): string =>
+  deriveCapsuleEventKey([changeRef, "delivery.paused", episodeId]);
+
+/** The deterministic resume event key: change + kind + episode. */
+export const capsuleResumeEventKey = (changeRef: string, episodeId: string): string =>
+  deriveCapsuleEventKey([changeRef, "delivery.resumed", episodeId]);
+
+/** Build one `delivery.paused` frame (required cause/startedAt/episodeId; optional until). */
+export const buildCapsulePauseFrame = (input: {
+  readonly workItemRef: string;
+  readonly runId: string;
+  /** The durable sequence is assigned by the append runtime; direct builders may omit it. */
+  readonly sequence?: number;
+  readonly occurredAt: string;
+  readonly cause: CapsulePauseEpisodeCause;
+  readonly startedAt: string;
+  readonly episodeId: string;
+  readonly until?: string;
+}): CapsuleEvent => ({
+  schemaId: CAPSULE_V6_SCHEMA_ID,
+  sequence: input.sequence ?? 0,
+  eventKey: capsulePauseEventKey(input.workItemRef, input.episodeId),
+  workItemRef: input.workItemRef,
+  runId: input.runId,
+  kind: "delivery.paused",
+  writer: "dispatch",
+  occurredAt: input.occurredAt,
+  payload: {
+    cause: input.cause,
+    startedAt: input.startedAt,
+    episodeId: input.episodeId,
+    ...(input.until === undefined ? {} : { until: input.until }),
+  },
+});
+
+/** Build one `delivery.resumed` frame (required episodeId/endedAt/resumedBy; optional preservation). */
+export const buildCapsuleResumeFrame = (input: {
+  readonly workItemRef: string;
+  readonly runId: string;
+  /** The durable sequence is assigned by the append runtime; direct builders may omit it. */
+  readonly sequence?: number;
+  readonly occurredAt: string;
+  readonly episodeId: string;
+  readonly endedAt: string;
+  readonly resumedBy: CapsulePauseResumedBy;
+  readonly preservation?: string;
+}): CapsuleEvent => ({
+  schemaId: CAPSULE_V6_SCHEMA_ID,
+  sequence: input.sequence ?? 0,
+  eventKey: capsuleResumeEventKey(input.workItemRef, input.episodeId),
+  workItemRef: input.workItemRef,
+  runId: input.runId,
+  kind: "delivery.resumed",
+  writer: "dispatch",
+  occurredAt: input.occurredAt,
+  payload: {
+    episodeId: input.episodeId,
+    endedAt: input.endedAt,
+    resumedBy: input.resumedBy,
+    ...(input.preservation === undefined ? {} : { preservation: input.preservation }),
+  },
+});
+
+/** Whether a park cause is one of the closed lane-episode causes. */
+export const isCapsulePauseEpisodeCause = (value: string): value is CapsulePauseEpisodeCause =>
+  (CAPSULE_PAUSE_EPISODE_CAUSES as readonly string[]).includes(value);
 
 /** The one failure identity a caller-supplied event time takes (DEC-14, AC-26). */
 export const CALLER_TIME_FORBIDDEN_CODE = "change.event.time.forbidden" as const;

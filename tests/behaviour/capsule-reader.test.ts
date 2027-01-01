@@ -204,7 +204,7 @@ describe("TC-CAP-003 append-only reader guards", () => {
       for (const name of names) {
         expect(/truncate|repair|rewrite|compact|reorder/i.test(name)).toBe(false);
       }
-      expect(CAPSULE_EVENT_KINDS.length).toBe(17);
+      expect(CAPSULE_EVENT_KINDS.length).toBe(19);
     } finally {
       tree.cleanup();
     }
@@ -421,9 +421,11 @@ describe("GH-340 TC-10 additive trackerIdentity payload compatibility", () => {
       "delivery.capsule.event.v3",
       "delivery.capsule.event.v4",
       "delivery.capsule.event.v5",
+      "delivery.capsule.event.v6",
     ]);
-    expect(CAPSULE_EVENT_KINDS).toHaveLength(17);
-    expect(CAPSULE_WRITERS).toHaveLength(8);
+    expect(CAPSULE_EVENT_KINDS).toHaveLength(19);
+    expect(CAPSULE_WRITERS).toHaveLength(9);
+    expect(CAPSULE_WRITERS).toContain("dispatch");
     expect([...CAPSULE_PAYLOAD_FIELDS["closeout.step"].required]).toEqual(["stepId", "outcome"]);
     expect([...CAPSULE_PAYLOAD_FIELDS["step.done"].required]).toEqual(["step", "phase", "role"]);
     expect([...CAPSULE_PAYLOAD_FIELDS["closeout.step"].optional]).toContain("trackerIdentity");
@@ -515,5 +517,67 @@ describe("GH-340 TC-10 additive trackerIdentity payload compatibility", () => {
       expect(parsed.events[2]?.payload.trackerIdentity).toEqual(GH340_CAPSULE_TRACKER_IDENTITY);
       expect(parsed.events[3]?.payload.trackerIdentity).toEqual(GH340_CAPSULE_TRACKER_IDENTITY);
     }
+  });
+});
+
+// ===========================================================================
+// GH-557 — the reader accepts the v6 envelope beside v1–v5 and refuses an
+// unknown later envelope.
+// ===========================================================================
+import {
+  buildCapsulePauseFrame,
+  buildCapsuleResumeFrame,
+} from "../../packages/core/src/domain/capsule";
+
+describe("GH-557 the reader accepts the v6 pause frames beside v1–v5", () => {
+  test("v6 pause and resumed frames parse with their payloads beside delivered v1–v5 events", () => {
+    const pause = buildCapsulePauseFrame({
+      workItemRef: CAPSULE_REF,
+      runId: "run-gh557",
+      sequence: 2,
+      occurredAt: "2027-01-05T03:00:00.000Z",
+      cause: "owner-hold",
+      startedAt: "2027-01-05T03:00:00.000Z",
+      episodeId: "pause-GH-240-e1",
+    });
+    const resumed = buildCapsuleResumeFrame({
+      workItemRef: CAPSULE_REF,
+      runId: "run-gh557",
+      sequence: 3,
+      occurredAt: "2027-01-05T05:00:00.000Z",
+      episodeId: "pause-GH-240-e1",
+      endedAt: "2027-01-05T05:00:00.000Z",
+      resumedBy: "window-end",
+      preservation: "preserved",
+    });
+    const text = eventsText([
+      makeEvent(1, "capsule.opened", "closeout", payloadFor("capsule.opened")),
+      pause,
+      resumed,
+    ]);
+    const read = parseCapsuleEvents(text);
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.events.map((event) => event.schemaId)).toEqual([
+      "delivery.capsule.event.v1",
+      "delivery.capsule.event.v6",
+      "delivery.capsule.event.v6",
+    ]);
+    expect(read.events[1]?.kind).toBe("delivery.paused");
+    expect(read.events[1]?.writer).toBe("dispatch");
+    expect(read.events[1]?.payload).toEqual(pause.payload);
+    expect(read.events[2]?.kind).toBe("delivery.resumed");
+    expect(read.events[2]?.payload).toEqual(resumed.payload);
+  });
+
+  test("an envelope beyond the accepted set is refused", () => {
+    const event = makeEvent(1, "capsule.opened", "closeout", payloadFor("capsule.opened"), {
+      schemaId: "delivery.capsule.event.v7",
+    });
+    const read = parseCapsuleEvents(eventsText([event]));
+    expect(read.ok).toBe(false);
+    if (read.ok) return;
+    expect(read.code).toBe("capsule.malformed-line");
+    expect(read.detail).toBe("the schema id is not an accepted capsule event schema");
   });
 });

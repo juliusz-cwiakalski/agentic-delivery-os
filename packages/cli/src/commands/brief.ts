@@ -10,6 +10,7 @@
 import {
   type BundleReadReport,
   type ChangeBriefDefinitionOfDone,
+  type ChangeBriefOpenPause,
   type ChangeBriefPayload,
   changeBriefProjection,
   type OwnerAddOnReport,
@@ -109,6 +110,8 @@ export type ChangeBriefRuntime = {
     | Promise<readonly BriefConflictEntry[] | undefined>
     | readonly BriefConflictEntry[]
     | undefined;
+  /** The open pause read from the change's own capsule frames (GH-557); absent adds nothing. */
+  readonly readOpenPause?: (changeRef: string) => ChangeBriefOpenPause | undefined;
 };
 
 const CHANGE_REF = /^[A-Z][A-Z0-9]*-[0-9]+$/u;
@@ -149,6 +152,7 @@ const changeHandler = async (
   const reviewSeats = runtime.readReviewSeats?.(ref);
   const substitutedRounds = reviewSeats !== undefined && reviewSeats.ok ? reviewSeats.rounds : [];
   const conflicts = await runtime.readConflicts?.(ref);
+  const openPause = runtime.readOpenPause?.(ref);
   return {
     data: changeBriefProjection({
       document: read.document,
@@ -160,6 +164,7 @@ const changeHandler = async (
       ...(definitionOfDone === undefined ? {} : { definitionOfDone }),
       ...(substitutedRounds.length === 0 ? {} : { substitutedRounds }),
       ...(conflicts === undefined || conflicts.length === 0 ? {} : { conflicts }),
+      ...(openPause === undefined ? {} : { openPause }),
     }),
   };
 };

@@ -361,9 +361,12 @@ export {
   CAPSULE_RESIDUE_KINDS,
   CAPSULE_SCHEMA_ID,
   CAPSULE_SLUG_PATTERN,
+  CAPSULE_PAUSE_EPISODE_CAUSES,
+  CAPSULE_PAUSE_RESUMED_BY,
   CAPSULE_V2_SCHEMA_ID,
   CAPSULE_V3_SCHEMA_ID,
   CAPSULE_V4_SCHEMA_ID,
+  CAPSULE_V6_SCHEMA_ID,
   CAPSULE_WRITERS,
   type CapsuleAppendRequest,
   type CapsuleAppendResult,
@@ -402,6 +405,8 @@ export {
   type CapsuleMemoryRecord,
   type CapsuleOpenedPayload,
   type CapsulePayload,
+  type CapsulePauseEpisodeCause,
+  type CapsulePauseResumedBy,
   type CapsulePhaseTransitionPayload,
   type CapsuleProducerPort,
   type CapsuleProducerRequest,
@@ -1631,6 +1636,8 @@ export {
   DISPATCH_OPERATOR_MARKERS,
   DISPATCH_OPERATOR_PROBE_VALUES,
   DISPATCH_OPERATOR_QUERIES,
+  DISPATCH_OPERATOR_STOP_CAUSES,
+  DISPATCH_STOP_ALL_LANE_OUTCOMES,
   DISPATCH_PROBE_TOLERANCE_MS,
   DISPATCH_PROBE_VERDICTS,
   DISPATCH_SESSION_ACTIVITY_STATES,
@@ -1650,6 +1657,7 @@ export {
   type DispatchOperatorProbe,
   type DispatchOperatorQuery,
   type DispatchOperatorRefsTruncation,
+  type DispatchOperatorStopCause,
   type DispatchOperatorTruncation,
   type DispatchOwnerProbe,
   type DispatchProbeVerdict,
@@ -1662,6 +1670,9 @@ export {
   type DispatchStatusGateStopFact,
   type DispatchStatusLanePushFact,
   type DispatchStatusParkFact,
+  type DispatchStopAllData,
+  type DispatchStopAllLaneOutcome,
+  type DispatchStopAllLaneReport,
   type DispatchStopData,
 } from "./dispatch-operator.js";
 // The `delivery.doctor.v1` vocabulary (GH-224 F-2, DM-1..DM-8): constants and
@@ -2648,6 +2659,7 @@ export {
   type MetricsLedgerRead,
   type MetricsMetricEntry,
   type MetricsModelCost,
+  type MetricsParksRead,
   type MetricsReadSeams,
   type MetricsReport,
   type MetricsReportRequest,
@@ -2655,8 +2667,12 @@ export {
   type MetricsStateOutcome,
   type MetricsStateRead,
   type MetricsTruncationTarget,
+  type MetricsWaitAbsenceReason,
+  type MetricsWaitEntry,
+  type MetricsWaitSection,
   type MetricsWindow,
 } from "./metrics.js";
+export { METRICS_WAIT_MAX_ENTRIES } from "./metrics.js";
 // The obligation mutation vocabulary (GH-437 F-06; AC-09, DEC-09, OQ-04): the
 // host-local result, the fault set, the tree port and the policy port.
 export {

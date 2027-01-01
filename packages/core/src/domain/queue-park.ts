@@ -176,6 +176,17 @@ export const evaluateParkRecord = (
   if (record.recoveryState === "released" || record.recoveryState === "recovered") {
     return { state: "none" };
   }
+  // GH-557 AC-05: an `owner-hold` park is closed by the operator's explicit
+  // resume only — the mutating pass skips it in every state and appends
+  // nothing, so the record stays byte-unchanged until that resume.
+  if (record.cause === "owner-hold") {
+    return {
+      state: "active",
+      cause: record.cause,
+      recheckMs: record.recheckMs,
+      lastEvaluatedAt: record.evaluatedAt,
+    };
+  }
   if (record.recoveryState === "clear-observed") {
     // A durable clear-observed marker is re-evaluated immediately without the
     // recheck delay: a cleared condition is resumable, a not-clear one stays

@@ -64,6 +64,16 @@ export type DaemonRuntimePorts = {
   readonly executor?: LaneExecutorPort;
   /** One supervision pass; called on the lane-liveness cadence. */
   readonly supervision?: () => Promise<unknown>;
+  /**
+   * GH-557 AC-04: the daemon-start park recovery pass, run once after the
+   * startup reconciliation so a daemon that starts after a maintenance window
+   * ended resumes the lanes parked for it (never an `owner-hold` park).
+   */
+  readonly parkRecovery?: () => Promise<unknown> | unknown;
+  /** Drains the pending failed/absent pause-frame append warnings (RFIND-23). */
+  readonly takePauseDisclosureWarnings?: () => readonly string[];
+  /** The daemon log line sink (RFIND-23 disclosure); absent drops the warning. */
+  readonly logLine?: (line: string) => void;
   /** The daemon's effect-detection duty; called on the heartbeat-cycle cadence. */
   readonly detectEffects?: () => Promise<unknown>;
   /**
@@ -264,6 +274,9 @@ export const createDaemonRuntime = (ports: DaemonRuntimePorts): DaemonRuntime =>
     if (ports.supervision !== undefined && now - lastSupervisionAtMs >= livenessIntervalMs) {
       supervision = await ports.supervision();
       lastSupervisionAtMs = now;
+      for (const warning of ports.takePauseDisclosureWarnings?.() ?? []) {
+        ports.logLine?.(`daemon: ${warning}`);
+      }
     }
     let effects: unknown;
     if (
@@ -432,6 +445,20 @@ export const createDaemonRuntime = (ports: DaemonRuntimePorts): DaemonRuntime =>
       if (!reconciled.ok) {
         releaseFailedStart(instance);
         return { ok: false, code: "daemon.state-recovery-failed", detail: reconciled.path };
+      }
+      // GH-557 AC-04: the daemon-start park recovery runs once on start,
+      // after reconciliation and before the loop's first observation. A
+      // recovery failure never blocks the daemon start.
+      if (ports.parkRecovery !== undefined) {
+        try {
+          await ports.parkRecovery();
+        } catch {
+          // The park records stay the gate; a failed pass is retried by the
+          // watch's own observation cycle.
+        }
+      }
+      for (const warning of ports.takePauseDisclosureWarnings?.() ?? []) {
+        ports.logLine?.(`daemon: ${warning}`);
       }
       const degraded: DaemonDegradationMarker[] = [];
       const executorAvailable =

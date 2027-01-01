@@ -53,7 +53,11 @@ import {
   messageMetaOf,
   renderedCommitBody,
 } from "../messages/index.js";
-import { acceptancePhaseOrderInputOf, acceptancePhaseOrderViolation } from "./acceptance-guard.js";
+import {
+  acceptancePhaseOrderInputOf,
+  acceptancePhaseOrderViolation,
+  acceptanceTestPathViolation,
+} from "./acceptance-guard.js";
 import { canonicalCapsuleJson, deriveCapsuleEventKey } from "./capsule.js";
 import {
   type ChangeIssue,
@@ -1525,7 +1529,9 @@ const writeInvariantViolation = (
       return failure(issue.code, issue.field, issue.detail);
     }
   }
-  const acceptanceViolation = acceptancePhaseOrderViolation(acceptancePhaseOrderInputOf(document));
+  const acceptanceInput = acceptancePhaseOrderInputOf(document);
+  const acceptanceViolation =
+    acceptancePhaseOrderViolation(acceptanceInput) ?? acceptanceTestPathViolation(acceptanceInput);
   if (acceptanceViolation !== undefined) {
     return failure("change.schema.invalid", acceptanceViolation.field, acceptanceViolation.detail);
   }

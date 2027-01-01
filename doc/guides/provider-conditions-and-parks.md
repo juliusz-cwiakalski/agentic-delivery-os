@@ -3,11 +3,11 @@ ados_distribution: redistributable
 id: GUIDE-PROVIDER-CONDITIONS-AND-PARKS
 status: Draft
 created: 2026-10-31
-last_updated: 2026-12-15
+last_updated: 2026-12-31
 owners: ["engineering"]
 summary: "Provider condition and park contract: the declared-zone basis, causes, resume times, budget ceilings, watch freshness, profile eligibility over recorded parks and freshness, fail-loud announcements, the configuration pointer, and this repository's adopted policy."
 links:
-  related_changes: ["GH-182", "GH-350", "GH-374", "GH-365", "GH-377", "GH-419", "GH-476", "GH-529", "GH-420", "GH-421"]
+  related_changes: ["GH-182", "GH-350", "GH-374", "GH-365", "GH-377", "GH-419", "GH-476", "GH-529", "GH-420", "GH-421", "GH-557"]
 ---
 # Provider Conditions and Parks
 
@@ -93,15 +93,41 @@ affected seat (TDR-0103):
   `provider-window` condition, emit one `stop`, one `parked` and one `park-edge`
   frame and resume preserved state at window end or reset; `balance-below-floor`
   maps to the no-expiry `provider-quota` condition and emits only `park-edge`
-  with `until` absent. `QUEUE_PARK_CAUSES` grows from six to eight, and
-  `queue release --park quota-exhausted` requires `--until` while
-  `queue release --park balance-below-floor` refuses it, in both the edge and
-  the command layer.
+  with `until` absent. The closed `QUEUE_PARK_CAUSES` vocabulary carries nine
+  causes: the delivered six, the GH-421 `quota-exhausted` and `balance-below-floor`,
+  and the GH-557 ninth cause `maintenance` (until the operator-declared end, the
+  expiry-carrying `provider-window` condition, written only by
+  `dispatch stop --cause maintenance --until <iso>` and refused by name on
+  `queue release --park`); `queue release --park quota-exhausted` requires
+  `--until` while `queue release --park balance-below-floor` refuses it, in both
+  the edge and the command layer.
 - `dispatch status`, `lanes` (including `lanes show`) and `board` show a lane
   with an open switch as switched with its current effective seats, and show the
-  three park causes with cause and end of wait; a `balance-below-floor` board row
-  carries `until: null` with the additive token
+  closed five lane park causes (`peak-window`, `owner-hold`, `quota-exhausted`,
+  `balance-below-floor`, `maintenance`) with cause and end of wait; a
+  `maintenance` park renders `parked:maintenance` with its declared `until` in
+  `PARKED`, and a lane with an open pause carries the additive `openPause` fact
+  and `parkedMs` parked time on `lanes show` while `brief change` prints the
+  open pause; a `balance-below-floor` board row carries `until: null` with the
+  additive token
   `BOARD_BALANCE_BELOW_FLOOR_NO_RESUME = balance-below-floor-no-resume`.
+
+Beside the watch's three causes, the operator stop `dispatch stop` admits the
+closed three-cause set `peak-window | owner-hold | maintenance` (and its
+product-wide `--all` form): `peak-window` and `maintenance` require a canonical
+`--until` end, `owner-hold` refuses `--until` and parks on the no-expiry
+`preemption` condition, and only the operator's explicit resume closes an
+`owner-hold` park. A standing `owner-hold` park is admission occupancy: a direct
+`dispatch <ref>` is refused `dispatch.resume-parked` naming the operator resume
+(`queue release <ref> --holder <operator>`). A `maintenance` park resumes at its
+declared end through the delivered preservation-routed resume, and a daemon that
+starts after the window has ended runs the daemon-start park recovery once after
+its reconciliation and resumes the lanes parked for that window; that pass skips every ref whose owning invocation holds a live lease (leaving the park to its owner with no daemon write) and hands each orphan ref to one detached `dispatch <ref> --resume-prompt` child, with a `session-state-not-preserved` orphan recording one restart ordinal under the budget-only admission and the recovered record and sole `daemon-recovery` frame written only after the spawn succeeds. Every lane park
+episode of the closed lane-episode causes (`peak-window`, `quota-exhausted`,
+`balance-below-floor`, `owner-hold`, `maintenance`) writes exactly one
+`delivery.paused` frame to the ref's own change capsule `events.jsonl` under the
+additive envelope `delivery.capsule.event.v6` with the `dispatch` writer, and
+its resume writes one `delivery.resumed` frame.
 
 A carried open switch binds a new invocation before its first spawn or resume: the dispatch run derives the running seat's active binding from the newest lane record's open `seatSwitches` `toModel`, production seeds `activeSeatSubstitutions` from the newest dispatch lane's open `seatSwitches` and overlays `resolveProfileContext`, and the watch leaves the carried open entry un-rewitched. The first spawn or resume therefore uses the switched model with zero calls to the bound exhausted or open-window provider while the switch stays open, and the binding returns to the bound provider only between sessions after `availabilityFor` clears.
 
@@ -113,11 +139,15 @@ bound over the recorded provider ledger (active `provider.park` views and the
 latest verified `provider.observation` record per provider: `quota-exhausted`
 with its reset expiry, `balance-below-floor` with no expiry), and the
 `unexpiredStandingPark`, `parkedRefs` and resume `availabilityFor` closures
-cover all three causes. The resident daemon's production composition mounts
+cover all three causes; `unexpiredStandingPark` also treats a standing
+`owner-hold` park as admission occupancy. The resident daemon's production
+composition mounts
 `peakPause` through `daemon-compose` in supervise-only mode, carrying the watch
-half only: no `applySeatSwitch` restart callback and no window-end resume
-half-ports, so the restart on the substituted seat and the resume at window end
-or reset remain the dispatch-owned run composition's path. Production composes no
+half of the port only: no `applySeatSwitch` restart callback and no window-end
+resume half-ports (`expiredPeakParks`), so the restart on the substituted seat
+and the resume at window end or reset remain the dispatch-owned run composition's
+path; the daemon start also runs the daemon-start park recovery once after its
+reconciliation with `resumedBy: daemon-recovery`, skipping refs whose owning invocation holds a live lease and handing each orphan ref to one detached `dispatch <ref> --resume-prompt` child. Production composes no
 lane executor and creates no delivering `daemon.lane` record, so that mount
 observes no in-flight `daemon.lane` lane in production today; its
 unavailable-executor fallback, one-cycle watch run and `supervise-only` answer

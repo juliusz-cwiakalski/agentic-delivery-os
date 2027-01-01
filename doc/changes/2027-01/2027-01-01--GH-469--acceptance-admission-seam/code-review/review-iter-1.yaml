@@ -1,0 +1,140 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-469
+branch: feat/GH-469/acceptance-admission-seam
+status: FAIL
+summary: "Round 1 reviewed the branch diff against origin/main-tools f0223df7a (40 files, +1628/-93) for the ticket GH-469 scope and contract revision 9 (AC-01..AC-09, PROOF-01..PROOF-09, DEC-01..DEC-06). The seam is delivered and reproduced: role-filtered notes and the pm mandatory notes section, the acceptance-test-path declaration guard on four readers, the step-order and commit-order arms, the three prompt definitions with current mirrors, the live probe, the lockstep changeset and eleven reconciled pages; every targeted suite is green, lint/format/typecheck pass, and all seven red-on-base proofs are killed by a removal mutation. One material defect fails the round: the new declaration guard refuses a security/data contract whose acceptance-author phase declares its suite folder (a declared-path form the repository's own semantics and the guard's coverage arm admit) with a reason that misstates the contract (RFIND-13). Five useful findings cover the path-only red `lint change` at the review head (30 declared write paths untouched), the first-phase keying of the commit-order arm, the identity instruction in acceptance-author.md, a step-less acceptance-author phase dead end, and the pre-existing contract-write sweep that lands coder work outside `jaiship commit`. Advisory, not a finding: the new declaration arm also evaluates security/data contracts written before this change; an in-flight lane with an unpinned acceptance-author phase would see `lint change`, `preflight` and `plan validate` refuse after the upgrade."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 2
+  low: 3
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+plan_status: MISMATCH
+plan_gaps:
+  OPEN_PHASES: []
+  EVIDENCE_MISSING: []
+  SCOPE_DEVIATION: []
+  DECLARED_BUT_UNTOUCHED: "30 of 63 declared write paths are unchanged in the diff (PH-01 paths[11..34], PH-02 paths[6..11], PH-04 paths[11..12]); all nine declared steps landed with a step.done event, a phase commit and a pm-notes test result; no diff path outside the declared scope."
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: subscription
+  substituted: false
+findings:
+  - id: F-1
+    rfind: RFIND-13
+    severity: high
+    confidence: high
+    category: correctness
+    location: "packages/core/src/domain/acceptance-guard.ts:327"
+    message: "acceptanceTestPathViolation's no-pinned arm matches phase paths against proofs.tests by exact string while its coverage arm (line 310) is folder-prefix aware and the repository's declared paths cover repository paths by folder prefix or glob; a security/data contract declaring `tests/acceptance/` with a pinned file under it is refused by contract write, lint change, preflight and plan validate with \"declares no acceptance test path pinned in proofs.tests\" (probe case A), so AC-04's pass condition fails for the folder form and the first security/data delivery declaring its suite folder stalls at contract write."
+    suggestion: "Make the pinned arm use the coverage arm's match, refuse a glob declaration with a reason naming the unsupported form, and add red-on-base cases for both forms to tests/behaviour/acceptance-author-guard.test.ts."
+    materiality: material
+    route: "coder (delivery; the PM reopens delivery with workflow reopen GH-469 delivery --reason RFIND-13)"
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-14
+    severity: medium
+    confidence: high
+    category: plan-compliance
+    location: "doc/changes/2027-01/2027-01-01--GH-469--acceptance-admission-seam/chg-GH-469-contract.yaml:135"
+    message: "`jaiship lint change GH-469` is path-only red at the review head (change.paths.unmodified, RFIND-28): 30 of 63 declared write paths are untouched, so the contract-state guard \"lint change passes\" no longer holds after delivery; the pm-notes retro calls the red expected mid-delivery."
+    suggestion: "Narrow PH-01, PH-02 and PH-04 to the paths the delivery touched (contract path-sync or revise) and re-run lint change to green at the head."
+    materiality: useful
+    route: "contract-author (through the PM)"
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-15
+    severity: low
+    confidence: high
+    category: correctness
+    location: "packages/core/src/domain/acceptance-guard.ts:399"
+    message: "acceptanceAuthorPhaseId keys the commit-order arm on the first projected phase whose scope covers a declared acceptance path: with two acceptance-author phases a coder commit is admitted once the first records a done step while the second is open (probe case E2), and an earlier non-acceptance phase with a covering scope is identified as the acceptance phase (case F)."
+    suggestion: "Record the first-acceptance-phase scope in DEC-06/AC-09 and the pages, or key the arm for --from-phase on the acceptance phases preceding the named phase."
+    materiality: useful
+    route: "contract-author (through the PM)"
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-16
+    severity: medium
+    confidence: medium
+    category: correctness
+    location: ".opencode/agents/acceptance-author.md:81"
+    message: "Step 8 names the identity variable as a parenthetical and nothing in the shipped tooling sets it, so an author running the command as written commits as the default coder identity and is refused, by the commit-order arm with a message that points toward step-before-commit."
+    suggestion: "Write `JAISHIP_AGENT_IDENTITY=acceptance-author jaiship commit <workItemRef> --from-phase <acceptance phase>` as the command, mirror the pin in the live probe, regenerate the .ados-claude mirror."
+    materiality: useful
+    route: "coder (definitions through toolsmith)"
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-17
+    severity: low
+    confidence: high
+    category: correctness
+    location: "packages/core/src/domain/acceptance-guard.ts:441"
+    message: "A step-less acceptance-author phase is schema-legal and passes the declaration guard (probe case G) but can never record a done step, so the commit-order arm refuses every non-author commit with a remedy that cannot be performed (case G2)."
+    suggestion: "Refuse a security/data contract whose acceptance-author phase declares no step in acceptanceTestPathViolation, and make the commit refusal distinguish \"declares no step\" from \"records no done step\"."
+    materiality: useful
+    route: coder
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-18
+    severity: low
+    confidence: medium
+    category: process
+    location: packages/core/src/domain/contract-write.ts
+    message: "Outside this change's scope: the contract write's commit carried the worktree's dirty declared source and test paths, so a mid-delivery `contract revise` swept 12 implementation files into d914ce4c9; on a security/data delivery the same sweep lands coder work past the commit guards. No tracking ticket is known; one must be filed."
+    suggestion: "File a ticket for the contract-write commit file list so it stages the contract and capsule only."
+    materiality: useful
+    route: pm
+    suppressed: false
+    published_url: null
+    published_at: null
+evidence:
+  base: f0223df7af5f0ae6336cd86d3203c06f14a22e2e
+  reviewed_head: bde7a5af13f76ae043c7c4da81cc5b3bc7c2f19e
+  bundle: "sha256:45d443b8eb5cb991eb2b8108a8cce15b0e1d0218fa46e5926c8a56365994c58d"
+  contract_revision: 9
+  tests:
+    - command: "bun test --timeout 60000 tests/behaviour/acceptance-author-guard.test.ts tests/behaviour/context-bundle-mandatory-set.test.ts tests/structure/content-inventory.test.ts tests/checks/contract-plugin-current.test.ts tests/checks/doc-conformance.test.ts tests/checks/t5-current-truth.test.ts"
+      result: "443 pass, 0 fail"
+    - command: "bun test --timeout 60000 tests/checks/contract-prompt-surfaces.test.ts tests/checks/definition-surface.test.ts tests/checks/guard-adoption.test.ts tests/checks/prompt-conformance.test.ts tests/checks/contract-agent-inventory.test.ts tests/checks/agent-role-conformance.test.ts"
+      result: "85 pass, 0 fail"
+    - command: "bun test --timeout 60000 cmd-consumer-check (context-bundle-mandatory-set, context-bundle-envelope, context-bundle-light-coder, context-bundle-ref-reviewer, handover-served)"
+      result: "32 pass, 0 fail"
+    - command: "bun test --timeout 60000 cmd-dod-tests (definition-of-done-obligations, obligation-run-legs)"
+      result: "16 pass, 0 fail"
+    - command: "bun test --timeout 60000 tests/checks/changeset-precheck.test.ts"
+      result: "13 pass, 0 fail"
+    - command: "bun run scripts/checks/prompt-conformance.ts"
+      result: "19 prompts clean"
+    - command: "pnpm check:privacy-literals, check:forbidden-literals, check:vocabulary-prose, new-code-naming, v1-frontmatter, memory-lint"
+      result: "all exit 0"
+    - command: "./scripts/lint-commit-range.sh --base origin/main-tools"
+      result: "PASS, 64 commits, 0 offending; only GH-469 tracker refs in messages"
+    - command: "pnpm lint, pnpm format:check, pnpm typecheck"
+      result: "all exit 0 (pre-existing useLiteralKeys warnings in untouched files)"
+    - command: "jaiship plan validate GH-469"
+      result: "verdict=valid, readyForDevelopment=true"
+    - command: "jaiship lint change GH-469"
+      result: "exit 1, change.paths.unmodified (RFIND-14)"
+    - command: "jaiship obligation mutate GH-469 --id PROOF-01..06,09 --removal --role reviewer"
+      result: "7 killed, 0 survived (TMPDIR inside the worktree refused with EINVAL; rerun with a TMPDIR outside the worktree)"
+  logs: tmp/tmpdir/review-r1/
+reviewed_at: "2027-01-01T10:22:38Z"
+next_step: RETURN_TO_DELIVERY

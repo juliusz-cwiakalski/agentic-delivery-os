@@ -1296,9 +1296,10 @@ describe("GH-340 AC-07 additive trackerIdentity in events and closeout history",
       "delivery.capsule.event.v3",
       "delivery.capsule.event.v4",
       "delivery.capsule.event.v5",
+      "delivery.capsule.event.v6",
     ]);
-    expect(CAPSULE_EVENT_KINDS).toHaveLength(17);
-    expect(CAPSULE_WRITERS).toHaveLength(8);
+    expect(CAPSULE_EVENT_KINDS).toHaveLength(19);
+    expect(CAPSULE_WRITERS).toHaveLength(9);
     expect([...CAPSULE_PAYLOAD_FIELDS["closeout.step"].optional]).toContain("trackerIdentity");
     expect([...CAPSULE_PAYLOAD_FIELDS["step.done"].optional]).toContain("trackerIdentity");
 

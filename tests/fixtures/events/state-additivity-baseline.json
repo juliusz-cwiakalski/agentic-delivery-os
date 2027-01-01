@@ -23,6 +23,7 @@
     "capsule.ts:CAPSULE_V2_SCHEMA_ID": "delivery.capsule.event.v2",
     "capsule.ts:CAPSULE_V3_SCHEMA_ID": "delivery.capsule.event.v3",
     "capsule.ts:CAPSULE_V4_SCHEMA_ID": "delivery.capsule.event.v4",
+    "capsule.ts:CAPSULE_V6_SCHEMA_ID": "delivery.capsule.event.v6",
     "ceremony.ts:CEREMONY_COMPARISON_SCHEMA": "delivery.ceremony.comparison.v1",
     "ceremony.ts:CEREMONY_DECLARATIONS_SCHEMA": "delivery.ceremony.declarations.v1",
     "ceremony.ts:CEREMONY_NOTE_SCHEMA": "delivery.ceremony.note.v1",

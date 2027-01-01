@@ -780,6 +780,8 @@ describe("GH-599 TC-11 legacy review records and closed vocabularies stay unchan
       "review.finding",
       "gate.run",
       "archive.created",
+      "delivery.paused",
+      "delivery.resumed",
     ]);
     expect([...CAPSULE_WRITERS]).toEqual([
       "phase",
@@ -790,6 +792,7 @@ describe("GH-599 TC-11 legacy review records and closed vocabularies stay unchan
       "step",
       "review",
       "archive",
+      "dispatch",
     ]);
     expect(CAPSULE_PAYLOAD_FIELDS["review.verdict"]).toEqual({
       required: ["iteration", "verdict"],

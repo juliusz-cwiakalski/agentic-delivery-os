@@ -31,7 +31,12 @@ import {
   type ReviewSeatRecord,
   type WorkflowState,
 } from "../../packages/core/src/contracts/index";
-import { changeBriefProjection, ownerAddOnsOf } from "../../packages/core/src/domain/change-brief";
+import {
+  changeBriefProjection,
+  type ChangeBriefOpenPause,
+  openPauseOfFrames,
+  ownerAddOnsOf,
+} from "../../packages/core/src/domain/change-brief";
 import { parseContractDocument } from "../../packages/core/src/domain/contract-document";
 import { createParityHarness } from "../fixtures/dispatch/parity/harness";
 
@@ -610,4 +615,82 @@ describe("GH-439 AC-06 production brief filters conflicts to the same repository
       other.dispose();
     }
   }, 30_000);
+});
+
+describe("GH-557 the brief open pause", () => {
+  const runtimeWithPause = (
+    state: WorkflowState,
+    openPause: ChangeBriefOpenPause | undefined,
+  ): ChangeBriefRuntime => ({ ...runtimeOf(state), readOpenPause: () => openPause });
+
+  test("an open pause rides the payload with its cause, start and declared end", async () => {
+    const open = await runChangeBrief(
+      "delivery",
+      runtimeWithPause("delivery", {
+        cause: "owner-hold",
+        startedAt: "2027-01-05T03:00:00.000Z",
+      }),
+    );
+    expect((open.data as Record<string, unknown>).openPause).toEqual({
+      cause: "owner-hold",
+      startedAt: "2027-01-05T03:00:00.000Z",
+    });
+    const expiry = await runChangeBrief(
+      "delivery",
+      runtimeWithPause("delivery", {
+        cause: "maintenance",
+        startedAt: "2027-01-05T03:00:00.000Z",
+        until: "2027-01-05T04:00:00.000Z",
+      }),
+    );
+    expect((expiry.data as Record<string, unknown>).openPause).toEqual({
+      cause: "maintenance",
+      startedAt: "2027-01-05T03:00:00.000Z",
+      until: "2027-01-05T04:00:00.000Z",
+    });
+  });
+
+  test("the human text prints the open pause line beside the delivered sections", async () => {
+    const result = await runChangeBrief(
+      "delivery",
+      runtimeWithPause("delivery", {
+        cause: "owner-hold",
+        startedAt: "2027-01-05T03:00:00.000Z",
+      }),
+    );
+    const text = renderChangeBriefText(result.data, { binaryName: "jaiship" } as never);
+    expect(text).toContain("open pause  cause=owner-hold  started=2027-01-05T03:00:00.000Z");
+    expect(text).toContain("state  delivery");
+    expect(text).toContain("next  workflow next GH-999");
+  });
+
+  test("no pause stands: the payload and human text are byte-identical to the delivered answer", async () => {
+    const withReader = await runChangeBrief("delivery", runtimeWithPause("delivery", undefined));
+    const withoutReader = await runChangeBrief("delivery");
+    expect(withReader.data).toEqual(withoutReader.data);
+    expect(JSON.stringify(withReader.data)).not.toContain("openPause");
+    const text = renderChangeBriefText(withReader.data, { binaryName: "jaiship" } as never);
+    const delivered = renderChangeBriefText(withoutReader.data, {
+      binaryName: "jaiship",
+    } as never);
+    expect(text).toBe(delivered);
+  });
+
+  test("the selector reads the change's own frames: open, closed and absent", () => {
+    const paused = {
+      kind: "delivery.paused",
+      payload: { cause: "owner-hold", startedAt: "2027-01-05T03:00:00.000Z", episodeId: "e1" },
+    };
+    expect(openPauseOfFrames([paused])).toEqual({
+      cause: "owner-hold",
+      startedAt: "2027-01-05T03:00:00.000Z",
+    });
+    const resumed = {
+      kind: "delivery.resumed",
+      payload: { episodeId: "e1", resumedBy: "operator" },
+    };
+    expect(openPauseOfFrames([paused, resumed])).toBeUndefined();
+    expect(openPauseOfFrames([])).toBeUndefined();
+    expect(openPauseOfFrames([{ kind: "capsule.opened", payload: {} }])).toBeUndefined();
+  });
 });

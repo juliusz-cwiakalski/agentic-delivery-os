@@ -39,6 +39,7 @@ import {
   QUEUE_RELEASE_RESULTS,
   QUEUE_REMOVAL_REASONS,
   QUEUE_REMOVAL_RESULTS,
+  type CapsuleDisclosure,
   type QueueBlocking,
   type QueueClaimLease,
   type QueueDegradationReason,
@@ -192,6 +193,8 @@ export type QueueRuntimeRelease =
       readonly result: "released" | "parked" | "noop";
       readonly lease?: QueueClaimLease;
       readonly park?: QueueParkProjection;
+      /** The pause-close frame disclosure (GH-557 AC-06), when a producer closed one. */
+      readonly capsule?: CapsuleDisclosure;
       readonly degraded: readonly QueueDegradationReason[];
     }
   | QueueRuntimeFailure;
@@ -390,6 +393,24 @@ const batteryOnlyParkRefusal = (cause: string): { readonly error: Record<string,
   },
 });
 
+/**
+ * The maintenance park-cause refusal (GH-557): the widened park vocabulary
+ * admits `maintenance` as the ninth cause, but its writer is `dispatch stop`
+ * only, so the release grammar refuses the cause by name and names the writing
+ * command instead of a generic grammar refusal.
+ */
+const maintenanceParkRefusal = (): { readonly error: Record<string, string> } => ({
+  error: {
+    // RFIND-22: one refusal identity with the mirrored edge runtime
+    // (`input.value.rejected`), not a layer-specific fallback code.
+    kind: "input",
+    code: "input.value.rejected",
+    summary:
+      "result=refused; reason=park-maintenance-dispatch-stop-only; " +
+      "writer=dispatch stop --cause maintenance --until <iso-end>",
+  },
+});
+
 const parseUntil = (value: string | true | undefined): string | undefined => {
   if (typeof value !== "string") return undefined;
   return Number.isFinite(Date.parse(value)) ? value : undefined;
@@ -485,6 +506,7 @@ const releaseData = (release: QueueRuntimeRelease): QueueReleaseData => {
     result: release.result,
     ...(release.lease === undefined ? {} : { lease: release.lease }),
     ...(release.park === undefined ? {} : { park: release.park }),
+    ...(release.capsule === undefined ? {} : { capsule: release.capsule }),
     degraded: release.degraded,
   };
 };
@@ -859,6 +881,14 @@ export const createQueueCommandDefinition = (runtime: QueueCommandRuntime): Comm
           // cannot derive); refuse before any read or write, whatever flags
           // accompany it.
           return batteryOnlyParkRefusal(parkFlag);
+        }
+        if (parkFlag === "maintenance") {
+          // GH-557: the maintenance cause is written by `dispatch stop` only
+          // (the lane-episode producer); the release grammar refuses it by
+          // name before any read or write, whatever flags accompany it, so
+          // the widened QUEUE_PARK_CAUSES vocabulary never leaks through the
+          // release path.
+          return maintenanceParkRefusal();
         }
       }
       const until = parseUntil(untilFlag);

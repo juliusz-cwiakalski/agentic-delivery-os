@@ -28,6 +28,7 @@ import type {
 } from "./dispatch.js";
 import type { HarnessKind, HarnessOutcome, HarnessVersionWindowOrigin } from "./harness.js";
 import type { ProviderObservationSummary } from "./provider.js";
+import type { CapsuleDisclosure } from "./capsule.js";
 
 /* ------------------------------------------------------------------------- */
 /* The query family.                                                         */
@@ -351,14 +352,72 @@ export type DispatchLastMessageData = {
   readonly recordedAt: string | null;
 };
 
-/** `dispatch stop <ref> --cause peak-window --until <iso>` (GH-413 DM-8). */
+/**
+ * The closed operator stop-cause set (GH-557 API-1): `peak-window` keeps the
+ * delivered grammar (a required canonical declared end), `owner-hold` declares
+ * no end and is released only by the operator's resume, and `maintenance`
+ * requires the declared end. The GH-596 `DispatchStopCause` gate-stop union
+ * stays separate; this is the `dispatch stop` command grammar's own vocabulary.
+ */
+export const DISPATCH_OPERATOR_STOP_CAUSES = ["peak-window", "owner-hold", "maintenance"] as const;
+
+export type DispatchOperatorStopCause = (typeof DISPATCH_OPERATOR_STOP_CAUSES)[number];
+
+/** `dispatch stop <ref> --cause <cause> [--until <iso>]` (GH-413 DM-8; GH-557 widens the cause). */
 export type DispatchStopData = {
   readonly query: "stop";
   readonly ref: string;
-  readonly cause: "peak-window";
-  readonly until: string;
+  readonly cause: DispatchOperatorStopCause;
+  /** The declared end; present exactly on the expiry-carrying causes. */
+  readonly until?: string;
   readonly episodeId: string;
   readonly preservation: "preserved" | "session-state-not-preserved";
+  /**
+   * The non-gating disclosure of the pause-frame append (GH-557 AC-06);
+   * present only when a producer port is wired and the park cause is a
+   * lane-episode cause. Absent keeps every delivered member and render
+   * unchanged.
+   */
+  readonly capsule?: CapsuleDisclosure;
+};
+
+/** The closed per-lane outcome set of one `--all` report (GH-557 AC-03). */
+export const DISPATCH_STOP_ALL_LANE_OUTCOMES = [
+  "parked",
+  "commit-in-flight",
+  "harness-cannot-preserve",
+  "refused",
+] as const;
+
+export type DispatchStopAllLaneOutcome = (typeof DISPATCH_STOP_ALL_LANE_OUTCOMES)[number];
+
+/** One live lane's decision in a `--all` report (GH-557 AC-03). */
+export type DispatchStopAllLaneReport = {
+  readonly ref: string;
+  readonly outcome: DispatchStopAllLaneOutcome;
+  /** The parked episode identity; present exactly on `parked`. */
+  readonly episodeId?: string;
+  /** The delivered refusal summary; present exactly on `refused`. */
+  readonly detail?: string;
+  /**
+   * The non-gating pause-frame append disclosure (GH-557 AC-06), carried from
+   * the stopped lane's outcome; absent when no frame producer ran.
+   */
+  readonly capsule?: CapsuleDisclosure;
+};
+
+/**
+ * `dispatch stop --all --cause <cause> [--until <iso>]` (GH-557 AC-03): the
+ * per-lane decision record. Decisions complete for every live lane before any
+ * signal, so nothing is signalled that the report says is running.
+ */
+export type DispatchStopAllData = {
+  readonly query: "stop";
+  readonly all: true;
+  readonly cause: DispatchOperatorStopCause;
+  /** The declared end; present exactly on the expiry-carrying causes. */
+  readonly until?: string;
+  readonly lanes: readonly DispatchStopAllLaneReport[];
 };
 
 /** Any operator answer payload; the `query` member is the only discriminator. */
@@ -367,7 +426,8 @@ export type DispatchOperatorData =
   | DispatchLogData
   | DispatchDeliveringData
   | DispatchLastMessageData
-  | DispatchStopData;
+  | DispatchStopData
+  | DispatchStopAllData;
 
 /* ------------------------------------------------------------------------- */
 /* The injected read seams (API-8, API-9, API-10).                            */

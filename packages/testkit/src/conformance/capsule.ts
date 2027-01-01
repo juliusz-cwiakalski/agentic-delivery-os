@@ -56,6 +56,9 @@ export const CAPSULE_CONFORMANCE_REGISTRY: readonly CapsuleConformanceEntry[] = 
   { kind: "gate.run", writer: "verify", producer: "obligation run and mutate commands" },
   // GH-546 appends the v5 archive.created kind under the archive writer.
   { kind: "archive.created", writer: "archive", producer: "archive merge step" },
+  // GH-557 appends the two v6 pause-frame kinds under the dispatch writer.
+  { kind: "delivery.paused", writer: "dispatch", producer: "dispatch stop and park producers" },
+  { kind: "delivery.resumed", writer: "dispatch", producer: "dispatch resume and daemon recovery" },
 ];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

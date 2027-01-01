@@ -1,0 +1,38 @@
+version: 1
+iteration: 4
+mode: local
+work_item_ref: GH-557
+branch: feat/GH-557/pause-delivery-by-cause
+status: PASS
+summary: "Round 4 re-judged change GH-557 at 4f3605e73 (contract rev 28; round-3 remediation coder 3a5f2593a and contract 5c82e0db5 over the round-3 head 73707fc0e). RFIND-37 is fixed and reproduced green: the daemon-start recovery reads live leases and fails closed on an unreadable lease read, skips a ref whose owning invocation holds a live lease (in-wait daemon start: owner exit 0 and one window-end frame, daemon writes no spawn/record/frame), spawns one detached `dispatch <ref> --resume-prompt <guidance>` child per orphan ref (preserved resumes the recorded session through existing-lane resolution with no ordinal; session-state-not-preserved records one `economics.restart` ordinal `session-interrupted` under budget-only admission and its child route resumes without a fresh spawn; spawn failure records nothing). RFIND-38 is accepted out of scope with a proposed follow-up ticket; RFIND-39's delivery completion and pm-notes evidence are verified; RFIND-40's contract rev 28 TC-04/TC-17 texts match the mapped files. No new findings; PROOF-01..12 read fresh PASS, the aggregate gate is green at head, and the pending engine-first-operations guide detail is an accepted residual of the GH-468 hard lock (existing sentence stays accurate)."
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+findings: []
+evidence:
+  candidate_obligations: "PROOF-01..12 fresh PASS at 4f3605e73 via jaiship obligation run GH-557 --leg candidate --id PROOF-nn (.local/review-r4/obligation-candidate-all.txt; PROOF-04 14 pass, PROOF-11 346 pass, PROOF-12 16 pass); PROOF-13 refuses change.ref.unresolved (repository gate ts-aggregate, not a policy vector) and is read from the aggregate gate"
+  aggregate_gate: "pnpm check exit 0 at 4f3605e73 (.local/review-r4/check.txt, 1244 s): pnpm lint 0 errors (246 pre-existing warnings), pnpm format:check 0 errors (1 warning: tests/checks/doc-conformance.test.ts 1.1 MiB over the 1.0 MiB maximum), pnpm typecheck pass, changeset precheck satisfied (1 changeset against origin/main-tools), main battery 18840 pass / 0 fail across 2002 files plus serial children 42 pass / 0 fail and 11 pass / 0 fail, every check script OK (boundaries, memory, forbidden-literals, prompt-conformance, v1-frontmatter, help-guide-coverage, surface-map, exports-parity); bash scripts/.tests/test-doc-distribution.sh exit 0 (97 in-scope docs, no drift)"
+  probes: ".local/review-r4/probe-rfind37.test.ts (log .local/review-r4/probe-rfind37.log, 6 pass/0 fail): T1 production in-wait daemon start (parity harness): owner lease live while waiting (heartbeatAgeMs 10000, ttlMs 90000), daemon exit 0, spawns [], no recovered record, no resumed frame; owner exit 0, one delivery.resumed window-end frame, guarded spawns 1. T2 orphan preserved park: one spawn [dispatch, GH-5571, --resume-prompt, guidance], restarts [], recovered preservation preserved, one daemon-recovery frame. T3 orphan session-state-not-preserved: one spawn with --resume-prompt, one economics.restart ordinal 1 reason session-interrupted, recovered, one frame. T4 not-preserved spawn failure: one attempted spawn, restarts [], no recovered record (park still parked), no frame. T5 orphan with a stale lease: not skipped, recovered, one frame. T6 child route via createCommandScenario: dispatch GH-301 --resume-prompt ... --json exit 0, calls resume/collect/liveness, 1 resume with the guidance prompt, 0 spawn"
+  remediation_audit: "RFIND-37 genuine: production.ts:7146-7187 reads readActiveLeases(store, nowMs()) filtered by !isLeaseStale, leaseHeldFor fails closed on unreadable lease data; daemon-reconcile.ts skips lease-held refs before runPeakResume (skippedLeaseHeld); production spawns dispatch <ref> --resume-prompt through the detached port and records recovered record + sole daemon-recovery frame only after spawn success; reenterLane appends the ordinal only after spawn success; runPeakResume recoveryAdmission budget-only matches the delivered in-run evaluateDispatchPeakResume bound<=0 and budget-consulting routing. Tests pin lease-held skip (unit GH-901/902 and production GH-5574), in-wait daemon start with the real production composer (GH-5595), preserved tick (GH-5571), not-preserved ordinal (GH-5573), spawn failure (GH-5572), child route running the dispatch runtime (GH-301 --resume-prompt, resume 1/spawn 0). RFIND-40: contract rev 28 TC-04 text no longer names a daemon-start test and matches dispatch-peak-resume.test.ts; TC-17 names the lease-skip/resume-prompt-child/ordinal/spawn-failure coverage present in daemon-peak-window-resume.test.ts. RFIND-38: out-of-scope process defect (mutation-runner copy has prebuilt packages/core/dist, no build) with file/line and proposed follow-up ticket for the human, consistent with the out-of-scope rule. RFIND-39: delivery completion landed at event 335 (phase.transition delivery complete, commit 119c68949) and pm-notes carries the round-2/3 remediation evidence; residual: the round-3 remediation rode no declared plan step and no delivery-phase handover entry was committed (workflow next guard passed; only PH-05 handover present), accepted as PM-resolved useful process finding"
+  plan_diff: "jaiship plan validate GH-557 valid (readyForDevelopment true); scope audited with git diff --name-only f0223df7a..HEAD: 100 changed non-artifact files, all declared in rev 28 work paths; the 12 non-artifact files changed since 73707fc0e are all declared; all 21 declared steps carry a step.done event; workflow state review with delivery complete"
+  watchlist: "no CI workflow or test-configuration path touched"
+  guide_residual: "doc/guides/engine-first-operations.md patch (lease-skip + child detail) stayed pending because live lane GH-468 holds a hard lock on that path (patch preserved at tmp/tmpdir/gh557-engine-first-pending.patch); the existing guide sentence remains accurate (resumes parked lanes with resumedBy: daemon-recovery; preserved session resume, not-preserved interrupted-lane recovery, owner-hold never auto-resumed) and the new detail is carried by feature-peak-pausing.md, feature-provider-profiles.md, feature-resident-daemon.md and doc/guides/provider-conditions-and-parks.md with doc-conformance pins updated; accepted, no finding"
+notes:
+  - "Review round 4 seat from round-start-4.yaml (deepseek/deepseek-flash, paid profile, not substituted); round-start was not re-run."
+  - "jaiship review rounds allowed --allow recorded review.verdict iteration 4 pass with artifact 'ceiling-raised: ...' at 14:41:23Z (event 338) before this round ran; that is the tool's ceiling raise, not this round's verdict, which the review verdict command records."
+  - "RFIND-37..40 were resolved by coder/PM/contract-author; this round verified the resolutions and closes them with the pass verdict."
+  - "No material finding stands and no new finding is raised; jaiship workflow next was not run by the reviewer."
+reviewed_at: "2027-01-01T15:04:50Z"
+next_step: PROCEED
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: deepseek
+  model: deepseek-flash
+  profile: paid
+  substituted: false
