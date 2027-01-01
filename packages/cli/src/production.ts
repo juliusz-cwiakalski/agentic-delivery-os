@@ -14472,6 +14472,21 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       readonly terminate: HarnessSessionPort["terminate"];
     }): NonNullable<DispatchCommandRuntime["stop"]> => ({
       stop: async ({ ref, cause, until }) => {
+        // GH-557: the command grammar admits the closed three-cause set; the
+        // stop engine's per-cause park widening is the next phase's declared
+        // scope. Until it lands, a non peak-window request that reaches the
+        // composition is refused here without any lane read and writes
+        // nothing.
+        if (cause !== "peak-window" || until === undefined) {
+          return {
+            ok: false,
+            error: {
+              kind: "input",
+              code: "input.value.rejected",
+              summary: "the stop engine admits peak-window with a declared end",
+            },
+          };
+        }
         const outcome = await executeDispatchStop(
           {
             resolveRepository: stopRepositoryFor,

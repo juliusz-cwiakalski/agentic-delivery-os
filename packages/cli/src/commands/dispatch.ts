@@ -25,6 +25,7 @@ import {
   DISPATCH_LOG_TAIL_MAX,
   DISPATCH_LOG_TAIL_MIN,
   DISPATCH_LOG_TAIL_PATTERN,
+  DISPATCH_OPERATOR_STOP_CAUSES,
   DISPATCH_WAVE_MAX_REFS,
   DISPATCH_WAVE_OUTCOME_COMPLETED,
   DISPATCH_WAVE_OUTCOME_FAILED,
@@ -37,6 +38,7 @@ import {
   type DispatchResolveData,
   type DispatchStatusData,
   type DispatchStopData,
+  type DispatchOperatorStopCause,
   type DispatchSummaryData,
   type DispatchWaveData,
   type ProjectionClass,
@@ -61,8 +63,8 @@ import {
 export type DispatchStopRuntime = {
   readonly stop: (input: {
     readonly ref: string;
-    readonly cause: "peak-window";
-    readonly until: string;
+    readonly cause: DispatchOperatorStopCause;
+    readonly until?: string;
   }) => Promise<
     | { readonly ok: true; readonly data: DispatchStopData }
     | { readonly ok: false; readonly error: DispatchRuntimeFailure }
@@ -568,7 +570,7 @@ export const createDispatchCommandDefinition = (
           operator
             ? [...OPERATOR_FLAGS[first as OperatorForm]]
             : first === "stop"
-              ? [...STOP_VALUE_FLAGS]
+              ? [...STOP_VALUE_FLAGS, "--all"]
               : first === "wave"
                 ? []
                 : [...DELIVERED_FLAGS, ...DELIVERED_VALUE_FLAGS],
@@ -633,17 +635,50 @@ export const createDispatchCommandDefinition = (
 
       if (first === "stop") {
         if (runtime.stop === undefined) return failure("input.value.rejected");
-        if (second === undefined || third !== undefined || !REF_PATTERN.test(second)) {
+        const all = flags["--all"] !== undefined;
+        if (all && (second !== undefined || third !== undefined)) {
+          // The --all form and a <ref> positional are mutually exclusive, and
+          // the refusal is the same grammar-boundary decision as the cause
+          // rules — decided before any lane read.
+          return failure("input.value.rejected", "stop-all-ref");
+        }
+        if (!all && (second === undefined || third !== undefined || !REF_PATTERN.test(second))) {
           return failure("input.value.rejected");
         }
-        if (flags["--cause"] !== "peak-window") {
-          return failure("input.value.rejected", "the admitted cause is peak-window");
+        const cause = flags["--cause"];
+        if (
+          typeof cause !== "string" ||
+          !(DISPATCH_OPERATOR_STOP_CAUSES as readonly string[]).includes(cause)
+        ) {
+          // The closed three-cause set is decided at the grammar boundary,
+          // before any lane read (the delivered unknown-cause refusal shape).
+          return failure(
+            "input.value.rejected",
+            "the admitted causes are peak-window, owner-hold, maintenance",
+          );
         }
         const until = flags["--until"];
-        if (typeof until !== "string" || until.length === 0) {
+        if (cause === "owner-hold") {
+          // The no-expiry cause refuses a declared end and never synthesizes
+          // one (the delivered until-unsupported rule, GH-557).
+          if (until !== undefined) return failure("input.value.rejected", "until-unsupported");
+        } else if (typeof until !== "string" || until.length === 0) {
+          // peak-window keeps the delivered rule and maintenance requires the
+          // declared end the same way (GH-557).
           return failure("input.value.rejected", "until-required");
         }
-        const result = await runtime.stop.stop({ ref: second, cause: "peak-window", until });
+        if (all) {
+          // The admitted --all grammar is executed by the stop-composition
+          // enumeration wired beside the stop runtime; until that wiring lands
+          // the accepted grammar answers the typed refusal and signals
+          // nothing.
+          return failure("input.value.rejected", "stop-all-unwired");
+        }
+        const result = await runtime.stop.stop({
+          ref: second as string,
+          cause,
+          ...(typeof until === "string" ? { until } : {}),
+        });
         return result.ok ? { data: result.data } : runtimeFailureOf(result.error);
       }
 
