@@ -174,7 +174,12 @@ export const contextSectionValues = (input: ContextBundleBuildInput): BundleSect
             ...(document.work.commands === undefined ? {} : { commands: document.work.commands }),
           },
     flags: document.flags,
-    ...(document.notes === undefined ? {} : { notes: document.notes }),
+    ...(() => {
+      const notes = (document.notes ?? []).filter(
+        (note) => note.archived !== true && (note.readBy ?? []).includes(input.role),
+      );
+      return notes.length === 0 ? {} : { notes };
+    })(),
     ...(input.handover === undefined ? {} : { handover: input.handover }),
     state: { state: input.state, ...(input.phase === undefined ? {} : { phase: input.phase }) },
   };

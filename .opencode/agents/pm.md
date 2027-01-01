@@ -428,7 +428,7 @@ Before delegating ANY work to ANY agent, verify `chg-<workItemRef>-pm-notes.yaml
 
 <step id="6">Handoff for implementation (state: delivery)
 
-- Confirm the change's artifacts exist and, unless `"no commit"` applies, are committed; with `security` or `data` confirmed, dispatch the acceptance-author phase to `@acceptance-author` before every coder phase and wait for its report; the coder writes developer tests and implements and may not edit or commit a declared acceptance test path
+- Confirm the change's artifacts exist and, unless `"no commit"` applies, are committed; read the notes its bundle serves (`jaiship context bundle <workItemRef> --for pm`), including any PM-read dispatch-order note; with `security` or `data` confirmed, dispatch the declared acceptance-author phase to `@acceptance-author` and wait for its report before any coder phase; the coder writes developer tests and implements and may not edit or commit a declared acceptance test path
 - A light change starts on the coder's bundle, which carries the ticket and the card; a card that leaves a ticket check without an obligation is refused before any work starts, and the card goes back to its author
 - Admission reads the durable fold: `jaiship workflow next <workItemRef>` names the state, phase, step and bundle, and a completed preflight stays completed over its recorded outcome without a second admission run (`preflight <workItemRef>` remains the tool-only check). A red guard names its remedy and appends nothing; a miss is a blocker, never a reason to proceed
 - Deliver in segments, in phase order, and dispatch each phase to the executor the phase declares:

@@ -1,0 +1,85 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-469
+branch: feat/GH-469/acceptance-admission-seam
+status: FAIL
+summary: "Round 2 is a targeted delta re-review of the commits after the round-1 verdict d50cbad9d through head 8bf3c895a against contract revision 10: the acceptance guard fix with its two new cases, and the revision 10 path narrowing. RFIND-14 is verified fixed: 33 declared write paths, none untouched in the branch diff, no diff path outside the declared scope, the ten added impactAnswers accurately describe unchanged referrers, and lint change, plan validate and preflight are green at the head. RFIND-13's stated defect is fixed: the declaration guard's two arms now agree, the folder form is admitted, the glob form is refused naming the unsupported form, and the guard, lint, plan, preflight and contract-write suites are green with both removal mutations killed. One new material finding fails the round: the fix admits the folder form while declaredAcceptanceTestPaths still returns the empty set for it, so for a folder-declared acceptance phase on a security/data change the acceptance-path guard and the commit-order arm are both unarmed, reproduced through the shipped commit composition (RFIND-19). The round-1 remedy for RFIND-13 rested on a wrong reviewer premise, that the folder form was served end to end; the remedy was therefore incomplete and the reviewer records that error here. Recurrence evidence for the accepted RFIND-18 root cause, not a new finding: the RFIND-13 fix landed inside b9aaa3b35, a commit whose message accepts RFIND-17."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+plan_status: ALL_STEPS_DONE
+plan_gaps:
+  OPEN_PHASES: []
+  EVIDENCE_MISSING: []
+  SCOPE_DEVIATION: []
+  DECLARED_BUT_UNTOUCHED: []
+resolved_verified:
+  - rfind: RFIND-14
+    verdict: fixed
+    evidence: "lint change exit 0 (verdict pass), plan validate valid, preflight exit 0 (8 checks, 0 misses) at head 8bf3c895a; 33 declared write paths with 0 unchanged in the branch diff; every non-change-folder diff path declared; the ten added impactAnswers name unchanged existing referrers of identifiers this change keeps name- and signature-stable."
+  - rfind: RFIND-13
+    verdict: "stated defect fixed; closed by the round-2 verdict, which closes a resolution at the next verdict whatever its value; the incomplete consequence is carried by the open RFIND-19"
+    evidence: "acceptanceTestPathViolation's pinned arm matches by acceptancePathMatches; folder tests/acceptance/ admitted by the pure guard and plan validate; glob tests/acceptance/** refused naming the glob; acceptance-author-guard suite 25 pass; PROOF-04 and PROOF-05 removal mutations killed."
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    rfind: RFIND-19
+    severity: high
+    confidence: high
+    category: correctness
+    location: "packages/core/src/domain/acceptance-guard.ts:235"
+    message: "After the RFIND-13 fix a folder-declared acceptance-author phase passes the declaration guard, but declaredAcceptanceTestPaths selects by exact pin or the literal tests/acceptance/ pattern on the declared path, and a folder normalizes without the trailing slash, so it returns the empty set; a coder commit editing the suite file and landing before any acceptance-author step is admitted through the shipped commit composition while the exact-file control is refused. The glob refusal message now recommends the folder form."
+    suggestion: "Select a declared folder that covers a pinned acceptance proof path with the same acceptancePathMatches coverage in declaredAcceptanceTestPaths, add red-on-base cases over the shipped commit composition for the folder form, or refuse the folder form at the declaration guard and drop the folder from the glob message."
+    materiality: material
+    route: "coder (delivery; the PM reopens delivery with workflow reopen GH-469 delivery --reason RFIND-19)"
+    suppressed: false
+    published_url: null
+    published_at: null
+evidence:
+  base: f0223df7af5f0ae6336cd86d3203c06f14a22e2e
+  reviewed_head: "8bf3c895afb66e25d1a1fe1f6e2712daaa982e59"
+  delta_since: d50cbad9df9203bb0d49b59407ec9e90f681b391
+  bundle: "sha256:8ad3b8f6597c5a6146f9a0261ac708be9846987216865f64b430af2f7ee4e703"
+  contract_revision: 10
+  delta_files:
+    - packages/core/src/domain/acceptance-guard.ts
+    - tests/behaviour/acceptance-author-guard.test.ts
+    - "doc/changes/2027-01/2027-01-01--GH-469--acceptance-admission-seam/chg-GH-469-contract.yaml (revision 10)"
+  tests:
+    - command: "bun test --timeout 60000 tests/behaviour/acceptance-author-guard.test.ts"
+      result: "25 pass, 0 fail"
+    - command: "affected suites: lint-change, plan-validate, plan-validate-rejections, preflight-rejections, contract-write-transaction, change-write-prevalidation, contract-cli-refusals, contract-lint-path-map (8 files resolved of 10 named)"
+      result: "189 pass, 0 fail"
+    - command: "jaiship lint change GH-469"
+      result: "exit 0, verdict pass"
+    - command: "jaiship plan validate GH-469"
+      result: "verdict=valid, exit 0"
+    - command: "jaiship preflight GH-469"
+      result: "exit 0, verdict pass, checks=8 misses=0"
+    - command: "jaiship obligation mutate GH-469 --id PROOF-04 --removal --role reviewer; --id PROOF-05"
+      result: "2 killed, 0 survived"
+    - command: "pnpm lint; pnpm format:check; pnpm typecheck"
+      result: "all exit 0"
+    - command: "bun run tmp/tmpdir/review-r2/probe-commit.ts (shipped commit composition; facts from the delivered declaredAcceptanceTestPaths)"
+      result: "exact-file control refused commit.atomic-abort, HEAD unmoved; folder tests/acceptance/ coder commit exit 0, HEAD moved"
+    - command: "bun run tmp/tmpdir/review-r2/probe-r2.ts; bun run tmp/tmpdir/review-r2/probe-remedy.ts"
+      result: "folder tests/acceptance/ and tests/ admit with declaredAcceptanceTestPaths []; glob refused; folder-prefix selection arms both guards"
+  hygiene:
+    - "no locked sibling-lane path written (whole branch and delta)"
+    - "no absolute /home or /Users path added since round 1"
+    - "only GH-469 tracker refs in commit messages since round 1"
+  logs: tmp/tmpdir/review-r2/
+reviewed_at: "2027-01-01T10:50:58Z"
+next_step: RETURN_TO_DELIVERY
