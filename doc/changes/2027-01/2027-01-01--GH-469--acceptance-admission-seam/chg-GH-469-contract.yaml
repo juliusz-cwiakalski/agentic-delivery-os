@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-469"
-revision: 9
-generatedBy: "contract revise@0.1.0"
+revision: 10
+generatedBy: "contract set@0.1.0"
 title: "T3 follow-up: the acceptance-admission seam (from GH-436)"
 kind: "feature"
 changeType: "feat"
@@ -132,30 +132,8 @@ work:
         - "packages/core/src/index.ts"
         - "packages/cli/src/commands/step.ts"
         - "packages/cli/src/commands/commit.ts"
-        - "tests/fixtures/commit/harness.ts"
-        - "tests/behaviour/commit-from-phase.test.ts"
         - "tests/behaviour/context-bundle-mandatory-set.test.ts"
         - "tests/behaviour/acceptance-author-guard.test.ts"
-        - "tests/behaviour/context-bundle-envelope.test.ts"
-        - "tests/behaviour/context-bundle-light-coder.test.ts"
-        - "tests/behaviour/context-bundle-ref-reviewer.test.ts"
-        - "tests/behaviour/handover-served.test.ts"
-        - "tests/behaviour/context-bundle-determinism.test.ts"
-        - "tests/behaviour/bundle-measures-amplification.test.ts"
-        - "tests/behaviour/context-bundle-warning-line.test.ts"
-        - "tests/behaviour/context-get-section.test.ts"
-        - "tests/behaviour/served-time-format.test.ts"
-        - "tests/behaviour/obligation-watchlist.test.ts"
-        - "tests/behaviour/plan-validate.test.ts"
-        - "tests/behaviour/plan-validate-rejections.test.ts"
-        - "tests/behaviour/workflow-guard-completion.test.ts"
-        - "tests/behaviour/command-policy-refusals.test.ts"
-        - "tests/behaviour/contract-cli-refusals.test.ts"
-        - "tests/structure/retro-contract.test.ts"
-        - "tests/fixtures/contract/lint/harness.ts"
-        - "tests/fixtures/contract/preflight/harness.ts"
-        - "tests/fixtures/contract/write/harness.ts"
-        - "tests/fixtures/plan/harness/index.ts"
         - "tests/structure/content-inventory.test.ts"
       steps:
         - id: "PH-01-S01"
@@ -186,12 +164,6 @@ work:
         - ".ados-claude/agents/pm.md"
         - ".ados-claude/agents/contract-author.md"
         - ".ados-claude/agents/acceptance-author.md"
-        - "tests/checks/contract-prompt-surfaces.test.ts"
-        - "tests/checks/definition-surface.test.ts"
-        - "tests/checks/guard-adoption.test.ts"
-        - "tests/checks/prompt-conformance.test.ts"
-        - "tests/checks/contract-agent-inventory.test.ts"
-        - "tests/checks/agent-role-conformance.test.ts"
       steps:
         - id: "PH-02-S01"
           action: "Regenerate the .ados-claude agent mirrors by running scripts/build-claude-plugin.sh after the toolsmith-authored pm.md step-6, contract-author.md and acceptance-author.md updates are in the tree; never hand-edit a mirror, and confirm the generated plugin is current."
@@ -202,13 +174,6 @@ work:
           verify: [{cite: "cmd-plugin-current"}]
         - id: "PH-02-S02"
           action: "Update the prompt pin carriers that pin pm.md step 6, contract-author.md and acceptance-author.md so the shipped prompt-conformance, definition-surface, guard-adoption, contract-prompt-surfaces, contract-agent-inventory and agent-role-conformance checks pass over the new text."
-          paths:
-            - "tests/checks/contract-prompt-surfaces.test.ts"
-            - "tests/checks/definition-surface.test.ts"
-            - "tests/checks/guard-adoption.test.ts"
-            - "tests/checks/prompt-conformance.test.ts"
-            - "tests/checks/contract-agent-inventory.test.ts"
-            - "tests/checks/agent-role-conformance.test.ts"
           verify: [{cite: "cmd-prompt-checks"}]
       verify: [{cite: "cmd-prompt-checks"}, {cite: "cmd-plugin-current"}]
       dependsOn: ["PH-01"]
@@ -250,8 +215,6 @@ work:
         - "doc/spec/features/feature-result-contract.md"
         - "doc/spec/features/feature-delivery-lifecycle.md"
         - "doc/guides/change-lifecycle.md"
-        - "tests/checks/doc-conformance.test.ts"
-        - "tests/checks/t5-current-truth.test.ts"
       steps:
         - id: "PH-04-S01"
           action: "Reconcile the eleven pages: role-addressed notes serving and the pm mandatory notes section, the declaration, step-order and commit-order guards, the pm.md step-6 dispatch, the acceptance-author.md commit-before-steps direction and the live probe; feature-commit-primitive and feature-result-contract carry the atomic-abort refusal (kind six rows, error counts unchanged), feature-delivery-lifecycle and change-lifecycle the pure-writer note, feature-plan-schema the plan guard, feature-preflight the wiring, feature-retro-pipeline the section set; keep ados_distribution markers, add no page."
@@ -362,6 +325,16 @@ work:
     - {path: "tests/structure/cross-repository-contract.test.ts", reason: "existing suite pins the pre-existing planDocumentFromValidateData identifier; GH-469 keeps it name- and signature-stable"}
     - {path: "tests/structure/provider-watch-contract.test.ts", reason: "existing suite pins the pre-existing Runtime identifier; GH-469 keeps it name- and signature-stable"}
     - {path: "tests/structure/session-admin-imports.test.ts", reason: "existing suite pins the pre-existing Runtime identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/commit-from-phase.test.ts", reason: "existing suite pins the pre-existing CommitCommandRuntime identifier of the commit command; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/fixtures/commit/harness.ts", reason: "existing fixture injects the pre-existing CommitCommandRuntime shape of the commit command; GH-469 adds no required runtime field"}
+    - {path: "tests/behaviour/context-bundle-envelope.test.ts", reason: "existing suite pins the pre-existing CONTEXT_BUNDLE_SCHEMA_ID identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/context-bundle-warning-line.test.ts", reason: "existing suite pins the pre-existing CONTEXT_BUNDLE_WARNING_LINES identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/context-bundle-light-coder.test.ts", reason: "existing suite pins the pre-existing ContextBundleTicketCheck identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/handover-served.test.ts", reason: "existing suite pins the pre-existing readContextSection identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/fixtures/contract/write/harness.ts", reason: "existing fixture pins the pre-existing ContractWriteOutcome identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/fixtures/contract/lint/harness.ts", reason: "existing fixture pins the pre-existing LintChangeRuntime identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/workflow-guard-completion.test.ts", reason: "existing suite pins the pre-existing PreflightCheckId identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/fixtures/contract/preflight/harness.ts", reason: "existing fixture pins the pre-existing PreflightCommandRun identifier; GH-469 keeps it name- and signature-stable"}
 flags:
   active: ["contract", "thin-coverage", "protected-path", "irreversible"]
   removed: []
