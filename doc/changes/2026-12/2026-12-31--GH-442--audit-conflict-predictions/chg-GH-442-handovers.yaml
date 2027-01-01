@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-442"
-revision: 1
+revision: 2
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -15,3 +15,17 @@ handovers:
     nextInputs:
       - "PH-02: ports.ts port, git adapter, CLI verb, help."
     evidence: []
+  - phase: "PH-02"
+    done:
+      - "PH-02-S01: landed-diff port type, git adapter, TC-06 cases."
+      - "PH-02-S02: audit inputs, verb, wiring, seam pin, TC-01/02/04."
+      - "PH-02-S03: fail-closed inventories kept exact."
+    deviations: []
+    openRisks: []
+    nextInputs: []
+    evidence:
+      - kind: "run"
+        digest: "bc0ba893299da33815b174eb99c5023bb14b957a0a09c57c7da323a568076426"
+        bytes: 105
+        runId: "step-write"
+        summary: "2 step event(s) recorded in PH-02"
