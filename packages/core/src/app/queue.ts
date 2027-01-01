@@ -5075,8 +5075,7 @@ export const releaseQueueLease = (
       ]);
       if (!pauseAppended.ok) return pauseAppended;
       const returned = request.closePause({ record: closedRecord, resumedBy: "operator" });
-      const capsule =
-        typeof returned === "object" && returned !== null ? returned : undefined;
+      const capsule = typeof returned === "object" && returned !== null ? returned : undefined;
       return { ok: true, ...(capsule === undefined ? {} : { capsule }) };
     };
     let activeRead: QueueActiveLeaseRead;

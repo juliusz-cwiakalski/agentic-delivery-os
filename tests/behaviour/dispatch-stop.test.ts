@@ -653,7 +653,9 @@ describe("GH-557 RFIND-18 / RFIND-23 the --all report stamps each lane and discl
         readonly data?: { readonly lanes?: readonly Record<string, unknown>[] };
       };
       const lane = envelope.data?.lanes?.find((entry) => entry.ref === "GH-5571");
-      const capsule = lane?.capsule as { readonly appended?: boolean; readonly code?: string } | undefined;
+      const capsule = lane?.capsule as
+        | { readonly appended?: boolean; readonly code?: string }
+        | undefined;
       expect(capsule?.appended).toBe(false);
       expect(capsule?.code).toBe("capsule.folder-absent");
     } finally {
@@ -664,17 +666,10 @@ describe("GH-557 RFIND-18 / RFIND-23 the --all report stamps each lane and discl
   test("RFIND-23: the human stop lines render the failed capsule append beside the unchanged parked answer", async () => {
     const world = makeAllStopWorld("capsule-all-human", { skipCommitLock: true });
     try {
-      const all = await world.run([
-        "dispatch",
-        "stop",
-        "--all",
-        "--cause",
-        "owner-hold",
-      ]);
+      const all = await world.run(["dispatch", "stop", "--all", "--cause", "owner-hold"]);
       expect(all.exit).toBe(0);
-      const line = all.stdout
-        .split("\n")
-        .find((candidate) => candidate.includes("ref=GH-5571")) ?? "";
+      const line =
+        all.stdout.split("\n").find((candidate) => candidate.includes("ref=GH-5571")) ?? "";
       expect(line).toContain("parked cause=owner-hold");
       expect(line).toContain("capsuleAppend=failed code=capsule.folder-absent");
     } finally {

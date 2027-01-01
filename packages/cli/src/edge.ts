@@ -10067,9 +10067,7 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
                 ...(parkRecord.clearedAt === undefined ? {} : { clearedAt: parkRecord.clearedAt }),
               },
             }),
-        ...(released.value.capsule === undefined
-          ? {}
-          : { capsule: released.value.capsule }),
+        ...(released.value.capsule === undefined ? {} : { capsule: released.value.capsule }),
         degraded: resolveDegraded(composition.degraded),
       };
     },

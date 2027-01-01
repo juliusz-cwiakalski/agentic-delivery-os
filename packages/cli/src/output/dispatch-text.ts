@@ -323,10 +323,14 @@ export const renderDispatchStatusText = (data: DispatchStatusData): string => {
  * when the capsule append failed (`appended: false`), so every successful
  * append and every producer-absent outcome renders byte-identically.
  */
-const capsuleAppendSuffix = (capsule: {
-  readonly appended: boolean;
-  readonly code?: string;
-} | undefined): string =>
+const capsuleAppendSuffix = (
+  capsule:
+    | {
+        readonly appended: boolean;
+        readonly code?: string;
+      }
+    | undefined,
+): string =>
   capsule === undefined || capsule.appended
     ? ""
     : ` capsuleAppend=failed code=${capsule.code ?? "unknown"}`;

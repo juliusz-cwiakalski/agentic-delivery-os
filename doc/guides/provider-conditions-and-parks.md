@@ -143,12 +143,11 @@ cover all three causes; `unexpiredStandingPark` also treats a standing
 `owner-hold` park as admission occupancy. The resident daemon's production
 composition mounts
 `peakPause` through `daemon-compose` in supervise-only mode, carrying the watch
-half and the window-end resume half-ports (`expiredPeakParks` and its seams):
-no `applySeatSwitch` restart callback, so the restart on the substituted seat
-remains the dispatch-owned run composition's path while a window-end resume
-closes its pause with `resumedBy: window-end`; the daemon start also runs the
-daemon-start park recovery once after its reconciliation with
-`resumedBy: daemon-recovery`. Production composes no
+half of the port only: no `applySeatSwitch` restart callback and no window-end
+resume half-ports (`expiredPeakParks`), so the restart on the substituted seat
+and the resume at window end or reset remain the dispatch-owned run composition's
+path; the daemon start also runs the daemon-start park recovery once after its
+reconciliation with `resumedBy: daemon-recovery`. Production composes no
 lane executor and creates no delivering `daemon.lane` record, so that mount
 observes no in-flight `daemon.lane` lane in production today; its
 unavailable-executor fallback, one-cycle watch run and `supervise-only` answer

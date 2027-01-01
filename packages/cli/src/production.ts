@@ -620,6 +620,7 @@ import {
   type CredentialFailureReason,
   type CredentialPort,
   type CredentialReference,
+  type DaemonProcessPort,
   type DaemonReachability,
   type DaemonSettings,
   DEFAULT_HARNESS_MODE,
@@ -2152,6 +2153,13 @@ export type ProductionCompositionFacts = {
    * a composition that mounts the daemon probes honestly.
    */
   readonly daemon?: DaemonComposition;
+  /**
+   * The injected daemon detached-process port (GH-557 RFIND-28): production
+   * uses the node port so the daemon-start park recovery spawns one detached
+   * `dispatch <ref>` child per expired park ref; tests inject a recording port
+   * so the spawn request and a failed spawn are proven without a live child.
+   */
+  readonly daemonProcessPort?: DaemonProcessPort;
   /**
    * The configuration filesystem facts (GH-320 F-3). Production uses the node
    * facts; a test may inject counting facts so per-layer reads are observable.
@@ -7100,6 +7108,28 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           });
         }
       };
+      const daemonProcessPort = facts.daemonProcessPort ?? createNodeProcessPort();
+      const daemonRecoveryEntry = facts.daemonEntry ?? brand.binaryName;
+      // GH-557 RFIND-28: the daemon-start park recovery performs the resume by
+      // spawning one detached one-shot `dispatch <ref>` child per expired park
+      // ref through the daemon's detached-process seam. A failed spawn answers
+      // false so the pass writes no recovered record and no close frame and the
+      // park stays standing. On success the parent records the recovered record
+      // and the sole `delivery.resumed` frame (`resumedBy: daemon-recovery`)
+      // before the child's process boot completes; the child then finds the
+      // park already recovered and appends no second frame.
+      const spawnRecoveryDispatch = (ref: string): boolean => {
+        const spawned = daemonProcessPort.spawnDetached({
+          entry: daemonRecoveryEntry,
+          args: ["dispatch", ref],
+          environment: {
+            ...reentryEnvironment,
+            [stateScopeEnvironmentName(brand.environmentPrefix)]: hostRoot,
+          },
+          cwd: checkoutRoot,
+        });
+        return spawned.pid !== undefined;
+      };
       const daemonParkRecovery = async (): Promise<void> => {
         await runDaemonStartParkRecovery({
           parks: daemonParks(),
@@ -7120,8 +7150,8 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               runId: `daemon-recovery-${record.ref}-${record.episodeId ?? "pause"}`,
             });
           },
-          resumeSession: async () => true,
-          reenterLane: async () => true,
+          resumeSession: async ({ ref }) => spawnRecoveryDispatch(ref),
+          reenterLane: async ({ ref }) => spawnRecoveryDispatch(ref),
           escalateExhaustion: daemonEscalateExhaustion,
         });
       };
@@ -7141,6 +7171,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         workingDirectory: checkoutRoot,
         unit: `${brand.binaryName}-daemon.service`,
         binary: facts.daemonEntry ?? "",
+        processPort: daemonProcessPort,
         environmentName: stateScopeEnvironmentName(brand.environmentPrefix),
         buildId: serviceBuildId,
         stateServiceRuntime,
@@ -7254,27 +7285,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             conditionsFor: productionPeakWatch.conditionsFor,
             availabilityFor: productionPeakWatch.availabilityFor,
             newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}-${newFenceToken()}`,
-            // GH-557 AC-04/AC-06 (RFIND-15): the daemon supervision window-end
-            // resume half is wired to the production parks and the shared
-            // `delivery.resumed` frame producer.
-            expiredPeakParks: daemonParks,
-            holdActive: () => readOwnerHold().active === true,
-            sessionRefOf: daemonSessionRefOf,
-            branchOf: () => dispatchBaseBranch,
-            restartCountOf: daemonRestartCountOf,
-            restartBound: () => configuration.restartBound,
-            economicsOf: () => ({ prefillCost: null, uniqueProgress: null }),
-            appendRecovery: (record) => appendQueueParkRecord(record),
-            appendResumeFrame: ({ record, resumedBy }) => {
-              appendPauseResumeFrame({
-                record,
-                resumedBy,
-                runId: `daemon-watch-${record.ref}-${record.episodeId ?? "pause"}`,
-              });
-            },
-            resumeSession: async () => true,
-            reenterLane: async () => true,
-            escalateExhaustion: daemonEscalateExhaustion,
+            // GH-557 RFIND-28: the daemon supervision mount stays watch-only in
+            // supervise-only mode; no window-end resume half is wired, so a
+            // supervision tick never recovers a park the owning invocation
+            // resumes.
           },
         },
       });
@@ -14436,25 +14450,26 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         readonly schemaId: CapsuleProducerRequest["schemaId"];
       };
     }): CapsuleDisclosure => {
+      const { writer, kind, eventKey, payload, runId, occurredAt, schemaId } = input.frame;
       const appended = pauseCapsule.append({
         changeRef: input.workItemRef,
-        writer: input.frame.writer,
-        kind: input.frame.kind,
-        eventKey: input.frame.eventKey,
-        payload: input.frame.payload,
-        runId: input.frame.runId,
-        occurredAt: input.frame.occurredAt,
-        ...(input.frame.schemaId === undefined ? {} : { schemaId: input.frame.schemaId }),
+        writer,
+        kind,
+        eventKey,
+        payload,
+        runId,
+        occurredAt,
+        ...(schemaId === undefined ? {} : { schemaId }),
       });
       notePauseDisclosure(
         {
-          kind: input.frame.kind,
-          eventKey: input.frame.eventKey,
+          kind,
+          eventKey,
           workItemRef: input.workItemRef,
         },
         appended.ok ? { ok: true } : appended,
       );
-      return capsuleDisclosureOf(appended, input.frame.eventKey);
+      return capsuleDisclosureOf(appended, eventKey);
     };
     const appendPauseResumeFrame = (input: {
       readonly record: QueueParkRecord;
@@ -14895,9 +14910,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 ref: entry.record.ref,
                 outcome: "parked",
                 episodeId: outcome.data.episodeId,
-                ...(outcome.data.capsule === undefined
-                  ? {}
-                  : { capsule: outcome.data.capsule }),
+                ...(outcome.data.capsule === undefined ? {} : { capsule: outcome.data.capsule }),
               });
             } else if (
               outcome.code === "queue.precondition.unmet" &&

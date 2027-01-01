@@ -299,8 +299,7 @@ than discovering work by hand.
   park-recovery pass closes each recovered lane-episode pause with one
   `delivery.resumed` frame (`resumedBy: window-end`) through the composed close
   producer, non-gating and disclosed through the owning invocation's warnings;
-  the daemon supervision window-end resume closes with `resumedBy: window-end`
-  and the daemon-start park recovery (`runDaemonStartParkRecovery`, run once on
+  the daemon-start park recovery (`runDaemonStartParkRecovery`, run once on
   daemon start after reconciliation) closes with `resumedBy: daemon-recovery`.
 - **One declared total order.** Hard exclusions (readiness, dependency/deploy,
   parks, per-pass single-flight, weight) remove candidates; ordering applies rank

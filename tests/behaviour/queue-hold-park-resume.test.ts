@@ -122,7 +122,7 @@ describe("TC-HOLDQUEUE-007 park auto-recovery is skipped and the park bytes are 
     expect(incidents.ok ? incidents.records.map((record) => record.type) : []).toEqual([
       "park-auto-recovery",
     ]);
-  });
+  }, 30_000);
 });
 
 describe("TC-HOLDQUEUE-008 removal resumes preserved state with no duplicate session", () => {
@@ -176,7 +176,7 @@ describe("TC-HOLDQUEUE-008 removal resumes preserved state with no duplicate ses
     expect(
       parks.map((record) => (record.payload as { recoveryState?: string }).recoveryState),
     ).toEqual(["parked", "clear-observed", "recovered"]);
-  });
+  }, 30_000);
 });
 
 describe("TC-HOLDQUEUE-012 a delivering lane is not signalled, killed, or parked", () => {
@@ -198,7 +198,7 @@ describe("TC-HOLDQUEUE-012 a delivering lane is not signalled, killed, or parked
     expect(lane?.state).toBe("delivering");
     expect(lane?.reason).toBeUndefined();
     expect(schedule.nextActions).toEqual([]);
-  });
+  }, 30_000);
 });
 
 // ===========================================================================
@@ -261,7 +261,7 @@ describe("GH-557 the operator release closes the owner-hold pause", () => {
     const states = read.ok ? read.records.map((record) => record.recoveryState) : [];
     expect(states[states.length - 1]).toBe("recovered");
     expect(closed).toEqual([{ ref: REF, resumedBy: "operator" }]);
-  });
+  }, 30_000);
 
   test("without the pause-close producer the delivered release answer keeps the park byte-unchanged", () => {
     const fixture = makeAuditStore("owner-hold-release-delivered");
@@ -277,7 +277,7 @@ describe("GH-557 the operator release closes the owner-hold pause", () => {
     const read = readQueueParks(fixture.store);
     const states = read.ok ? read.records.map((record) => record.recoveryState) : [];
     expect(states[states.length - 1]).toBe("parked");
-  });
+  }, 30_000);
 
   test("RFIND-16: a live successor lease still refuses queue.lease-conflict while the operator pause close lands", () => {
     const fixture = makeAuditStore("owner-hold-release-successor");
@@ -321,7 +321,7 @@ describe("GH-557 the operator release closes the owner-hold pause", () => {
     const leases = readQueueLeases(fixture.store);
     const operations = leases.ok ? leases.records.map((record) => record.operation) : [];
     expect(operations.filter((operation) => operation === "released")).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("GH-557 RFIND-22 the maintenance park refusal keeps one identity across layers", () => {

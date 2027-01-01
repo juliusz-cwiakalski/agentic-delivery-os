@@ -444,8 +444,7 @@ capsule pause frame, and older capsules parse unchanged with no migration.
 declared end through the delivered preservation-routed resume: the owning
 invocation's wait (which loops on its renewal cadence until the resume answer is
 no longer `waiting`) or read-time expiry closes it with `resumedBy: window-end`,
-the automatic park-recovery pass and the daemon supervision window-end resume
-close with the same `resumedBy: window-end`, and a daemon that starts after the
+the automatic park-recovery pass closes with the same `resumedBy: window-end`, and a daemon that starts after the
 declared end runs the daemon-start park recovery once after its reconciliation
 and resumes the lanes it finds parked for that window with
 `resumedBy: daemon-recovery`. A `preserved` park resumes the

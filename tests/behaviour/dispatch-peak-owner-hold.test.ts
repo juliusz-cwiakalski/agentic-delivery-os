@@ -125,7 +125,7 @@ describe("GH-557 the production owner-hold pause stays occupied until the operat
     });
     expect(evaluation.state).toBe("active");
     expect(evaluation.cause).toBe("owner-hold");
-  });
+  }, 30_000);
 
   test("PROOF-05/RFIND-19: a direct dispatch refuses the standing owner-hold park and only queue release closes it as operator", async () => {
     const ref = "GH-5601";

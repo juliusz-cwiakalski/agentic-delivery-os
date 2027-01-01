@@ -506,6 +506,111 @@ describe("GH-557 the production run-path maintenance wait resumes at the declare
     }
   }, 60_000);
 
+  test("RFIND-26: a maintenance park with a future end waits through its live lease and spawns/resumes only at the declared end", async () => {
+    const startMs = Date.parse("2027-01-05T03:00:00.000Z");
+    const until = "2027-01-05T03:05:00.000Z";
+    const untilMs = Date.parse(until);
+    const startIso = new Date(startMs).toISOString();
+    const renewals: string[] = [];
+    const { peak, scenario } = createPeakScenario({
+      label: "gh557-rfind26-maint-future-end",
+      startMs,
+      rules: {},
+      nomination: "delivery",
+      claim: { ok: true, leaseId: "lease-1", heartbeatAt: startIso },
+      renewLease: (input) => {
+        renewals.push(input.expectedHeartbeatAt);
+        return {
+          ok: true,
+          result: "renewed",
+          leaseId: "lease-1",
+          heartbeatAt: new Date(Date.parse(input.expectedHeartbeatAt) + 30_000).toISOString(),
+        };
+      },
+    });
+    try {
+      const spawnTimes: number[] = [];
+      const resumeTimes: number[] = [];
+      const sessionResumeTimes: number[] = [];
+      const recoveryTimes: number[] = [];
+      const frameTimes: number[] = [];
+      const frames: Array<{ readonly resumedBy: string; readonly episodeId?: string }> = [];
+      const originalSpawn = scenario.scripted.port.spawn;
+      const originalSessionResume = scenario.scripted.port.resume;
+      Object.assign(scenario.scripted.port, {
+        spawn: async (input: Parameters<typeof originalSpawn>[0]) => {
+          spawnTimes.push(peak.clock.nowMs());
+          return originalSpawn(input);
+        },
+        resume: async (input: Parameters<typeof originalSessionResume>[0]) => {
+          sessionResumeTimes.push(peak.clock.nowMs());
+          return originalSessionResume(input);
+        },
+      });
+      const originalPeakResume = peak.peak.resumeSession;
+      const originalAppendRecovery = peak.peak.appendRecovery;
+      Object.assign(peak.peak, {
+        resumeSession: async (input: Parameters<typeof originalPeakResume>[0]) => {
+          resumeTimes.push(peak.clock.nowMs());
+          return originalPeakResume(input);
+        },
+        appendRecovery: (record: QueueParkRecord) => {
+          recoveryTimes.push(peak.clock.nowMs());
+          return originalAppendRecovery(record);
+        },
+        appendResumeFrame: (input: {
+          readonly record: QueueParkRecord;
+          readonly resumedBy: "window-end" | "daemon-recovery" | "operator";
+          readonly runId: string;
+        }) => {
+          frameTimes.push(peak.clock.nowMs());
+          frames.push({
+            resumedBy: input.resumedBy,
+            ...(input.record.episodeId === undefined ? {} : { episodeId: input.record.episodeId }),
+          });
+        },
+      });
+      peak.parks.push(
+        maintenancePark({
+          ref: "GH-413",
+          sessionRef: "ses-maint-future",
+          until,
+          condition: { type: "provider-window", expiresAt: until },
+          windowEnd: until,
+          evaluatedAt: "2027-01-05T02:59:00.000Z",
+          recordedAt: "2027-01-05T02:59:00.000Z",
+          stoppedAt: "2027-01-05T02:59:00.000Z",
+          episodeId: "pause-maint-future-end",
+        }),
+      );
+
+      const run = await scenario.invoke(["dispatch", "GH-413", "--json"]);
+      expect(run.exit).toBe(0);
+
+      // Zero spawn, zero resume, and zero resumed frame before the declared end.
+      expect(spawnTimes.length).toBeGreaterThanOrEqual(1);
+      expect(spawnTimes.every((at) => at >= untilMs)).toBe(true);
+      expect(sessionResumeTimes.every((at) => at >= untilMs)).toBe(true);
+      expect(resumeTimes).toHaveLength(1);
+      expect(resumeTimes[0] !== undefined && resumeTimes[0] >= untilMs).toBe(true);
+      expect(frameTimes).toHaveLength(1);
+      expect(frameTimes[0] !== undefined && frameTimes[0] >= untilMs).toBe(true);
+      expect(recoveryTimes).toHaveLength(1);
+      expect(recoveryTimes[0] !== undefined && recoveryTimes[0] >= untilMs).toBe(true);
+      expect(frames).toEqual([{ resumedBy: "window-end", episodeId: "pause-maint-future-end" }]);
+      expect(peak.resumed()).toBe(1);
+      const recovered = peak.parks.find(
+        (record) => record.ref === "GH-413" && record.recoveryState === "recovered",
+      );
+      expect(recovered?.cause).toBe("maintenance");
+      expect(Date.parse(recovered?.recoveredAt ?? "")).toBeGreaterThanOrEqual(untilMs);
+      // The live lease renewed across the wait.
+      expect(renewals.length).toBeGreaterThanOrEqual(1);
+    } finally {
+      scenario.dispose();
+    }
+  }, 60_000);
+
   test("RFIND-20: a declared end that lands inside an open window waits on the cadence until the window closes", async () => {
     const startMs = Date.parse("2026-11-12T09:00:05.000Z");
     const { peak, scenario } = createPeakScenario({

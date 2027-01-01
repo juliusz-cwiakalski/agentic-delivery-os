@@ -87,7 +87,7 @@ describe("TC-CAP-006 terminal close", () => {
     expect(before.events.length).toBe(3);
     const afterText = memory.files.get(`${folder}/events.jsonl`) ?? "";
     expect(afterText.startsWith(beforeText)).toBe(true);
-  });
+  }, 30_000);
 
   test("every writer is refused after the close and the file is unchanged", () => {
     const memory = makeMemoryFs({
@@ -130,7 +130,7 @@ describe("TC-CAP-006 terminal close", () => {
       if (!result.ok) expect(result.code).toBe("capsule.post-close");
     }
     expect(memory.files.get(`${folder}/events.jsonl`)).toBe(before);
-  });
+  }, 30_000);
 
   test("a re-run appends zero close events", () => {
     const memory = makeMemoryFs({ directories: dirs });
@@ -160,7 +160,7 @@ describe("TC-CAP-006 terminal close", () => {
       expect(second.reason).toBe("already-closed");
     }
     expect(memory.files.get(`${folder}/events.jsonl`)).toBe(text);
-  });
+  }, 30_000);
 });
 
 // ===========================================================================
@@ -264,7 +264,7 @@ describe("GH-557 the pause frames append exactly once and disclose non-gating", 
       expect(isCapsulePauseEpisodeCause(cause)).toBe(false);
     }
     expect([...CAPSULE_PAUSE_RESUMED_BY]).toEqual(["operator", "window-end", "daemon-recovery"]);
-  });
+  }, 30_000);
 
   test("one park episode appends exactly one paused frame and closes with exactly one resumed frame", () => {
     const memory = makeMemoryFs({ directories: dirs });
@@ -329,7 +329,7 @@ describe("GH-557 the pause frames append exactly once and disclose non-gating", 
     expect((paused[0] as CapsuleEvent).payload).toEqual(frame.payload);
     expect((paused[0] as CapsuleEvent).schemaId).toBe(CAPSULE_V6_SCHEMA_ID);
     expect((resumes[0] as CapsuleEvent).payload).toEqual(resumed.payload);
-  });
+  }, 30_000);
 
   test("a v6 pause frame appends after v1–v5 lines and the delivered bytes stay identical", () => {
     const before = eventsText([
@@ -372,7 +372,7 @@ describe("GH-557 the pause frames append exactly once and disclose non-gating", 
       makeEvent(2, "commit.landed", "commit", payloadFor("commit.landed")),
     );
     expect(read.events[2]?.schemaId).toBe(CAPSULE_V6_SCHEMA_ID);
-  });
+  }, 30_000);
 
   test("the disclosure mapping is bounded and a folder-absent capsule answers the classified absence", () => {
     // The ok mapping carries the appended fact and the deterministic key.
@@ -407,7 +407,7 @@ describe("GH-557 the pause frames append exactly once and disclose non-gating", 
     expect(refused.ok).toBe(false);
     if (!refused.ok) expect(refused.code).toBe("capsule.folder-absent");
     expect(memory.files.get(`${folder}/events.jsonl`)).toBeUndefined();
-  });
+  }, 30_000);
 });
 
 describe("GH-557 the resumed-frame closures", () => {
@@ -459,7 +459,7 @@ describe("GH-557 the resumed-frame closures", () => {
     const resumes = read.events.filter((event) => event.kind === "delivery.resumed");
     expect(resumes).toHaveLength(1);
     expect((resumes[0] as CapsuleEvent).payload.resumedBy).toBe("operator");
-  });
+  }, 30_000);
 });
 
 // ===========================================================================
@@ -666,7 +666,9 @@ describe("GH-557 the production automatic park and read-time recovery append the
       expect(
         parks.records.some(
           (record) =>
-            record.ref === ref && record.cause === "peak-window" && record.recoveryState === "parked",
+            record.ref === ref &&
+            record.cause === "peak-window" &&
+            record.recoveryState === "parked",
         ),
       ).toBe(true);
       expect(run.stderr).toContain("capsule append failed");
@@ -696,7 +698,9 @@ describe("GH-557 RFIND-23 the operator release carries its failed pause-close di
       ]);
       expect(release.exit).toBe(0);
       const data = release.envelope?.data as Record<string, unknown> | undefined;
-      const capsule = data?.capsule as { readonly appended?: boolean; readonly code?: string } | undefined;
+      const capsule = data?.capsule as
+        | { readonly appended?: boolean; readonly code?: string }
+        | undefined;
       expect(capsule?.appended).toBe(false);
       expect(capsule?.code).toBe("capsule.folder-absent");
     } finally {

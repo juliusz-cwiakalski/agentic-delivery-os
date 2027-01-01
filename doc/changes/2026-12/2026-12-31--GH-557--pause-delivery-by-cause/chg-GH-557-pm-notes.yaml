@@ -329,3 +329,32 @@ notes:
       commands cmd-stop-cause and cmd-stop-refusal pass.
     type: info
     date: "2027-01-01"
+  - text: >-
+      Review round 2 remediation (RFIND-26, RFIND-28, RFIND-29, RFIND-32):
+      RFIND-26 adds the maintenance-wait coverage in
+      tests/behaviour/dispatch-peak-resume.test.ts (future declared end, live
+      lease, scripted session; zero spawn/resume calls and zero
+      delivery.resumed frames before the end); the maintenance-wait-off
+      mutation is killed by the named test `GH-557 the production run-path
+      maintenance wait resumes at the declared end > RFIND-26: a maintenance
+      park with a future end waits through its live lease and spawns/resumes
+      only at the declared end`. RFIND-28 drops the daemon supervision
+      window-end resume half from production (watch-only mount) and replaces
+      the daemon-start park recovery stubs with a real detached one-shot
+      `dispatch <ref>` spawn through the daemon process port, returning true
+      only on a child pid; composition tests in
+      tests/behaviour/daemon-peak-window-resume.test.ts prove one detached
+      child, one `daemon-recovery` frame and recovered record on success and
+      no recovered record/frame on spawn failure. RFIND-29 destructures
+      `input.frame` in `appendPauseCapsuleFrame`, lists the acceptance file in
+      the store-test classification with updated counts, pins the maintenance
+      refusal identity at `input.value.rejected`, and adds explicit 30_000
+      timeouts to the 15 flagged tests plus the 17 tests of the extended
+      daemon-peak-window-resume file now reaching spawn. RFIND-32 formats the
+      remediation diff (biome format:check exit 0; doc-conformance 1.1 MiB
+      warning only). Docs reconcile the daemon supervision mount as watch-only
+      and doc-conformance rows are updated. Evidence: `pnpm check` exit 0
+      (18835 pass / 0 fail in 2002 files), `jaiship lint change GH-557` pass;
+      the declared acceptance file was not edited.
+    type: info
+    date: "2027-01-01"

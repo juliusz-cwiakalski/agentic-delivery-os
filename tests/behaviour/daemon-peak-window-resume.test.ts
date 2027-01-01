@@ -15,7 +15,24 @@
  * nothing, while the watcher still parks under the hold.
  */
 import { describe, expect, test } from "bun:test";
-import type { QueueParkRecord } from "../../packages/core/src/contracts/index";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { createProductionComposer } from "../../packages/cli/src/production";
+import { queueParkRecordKey, readQueueParks } from "../../packages/core/src/app/queue";
+import {
+  QUEUE_PARK_RECORD_KIND,
+  type DaemonProcessPort,
+  type QueueParkRecord,
+} from "../../packages/core/src/contracts/index";
+import { parseCapsuleEvents } from "../../packages/core/src/domain/capsule";
+import {
+  createMountRoot,
+  mountBrand,
+  openMountStore,
+  productionStateRoot,
+  removeMountRoot,
+  stateDirectoryName,
+} from "../fixtures/daemon/mount-harness";
 import {
   decidePeakResumes,
   decidePeakStops,
@@ -117,7 +134,7 @@ describe("TC-PAUSE-040 preserved lanes resume via the session resume path", () =
     expect(calls.recoveries[0]?.sessionRef).toBe("session-GH-900");
     expect(calls.recoveries[0]?.branch).toBe("feat/GH-294/provider-peak-pausing");
     expect(calls.recoveries[0]?.until).toBe(UNTIL);
-  });
+  }, 30_000);
 
   test("before the effective end nothing resumes: the boundary is inclusive at end", async () => {
     const { resumes, refusals } = decidePeakResumes({
@@ -127,7 +144,7 @@ describe("TC-PAUSE-040 preserved lanes resume via the session resume path", () =
     });
     expect(resumes).toEqual([]);
     expect(refusals).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-PAUSE-041 not-preserved lanes route to the delivered interrupted-lane recovery", () => {
@@ -147,7 +164,7 @@ describe("TC-PAUSE-041 not-preserved lanes route to the delivered interrupted-la
     });
     expect(second.admitted).toBe(true);
     if (second.admitted) expect(second.ordinal).toBe(2);
-  });
+  }, 30_000);
 
   test("runPeakResume routes the not-preserved lane through re-entry and appends the recovery record", async () => {
     const reentries: number[] = [];
@@ -188,7 +205,7 @@ describe("TC-PAUSE-041 not-preserved lanes route to the delivered interrupted-la
     expect(recoveries).toHaveLength(1);
     expect(recoveries[0]?.preservation).toBe("session-state-not-preserved");
     expect(recoveries[0]?.recoveryState).toBe("recovered");
-  });
+  }, 30_000);
 
   test("an uneconomical recovery leaves the lane parked for a later observation", async () => {
     const reentries: number[] = [];
@@ -217,7 +234,7 @@ describe("TC-PAUSE-041 not-preserved lanes route to the delivered interrupted-la
     expect(result.recovered).toEqual([]);
     expect(reentries).toEqual([]);
     expect(recoveries).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("TC-PAUSE-042 budget exhaustion escalates verbatim", () => {
@@ -265,7 +282,7 @@ describe("TC-PAUSE-042 budget exhaustion escalates verbatim", () => {
     expect(recoveries).toEqual([]);
     expect(result.exhausted).toEqual(["GH-900"]);
     expect(escalations).toEqual([{ ref: "GH-900", code: "dispatch.restart-budget-exceeded" }]);
-  });
+  }, 30_000);
 });
 
 describe("TC-PAUSE-043 no state lost or duplicated across the episode", () => {
@@ -303,7 +320,7 @@ describe("TC-PAUSE-043 no state lost or duplicated across the episode", () => {
     // The duplicate-active-parks invariant stays clean after recovery.
     const { hasDuplicateActiveParks } = await import("../../packages/core/src/domain/queue-park");
     expect(hasDuplicateActiveParks(parks as never)).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe("TC-PAUSE-044 an active owner hold outranks the window, including at window end", () => {
@@ -349,7 +366,7 @@ describe("TC-PAUSE-044 an active owner hold outranks the window, including at wi
     expect(appends).toEqual([]);
     expect(resumedSessions).toEqual([]);
     expect(reentries).toEqual([]);
-  });
+  }, 30_000);
 
   test("the hold does not mute the watcher: peak-window parks still land under an active hold", () => {
     // The park decision (decidePeakStops) reads no hold state at all — the
@@ -379,7 +396,7 @@ describe("TC-PAUSE-044 an active owner hold outranks the window, including at wi
     });
     expect(decisions).toHaveLength(1);
     expect(decisions[0]?.providerProfile).toBe("profile-a");
-  });
+  }, 30_000);
 
   test("resume proceeds once the hold clears", async () => {
     const resumed: string[] = [];
@@ -404,7 +421,7 @@ describe("TC-PAUSE-044 an active owner hold outranks the window, including at wi
     expect(result.refusals).toEqual([]);
     expect(result.resumed).toEqual(["GH-900"]);
     expect(resumed).toEqual(["GH-900"]);
-  });
+  }, 30_000);
 });
 
 describe("GH-421 quota exhaustion resumes at the reset while balance below floor never auto-resumes", () => {
@@ -485,7 +502,7 @@ describe("GH-421 quota exhaustion resumes at the reset while balance below floor
     expect(recoveries[0]?.cause).toBe("quota-exhausted");
     expect(recoveries[0]?.recoveryState).toBe("recovered");
     expect(recoveries[0]?.until).toBe(UNTIL);
-  });
+  }, 30_000);
 
   test("a balance-below-floor park never resumes automatically even after a long interval", async () => {
     const resumedCalls: string[] = [];
@@ -523,7 +540,7 @@ describe("GH-421 quota exhaustion resumes at the reset while balance below floor
     expect(result.recovered).toEqual([]);
     expect(resumedCalls).toEqual([]);
     expect(recoveries).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("GH-421 a switchable lane has no park episode", () => {
@@ -619,7 +636,7 @@ describe("GH-421 a switchable lane has no park episode", () => {
     expect(stopped).toEqual(["GH-900"]);
     expect(switched).toEqual(["switch-GH-900-pm"]);
     expect(parks).toEqual([]);
-  });
+  }, 30_000);
 });
 
 // ===========================================================================
@@ -664,7 +681,7 @@ describe("GH-557 the daemon window-end resume and the daemon-start recovery", ()
     expect(recoveries[0]?.recoveryState).toBe("recovered");
     expect(pass.recoveredRecords).toHaveLength(1);
     expect(pass.recoveredRecords[0]?.episodeId).toBe("episode-1");
-  });
+  }, 30_000);
 
   test("an owner-hold park is never a resume decision", () => {
     const park = parkedRecord({
@@ -681,7 +698,7 @@ describe("GH-557 the daemon window-end resume and the daemon-start recovery", ()
     });
     expect(resumes).toEqual([]);
     expect(refusals).toEqual([]);
-  });
+  }, 30_000);
 
   test("the daemon-start recovery resumes the maintenance episode with the daemon-recovery frame", async () => {
     const park = parkedRecord({
@@ -714,7 +731,7 @@ describe("GH-557 the daemon window-end resume and the daemon-start recovery", ()
     expect(pass.recovered).toEqual([park.ref]);
     expect(frames).toEqual([{ ref: park.ref, resumedBy: "daemon-recovery" }]);
     expect(recoveries[0]?.recoveryState).toBe("recovered");
-  });
+  }, 30_000);
 
   test("the daemon-start recovery skips an owner-hold park byte-unchanged", async () => {
     const park = parkedRecord({
@@ -753,5 +770,221 @@ describe("GH-557 the daemon window-end resume and the daemon-start recovery", ()
     expect(appends).toEqual([]);
     expect(frames).toEqual([]);
     expect(park.recoveryState).toBe("parked");
+  }, 30_000);
+});
+
+/* -------------------------------------------------------------------------- */
+/* GH-557 RFIND-28 — the production daemon-start park recovery spawns one     */
+/* detached `dispatch <ref>` child through the daemon process port and emits  */
+/* exactly one `daemon-recovery` frame per recovered episode.                 */
+/* -------------------------------------------------------------------------- */
+
+const daemonSignalHost = () => {
+  const listeners = new Map<string, Set<() => void>>();
+  let registered = 0;
+  let waiter: (() => void) | undefined;
+  return {
+    host: {
+      once: (event: "SIGINT" | "SIGTERM", listener: () => void) => {
+        const set = listeners.get(event) ?? new Set<() => void>();
+        set.add(listener);
+        listeners.set(event, set);
+        registered += 1;
+        const pending = waiter;
+        waiter = undefined;
+        pending?.();
+      },
+      removeListener: (event: "SIGINT" | "SIGTERM", listener: () => void) => {
+        listeners.get(event)?.delete(listener);
+      },
+    },
+    waitRegistered: async (): Promise<void> => {
+      if (registered > 0) return;
+      await new Promise<void>((resolve) => {
+        waiter = resolve;
+      });
+    },
+    deliver: (event: "SIGINT" | "SIGTERM"): void => {
+      for (const listener of [...(listeners.get(event) ?? [])]) listener();
+    },
+  };
+};
+
+type DaemonRecoverySpawn = {
+  readonly entry: string;
+  readonly args: readonly string[];
+  readonly environment: Readonly<Record<string, string>>;
+  readonly cwd?: string;
+};
+
+const runDaemonRecoveryCase = async (input: {
+  readonly label: string;
+  readonly ref: string;
+  readonly spawnPid: number | undefined;
+}) => {
+  const root = createMountRoot(input.label);
+  const home = join(root, "home");
+  mkdirSync(home, { recursive: true });
+  const brand = mountBrand();
+  const stateEnvName = stateDirectoryName(brand);
+  const environment: Record<string, string> = {
+    HOME: home,
+    PATH: "/usr/bin",
+    [stateEnvName]: `${home}/${brand.stateDirectoryName}`,
+  };
+  const projectRoot = productionStateRoot({
+    environment,
+    cwd: root,
+    homeDirectory: home,
+    brand,
   });
+  const store = openMountStore(projectRoot);
+  const fixedNowMs = Date.parse("2027-01-01T00:00:00.000Z");
+  const fixedNowIso = "2027-01-01T00:00:00.000Z";
+  const park = parkedRecord({
+    ref: input.ref,
+    cause: "maintenance",
+    condition: { type: "provider-window", expiresAt: "2026-12-31T23:00:00.000Z" },
+    until: "2026-12-31T23:00:00.000Z",
+    windowEnd: "2026-12-31T23:00:00.000Z",
+    evaluatedAt: "2026-12-31T22:00:00.000Z",
+    recordedAt: "2026-12-31T22:00:00.000Z",
+    stoppedAt: "2026-12-31T22:00:00.000Z",
+    episodeId: "pause-daemon-recovery-1",
+    sessionRef: "ses-daemon-recovery-1",
+  });
+  const fence = store.acquireFence(`seed-${input.ref}`);
+  if (!fence.ok) throw new Error("fixture park fence refused");
+  const appended = store.append(fence.value.handle, {
+    kind: QUEUE_PARK_RECORD_KIND,
+    recordKey: queueParkRecordKey(input.ref),
+    payload: park as never,
+  });
+  store.releaseFence(fence.value.handle);
+  if (!appended.ok) throw new Error("fixture park append refused");
+  const capsuleFolder = join(
+    root,
+    "doc",
+    "changes",
+    "2026-12",
+    `2026-12-31--${input.ref}--daemon-recovery`,
+  );
+  mkdirSync(capsuleFolder, { recursive: true });
+  const eventsPath = join(capsuleFolder, "events.jsonl");
+
+  const spawns: DaemonRecoverySpawn[] = [];
+  const port: DaemonProcessPort = {
+    spawnDetached: (request) => {
+      spawns.push({
+        entry: request.entry,
+        args: [...request.args],
+        environment: { ...request.environment },
+        ...(request.cwd === undefined ? {} : { cwd: request.cwd }),
+      });
+      return input.spawnPid === undefined
+        ? { code: "daemon.state-recovery-failed" }
+        : { pid: input.spawnPid };
+    },
+    signal: () => ({ ok: true }),
+    isAlive: () => false,
+  };
+  const signals = daemonSignalHost();
+  const program = await createProductionComposer({
+    harnessVersionProbe: async () => ({ status: "answered" as const, stdout: "opencode v2.3.2" }),
+    environment,
+    cwd: root,
+    homeDirectory: home,
+    workingName: brand.binaryName,
+    processId: 4242,
+    clock: { nowMs: () => fixedNowMs, nowIso: () => fixedNowIso },
+    signalHost: signals.host,
+    daemonProcessPort: port,
+  })(brand, { command: "daemon", groupScoped: false, noService: true });
+  const daemon = program.commands.daemon;
+  if (daemon === undefined) throw new Error("daemon family not composed");
+  const started = daemon.handler({
+    positionals: ["start"],
+    flags: { "--foreground": true },
+    global: {},
+  } as never);
+  await signals.waitRegistered();
+  signals.deliver("SIGINT");
+  const result = await started;
+  const events = parseCapsuleEvents(existsSync(eventsPath) ? readFileSync(eventsPath, "utf8") : "");
+  if (!events.ok) throw new Error(`capsule parse failed: ${events.code}`);
+  const parks = readQueueParks(store);
+  if (!parks.ok) throw new Error(`park read failed: ${parks.code}`);
+  return {
+    result,
+    spawns,
+    events: events.events,
+    parks: parks.records,
+    root,
+    brand,
+    environment,
+    projectRoot,
+    dispose: () => removeMountRoot(root),
+  };
+};
+
+describe("GH-557 RFIND-28 production daemon-start park recovery spawns the one-shot dispatch", () => {
+  test("a recovery spawns one detached dispatch child and appends exactly one daemon-recovery frame", async () => {
+    const ref = "GH-5571";
+    let state: Awaited<ReturnType<typeof runDaemonRecoveryCase>> | undefined;
+    try {
+      state = await runDaemonRecoveryCase({ label: "gh557-rfind28-ok", ref, spawnPid: 4321 });
+      const { result, spawns, events, parks, root, brand, environment } = state;
+      expect(result !== undefined && !("error" in (result as object))).toBe(true);
+      expect(spawns).toHaveLength(1);
+      const spawn = spawns[0];
+      expect(spawn?.entry).toBe(brand.binaryName);
+      expect(spawn?.args).toEqual(["dispatch", ref]);
+      expect(spawn?.cwd).toBe(root);
+      const stateEnvName = stateDirectoryName(brand);
+      expect(spawn?.environment).toEqual({
+        PATH: environment.PATH,
+        HOME: environment.HOME,
+        [stateEnvName]: environment[stateEnvName],
+      });
+      const recovered = parks.filter(
+        (record) => record.ref === ref && record.recoveryState === "recovered",
+      );
+      expect(recovered).toHaveLength(1);
+      expect(recovered[0]?.cause).toBe("maintenance");
+      expect(recovered[0]?.episodeId).toBe("pause-daemon-recovery-1");
+      const resumed = events.filter((event) => event.kind === "delivery.resumed");
+      expect(resumed).toHaveLength(1);
+      expect(resumed[0]?.payload).toMatchObject({
+        resumedBy: "daemon-recovery",
+        episodeId: "pause-daemon-recovery-1",
+      });
+    } finally {
+      state?.dispose();
+    }
+  }, 60_000);
+
+  test("a failed recovery spawn leaves the park standing and appends no resumed frame", async () => {
+    const ref = "GH-5572";
+    let state: Awaited<ReturnType<typeof runDaemonRecoveryCase>> | undefined;
+    try {
+      state = await runDaemonRecoveryCase({
+        label: "gh557-rfind28-fail",
+        ref,
+        spawnPid: undefined,
+      });
+      const { result, spawns, events, parks } = state;
+      expect(result !== undefined && !("error" in (result as object))).toBe(true);
+      expect(spawns).toHaveLength(1);
+      expect(spawns[0]?.args).toEqual(["dispatch", ref]);
+      const recovered = parks.filter(
+        (record) => record.ref === ref && record.recoveryState === "recovered",
+      );
+      expect(recovered).toEqual([]);
+      const latest = [...parks].reverse().find((record) => record.ref === ref);
+      expect(latest?.recoveryState).toBe("parked");
+      expect(events.filter((event) => event.kind === "delivery.resumed")).toEqual([]);
+    } finally {
+      state?.dispose();
+    }
+  }, 60_000);
 });

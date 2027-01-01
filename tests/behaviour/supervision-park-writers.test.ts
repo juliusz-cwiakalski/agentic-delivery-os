@@ -104,7 +104,7 @@ describe("TC-SUP-100 every cause–writer pair round-trips or is refused by name
         if (!parksBefore.ok) throw new Error("park read failed");
         const run = await refused.run(parkArgsFor(cause));
         expect(run.exitCode).toBe(1);
-        expect(run.stdout).toContain("fallback.invocation");
+        expect(run.stdout).toContain("input.value.rejected");
         expect(run.stdout).toContain(cause);
         expect(run.stdout).toContain("dispatch stop");
         const parksAfter = readQueueParks(refusedStore);
