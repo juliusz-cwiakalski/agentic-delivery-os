@@ -25013,7 +25013,6 @@ export const GH421_ROWS: readonly Gh421Row[] = [
       "carries the watch half of the port only",
       "no `applySeatSwitch` restart callback and no window-end resume half-ports (`expiredPeakParks`)",
       "BOARD_BALANCE_BELOW_FLOOR_NO_RESUME = balance-below-floor-no-resume",
-      "`dispatch stop` stays `peak-window`-only",
       "the switch set is all-or-nothing per lane per observation",
       "a switch decided for another seat of the lane leaves an unaffected healthy session running and every decision reaches `onSeatSwitch`",
       "one active substitution per switched seat recorded through `onSeatSwitch`",
@@ -25031,6 +25030,7 @@ export const GH421_ROWS: readonly Gh421Row[] = [
       "stop/park/resume land as taxonomy v2",
       "production `unexpiredStandingPark` and resume `availabilityFor` closures read `peak-window` parks only",
       "no production composition mounts a `peakPause` port",
+      "`dispatch stop` stays `peak-window`-only",
     ],
   },
   {
@@ -25047,7 +25047,6 @@ export const GH421_ROWS: readonly Gh421Row[] = [
       "`conditionsFor` bound over the recorded provider ledger",
       "the production `unexpiredStandingPark`, `parkedRefs` and resume `availabilityFor` closures cover all three causes",
       "`dispatch stop <ref> --cause peak-window --until <iso>`",
-      "The cause must be `peak-window`",
       "each affected seat binds its own substitute and the switch set is all-or-nothing per lane per observation",
       "only the running session's own seat decides its stop",
       "every decision reaches `onSeatSwitch`",
@@ -25061,6 +25060,7 @@ export const GH421_ROWS: readonly Gh421Row[] = [
     stale: [
       "the dispatch-owned profile-window watch that parks a one-shot lane",
       "Production injects `seatSubstitute` (resolving profile context per spawn or seat switch) and no condition-observation seam",
+      "The cause must be `peak-window`",
     ],
   },
   {
@@ -25164,7 +25164,6 @@ export const GH421_ROWS: readonly Gh421Row[] = [
   {
     page: "doc/spec/features/feature-scheduling-engine.md",
     required: [
-      "closed eight-cause park vocabulary",
       "mapped onto the condition types by the declared cause-to-type pairs",
       "`quota-exhausted` (until the limit reset)",
       "`balance-below-floor` rides the no-expiry `provider-quota` condition type",
@@ -25177,6 +25176,7 @@ export const GH421_ROWS: readonly Gh421Row[] = [
       "the switch set is all-or-nothing per lane per observation",
       "observes no in-flight `daemon.lane` lane in production today because production composes no lane executor and no delivering record is created until one is",
     ],
+    stale: ["closed eight-cause park vocabulary"],
   },
   {
     page: "doc/spec/features/feature-supervise.md",
@@ -25561,5 +25561,365 @@ describe("GH-421 TC-21 TDR-0103, declared specs, guides and command pages state 
     expect(
       gh421ChangesetViolations(valid.slice(0, valid.toLowerCase().indexOf("rollback"))).join("\n"),
     ).toContain("changeset body has no Rollback plan");
+  });
+});
+
+type Gh557Row = {
+  readonly page: string;
+  readonly lastUpdated: string;
+  readonly distribution: "internal" | "redistributable";
+  readonly required: readonly string[];
+  readonly stale?: readonly string[];
+};
+
+const GH557_PAGES = [
+  "doc/guides/engine-first-operations.md",
+  "doc/spec/features/feature-peak-pausing.md",
+  "doc/spec/features/feature-dispatch-engine.md",
+  "doc/spec/features/feature-event-taxonomy.md",
+  "doc/spec/features/feature-capsule.md",
+  "doc/spec/features/feature-brief.md",
+  "doc/spec/features/feature-board.md",
+  "doc/spec/features/feature-scheduling-engine.md",
+  "doc/spec/features/feature-status-digest.md",
+  "doc/spec/features/feature-metrics.md",
+] as const;
+
+export const GH557_ROWS: readonly Gh557Row[] = [
+  {
+    page: "doc/guides/engine-first-operations.md",
+    lastUpdated: "2026-12-29",
+    distribution: "redistributable",
+    required: [
+      "### Pausing delivery",
+      "Pausing a delivery is an operator act with a closed three-cause vocabulary",
+      "`peak-window` — the peak-window pause; `--until` is required",
+      "`owner-hold` — an indefinite operator hold with no end; `--until` is refused (`until-unsupported`)",
+      "`maintenance` — a maintenance window with a declared end",
+      "`dispatch stop --all --cause <cause> [--until <iso>]` enumerates the product's live lanes",
+      "ref=<ref> parked cause=<cause> episode=<id> [until=<iso>]",
+      "ref=<ref> left running commit-in-flight",
+      "ref=<ref> left running harness-cannot-preserve",
+      "ref=<ref> refused <detail>",
+      "Nothing is signalled that the report says is running",
+      "**The owner hold is released only by the operator.**",
+      "`queue release <ref>` in the operator composition appends the recovered record",
+      "appends exactly one `delivery.paused` frame",
+      "`delivery.capsule.event.v6`",
+      "`resumedBy: window-end`",
+      "`resumedBy: daemon-recovery`",
+      "a `session-state-not-preserved` park routes to the interrupted-lane recovery",
+    ],
+    stale: [
+      "It admits the `peak-window` cause only",
+      "`dispatch stop` stays `peak-window`-only",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-peak-pausing.md",
+    lastUpdated: "2026-12-26",
+    distribution: "internal",
+    required: [
+      "the closed three-cause set `peak-window | owner-hold | maintenance`",
+      "`dispatch stop --all --cause <cause> [--until <iso>]`",
+      "The `owner-hold` park cause is separate from the read-time hold",
+      "writes an owner-hold park record on the no-expiry `preemption` condition with no `until`",
+      "no automatic resume or recovery path closes an owner-hold park",
+      "`delivery.paused` capsule frame",
+      "`delivery.resumed`",
+      "`capsule.folder-absent`",
+      "resumes the lanes it finds parked for that window with `resumedBy: daemon-recovery`",
+      "`queue release --park maintenance`",
+      "the closed nine-cause set",
+    ],
+    stale: [
+      "`dispatch stop` stays `peak-window`-only",
+      "admits the `peak-window` cause only",
+      "an operator-shaped `peak-window` park",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-dispatch-engine.md",
+    lastUpdated: "2026-12-29",
+    distribution: "internal",
+    required: [
+      "| `dispatch stop <ref> --cause <cause> [--until <iso>] [--json]` |",
+      "| `dispatch stop --all --cause <cause> [--until <iso>] [--json]` |",
+      "`--all` and a `<ref>` positional are mutually exclusive (refused `input.value.rejected` as `stop-all-ref`)",
+      "a `--all` form whose composition supplies no product-wide stop refuses as `stop-all-unwired`",
+      "`owner-hold` carries no end and refuses `--until` with the typed `until-unsupported` reason",
+      "the closed cause set `peak-window | owner-hold | maintenance`",
+      "`ref=<ref> parked cause=<cause> episode=<id> [until=<iso>]`",
+      "`ref=<ref> left running commit-in-flight`",
+      "`ref=<ref> left running harness-cannot-preserve`",
+      "per-lane decisions are recorded before any signal, so the report and the acts cannot disagree",
+      "`delivery.capsule.event.v6`, writer `dispatch`",
+      "`owner-hold` parks on the no-expiry `preemption` condition",
+      "`maintenance` park on the expiry-carrying `provider-window` condition",
+      "the classified `capsule.folder-absent` absence",
+    ],
+    stale: [
+      "The cause must be `peak-window`",
+      "a `stop` cause other than `peak-window`",
+      "requires `--cause peak-window` and a `--until` end",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-event-taxonomy.md",
+    lastUpdated: "2026-12-20",
+    distribution: "internal",
+    required: [
+      "the operator stop's closed `peak-window | owner-hold | maintenance` causes and its product-wide `--all` form",
+      "which admits the closed three-cause set `peak-window | owner-hold | maintenance`",
+      "the `maintenance` cause, the delivered `provider-window`, `provider-quota` and `preempted-for-close-item` causes",
+      "a `maintenance` park record emits no projection frame",
+      "the operator stop admits `peak-window`, `owner-hold` and `maintenance`",
+    ],
+    stale: ["admits the `peak-window` cause only"],
+  },
+  {
+    page: "doc/spec/features/feature-capsule.md",
+    lastUpdated: "2026-12-30",
+    distribution: "internal",
+    required: [
+      "delivery.capsule.event.v6",
+      "nineteen closed event kinds",
+      "nine closed writer identities",
+      "delivery.paused",
+      "delivery.resumed",
+      "| `delivery.paused` | `cause`, `startedAt`, `episodeId` | `until` |",
+      "| `delivery.resumed` | `episodeId`, `endedAt`, `resumedBy` | `preservation` |",
+      "`operator | window-end | daemon-recovery`",
+      "The additive `v6` envelope",
+      "the accepted v1–v6 identifiers",
+      "`CAPSULE_SCHEMA_ID` stays `delivery.capsule.event.v5`",
+      "**Pause frames (GH-557).**",
+      "Every lane park episode of the closed lane-episode causes (`peak-window`, `quota-exhausted`, `balance-below-floor`, `owner-hold` and `maintenance`) appends exactly one `delivery.paused` frame",
+    ],
+    stale: ["**Writers (8):**"],
+  },
+  {
+    page: "doc/spec/features/feature-brief.md",
+    lastUpdated: "2026-12-29",
+    distribution: "internal",
+    required: [
+      "additive optional open pause read from the capsule pause frames",
+      "open pause  cause=<cause>  started=<iso>[  until=<iso>]",
+      "`openPause` object (`cause`, `startedAt`, and `until` only where the park declares an end)",
+      "With the pause closed the open-pause line no longer renders",
+      "with no pause standing, a torn read, or an absent capsule the member is absent and every delivered section and line renders byte-identically.",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-board.md",
+    lastUpdated: "2026-12-17",
+    distribution: "internal",
+    required: [
+      "`parked:maintenance`",
+      "the closed reason set carries `parked:maintenance` beside the delivered reasons",
+      "`maintenance` row carries its declared end `until` on the expiry-carrying `provider-window` condition",
+      "`peak-window`, `owner-hold`, `quota-exhausted`, `balance-below-floor` or `maintenance`",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-scheduling-engine.md",
+    lastUpdated: "2026-12-29",
+    distribution: "internal",
+    required: [
+      "the ninth cause `maintenance`",
+      "so `provider-window` carries five causes, `provider-quota` two, and `preemption` two",
+      "`queue release --park` grammar admits the seven operator-writable causes",
+      "refuses `liveness-stall` and `maintenance` by name before any read or write",
+      "`dispatch stop <ref> --cause owner-hold` write owner-hold park records",
+      "an owner-hold park is never resumed automatically",
+      "written by `dispatch stop <ref> --cause maintenance --until <iso>`",
+      "the closed nine-cause set (`provider-window`, `provider-quota`, `preempted-for-close-item`, `peak-window`, `owner-hold`, `liveness-stall`, `quota-exhausted`, `balance-below-floor`, `maintenance`)",
+      "additive optional `openPause` fact",
+      "`parkedMs` whole milliseconds from the pause start to the fold's clock",
+      "`--park maintenance` is refused by name",
+      "the closed nine-cause queue park set",
+      "with `resumedBy: operator` on the capsule resume frame",
+    ],
+    stale: [
+      "closed eight-cause park vocabulary",
+      "the closed eight-cause set",
+      "the operator-writable cause set is the five delivered causes",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-status-digest.md",
+    lastUpdated: "2026-12-23",
+    distribution: "internal",
+    required: [
+      "`peak-window | owner-hold | quota-exhausted | balance-below-floor | maintenance`",
+      "the operator-declared end for `maintenance`",
+      "`STATUS_LANE_PARK_REASONS`, extended from the delivered two by GH-421 and to the closed five-reason set by GH-557",
+      "the closed five-reason lane-pause episodes",
+      "a `maintenance` row carries its declared end `until` with no `untilReason` token",
+      "adds its open-pause line and optional `openPause` fact from the capsule pause frames",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-metrics.md",
+    lastUpdated: "2026-12-29",
+    distribution: "internal",
+    required: [
+      "additive optional `wait` member",
+      "the whole seconds the requested ref spent in closed durable pause episodes",
+      "`METRICS_WAIT_MAX_ENTRIES` (8)",
+      "wait.park-absent",
+      "wait.no-closed-pause",
+      "The wait member is machine-only",
+      "with the seam omitted, the key set is byte-identical and carries no `wait`",
+      "Entries are ordered by `endedAt` then `ref`",
+      "whole seconds `Math.floor((close - start) / 1000)`",
+    ],
+  },
+];
+
+export const gh557Violations = (
+  rows: readonly Gh557Row[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  const declared = rows.map((row) => row.page).sort();
+  const expected = [...GH557_PAGES].sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expected)) {
+    failures.push("GH-557 page set is not the declared guide and nine spec pages");
+  }
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const flat = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!flat.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const phrase of row.stale ?? []) {
+      if (flat.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: stale phrase present: ${phrase}`);
+      }
+    }
+    const parsed = gh615FrontMatterOf(text);
+    if (parsed === undefined) {
+      failures.push(`${row.page}: front matter is missing or does not parse`);
+      continue;
+    }
+    if (String(parsed.ados_distribution ?? "") !== row.distribution) {
+      failures.push(`${row.page}: ados_distribution is not preserved as ${row.distribution}`);
+    }
+    if (String(parsed.last_updated ?? "") !== row.lastUpdated) {
+      failures.push(`${row.page}: last_updated is not ${row.lastUpdated}`);
+    }
+    const links = (parsed.links ?? {}) as Record<string, unknown>;
+    const related = Array.isArray(links.related_changes) ? links.related_changes.map(String) : [];
+    if (!related.includes("GH-557")) {
+      failures.push(`${row.page}: links.related_changes does not include GH-557`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-557 the ten reconciled pages state the delivered pause-by-cause truth", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("the guide and nine spec pages carry every pause-by-cause statement and no stale limiting phrase", () => {
+    expect(GH557_PAGES.length).toBe(10);
+    expect(gh557Violations(GH557_ROWS, pageText)).toEqual([]);
+  });
+
+  test("the page set is exact and a missing page fails by name", () => {
+    expect(gh557Violations(GH557_ROWS.slice(0, 9), pageText).join("\n")).toContain(
+      "GH-557 page set is not the declared guide and nine spec pages",
+    );
+    const extra = [
+      ...GH557_ROWS,
+      {
+        page: "doc/spec/features/feature-invented.md",
+        lastUpdated: "2026-12-31",
+        distribution: "internal" as const,
+        required: ["x"],
+      },
+    ];
+    expect(gh557Violations(extra, pageText).join("\n")).toContain(
+      "GH-557 page set is not the declared guide and nine spec pages",
+    );
+  });
+
+  test("every required arm fails by name when removed and every stale phrase fails by name when injected", () => {
+    const failures: string[] = [];
+    for (const row of GH557_ROWS) {
+      const original = pageText(row.page) ?? "";
+      for (const phrase of row.required) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? withoutPhrase(original, phrase) : pageText(page);
+        const found = gh557Violations(GH557_ROWS, injected).join("\n");
+        if (!found.includes(`missing required phrase: ${phrase}`)) {
+          failures.push(`${row.page}: removed required phrase was not detected: ${phrase}`);
+        }
+      }
+      for (const phrase of row.stale ?? []) {
+        const injected = (page: string): string | undefined =>
+          page === row.page ? `${original}\n${phrase}\n` : pageText(page);
+        const found = gh557Violations(GH557_ROWS, injected).join("\n");
+        if (!found.includes(`stale phrase present: ${phrase}`)) {
+          failures.push(`${row.page}: injected stale phrase was not detected: ${phrase}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("every page preserves its distribution, date and GH-557 trace", () => {
+    const failures: string[] = [];
+    for (const row of GH557_ROWS) {
+      const original = pageText(row.page) ?? "";
+      const wrongDistribution = (page: string): string | undefined =>
+        page === row.page
+          ? original.replace(
+              `ados_distribution: ${row.distribution}`,
+              `ados_distribution: ${row.distribution === "internal" ? "redistributable" : "internal"}`,
+            )
+          : pageText(page);
+      if (
+        !gh557Violations(GH557_ROWS, wrongDistribution)
+          .join("\n")
+          .includes(`${row.page}: ados_distribution is not preserved as ${row.distribution}`)
+      ) {
+        failures.push(`${row.page}: an altered ados_distribution was not detected`);
+      }
+      const staleDate = (page: string): string | undefined =>
+        page === row.page
+          ? original.replace(`last_updated: ${row.lastUpdated}`, "last_updated: 2026-12-24")
+          : pageText(page);
+      if (
+        !gh557Violations(GH557_ROWS, staleDate)
+          .join("\n")
+          .includes(`${row.page}: last_updated is not ${row.lastUpdated}`)
+      ) {
+        failures.push(`${row.page}: a stale date was not detected`);
+      }
+      const withoutTrace = (page: string): string | undefined =>
+        page === row.page ? original.split('"GH-557"').join('"GH-000"') : pageText(page);
+      if (
+        !gh557Violations(GH557_ROWS, withoutTrace)
+          .join("\n")
+          .includes(`${row.page}: links.related_changes does not include GH-557`)
+      ) {
+        failures.push(`${row.page}: missing GH-557 trace was not detected`);
+      }
+    }
+    expect(failures).toEqual([]);
   });
 });

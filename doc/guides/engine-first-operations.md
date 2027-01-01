@@ -5,9 +5,9 @@ status: Current
 created: 2026-11-18
 last_updated: 2026-12-29
 owners: ["engineering"]
-summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, peak pausing, parking and the operator stop, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the managed worktree hierarchy, the three local-state scopes and `jaiship context scopes <ref>`, the lane containment carve-outs and default-root limits, and the declared residuals."
+summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, pausing delivery by cause (`dispatch stop` with its `peak-window`, `owner-hold` and `maintenance` causes and the product-wide `--all` report), parking and the operator stop, the change capsule pause record and the owner-hold operator-only resume, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the managed worktree hierarchy, the three local-state scopes and `jaiship context scopes <ref>`, the lane containment carve-outs and default-root limits, and the declared residuals."
 links:
-  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-585", "GH-611", "GH-565", "GH-573", "GH-586", "GH-666", "GH-659", "GH-567", "GH-686", "GH-420", "GH-417"]
+  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-585", "GH-611", "GH-565", "GH-573", "GH-586", "GH-666", "GH-659", "GH-567", "GH-686", "GH-420", "GH-417", "GH-557"]
   related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089", "ADR-0015"]
 ---
 
@@ -311,17 +311,18 @@ Run it as follows:
   internal OpenCode subagent sessions are not intercepted individually, and the
   lane-only in-flight residual does not cover outside-lane sessions.
 - **Request the pause yourself with `dispatch stop`.** `dispatch stop <ref>
-  --cause peak-window --until <iso>` sends the same bounded-grace stop to a running
-  lane and parks it at the declared end. It admits the `peak-window` cause only and
-  requires `--until`, accepted in the canonical `Z` form
-  (`2026-11-12T12:00:00Z`) or the exact millisecond form
-  (`2026-11-12T12:00:00.000Z`); another cause, a missing end, a past end, or a
-  non-canonical end is `input.value.rejected` before any read. A lane that is
-  terminal, absent, has no session, is already
-  parked, or whose session cannot be confirmed stopped is refused
-  `queue.precondition.unmet` and nothing is written. The park lands only after a
-  confirmed terminate, and the owning invocation re-reads the park after its
-  collection resolves and waits and resumes, so the stop's answer is not the
+  --cause <cause> [--until <iso>]` sends the same bounded-grace stop to a running
+  lane and parks it under the closed cause set `peak-window | owner-hold |
+  maintenance`. `peak-window` and `maintenance` require `--until` at the declared
+  end, accepted in the canonical `Z` form (`2026-11-12T12:00:00Z`) or the exact
+  millisecond form (`2026-11-12T12:00:00.000Z`); `owner-hold` has no end and
+  refuses `--until`. An unknown cause, a missing end, a past end, or a
+  non-canonical end is `input.value.rejected` before any lane is read, and `--all`
+  is mutually exclusive with a `<ref>`. A lane that is terminal, absent, has no
+  session, is already parked, or whose session cannot be confirmed stopped is
+  refused `queue.precondition.unmet` and nothing is written. The park lands only
+  after a confirmed terminate, and the owning invocation re-reads the park after
+  its collection resolves and waits and resumes, so the stop's answer is not the
   resume. Because a fresh session's argv carries only the deterministic,
   non-repository-scoped `ticket-<REF>` title, run at most one lane per work-item
   ref per host: a separately invoked stop resolves the exact argv identity and
@@ -346,6 +347,90 @@ Run it as follows:
   `peakPolicy.enabled: false` independently disables both admission gating and
   lane pausing for that profile alone without changing sibling profiles.
   `dispatch stop` keeps working either way.
+
+### Pausing delivery
+
+Pausing a delivery is an operator act with a closed three-cause vocabulary, a
+product-wide form, and a durable record on the change itself.
+
+**The three causes and their end rules.** `dispatch stop <ref> --cause <cause>
+[--until <iso>]` admits exactly three causes:
+
+- `peak-window` — the peak-window pause; `--until` is required and must lie after
+  the request instant, accepted in the canonical `Z` form
+  (`2026-11-12T12:00:00Z`) or the exact millisecond form
+  (`2026-11-12T12:00:00.000Z`).
+- `owner-hold` — an indefinite operator hold with no end; `--until` is refused
+  (`until-unsupported`), and the park carries no `until`.
+- `maintenance` — a maintenance window with a declared end; `--until` is required
+  at the declared end and the park resumes at that end.
+
+An unknown cause, a missing required `--until`, an `--until` on `owner-hold`, a
+past end, or a non-canonical end is the typed `input.value.rejected` refusal at
+the grammar boundary before any lane is read, and nothing is written. Each
+accepted cause drives one bounded-grace stop through the same stop engine: the
+grace is the smallest of the profile's declared grace default,
+`coordinator.kill-grace`, and the time to the declared end; the park record lands
+only after a confirmed terminate with the closed preservation classification
+(`preserved` or `session-state-not-preserved`).
+
+**Product-wide pause with `--all`.** `dispatch stop --all --cause <cause>
+[--until <iso>]` enumerates the product's live lanes and decides every one of them
+before any signal is sent. A parkable lane is parked through the same stop
+engine; a lane the engine leaves running is reported with its reason from the
+closed left-running set — `commit-in-flight` when a commit is in flight for that
+lane, and `harness-cannot-preserve` when the selected harness declares no
+terminate capability or the session cannot be preserved. The report prints
+exactly one line per live lane:
+
+```
+ref=<ref> parked cause=<cause> episode=<id> [until=<iso>]
+ref=<ref> left running commit-in-flight
+ref=<ref> left running harness-cannot-preserve
+ref=<ref> refused <detail>
+```
+
+Nothing is signalled that the report says is running; per-lane decisions are
+recorded before any signal, so the report and the acts cannot disagree. A lane
+already parked, a terminal lane, and an unresolvable identity answer with their
+delivered classifications, and `--all` with a `<ref>` positional is refused
+`input.value.rejected` at the grammar boundary.
+
+**The owner hold is released only by the operator.** An `owner-hold` park never
+resumes automatically: a peak window that opens, a daemon restart, and every
+automatic resume and recovery pass leave its park record byte-unchanged. Only
+the operator's explicit resume closes the pause — `queue release <ref>` in the
+operator composition appends the recovered record and closes the pause even when
+no live lease remains, and `queue release --park owner-hold` records the
+no-expiry owner-hold park beside the `dispatch stop --cause owner-hold` writer.
+The read-time owner hold (marker file or environment value) stays a separate
+gate that writes no park record of its own.
+
+**Where the pause is recorded.** Every lane park episode of the closed
+lane-episode causes (`peak-window`, `quota-exhausted`, `balance-below-floor`,
+`owner-hold` and `maintenance`) appends exactly one `delivery.paused` frame to
+the parked ref's own change capsule `events.jsonl` in the parked ref's change
+folder, under the additive envelope `delivery.capsule.event.v6` with the
+`dispatch` writer. The payload carries `cause`, `startedAt` and `episodeId`, and
+`until` only where the park carries a declared end. The resume appends exactly
+one `delivery.resumed` frame under the same episode id with `episodeId`,
+`endedAt`, `resumedBy` from the closed set `operator | window-end |
+daemon-recovery`, and optional `preservation`. Capsule appends are non-gating: a
+failed append discloses beside the unchanged stop or resume outcome, and a ref
+with no change folder discloses the classified `capsule.folder-absent` absence
+instead of writing elsewhere. A `liveness-stall` park and a queue-entry condition
+park (`provider-window`, `provider-quota`, `preempted-for-close-item`) write no
+capsule pause frame, and older capsules parse unchanged with no migration.
+
+**End-of-window and daemon-start resume.** A `maintenance` park resumes at its
+declared end through the delivered preservation-routed resume: the owning
+invocation's wait or read-time expiry closes it with `resumedBy: window-end`, and
+a daemon that starts after the declared end resumes the lanes it finds parked for
+that window with `resumedBy: daemon-recovery`. A `preserved` park resumes the
+session on the same branch and worktree with no restart ordinal; a
+`session-state-not-preserved` park routes to the interrupted-lane recovery. Peak
+window ends, quota resets and maintenance ends share the same window-end route;
+an `owner-hold` lane is never resumed by any automatic path.
 
 ## 2. Inspecting one delivery
 

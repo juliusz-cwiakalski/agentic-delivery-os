@@ -6,9 +6,9 @@ created: 2026-11-12
 last_updated: 2026-12-20
 owners: ["engineering"]
 service: delivery-os
-summary: "The published event taxonomy v3 on the resident daemon's subscribe surface and its reference command family: six closed topics (`queue` and `lanes` snapshot topics; `queue.graph`, `dispatch.attempt`, `phase.state`, and `blockers.state` event topics), the eight-field event envelope with its per-topic `lane` and `ref` rule, per-`(topic, lane)` process-scoped `sequence` as the only ordering guarantee with gap-to-repoll, preserved overflow carriage stamped `overflow: \"repoll\"`, the peak-pause kinds `stop`/`parked`/`resumed`/`park-edge` and the GH-421 `dispatch.attempt/switched` kind carried by taxonomy v3 as the single spoken version with every v2 and v1 kind and payload byte-identical and v1 retired, the watcher's episode frames emitted only over records whose episode frame is complete while operator-shaped parks project the `park-edge` alone and only `park-edge` for the no-expiry `balance-below-floor` park, the unknown-topic subscribe refusal, the generated `events list` / `events describe <topic>` surface with its three error identities and `{0, 1, 2}` exits, every declared kind with a producer, and the mount as one prompt-required unit."
+summary: "The published event taxonomy v3 on the resident daemon's subscribe surface and its reference command family: six closed topics (`queue` and `lanes` snapshot topics; `queue.graph`, `dispatch.attempt`, `phase.state`, and `blockers.state` event topics), the eight-field event envelope with its per-topic `lane` and `ref` rule, per-`(topic, lane)` process-scoped `sequence` as the only ordering guarantee with gap-to-repoll, preserved overflow carriage stamped `overflow: \"repoll\"`, the peak-pause kinds `stop`/`parked`/`resumed`/`park-edge` and the GH-421 `dispatch.attempt/switched` kind carried by taxonomy v3 as the single spoken version with every v2 and v1 kind and payload byte-identical and v1 retired, the watcher's episode frames emitted only over records whose episode frame is complete while operator-shaped parks project the `park-edge` alone and only `park-edge` for the no-expiry `balance-below-floor` park, the operator stop's closed `peak-window | owner-hold | maintenance` causes and its product-wide `--all` form beside the lane-owning compositions as pause episode producers, the unknown-topic subscribe refusal, the generated `events list` / `events describe <topic>` surface with its three error identities and `{0, 1, 2}` exits, every declared kind with a producer, and the mount as one prompt-required unit."
 links:
-  related_changes: ["GH-290", "GH-292", "GH-294", "GH-295", "GH-413", "GH-422", "GH-434", "GH-436", "GH-487", "GH-490", "GH-568", "GH-565", "GH-420", "GH-421"]
+  related_changes: ["GH-290", "GH-292", "GH-294", "GH-295", "GH-413", "GH-422", "GH-434", "GH-436", "GH-487", "GH-490", "GH-568", "GH-565", "GH-420", "GH-421", "GH-557"]
   related_decisions: ["TDR-0025", "TDR-0005", "TDR-0029", "TDR-0092", "TDR-0093", "TDR-0103"]
   contracts:
     - "packages/core/src/contracts/taxonomy.ts"
@@ -180,9 +180,15 @@ Three further facts pin the peak-pause episode kinds ([Provider Peak Pausing](fe
   lanes it supervises and the dispatch-owned watch for the lane a one-shot
   invocation started, which is composed only for a harness that declares the
   terminate operation and therefore emits no episode on a terminate-less harness —
-  and the operator stop `dispatch stop <ref>`, which admits
-  the `peak-window` cause only and writes its complete frame only after a
-  confirmed terminate. Where the nominated profile's windows overlap in effect,
+  and the operator stop `dispatch stop <ref>` (with its product-wide `--all`
+  form), which admits the closed three-cause set `peak-window | owner-hold |
+  maintenance` and writes its complete watcher-shaped frame only after a
+  confirmed terminate. The pause episode causes the projection frames are the
+  `peak-window` and `quota-exhausted` episodes (complete `stop`/`parked`/`resumed`
+  frames), the `owner-hold` and `balance-below-floor` parks (`park-edge` alone);
+  every other park cause — the `maintenance` cause, the delivered `provider-window`,
+  `provider-quota` and `preempted-for-close-item` causes and the supervised-stall
+  cause `liveness-stall` — emits nothing. Where the nominated profile's windows overlap in effect,
   each episode is framed separately, so one lane can produce consecutive
   episodes.
 - **`resumed` is the session-resume transition's event.** Its payload always
@@ -204,7 +210,10 @@ Three further facts pin the peak-pause episode kinds ([Provider Peak Pausing](fe
   `stop`, one `parked`, one `park-edge` and, at its reset, one `resumed` like a
   `peak-window` episode; every other park cause — the delivered
   `provider-window`, `provider-quota`, and `preempted-for-close-item` causes and
-  the supervised-stall cause `liveness-stall` — emits nothing. The operator release writer keeps its
+  the supervised-stall cause `liveness-stall` — emits nothing; the operator stop
+  admits `peak-window`, `owner-hold` and `maintenance`, its `peak-window` and
+  `owner-hold` parks project as described above, and a `maintenance` park record
+  emits no projection frame. The operator release writer keeps its
   minimal frame and is distinct from `dispatch stop`, which stops a session and
   therefore writes the complete watcher-shaped frame.
 
