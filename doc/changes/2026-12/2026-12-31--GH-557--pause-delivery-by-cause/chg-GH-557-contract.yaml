@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-557"
-revision: 20
+revision: 21
 generatedBy: "contract path-sync@0.1.0"
 title: "Pause a delivery by command on a declared cause, record the pause on the change, and resume when it ends"
 kind: "feature"
@@ -476,6 +476,7 @@ work:
         - {path: "tests/structure/daemon-production-composition.test.ts", access: "read"}
         - {path: "tests/structure/defect-f1-merge-refusal-containment.test.ts", access: "read"}
         - {path: "tests/structure/merge-classification-conformance.test.ts", access: "read"}
+        - {path: "tests/checks/vocabulary-prose.test.ts", access: "read"}
       steps:
         - id: "PH-07-S01"
           action: "Add `.changeset/gh-557-pause-delivery-by-cause-minor.md` declaring exactly `@delivery-os/core`, `@delivery-os/adapters`, `@delivery-os/cli`, `@delivery-os/mcp` and `@delivery-os/opencode` at minor with a non-empty body naming the rollback (revert this change's code, tests, docs and changeset paths; no ledger, capsule or schema-version rewrite), and verify tests/structure/changeset-additivity.test.ts pins it."
