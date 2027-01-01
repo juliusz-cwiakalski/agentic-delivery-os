@@ -31,11 +31,14 @@
  * no provider internals, no real child process.
  */
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createCapsuleFileRuntime } from "../../packages/adapters/src/file/capsule";
-import { readQueueParks } from "../../packages/core/src/app/queue";
-import type { QueueParkRecord } from "../../packages/core/src/contracts/index";
+import { queueParkRecordKey, readQueueParks } from "../../packages/core/src/app/queue";
+import {
+  QUEUE_PARK_RECORD_KIND,
+  type QueueParkRecord,
+} from "../../packages/core/src/contracts/index";
 import { parseCapsuleEvents, serializeCapsuleEvent } from "../../packages/core/src/domain/capsule";
 import {
   CAPSULE_NOW,
@@ -337,6 +340,14 @@ const changeFolderFor = (harness: OperatorHarness, ref: string): string => {
   return folder;
 };
 
+const seedContract = (folder: string, ref: string): void => {
+  const contract = readFileSync("tests/fixtures/contract/valid/minimal.yaml", "utf8").replaceAll(
+    "GH-999",
+    ref,
+  );
+  writeFileSync(join(folder, `chg-${ref}-contract.yaml`), contract, "utf8");
+};
+
 const isoAheadOf = (harness: OperatorHarness, offsetMs: number): string =>
   new Date(Date.parse(harness.clock.nowIso()) + offsetMs).toISOString();
 
@@ -372,6 +383,7 @@ describe("V2 AC-02 the owner-hold stop parks, records, frames and renders", () =
     try {
       harness.seedLane({ ref, sessionId: "ses-oh-1" });
       const folder = changeFolderFor(harness, ref);
+      seedContract(folder, ref);
       const eventsPath = join(folder, "events.jsonl");
 
       const stop = await harness.run(["--json", "dispatch", "stop", ref, "--cause", "owner-hold"]);
@@ -451,7 +463,7 @@ describe("V3 AC-03 dispatch stop --all reports one line per live lane and signal
           };
         }
         scriptedSessionCounter += 1;
-        const answer = defaultSessionAnswer(invocation.args);
+        const answer = defaultSessionAnswer(invocation);
         return {
           sessionId:
             answer.sessionId === "ses-acceptance-default"
@@ -592,12 +604,14 @@ describe("V4 AC-04 a maintenance park resumes at its declared end with preservat
   test("a session that cannot be preserved routes to the interrupted-lane recovery with the verdict recorded", async () => {
     const ref = "GH-5592";
     let scriptedSessionCounter = 0;
+    let sessionResumeAttempts = 0;
     const failingSession = "ses-maint-2";
     const guarded = createGuardedRunner({
       session: (invocation) => {
         const marker = invocation.args.indexOf("--session");
         const id = marker >= 0 ? invocation.args[marker + 1] : undefined;
         if (id === failingSession) {
+          sessionResumeAttempts += 1;
           return {
             sessionId: failingSession,
             stdout: "",
@@ -607,7 +621,7 @@ describe("V4 AC-04 a maintenance park resumes at its declared end with preservat
           };
         }
         scriptedSessionCounter += 1;
-        const answer = defaultSessionAnswer(invocation.args);
+        const answer = defaultSessionAnswer(invocation);
         return {
           sessionId:
             answer.sessionId === "ses-acceptance-default"
@@ -629,23 +643,66 @@ describe("V4 AC-04 a maintenance park resumes at its declared end with preservat
       harness.seedLane({ ref, sessionId: failingSession });
       const folder = changeFolderFor(harness, ref);
       const eventsPath = join(folder, "events.jsonl");
+      const now = harness.clock.nowIso();
       const until = isoAheadOf(harness, 2_000);
-
-      const stop = await harness.run([
-        "--json",
-        "dispatch",
-        "stop",
+      const episodeId = `pause-maintenance-${ref}-acceptance`;
+      const park: QueueParkRecord = {
+        schema: "delivery.queue.park.v1",
         ref,
-        "--cause",
-        "maintenance",
-        "--until",
+        repository: harness.repository,
+        cause: "maintenance",
+        conditionType: "provider-window",
+        condition: { type: "provider-window", expiresAt: until },
+        recheckMs: 60_000,
+        evaluatedAt: now,
+        recoveryState: "parked",
         until,
-      ]);
-      expect(stop.exit).toBe(0);
+        graceDeadline: new Date(Date.parse(now) + 20_000).toISOString(),
+        windowEnd: until,
+        stoppedAt: now,
+        preservation: "session-state-not-preserved",
+        episodeId,
+        recordedAt: now,
+      };
+      const fence = harness.store.acquireFence(`seed-park-${ref}`);
+      expect(fence.ok).toBe(true);
+      if (fence.ok) {
+        try {
+          const appended = harness.store.append(fence.value.handle, {
+            kind: QUEUE_PARK_RECORD_KIND,
+            recordKey: queueParkRecordKey(ref),
+            payload: park as never,
+          });
+          expect(appended.ok).toBe(true);
+        } finally {
+          harness.store.releaseFence(fence.value.handle);
+        }
+      }
+      writeFileSync(
+        eventsPath,
+        `${openedLine(ref, "acceptance-maint-opened")}${frameLine(
+          {
+            sequence: 2,
+            eventKey: "acceptance-maint-paused",
+            kind: PAUSED_KIND,
+            writer: DISPATCH_WRITER,
+            occurredAt: CAPSULE_NOW,
+            payload: { cause: "maintenance", startedAt: now, episodeId, until },
+          },
+          ref,
+        )}`,
+        "utf8",
+      );
 
       await harness.run(["--json", "dispatch", ref]);
 
       const parks = readParks(harness);
+      const recovered = newestParkFor(parks, ref);
+      expect(recovered?.recoveryState).toBe("recovered");
+      expect(recovered?.cause).toBe("maintenance");
+      expect(recovered?.preservation).toBe("session-state-not-preserved");
+      expect(recovered?.episodeId).toBe(episodeId);
+      expect(sessionResumeAttempts).toBe(0);
       const preservedRecords = parks.filter(
         (park) => park.ref === ref && park.preservation === "session-state-not-preserved",
       );
@@ -894,9 +951,12 @@ describe("V7 AC-06 a stop close and a resume close serialize on the same capsule
       },
       ref,
     )}`;
+    const folder = "/changes/2026-11/2026-11-07--GH-240--pause-rehearsal";
+    const eventsFile = `${folder}/events.jsonl`;
+    const lockFile = `${eventsFile}.lock`;
     const memory = makeMemoryFs({
-      directories: ["/changes", "/changes/2026-11", "/changes/2026-11/folder"],
-      files: { "/changes/2026-11/folder/events.jsonl": seedText },
+      directories: ["/changes", "/changes/2026-11", folder],
+      files: { [eventsFile]: seedText },
     });
     const base = memory.fs;
 
@@ -908,10 +968,10 @@ describe("V7 AC-06 a stop close and a resume close serialize on the same capsule
     const reentrant = {
       ...base,
       appendFile: (path: string, text: string) => {
+        base.appendFile(path, text);
         const hook = onAppend;
         onAppend = undefined;
         hook?.();
-        base.appendFile(path, text);
       },
     };
 
@@ -941,8 +1001,8 @@ describe("V7 AC-06 a stop close and a resume close serialize on the same capsule
     });
 
     onAppend = () => {
-      lockHeldAtAttempt = memory.files.has("/changes/2026-11/folder/events.jsonl.lock");
-      bytesAtAttempt = memory.files.get("/changes/2026-11/folder/events.jsonl");
+      lockHeldAtAttempt = memory.files.has(lockFile);
+      bytesAtAttempt = memory.files.get(eventsFile);
       racedResult = resumeProducer.append({
         changeRef: ref,
         workspaceChangesDirectory: "/changes",
@@ -981,8 +1041,8 @@ describe("V7 AC-06 a stop close and a resume close serialize on the same capsule
     expect(raced.ok).toBe(false);
     expect(raced.code).toBe("state.lock.busy");
     expect(raced.retryable).toBe(true);
-    expect(memory.files.get("/changes/2026-11/folder/events.jsonl")).toBe(bytesAtAttempt);
-    expect(memory.files.get("/changes/2026-11/folder/events.jsonl.lock")).toBeUndefined();
+    expect(memory.files.get(eventsFile)).toBe(bytesAtAttempt);
+    expect(memory.files.get(lockFile)).toBeUndefined();
 
     const retry = resumeProducer.append({
       changeRef: ref,
@@ -998,7 +1058,7 @@ describe("V7 AC-06 a stop close and a resume close serialize on the same capsule
     expect(retry.appended).toBe(true);
     expect(retry.sequence).toBe(4);
 
-    const finalText = memory.files.get("/changes/2026-11/folder/events.jsonl") ?? "";
+    const finalText = memory.files.get(eventsFile) ?? "";
     expect(finalText.endsWith("\n")).toBe(true);
     const parsed = parseCapsuleEvents(finalText);
     expect(parsed.ok).toBe(true);
