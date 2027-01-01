@@ -4,6 +4,8 @@
  * and `contextFor` is parsed from the stored contract as the schema accepts it.
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   type ContextCommandRuntime,
   createContextCommandDefinition,
@@ -372,5 +374,101 @@ describe("the tracker read is paid only when the served set includes the ticket"
     expect((result.data as Record<string, unknown>).value).toMatchObject({
       title: "GH-436: the change",
     });
+  });
+});
+
+describe("GH-469 live probe: the shipped prompt path serves the pm dispatch-order note", () => {
+  const DISPATCH_NOTE = {
+    name: "dispatch-order",
+    text: "Dispatch the declared acceptance-author phase before any coder phase (segmented dispatch order).",
+    readBy: ["pm"],
+  };
+
+  const documentWithDispatchNote = (): ContractDocument => ({
+    ...makeDocument(basePhase()),
+    notes: [DISPATCH_NOTE],
+  });
+
+  const probeRuntime = (): ContextCommandRuntime => {
+    const document = documentWithDispatchNote();
+    return {
+      read: (ref) => ({
+        ok: true,
+        ref,
+        folder: "folder",
+        file: "file",
+        text: "",
+        document,
+      }),
+      nowIso: () => "2026-12-07T00:00:00.000Z",
+    };
+  };
+
+  const invoke = async (
+    runtime: ContextCommandRuntime,
+    flags: Readonly<Record<string, string>>,
+    positionals: readonly string[],
+  ): Promise<Record<string, unknown>> => {
+    const definition = createContextCommandDefinition(runtime);
+    return (await Promise.resolve(
+      definition.handler({ command: "context", flags, argv: [], positionals } as never),
+    )) as Record<string, unknown>;
+  };
+
+  test("the shipped pm bundle includes the notes section carrying the pm-addressed dispatch-order note", async () => {
+    const runtime = probeRuntime();
+    const bundled = await invoke(runtime, { "--for": "pm" }, ["bundle", "GH-436"]);
+    expect(bundled.error).toBeUndefined();
+    const bundle = (bundled.data as Record<string, unknown>).bundle as {
+      sections: readonly string[];
+      missing: readonly { section: string }[];
+    };
+    expect(bundle.sections).toContain("notes");
+    expect(bundle.missing.map((item) => item.section)).not.toContain("notes");
+
+    const fetched = await invoke(runtime, { "--section": "notes", "--role": "pm" }, [
+      "get",
+      "GH-436",
+    ]);
+    expect(fetched.error).toBeUndefined();
+    expect((fetched.data as Record<string, unknown>).value).toEqual([DISPATCH_NOTE]);
+  });
+
+  test("the shipped pm.md step 6 text directs reading the served notes and dispatching the acceptance-author phase before any coder phase", () => {
+    const pm = readFileSync(join(process.cwd(), ".opencode/agents/pm.md"), "utf8");
+    const start = pm.indexOf('<step id="6">');
+    const end = pm.indexOf("</step>", start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const step6 = pm.slice(start, end);
+    expect(step6).toContain("read the notes its bundle serves");
+    expect(step6).toContain("jaiship context bundle <workItemRef> --for pm");
+    expect(step6).toContain("dispatch-order note");
+    expect(step6).toContain(
+      "dispatch the declared acceptance-author phase to `@acceptance-author`",
+    );
+    expect(step6).toContain("wait for its report before any coder phase");
+  });
+
+  test("the shipped acceptance-author.md directs committing the declared acceptance suite with commit --from-phase first and then recording each declared step with step done --role acceptance-author", () => {
+    const author = readFileSync(
+      join(process.cwd(), ".opencode/agents/acceptance-author.md"),
+      "utf8",
+    );
+    expect(author).toContain("declared acceptance suite");
+    expect(author).toContain("`acceptance-author` identity");
+    expect(author).toContain("JAISHIP_AGENT_IDENTITY=acceptance-author");
+    expect(author).toContain("`jaiship commit <workItemRef> --from-phase <acceptance phase>`");
+    expect(author).toContain(
+      "`jaiship step done <workItemRef> <PH-nn-Snn> --role acceptance-author`",
+    );
+    const commitAt = author.indexOf("jaiship commit <workItemRef> --from-phase <acceptance phase>");
+    const stepDoneAt = author.indexOf(
+      "jaiship step done <workItemRef> <PH-nn-Snn> --role acceptance-author",
+    );
+    expect(commitAt).toBeGreaterThan(-1);
+    expect(stepDoneAt).toBeGreaterThan(commitAt);
+    expect(author).toContain("commit before `step done`");
+    expect(author).toContain("before any coder phase");
   });
 });
