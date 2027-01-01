@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-469"
-revision: 1
-generatedBy: "contract set@0.1.0"
+revision: 2
+generatedBy: "contract add@0.1.0"
 title: "T3 follow-up: the acceptance-admission seam (from GH-436)"
 kind: "feature"
 changeType: "feat"
@@ -56,7 +56,7 @@ facts:
   - {id: "VFACT-02", statement: "At base the notes section value is served unfiltered: the builder spreads document.notes verbatim with no readBy read and no archived exclusion.",
      check: {kind: "read", target: ["packages/core/src/domain/context-bundle.ts#contextSectionValues"], observed: "Line 177 spreads document.notes verbatim into the section values; grep for readBy in packages/core/src/domain/context-bundle.ts returns no match, so a note with readBy [pm] reaches every role whose set serves notes and archived notes would be served too."}}
   - {id: "VFACT-03", statement: "The shipped pm.md step 6 already instructs the acceptance-author dispatch by prose, but the PM bundle serves neither notes nor work, so a contract note naming the segmented order cannot reach the shipped PM.",
-     check: {kind: "read", target: [".opencode/agents/pm.md#step 6", "packages/core/src/contracts/context-bundle.ts#CONTEXT_BUNDLE_MANDATORY_SECTIONS"], observed: "Step 6 line 431 reads: with security or data confirmed, dispatch the acceptance-author phase to @acceptance-author before every coder phase and wait for its report; the pm mandatory set (VFACT-01) carries no notes and the PM rule at line 160 reads its bundle through context bundle --for pm, so the prose has no contract-served counterpart."}}
+     check: {kind: "read", target: [".opencode/agents/pm.md", "packages/core/src/contracts/context-bundle.ts#CONTEXT_BUNDLE_MANDATORY_SECTIONS"], observed: "Step 6 line 431 reads: with security or data confirmed, dispatch the acceptance-author phase to @acceptance-author before every coder phase and wait for its report; the pm mandatory set (VFACT-01) carries no notes and the PM rule at line 160 reads its bundle through context bundle --for pm, so the prose has no contract-served counterpart."}}
   - {id: "VFACT-04", statement: "declaredAcceptanceTestPaths silently yields an empty set when the acceptance-author phase declares no path, and no reader refuses a security/data contract that pins no acceptance test path or leaves one undeclared.",
      check: {kind: "read", target: ["packages/core/src/domain/acceptance-guard.ts#declaredAcceptanceTestPaths", "packages/core/src/domain/contract-write.ts", "packages/core/src/domain/lint-change.ts", "packages/core/src/domain/preflight.ts", "packages/core/src/domain/plan-validate.ts"], observed: "Line 200 returns [] when no acceptance-author phase path exists; the four readers wire only acceptancePhaseOrderViolation (contract-write 1528, lint-change 355, preflight 1680, plan-validate 538), so the acceptancePathViolation coder guard is unarmed exactly when the suite path is never declared."}}
   - {id: "VFACT-05", statement: "step done carries the GH-436 admission guard but no acceptance-author-before-coder ordering, so a coder step can land before the acceptance author's steps and commits.",
