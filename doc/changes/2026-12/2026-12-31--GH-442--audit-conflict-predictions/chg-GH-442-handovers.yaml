@@ -1,0 +1,17 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-442"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-01"
+    done:
+      - "Vocabulary: v1 id, cap 500, closed sets, payload types."
+      - "Pure fold: engine-only verdicts, drift, rate, absence."
+      - "Inventories: paths, allowances, fixture surface exact."
+    deviations:
+      - "Suite moved to retro-conflict-audit.test.ts by rev 7."
+    openRisks:
+      - "Lint RFIND-42 (PH-02 ports.ts) red until PH-02."
+    nextInputs:
+      - "PH-02: ports.ts port, git adapter, CLI verb, help."
+    evidence: []
