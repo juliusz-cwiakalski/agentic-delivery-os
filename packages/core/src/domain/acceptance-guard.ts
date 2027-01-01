@@ -311,6 +311,9 @@ export const acceptanceTestPathViolation = (
       (declared) => declared === proofPath || acceptancePathMatches(declared, proofPath),
     );
     if (!covered) {
+      // The coverage match never expands globs; name the unsupported form so a
+      // wildcard declaration is refused for what it is, never as a missing path.
+      const glob = phasePaths.find((declared) => /[*?]/u.test(declared));
       return {
         field:
           firstAcceptance === undefined
@@ -318,14 +321,20 @@ export const acceptanceTestPathViolation = (
             : `work.phases.${firstAcceptance.id}.paths`,
         phaseId: firstAcceptance?.id ?? "acceptance-author",
         detail:
-          firstAcceptance === undefined
-            ? `the acceptance test path ${proofPath} is not declared by any acceptance-author phase`
-            : `the acceptance-author phase ${firstAcceptance.id} does not declare the acceptance test path ${proofPath}`,
+          glob !== undefined
+            ? `${firstAcceptance === undefined ? "an acceptance-author phase" : `the acceptance-author phase ${firstAcceptance.id}`} declares the glob ${glob} for the acceptance test path ${proofPath}; glob declarations are unsupported and not expanded, declare the exact acceptance test path or its folder`
+            : firstAcceptance === undefined
+              ? `the acceptance test path ${proofPath} is not declared by any acceptance-author phase`
+              : `the acceptance-author phase ${firstAcceptance.id} does not declare the acceptance test path ${proofPath}`,
       };
     }
   }
-  const pinned = phasePaths.filter((path) => proofPaths.includes(path));
-  if (pinned.length === 0) {
+  const pinned = phasePaths.some((declared) =>
+    proofPaths.some(
+      (proofPath) => declared === proofPath || acceptancePathMatches(declared, proofPath),
+    ),
+  );
+  if (!pinned) {
     return {
       field:
         firstAcceptance === undefined ? "work.phases" : `work.phases.${firstAcceptance.id}.paths`,

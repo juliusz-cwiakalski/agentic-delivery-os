@@ -968,3 +968,38 @@ describe("TC-07 the commit-order gate over the shipped commit composition", () =
     ).toBeUndefined();
   }, 30_000);
 });
+
+/* ------------------------------------------------------------------------- */
+/* RFIND-13: folder declarations are admitted and globs are refused naming  */
+/* the unsupported form.                                                     */
+/* ------------------------------------------------------------------------- */
+
+describe("TC-05 acceptance-test path declaration: folder admitted, glob refused", () => {
+  test("an acceptance-author phase declaring the acceptance suite folder satisfies the pinned arm", () => {
+    const folderDeclared = governedContract({
+      acceptancePaths: ["tests/acceptance/"],
+      proofPaths: [ACCEPTANCE_PATH],
+    });
+    const input = acceptancePhaseOrderInputOf(asGuardDocument(folderDeclared));
+    expect(acceptanceTestPathViolation(input)).toBeUndefined();
+    expect(validatePlanValue(planForGuard, WRITE_REF, input).errors).toEqual([]);
+  }, 30_000);
+
+  test("an acceptance-author phase declaring a glob is refused naming the unsupported glob form", () => {
+    const globDeclared = governedContract({
+      acceptancePaths: ["tests/acceptance/**"],
+      proofPaths: [ACCEPTANCE_PATH],
+    });
+    const input = acceptancePhaseOrderInputOf(asGuardDocument(globDeclared));
+    const refused = acceptanceTestPathViolation(input);
+    expect(refused).toBeDefined();
+    expect(refused?.phaseId).toBe("PH-01");
+    expect(refused?.detail).toContain("tests/acceptance/**");
+    expect(refused?.detail).toContain(ACCEPTANCE_PATH);
+    expect(refused?.detail.toLowerCase()).toContain("glob");
+    expect(refused?.detail.toLowerCase()).toContain("unsupported");
+    const validated = validatePlanValue(planForGuard, WRITE_REF, input);
+    expect(validated.errors.some((error) => error.code === "plan.schema.invalid")).toBe(true);
+    expect(JSON.stringify(validated.errors)).toContain("glob");
+  }, 30_000);
+});
