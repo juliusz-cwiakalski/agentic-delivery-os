@@ -226,3 +226,29 @@ notes:
       whole-worktree sweep had already committed all eleven declared paths.
     type: info
     date: "2027-01-01"
+  - text: >-
+      PH-07 (final release and regression gate) complete: steps PH-07-S01
+      7642e48ca / 2dee18c5d (five-package minor changeset, testkit absent,
+      cmd-changeset 18/0), PH-07-S02 5dbff10c4 (swept the 46 @fixer remediation
+      files: biome format, stale closed-vocabulary pins/fixtures for 9 park
+      causes, capsule 19 kinds / 9 writers / v1-v6, board/supervision/metrics/
+      status inventories, two genuine impl defects in edge.ts and production.ts),
+      PH-07-S03 ace47ebba, delivery complete 0c8420f0f -> state review.
+      Contract path-sync revs 20-22; first-of-a-kind flag confirmed by PM
+      (surface-map green). Acceptance gh-557-pause-by-cause 14 pass / 0 fail;
+      19 cited suites 530 pass / 0 fail; pnpm check exit 0 incl. format:check,
+      tests and typecheck. Deviation: commit --from-phase PH-07 refused
+      commit.staging-blocked-untracked (step-done commits already staged all).
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      Review round 1 blocked on provider eligibility: jaiship review round-start
+      GH-557 --round 1 --role reviewer refused twice (same identity)
+      provider.profile.unavailable exit 2 - reviewer seat providers
+      zai-coding-plan and deepseek both parked credential-missing (observed
+      2027-01-01T07:48:38Z, expires 08:03:38Z, TTL 900s); jaiship provider
+      explain nomination refused; lane env has ZAI_API_KEY and DEEPSEEK_API_KEY
+      unset. Lane waits; no reviewer launched (no substitute role permitted);
+      owner gate published for credential restoration; supervisor resumes.
+    type: blocker
+    date: "2027-01-01"

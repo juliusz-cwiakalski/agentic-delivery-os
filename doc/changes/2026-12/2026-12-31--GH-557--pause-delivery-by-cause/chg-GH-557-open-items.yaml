@@ -1,10 +1,14 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-557"
-revision: 4
+revision: 5
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-0cc25af6199b40b4ce145ce05135a169"
+  key: "idem-a09a2c2c7046b6b0a2975954b3b7b9f7"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "Provider credentials missing block the reviewer seat: jaiship review round-start GH-557 --round 1 --role reviewer refused twice with provider.profile.unavailable (exit 2); providers zai-coding-plan and deepseek both parked credential-missing (observed 2027-01-01T07:48:38Z, expires 08:03:38Z, TTL 900s); lane env lacks ZAI_API_KEY and DEEPSEEK_API_KEY; restore provider credentials for the lane/daemon environment, then resume the lane (state review, round 1 not started)"
+    owner: "owner"
+    askedAt: "2027-01-01T07:50:10.680Z"
 decisions: []
