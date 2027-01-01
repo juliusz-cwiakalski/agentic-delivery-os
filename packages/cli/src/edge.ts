@@ -108,6 +108,7 @@ import {
 } from "@delivery-os/adapters/session";
 import { createIntlZonePort } from "@delivery-os/adapters/time-zone";
 import type { ArchiveLandingFacts } from "@delivery-os/core";
+import { retroConflictAuditFold } from "@delivery-os/core";
 import {
   type ActionArtifactVerdict,
   acceptancePhaseOrderInputOf,
@@ -8236,6 +8237,8 @@ export type RetroCompositionOptions = {
   readonly verifyArtifact?: (artifactRef: string) => boolean;
   /** The single redaction transform applied before evidence lands. */
   readonly redact?: (text: string) => string;
+  /** The conflict-audit facts (GH-442 DEC-01..DEC-04); absent refuses the verb. */
+  readonly conflicts?: import("@delivery-os/core/contracts").RetroConflictAuditDeps;
 };
 
 const retroChangeFactsFrom = (
@@ -8544,6 +8547,184 @@ export const createRetroCommandRuntime = (
           };
         },
       }),
+    ...(options.conflicts === undefined
+      ? {}
+      : { conflicts: composeRetroConflictAudit(options.conflicts) }),
+  };
+};
+
+/**
+ * The stored-contract parse seam (GH-442): one contract blob's text to the
+ * fold's work shape. An unparseable stored contract cannot be read into a
+ * scope and classifies `contract-unreadable` like a missing one.
+ */
+const retroAuditWorkOf = (
+  text: string,
+):
+  | {
+      readonly ok: true;
+      readonly revision: number | undefined;
+      readonly work: {
+        readonly phases: readonly import("@delivery-os/core").ContractConflictPhase[];
+      };
+    }
+  | { readonly ok: false } => {
+  const parsed = parseContractYaml(text, "repository-committed", "retro-conflict-audit");
+  if (!parsed.ok) return { ok: false };
+  const contract = parseContractValue(parsed.facts.values);
+  if (!contract.ok) return { ok: false };
+  return {
+    ok: true,
+    revision: contract.document.revision,
+    work: contract.document.work as {
+      readonly phases: readonly import("@delivery-os/core").ContractConflictPhase[];
+    },
+  };
+};
+
+/**
+ * Compose the read-only conflict-audit runtime (GH-442 DEC-01..DEC-04, AC-04):
+ * the audited ref resolves through the delivered landed-request discovery to a
+ * landed change with a resolvable landed head (else the invocation refuses
+ * `input.value.rejected`), every peer classifies in the fixed evaluation order
+ * (a store-read failure is `store-unreadable`, a missing or unparseable
+ * stored contract is `contract-unreadable`, a peer without a resolvable head
+ * is `landed-head-unavailable`, an unresolvable diff read is
+ * `diff-unavailable`), each peer's diff reads over its recorded base facts
+ * when resolvable and falls back once to the invocation `--base`, and the
+ * pure fold receives the single invocation repository identity and the
+ * merge-base lock table. The composition writes nothing and runs no second
+ * predictor: the verdicts come only from the delivered engine through the
+ * fold.
+ */
+const composeRetroConflictAudit = (
+  deps: import("@delivery-os/core/contracts").RetroConflictAuditDeps,
+): import("@delivery-os/core/contracts").RetroConflictAuditRuntime => {
+  return async ({ ref, base }) => {
+    const since = deps.resolveCommitDate(base);
+    if (since === undefined) {
+      return {
+        ok: false,
+        code: "input.value.rejected",
+        summary: `retro conflicts: the base "${base}" does not resolve to a commit date`,
+      };
+    }
+    const discovery = await deps.landedRequestsSince(since);
+    if (!discovery.ok) {
+      return {
+        ok: false,
+        code: discovery.code,
+        summary: `retro conflicts: the landed-request discovery failed (${discovery.detail})`,
+      };
+    }
+    const records = discovery.items.filter(
+      (item): item is import("@delivery-os/core/contracts").LandedRequest & {
+        readonly changeRef: string;
+      } => typeof item.changeRef === "string",
+    );
+    const auditedRecord = records.find((item) => item.changeRef === ref);
+    if (auditedRecord === undefined || typeof auditedRecord.mergedHeadSha !== "string") {
+      return {
+        ok: false,
+        code: "input.value.rejected",
+        summary: `retro conflicts: "${ref}" does not resolve to a landed change with a resolvable landed head`,
+      };
+    }
+    const auditedHead: string = auditedRecord.mergedHeadSha;
+    const auditedRead = await deps.readStoredContractAt({ headSha: auditedHead, changeRef: ref });
+    if (!auditedRead.ok) {
+      return {
+        ok: false,
+        code: "input.value.rejected",
+        summary:
+          auditedRead.reason === "record-missing"
+            ? `retro conflicts: the stored contract of "${ref}" is missing at its landed head`
+            : `retro conflicts: the stored contract of "${ref}" could not be read (${auditedRead.reason})`,
+      };
+    }
+    const auditedParsed = retroAuditWorkOf(auditedRead.text);
+    if (!auditedParsed.ok) {
+      return {
+        ok: false,
+        code: "input.value.rejected",
+        summary: `retro conflicts: the stored contract of "${ref}" is unparseable`,
+      };
+    }
+    const auditedDiff = await deps.readLandedDiff({ base, head: auditedHead });
+    let diffPathsOmitted = auditedDiff.ok ? auditedDiff.diffPathsOmitted : 0;
+    const peers: import("@delivery-os/core").RetroConflictAuditPeerChange[] = [];
+    for (const item of records) {
+      const peerRef: string = item.changeRef;
+      if (peerRef === ref) continue;
+      const peerHead =
+        typeof item.mergedHeadSha === "string" ? item.mergedHeadSha : undefined;
+      let work:
+        | { readonly phases: readonly import("@delivery-os/core").ContractConflictPhase[] }
+        | undefined;
+      let revision: number | undefined;
+      let storeUnreadable = false;
+      if (peerHead !== undefined) {
+        const read = await deps.readStoredContractAt({ headSha: peerHead, changeRef: peerRef });
+        if (read.ok) {
+          const parsed = retroAuditWorkOf(read.text);
+          if (parsed.ok) {
+            work = parsed.work;
+            revision = parsed.revision;
+          }
+        } else if (read.reason === "record-missing") {
+          storeUnreadable = false;
+        } else {
+          storeUnreadable = true;
+        }
+      }
+      let changedPaths: readonly string[] | undefined;
+      let omitted = 0;
+      if (peerHead !== undefined && !storeUnreadable) {
+        const recordedBase = item.baseSha ?? item.baseRef;
+        const first = await deps.readLandedDiff({
+          base: recordedBase ?? base,
+          head: peerHead,
+        });
+        if (first.ok) {
+          changedPaths = first.paths;
+          omitted = first.diffPathsOmitted;
+        } else if (recordedBase !== undefined && recordedBase !== base) {
+          const retry = await deps.readLandedDiff({ base, head: peerHead });
+          if (retry.ok) {
+            changedPaths = retry.paths;
+            omitted = retry.diffPathsOmitted;
+          }
+        }
+        diffPathsOmitted += omitted;
+      }
+      peers.push({
+        ref: peerRef,
+        ...(revision === undefined ? {} : { revision }),
+        ...(work === undefined ? {} : { work }),
+        ...(typeof item.mergedAt === "string" ? { storedWriteAt: item.mergedAt } : {}),
+        ...(peerHead === undefined ? {} : { landedHead: peerHead }),
+        ...(changedPaths === undefined ? {} : { changedPaths }),
+        ...(omitted === 0 ? {} : { diffPathsOmitted: omitted }),
+        ...(storeUnreadable ? { storeUnreadable: true as const } : {}),
+      });
+    }
+    const lockClasses = await deps.lockTable?.();
+    const payload = retroConflictAuditFold({
+      audited: {
+        ref,
+        base,
+        landedHead: auditedHead,
+        ...(auditedParsed.revision === undefined ? {} : { revision: auditedParsed.revision }),
+        work: auditedParsed.work,
+        ...(auditedDiff.ok ? { changedPaths: auditedDiff.paths } : {}),
+        ...(diffPathsOmitted === 0 ? {} : { diffPathsOmitted }),
+      },
+      peers,
+      ...(lockClasses === undefined ? {} : { lockClasses }),
+      ...(deps.repository === undefined ? {} : { repository: deps.repository }),
+      ...(discovery.truncated ? { truncated: 1 } : {}),
+    });
+    return { ok: true, payload };
   };
 };
 

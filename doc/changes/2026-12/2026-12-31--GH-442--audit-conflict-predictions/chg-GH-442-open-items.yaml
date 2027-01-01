@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-442"
-revision: 3
+revision: 4
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-1e383b74d35372980b485e1c429c7743"
+  key: "idem-d6a26bdee5eb063cff57a003e999966f"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "Cross-lane hard lock blocks PH-02 landing: live lane GH-557 (resumed concurrently) holds packages/cli/src/edge.ts and packages/cli/src/production.ts, declared PH-02 paths; step done PH-02-S02 refused commit.path.hard-locked with PH-02-S02/S03 work complete and verified in the tree. Wait for GH-557 to land or resequence lanes; do not bypass the lock."
-    owner: "pm"
-    askedAt: "2027-01-01T05:04:00.833Z"
-    expires: "2027-01-04T00:00:00Z"
-    default: "wait for GH-557 to land, then land PH-02-S02/S03 and continue"
+questions: []
 decisions: []
