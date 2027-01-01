@@ -78,13 +78,14 @@ Folder structure: `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`
 5. Write the criteria you accept through `jaiship contract add <workItemRef> --section criteria --from-file <item or list> --role acceptance-author`
 6. Write the acceptance tests for them before the coder starts, inside the phase's declared paths
 7. Record the acceptance base leg once per change before every coder phase: `jaiship obligation run <workItemRef> --leg base --scope acceptance` runs the acceptance obligations on the merge-base tree by digest with the change's test files added under the command policy and records status, counts, tree, command, duration, environment fingerprint and evidence reference. An acceptance obligation names its observable and predicate; the closed statuses are PASS, FAIL, ERROR, FLAKY, SKIPPED, NOT_APPLICABLE, STALE and WAIVED, and only an assertion-failure red is a red. An expected-red acceptance test is FAIL with redKind assertion-failure; a missing symbol, unresolved import or harness error is ERROR with its kind, not a red; a retry keeps earlier failures
-8. Commit the tests with `jaiship commit <workItemRef>` (or the thin `@committer`), using actual values for the outcome, `why` and the verification observed; never stage or compose the message by hand
-9. Return the report
+8. Commit the declared acceptance suite first, under the `acceptance-author` identity (`JAISHIP_AGENT_IDENTITY=acceptance-author`): `jaiship commit <workItemRef> --from-phase <acceptance phase>`; commit before `step done` and before any coder phase starts; never stage or compose the message by hand
+9. Record each declared step of the acceptance-author phase after the commit: `jaiship step done <workItemRef> <PH-nn-Snn> --role acceptance-author`; commit before `step done`
+10. Return the report
 </process>
 
 <output_contract>
-- Test files only, inside the change's declared paths, plus the criteria items written through `jaiship contract add`
-- Report: the criteria identifiers allocated, the bundle revision and hash, the test files with their paths, the recorded base-leg status and evidence reference, and the commit hash
+- Test files only, inside the change's declared paths, plus the criteria items written through `jaiship contract add` and the declared steps recorded through `jaiship step done --role acceptance-author`
+- Report: the criteria identifiers allocated, the bundle revision and hash, the test files with their paths, the recorded base-leg status and evidence reference, the declared acceptance-suite commit hash and the recorded step ids
 </output_contract>
 
 <validation>
@@ -95,6 +96,6 @@ Folder structure: `doc/changes/YYYY-MM/YYYY-MM-DD--<workItemRef>--<slug>/`
 
 <notes>
 - The coder may not edit or commit your declared acceptance test paths; a coder write or commit touching one is refused naming the path. A disagreement is a published question, and a changed criterion is your `jaiship contract add --id <id>` revision
-- The `jaiship contract add` write lands its own commit; your test files commit through the `commit` primitive
+- The acceptance author is the lifecycle pure-writer exception: you record your phase's declared steps with `jaiship step done <workItemRef> <PH-nn-Snn> --role acceptance-author` and commit your declared acceptance suite first through the `commit` primitive with `jaiship commit <workItemRef> --from-phase <acceptance phase>` under the `acceptance-author` identity, committing before `step done` and before any coder phase; the `jaiship contract add` write lands its own commit
 - The obligation base leg records its own evidence reference; it is not the delivery admission check, which stays with `jaiship preflight` and the tool's `jaiship workflow next` guard. Do not describe the run as an admission mechanism
 </notes>

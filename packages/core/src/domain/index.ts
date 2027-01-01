@@ -1580,6 +1580,9 @@ export {
 export {
   ACCEPTANCE_AUTHOR_IDENTITY,
   ACCEPTANCE_PHASE_ORDER_FLAGS,
+  type AcceptanceCommitOrderInput,
+  type AcceptanceCommitOrderViolation,
+  type AcceptanceCommitPhase,
   type AcceptancePathDeclaration,
   type AcceptancePathDocument,
   type AcceptancePathGuardInput,
@@ -1587,10 +1590,18 @@ export {
   type AcceptancePhaseOrderDocument,
   type AcceptancePhaseOrderInput,
   type AcceptancePhaseOrderPhase,
+  type AcceptancePhaseOrderStep,
   type AcceptancePhaseOrderViolation,
+  type AcceptanceStepOrderTarget,
+  type AcceptanceStepOrderViolation,
+  type AcceptanceTestPathViolation,
+  acceptanceAuthorPhaseId,
+  acceptanceCommitOrderViolation,
   acceptancePathViolation,
   acceptancePhaseOrderInputOf,
   acceptancePhaseOrderViolation,
+  acceptanceStepOrderViolation,
+  acceptanceTestPathViolation,
   declaredAcceptanceTestPaths,
 } from "./acceptance-guard.js";
 /** The derived aging ladder (GH-287 F-3; DEC-3, DEC-9). */

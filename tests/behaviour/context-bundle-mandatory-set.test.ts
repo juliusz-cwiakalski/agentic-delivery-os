@@ -4,6 +4,12 @@
  * and `contextFor` is parsed from the stored contract as the schema accepts it.
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  type ContextCommandRuntime,
+  createContextCommandDefinition,
+} from "../../packages/cli/src/commands/context";
 import {
   CONTEXT_BUNDLE_MANDATORY_SECTIONS,
   CONTEXT_BUNDLE_SECTION_ORDER,
@@ -12,12 +18,9 @@ import {
 } from "../../packages/core/src/contracts/index";
 import {
   buildContextBundle,
+  contextSectionValues,
   selectBundleSections,
 } from "../../packages/core/src/domain/context-bundle";
-import {
-  type ContextCommandRuntime,
-  createContextCommandDefinition,
-} from "../../packages/cli/src/commands/context";
 import { parseContractValue } from "../../packages/core/src/domain/contract-document";
 
 const basePhase = (overrides: Partial<ContractWorkPhase> = {}): ContractWorkPhase => ({
@@ -126,6 +129,105 @@ describe("AC-01 the mandatory set is held by the tool", () => {
     // of it, so no reader starts on a card that does not cover the ticket.
     expect(bundle.sections).toEqual([]);
     expect(bundle.missing).toEqual([]);
+  });
+});
+
+describe("the notes section is filtered to the served role", () => {
+  const PM_NOTE = { name: "dispatch-order", text: "dispatch acceptance first", readBy: ["pm"] };
+  const REVIEWER_NOTE = { name: "review-focus", text: "read the guard", readBy: ["reviewer"] };
+  const ARCHIVED_NOTE = {
+    name: "old-note",
+    text: "already archived",
+    readBy: ["pm"],
+    archived: true as const,
+  };
+
+  const documentWithNotes = (
+    phaseOverrides: Partial<ContractWorkPhase> = {},
+  ): ContractDocument => ({
+    ...makeDocument(basePhase(phaseOverrides)),
+    notes: [PM_NOTE, REVIEWER_NOTE, ARCHIVED_NOTE],
+  });
+
+  test("a role is served exactly the non-archived notes whose readBy names it", () => {
+    const document = documentWithNotes();
+    const pmValues = contextSectionValues({ document, role: "pm", state: "delivery" });
+    expect(pmValues.notes).toEqual([PM_NOTE]);
+    const reviewerValues = contextSectionValues({ document, role: "reviewer", state: "delivery" });
+    expect(reviewerValues.notes).toEqual([REVIEWER_NOTE]);
+  });
+
+  test("an unaddressed role receives no notes value and reads the served notes section as missing", () => {
+    const document = documentWithNotes({ contextFor: { coder: { include: ["notes"] } } });
+    const coderValues = contextSectionValues({ document, role: "coder", state: "delivery" });
+    expect(coderValues.notes).toBeUndefined();
+    const bundle = buildContextBundle({
+      document,
+      role: "coder",
+      state: "delivery",
+      phase: "PH-02",
+    });
+    expect(bundle.sections).toContain("notes");
+    expect(bundle.missing).toContainEqual({
+      section: "notes",
+      reason: "the contract carries no notes section",
+    });
+  });
+
+  test("the pm bundle carries the pm-addressed note and never an archived or reviewer note", () => {
+    const bundle = buildContextBundle({
+      document: documentWithNotes(),
+      role: "pm",
+      state: "delivery",
+    });
+    expect(bundle.sections).toContain("notes");
+    expect(bundle.missing.map((item) => item.section)).not.toContain("notes");
+  });
+
+  test("a role whose served set excludes notes receives no notes section", () => {
+    const bundle = buildContextBundle({
+      document: documentWithNotes(),
+      role: "coder",
+      state: "delivery",
+    });
+    expect(bundle.sections).not.toContain("notes");
+    expect(bundle.missing.map((item) => item.section)).not.toContain("notes");
+  });
+});
+
+describe("AC-02 the pm mandatory set carries notes beside its previous sections", () => {
+  test("the pm mandatory set equals its previous sections plus notes", () => {
+    expect([...CONTEXT_BUNDLE_MANDATORY_SECTIONS.pm].sort()).toEqual(
+      ["ticket", "decisions", "flags", "handover", "state", "notes"].sort(),
+    );
+  });
+
+  test("no other role's mandatory set carries notes", () => {
+    for (const role of Object.keys(CONTEXT_BUNDLE_MANDATORY_SECTIONS)) {
+      if (role === "pm") continue;
+      expect([
+        ...(CONTEXT_BUNDLE_MANDATORY_SECTIONS[
+          role as keyof typeof CONTEXT_BUNDLE_MANDATORY_SECTIONS
+        ] as readonly string[]),
+      ]).not.toContain("notes");
+    }
+  });
+
+  test("contextFor widens a set and never removes a mandatory section, and an exclusion naming notes for pm is ignored", () => {
+    const phase = basePhase({
+      contextFor: {
+        pm: { include: ["facts"], exclude: ["notes", "handover"] },
+        runner: { include: ["ticket"] },
+      },
+    });
+    const document = makeDocument(phase);
+    const pmSections = selectBundleSections("pm", document, "PH-02");
+    expect(pmSections).toContain("notes");
+    expect(pmSections).toContain("facts");
+    expect(pmSections).toContain("handover");
+    const runnerSections = selectBundleSections("runner", document, "PH-02");
+    expect(runnerSections).toContain("ticket");
+    expect(runnerSections).toContain("proofs");
   });
 });
 
@@ -272,5 +374,101 @@ describe("the tracker read is paid only when the served set includes the ticket"
     expect((result.data as Record<string, unknown>).value).toMatchObject({
       title: "GH-436: the change",
     });
+  });
+});
+
+describe("GH-469 live probe: the shipped prompt path serves the pm dispatch-order note", () => {
+  const DISPATCH_NOTE = {
+    name: "dispatch-order",
+    text: "Dispatch the declared acceptance-author phase before any coder phase (segmented dispatch order).",
+    readBy: ["pm"],
+  };
+
+  const documentWithDispatchNote = (): ContractDocument => ({
+    ...makeDocument(basePhase()),
+    notes: [DISPATCH_NOTE],
+  });
+
+  const probeRuntime = (): ContextCommandRuntime => {
+    const document = documentWithDispatchNote();
+    return {
+      read: (ref) => ({
+        ok: true,
+        ref,
+        folder: "folder",
+        file: "file",
+        text: "",
+        document,
+      }),
+      nowIso: () => "2026-12-07T00:00:00.000Z",
+    };
+  };
+
+  const invoke = async (
+    runtime: ContextCommandRuntime,
+    flags: Readonly<Record<string, string>>,
+    positionals: readonly string[],
+  ): Promise<Record<string, unknown>> => {
+    const definition = createContextCommandDefinition(runtime);
+    return (await Promise.resolve(
+      definition.handler({ command: "context", flags, argv: [], positionals } as never),
+    )) as Record<string, unknown>;
+  };
+
+  test("the shipped pm bundle includes the notes section carrying the pm-addressed dispatch-order note", async () => {
+    const runtime = probeRuntime();
+    const bundled = await invoke(runtime, { "--for": "pm" }, ["bundle", "GH-436"]);
+    expect(bundled.error).toBeUndefined();
+    const bundle = (bundled.data as Record<string, unknown>).bundle as {
+      sections: readonly string[];
+      missing: readonly { section: string }[];
+    };
+    expect(bundle.sections).toContain("notes");
+    expect(bundle.missing.map((item) => item.section)).not.toContain("notes");
+
+    const fetched = await invoke(runtime, { "--section": "notes", "--role": "pm" }, [
+      "get",
+      "GH-436",
+    ]);
+    expect(fetched.error).toBeUndefined();
+    expect((fetched.data as Record<string, unknown>).value).toEqual([DISPATCH_NOTE]);
+  });
+
+  test("the shipped pm.md step 6 text directs reading the served notes and dispatching the acceptance-author phase before any coder phase", () => {
+    const pm = readFileSync(join(process.cwd(), ".opencode/agents/pm.md"), "utf8");
+    const start = pm.indexOf('<step id="6">');
+    const end = pm.indexOf("</step>", start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const step6 = pm.slice(start, end);
+    expect(step6).toContain("read the notes its bundle serves");
+    expect(step6).toContain("jaiship context bundle <workItemRef> --for pm");
+    expect(step6).toContain("dispatch-order note");
+    expect(step6).toContain(
+      "dispatch the declared acceptance-author phase to `@acceptance-author`",
+    );
+    expect(step6).toContain("wait for its report before any coder phase");
+  });
+
+  test("the shipped acceptance-author.md directs committing the declared acceptance suite with commit --from-phase first and then recording each declared step with step done --role acceptance-author", () => {
+    const author = readFileSync(
+      join(process.cwd(), ".opencode/agents/acceptance-author.md"),
+      "utf8",
+    );
+    expect(author).toContain("declared acceptance suite");
+    expect(author).toContain("`acceptance-author` identity");
+    expect(author).toContain("JAISHIP_AGENT_IDENTITY=acceptance-author");
+    expect(author).toContain("`jaiship commit <workItemRef> --from-phase <acceptance phase>`");
+    expect(author).toContain(
+      "`jaiship step done <workItemRef> <PH-nn-Snn> --role acceptance-author`",
+    );
+    const commitAt = author.indexOf("jaiship commit <workItemRef> --from-phase <acceptance phase>");
+    const stepDoneAt = author.indexOf(
+      "jaiship step done <workItemRef> <PH-nn-Snn> --role acceptance-author",
+    );
+    expect(commitAt).toBeGreaterThan(-1);
+    expect(stepDoneAt).toBeGreaterThan(commitAt);
+    expect(author).toContain("commit before `step done`");
+    expect(author).toContain("before any coder phase");
   });
 });

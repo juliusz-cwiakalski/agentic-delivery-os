@@ -31,7 +31,11 @@ import {
   type ContractFact,
   type ContractMilestoneExpectation,
 } from "#contracts";
-import { acceptancePhaseOrderInputOf, acceptancePhaseOrderViolation } from "./acceptance-guard.js";
+import {
+  acceptancePhaseOrderInputOf,
+  acceptancePhaseOrderViolation,
+  acceptanceTestPathViolation,
+} from "./acceptance-guard.js";
 import {
   type CitedCommand,
   COMMAND_RUN_OUTCOMES,
@@ -1675,10 +1679,15 @@ export const runPreflight = async (
         })
       : undefined;
 
-  const acceptanceViolation =
+  const acceptanceInput =
     budget === undefined && document !== undefined && document.ok
-      ? acceptancePhaseOrderViolation(acceptancePhaseOrderInputOf(document.document))
+      ? acceptancePhaseOrderInputOf(document.document)
       : undefined;
+  const acceptanceViolation =
+    acceptanceInput === undefined
+      ? undefined
+      : (acceptancePhaseOrderViolation(acceptanceInput) ??
+        acceptanceTestPathViolation(acceptanceInput));
   if (
     budget !== undefined ||
     document === undefined ||

@@ -23,7 +23,11 @@ import {
   type ContractMilestoneExpectation,
   type ContractPath,
 } from "#contracts";
-import { acceptancePhaseOrderInputOf, acceptancePhaseOrderViolation } from "./acceptance-guard.js";
+import {
+  acceptancePhaseOrderInputOf,
+  acceptancePhaseOrderViolation,
+  acceptanceTestPathViolation,
+} from "./acceptance-guard.js";
 import { identifierViolations } from "./change-open-items.js";
 import { decideCommandPolicy } from "./command-policy.js";
 import { checkStepPaths, compactContract, effectiveStepPaths } from "./contract-compact-form.js";
@@ -352,7 +356,9 @@ export const joinProofs = (document: ContractDocument): readonly LintChangeFindi
       });
     }
   }
-  const acceptanceViolation = acceptancePhaseOrderViolation(acceptancePhaseOrderInputOf(document));
+  const acceptanceInput = acceptancePhaseOrderInputOf(document);
+  const acceptanceViolation =
+    acceptancePhaseOrderViolation(acceptanceInput) ?? acceptanceTestPathViolation(acceptanceInput);
   if (acceptanceViolation !== undefined) {
     findings.push({
       code: "change.schema.invalid",

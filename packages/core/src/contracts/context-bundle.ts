@@ -63,7 +63,7 @@ export type ContextBundleSection = (typeof CONTEXT_BUNDLE_SECTION_ORDER)[number]
  * disclosed.
  */
 export const CONTEXT_BUNDLE_MANDATORY_SECTIONS = {
-  pm: ["ticket", "decisions", "flags", "handover", "state"],
+  pm: ["ticket", "decisions", "flags", "handover", "state", "notes"],
   "contract-author": ["ticket", "facts", "criteria", "decisions", "flags"],
   "acceptance-author": ["ticket", "goal", "criteria", "proofs"],
   coder: ["ticket", "goal", "criteria", "proofs", "work", "flags", "handover"],

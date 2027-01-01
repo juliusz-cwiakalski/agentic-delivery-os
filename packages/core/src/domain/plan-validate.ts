@@ -42,6 +42,7 @@ import {
 import {
   type AcceptancePhaseOrderInput,
   acceptancePhaseOrderViolation,
+  acceptanceTestPathViolation,
 } from "./acceptance-guard.js";
 import { parsePlanMembers } from "./plan-members.js";
 import { scopeCoversPath } from "./plan-paths.js";
@@ -535,7 +536,8 @@ export const validatePlanValue = (
   }
 
   if (acceptance !== undefined) {
-    const violation = acceptancePhaseOrderViolation(acceptance);
+    const violation =
+      acceptancePhaseOrderViolation(acceptance) ?? acceptanceTestPathViolation(acceptance);
     if (violation !== undefined) {
       errors.push(
         schemaError(violation.field, "invalid", {

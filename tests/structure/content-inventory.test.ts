@@ -125,9 +125,13 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   "core/src/domain/acceptance-guard.ts": [
     "ACCEPTANCE_AUTHOR_IDENTITY",
     "ACCEPTANCE_PHASE_ORDER_FLAGS",
+    "acceptanceAuthorPhaseId",
+    "acceptanceCommitOrderViolation",
     "acceptancePathViolation",
     "acceptancePhaseOrderInputOf",
     "acceptancePhaseOrderViolation",
+    "acceptanceStepOrderViolation",
+    "acceptanceTestPathViolation",
     "declaredAcceptanceTestPaths",
   ],
   "core/src/domain/obligation-status.ts": [
@@ -5991,8 +5995,12 @@ test("TC-EVIDENCE-001 the verification-evidence modules are inventoried with the
       "watchlistOwnerGatesOf",
     ],
     "core/src/domain/acceptance-guard.ts": [
+      "acceptanceAuthorPhaseId",
+      "acceptanceCommitOrderViolation",
       "acceptancePathViolation",
       "acceptancePhaseOrderViolation",
+      "acceptanceStepOrderViolation",
+      "acceptanceTestPathViolation",
       "declaredAcceptanceTestPaths",
     ],
     "core/src/app/gate-run.ts": ["runGateRun"],
