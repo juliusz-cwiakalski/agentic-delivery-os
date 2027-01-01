@@ -437,6 +437,10 @@ const OPERATOR_FLAGS: Readonly<Record<OperatorForm, readonly string[]>> = {
 const isOperatorForm = (value: string | undefined): value is OperatorForm =>
   value !== undefined && (OPERATOR_FORMS as readonly string[]).includes(value);
 
+/** The closed operator stop-cause guard (GH-557): the grammar's membership test. */
+const isOperatorStopCause = (value: unknown): value is DispatchOperatorStopCause =>
+  typeof value === "string" && (DISPATCH_OPERATOR_STOP_CAUSES as readonly string[]).includes(value);
+
 /** The canonical reference shape every operator form shares (API-5). */
 const isCanonicalRef = (value: string | undefined): value is string =>
   value !== undefined && REF_PATTERN.test(value);
@@ -646,10 +650,7 @@ export const createDispatchCommandDefinition = (
           return failure("input.value.rejected");
         }
         const cause = flags["--cause"];
-        if (
-          typeof cause !== "string" ||
-          !(DISPATCH_OPERATOR_STOP_CAUSES as readonly string[]).includes(cause)
-        ) {
+        if (!isOperatorStopCause(cause)) {
           // The closed three-cause set is decided at the grammar boundary,
           // before any lane read (the delivered unknown-cause refusal shape).
           return failure(
@@ -657,8 +658,9 @@ export const createDispatchCommandDefinition = (
             "the admitted causes are peak-window, owner-hold, maintenance",
           );
         }
+        const stopCause = cause;
         const until = flags["--until"];
-        if (cause === "owner-hold") {
+        if (stopCause === "owner-hold") {
           // The no-expiry cause refuses a declared end and never synthesizes
           // one (the delivered until-unsupported rule, GH-557).
           if (until !== undefined) return failure("input.value.rejected", "until-unsupported");
@@ -676,7 +678,7 @@ export const createDispatchCommandDefinition = (
         }
         const result = await runtime.stop.stop({
           ref: second as string,
-          cause,
+          cause: stopCause,
           ...(typeof until === "string" ? { until } : {}),
         });
         return result.ok ? { data: result.data } : runtimeFailureOf(result.error);

@@ -319,7 +319,7 @@ export const renderDispatchStatusText = (data: DispatchStatusData): string => {
 
 /** `dispatch stop` success output: one human line (GH-413 DM-8). */
 export const renderDispatchStopText = (data: DispatchStopData): string =>
-  `stopped ${data.ref} cause=${data.cause} until=${data.until} episode=${data.episodeId} preservation=${data.preservation}\n`;
+  `stopped ${data.ref} cause=${data.cause} until=${data.until ?? "none"} episode=${data.episodeId} preservation=${data.preservation}\n`;
 
 /** `is-delivering` as the declared key=value set. */
 export const renderDispatchDeliveringText = (data: DispatchDeliveringData): string => {
