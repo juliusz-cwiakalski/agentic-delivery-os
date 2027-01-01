@@ -59,6 +59,7 @@ import {
   createHostIndexAccess,
   createNodeDispatchLogFileSystem,
   createNodeInstallFilePort,
+  createCapsuleFileRuntime,
   duplicateKeyField,
   ensureDispatchIdentityMarkerText,
   ensureProjectIdentityMarkerText,
@@ -69,6 +70,7 @@ import {
   type LaneWorktreeConfigOverlayFileSystem,
   type LaneWorktreeConfigOverlayOwnershipFacts,
   LOCAL_CONFIG_FILE_NAME,
+  nodeCapsuleFileSystemFacts,
   nodeFileSystemFacts,
   nodeOwnerHoldMarkerFileSystem,
   nodePmNotesFileSystemFacts,
@@ -428,6 +430,8 @@ import {
   parseCapsuleEvents,
   parseContractDocument,
   parseHandoverValue,
+  payloadFieldViolations,
+  serializeCapsuleEvent,
   parseHostIndexDocument,
   parseInstallRecord,
   parseLcovCoverage,
@@ -840,6 +844,10 @@ import {
   workflowTransitionsFromRegistry,
 } from "@delivery-os/core/state";
 import { buildTokenOf, injectedBuildIdentity } from "./build-identity.js";
+import {
+  buildCapsulePauseFrame,
+  isCapsulePauseEpisodeCause,
+} from "@delivery-os/core";
 import type { ArchiveCommandRuntime } from "./commands/archive.js";
 import type { ClonesRuntimeRead } from "./commands/clones.js";
 import { createCloseoutCommandDefinition } from "./commands/closeout.js";
@@ -7156,7 +7164,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 ? ("session-state-not-preserved" as const)
                 : ("preserved" as const);
             },
-            appendPark: (record) => appendQueueParkRecord(record),
+            appendPark: (record) => appendParkRecordWithPauseFrame(record),
             newEpisodeId: () => `peak-${newFenceToken()}`,
             seatsForProfile: productionPeakWatch.seatsForProfile,
             providersForProfile: productionPeakWatch.providersForProfile,
@@ -14232,6 +14240,84 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /**
+     * GH-557: the pause-frame producer port, built directly over the append-only
+     * file runtime so the pause frames stamp the additive v6 envelope without
+     * widening the shared command bridge. Same delivered rules: per-capsule
+     * sequences, the append lock, the torn-tail guard and the classified
+     * `capsule.folder-absent` absence for a ref with no change folder.
+     */
+    const pauseCapsule = (() => {
+      const runtime = createCapsuleFileRuntime({
+        changesDirectory,
+        fs: nodeCapsuleFileSystemFacts(),
+        nowIso,
+        rules: {
+          parse: parseCapsuleEvents,
+          serialize: serializeCapsuleEvent,
+          payloadFieldViolations,
+          deriveEventKey: deriveCapsuleEventKey,
+        },
+      });
+      return {
+        append: (request: CapsuleProducerRequest) =>
+          runtime.append({
+            changeRef: request.changeRef,
+            workspaceChangesDirectory: changesDirectory,
+            writer: request.writer,
+            kind: request.kind,
+            eventKey: request.eventKey,
+            payload: request.payload,
+            runId: request.runId ?? "dispatch-pause",
+            ...(request.occurredAt === undefined ? {} : { occurredAt: request.occurredAt }),
+            ...(request.schemaId === undefined ? {} : { schemaId: request.schemaId }),
+          }),
+      };
+    })();
+
+    /**
+     * The shared pause-frame producer beside the delivered park-record write
+     * path (GH-557 AC-06). The park record lands first and stays the gate; a
+     * confirmed park of a closed lane-episode cause appends exactly one
+     * `delivery.paused` frame to the parked ref's own capsule. The frame is
+     * non-gating: a refused or failed append (including the classified
+     * `capsule.folder-absent` absence for a ref with no change folder) never
+     * changes the park outcome and writes nothing elsewhere. The operator stop
+     * engine appends its own frame through its producer port; the automatic
+     * park write sites (the run path's peak watch ports and the daemon's
+     * watch composition) ride this wrapper.
+     */
+    const appendParkRecordWithPauseFrame = (record: QueueParkRecord): boolean => {
+      if (!appendQueueParkRecord(record)) return false;
+      if (
+        record.episodeId === undefined ||
+        record.episodeId.length === 0 ||
+        !isCapsulePauseEpisodeCause(record.cause)
+      ) {
+        return true;
+      }
+      const frame = buildCapsulePauseFrame({
+        workItemRef: record.ref,
+        runId: `dispatch-park-${record.ref}-${record.episodeId}`,
+        occurredAt: record.recordedAt,
+        cause: record.cause,
+        startedAt: record.stoppedAt ?? record.evaluatedAt,
+        episodeId: record.episodeId,
+        ...(record.until === undefined ? {} : { until: record.until }),
+      });
+      pauseCapsule.append({
+        changeRef: record.ref,
+        writer: frame.writer,
+        kind: frame.kind,
+        eventKey: frame.eventKey,
+        payload: frame.payload,
+        runId: frame.runId,
+        occurredAt: frame.occurredAt,
+        schemaId: frame.schemaId,
+      });
+      return true;
+    };
+
+    /**
      * GH-686: one live lane's newest durable lane fact under one precedence —
      * the newest `dispatch.lane` record decides (a `worktreePath` reads that
      * worktree; a pathless record reads the invoking checkout regardless of any
@@ -14472,21 +14558,6 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       readonly terminate: HarnessSessionPort["terminate"];
     }): NonNullable<DispatchCommandRuntime["stop"]> => ({
       stop: async ({ ref, cause, until }) => {
-        // GH-557: the command grammar admits the closed three-cause set; the
-        // stop engine's per-cause park widening is the next phase's declared
-        // scope. Until it lands, a non peak-window request that reaches the
-        // composition is refused here without any lane read and writes
-        // nothing.
-        if (cause !== "peak-window" || until === undefined) {
-          return {
-            ok: false,
-            error: {
-              kind: "input",
-              code: "input.value.rejected",
-              summary: "the stop engine admits peak-window with a declared end",
-            },
-          };
-        }
         const outcome = await executeDispatchStop(
           {
             resolveRepository: stopRepositoryFor,
@@ -14513,12 +14584,22 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 : { ok: false, terminated: false };
             },
             appendPark: appendQueueParkRecord,
-            newEpisodeId: (target) => `peak-${target}-${newFenceToken()}`,
+            newEpisodeId: (target, stopCause) =>
+              stopCause === "peak-window"
+                ? `peak-${target}-${newFenceToken()}`
+                : `pause-${stopCause}-${target}-${newFenceToken()}`,
             profileGraceMsFor: peakProfileGraceMsFor,
             killGraceMs: input.killGraceMs,
             mainCheckout: cwd,
+            capsule: pauseCapsule,
           },
-          { ref, cause, until, nowIso: nowIso(), nowMs: nowMs() },
+          {
+            ref,
+            cause,
+            ...(until === undefined ? {} : { until }),
+            nowIso: nowIso(),
+            nowMs: nowMs(),
+          },
         );
         return outcome.ok
           ? { ok: true, data: outcome.data }
@@ -14857,7 +14938,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           availabilityFor: productionPeakWatch.availabilityFor,
           seatsForLane: ({ profile }) => productionPeakWatch.seatsForProfile(profile),
           stop,
-          appendPark: appendParkRecord,
+          appendPark: appendParkRecordWithPauseFrame,
           appendRecovery: appendParkRecord,
           holdActive: () => readOwnerHold().active === true,
           newEpisodeId: (ref: string) => `peak-${ref}-${newFenceToken()}`,

@@ -28,6 +28,7 @@ import type {
 } from "./dispatch.js";
 import type { HarnessKind, HarnessOutcome, HarnessVersionWindowOrigin } from "./harness.js";
 import type { ProviderObservationSummary } from "./provider.js";
+import type { CapsuleDisclosure } from "./capsule.js";
 
 /* ------------------------------------------------------------------------- */
 /* The query family.                                                         */
@@ -375,6 +376,13 @@ export type DispatchStopData = {
   readonly until?: string;
   readonly episodeId: string;
   readonly preservation: "preserved" | "session-state-not-preserved";
+  /**
+   * The non-gating disclosure of the pause-frame append (GH-557 AC-06);
+   * present only when a producer port is wired and the park cause is a
+   * lane-episode cause. Absent keeps every delivered member and render
+   * unchanged.
+   */
+  readonly capsule?: CapsuleDisclosure;
 };
 
 /** Any operator answer payload; the `query` member is the only discriminator. */

@@ -194,7 +194,9 @@ export const createCapsuleFileRuntime = (options: CapsuleRuntimeOptions): Capsul
     payload: CapsulePayload,
     request: CapsuleAppendRequest,
   ): CapsuleEvent => ({
-    schemaId: CAPSULE_SCHEMA_ID,
+    // GH-557: absent keeps the delivered v5 write identity; the pause frames
+    // declare the additive v6 envelope explicitly.
+    schemaId: request.schemaId ?? CAPSULE_SCHEMA_ID,
     sequence,
     eventKey,
     workItemRef: request.changeRef,

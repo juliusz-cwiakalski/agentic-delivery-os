@@ -126,6 +126,7 @@ export const executeDispatchStop = async (
       summary: "the repository identity is unresolvable",
     };
   }
+  let normalizedUntil: string | undefined;
   if (!untilCarrying(request.cause)) {
     // The no-expiry cause refuses a declared end and never synthesizes one;
     // the grammar refuses it first, the engine keeps the same classification.
@@ -138,12 +139,20 @@ export const executeDispatchStop = async (
       };
     }
   } else {
-    const untilMs = Date.parse(request.until ?? "");
-    const normalizedUntil = Number.isFinite(untilMs) ? new Date(untilMs).toISOString() : undefined;
-    const declaredEnd = request.until ?? "";
+    const declaredEnd = request.until;
+    if (typeof declaredEnd !== "string" || declaredEnd.length === 0) {
+      return {
+        ok: false,
+        kind: "input",
+        code: "input.value.rejected",
+        summary: "until-required",
+      };
+    }
+    const untilMs = Date.parse(declaredEnd);
+    const canonical = Number.isFinite(untilMs) ? new Date(untilMs).toISOString() : undefined;
     const acceptedUntil =
-      normalizedUntil !== undefined &&
-      (declaredEnd === normalizedUntil || declaredEnd === `${normalizedUntil.slice(0, 19)}Z`);
+      canonical !== undefined &&
+      (declaredEnd === canonical || declaredEnd === `${canonical.slice(0, 19)}Z`);
     if (!acceptedUntil) {
       return {
         ok: false,
@@ -160,6 +169,7 @@ export const executeDispatchStop = async (
         summary: "the declared end must be after the request instant",
       };
     }
+    normalizedUntil = canonical;
   }
   const lane = newestLaneFor(ports.lanes(), repository, request.ref);
   if (lane === undefined) {
@@ -198,8 +208,6 @@ export const executeDispatchStop = async (
       summary: `ref=${request.ref}; state=already-parked; cause=${park.cause}; a stop request never appends a second park`,
     };
   }
-  const normalizedUntil =
-    request.until === undefined ? undefined : new Date(Date.parse(request.until)).toISOString();
   const remainingMs =
     normalizedUntil === undefined ? Number.POSITIVE_INFINITY : Math.max(0, Date.parse(normalizedUntil) - request.nowMs);
   const profileGraceMs = ports.profileGraceMsFor(lane.providerProfile);
@@ -226,25 +234,27 @@ export const executeDispatchStop = async (
   const preservation: QueueParkPreservation =
     terminated.escalated === true ? "session-state-not-preserved" : "preserved";
   const episodeId = ports.newEpisodeId(request.ref, request.cause);
-  const expiryCarrying = untilCarrying(request.cause);
+  // `normalizedUntil` is declared exactly on the expiry-carrying causes, so it
+  // decides the condition type without a second widening.
   const record: QueueParkRecord = {
     schema: "delivery.queue.park.v1",
     ref: request.ref,
     repository,
     cause: request.cause,
-    conditionType: expiryCarrying ? "provider-window" : "preemption",
-    condition: expiryCarrying
-      ? { type: "provider-window", expiresAt: normalizedUntil }
-      : { type: "preemption" },
+    conditionType: normalizedUntil === undefined ? "preemption" : "provider-window",
+    condition:
+      normalizedUntil === undefined
+        ? { type: "preemption" }
+        : { type: "provider-window", expiresAt: normalizedUntil },
     recheckMs: 60_000,
     evaluatedAt: request.nowIso,
     recoveryState: "parked",
     ...(lane.providerProfile === undefined ? {} : { providerProfile: lane.providerProfile }),
-    ...(expiryCarrying ? { until: normalizedUntil } : {}),
-    ...(expiryCarrying
-      ? { graceDeadline: new Date(request.nowMs + (profileGraceMs ?? graceMs)).toISOString() }
-      : {}),
-    ...(expiryCarrying ? { windowEnd: normalizedUntil } : {}),
+    ...(normalizedUntil === undefined ? {} : { until: normalizedUntil }),
+    ...(normalizedUntil === undefined
+      ? {}
+      : { graceDeadline: new Date(request.nowMs + (profileGraceMs ?? graceMs)).toISOString() }),
+    ...(normalizedUntil === undefined ? {} : { windowEnd: normalizedUntil }),
     stoppedAt: request.nowIso,
     preservation,
     episodeId,
