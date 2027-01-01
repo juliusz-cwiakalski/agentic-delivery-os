@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-557"
-revision: 26
+revision: 27
 generatedBy: "contract path-sync@0.1.0"
 title: "Pause a delivery by command on a declared cause, record the pause on the change, and resume when it ends"
 kind: "feature"
@@ -388,7 +388,6 @@ work:
         - "doc/spec/features/feature-queue-ready.md"
         - "doc/guides/provider-conditions-and-parks.md"
         - {path: "doc/spec/features/feature-vocabulary-conformance.md", access: "read"}
-        - "doc/spec/features/feature-provider-engine.md"
         - "doc/spec/features/feature-provider-profiles.md"
         - "doc/spec/features/feature-resident-daemon.md"
       steps:
