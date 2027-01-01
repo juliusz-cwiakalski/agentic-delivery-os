@@ -146,7 +146,16 @@ than discovering work by hand.
 - **Release and park under one fence.** `queue release <ref> [--holder <id>]
   [--park <cause>] [--until <iso>]` releases the recorded holder's lease;
   releasing when no lease exists is an explicit idempotent `noop`, and releasing
-  another holder's live lease refuses `queue.lease-conflict`. When a park cause
+  another holder's live lease refuses `queue.lease-conflict`. In the operator
+  composition the release also closes a standing lane-episode pause in the same
+  fenced write: the recovered record lands with the pause-close producer's one
+  `delivery.resumed` frame (`resumedBy: operator`), the close proceeds even when
+  no live lease remains (the delivered `noop` lease answer), and a holder
+  mismatch closes the standing pause first and still answers the delivered
+  `queue.lease-conflict` refusal rather than a `noop`; a failed pause-frame
+  append is non-gating and disclosed beside the unchanged release outcome
+  through the additive `capsule` disclosure member, which rides the release
+  outcome when a producer closed a pause. When a park cause
   is named, the park record is appended first and the lease release second,
   both under one fenced handle. A failed park append lands nothing; a failed
   lease-release append withdraws the already-appended park with a compensating
@@ -262,9 +271,10 @@ than discovering work by hand.
   `fallback.invocation` in both the edge and the command layer. The
   supervised-stall cause `liveness-stall` is refused by name on the operator
   path as battery-written only, with or without `--until`, before any read or
-  write, and the `maintenance` cause is refused by name on the same release
-  grammar before any read or write because only `dispatch stop --cause
-  maintenance --until <iso>` writes it. An absent `--until`, or an `--until` paired with a cause that carries
+  write, and the `maintenance` cause is refused by name with
+  `input.value.rejected` in both the command layer and the mirrored edge runtime
+  on the same release grammar before any read or write because only
+  `dispatch stop --cause maintenance --until <iso>` writes it. An absent `--until`, or an `--until` paired with a cause that carries
   no expiry, is refused and appends nothing. The `supervise` battery's
   supervised-stall writer is the only writer of a `liveness-stall` park, and it
   always records a non-null `until` at the stall recheck horizon; both append
@@ -285,7 +295,13 @@ than discovering work by hand.
   or by `dispatch stop <ref>` carries the complete episode frame (episode id,
   grace deadline, stop instant, preservation classification); only the operator
   release writer stamps the minimal frame, so the same cause has two declared
-  writer shapes ([Provider Peak Pausing](feature-peak-pausing.md)).
+  writer shapes ([Provider Peak Pausing](feature-peak-pausing.md)). The mutating
+  park-recovery pass closes each recovered lane-episode pause with one
+  `delivery.resumed` frame (`resumedBy: window-end`) through the composed close
+  producer, non-gating and disclosed through the owning invocation's warnings;
+  the daemon supervision window-end resume closes with `resumedBy: window-end`
+  and the daemon-start park recovery (`runDaemonStartParkRecovery`, run once on
+  daemon start after reconciliation) closes with `resumedBy: daemon-recovery`.
 - **One declared total order.** Hard exclusions (readiness, dependency/deploy,
   parks, per-pass single-flight, weight) remove candidates; ordering applies rank
   class,
@@ -779,10 +795,12 @@ run path keeps the lease live for the whole run and park through the delivered
 renewal path at `min(lane.liveness-interval, queue.lease-ttl / 2)`, so a running
 lane stays single-flight across every TTL boundary; a second dispatch of the same
 work item while the lane runs is refused `queue.single-flight` with the live
-holder. While an un-expired standing lane peak park (`peak-window`, `quota-exhausted`
-or `balance-below-floor`) holds the ref, a resume or re-dispatch is refused
+holder. While an un-expired standing lane park (`peak-window`, `quota-exhausted`
+or `balance-below-floor`) or a standing `owner-hold` park (which has no end) holds
+the ref, a resume or re-dispatch is refused
 `dispatch.resume-parked` at exit 2 at resume admission, before the lease claim,
-and writes nothing ([Dispatch
+and writes nothing, the `owner-hold` summary naming the operator resume
+`queue release <ref> --holder <operator>` ([Dispatch
 Engine](feature-dispatch-engine.md#lane-lease-and-admission),
 [TDR-0078](../../decisions/TDR-0078-lease-heartbeat-amends-tdr-0050.md)). After a
 renewal outage longer than the TTL the earlier invocation's next renewal is the

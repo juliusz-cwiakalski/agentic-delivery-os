@@ -334,7 +334,8 @@ Run it as follows:
   unrecoverable park is a refusal that starts no session and names the stuck
   references the repository-wide recovery pass reports. A resume or re-dispatch
   while the park has not expired is refused `dispatch.resume-parked` at exit `2`
-  and writes nothing.
+  and writes nothing; a standing `owner-hold` park has no expiry and refuses a
+  direct `dispatch <ref>` the same way until the operator's explicit resume.
 - **One declared residual.** A lane admitted while its nominated profile's window
   is already open is parked at the first observation, so up to one observation
   cadence plus the applied grace of billing precedes the park. No billable call
@@ -391,17 +392,30 @@ ref=<ref> refused <detail>
 ```
 
 Nothing is signalled that the report says is running; per-lane decisions are
-recorded before any signal, so the report and the acts cannot disagree. A lane
+recorded before any signal, so the report and the acts cannot disagree. Every
+lane validates the declared `--until` against the one shared decision instant,
+while each lane's park record stamps `stoppedAt`, `evaluatedAt` and `graceDeadline`
+from the instant immediately before that lane's own stop. A failed pause-frame
+append on a parked lane discloses additively beside the unchanged park outcome —
+a `capsule` disclosure member on that lane's report entry, and the human suffix
+`capsuleAppend=failed code=<code>` only when the append failed. A lane
 already parked, a terminal lane, and an unresolvable identity answer with their
 delivered classifications, and `--all` with a `<ref>` positional is refused
 `input.value.rejected` at the grammar boundary.
 
 **The owner hold is released only by the operator.** An `owner-hold` park never
 resumes automatically: a peak window that opens, a daemon restart, and every
-automatic resume and recovery pass leave its park record byte-unchanged. Only
+automatic resume and recovery pass leave its park record byte-unchanged. A
+standing `owner-hold` park is admission occupancy, so a direct `dispatch <ref>`
+is refused `dispatch.resume-parked` at exit `2` naming the operator resume
+(`queue release <ref> --holder <operator>`) instead of starting a session. Only
 the operator's explicit resume closes the pause — `queue release <ref>` in the
 operator composition appends the recovered record and closes the pause even when
-no live lease remains, and `queue release --park owner-hold` records the
+no live lease remains, and a release naming another holder closes the standing
+pause and then answers the delivered `queue.lease-conflict` rather than a `noop`;
+a failed pause-frame append on a release discloses beside the unchanged release
+outcome through the additive `capsule` member. `queue release --park owner-hold`
+records the
 no-expiry owner-hold park beside the `dispatch stop --cause owner-hold` writer.
 The read-time owner hold (marker file or environment value) stays a separate
 gate that writes no park record of its own.
@@ -416,7 +430,11 @@ folder, under the additive envelope `delivery.capsule.event.v6` with the
 one `delivery.resumed` frame under the same episode id with `episodeId`,
 `endedAt`, `resumedBy` from the closed set `operator | window-end |
 daemon-recovery`, and optional `preservation`. Capsule appends are non-gating: a
-failed append discloses beside the unchanged stop or resume outcome, and a ref
+failed append discloses beside the unchanged stop or resume outcome — on a
+single stop through the additive `capsule` member and the human suffix
+`capsuleAppend=failed code=<code>` when it failed, on a release through the
+additive `capsule` member, and for automatic park and recovery producers through
+the owning dispatch run's warnings or the daemon log line — and a ref
 with no change folder discloses the classified `capsule.folder-absent` absence
 instead of writing elsewhere. A `liveness-stall` park and a queue-entry condition
 park (`provider-window`, `provider-quota`, `preempted-for-close-item`) write no
@@ -424,13 +442,19 @@ capsule pause frame, and older capsules parse unchanged with no migration.
 
 **End-of-window and daemon-start resume.** A `maintenance` park resumes at its
 declared end through the delivered preservation-routed resume: the owning
-invocation's wait or read-time expiry closes it with `resumedBy: window-end`, and
-a daemon that starts after the declared end resumes the lanes it finds parked for
-that window with `resumedBy: daemon-recovery`. A `preserved` park resumes the
+invocation's wait (which loops on its renewal cadence until the resume answer is
+no longer `waiting`) or read-time expiry closes it with `resumedBy: window-end`,
+the automatic park-recovery pass and the daemon supervision window-end resume
+close with the same `resumedBy: window-end`, and a daemon that starts after the
+declared end runs the daemon-start park recovery once after its reconciliation
+and resumes the lanes it finds parked for that window with
+`resumedBy: daemon-recovery`. A `preserved` park resumes the
 session on the same branch and worktree with no restart ordinal; a
 `session-state-not-preserved` park routes to the interrupted-lane recovery. Peak
 window ends, quota resets and maintenance ends share the same window-end route;
-an `owner-hold` lane is never resumed by any automatic path.
+an `owner-hold` lane is never resumed by any automatic path. `queue release --park
+maintenance` is refused with `input.value.rejected` in both the command layer and
+the mirrored edge runtime before any read or write.
 
 ## 2. Inspecting one delivery
 

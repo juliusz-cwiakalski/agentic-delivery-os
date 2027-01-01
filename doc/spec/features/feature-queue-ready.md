@@ -527,11 +527,12 @@ claim waits it out within the queue lease TTL and re-decides, and a fence that
 never frees returns its typed `state.*` row rather than a queue relabelling. No
 admission outcome is surfaced as `fallback.internal`, and a refusal appends no
 lease, attempt, lane, or queue record and starts no session. A resume or
-re-dispatch of a work item whose un-expired standing lane peak park
-(`peak-window`, `quota-exhausted` or `balance-below-floor`) holds the ref is
-refused `dispatch.resume-parked` at exit `2` at resume admission, before this
-claim; `queue.single-flight` remains the refusal for a running lane without a
-park. The closed queue park vocabulary is nine causes: after GH-421 appends
+re-dispatch of a work item whose un-expired standing lane park (`peak-window`,
+`quota-exhausted` or `balance-below-floor`) or standing `owner-hold` park holds
+the ref is refused `dispatch.resume-parked` at exit `2` at resume admission,
+before this claim (the `owner-hold` summary naming the operator resume
+`queue release <ref> --holder <operator>`); `queue.single-flight` remains the
+refusal for a running lane without a park. The closed queue park vocabulary is nine causes: after GH-421 appends
 `quota-exhausted` (until the limit reset, `provider-window` condition, required
 `--until` on `queue release --park`) and `balance-below-floor` (no expiry,
 `provider-quota` condition, `--until` refused, no automatic resume), GH-557

@@ -499,11 +499,13 @@ profile's window state only. The production composition mounts
 views and the latest verified `provider.observation` record per provider:
 `quota-exhausted` with its reset expiry, `balance-below-floor` with no expiry)
 and all-cause `parkedRefs` and `availabilityFor` closures. The mount carries the
-watch half of the port only: it has no `applySeatSwitch` restart callback and no
-window-end resume half-ports (`expiredPeakParks`), so a daemon-supervised lane
-stops and either records the switch on its lane record or parks, while the
-restart on the substituted seat and the resume at window end or reset remain the
-dispatch-owned run composition's path. Production composes no lane executor and
+watch half of the port and the window-end resume half-ports (`expiredPeakParks`
+and its seams): it has no `applySeatSwitch` restart callback, so a
+daemon-supervised lane stops and either records the switch on its lane record or
+parks, a window-end resume closes its pause with `resumedBy: window-end`, and the
+daemon start runs the daemon-start park recovery once after reconciliation with
+`resumedBy: daemon-recovery`, while the restart on the substituted seat remains
+the dispatch-owned run composition's path. Production composes no lane executor and
 passes neither `lane` nor `executor`, so `daemon-compose` substitutes the
 unavailable-executor fallback and no delivering `daemon.lane` record is ever
 created: the mounted `peakPause` watch observes no in-flight `daemon.lane` lane

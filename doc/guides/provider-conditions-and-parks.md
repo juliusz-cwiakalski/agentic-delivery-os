@@ -117,10 +117,13 @@ closed three-cause set `peak-window | owner-hold | maintenance` (and its
 product-wide `--all` form): `peak-window` and `maintenance` require a canonical
 `--until` end, `owner-hold` refuses `--until` and parks on the no-expiry
 `preemption` condition, and only the operator's explicit resume closes an
-`owner-hold` park. A `maintenance` park resumes at its declared end through the
-delivered preservation-routed resume, and a daemon that starts after the window
-has ended resumes the lanes parked for that window. Every lane park episode of
-the closed lane-episode causes (`peak-window`, `quota-exhausted`,
+`owner-hold` park. A standing `owner-hold` park is admission occupancy: a direct
+`dispatch <ref>` is refused `dispatch.resume-parked` naming the operator resume
+(`queue release <ref> --holder <operator>`). A `maintenance` park resumes at its
+declared end through the delivered preservation-routed resume, and a daemon that
+starts after the window has ended runs the daemon-start park recovery once after
+its reconciliation and resumes the lanes parked for that window. Every lane park
+episode of the closed lane-episode causes (`peak-window`, `quota-exhausted`,
 `balance-below-floor`, `owner-hold`, `maintenance`) writes exactly one
 `delivery.paused` frame to the ref's own change capsule `events.jsonl` under the
 additive envelope `delivery.capsule.event.v6` with the `dispatch` writer, and
@@ -136,11 +139,16 @@ bound over the recorded provider ledger (active `provider.park` views and the
 latest verified `provider.observation` record per provider: `quota-exhausted`
 with its reset expiry, `balance-below-floor` with no expiry), and the
 `unexpiredStandingPark`, `parkedRefs` and resume `availabilityFor` closures
-cover all three causes. The resident daemon's production composition mounts
+cover all three causes; `unexpiredStandingPark` also treats a standing
+`owner-hold` park as admission occupancy. The resident daemon's production
+composition mounts
 `peakPause` through `daemon-compose` in supervise-only mode, carrying the watch
-half only: no `applySeatSwitch` restart callback and no window-end resume
-half-ports, so the restart on the substituted seat and the resume at window end
-or reset remain the dispatch-owned run composition's path. Production composes no
+half and the window-end resume half-ports (`expiredPeakParks` and its seams):
+no `applySeatSwitch` restart callback, so the restart on the substituted seat
+remains the dispatch-owned run composition's path while a window-end resume
+closes its pause with `resumedBy: window-end`; the daemon start also runs the
+daemon-start park recovery once after its reconciliation with
+`resumedBy: daemon-recovery`. Production composes no
 lane executor and creates no delivering `daemon.lane` record, so that mount
 observes no in-flight `daemon.lane` lane in production today; its
 unavailable-executor fallback, one-cycle watch run and `supervise-only` answer
