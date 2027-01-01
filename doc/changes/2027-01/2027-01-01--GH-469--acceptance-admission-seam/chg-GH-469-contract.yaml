@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-469"
-revision: 6
-generatedBy: "contract set@0.1.0"
+revision: 7
+generatedBy: "contract path-sync@0.1.0"
 title: "T3 follow-up: the acceptance-admission seam (from GH-436)"
 kind: "feature"
 changeType: "feat"
@@ -129,7 +129,6 @@ work:
         - "packages/cli/src/commands/commit.ts"
         - "tests/fixtures/commit/harness.ts"
         - "tests/behaviour/commit-from-phase.test.ts"
-        - {path: "doc/changes/2027-01/2027-01-01--GH-469--acceptance-admission-seam/readiness-review/readiness-iter-1.md", edit: "add"}
         - "tests/behaviour/context-bundle-mandatory-set.test.ts"
         - "tests/behaviour/acceptance-author-guard.test.ts"
         - "tests/behaviour/context-bundle-envelope.test.ts"
