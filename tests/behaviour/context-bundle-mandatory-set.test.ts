@@ -5,6 +5,10 @@
  */
 import { describe, expect, test } from "bun:test";
 import {
+  type ContextCommandRuntime,
+  createContextCommandDefinition,
+} from "../../packages/cli/src/commands/context";
+import {
   CONTEXT_BUNDLE_MANDATORY_SECTIONS,
   CONTEXT_BUNDLE_SECTION_ORDER,
   type ContractDocument,
@@ -15,10 +19,6 @@ import {
   contextSectionValues,
   selectBundleSections,
 } from "../../packages/core/src/domain/context-bundle";
-import {
-  type ContextCommandRuntime,
-  createContextCommandDefinition,
-} from "../../packages/cli/src/commands/context";
 import { parseContractValue } from "../../packages/core/src/domain/contract-document";
 
 const basePhase = (overrides: Partial<ContractWorkPhase> = {}): ContractWorkPhase => ({
@@ -140,7 +140,9 @@ describe("the notes section is filtered to the served role", () => {
     archived: true as const,
   };
 
-  const documentWithNotes = (phaseOverrides: Partial<ContractWorkPhase> = {}): ContractDocument => ({
+  const documentWithNotes = (
+    phaseOverrides: Partial<ContractWorkPhase> = {},
+  ): ContractDocument => ({
     ...makeDocument(basePhase(phaseOverrides)),
     notes: [PM_NOTE, REVIEWER_NOTE, ARCHIVED_NOTE],
   });
@@ -202,7 +204,9 @@ describe("AC-02 the pm mandatory set carries notes beside its previous sections"
     for (const role of Object.keys(CONTEXT_BUNDLE_MANDATORY_SECTIONS)) {
       if (role === "pm") continue;
       expect([
-        ...(CONTEXT_BUNDLE_MANDATORY_SECTIONS[role as keyof typeof CONTEXT_BUNDLE_MANDATORY_SECTIONS] as readonly string[]),
+        ...(CONTEXT_BUNDLE_MANDATORY_SECTIONS[
+          role as keyof typeof CONTEXT_BUNDLE_MANDATORY_SECTIONS
+        ] as readonly string[]),
       ]).not.toContain("notes");
     }
   });

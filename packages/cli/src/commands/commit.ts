@@ -11,6 +11,8 @@
 
 import {
   type AcceptancePathGuardInput,
+  acceptanceAuthorPhaseId,
+  acceptanceCommitOrderViolation,
   type CommitActOutcome,
   type CommitActRequest,
   type CommitTransportPorts,
@@ -151,19 +153,51 @@ const isCanonicalPhase = (phaseId: string): boolean =>
  * DEC-08). A refusal names the path and acting identity and leaves HEAD and
  * the index untouched because `runAct` is never called.
  */
-const acceptancePathRefusal = async (
-  runtime: CommitCommandRuntime,
-  changeRef: string,
-): Promise<Record<string, unknown> | undefined> => {
-  const reader = runtime.readAcceptancePathGuard;
-  if (reader === undefined) return undefined;
-  const facts = await reader(changeRef);
+const acceptancePathRefusal = (
+  facts: AcceptancePathGuardInput | undefined,
+): Record<string, unknown> | undefined => {
   if (facts === undefined) return undefined;
   const verdict = classifyAcceptancePathGuard(facts);
   if (verdict.ok) return undefined;
   return commitFailure(verdict.code, verdict.detail, {
     path: verdict.path,
     identity: verdict.identity,
+  });
+};
+
+const canonicalPhaseIdOf = (phaseId: string): string => {
+  const digits = /^([0-9]+)$/u.exec(phaseId);
+  return digits === null ? phaseId : `PH-${(digits[1] as string).padStart(2, "0")}`;
+};
+
+/**
+ * The commit-order arm (GH-469 AC-09): a non-acceptance-author commit is
+ * refused with `commit.atomic-abort` naming the acceptance-author phase while
+ * that phase records no done step, keyed only on the acceptance-path guard
+ * facts, the projected phase scopes and the phase facts reader's done steps.
+ */
+const acceptanceOrderRefusal = async (
+  runtime: CommitCommandRuntime,
+  changeRef: string,
+  context: CommitContext,
+  facts: AcceptancePathGuardInput | undefined,
+): Promise<Record<string, unknown> | undefined> => {
+  if (facts === undefined) return undefined;
+  const rawPhaseId = acceptanceAuthorPhaseId(context.phases, facts.acceptancePaths);
+  if (rawPhaseId === undefined) return undefined;
+  const phaseId = canonicalPhaseIdOf(rawPhaseId);
+  const reader = runtime.readPhaseMessageFacts;
+  const phaseFacts = reader === undefined ? undefined : await reader(changeRef, rawPhaseId);
+  const violation = acceptanceCommitOrderViolation({
+    ...(facts.identity === undefined ? {} : { identity: facts.identity }),
+    acceptancePaths: facts.acceptancePaths,
+    acceptancePhaseId: phaseId,
+    ...(phaseFacts?.steps === undefined ? {} : { doneSteps: phaseFacts.steps }),
+  });
+  if (violation === undefined) return undefined;
+  return commitFailure("commit.atomic-abort", violation.detail, {
+    phase: violation.phaseId,
+    identity: violation.identity,
   });
 };
 
@@ -398,9 +432,15 @@ export const createCommitCommandDefinition = (
         : { ref: explicitRef, refSource: "argument" as const };
     if (resolved === undefined) return failure("no work item ref is resolvable");
     const changeRef = resolved.ref;
-    const acceptanceRefusal = await acceptancePathRefusal(runtime, changeRef);
+    const acceptanceFacts =
+      runtime.readAcceptancePathGuard === undefined
+        ? undefined
+        : await runtime.readAcceptancePathGuard(changeRef);
+    const acceptanceRefusal = acceptancePathRefusal(acceptanceFacts);
     if (acceptanceRefusal !== undefined) return acceptanceRefusal;
     const context = await runtime.readContext(changeRef);
+    const orderRefusal = await acceptanceOrderRefusal(runtime, changeRef, context, acceptanceFacts);
+    if (orderRefusal !== undefined) return orderRefusal;
     if (fromPhaseId !== undefined) {
       return fromPhaseHandler(runtime, {
         changeRef,

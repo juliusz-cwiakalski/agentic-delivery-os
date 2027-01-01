@@ -10,6 +10,8 @@
  */
 
 import {
+  acceptancePhaseOrderInputOf,
+  acceptanceStepOrderViolation,
   buildCommandTelemetryRecord,
   buildCompactionTelemetryRecord,
   buildMessageContext,
@@ -556,6 +558,15 @@ const doneHandler = async (
         nextCommand: nextAfter(changeRef, foldStepState(before.events).done, read.document),
       },
     };
+  }
+  // GH-469 AC-06: a security/data change refuses a coder-phase step landing
+  // while any step of a preceding acceptance-author phase is still open.
+  const acceptanceStepOrder = acceptanceStepOrderViolation(
+    acceptancePhaseOrderInputOf(read.document),
+    { phaseId, stepId: step, doneSteps: foldStepState(before.events).done },
+  );
+  if (acceptanceStepOrder !== undefined) {
+    return refusalOf("change.schema.invalid", acceptanceStepOrder.detail);
   }
   // GH-543 DEC-01: an open step is admitted from the latest recorded
   // preflight gate outcome; a red or absent outcome refuses before any write

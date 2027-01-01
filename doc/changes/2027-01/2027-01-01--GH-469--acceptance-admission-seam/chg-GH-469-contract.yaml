@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-469"
-revision: 8
-generatedBy: "contract set@0.1.0"
+revision: 9
+generatedBy: "contract revise@0.1.0"
 title: "T3 follow-up: the acceptance-admission seam (from GH-436)"
 kind: "feature"
 changeType: "feat"
@@ -165,7 +165,7 @@ work:
           action: "Implement the role-addressed notes filter in the core builder (contextSectionValues and buildContextBundle using input.role: serve exactly the non-archived notes whose readBy names the role) and add notes to CONTEXT_BUNDLE_MANDATORY_SECTIONS.pm; extend tests/behaviour/context-bundle-mandatory-set.test.ts with the filtering and pm-set cases and keep every existing consumer green."
           verify: [{cite: "cmd-bundle-tests"}, {cite: "cmd-consumer-check"}]
         - id: "PH-01-S03"
-          action: "Implement the acceptance-test-path declaration guard and the acceptance-author-before-coder ordering guards as pure helpers in packages/core/src/domain/acceptance-guard.ts (widening the input of acceptancePhaseOrderInputOf to carry the acceptance-author phase paths and proofs.tests pins), wire the declaration guard into contract write, lint change and preflight (change.schema.invalid) and into plan validate (plan.schema.invalid via its closed plan.* vocabulary), wire the step-order guard into step done in packages/cli/src/commands/step.ts naming the acceptance-author phase and the open step, and wire the commit-order guard into both commit handlers in packages/cli/src/commands/commit.ts reading only the acceptance-path guard facts (identity defaulting to coder and declared acceptance test paths), the projected commit-context phase scopes, and the phase facts reader's landed done steps, refusing a non-acceptance-author commit with the admitted commit.atomic-abort identity naming the acceptance-author phase while it records no done step and admitting the acceptance author own commit; extend tests/behaviour/acceptance-author-guard.test.ts with the refusal, step-order and commit-order cases."
+          action: "Implement the acceptance-test-path declaration guard and the step- and commit-order guards in packages/core/src/domain/acceptance-guard.ts (widening acceptancePhaseOrderInputOf); wire the declaration guard into contract write, lint change and preflight (change.schema.invalid) and plan validate (plan.schema.invalid), the step-order guard into step done, and the commit-order guard into both commit handlers reusing commit.atomic-abort over existing runtime facts; extend tests/behaviour/acceptance-author-guard.test.ts with the refusal, step-order and commit-order cases."
           verify: [{cite: "cmd-guard-tests"}]
         - id: "PH-01-S04"
           action: "Update the export inventories and any consumer pin the new exports and the widened pm mandatory set touch, then re-run the consumer check and the content inventory."
@@ -254,7 +254,7 @@ work:
         - "tests/checks/t5-current-truth.test.ts"
       steps:
         - id: "PH-04-S01"
-          action: "Reconcile the eleven pages with the shipped behavior: role-addressed notes serving, the pm mandatory notes section, the acceptance-test-path declaration guard and its refusal codes per reader, the step-order and commit-order guards, the pm.md step-6 dispatch, the acceptance-author.md commit-before-steps direction and the live-probe order; feature-commit-primitive carries the commit surface acceptance-order refusal reusing the admitted commit.atomic-abort row with the commit kind staying six rows, feature-result-contract carries the same commit-kind statement and the unchanged error counts, feature-delivery-lifecycle carries the pure-writer exception for @acceptance-author recording its steps and committing its declared acceptance suite, change-lifecycle carries the matching pure-writer note, feature-plan-schema carries the plan-schema guard refusal and the guard bundle set, feature-preflight carries the guard wiring, and feature-retro-pipeline carries the changed bundle section-set statement; preserve every ados_distribution frontmatter marker and add no new page."
+          action: "Reconcile the eleven pages: role-addressed notes serving and the pm mandatory notes section, the declaration, step-order and commit-order guards, the pm.md step-6 dispatch, the acceptance-author.md commit-before-steps direction and the live probe; feature-commit-primitive and feature-result-contract carry the atomic-abort refusal (kind six rows, error counts unchanged), feature-delivery-lifecycle and change-lifecycle the pure-writer note, feature-plan-schema the plan guard, feature-preflight the wiring, feature-retro-pipeline the section set; keep ados_distribution markers, add no page."
           verify: [{cite: "cmd-doc-tests"}]
       verify: [{cite: "cmd-doc-tests"}]
       dependsOn: ["PH-01", "PH-02", "PH-03"]
