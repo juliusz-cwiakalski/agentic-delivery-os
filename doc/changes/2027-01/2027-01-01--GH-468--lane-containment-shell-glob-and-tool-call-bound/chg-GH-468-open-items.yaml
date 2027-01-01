@@ -1,15 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-468"
-revision: 5
+revision: 6
 generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-1d7b23a67079213f4750681a3249a044"
+  key: "idem-93c7e3e7536effa81ece3b491019ba94"
   outcome: "applied"
-blockers:
-  - ref: 1
-    text: "PH-01-S01 step done refused: the declared step action is 1174 characters and the derived step.done commit body is 1340 characters, over the 1200-character cap; contract-author must shorten the PH-01-S01 action in a contract revision before the coder can land PH-01 steps."
-    owner: "contract-author"
-    due: "PH-01"
-    raisedAt: "2027-01-01T15:06:41.359Z"
+blockers: []
 questions: []
 decisions: []
