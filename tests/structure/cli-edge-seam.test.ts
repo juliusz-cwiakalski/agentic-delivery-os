@@ -4,7 +4,7 @@
  * write path downstream of redaction.
  */
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ts from "typescript";
@@ -852,6 +852,124 @@ describe("TC-RETRO-006 composition-only retro registration", () => {
     );
     expect(presentExit).toBe(0);
     expect(JSON.parse(stdout.value)).toMatchObject({ data: { level: "change", findings: [] } });
+  });
+
+  test("the conflict-audit verb is a composition-only seam: absent deps refuse, composed deps reach the audit", async () => {
+    const stateDirectory = mkdtempSync(join(tmpdir(), "retro-conflicts-seam-"));
+    const store = {
+      readRecords: () => ({
+        ok: true,
+        value: {
+          records: [],
+          evidence: {
+            storePath: stateDirectory,
+            verification: [],
+            verifiedEmpty: true,
+            recordCount: 0,
+          },
+        },
+      }),
+    } as never;
+    const baseRetroOptions = {
+      store,
+      stateDirectory,
+      workspaceId: "workspace-a",
+      changesDirectory: "/work/doc/changes",
+      fs: { exists: () => false, readText: () => "" },
+      clock: { nowMs: () => 100, nowIso: () => "2026-11-06T12:00:00Z" },
+      newRunId: () => "run-retro-conflicts",
+      newTraceId: () => "ev-0001",
+      newFenceToken: () => "fence-retro-conflicts",
+      collectors: {
+        readAuditLedger: () => ({
+          ok: true,
+          value: {
+            verifiedEmpty: true,
+            records: [],
+            matched: 0,
+            truncated: false,
+            chain: { verified: true, records: 0, breaks: [], orphans: [], storePath: "audit" },
+            storePath: "audit",
+          },
+        }),
+        readStateFamilies: () => ({
+          ok: true,
+          value: { transitions: [], closeouts: [], telemetry: [] },
+        }),
+        readNotes: () => ({ ok: true, value: { retroNotes: [] } }),
+      },
+      readChanges: () => [],
+    };
+    // Without the audit's injected facts the composed runtime carries no audit:
+    // the verb refuses at the command grammar, never inside the runtime.
+    const absent = createConfigProgram({ ...baseOptions, retro: baseRetroOptions });
+    expect(absent.ok).toBe(true);
+    if (!absent.ok) return;
+    const absentStdout = bufferSink();
+    const absentExit = await runCli(
+      ["retro", "conflicts", "GH-1", "--base", "main", "--json"],
+      { stdout: absentStdout, stderr: bufferSink() },
+      {
+        brand: absent.brand,
+        clock: { now: () => 100 },
+        newRunId: () => "run-retro-conflicts-absent",
+        secrets: [],
+        program: absent.program,
+      },
+    );
+    expect(absentExit).toBe(1);
+    expect(JSON.parse(absentStdout.value)).toMatchObject({
+      error: { code: "input.value.rejected", summary: "retro: the conflict audit is not composed in this invocation" },
+    });
+
+    // With the deps the composition seam carries the audit runtime: the
+    // invocation reaches the composed audit (an unresolvable base refuses
+    // there, not at the grammar).
+    const composed = createConfigProgram({
+      ...baseOptions,
+      retro: {
+        ...baseRetroOptions,
+        conflicts: {
+          landedRequestsSince: async () => ({
+            ok: true as const,
+            items: [],
+            truncated: false,
+          }),
+          readStoredContractAt: async () => ({
+            ok: false as const,
+            reason: "record-missing" as const,
+          }),
+          readLandedDiff: async () => ({
+            ok: false as const,
+            code: "diff-unavailable",
+            detail: "the seam fixture never reads a diff",
+          }),
+          resolveCommitDate: () => undefined,
+        },
+      },
+    });
+    expect(composed.ok).toBe(true);
+    if (!composed.ok) return;
+    const composedStdout = bufferSink();
+    const composedExit = await runCli(
+      ["retro", "conflicts", "GH-1", "--base", "main", "--json"],
+      { stdout: composedStdout, stderr: bufferSink() },
+      {
+        brand: composed.brand,
+        clock: { now: () => 100 },
+        newRunId: () => "run-retro-conflicts-composed",
+        secrets: [],
+        program: composed.program,
+      },
+    );
+    expect(composedExit).toBe(1);
+    expect(JSON.parse(composedStdout.value)).toMatchObject({
+      error: {
+        code: "input.value.rejected",
+        summary: 'retro conflicts: the base "main" does not resolve to a commit date',
+      },
+    });
+    rmSync(stateDirectory, { recursive: true, force: true });
   });
 
   test("retro commands perform no stream write and choose no exit", () => {

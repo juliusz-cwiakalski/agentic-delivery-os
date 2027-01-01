@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-442"
-revision: 7
+revision: 8
 generatedBy: "contract set@0.1.0"
 title: "Paths: the audit of conflict predictions (structured change artifacts, T7)"
 kind: "feature"
@@ -184,7 +184,7 @@ work:
             - "tests/fixtures/projects/temp-repos.ts"
           verify: [{cite: "cmd-cli-audit"}, {cite: "cmd-typecheck"}]
         - id: "PH-02-S02"
-          action: "Extend the retro runtime contract (packages/core/src/contracts/retro.ts) with the audit inputs (stored-contract read, landed-request discovery, landed-diff read port, merge-base lock table, current repository identity) and add the read-only `retro conflicts <ref> --base <base> [--json]` verb in packages/cli/src/commands/retro.ts: ref/base resolution and refusals reusing `input.value.rejected` and delivered state identities, peer discovery since the `--base` commit date over the delivered page caps, the pure fold invocation, the machine payload `delivery.retro.conflict-audit.v1` and the bounded human render, exit 0 on every data outcome; wire the composition through packages/cli/src/edge.ts and packages/cli/src/production.ts keeping registration composition-only, add the help usage/example row in packages/cli/src/help.ts, and extend retro-output tests with TC-01 (false-parallel misprediction, evaluator-identity assertion, exit 0), TC-02 (coverage census with absence rows and withoutVerdict) and TC-04 (byte-identical stores before/after including mispredicted outcomes); update the cli-edge-seam pins if the composition surface moves."
+          action: "Extend the retro runtime contract (packages/core/src/contracts/retro.ts) with the audit inputs (contract read, landed-request discovery, landed-diff read port, merge-base lock table, repository identity) and add the read-only `retro conflicts <ref> --base <base> [--json]` verb in packages/cli/src/commands/retro.ts: refusals reusing `input.value.rejected` and delivered state identities, peer discovery over the delivered page caps, the pure fold, the machine payload `delivery.retro.conflict-audit.v1` with a bounded human render, exit 0 on every data outcome; wire the composition through the edge and production compositions keeping registration composition-only, add the help row, and extend retro-output tests with TC-01 (false-parallel misprediction, evaluator identity, exit 0), TC-02 (coverage census with absence rows and withoutVerdict) and TC-04 (byte-identical stores including mispredicted outcomes); update the cli-edge-seam pins when the composition surface moves."
           paths:
             - "packages/core/src/contracts/retro.ts"
             - "packages/core/src/contracts/index.ts"
