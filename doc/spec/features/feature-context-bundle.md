@@ -6,9 +6,9 @@ created: 2026-12-07
 last_updated: 2026-12-27
 owners: ["engineering"]
 service: delivery-os
-summary: "The just-in-time role bundle and on-demand section read: ten bundle roles with tool-held mandatory section sets, the declared section order, a deterministic sha256 bundle hash, a missing list with one reason per absent section, the phase contextFor add-on that may widen and never narrow a role's set, three measures with a single warning that never truncates, the host-local read-telemetry JSONL store and its bundle/fetch records, the fetch-rate and served-read amplification report the change brief carries, and the `context scopes <ref>` verb exposing the three resolved local-state scopes (workstation, repository-shared and per-change) in machine and human output."
+summary: "The just-in-time role bundle and on-demand section read: ten bundle roles with tool-held mandatory section sets, the `notes` section in the pm mandatory set, role-addressed notes filtered by `readBy` with archived notes never served, the declared section order, a deterministic sha256 bundle hash, a missing list with one reason per absent section, the phase contextFor add-on that may widen and never narrow a role's set, three measures with a single warning that never truncates, the host-local read-telemetry JSONL store and its bundle/fetch records, the fetch-rate and served-read amplification report the change brief carries, and the `context scopes <ref>` verb exposing the three resolved local-state scopes (workstation, repository-shared and per-change) in machine and human output."
 links:
-  related_changes: ["GH-436", "GH-437", "GH-528", "GH-567"]
+  related_changes: ["GH-436", "GH-437", "GH-528", "GH-567", "GH-469"]
   related_decisions: ["ODR-0008"]
   contracts:
     - "packages/core/src/contracts/context-bundle.ts"
@@ -96,7 +96,7 @@ directory string. See the TDR-0089 GH-567 amendment.
 
 | Role | Mandatory sections |
 |---|---|
-| `pm` | `ticket`, `decisions`, `flags`, `handover`, `state` |
+| `pm` | `ticket`, `decisions`, `flags`, `handover`, `state`, `notes` |
 | `contract-author` | `ticket`, `facts`, `criteria`, `decisions`, `flags` |
 | `acceptance-author` | `ticket`, `goal`, `criteria`, `proofs` |
 | `coder` | `ticket`, `goal`, `criteria`, `proofs`, `work`, `flags`, `handover` |
@@ -112,6 +112,8 @@ The CEO reads the brief instead of a bundle. The tool's set is the authority: a 
 ### 3.3 The section vocabulary and order
 
 Sections are emitted in one declared order: `ticket`, `goal`, `facts`, `criteria`, `decisions`, `proofs`, `work`, `flags`, `notes`, `handover`, `state`. The same identifiers are the fetch vocabulary. A phase-scoped bundle narrows `work` to that phase and its commands, and serves the previous phase's confirmed handover only.
+
+The `notes` section serves exactly the contract's role-addressed free text: the notes whose `readBy` names the bundle role and that are not declared `archived`, with an archived note never served. The same filtered value is what `context get --section notes` serves. A role that no non-archived note addresses is served no notes value: the section is absent and, when the role's selected set carries `notes` (for example the `pm` mandatory set), it appears once in `missing` with the builder's reason `the contract carries no notes section` rather than an empty list. A role whose selected set does not carry `notes` receives no notes section at all.
 
 A mandatory section the contract cannot produce is absent from the sections and appears once in `missing` with its reason: the tracker read was not supplied, no handover was committed for that phase, or the contract carries no such section.
 
@@ -153,6 +155,7 @@ Both figures are computed from the host-local records and the artifact files, wi
 - A contract that is absent, unreadable or invalid is a classified `change.*` refusal, never an empty bundle.
 - A light coder bundle whose card leaves a ticket check without an obligation is refused with `change.coverage.missing`, naming the uncovered check, and no section is served.
 - An exclusion that names a mandatory section is ignored, and the served bundle still carries that section.
+- A note whose `archived` is true is never served, and a note whose `readBy` does not name the bundle role is never served; when no addressed non-archived note exists the notes value is absent, listed in `missing` when the role's set carries `notes` and never served as an empty list.
 - A section identifier outside the declared vocabulary, or an item identifier the section does not carry, is `change.schema.invalid` and writes no fetch record.
 - A bundle over its warning line is served with its warning, not refused.
 - Two concurrent readers each append their own host-local record; the store's append is atomic and no read changes the committed scope.
@@ -202,7 +205,7 @@ The machine payload is the authority. The human render names each section and th
 | Level | Location | Scope |
 |---|---|---|
 | Behaviour | `tests/behaviour/context-bundle-envelope.test.ts` | Every mandatory section in order, the missing list, the revision and the hash |
-| Behaviour | `tests/behaviour/context-bundle-mandatory-set.test.ts` | An excluded mandatory section is still served |
+| Behaviour | `tests/behaviour/context-bundle-mandatory-set.test.ts` | An excluded mandatory section is still served; the `notes` section serves only the role-addressed non-archived notes, is absent when no addressed note exists, sits in the `pm` mandatory set, and the shipped `context bundle --for pm` live probe serves a `readBy: ["pm"]` dispatch-order note beside the shipped `pm.md` step 6 |
 | Behaviour | `tests/behaviour/context-bundle-warning-line.test.ts` | An over-line bundle is served with one warning |
 | Behaviour | `tests/behaviour/context-bundle-determinism.test.ts` | Two builds are byte-identical with the same hash |
 | Behaviour | `tests/behaviour/context-get-section.test.ts` | One section is fetched and one record is written; `context scopes` returns the three resolved local-state scopes in machine and human form and refuses an invalid or unresolved ref with the existing identities |
