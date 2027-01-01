@@ -25,6 +25,16 @@ import {
   QUEUE_LEASE_SCHEMA,
   type StateStorePort,
 } from "../../packages/core/src/contracts/index";
+import {
+  foldLanes,
+  renderLanesHuman,
+  type QueueLanesData,
+} from "../../packages/core/src/domain/index";
+import { computeQueueSchedule } from "../../packages/core/src/domain/queue-precedence";
+import {
+  type QueueParkCause,
+  type QueueParkRecord,
+} from "../../packages/core/src/contracts/index";
 import { boardData, boardLanes, createBoardHarness } from "../fixtures/board/harness";
 import {
   BOARD_REPOSITORY,
@@ -36,6 +46,8 @@ import {
 import { createSelectionHarness } from "../fixtures/board/selection";
 import { upToDateRecord } from "../fixtures/dispatch/lane-sync-record";
 import { makeAuditStore } from "../fixtures/state/harness";
+import { makeFacts, REPO_A } from "../fixtures/queue/schedule/harness";
+import { QUOTA_PARKED, laneData } from "../fixtures/queue/lanes/harness";
 
 describe("TC-BOARD-006 active lanes and phase", () => {
   test("carries repository, ref, laneId and state for the active subset", async () => {
@@ -811,4 +823,89 @@ describe("GH-568 board HELD section", () => {
       harness.dispose();
     }
   }, 30_000);
+});
+
+describe("GH-557 the lanes open-pause fact and parked time", () => {
+  const NOW_MS = Date.parse("2027-01-05T03:30:00.000Z");
+  const START = "2027-01-05T03:00:00.000Z";
+  const UNTIL = "2027-01-05T04:00:00.000Z";
+
+  const parkRecord = (
+    ref: string,
+    cause: QueueParkCause,
+    overrides: Partial<QueueParkRecord> = {},
+  ): QueueParkRecord => ({
+    schema: "delivery.queue.park.v1",
+    ref,
+    repository: REPO_A,
+    cause,
+    conditionType: "provider-window",
+    condition:
+      cause === "owner-hold"
+        ? { type: "preemption" }
+        : { type: "provider-window", expiresAt: UNTIL },
+    recheckMs: 60_000,
+    evaluatedAt: START,
+    recoveryState: "parked",
+    recordedAt: START,
+    stoppedAt: START,
+    preservation: "preserved",
+    episodeId: `pause-${cause}-${ref}-e1`,
+    ...overrides,
+  });
+
+  const dataFor = (
+    ref: string,
+    cause: QueueParkCause,
+    overrides: Partial<QueueParkRecord> = {},
+  ): QueueLanesData => {
+    const facts = makeFacts(
+      [
+        { ref, repository: REPO_A, priority: 1, park: { state: "active", cause, recheckMs: 60_000 } },
+      ],
+      { parkRecords: [parkRecord(ref, cause, overrides)] },
+    );
+    const schedule = computeQueueSchedule(facts, { next: 20 });
+    return foldLanes({ schedule, economics: {}, degraded: [], nowMs: NOW_MS });
+  };
+
+  test("a maintenance park renders the delivered parked reason with the open-pause fact and parked time", () => {
+    const data = dataFor("GH-5590", "maintenance");
+    const lane = data.lanes.find((row) => row.ref === "GH-5590");
+    expect(lane?.state).toBe("parked");
+    expect(lane?.reason).toBe("parked:maintenance");
+    expect(lane?.openPause).toEqual({
+      cause: "maintenance",
+      startedAt: START,
+      until: UNTIL,
+    });
+    expect(lane?.parkedMs).toBe(30 * 60 * 1000);
+  });
+
+  test("an owner-hold park carries the fact with an honest absent end", () => {
+    const data = dataFor("GH-5601", "owner-hold");
+    const lane = data.lanes.find((row) => row.ref === "GH-5601");
+    expect(lane?.reason).toBe("parked:owner-hold");
+    expect(lane?.openPause).toEqual({ cause: "owner-hold", startedAt: START });
+    expect(Object.hasOwn(lane?.openPause ?? {}, "until")).toBe(false);
+    expect(lane?.parkedMs).toBe(30 * 60 * 1000);
+  });
+
+  test("the delivered peak-window row is untouched: no park records, no fact, byte-identical", () => {
+    const data = laneData();
+    const parked = data.lanes.find((row) => row.ref === QUOTA_PARKED);
+    expect(parked?.reason).toBe("parked:provider-quota");
+    expect(parked?.openPause).toBeUndefined();
+    expect(parked?.parkedMs).toBeUndefined();
+  });
+
+  test("the human row renders the pause beside the delivered columns", () => {
+    const data = dataFor("GH-5590", "maintenance");
+    const text = renderLanesHuman(data);
+    const row = text.split("\n").find((line) => line.startsWith("GH-5590"));
+    expect(row).toContain("parked:maintenance");
+    expect(row).toContain(`openPause=maintenance@${START}`);
+    expect(row).toContain(`until=${UNTIL}`);
+    expect(row).toContain(`parkedMs=${String(30 * 60 * 1000)}`);
+  });
 });

@@ -8973,6 +8973,9 @@ export const createMetricsRuntimeFromSeams = (
     }
     const corpus = options.seams.readCorpus();
     const resources = options.seams.readResources?.(request.ref);
+    // GH-557 AC-09: an omitted parks seam leaves no wait section at all; a
+    // damaged read is the classified absence inside the fold.
+    const parks = options.seams.readParks?.(request.ref);
     const data = computeMetricsReport({
       ref: request.ref,
       window: window.window,
@@ -8982,6 +8985,7 @@ export const createMetricsRuntimeFromSeams = (
       node: resolved,
       corpus,
       ...(resources === undefined ? {} : { resources }),
+      ...(parks === undefined ? {} : { parks }),
     });
     return { ok: true, data };
   },

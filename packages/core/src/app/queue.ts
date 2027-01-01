@@ -5189,6 +5189,14 @@ export const releaseQueueLease = (
         // and a refused close refuses the release.
         const closed = closeStandingPause();
         if (!closed.ok) return closed;
+        const appended = append([
+          {
+            kind: QUEUE_LEASE_RECORD_KIND,
+            recordKey: queueLeaseRecordKey(repository),
+            payload: leasePayload(record),
+          },
+        ]);
+        if (!appended.ok) return appended;
         return { ok: true, value: { result: "released", lease: record } };
       }
       const expectedConditionType = conditionTypeForCause(request.park.cause);
