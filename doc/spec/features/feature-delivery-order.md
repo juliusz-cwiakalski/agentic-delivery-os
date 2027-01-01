@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-DELIVERY-ORDER
 status: Current
 created: 2026-12-12
-last_updated: 2026-12-29
+last_updated: 2027-01-01
 owners: ["engineering"]
 service: delivery-os
 summary: "The declared-path overlap read and the prep wave: `queue plan --overlap [<ref>...]` reports the pairwise declared-path matrix, the shared files with their declaring refs and the conflict-prone flags, then one deterministic delivery order and cap-bounded concurrency waves with reasons; a missing, unreadable or empty declaration is reported and serialized alone rather than treated as no-overlap; the order and the delivered lane admission resolve the same declared-scope source and compare with the same pairwise engine; `dispatch wave <ref>...` starts contract-only prep lanes bounded by `lane.max-concurrent-lanes` and reports the remainder held; and declared paths stay advisory, with a changed path outside the declaration a contract revision and never a silent widening."
 links:
-  related_changes: ["GH-497", "GH-472", "GH-496", "GH-439"]
+  related_changes: ["GH-497", "GH-472", "GH-496", "GH-439", "GH-442"]
   related_decisions: ["ADR-0003", "TDR-0050", "TDR-0080"]
   contracts:
     - "packages/core/src/contracts/queue.ts"
@@ -89,6 +89,15 @@ no conflicting ref and is below `lane.max-concurrent-lanes`. A ref that cannot
 join an earlier wave because of a conflict is `serialized-after` that ref; one
 that could not join because the wave was full is `independent` in the later wave.
 A single-ref wave that conflicts with an earlier wave is serialized after it.
+
+The post-landing consumer of these decisions is the read-only conflict-prediction
+audit `retro conflicts <ref> --base <base>` (GH-442): once the waves land, the
+audit recomputes each recorded prediction through the delivered
+`compileContractScope`/`evaluateContractConflict` engine against the actual
+landed diffs, so the declared-path ordering decisions are checked against what
+really collided — the declared-path drift (`undeclared`, `unmodifiedDeclared`),
+the mispredicted rows and the design-pack rate are reported without writing
+anything and without gating a merge.
 
 A ref with a `missing`, empty or `unreadable` declaration never shares a wave with
 another ref and carries a finding (`delivery.order.declaration-missing` or

@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-442"
-revision: 8
-generatedBy: "contract set@0.1.0"
+revision: 9
+generatedBy: "contract path-sync@0.1.0"
 title: "Paths: the audit of conflict predictions (structured change artifacts, T7)"
 kind: "feature"
 changeType: "feat"
@@ -226,6 +226,7 @@ work:
         - "tests/checks/reference-page-parity.test.ts"
         - "tests/structure/changeset-additivity.test.ts"
         - {path: ".changeset/gh-442-retro-conflict-audit-minor.md", edit: "add"}
+        - "tests/fixtures/pins/changeset-baseline.json"
       steps:
         - id: "PH-03-S01"
           action: "Reconcile the current-truth docs with the delivered audit: feature-retro-pipeline.md command surface, command table and the never-gate/absence-never-zero semantics; feature-cli-entrypoint.md family verb line and retro composition paragraph; feature-contract.md audit-consumer sentence beside the delivered verdict; feature-delivery-order.md post-landing declared-path audit note; doc/guides/change-lifecycle.md post-landing audit sentence; M1 and M2 retro command pages carrying the `conflicts` verb in synopsis, description and output; cli-command-registry.md marking `retro conflicts` delivered and dropping it from the still-planned sentence; delivery-master-plan.md T7 row recording delivery; grep every count and phrase pin site first so no pin is missed."
