@@ -1,10 +1,15 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-442"
-revision: 4
-generatedBy: "blockers publish@0.1.0"
+revision: 5
+generatedBy: "blockers add@0.1.0"
 receipt:
-  key: "idem-d6a26bdee5eb063cff57a003e999966f"
+  key: "idem-908362868c73c60e690973041bb292dd"
   outcome: "applied"
-blockers: []
+blockers:
+  - ref: 1
+    text: "Preflight cannot complete at rev 13/14: contract cmd-aggregate (pnpm test) caps timeoutMs 600000 but the battery measures 1152s (tmp/run-logs-runner/2027-01-01/225722-pnpm-test.log; 18954 pass 0 fail); the 600s cap kill orphans the bun-test child holding stdio pipes so the policy spawn never resolves - observed 40+ min with the commands check unfinished (preflight-check-cache.json has citations+versions cached, no commands entry), so no preflight outcome is recorded; the latest recorded outcome (rev 11, baf8ca7ca) is red commands/change.command.not-allowed on a since-removed vector, and step-done admission refuses on it (RFIND-85). PH-05 work is verified green (all cited suites, pnpm test, pnpm check, format:check) and lint is green at rev 14 (32f8755a4). Remedy: contract-author raises work.commands.cmd-aggregate timeoutMs to >= 1800000 via contract set, then rerun jaiship preflight GH-442 and land PH-05-S01/S02."
+    owner: "contract-author"
+    due: "PH-05"
+    raisedAt: "2027-01-01T23:37:06.488Z"
 questions: []
 decisions: []
