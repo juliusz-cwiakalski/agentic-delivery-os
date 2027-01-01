@@ -141,10 +141,15 @@ declared-path drift (`undeclared`, `unmodifiedDeclared`), one row per classified
 peer (`confirmed` | `mispredicted` carrying the recorded prediction beside the
 actual shared paths, or `absence` carrying exactly one closed reason), the
 coverage census (`discovered`, `carriers`, `withoutVerdict`, `absenceRows`,
-`truncated`), `falseSerialize`, `diffPathsOmitted`, `mispredictionRate` (the
-design-pack share rounded to 4 decimals, `null` on a zero denominator —
-absence, never zero), the `mispredicted` flag, and the report-only
-`learningSignal` (`collisionPaths`, `falseParallelPairs`).
+`truncated`), `falseSerialize` (predicted-`serialize` mispredictions, counted
+outside the rate), `diffPathsOmitted`, `mispredictionRate` (the design-pack
+share over the invocation's audit units — the audited change's own declared-path
+audit plus each complete peer verdict row — as the units with an undeclared
+path plus the false-parallel rows over the declaration units plus the rows with
+complete data, rounded to 4 decimals and `null` on a zero denominator —
+absence, never zero), the `mispredicted` flag (true exactly when the rate
+numerator is nonzero), and the report-only `learningSignal` (`collisionPaths`,
+`falseParallelPairs`).
 
 ### Context report section
 

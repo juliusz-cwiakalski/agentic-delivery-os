@@ -10,7 +10,7 @@ last_updated: 2027-01-01
 owners: ["engineering"]
 summary: "End-to-end change delivery workflow (planning to PR) with PM-led gates, artifacts, proof obligations and verification evidence."
 links:
-  related_changes: ["GH-177", "GH-185", "GH-226", "GH-242", "GH-268", "GH-313", "GH-300", "GH-366", "GH-404", "GH-412", "GH-413", "GH-416", "GH-418", "GH-435", "GH-436", "GH-437", "GH-438", "GH-489", "GH-458", "GH-526", "GH-528", "GH-543", "GH-544", "GH-584", "GH-581", "GH-597", "GH-614", "GH-616", "GH-582", "GH-627", "GH-596", "GH-639", "GH-661", "GH-665", "GH-567", "GH-566", "GH-439", "GH-421", "GH-469"]
+  related_changes: ["GH-177", "GH-185", "GH-226", "GH-242", "GH-268", "GH-313", "GH-300", "GH-366", "GH-404", "GH-412", "GH-413", "GH-416", "GH-418", "GH-435", "GH-436", "GH-437", "GH-438", "GH-489", "GH-458", "GH-526", "GH-528", "GH-543", "GH-544", "GH-584", "GH-581", "GH-597", "GH-614", "GH-616", "GH-582", "GH-627", "GH-596", "GH-639", "GH-661", "GH-665", "GH-567", "GH-566", "GH-439", "GH-421", "GH-469", "GH-442"]
   related_decisions: ["TDR-0101", "TDR-0103"]
 ---
 
