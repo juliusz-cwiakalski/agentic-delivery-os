@@ -1,6 +1,6 @@
 schemaVersion: "change.handover.v1"
 changeRef: "GH-468"
-revision: 2
+revision: 3
 generatedBy: "step handover"
 handovers:
   - phase: "PH-01"
@@ -27,4 +27,15 @@ handovers:
     openRisks: []
     nextInputs:
       - "TDR-0105, changeset, AGENTS.md, updated harness comment and GH-468 pins, and the recorded live-harness arm output read by PH-03 doc-syncer"
+    evidence: []
+  - phase: "PH-03"
+    done:
+      - "PH-03-S01: docs, TDR-0089, index reconciled"
+      - "Docs: 11 files; plugin, bound, limits, 2.6.7"
+      - "Tests: cmd-docs 408 pass, 0 fail, 5208 expect"
+    deviations:
+      - "00-index read row edited; TDR-0089 ALT-3 de-bolded"
+    openRisks: []
+    nextInputs:
+      - "Reconciled current-truth docs and TDR-0089 read by review and PR phases"
     evidence: []
