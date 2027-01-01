@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-557"
-revision: 7
+revision: 8
 generatedBy: "contract path-sync@0.1.0"
 title: "Pause a delivery by command on a declared cause, record the pause on the change, and resume when it ends"
 kind: "feature"
@@ -223,6 +223,7 @@ work:
         - "tests/behaviour/dispatch-stop.test.ts"
         - "tests/behaviour/capsule-append.test.ts"
         - "tests/behaviour/capsule-reader.test.ts"
+        - "tests/types/capsule.type-test.ts"
       steps:
         - id: "PH-03-S01"
           action: "Extend the capsule contracts and domain: add the v6 envelope identity with the reader still accepting v1–v5, append `delivery.paused` and `delivery.resumed` to `CAPSULE_EVENT_KINDS` and `dispatch` to `CAPSULE_WRITERS` in packages/core/src/contracts/capsule.ts with their declared payload key sets, and add the pause-frame producer helpers (episode id, frame build, non-gating append result with the classified folder-absent absence) in packages/core/src/domain/capsule.ts keeping the delivered sequences, event keys, bounds, append lock and torn-tail rules unchanged."

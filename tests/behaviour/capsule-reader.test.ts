@@ -204,7 +204,7 @@ describe("TC-CAP-003 append-only reader guards", () => {
       for (const name of names) {
         expect(/truncate|repair|rewrite|compact|reorder/i.test(name)).toBe(false);
       }
-      expect(CAPSULE_EVENT_KINDS.length).toBe(17);
+      expect(CAPSULE_EVENT_KINDS.length).toBe(19);
     } finally {
       tree.cleanup();
     }
@@ -421,9 +421,11 @@ describe("GH-340 TC-10 additive trackerIdentity payload compatibility", () => {
       "delivery.capsule.event.v3",
       "delivery.capsule.event.v4",
       "delivery.capsule.event.v5",
+      "delivery.capsule.event.v6",
     ]);
-    expect(CAPSULE_EVENT_KINDS).toHaveLength(17);
-    expect(CAPSULE_WRITERS).toHaveLength(8);
+    expect(CAPSULE_EVENT_KINDS).toHaveLength(19);
+    expect(CAPSULE_WRITERS).toHaveLength(9);
+    expect(CAPSULE_WRITERS).toContain("dispatch");
     expect([...CAPSULE_PAYLOAD_FIELDS["closeout.step"].required]).toEqual(["stepId", "outcome"]);
     expect([...CAPSULE_PAYLOAD_FIELDS["step.done"].required]).toEqual(["step", "phase", "role"]);
     expect([...CAPSULE_PAYLOAD_FIELDS["closeout.step"].optional]).toContain("trackerIdentity");

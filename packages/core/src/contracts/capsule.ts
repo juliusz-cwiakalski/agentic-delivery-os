@@ -35,13 +35,22 @@ export const CAPSULE_V3_SCHEMA_ID = "delivery.capsule.event.v3" as const;
  */
 export const CAPSULE_V4_SCHEMA_ID = "delivery.capsule.event.v4" as const;
 
-/** The envelope identifiers the v5 reader accepts (EVT-CAPSULE-V4; GH-546). */
+/**
+ * The GH-557 additive v6 envelope identifier (AC-06): the pause and resume
+ * frames stamp v6 while `CAPSULE_SCHEMA_ID` stays the delivered v5 write
+ * identity, so every delivered writer keeps its envelope and the reader
+ * accepts v1–v6 with no migration.
+ */
+export const CAPSULE_V6_SCHEMA_ID = "delivery.capsule.event.v6" as const;
+
+/** The envelope identifiers the v5 reader accepts (EVT-CAPSULE-V4; GH-546; GH-557 adds v6). */
 export const CAPSULE_ACCEPTED_SCHEMA_IDS = [
   CAPSULE_LEGACY_SCHEMA_ID,
   CAPSULE_V2_SCHEMA_ID,
   CAPSULE_V3_SCHEMA_ID,
   CAPSULE_V4_SCHEMA_ID,
   CAPSULE_SCHEMA_ID,
+  CAPSULE_V6_SCHEMA_ID,
 ] as const;
 
 /** The capsule contract version carried by the opening event (F-1). */
@@ -89,6 +98,10 @@ export const CAPSULE_EVENT_KINDS = [
   "gate.run",
   // GH-546 appends the one v5 kind in its declared position (DEC-02/05).
   "archive.created",
+  // GH-557 appends the two v6 kinds in their declared position (AC-06): one
+  // lane park episode's pause frame and its resume closure.
+  "delivery.paused",
+  "delivery.resumed",
 ] as const;
 
 /** The closed eight-writer vocabulary (Appendix C; GH-434 adds `contract`; GH-436 adds `step` and `review`; GH-546 adds `archive`). */
@@ -101,6 +114,8 @@ export const CAPSULE_WRITERS = [
   "step",
   "review",
   "archive",
+  // GH-557 adds the ninth writer: the operator stop/resume pause frames.
+  "dispatch",
 ] as const;
 
 /** The declared per-kind payload field sets; unknown keys are invalid (TC-CAP-002). */
@@ -243,7 +258,37 @@ export const CAPSULE_PAYLOAD_FIELDS = {
     required: ["outcome"],
     optional: ["tagName", "targetSha", "layer", "findingClass", "path", "reason", "commitCount"],
   },
+  // GH-557 appends the two v6 pause shapes (AC-06): one frame per lane park
+  // episode and its operator/window-end/daemon-recovery closure.
+  "delivery.paused": {
+    required: ["cause", "startedAt", "episodeId"],
+    optional: ["until"],
+  },
+  "delivery.resumed": {
+    required: ["episodeId", "endedAt", "resumedBy"],
+    optional: ["preservation"],
+  },
 } as const;
+
+/**
+ * The closed lane-episode park causes whose park episodes produce exactly one
+ * `delivery.paused` frame (GH-557 AC-06): `liveness-stall` and a queue-entry
+ * condition park are deliberately outside the set and write nothing.
+ */
+export const CAPSULE_PAUSE_EPISODE_CAUSES = [
+  "peak-window",
+  "quota-exhausted",
+  "balance-below-floor",
+  "owner-hold",
+  "maintenance",
+] as const;
+
+export type CapsulePauseEpisodeCause = (typeof CAPSULE_PAUSE_EPISODE_CAUSES)[number];
+
+/** The closed resumed-by vocabulary of the `delivery.resumed` frame (GH-557 AC-04/05). */
+export const CAPSULE_PAUSE_RESUMED_BY = ["operator", "window-end", "daemon-recovery"] as const;
+
+export type CapsulePauseResumedBy = (typeof CAPSULE_PAUSE_RESUMED_BY)[number];
 
 /** The capsule caps (NFR-2, D-2). Values live here once; tests read them. */
 export const CAPSULE_MAX_EVENTS = 2_000 as const;
