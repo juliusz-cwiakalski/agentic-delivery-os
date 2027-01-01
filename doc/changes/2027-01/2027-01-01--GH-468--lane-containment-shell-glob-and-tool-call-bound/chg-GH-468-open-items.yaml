@@ -1,0 +1,14 @@
+schemaVersion: "change.open-items.v1"
+changeRef: "GH-468"
+revision: 1
+generatedBy: "blockers publish@0.1.0"
+receipt:
+  key: "idem-4b1cab3096c64b6e18489e32ac4d80da"
+  outcome: "applied"
+blockers: []
+questions:
+  - ref: 1
+    text: "Owner signature required: irreversible sign-off for GH-468. The delivery adds a changeset under .changeset/** and a comment-only update to .opencode/opencode.jsonc; answer with --flag irreversible."
+    owner: "owner"
+    askedAt: "2027-01-01T13:53:21.908Z"
+decisions: []
