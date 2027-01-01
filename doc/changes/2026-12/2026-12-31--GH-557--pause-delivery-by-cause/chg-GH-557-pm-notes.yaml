@@ -172,3 +172,27 @@ notes:
       the whole worktree and account for the swept files in the note.
     type: retro
     date: "2027-01-01"
+  - text: >-
+      PH-03 (stop by cause, capsule frames) complete: steps PH-03-S01..S04
+      landed, step commit 030b90688 carries TC-02/TC-03 plus the v6 capsule
+      cases; verifies cmd-stop, cmd-capsule-append, cmd-capsule-reader,
+      cmd-typecheck all pass; parity fixture gained the seeded-lane terminate
+      tree so acceptance stops confirm preserved. Deviation: the
+      `commit --from-phase PH-03` refusal commit.staging-blocked-untracked is
+      the step-done whole-worktree sweep (pre-approved).
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      PH-04 (resume by cause, owner-hold precedence, daemon-start recovery)
+      complete: steps PH-04-S01..S03 landed as e3a6a11d2, cea7eb53, 26d8883b
+      after path-sync revisions 10 (queue.ts, production.ts, edge.ts,
+      queue-park.ts, parity/harness.ts); verifies cmd-peak-resume,
+      cmd-peak-owner-hold, cmd-peak-recovery, cmd-daemon-resume,
+      cmd-hold-park-resume, cmd-capsule-append, cmd-typecheck all pass;
+      acceptance owner-hold release close fixed in queue.ts (closePause
+      producer closes the standing pause on the noop lease answer without
+      takeover); delivered queue-lease release path kept byte-for-byte.
+      Deviation: `commit --from-phase PH-04` refused
+      commit.staging-blocked-untracked (pre-approved sweep mode).
+    type: info
+    date: "2027-01-01"
