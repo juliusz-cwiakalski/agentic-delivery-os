@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-469"
-revision: 4
-generatedBy: "contract set@0.1.0"
+revision: 5
+generatedBy: "contract add@0.1.0"
 title: "T3 follow-up: the acceptance-admission seam (from GH-436)"
 kind: "feature"
 changeType: "feat"
@@ -336,7 +336,11 @@ work:
 flags:
   active: []
   removed: []
-  risks: []
+  risks:
+    - {id: "RSK-01", statement: "The contract boundary moves: the notes section vocabulary gains role filtering and the pm mandatory set widens, so every bundle consumer can shift behavior.", mitigation: "The named consumer check cmd-consumer-check runs the five context-bundle consumer suites in PH-01, and the live probe proves the shipped composition end to end before merge."}
+    - {id: "RSK-02", statement: "Thin coverage: new refusal arms in two guards could pass suites that exercise only the happy path.", mitigation: "PH-01-S01 records the characterization baseline before any source edit, and every guard arm carries its own red-on-base refusal case in the behaviour suites."}
+    - {id: "RSK-03", statement: "Protected prompt surfaces: .opencode/agents/** is protected, and a wrong pm.md or contract-author.md edit degrades the delivery tool itself.", mitigation: "The toolsmith authors the definitions through the dispatched definitions phase, the mirrors regenerate by script, cmd-prompt-checks pins the new text, and protected-path earns deep review in the review state."}
+    - {id: "RSK-04", statement: "Irreversible release surface: .changeset/** is irreversible once published, and the changeset declares a lockstep minor.", mitigation: "The rollback plan is the rollback-plan contract note (git revert of this branch's commits; no stored-data or schema migration exists), and the owner gate at DoD signs the irreversible and protected-path surfaces before merge."}
 notes:
   - {name: "dispatch-order", readBy: ["pm"], text: "Dispatch order for this change: run PH-01, then PH-02, then PH-03, then PH-04 in declared order. PH-02 is the definitions phase: dispatch it to @toolsmith before invoking the coder for it, and have the coder run only its mechanical steps (mirror regeneration and prompt pin carriers). PH-04 goes to @doc-syncer under its declared executor."}
   - {name: "rollback-plan", readBy: ["pm", "reviewer"], text: "Irreversible rollback plan: every deliverable is source, tests, prompt definitions, regenerated mirrors, reconciled docs and one changeset file; rollback is git revert of this branch's commits in reverse order, restoring the base prompt text and the base docs. No stored data, schema, state kind or migration exists to reverse. The owner sign-off gate at DoD covers the irreversible changeset and the protected-path prompt edits."}
