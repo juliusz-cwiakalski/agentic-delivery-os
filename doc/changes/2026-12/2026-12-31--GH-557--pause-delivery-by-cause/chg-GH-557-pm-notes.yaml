@@ -454,3 +454,20 @@ notes:
       unattempted recorded with its reason). Gates state complete -> dod.
     type: info
     date: "2027-01-01"
+  - text: >-
+      Definition-of-done check before the final refresh: `brief change GH-557`
+      at 2d977d465 shows every active flag met (contract, thin-coverage, data,
+      irreversible, first-of-a-kind), open items none, handover PH-05 the last
+      confirmed entry, docs reconciled, findings settled (RFIND-37..40 closed,
+      every earlier finding closed, withdrawn or accepted), review round 4 PASS
+      recorded and the quality-gates outcome seq 381 passing (8/8 gates).
+      `blockers sync GH-557` adds nothing; `blockers list --open` reports 0
+      blockers and 0 questions. criteriaProved=false only because the
+      candidate proofs recorded at 37b27c00b are stale against the later
+      lifecycle commits (candidate and tree changed) and the base leg is
+      unattempted for PROOF-01..11 (PROOF-12 base leg ERROR, attempted at
+      f0223df7a). Next: record the base legs for PROOF-01..11, refresh the
+      candidate obligations at the current head with no commit in between,
+      then run workflow next.
+    type: info
+    date: "2027-01-01"
