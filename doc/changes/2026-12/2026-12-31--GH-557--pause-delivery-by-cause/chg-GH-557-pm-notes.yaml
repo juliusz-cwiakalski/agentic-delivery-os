@@ -358,3 +358,32 @@ notes:
       the declared acceptance file was not edited.
     type: info
     date: "2027-01-01"
+  - text: >-
+      Review round 2 (reader=reviewer, round=2) verdict FAIL, commit
+      568bbc76a; findings commit de82b8372: RFIND-26 (material coverage:
+      gh557-r1-maintenance-wait-off survived PROOF-04; the earlier
+      RFIND-04/13 kill claim not tool-backed), RFIND-27 (material coverage:
+      gh557-r1-owner-hold-pass survived PROOF-12; V5 evaluated at elapsed 0ms
+      below recheckMs), RFIND-28 (material code: daemon supervision resume
+      wired with stub ports; a daemon tick before the owning invocation wakes
+      made it fail dispatch.state-unverified without resuming; the daemon-start
+      recovery stubs recorded recovery/frames without resuming), RFIND-29
+      (material code: remediation landed gate-red - error-table scanner
+      input.frame tokens, acceptance file unlisted in store classification,
+      stale fallback.invocation pin, GH-615 timeouts, format errors), RFIND-32
+      (useful format), RFIND-33 (useful process: remediation commits without
+      step/pm-notes evidence). RFIND-05 withdrawn (unrelated merge.ts default
+      fault). Reopened delivery with reason RFIND-28 (commit e9949d2c8).
+      Round-1 remediation evidence (RFIND-33): acceptance re-authoring
+      5e538b611; coder fixes fa974f064..1e5b965bd (14 suites 179 pass, mutation
+      kills, typecheck pass); contract rev 23 2f3b50130 (RFIND-24);
+      path-syncs 6cd7eee03, 0dd616d4d, 0008dbc0d; doc-syncer b3edd7c7f
+      (doc-conformance 346 pass, distribution OK). Round-2 remediation:
+      acceptance V5 fix 278c2115a (owner-hold-pass mutation killed, 16/0);
+      coder c2122dd6c (RFIND-26/28/29/32; daemon supervision mount watch-only,
+      daemon-start recovery spawns a detached dispatch child and records only
+      on pid; pnpm check exit 0 - 18835 pass / 0 fail in 2002 files; lint
+      change pass). RFIND-27 and RFIND-33 resolved by PM here; RFIND-26/28/29/32
+      resolved by coder. Next: review round 3.
+    type: info
+    date: "2027-01-01"
