@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-557"
-revision: 27
-generatedBy: "contract path-sync@0.1.0"
+revision: 28
+generatedBy: "contract revise@0.1.0"
 title: "Pause a delivery by command on a declared cause, record the pause on the change, and resume when it ends"
 kind: "feature"
 changeType: "feat"
@@ -127,7 +127,7 @@ proofs:
     - {id: "TC-01", path: "tests/behaviour/dispatch-stop-cause.test.ts", case: "GH-557 the stop grammar admits peak-window (required canonical until), owner-hold (until refused) and maintenance (until required), refuses an unknown cause, a cause/until mismatch and --all with a ref at the grammar boundary before any lane read"}
     - {id: "TC-02", path: "tests/behaviour/dispatch-stop.test.ts", case: "GH-557 dispatch stop --cause owner-hold parks a live lane with the preservation classification, the lane record and dispatch status show the park with cause and no end, the change capsule gains one delivery.paused frame with no until, and brief change prints the open pause"}
     - {id: "TC-03", path: "tests/behaviour/dispatch-stop.test.ts", case: "GH-557 dispatch stop --all --cause maintenance --until parks each parkable live lane through the stop engine, reports commit-in-flight and harness-cannot-preserve lanes without signalling them, prints exactly one line per live lane and signals nothing the report says is running"}
-    - {id: "TC-04", path: "tests/behaviour/dispatch-peak-resume.test.ts", case: "GH-557 a maintenance park resumes at its declared end with preservation routing (preserved session resume; not-preserved recovery with the verdict recorded), closes the pause with one delivery.resumed frame, and a daemon start after the end resumes the lanes parked for that window"}
+    - {id: "TC-04", path: "tests/behaviour/dispatch-peak-resume.test.ts", case: "GH-557 a maintenance park resumes at its declared end with preservation routing (preserved session resume; not-preserved recovery with the verdict recorded) and closes the pause with one delivery.resumed frame"}
     - {id: "TC-05", path: "tests/behaviour/dispatch-peak-owner-hold.test.ts", case: "GH-557 an owner-hold park survives a peak window opening, a daemon restart and every automatic resume and recovery path byte-unchanged until the operator's explicit resume closes it with resumedBy operator"}
     - {id: "TC-06", path: "tests/behaviour/capsule-append.test.ts", case: "GH-557 every lane park episode of the five lane-episode causes appends exactly one delivery.paused and its resume one delivery.resumed under the v6 envelope with the dispatch writer, delivered v1-v5 capsules parse byte-identically, append failure and folder-absent disclose non-gating, and liveness-stall or queue-condition parks write nothing"}
     - {id: "TC-07", path: "tests/behaviour/brief-change-state.test.ts", case: "GH-557 brief change prints the open pause with cause, start and declared end where there is one, stays byte-identical with no pause, and drops the open line once the pause is closed"}
@@ -140,7 +140,7 @@ proofs:
     - {id: "TC-14", path: "tests/behaviour/dispatch-stop-refusal.test.ts", case: "GH-557 the delivered stop refusals (unknown ref, no live lane, absent session semantics) keep their classifications beside the new cause refusals"}
     - {id: "TC-15", path: "tests/behaviour/capsule-reader.test.ts", case: "GH-557 the capsule reader accepts the v6 envelope with the two new kinds and the dispatch writer while v1-v5 capsules and their frames stay readable unchanged"}
     - {id: "TC-16", path: "tests/behaviour/queue-hold-park-resume.test.ts", case: "GH-557 the hold park and resume precedence pins stay green with the command-written owner-hold park riding the delivered no-expiry condition beside the release-written one"}
-    - {id: "TC-17", path: "tests/behaviour/daemon-peak-window-resume.test.ts", case: "GH-557 the daemon-start recovery resumes maintenance parks whose declared end has passed and never touches owner-hold parks"}
+    - {id: "TC-17", path: "tests/behaviour/daemon-peak-window-resume.test.ts", case: "GH-557 the daemon-start recovery skips a ref whose lease is held by the owning invocation, resumes an orphan preserved session through a detached dispatch <ref> --resume-prompt child, routes a session-state-not-preserved orphan to interrupted-lane recovery with one restart ordinal, writes the recovery record and one daemon-recovery frame only after the spawn succeeds (nothing on spawn failure), and never touches owner-hold parks"}
     - {id: "TC-18", path: "tests/behaviour/dispatch-peak-recovery.test.ts", case: "GH-557 the delivered park-recovery pass keeps its behavior for the delivered causes and routes the maintenance cause through the same recovery rules"}
 work:
   phases:
