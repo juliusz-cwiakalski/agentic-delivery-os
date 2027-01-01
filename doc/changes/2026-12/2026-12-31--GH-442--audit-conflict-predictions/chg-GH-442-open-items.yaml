@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-442"
-revision: 1
+revision: 2
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-b98b44b6f9c15b66d51671558ff03d00"
+  key: "idem-939d89e5ae371ceb44267ae3ffef2d48"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "Cross-lane hard lock: live lane GH-391 holds tests/behaviour/contract-scope-bridge.test.ts, a declared PH-01 path; PH-01-S01 landing refused commit.path.hard-locked with PH-01 work verified. Remediation: contract revision 7 moved GH-442's new tests to tests/behaviour/retro-conflict-audit.test.ts and restored the locked file to HEAD; no bypass of the lock."
-    owner: "pm"
-    askedAt: "2027-01-01T00:39:13.397Z"
-    expires: "2027-01-04T00:00:00Z"
-    default: "moved tests off the locked path; no wait for GH-391"
+questions: []
 decisions: []
