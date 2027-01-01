@@ -1,0 +1,18 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-468"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-01"
+    done:
+      - "PH-01-S01: plugin shell/glob guard and guard test"
+      - "PH-01-S02: tool-call bound wrapper and bound test"
+      - "PH-01-S03: comment-only opencode config update"
+      - "Tests: new behaviour suites 17 pass, 0 fail"
+      - "Tests: harness-lane-containment 48 pass, 0 fail"
+      - "Tests: 65 pass 0 fail across 3 files, 1403 expects"
+    deviations: []
+    openRisks: []
+    nextInputs:
+      - "Committed plugin, bound tests and comment-only config update read by the pin and documentation phases"
+    evidence: []
