@@ -786,6 +786,7 @@ const orderedCommitDefinition = (
     readonly identity?: string;
     readonly doneSteps?: readonly string[];
     readonly changedPaths?: readonly string[];
+    readonly acceptancePaths?: readonly string[];
   },
 ) => {
   const doneSteps = options.doneSteps ?? [];
@@ -793,7 +794,7 @@ const orderedCommitDefinition = (
     ...harness.commitRuntime,
     readAcceptancePathGuard: () => ({
       ...(options.identity === undefined ? {} : { identity: options.identity }),
-      acceptancePaths: [ACCEPTANCE_PATH],
+      acceptancePaths: options.acceptancePaths ?? [ACCEPTANCE_PATH],
       changedPaths: options.changedPaths ?? [],
     }),
     readContext: () => ({
@@ -1001,5 +1002,80 @@ describe("TC-05 acceptance-test path declaration: folder admitted, glob refused"
     const validated = validatePlanValue(planForGuard, WRITE_REF, input);
     expect(validated.errors.some((error) => error.code === "plan.schema.invalid")).toBe(true);
     expect(JSON.stringify(validated.errors)).toContain("glob");
+  }, 30_000);
+});
+
+/* ------------------------------------------------------------------------- */
+/* RFIND-19: a folder-declared acceptance path arms both runtime guards.    */
+/* ------------------------------------------------------------------------- */
+
+describe("RFIND-19 folder-declared acceptance path protects the suite file", () => {
+  const folderDocument = () =>
+    governedContract({
+      acceptancePaths: ["tests/acceptance/"],
+      proofPaths: [ACCEPTANCE_PATH],
+    }) as Parameters<typeof declaredAcceptanceTestPaths>[0];
+
+  test("declaredAcceptanceTestPaths selects the folder declaration and both pure runtime guards arm", () => {
+    const declared = declaredAcceptanceTestPaths(folderDocument());
+    expect(declared).toEqual(["tests/acceptance"]);
+    expect(declared.length).toBeGreaterThan(0);
+
+    const refused = acceptancePathViolation({
+      identity: "coder",
+      acceptancePaths: declared,
+      changedPaths: [ACCEPTANCE_PATH],
+    });
+    expect(refused).toBeDefined();
+    expect(refused?.path).toBe(ACCEPTANCE_PATH);
+    expect(refused?.identity).toBe("coder");
+    expect(refused?.detail).toContain(ACCEPTANCE_PATH);
+
+    expect(
+      acceptancePathViolation({
+        identity: ACCEPTANCE_AUTHOR_IDENTITY,
+        acceptancePaths: declared,
+        changedPaths: [ACCEPTANCE_PATH],
+      }),
+    ).toBeUndefined();
+
+    const orderRefused = acceptanceCommitOrderViolation({
+      acceptancePaths: declared,
+      acceptancePhaseId: "PH-01",
+      doneSteps: [],
+    });
+    expect(orderRefused).toBeDefined();
+    expect(orderRefused?.detail).toContain("PH-01");
+  }, 30_000);
+
+  test("the shipped commit composition refuses a coder commit editing the suite file under a folder declaration", async () => {
+    const declared = declaredAcceptanceTestPaths(folderDocument());
+    await withCommitHarness(
+      async (harness) => {
+        harness.repo.write(
+          ACCEPTANCE_PATH,
+          "// the coder edits the suite under a folder declaration\n",
+        );
+        const beforeHead = harness.repo.head();
+        const beforeCommits = harness.repo.commitCount();
+        const definition = orderedCommitDefinition(harness, {
+          identity: "coder",
+          changedPaths: [ACCEPTANCE_PATH],
+          acceptancePaths: declared,
+        });
+        const run = await harness.runDefinition(definition, "commit", [COMMIT_REF], { json: true });
+        expect(run.exitCode).not.toBe(0);
+        const envelope = run.envelope ?? {};
+        const error = envelope.error as Record<string, unknown> | undefined;
+        expect(error?.code).toBe("commit.atomic-abort");
+        expect(JSON.stringify(envelope)).toContain(ACCEPTANCE_PATH);
+        expect(harness.repo.head()).toBe(beforeHead);
+        expect(harness.repo.commitCount()).toBe(beforeCommits);
+      },
+      {
+        seedFiles: { "README.md": "# fixture\n", [ACCEPTANCE_PATH]: "// authored\n" },
+        planYaml: ORDER_PLAN_YAML,
+      },
+    );
   }, 30_000);
 });

@@ -227,12 +227,16 @@ export const declaredAcceptanceTestPaths = (
     .map(normalizeGuardPath)
     .filter((path) => path.length > 0);
   if (phasePaths.length === 0) return [];
-  const proofTests = new Set(
-    (document.proofs?.tests ?? [])
-      .map((test) => normalizeGuardPath(test.path))
-      .filter((path) => path.length > 0),
+  const proofTests = [
+    ...new Set(
+      (document.proofs?.tests ?? [])
+        .map((test) => normalizeGuardPath(test.path))
+        .filter((path) => path.length > 0),
+    ),
+  ];
+  const pinned = phasePaths.filter((path) =>
+    proofTests.some((proof) => path === proof || acceptancePathMatches(path, proof)),
   );
-  const pinned = phasePaths.filter((path) => proofTests.has(path));
   const selected =
     pinned.length > 0
       ? pinned
