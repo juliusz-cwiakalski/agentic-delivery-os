@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-557"
-revision: 10
+revision: 11
 generatedBy: "contract path-sync@0.1.0"
 title: "Pause a delivery by command on a declared cause, record the pause on the change, and resume when it ends"
 kind: "feature"
@@ -323,6 +323,10 @@ work:
         - "tests/behaviour/board-parked.test.ts"
         - "tests/behaviour/metrics-report.test.ts"
         - "tests/behaviour/metrics-dispatch.test.ts"
+        - "packages/core/src/app/dispatch-lane-view.ts"
+        - "packages/cli/src/commands/brief.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/edge.ts"
       steps:
         - id: "PH-05-S01"
           action: "Extend the brief (packages/core/src/domain/change-brief.ts): read the capsule pause frames in the delivered change-brief read pass and print the open pause line (cause, start, declared end where there is one) with no other section changed and byte-identical output when no open pause stands; extend tests/behaviour/brief-change-state.test.ts with the open, closed and no-pause cases."
