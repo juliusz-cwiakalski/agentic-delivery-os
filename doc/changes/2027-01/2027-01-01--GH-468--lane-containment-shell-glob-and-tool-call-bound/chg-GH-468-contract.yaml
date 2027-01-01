@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-468"
-revision: 12
-generatedBy: "contract set@0.1.0"
+revision: 13
+generatedBy: "contract revise@0.1.0"
 title: "Guard lane shell and glob and bound tool calls via a committed plugin"
 kind: "feature"
 changeType: "feat"
@@ -158,7 +158,7 @@ work:
         - {path: "tests/behaviour/lane-tool-call-bound.test.ts", edit: "add"}
       steps:
         - id: "PH-01-S01"
-          action: "Create `.opencode/plugin/lane-containment.ts` as an OpenCode Plugin API v2 module: default export `{ id: 'lane-containment', setup(ctx) }` and named factory `createLaneContainmentPlugin(boundMs)`; implement the `ctx.permission.hook('evaluate')` guard for shell and glob using the literal-token classifier (absolute/home-relative and traversal tokens resolved lexically against `ctx.location.directory`, never `process.cwd()`), the default state root minus sibling managed worktrees, the closed `/dev/null` device allowlist, the exact named messages, and the observed v2 input mutation contract (set `input.effect = 'deny'` and `input.message` on deny; otherwise leave `input.effect` and `input.message` unchanged and never set `input.effect = 'allow'`); add `tests/behaviour/lane-containment-plugin.test.ts` with the shell/glob corpus over real v2 input objects, v2 shape, declared-directory, unchanged-permissions and no-product-surface cases; run the new test file with the bun test runner and record the result in the step handover/evidence (`pnpm typecheck` covers the six packages plus tests/types and tests/acceptance only, not `.opencode/**` or `tests/behaviour/**`)."
+          action: "Create `.opencode/plugin/lane-containment.ts` as an OpenCode Plugin API v2 module: default export `{ id: 'lane-containment', setup(ctx) }` and named factory `createLaneContainmentPlugin(boundMs)`; implement `ctx.permission.hook('evaluate')` for shell and glob per DEC-01, DEC-03, AC-01 and AC-02 (literal-token classifier against `ctx.location.directory`, never `process.cwd()`, declared-directories and `/dev/null` policy, exact named messages, sets `input.effect = 'deny'` and `input.message`, otherwise leaves unchanged, never allow); add `tests/behaviour/lane-containment-plugin.test.ts` covering TC-01, TC-02, TC-04 and TC-05; run the new test file and record the result in the step handover/evidence."
           paths:
             - {path: ".opencode/plugin/lane-containment.ts", edit: "add"}
             - {path: "tests/behaviour/lane-containment-plugin.test.ts", edit: "add"}
