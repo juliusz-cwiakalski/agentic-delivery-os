@@ -12,6 +12,7 @@ import {
 } from "../../packages/core/src/contracts/index";
 import {
   buildContextBundle,
+  contextSectionValues,
   selectBundleSections,
 } from "../../packages/core/src/domain/context-bundle";
 import {
@@ -126,6 +127,101 @@ describe("AC-01 the mandatory set is held by the tool", () => {
     // of it, so no reader starts on a card that does not cover the ticket.
     expect(bundle.sections).toEqual([]);
     expect(bundle.missing).toEqual([]);
+  });
+});
+
+describe("the notes section is filtered to the served role", () => {
+  const PM_NOTE = { name: "dispatch-order", text: "dispatch acceptance first", readBy: ["pm"] };
+  const REVIEWER_NOTE = { name: "review-focus", text: "read the guard", readBy: ["reviewer"] };
+  const ARCHIVED_NOTE = {
+    name: "old-note",
+    text: "already archived",
+    readBy: ["pm"],
+    archived: true as const,
+  };
+
+  const documentWithNotes = (phaseOverrides: Partial<ContractWorkPhase> = {}): ContractDocument => ({
+    ...makeDocument(basePhase(phaseOverrides)),
+    notes: [PM_NOTE, REVIEWER_NOTE, ARCHIVED_NOTE],
+  });
+
+  test("a role is served exactly the non-archived notes whose readBy names it", () => {
+    const document = documentWithNotes();
+    const pmValues = contextSectionValues({ document, role: "pm", state: "delivery" });
+    expect(pmValues.notes).toEqual([PM_NOTE]);
+    const reviewerValues = contextSectionValues({ document, role: "reviewer", state: "delivery" });
+    expect(reviewerValues.notes).toEqual([REVIEWER_NOTE]);
+  });
+
+  test("an unaddressed role receives no notes value and reads the served notes section as missing", () => {
+    const document = documentWithNotes({ contextFor: { coder: { include: ["notes"] } } });
+    const coderValues = contextSectionValues({ document, role: "coder", state: "delivery" });
+    expect(coderValues.notes).toBeUndefined();
+    const bundle = buildContextBundle({
+      document,
+      role: "coder",
+      state: "delivery",
+      phase: "PH-02",
+    });
+    expect(bundle.sections).toContain("notes");
+    expect(bundle.missing).toContainEqual({
+      section: "notes",
+      reason: "the contract carries no notes section",
+    });
+  });
+
+  test("the pm bundle carries the pm-addressed note and never an archived or reviewer note", () => {
+    const bundle = buildContextBundle({
+      document: documentWithNotes(),
+      role: "pm",
+      state: "delivery",
+    });
+    expect(bundle.sections).toContain("notes");
+    expect(bundle.missing.map((item) => item.section)).not.toContain("notes");
+  });
+
+  test("a role whose served set excludes notes receives no notes section", () => {
+    const bundle = buildContextBundle({
+      document: documentWithNotes(),
+      role: "coder",
+      state: "delivery",
+    });
+    expect(bundle.sections).not.toContain("notes");
+    expect(bundle.missing.map((item) => item.section)).not.toContain("notes");
+  });
+});
+
+describe("AC-02 the pm mandatory set carries notes beside its previous sections", () => {
+  test("the pm mandatory set equals its previous sections plus notes", () => {
+    expect([...CONTEXT_BUNDLE_MANDATORY_SECTIONS.pm].sort()).toEqual(
+      ["ticket", "decisions", "flags", "handover", "state", "notes"].sort(),
+    );
+  });
+
+  test("no other role's mandatory set carries notes", () => {
+    for (const role of Object.keys(CONTEXT_BUNDLE_MANDATORY_SECTIONS)) {
+      if (role === "pm") continue;
+      expect([
+        ...(CONTEXT_BUNDLE_MANDATORY_SECTIONS[role as keyof typeof CONTEXT_BUNDLE_MANDATORY_SECTIONS] as readonly string[]),
+      ]).not.toContain("notes");
+    }
+  });
+
+  test("contextFor widens a set and never removes a mandatory section, and an exclusion naming notes for pm is ignored", () => {
+    const phase = basePhase({
+      contextFor: {
+        pm: { include: ["facts"], exclude: ["notes", "handover"] },
+        runner: { include: ["ticket"] },
+      },
+    });
+    const document = makeDocument(phase);
+    const pmSections = selectBundleSections("pm", document, "PH-02");
+    expect(pmSections).toContain("notes");
+    expect(pmSections).toContain("facts");
+    expect(pmSections).toContain("handover");
+    const runnerSections = selectBundleSections("runner", document, "PH-02");
+    expect(runnerSections).toContain("ticket");
+    expect(runnerSections).toContain("proofs");
   });
 });
 
