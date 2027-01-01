@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-557"
-revision: 16
+revision: 17
 generatedBy: "contract path-sync@0.1.0"
 title: "Pause a delivery by command on a declared cause, record the pause on the change, and resume when it ends"
 kind: "feature"
@@ -425,6 +425,26 @@ work:
         - {path: "tests/behaviour/dispatch-stop-handoff.test.ts", access: "read"}
         - {path: "tests/acceptance/gh-557-pause-by-cause.acceptance.test.ts", access: "read"}
         - {path: "tests/structure/changeset-additivity.test.ts", access: "read"}
+        - {path: "tests/structure/cli-edge-seam.test.ts", access: "read"}
+        - {path: "doc/overview/architecture-overview.md", access: "read"}
+        - {path: "doc/spec/features/feature-cli-entrypoint.md", access: "read"}
+        - {path: "doc/spec/features/feature-session-database-admin.md", access: "read"}
+        - {path: "doc/spec/features/feature-spend.md", access: "read"}
+        - {path: "doc/spec/features/feature-steer.md", access: "read"}
+        - {path: "tests/behaviour/action-store-boundary.test.ts", access: "read"}
+        - {path: "tests/behaviour/blockers-edge-composition.test.ts", access: "read"}
+        - {path: "tests/behaviour/board-waiver-recording.test.ts", access: "read"}
+        - {path: "tests/behaviour/doctor-state.test.ts", access: "read"}
+        - {path: "tests/behaviour/economics-liveness-sourcing.test.ts", access: "read"}
+        - {path: "tests/behaviour/harness-telemetry-attribution.test.ts", access: "read"}
+        - {path: "tests/behaviour/provider-budget-ref.test.ts", access: "read"}
+        - {path: "tests/behaviour/provider-budgets.test.ts", access: "read"}
+        - {path: "tests/behaviour/provider-profile-probes.test.ts", access: "read"}
+        - {path: "tests/behaviour/queue-plan-overlap.test.ts", access: "read"}
+        - {path: "tests/behaviour/retro-report.test.ts", access: "read"}
+        - {path: "tests/behaviour/verify-envelope.test.ts", access: "read"}
+        - {path: "tests/behaviour/verify-gates-live.test.ts", access: "read"}
+        - {path: "tests/behaviour/verify-gates-owner-composition.test.ts", access: "read"}
       steps:
         - id: "PH-07-S01"
           action: "Add `.changeset/gh-557-pause-delivery-by-cause-minor.md` declaring exactly `@delivery-os/core`, `@delivery-os/adapters`, `@delivery-os/cli`, `@delivery-os/mcp` and `@delivery-os/opencode` at minor with a non-empty body naming the rollback (revert this change's code, tests, docs and changeset paths; no ledger, capsule or schema-version rewrite), and verify tests/structure/changeset-additivity.test.ts pins it."
