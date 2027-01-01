@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-557"
-revision: 17
+revision: 18
 generatedBy: "contract path-sync@0.1.0"
 title: "Pause a delivery by command on a declared cause, record the pause on the change, and resume when it ends"
 kind: "feature"
@@ -445,6 +445,36 @@ work:
         - {path: "tests/behaviour/verify-envelope.test.ts", access: "read"}
         - {path: "tests/behaviour/verify-gates-live.test.ts", access: "read"}
         - {path: "tests/behaviour/verify-gates-owner-composition.test.ts", access: "read"}
+        - {path: "doc/spec/features/feature-branding-seam.md", access: "read"}
+        - {path: "doc/spec/features/feature-monorepo-scaffold-toolchain.md", access: "read"}
+        - {path: "tests/behaviour/daemon-lifecycle.test.ts", access: "read"}
+        - {path: "tests/behaviour/daemon-start-detached.test.ts", access: "read"}
+        - {path: "tests/behaviour/dispatch-lane-sync-admission.test.ts", access: "read"}
+        - {path: "tests/behaviour/gh-582-gate-battery-slot-contention.test.ts", access: "read"}
+        - {path: "tests/behaviour/harness-mode-selection.test.ts", access: "read"}
+        - {path: "tests/behaviour/harness-opencode-resume-stream.test.ts", access: "read"}
+        - {path: "tests/behaviour/harness-profile-composition-mount.test.ts", access: "read"}
+        - {path: "tests/behaviour/harness-version-window-refusal.test.ts", access: "read"}
+        - {path: "tests/behaviour/providers/github-cli-transport.test.ts", access: "read"}
+        - {path: "tests/behaviour/providers/gitlab-transport-selection.test.ts", access: "read"}
+        - {path: "tests/behaviour/queue-claim-single-flight.test.ts", access: "read"}
+        - {path: "tests/behaviour/queue-graph.test.ts", access: "read"}
+        - {path: "tests/behaviour/queue-precedence.test.ts", access: "read"}
+        - {path: "tests/behaviour/seat-binding-hostile-env.test.ts", access: "read"}
+        - {path: "tests/behaviour/telemetry-attribution.test.ts", access: "read"}
+        - {path: "tests/checks/provider-entrypoint-reachability.test.ts", access: "read"}
+        - {path: "tests/fixtures/board/selection.ts", access: "read"}
+        - {path: "tests/fixtures/pilot/harness.ts", access: "read"}
+        - {path: "tests/fixtures/pilot/stubs.ts", access: "read"}
+        - {path: "tests/fixtures/queue/cli/harness.ts", access: "read"}
+        - {path: "tests/fixtures/queue/depend/multi-repo.ts", access: "read"}
+        - {path: "tests/fixtures/result/code-corpora/false-positives.json", access: "read"}
+        - {path: "tests/fixtures/telemetry/index.ts", access: "read"}
+        - {path: "tests/fixtures/verify-gates/production-composition.ts", access: "read"}
+        - {path: "tests/structure/branding-contract.test.ts", access: "read"}
+        - {path: "tests/structure/daemon-production-composition.test.ts", access: "read"}
+        - {path: "tests/structure/defect-f1-merge-refusal-containment.test.ts", access: "read"}
+        - {path: "tests/structure/merge-classification-conformance.test.ts", access: "read"}
       steps:
         - id: "PH-07-S01"
           action: "Add `.changeset/gh-557-pause-delivery-by-cause-minor.md` declaring exactly `@delivery-os/core`, `@delivery-os/adapters`, `@delivery-os/cli`, `@delivery-os/mcp` and `@delivery-os/opencode` at minor with a non-empty body naming the rollback (revert this change's code, tests, docs and changeset paths; no ledger, capsule or schema-version rewrite), and verify tests/structure/changeset-additivity.test.ts pins it."
