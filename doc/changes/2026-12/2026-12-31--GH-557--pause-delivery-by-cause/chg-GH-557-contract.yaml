@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-557"
-revision: 19
-generatedBy: "contract classify@0.1.0"
+revision: 20
+generatedBy: "contract path-sync@0.1.0"
 title: "Pause a delivery by command on a declared cause, record the pause on the change, and resume when it ends"
 kind: "feature"
 changeType: "feat"
@@ -383,6 +383,7 @@ work:
         - "doc/spec/features/feature-supervise.md"
         - "doc/spec/features/feature-queue-ready.md"
         - "doc/guides/provider-conditions-and-parks.md"
+        - {path: "doc/spec/features/feature-vocabulary-conformance.md", access: "read"}
       steps:
         - id: "PH-06-S01"
           action: "Add the \"Pausing delivery\" section to doc/guides/engine-first-operations.md stating the three causes with their `--until` rules, `dispatch stop --all` and its per-lane report lines with the closed left-running reasons, the owner-hold operator-only release, the change capsule pause record and the end-of-window and daemon-start resume; keep every delivered guide statement and phrase."
