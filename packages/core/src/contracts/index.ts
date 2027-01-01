@@ -2642,6 +2642,7 @@ export {
   type MetricsLedgerRead,
   type MetricsMetricEntry,
   type MetricsModelCost,
+  type MetricsParksRead,
   type MetricsReadSeams,
   type MetricsReport,
   type MetricsReportRequest,
@@ -2649,8 +2650,12 @@ export {
   type MetricsStateOutcome,
   type MetricsStateRead,
   type MetricsTruncationTarget,
+  type MetricsWaitAbsenceReason,
+  type MetricsWaitEntry,
+  type MetricsWaitSection,
   type MetricsWindow,
 } from "./metrics.js";
+export { METRICS_WAIT_MAX_ENTRIES } from "./metrics.js";
 // The obligation mutation vocabulary (GH-437 F-06; AC-09, DEC-09, OQ-04): the
 // host-local result, the fault set, the tree port and the policy port.
 export {

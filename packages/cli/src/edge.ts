@@ -8889,6 +8889,8 @@ export type MetricsCompositionOptions = {
    * the tenth `resources` section classified `resource.sink-missing`.
    */
   readonly readResources?: MetricsReadSeams["readResources"];
+  /** The opt-in durable park read (GH-557 AC-09). Absent leaves no wait section. */
+  readonly readParks?: MetricsReadSeams["readParks"];
 };
 
 /** The seam-injected runtime: one window resolution, one node read, then reads. */
@@ -9088,6 +9090,7 @@ export const createMetricsCommandRuntime = (
           fs: options.fs,
         }),
       ...(options.readResources === undefined ? {} : { readResources: options.readResources }),
+      ...(options.readParks === undefined ? {} : { readParks: options.readParks }),
     },
   });
 

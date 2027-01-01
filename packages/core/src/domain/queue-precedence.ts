@@ -429,6 +429,9 @@ const parkProjection = (
   ...(record.clearObservedAt === undefined ? {} : { clearObservedAt: record.clearObservedAt }),
   recoveryState: record.recoveryState,
   ...(record.clearedAt === undefined ? {} : { clearedAt: record.clearedAt }),
+  // GH-557: the stop instant rides the projection so the lanes fold can
+  // attribute parked time without a second read.
+  ...(record.stoppedAt === undefined ? {} : { stoppedAt: record.stoppedAt }),
 });
 
 const latestParks = (facts: QueueSchedulerFacts): readonly QueueParkProjection[] => {

@@ -123,22 +123,31 @@ export type ChangeBriefOpenPause = {
  * capsule answers no pause — the brief never fabricates one.
  */
 export const openPauseOfFrames = (
-  frames: readonly { readonly kind: string; readonly payload: Record<string, unknown> }[],
+  frames: readonly { readonly kind: string; readonly payload: unknown }[],
 ): ChangeBriefOpenPause | undefined => {
+  const payloadOf = (
+    frame: { readonly payload: unknown },
+  ): Record<string, unknown> | undefined =>
+    typeof frame.payload === "object" && frame.payload !== null && !Array.isArray(frame.payload)
+      ? (frame.payload as Record<string, unknown>)
+      : undefined;
   const closedEpisodes = new Set(
     frames
       .filter((frame) => frame.kind === "delivery.resumed")
-      .map((frame) => frame.payload.episodeId),
+      .map((frame) => payloadOf(frame)?.episodeId)
+      .filter((episodeId): episodeId is string => typeof episodeId === "string"),
   );
   for (let index = frames.length - 1; index >= 0; index -= 1) {
     const frame = frames[index];
     if (frame === undefined || frame.kind !== "delivery.paused") continue;
-    const episodeId = frame.payload.episodeId;
+    const payload = payloadOf(frame);
+    if (payload === undefined) continue;
+    const episodeId = payload.episodeId;
     if (typeof episodeId === "string" && closedEpisodes.has(episodeId)) continue;
-    const cause = frame.payload.cause;
-    const startedAt = frame.payload.startedAt;
+    const cause = payload.cause;
+    const startedAt = payload.startedAt;
     if (typeof cause !== "string" || typeof startedAt !== "string") continue;
-    const until = frame.payload.until;
+    const until = payload.until;
     return {
       cause,
       startedAt,

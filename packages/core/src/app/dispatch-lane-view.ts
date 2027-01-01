@@ -89,6 +89,10 @@ const STATUS_PARK_FACT_CAUSES: readonly string[] = [
   "peak-window",
   "quota-exhausted",
   "balance-below-floor",
+  // GH-557 AC-02: the stop causes render beside the delivered ones with none
+  // removed; an owner-hold park's absent `until` stays an honest absence.
+  "owner-hold",
+  "maintenance",
 ];
 
 /** The latest open park for the ref, projected as the additive fact. */

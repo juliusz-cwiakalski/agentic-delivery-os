@@ -387,6 +387,17 @@ export type QueueLaneIdleReason = (typeof QUEUE_LANE_IDLE_REASONS)[number];
 /** A parked reason is the template over the closed cause set. */
 export type QueueParkedReason = `parked:${QueueParkCause}`;
 
+/**
+ * The lane's open pause (GH-557 AC-08): the active park's cause and start with
+ * the declared end where the park carries one. Projected from the same
+ * schedule parks the delivered fold reads; absent renders byte-identically.
+ */
+export type QueueLaneOpenPause = {
+  readonly cause: QueueParkCause;
+  readonly startedAt: string;
+  readonly until?: string;
+};
+
 /** A blocking reason names a scheduler hold, a gate reason, or a condition id. */
 export const QUEUE_BLOCKING_REASONS = [
   ...QUEUE_LANE_IDLE_REASONS,
@@ -771,6 +782,8 @@ export type QueueParkProjection = {
   readonly clearObservedAt?: string;
   readonly recoveryState: QueueParkRecoveryState;
   readonly clearedAt?: string;
+  /** The park's stop instant (GH-557): the open-pause fact's start field. */
+  readonly stoppedAt?: string;
 };
 
 /** One bounded finding (report-only on reads). */
@@ -1025,6 +1038,18 @@ export type QueueLane = {
    * record's `until`; absent otherwise, never inferred and never defaulted.
    */
   readonly until?: string;
+  /**
+   * The open pause (GH-557 AC-08): the active park's cause and start with the
+   * declared end where one stands, for every cause. Absent without an active
+   * park — never inferred, never defaulted.
+   */
+  readonly openPause?: QueueLaneOpenPause;
+  /**
+   * Parked time (GH-557 AC-08): whole milliseconds from the open pause's start
+   * to the fold's clock, for every cause including `parked:maintenance`.
+   * Absent without an open pause or a supplied clock.
+   */
+  readonly parkedMs?: number;
   readonly restarts: number | null;
   readonly amplification: number | null;
   readonly amplificationWarning?: string;

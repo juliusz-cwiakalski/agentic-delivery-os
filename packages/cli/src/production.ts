@@ -467,6 +467,7 @@ import {
   readDaemonInstance,
   readDaemonLanes,
   readDispatchAttempts,
+  openPauseOfFrames,
   readDispatchGate,
   readDispatchHandover,
   readDispatchLanePushes,
@@ -19327,6 +19328,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           return [];
         }
       },
+      // GH-557 AC-02: the open pause read from the change's own capsule
+      // frames; a torn or absent capsule adds no line and never refuses.
+      readOpenPause: (changeRef) => {
+        const events = readChangeEvents(changeRef);
+        if (!events.ok) return undefined;
+        return openPauseOfFrames(events.events);
+      },
       // GH-436 DEC-17, AC-32: the brief reports the fetch rate per role and
       // phase and the served-read amplification from the host-local store. Both
       // are reported signals against their targets, never a gate; a missing or
@@ -21407,6 +21415,12 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         fs: { ...nodeFileSystemFacts(), list: (path) => readdirSync(path) },
         clock: { nowMs },
         readResources: readProductionResources,
+        readParks: () => {
+          const read = readQueueParks(store);
+          return read.ok
+            ? { ok: true, records: read.records }
+            : { ok: false, reason: read.reason };
+        },
       },
       retro: {
         store,
