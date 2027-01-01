@@ -40,11 +40,14 @@ describe("capsule bounds data", () => {
     ).toBe(true);
   });
 
-  test("GH-546 schema v5 adds archive.created as the seventeenth kind and archive as the eighth writer", () => {
-    expect(CAPSULE_EVENT_KINDS).toHaveLength(17);
+  test("GH-546 schema v5 adds archive.created as the seventeenth kind and archive as the eighth writer; GH-557 v6 adds two pause kinds and the dispatch writer", () => {
+    expect(CAPSULE_EVENT_KINDS).toHaveLength(19);
     expect(CAPSULE_EVENT_KINDS).toContain("archive.created");
-    expect(CAPSULE_WRITERS).toHaveLength(8);
+    expect(CAPSULE_EVENT_KINDS).toContain("delivery.paused");
+    expect(CAPSULE_EVENT_KINDS).toContain("delivery.resumed");
+    expect(CAPSULE_WRITERS).toHaveLength(9);
     expect(CAPSULE_WRITERS).toContain("archive");
+    expect(CAPSULE_WRITERS).toContain("dispatch");
   });
 
   test("the residue and marker vocabularies stay closed", () => {

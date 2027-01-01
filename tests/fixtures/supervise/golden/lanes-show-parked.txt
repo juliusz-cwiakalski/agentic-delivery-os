@@ -1,2 +1,2 @@
 lanes 1
-GH-295 parked parked:liveness-stall
+GH-295 parked parked:liveness-stall openPause=liveness-stall@2026-11-17T00:00:00.000Z until=2026-11-17T00:01:00.000Z

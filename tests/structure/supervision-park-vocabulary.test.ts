@@ -27,14 +27,15 @@ const DELIVERED_CAUSES = [
 ] as const;
 
 describe("TC-SUP-045 the park-cause set gains the declared members", () => {
-  test("the delivered five keep position, liveness-stall is sixth and the GH-421 pair is seventh and eighth", () => {
+  test("the delivered five keep position, liveness-stall is sixth, the GH-421 pair is seventh and eighth and GH-557 adds maintenance ninth", () => {
     expect([...QUEUE_PARK_CAUSES]).toEqual([
       ...DELIVERED_CAUSES,
       "liveness-stall",
       "quota-exhausted",
       "balance-below-floor",
+      "maintenance",
     ]);
-    expect(QUEUE_PARK_CAUSES).toHaveLength(8);
+    expect(QUEUE_PARK_CAUSES).toHaveLength(9);
     // Both directions: every delivered member is present and unchanged.
     for (const cause of DELIVERED_CAUSES) {
       expect(QUEUE_PARK_CAUSES).toContain(cause);
@@ -49,7 +50,7 @@ describe("TC-SUP-045 the park-cause set gains the declared members", () => {
     ]);
   });
 
-  test("the pair table is the delivered five plus the three appended rows", () => {
+  test("the pair table is the delivered five plus the four appended rows", () => {
     expect([...QUEUE_PARK_CAUSE_CONDITION_PAIRS]).toEqual([
       { cause: "provider-window", conditionType: "provider-window" },
       { cause: "provider-quota", conditionType: "provider-quota" },
@@ -59,6 +60,7 @@ describe("TC-SUP-045 the park-cause set gains the declared members", () => {
       { cause: "liveness-stall", conditionType: "provider-window" },
       { cause: "quota-exhausted", conditionType: "provider-window" },
       { cause: "balance-below-floor", conditionType: "provider-quota" },
+      { cause: "maintenance", conditionType: "provider-window" },
     ]);
     // Every cause resolves through the delivered resolver, so a later
     // re-mapping is caught by equality rather than tolerated by a literal.
@@ -69,6 +71,7 @@ describe("TC-SUP-045 the park-cause set gains the declared members", () => {
     expect(conditionTypeForCause("liveness-stall")).toBe("provider-window");
     expect(conditionTypeForCause("quota-exhausted")).toBe("provider-window");
     expect(conditionTypeForCause("balance-below-floor")).toBe("provider-quota");
+    expect(conditionTypeForCause("maintenance")).toBe("provider-window");
   });
 
   test("the mapped condition type is the expiry-carrying one and carries no new recheck key", () => {
@@ -103,6 +106,7 @@ describe("TC-SUP-045 the parked:<cause> template keeps every delivered render", 
       "parked:liveness-stall",
       "parked:quota-exhausted",
       "parked:balance-below-floor",
+      "parked:maintenance",
     ]);
   });
 
@@ -130,6 +134,7 @@ describe("TC-SUP-045 the named mutations fail the equality", () => {
       "liveness-stall",
       "quota-exhausted",
       "balance-below-floor",
+      "maintenance",
     ]);
 
   test("a renamed cause, a fourth condition type, or a duplicate row is detected", () => {

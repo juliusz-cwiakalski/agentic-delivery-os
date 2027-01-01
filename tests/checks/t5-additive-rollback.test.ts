@@ -19,6 +19,7 @@ import {
   CAPSULE_V2_SCHEMA_ID,
   CAPSULE_V3_SCHEMA_ID,
   CAPSULE_V4_SCHEMA_ID,
+  CAPSULE_V6_SCHEMA_ID,
   type CapsuleEvent,
 } from "../../packages/core/src/contracts/capsule";
 import {
@@ -442,11 +443,15 @@ describe("TC-17 additive-only rollback of GH-438", () => {
       CAPSULE_V3_SCHEMA_ID,
       CAPSULE_V4_SCHEMA_ID,
       CAPSULE_SCHEMA_ID,
+      CAPSULE_V6_SCHEMA_ID,
     ]);
-    expect(CAPSULE_EVENT_KINDS).toHaveLength(17);
-    expect(CAPSULE_EVENT_KINDS.at(-1)).toBe("archive.created");
+    expect(CAPSULE_EVENT_KINDS).toHaveLength(19);
+    expect(CAPSULE_EVENT_KINDS.at(-1)).toBe("delivery.resumed");
     expect(CAPSULE_EVENT_KINDS).toContain("gate.run");
     expect(CAPSULE_EVENT_KINDS).toContain("gate.outcome");
+    expect(CAPSULE_EVENT_KINDS).toContain("archive.created");
+    expect(CAPSULE_EVENT_KINDS).toContain("delivery.paused");
+    expect(CAPSULE_EVENT_KINDS).toContain("delivery.resumed");
     expect([...CAPSULE_EVENT_KINDS.slice(0, 15)]).toEqual([
       "capsule.opened",
       "phase.transition",
@@ -646,7 +651,7 @@ describe("TC-06 additive-only rollback of GH-443", () => {
       stateModules.filter((file) => file.endsWith(".ts") && /migrat|backfill|seed/iu.test(file)),
     ).toEqual([]);
     expect(CAPSULE_SCHEMA_ID).toBe("delivery.capsule.event.v5");
-    expect(CAPSULE_EVENT_KINDS).toHaveLength(17);
+    expect(CAPSULE_EVENT_KINDS).toHaveLength(19);
 
     const document: unknown = parseYaml(read(GH443_CONTRACT_PATH));
     const declared = sortedUnique(phaseScopesOf(document).flatMap((scope) => scope.paths));

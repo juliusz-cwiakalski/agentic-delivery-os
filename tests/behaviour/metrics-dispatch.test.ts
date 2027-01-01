@@ -34,6 +34,8 @@ import {
   tokens,
 } from "../fixtures/metrics/telemetry";
 import { completeHistory, seedHistory } from "../fixtures/metrics/transitions";
+import { makeMetricsCase } from "../fixtures/metrics/case";
+import type { QueueParkRecord } from "../../packages/core/src/contracts/index";
 import {
   makeBaselineRecord,
   makeV1Record,
@@ -354,5 +356,61 @@ describe("TC-METRICS-113 the metrics report reads a two-ref ledger with exactly 
     // The dispatch sums remain the requested ref's seeded identities.
     const total = sumTokens(foreignDispatch.tokensByClass as Record<string, number>);
     expect(total).toBe(1200);
+  }, 30_000);
+});
+
+describe("GH-557 the wait section rides the dispatch-side fold", () => {
+  const PARK_START = METRICS_NOW_MS - 2 * 3_600_000;
+  const PARK_END = METRICS_NOW_MS - 1_800_000;
+  const iso = (ms: number): string => new Date(ms).toISOString();
+
+  const park = (overrides: Partial<QueueParkRecord> = {}): QueueParkRecord => ({
+    schema: "delivery.queue.park.v1",
+    ref: METRICS_REF,
+    repository: "github.com/example/repo-a",
+    cause: "owner-hold",
+    conditionType: "preemption",
+    condition: { type: "preemption" },
+    recheckMs: 60_000,
+    evaluatedAt: iso(PARK_START),
+    recoveryState: "recovered",
+    recordedAt: iso(PARK_START),
+    stoppedAt: iso(PARK_START),
+    recoveredAt: iso(PARK_END),
+    preservation: "preserved",
+    episodeId: "pause-dispatch-e1",
+    ...overrides,
+  });
+
+  test("a closed owner-hold pause is one whole-second entry attributed to the ref", async () => {
+    const fixture = makeMetricsCase({
+      label: "wait-dispatch-closed",
+      readParks: { ok: true, records: [park()] },
+    });
+    const run = await runMetrics(fixture, ["metrics", "--json", "--ref", METRICS_REF]);
+    const wait = reportOf(run).wait as Record<string, unknown>;
+    expect(wait).toEqual({
+      state: "present",
+      entries: [
+        {
+          ref: METRICS_REF,
+          cause: "owner-hold",
+          waitSeconds: 5_400,
+          startedAt: iso(PARK_START),
+          endedAt: iso(PARK_END),
+          episodeId: "pause-dispatch-e1",
+        },
+      ],
+      omitted: 0,
+    });
+  }, 30_000);
+
+  test("another ref's closed pause contributes nothing to this report", async () => {
+    const fixture = makeMetricsCase({
+      label: "wait-dispatch-other",
+      readParks: { ok: true, records: [park({ ref: OTHER_REF })] },
+    });
+    const run = await runMetrics(fixture, ["metrics", "--json", "--ref", METRICS_REF]);
+    expect(reportOf(run).wait).toEqual({ state: "absent", reason: "wait.no-closed-pause" });
   }, 30_000);
 });

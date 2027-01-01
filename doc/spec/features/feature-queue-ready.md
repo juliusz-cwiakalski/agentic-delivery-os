@@ -3,12 +3,12 @@ ados_distribution: internal
 id: SPEC-QUEUE-READY
 status: Current
 created: 2026-10-31
-last_updated: 2026-12-29
+last_updated: 2026-12-31
 owners: ["engineering"]
 service: delivery-os
 summary: "The read-only queue-ready ready-set command: the `queue ready` grammar and canonical-ref bounds, the six closed tri-state readiness conditions and their declared sources, the all-six-satisfied ready rule with named blocking conditions, provider-agnostic identity resolution and the numeric suffix bridge, close association and classification by the repository branch convention, deterministic class ranking, the six-group bounded reason vocabulary, the nine provider-derived output caps with the single `value-clamped` marker and deterministic byte-budget reduction, the bounded `delivery.queue-ready.v1` machine payload and human digest, the read-only and credential boundary posture, error-identity reuse, the dispatch claim's in-claim admission order — declared-path overlap admission from a pre-fence live-scope read with the fail-closed unreadable-scope rule, the retained numeric cap for a claim composed without a scope reader, the recorded-lane resume's live-scope re-resolution outside the fence with budget-alone retry of `state.store.torn` and `state.lock.busy` through the claim-fence delay until the queue lease TTL 90 000 ms is spent across lane resolution, pre-fence scope resolution and claim, overlap refusal naming the overlap, and tolerance of another lane's unreadable lease or declared-scope record while a refusal for the requesting lane's own unreadable record names its lane and bounded record key, and the per-requesting-ref sync budget skipped only for a recorded-lane resume while a fresh dispatch keeps the refusal — beside the unchanged sibling `queue claim` renewal and its `repo-exclusive` repository exclusivity, the GH-686 provisioning-lane admission arm (a provisioning live lane is a live lease whose ref has no durable `dispatch.lane` record and no durable `dispatch.lane-worktree` record yet, or a newly claimed live lease whose `acquiredAt` is later than the newest durable record's `recordedAt` and whose recorded worktree path is absent on disk; live-scope precedence lets the newest `dispatch.lane` record decide with a `worktreePath` reading that worktree and a pathless record reading the invoking checkout regardless of any `dispatch.lane-worktree` record, else the newest pre-session `dispatch.lane-worktree` record's `worktreePath`; the provisioning lane is re-resolved outside the fence through the bounded `claim-fence` wait within `queue.lease-ttl` 90 000 ms and refuses `; scope:unresolved; ref:<ref>; cause:retry-exhausted` at the bound while a genuinely unreadable existing lane still fails closed `scope:unreadable; ref:<ref>` (the absent-record arm requires a readable empty durable ledger: a failed or torn `dispatch.lane` ledger read, or a failed or torn `dispatch.lane-worktree` ledger read when no `dispatch.lane` record exists for the ref, is not an absent record and fails a fresh dispatch closed at once with `scope:unreadable; ref:<ref>` and zero `claim-fence` waits; a decisive `dispatch.lane` record is read alone so a failed or torn `dispatch.lane-worktree` ledger read never overrides it, and a resuming lane keeps its `queue.lease-conflict` overlap refusal on a readable decisive record while still tolerating another lane's genuinely unreadable or provisioning record)), and the fixture corpus plus opt-in live-smoke evidence model."
 links:
-  related_changes: ["GH-176", "GH-183", "GH-238", "GH-338", "GH-347", "GH-349", "GH-404", "GH-412", "GH-413", "GH-472", "GH-497", "GH-541", "GH-585", "GH-611", "GH-417", "GH-630", "GH-686", "GH-439", "GH-421"]
+  related_changes: ["GH-176", "GH-183", "GH-238", "GH-338", "GH-347", "GH-349", "GH-404", "GH-412", "GH-413", "GH-472", "GH-497", "GH-541", "GH-585", "GH-611", "GH-417", "GH-630", "GH-686", "GH-439", "GH-421", "GH-557"]
   related_decisions: ["ADR-0003", "ADR-0004", "ADR-0006", "ADR-0007", "ODR-0003", "TDR-0032", "TDR-0050", "TDR-0080", "TDR-0103"]
   contracts:
     - "packages/core/src/contracts/queue-ready.ts"
@@ -527,15 +527,20 @@ claim waits it out within the queue lease TTL and re-decides, and a fence that
 never frees returns its typed `state.*` row rather than a queue relabelling. No
 admission outcome is surfaced as `fallback.internal`, and a refusal appends no
 lease, attempt, lane, or queue record and starts no session. A resume or
-re-dispatch of a work item whose un-expired standing lane peak park
-(`peak-window`, `quota-exhausted` or `balance-below-floor`) holds the ref is
-refused `dispatch.resume-parked` at exit `2` at resume admission, before this
-claim; `queue.single-flight` remains the refusal for a running lane without a
-park. The closed queue park vocabulary is eight causes after GH-421 appends
+re-dispatch of a work item whose un-expired standing lane park (`peak-window`,
+`quota-exhausted` or `balance-below-floor`) or standing `owner-hold` park holds
+the ref is refused `dispatch.resume-parked` at exit `2` at resume admission,
+before this claim (the `owner-hold` summary naming the operator resume
+`queue release <ref> --holder <operator>`); `queue.single-flight` remains the
+refusal for a running lane without a park. The closed queue park vocabulary is nine causes: after GH-421 appends
 `quota-exhausted` (until the limit reset, `provider-window` condition, required
 `--until` on `queue release --park`) and `balance-below-floor` (no expiry,
-`provider-quota` condition, `--until` refused, no automatic resume), with the
-delivered six in position ([Scheduling Engine](feature-scheduling-engine.md)).
+`provider-quota` condition, `--until` refused, no automatic resume), GH-557
+appends the ninth cause `maintenance` (until the operator-declared end, the
+expiry-carrying `provider-window` condition, written only by
+`dispatch stop --cause maintenance --until <iso>` and refused by name on
+`queue release --park`), with the delivered six in position
+([Scheduling Engine](feature-scheduling-engine.md)).
 
 The sibling `queue claim` is unchanged: it is the only path where renewal
 exists, renewing the caller's own holder's same-ref lease, and it keeps its

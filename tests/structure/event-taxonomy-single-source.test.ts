@@ -136,6 +136,12 @@ const NON_TAXONOMY_GROUPS: Readonly<Record<string, KindGroupAllowance>> = {
     reason: "coordinator loop exit discriminant",
     kindValues: ["stop"],
   },
+  // The `dispatch stop --all` per-lane outcome vocabulary (GH-557): `parked`
+  // and `refused` collide with taxonomy kind names but are lane outcomes.
+  "packages/core/src/contracts/dispatch-operator.ts": {
+    reason: "dispatch stop --all lane outcome vocabulary, not event kinds",
+    arrays: [["parked", "refused"]],
+  },
 };
 
 const declaredKindNames = (): ReadonlySet<string> =>

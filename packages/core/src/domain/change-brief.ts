@@ -106,6 +106,55 @@ export type ChangeBriefSubstitutedRound = {
   };
 };
 
+/** The open pause the brief reads from the change's own capsule frames (GH-557 AC-02). */
+export type ChangeBriefOpenPause = {
+  /** The park cause verbatim, from the paused frame's payload. */
+  readonly cause: string;
+  /** The pause start, from the paused frame's `startedAt`. */
+  readonly startedAt: string;
+  /** The declared end; present exactly on the expiry-carrying causes. */
+  readonly until?: string;
+};
+
+/**
+ * The open pause from a change capsule's parsed frames (GH-557 AC-02): the
+ * newest `delivery.paused` frame whose episode has no matching
+ * `delivery.resumed` frame. A closed episode, a torn read, or an absent
+ * capsule answers no pause — the brief never fabricates one.
+ */
+export const openPauseOfFrames = (
+  frames: readonly { readonly kind: string; readonly payload: unknown }[],
+): ChangeBriefOpenPause | undefined => {
+  const payloadOf = (frame: { readonly payload: unknown }): Record<string, unknown> | undefined =>
+    typeof frame.payload === "object" && frame.payload !== null && !Array.isArray(frame.payload)
+      ? (frame.payload as Record<string, unknown>)
+      : undefined;
+  const closedEpisodes = new Set(
+    frames
+      .filter((frame) => frame.kind === "delivery.resumed")
+      .map((frame) => payloadOf(frame)?.episodeId)
+      .filter((episodeId): episodeId is string => typeof episodeId === "string"),
+  );
+  for (let index = frames.length - 1; index >= 0; index -= 1) {
+    const frame = frames[index];
+    if (frame === undefined || frame.kind !== "delivery.paused") continue;
+    const payload = payloadOf(frame);
+    if (payload === undefined) continue;
+    const episodeId = payload.episodeId;
+    if (typeof episodeId === "string" && closedEpisodes.has(episodeId)) continue;
+    const cause = payload.cause;
+    const startedAt = payload.startedAt;
+    if (typeof cause !== "string" || typeof startedAt !== "string") continue;
+    const until = payload.until;
+    return {
+      cause,
+      startedAt,
+      ...(typeof until === "string" ? { until } : {}),
+    };
+  }
+  return undefined;
+};
+
 /** The complete `delivery.change-brief.v1` payload (DEC-07). */
 export type ChangeBriefPayload = {
   readonly schemaVersion: typeof CHANGE_BRIEF_SCHEMA_ID;
@@ -133,6 +182,8 @@ export type ChangeBriefPayload = {
   readonly missing: readonly string[];
   /** The definition-of-done proof view when the composition supplied it (AC-07). */
   readonly definitionOfDone?: ChangeBriefDefinitionOfDone;
+  /** The open pause read from the change's own capsule frames (GH-557); absent adds nothing. */
+  readonly openPause?: ChangeBriefOpenPause;
 };
 
 /** The definition-of-done proof view carried by the brief (GH-438 AC-07). */
@@ -423,6 +474,8 @@ export type ChangeBriefInput = {
   readonly substitutedRounds?: readonly ChangeBriefSubstitutedRound[];
   /** Additive same-repository conflict verdicts concerning the change (GH-439). */
   readonly conflicts?: readonly ChangeBriefConflict[];
+  /** The open pause read from the change's own capsule frames (GH-557); absent adds nothing. */
+  readonly openPause?: ChangeBriefOpenPause;
 };
 
 /**
@@ -640,6 +693,7 @@ export const changeBriefProjection = (input: ChangeBriefInput): ChangeBriefPaylo
       ? {}
       : { conflicts: input.conflicts }),
     ...(input.definitionOfDone === undefined ? {} : { definitionOfDone: input.definitionOfDone }),
+    ...(input.openPause === undefined ? {} : { openPause: input.openPause }),
     missing,
   };
 };
@@ -691,6 +745,12 @@ export const renderChangeBriefHuman = (payload: ChangeBriefPayload, binaryName: 
       ? "handover  absent"
       : `handover  ${payload.handover.phase}  done: ${listText(payload.handover.done)}  deviations: ${listText(payload.handover.deviations)}`,
   );
+  if (payload.openPause !== undefined) {
+    const pause = payload.openPause;
+    out.push(
+      `open pause  cause=${pause.cause}  started=${pause.startedAt}${pause.until === undefined ? "" : `  until=${pause.until}`}`,
+    );
+  }
   if (payload.substitutedRounds !== undefined && payload.substitutedRounds.length > 0) {
     out.push("substituted rounds:");
     for (const round of payload.substitutedRounds) {

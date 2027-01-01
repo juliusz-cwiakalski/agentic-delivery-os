@@ -213,6 +213,16 @@ export type DaemonComposition = {
   /** The injected resident-daemon landing duty (GH-565 AC-13); absent keeps it uncomposed. */
   readonly landingPass?: () => Promise<unknown> | unknown;
   /**
+   * The daemon-start park recovery pass (GH-557 AC-04); run once on start
+   * after reconciliation. Absent keeps the delivered start unchanged.
+   */
+  readonly parkRecovery?: () => Promise<unknown> | unknown;
+  /**
+   * The failed/absent pause-frame append warnings to disclose beside the
+   * unchanged daemon outcome (GH-557 AC-06, RFIND-23); drained into `logLine`.
+   */
+  readonly takePauseDisclosureWarnings?: () => readonly string[];
+  /**
    * The provider-observation duty (GH-420 AC-14): either a direct callback or
    * the provider inputs composed through the shared refresh seam over the
    * preference-chain providers with their declared maxAgeSeconds freshness.
@@ -1170,6 +1180,11 @@ export const createDaemonCommandRuntime = (composition: DaemonComposition): Comm
       ...(composition.wake === undefined ? {} : { wake: composition.wake }),
       ...(composition.executor === undefined ? {} : { executor: composition.executor }),
       ...(supervise === undefined ? {} : { supervision: supervise }),
+      ...(composition.parkRecovery === undefined ? {} : { parkRecovery: composition.parkRecovery }),
+      ...(composition.takePauseDisclosureWarnings === undefined
+        ? {}
+        : { takePauseDisclosureWarnings: composition.takePauseDisclosureWarnings }),
+      ...(composition.logLine === undefined ? {} : { logLine: composition.logLine }),
       evidence: (lane) => {
         const identity = lane.executionIdentity;
         if (identity?.processGroupId === undefined) return {};

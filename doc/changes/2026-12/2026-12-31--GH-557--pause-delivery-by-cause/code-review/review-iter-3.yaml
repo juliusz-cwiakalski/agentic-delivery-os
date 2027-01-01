@@ -1,0 +1,84 @@
+version: 1
+iteration: 3
+mode: local
+work_item_ref: GH-557
+branch: feat/GH-557/pause-delivery-by-cause
+status: FAIL
+summary: "Round 3 re-judged change GH-557 at 73707fc0e (contract rev 27; remediation 278c2115a, c2122dd6c, d53aa764f over the round-2 head 0008dbc0d). PROOF-01..12 read fresh PASS, the aggregate gate is green and five of the six round-2 findings are fixed; gh557-r1-owner-hold-pass is killed on PROOF-12. The sixth, RFIND-28, is only half fixed: the daemon supervision mount is watch-only, but the daemon-start recovery now takes an expired park from a live owning invocation and hands the resume to a plain detached `dispatch <ref>` that neither takes the lease nor resumes the preserved session, so a daemon start between the declared end and the owner's wake strands the lane beside a `delivery.resumed` frame (reproduced; AC-04). gh557-r1-maintenance-wait-off still reads survived on PROOF-04, shown this round to be a mutation-leg blind spot (the copy's pre-built packages/core/dist), not a coverage gap."
+severity_breakdown:
+  critical: 0
+  high: 1
+  medium: 0
+  low: 3
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+findings:
+  - id: F-1
+    rfind: RFIND-37
+    severity: high
+    confidence: high
+    category: correctness
+    location: "packages/cli/src/production.ts:7153"
+    message: "The RFIND-28 fix closes the supervision-tick race but leaves the same race on the daemon-start path and adds a child that does not perform the delivered routing. (1) Live owner: runDaemonStartParkRecovery (7133-7157) takes an expired park without consulting the owning invocation waiting on it; reproduced with the in-run maintenance wait: a daemon start between the declared end and the owner's wake makes the owner exit 2 dispatch.state-unverified ('the standing park was no longer present; no owner act was taken') with no resume, while the recovered record and one daemon-recovery frame are already written. The child is a plain `dispatch <ref>`, which resolves the existing lane only with --resume-prompt (edge.ts:11052), so its lease claim carries no retry budget (production.ts:15074-15121) and the live owner's lease refuses it queue.lease-conflict: no executor is left. (2) Orphan: the child fresh-spawns even for a preserved park (the lane handle is never resolved), so the preserved session is not resumed and the not-preserved route records no restart ordinal, contrary to AC-04, the PROOF-04 predicate and the guide/spec sentence. (3) The composition tests record the spawn and never run the child."
+    suggestion: "Skip a ref whose owning invocation holds a live lease before the daemon-start resume selects it; for orphans hand the resume to an invocation that performs the delivered routing (session resume on the recorded session ref, or a child that resolves the existing lane) and record the restart ordinal for the not-preserved route; pin both with a test that runs the child and one that lands a daemon start inside the owning invocation's wait."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-38
+    severity: low
+    confidence: high
+    category: process
+    location: "packages/adapters/src/host/mutation-runner.ts:173"
+    message: "Out of scope (a ticket must be filed): `jaiship obligation mutate` copies the worktree with its pre-built packages/core/dist and runs no build, so a fault in a packages/*/src file reached only through the package export is never executed. With runDispatch renamed in core source the PROOF-04 suite still passes while PROOF-12 (source import) is killed; gh557-r1-maintenance-wait-off therefore reads survived on PROOF-04 at every head. A port-level emulation of the same fault shows the delivered RFIND-26 test fails five assertions, so RFIND-26 is fixed in substance and RFIND-34/35/36 are withdrawn as false negatives. The same path numbers auto-raised rounds as max(existing)+1 (16-18 on a three-round review) and `review rounds allowed --allow` records a pass verdict for the iteration it only permits."
+    suggestion: "File a ticket: rebuild the copy (or run the obligation's build pre-step) before the mutant run, number auto-raised rounds from the open round, and record a ceiling raise as its own event kind."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-39
+    severity: low
+    confidence: high
+    category: process
+    location: "doc/changes/2026-12/2026-12-31--GH-557--pause-delivery-by-cause/chg-GH-557-pm-notes.yaml:333"
+    message: "The round-2 remediation rode no declared plan step (RFIND-33 residual): delivery was reopened at 11:47:06Z and no step.done follows; the resolutions carry notes only, the delivery phase is not recorded complete (workflow state delivery, handover missing) and round 3 was allowed from that state. The pm-notes evidence entries RFIND-33 asked for exist."
+    suggestion: "For the next remediation, ride a declared step, commit the phase handover and record delivery complete before the round is allowed."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-40
+    severity: low
+    confidence: high
+    category: spec-compliance
+    location: doc/changes/2026-12/2026-12-31--GH-557--pause-delivery-by-cause/chg-GH-557-contract.yaml
+    message: "The proofs section maps TC-04 to tests/behaviour/dispatch-peak-resume.test.ts with the case text 'and a daemon start after the end resumes the lanes parked for that window', but that file holds no daemon-start test; the daemon-start coverage is TC-17 in daemon-peak-window-resume.test.ts, which records the child spawn and never runs the child."
+    suggestion: "When the daemon-start resume is repaired, move the case text to the file that pins it and name the child-running test."
+    suppressed: false
+    published_url: null
+    published_at: null
+evidence:
+  candidate_obligations: "PROOF-01..12 PASS at 73707fc0e via jaiship obligation run GH-557 --leg candidate --id PROOF-nn (.local/review-r3/obligation-candidate.txt; PROOF-04 14 pass, PROOF-11 346 pass, PROOF-12 16 pass); PROOF-13 refuses change.ref.unresolved (gate, not a policy vector) and is read from the aggregate gate below"
+  aggregate_gate: "pnpm check exit 0 at 73707fc0e (13:13:16Z-13:33:56Z; .local/review-r3/check.txt): pnpm lint 0 errors, pnpm format:check 0 errors (1 warning: tests/checks/doc-conformance.test.ts 1.1 MiB over the 1.0 MiB maximum), pnpm typecheck pass, changeset precheck satisfied, main battery 18835 pass / 0 fail across 2002 files in 1184 s plus the serial children 42 pass and 11 pass, every check script OK (boundaries, memory, forbidden-literals, prompt-conformance, v1-frontmatter, help-guide-coverage, surface-map, exports-parity)"
+  base_leg: "PROOF-12 base leg --scope acceptance not re-run this round; the RFIND-21 limitation (unresolved-import in the merge-base tree) is unchanged"
+  mutations_killed: "PROOF-12/gh557-r1-owner-hold-pass (RFIND-27, 12:52:25Z); PROOF-12/gh557-r1-maintenance-wait-off (13:04:34Z); diagnostic gh557-r3-diag-rfnd26-present on PROOF-04 (the delivered RFIND-26 test executes in the copy); gh557-r3-diag-core-dist-stale on PROOF-12"
+  mutations_survived: "PROOF-04/gh557-r1-maintenance-wait-off (12:52:22Z, 12:56:54Z) and the diagnostic gh557-r3-diag-core-dist-stale on PROOF-04 (13:03:29Z, runDispatch renamed in source): both blind spots of the mutation leg (F-2), not coverage facts; record ~/.jaiship-state/projects/agentic-delivery-os-gh-288-2c548742/obligation-mutations/GH-557/mutation-results.jsonl; .jaiship/mutation holds its three tracked files again"
+  probes: ".local/review-r3: probe-rfind28-daemon.log (T1 production-shaped supervision tick: control and tick exit 0, resumed() 1, parks unchanged; T2 orphan child fresh-spawns over the recovered park with no second frame; T3a/T3b live owner, pre-loop wait; T3c/T3d child lease outcomes), probe-rfind28-inrun-daemon-start.log (T4 live owner, in-run maintenance wait: control exit 0 with resume; daemon start between the end and the wake: owner exit 2 dispatch.state-unverified, resumed() 0), probe-rfnd26-emulated-mutant.log (control passes all RFIND-26 assertions; emulated maintenance-wait-off fails five, first scripted spawn at +0ms), probe-rfnd26-timeline.log"
+  plan_diff: "jaiship plan validate GH-557 valid; scope audited with git diff --name-only f0223df7a...73707fc0e: 102 changed non-artifact files, all declared (rev 27 dropped the net-unchanged doc/spec/features/feature-provider-engine.md from PH-06); all 21 declared steps carry a step.done event, none after the 11:47:06Z reopen (F-3)"
+  watchlist: "no CI workflow or test-configuration path touched; ownerGateRequired false"
+  remediation_audit: "Genuine: RFIND-27 (acceptance V5 evaluates past recheckMs; owner-hold-pass killed on PROOF-12), RFIND-29 (aggregate gate green; input.frame destructured, acceptance file classified, input.value.rejected pins, timeouts), RFIND-32 (format:check 0 errors; doc-conformance 1.1 MiB size warning remains), RFIND-33 (pm-notes evidence entries present; plan-step residual is F-3), RFIND-26 (the delivered test fails five assertions under a port-level emulation of the fault). Half: RFIND-28 (supervision mount watch-only and verified by T1; daemon-start path and child are F-1)."
+notes:
+  - "RFIND-34, RFIND-35 and RFIND-36 were auto-raised by this round's mutation runs (survived statuses) and are withdrawn as false negatives of the mutation leg; their analysis is carried under F-2 (RFIND-38)."
+  - "The round-2 root cause recorded for RFIND-26 was misattributed: the suite passed under the mutant because the copy's dist never contained it, not because the then suite lacked the assertion; the assertion added in c2122dd6c is nonetheless correct and kills the fault (emulation)."
+  - "jaiship review rounds allowed --allow recorded review.verdict iteration 3 pass with artifact 'ceiling-raised: ...' at 12:47:07Z, before this round ran; it is the tool's ceiling raise, not this round's verdict, which the review verdict command records."
+  - "jaiship workflow next was deliberately not run; workflow state stays delivery."
+reviewed_at: "2027-01-01T13:34:23Z"
+next_step: RETURN_TO_DELIVERY
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false

@@ -25,18 +25,26 @@ type UnknownKindIsRejected = Expect<
 /** An unknown writer is not assignable either. */
 type UnknownWriterIsRejected = Expect<Equal<"agent" extends CapsuleWriter ? true : false, false>>;
 
-/** The writer union is exactly the eight declared identities. */
+/** The writer union is exactly the nine declared identities (GH-557 adds dispatch). */
 type WriterUnion = Expect<
   Equal<
     CapsuleWriter,
-    "phase" | "commit" | "verify" | "closeout" | "contract" | "step" | "review" | "archive"
+    | "phase"
+    | "commit"
+    | "verify"
+    | "closeout"
+    | "contract"
+    | "step"
+    | "review"
+    | "archive"
+    | "dispatch"
   >
 >;
 
 /** Every declared kind is a string literal, never `any`/`unknown`. */
 type KindIsString = Expect<Equal<CapsuleEventKind extends string ? true : false, true>>;
 
-/** The v5 envelope carries the current schema id or a readable v1/v2/v3/v4 id (GH-546). */
+/** The v5 envelope carries the current schema id or a readable v1/v2/v3/v4/v6 id (GH-546; GH-557). */
 type EnvelopeShape = Expect<
   Equal<
     CapsuleEvent["schemaId"],
@@ -45,6 +53,7 @@ type EnvelopeShape = Expect<
     | "delivery.capsule.event.v3"
     | "delivery.capsule.event.v4"
     | "delivery.capsule.event.v5"
+    | "delivery.capsule.event.v6"
   >
 >;
 

@@ -26,6 +26,7 @@ import {
   METRICS_DAY_MS,
   METRICS_DRAWN_WINDOW_DAYS,
   METRICS_ESCAPED_DEFECTS_FLOOR_CAVEAT,
+  METRICS_WAIT_MAX_ENTRIES,
   METRICS_EXCLUSION_REASONS,
   METRICS_MAX_COMPARISONS,
   METRICS_MAX_INCIDENTS,
@@ -54,10 +55,13 @@ import {
   type MetricsExclusionReason,
   type MetricsIncident,
   type MetricsMetricEntry,
+  type MetricsParksRead,
   type MetricsReadSeams,
   type MetricsReport,
   type MetricsSample,
   type MetricsStateRead,
+  type MetricsWaitEntry,
+  type MetricsWaitSection,
   type MetricsWindow,
   type ResourceReportOmission,
   type ResourceReportOmissionReason,
@@ -993,6 +997,11 @@ export type MetricsFoldInput = {
   readonly corpus: MetricsCorpusRead;
   /** The classified resource-sink read; omitted reads as an absent sink. */
   readonly resources?: MetricsResourcesRead;
+  /**
+   * The classified durable park read (GH-557 AC-09); omitted leaves no wait
+   * section on the report at all.
+   */
+  readonly parks?: MetricsParksRead;
 };
 
 /**
@@ -1041,6 +1050,57 @@ const resourceSectionOf = (input: MetricsFoldInput): ResourceReportSection => {
   });
 };
 
+/**
+ * The additive bounded wait section (GH-557 AC-09): whole seconds from each
+ * closed park's start to its close, projected inside the delivered fold with
+ * no reads of its own. An omitted parks input adds no section; a damaged read
+ * is the classified `wait.park-absent`; a park without a computable close
+ * fabricates nothing. Entries bound at the declared cap, ordered by close
+ * instant then ref, overflow counted and never rendered.
+ */
+const waitSectionOf = (input: MetricsFoldInput): MetricsWaitSection | undefined => {
+  const parks = input.parks;
+  if (parks === undefined) return undefined;
+  if (!parks.ok) return { state: "absent", reason: "wait.park-absent" };
+  const entries: MetricsWaitEntry[] = [];
+  for (const record of parks.records) {
+    if (record.ref !== input.ref) continue;
+    if (record.recoveryState !== "recovered" && record.recoveryState !== "released") continue;
+    const startedAt = record.stoppedAt ?? record.recordedAt;
+    const endedAt = record.recoveredAt ?? record.clearedAt;
+    if (endedAt === undefined) continue;
+    const startMs = Date.parse(startedAt);
+    const endMs = Date.parse(endedAt);
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) continue;
+    entries.push({
+      ref: record.ref,
+      cause: record.cause,
+      waitSeconds: Math.floor((endMs - startMs) / 1000),
+      startedAt,
+      endedAt,
+      ...(record.episodeId === undefined ? {} : { episodeId: record.episodeId }),
+    });
+  }
+  if (entries.length === 0) return { state: "absent", reason: "wait.no-closed-pause" };
+  entries.sort((left, right) =>
+    left.endedAt < right.endedAt
+      ? -1
+      : left.endedAt > right.endedAt
+        ? 1
+        : left.ref < right.ref
+          ? -1
+          : left.ref > right.ref
+            ? 1
+            : 0,
+  );
+  const bounded = entries.slice(0, METRICS_WAIT_MAX_ENTRIES);
+  return {
+    state: "present",
+    entries: bounded,
+    omitted: Math.max(0, entries.length - bounded.length),
+  };
+};
+
 /** Fold one report: entries, dispatch, alarms, comparisons, resources, and bounds. */
 export const computeMetricsReport = (input: MetricsFoldInput): MetricsReport => {
   const rawEntries = buildEntries({
@@ -1070,7 +1130,8 @@ export const computeMetricsReport = (input: MetricsFoldInput): MetricsReport => 
     truncated: false,
     resources: resourceSectionOf(input),
   };
-  return boundMetricsReport(report).report;
+  const wait = waitSectionOf(input);
+  return boundMetricsReport(wait === undefined ? report : { ...report, wait }).report;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

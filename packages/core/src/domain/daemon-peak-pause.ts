@@ -816,7 +816,14 @@ export const decidePeakResumes = (input: {
   for (const record of input.parks) {
     // GH-421: peak-window and quota-exhausted episodes resume at their until;
     // balance-below-floor has no expiry and never resumes automatically.
-    if (record.cause === "peak-window" || record.cause === "quota-exhausted") {
+    // GH-557 AC-04/AC-06: a `maintenance` park resumes at its declared end
+    // through the same routing; an `owner-hold` park stays outside — no
+    // automatic pass closes one.
+    if (
+      record.cause === "peak-window" ||
+      record.cause === "quota-exhausted" ||
+      record.cause === "maintenance"
+    ) {
       latest.set(record.ref, record);
     }
   }
@@ -958,6 +965,13 @@ export const runPeakResume = async (input: {
     readonly prefillCost: number | null;
     readonly uniqueProgress: number | null;
   };
+  /**
+   * The admission the not-preserved recovery uses. Default
+   * `budget-and-economics` keeps the delivered recovery admission; production
+   * run-path compositions pass `budget-only`, matching the in-run
+   * `evaluateDispatchPeakResume` routing.
+   */
+  readonly recoveryAdmission?: "budget-only" | "budget-and-economics";
   readonly appendRecovery: PeakRecoveryAppendPort;
   readonly resumeSession: PeakSessionResumePort;
   readonly reenterLane: PeakReentryPort;
@@ -965,6 +979,8 @@ export const runPeakResume = async (input: {
 }): Promise<{
   readonly resumed: readonly string[];
   readonly recovered: readonly string[];
+  /** GH-557 AC-04: the recovered episode records, for the close-frame producers. */
+  readonly recoveredRecords: readonly QueueParkRecord[];
   readonly refusals: readonly PeakResumeRefusal[];
   readonly exhausted: readonly string[];
 }> => {
@@ -976,13 +992,16 @@ export const runPeakResume = async (input: {
   });
   const resumed: string[] = [];
   const recovered: string[] = [];
+  const recoveredRecords: QueueParkRecord[] = [];
   const exhausted: string[] = [];
   for (const decision of resumes) {
     const latest = input.parks
       .filter(
         (record) =>
           record.ref === decision.ref &&
-          (record.cause === "peak-window" || record.cause === "quota-exhausted"),
+          (record.cause === "peak-window" ||
+            record.cause === "quota-exhausted" ||
+            record.cause === "maintenance"),
       )
       .at(-1);
     if (latest === undefined) continue;
@@ -1000,7 +1019,7 @@ export const runPeakResume = async (input: {
         branch,
       });
       if (!resumedOk) continue;
-      input.appendRecovery({
+      const recoveredRecord: QueueParkRecord = {
         ...latest,
         recoveryState: "recovered",
         evaluatedAt: input.nowIso(),
@@ -1009,16 +1028,43 @@ export const runPeakResume = async (input: {
         recoveredAt: input.nowIso(),
         sessionRef,
         branch,
-      });
+      };
+      input.appendRecovery(recoveredRecord);
+      recoveredRecords.push(recoveredRecord);
       resumed.push(decision.ref);
       recovered.push(decision.ref);
       continue;
     }
-    const admission = recoverInterruptedLane({
-      restartCount: input.restartCountOf(decision.ref),
-      restartBound: input.restartBound(),
-      economics: input.economicsOf(decision.ref),
-    });
+    const admission = (() => {
+      if (input.recoveryAdmission === "budget-only") {
+        const bound = input.restartBound();
+        const count = input.restartCountOf(decision.ref);
+        if (bound <= 0) {
+          return {
+            admitted: false as const,
+            code: "dispatch.restart-budget-exceeded" as const,
+            terminal: true,
+          };
+        }
+        const restart = admitDispatchRestart({
+          count,
+          bound,
+          scope: "budget-consulting",
+        });
+        return restart.admitted
+          ? { admitted: true as const, ordinal: restart.nextOrdinal }
+          : {
+              admitted: false as const,
+              code: restart.reason,
+              terminal: restart.terminal,
+            };
+      }
+      return recoverInterruptedLane({
+        restartCount: input.restartCountOf(decision.ref),
+        restartBound: input.restartBound(),
+        economics: input.economicsOf(decision.ref),
+      });
+    })();
     if (!admission.admitted) {
       if (admission.terminal) {
         input.escalateExhaustion({ ref: decision.ref, code: admission.code });
@@ -1033,15 +1079,17 @@ export const runPeakResume = async (input: {
       ordinal: admission.ordinal,
     });
     if (!reentered) continue;
-    input.appendRecovery({
+    const reenteredRecord: QueueParkRecord = {
       ...latest,
       recoveryState: "recovered",
       evaluatedAt: input.nowIso(),
       recordedAt: input.nowIso(),
       clearedAt: input.nowIso(),
       recoveredAt: input.nowIso(),
-    });
+    };
+    input.appendRecovery(reenteredRecord);
+    recoveredRecords.push(reenteredRecord);
     recovered.push(decision.ref);
   }
-  return { resumed, recovered, refusals, exhausted };
+  return { resumed, recovered, recoveredRecords, refusals, exhausted };
 };

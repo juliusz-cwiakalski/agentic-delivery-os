@@ -15,6 +15,11 @@
       "class": "contract"
     },
     {
+      "path": "tests/acceptance/gh-557-pause-by-cause.acceptance.test.ts",
+      "class": "file-only",
+      "reason": "raw store operation changesDirectory; raw store operation workspaceChangesDirectory"
+    },
+    {
       "path": "tests/acceptance/gh-594-sharded-state-read-once.acceptance.test.ts",
       "class": "file-only",
       "reason": "raw store layout access via writeFileSync; uses raw layout helper archiveSegments; uses raw layout helper ledgerIn; uses raw layout helper shardDirectory; uses raw layout helper tamperChecksumAt"
@@ -582,6 +587,10 @@
       "class": "contract"
     },
     {
+      "path": "tests/behaviour/daemon-peak-window-resume.test.ts",
+      "class": "contract"
+    },
+    {
       "path": "tests/behaviour/daemon-preemption.test.ts",
       "class": "contract"
     },
@@ -683,6 +692,10 @@
     },
     {
       "path": "tests/behaviour/dispatch-resume.test.ts",
+      "class": "contract"
+    },
+    {
+      "path": "tests/behaviour/dispatch-stop.test.ts",
       "class": "contract"
     },
     {
@@ -1527,7 +1540,8 @@
     },
     {
       "path": "tests/behaviour/supervision-park-writers.test.ts",
-      "class": "contract"
+      "class": "file-only",
+      "reason": "raw store operation withinFence"
     },
     {
       "path": "tests/behaviour/supervision-restart.test.ts",

@@ -344,6 +344,7 @@ import {
   type CapabilityGapReason,
   type CapsuleFileRuntime,
   type CapsuleFileSystemFacts,
+  type CapsuleDisclosure,
   type CapsuleProducerPort,
   CEREMONY_NOTE_MAX_BYTES,
   type CeremonyDeclaration,
@@ -423,6 +424,7 @@ import {
   type OwnerGateCollectorRead,
   type OwnerGateSlaDecisionRecord,
   type OwnerHoldFact,
+  type QueueParkRecord,
   PHASE_STATE_DOCUMENT_PREFIX,
   PHASE_STATE_DOCUMENT_SUFFIX,
   PHASE_TRANSITION_KIND,
@@ -8888,6 +8890,8 @@ export type MetricsCompositionOptions = {
    * the tenth `resources` section classified `resource.sink-missing`.
    */
   readonly readResources?: MetricsReadSeams["readResources"];
+  /** The opt-in durable park read (GH-557 AC-09). Absent leaves no wait section. */
+  readonly readParks?: MetricsReadSeams["readParks"];
 };
 
 /** The seam-injected runtime: one window resolution, one node read, then reads. */
@@ -8970,6 +8974,9 @@ export const createMetricsRuntimeFromSeams = (
     }
     const corpus = options.seams.readCorpus();
     const resources = options.seams.readResources?.(request.ref);
+    // GH-557 AC-09: an omitted parks seam leaves no wait section at all; a
+    // damaged read is the classified absence inside the fold.
+    const parks = options.seams.readParks?.(request.ref);
     const data = computeMetricsReport({
       ref: request.ref,
       window: window.window,
@@ -8979,6 +8986,7 @@ export const createMetricsRuntimeFromSeams = (
       node: resolved,
       corpus,
       ...(resources === undefined ? {} : { resources }),
+      ...(parks === undefined ? {} : { parks }),
     });
     return { ok: true, data };
   },
@@ -9087,6 +9095,7 @@ export const createMetricsCommandRuntime = (
           fs: options.fs,
         }),
       ...(options.readResources === undefined ? {} : { readResources: options.readResources }),
+      ...(options.readParks === undefined ? {} : { readParks: options.readParks }),
     },
   });
 
@@ -9163,6 +9172,28 @@ export type QueueComposition = {
   readonly readyRuntime?: QueueReadyCommandRuntime;
   /** The per-pass owner-hold reader supplied by the production composition. */
   readonly readOwnerHold?: () => OwnerHoldFact;
+  /**
+   * GH-557 AC-05: the composition's pause-close producer. When the operator
+   * release recovers a standing lane-episode park in the same fenced write,
+   * the producer appends the one `delivery.resumed` frame
+   * (`resumedBy: operator`) beside it; the automatic park-recovery pass
+   * closes with `resumedBy: window-end`. Absent keeps the delivered release
+   * append; a failed frame append is non-gating and its disclosure rides the
+   * release outcome.
+   */
+  readonly closePauseFrame?: (input: {
+    readonly record: QueueParkRecord;
+    readonly resumedBy: "operator";
+  }) => CapsuleDisclosure | undefined | void;
+  /**
+   * GH-557 AC-04 (RFIND-15): the automatic park-recovery close producer for a
+   * read-time lane-episode recovery; appends the `delivery.resumed` frame with
+   * `resumedBy: window-end`. Absent keeps the recovery record only.
+   */
+  readonly recoverPauseFrame?: (input: {
+    readonly record: QueueParkRecord;
+    readonly resumedBy: "window-end";
+  }) => CapsuleDisclosure | undefined | void;
   /**
    * The group-scoped work read behind `queue list --project <productKey>`
    * (GH-309 F-5, F-6); absent leaves the repository-scoped read only.
@@ -9358,6 +9389,14 @@ const recoverParksForMutation = (
     context,
     fenceToken: composition.newFenceToken(),
     ...(composition.readOwnerHold === undefined ? {} : { ownerHold: composition.readOwnerHold() }),
+    // GH-557 AC-04/AC-06 (RFIND-15): the automatic park-recovery pass closes
+    // each recovered lane-episode pause with the one `delivery.resumed` frame.
+    ...(composition.recoverPauseFrame === undefined
+      ? {}
+      : {
+          closePause: ({ record }) =>
+            composition.recoverPauseFrame?.({ record, resumedBy: "window-end" }),
+        }),
   });
   if (recovered.ok) return undefined;
   return mapQueueFailure(recovered);
@@ -9932,6 +9971,18 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
             `accepted=provider-window|provider-quota|preempted-for-close-item|peak-window|owner-hold|quota-exhausted|balance-below-floor`,
         };
       }
+      // GH-557: the maintenance cause is `dispatch stop`-written only; the
+      // mirrored edge runtime refuses it identically to the command layer.
+      if (input.parkCause === "maintenance") {
+        return {
+          ok: false,
+          kind: "input",
+          code: "input.value.rejected",
+          summary:
+            "result=refused; reason=park-maintenance-dispatch-stop-only; " +
+            "writer=dispatch stop --cause maintenance --until <iso-end>",
+        };
+      }
       // GH-294 F-2 / GH-421: every expiry-carrying cause pairs with `--until`
       // exactly alike at the edge runtime — required and accepted (the
       // command-layer grammar already enforces the same rule; this is the
@@ -9976,6 +10027,15 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
         ref: input.ref,
         ...(input.holder === undefined ? {} : { holder: input.holder }),
         ...(park === undefined ? {} : { park }),
+        // GH-557 AC-05: the composition's pause-close producer rides the
+        // release; a composition without it keeps the delivered release
+        // append byte-for-byte.
+        ...(composition.closePauseFrame === undefined
+          ? {}
+          : {
+              closePause: ({ record }) =>
+                composition.closePauseFrame?.({ record, resumedBy: "operator" }),
+            }),
         nowIso: composition.nowIso(),
         nowMs: composition.nowMs(),
         fenceToken: composition.newFenceToken(),
@@ -10007,6 +10067,7 @@ export const createQueueCommandRuntime = (composition: QueueComposition): QueueC
                 ...(parkRecord.clearedAt === undefined ? {} : { clearedAt: parkRecord.clearedAt }),
               },
             }),
+        ...(released.value.capsule === undefined ? {} : { capsule: released.value.capsule }),
         degraded: resolveDegraded(composition.degraded),
       };
     },

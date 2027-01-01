@@ -304,6 +304,23 @@ export const foldLanes = (input: QueueLaneFoldInput): QueueLanesData => {
       ...(dispatchLane?.seats === undefined ? {} : { seats: dispatchLane.seats }),
     });
     const activePark = activeParkByRef.get(entry.ref);
+    // GH-557 AC-08: the additive open-pause fact and the parked time,
+    // projected from the same schedule parks the delivered fold already
+    // carries — zero added reads, byte-identical without an active park.
+    const openPause =
+      activePark === undefined
+        ? undefined
+        : {
+            cause: activePark.cause,
+            startedAt: activePark.stoppedAt ?? activePark.lastEvaluatedAt,
+            ...(activePark.expiresAt === undefined ? {} : { until: activePark.expiresAt }),
+          };
+    const parkedMs =
+      openPause === undefined || input.nowMs === undefined || !Number.isFinite(input.nowMs)
+        ? undefined
+        : Number.isFinite(Date.parse(openPause.startedAt))
+          ? Math.max(0, input.nowMs - Date.parse(openPause.startedAt))
+          : undefined;
     const resolved = laneStateFor(entry, lease !== undefined, economics);
     if (daemon?.state === "failed") {
       resolved.state = "failed";
@@ -340,6 +357,8 @@ export const foldLanes = (input: QueueLaneFoldInput): QueueLanesData => {
       ...(lease === undefined ? {} : { leaseScope: lease.scope }),
       ...(lease === undefined ? {} : { leaseHolder: lease.holder }),
       ...(activePark?.expiresAt === undefined ? {} : { until: activePark.expiresAt }),
+      ...(openPause === undefined ? {} : { openPause }),
+      ...(parkedMs === undefined ? {} : { parkedMs }),
       // The (repository, ref)-keyed join (GH-404 F-7; review F-7): contributes
       // the path to the existing row only; a row without a dispatch-lane
       // worktree context renders exactly as today (DEC-8).
@@ -452,9 +471,16 @@ export const renderLanesHuman = (data: QueueLanesData): string => {
                 `${seat.seat}:${seat.provider}:${seat.model}@${seat.profile}:substituted=${String(seat.substituted)}:bound=${seat.boundProvider}${seat.boundModel === undefined ? "" : `/${seat.boundModel}`}`,
             )
             .join(",")}`;
+    const pausePart =
+      lane.openPause === undefined
+        ? ""
+        : ` openPause=${lane.openPause.cause}@${lane.openPause.startedAt}${
+            lane.openPause.until === undefined ? "" : ` until=${lane.openPause.until}`
+          }`;
+    const parkedPart = lane.parkedMs === undefined ? "" : ` parkedMs=${String(lane.parkedMs)}`;
     const head = `${lane.id} ${lane.state}${lane.reason === undefined ? "" : ` ${lane.reason}`}${
       lane.behind === undefined ? "" : ` behind=${String(lane.behind)}`
-    }${heldPart}${switchedPart}`;
+    }${heldPart}${switchedPart}${pausePart}${parkedPart}`;
     if (lane.seatBounds === undefined) return head;
     // GH-422 DM-9: the bounded summary rides the lane's own line; the per-seat
     // list and the stored entries never do — they are the single-lane detail.

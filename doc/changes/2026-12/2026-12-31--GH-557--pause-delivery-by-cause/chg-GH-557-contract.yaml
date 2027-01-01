@@ -1,0 +1,1027 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-557"
+revision: 28
+generatedBy: "contract revise@0.1.0"
+title: "Pause a delivery by command on a declared cause, record the pause on the change, and resume when it ends"
+kind: "feature"
+changeType: "feat"
+deliveryRequest:
+  title: "feat(GH-557): pause delivery by cause and record it on the change"
+  description: "## Problem\nA started lane can be parked, but not by a command that says why, and the pause never reaches the change. `dispatch stop` admits one cause (`peak-window` as a literal type in dispatch-operator.ts and dispatch.ts), the owner hold is a marker file or environment value resolved on a 300-second poll rather than a command, no cause declares an end for a maintenance window, and a park lives only in the lane's episode stream and the status digest — the change's own event log records no pause, so after the lane ends the change's record does not say that it waited, for how long, or why. Evidence 2026-12-12 to 2026-12-15: 43 change folders hold 5,039 events in ten kinds with no park, pause or hold kind, and two changes each waited 4.6 hours for a weekday peak window their own records do not show.\n\n## What changes\n- The command gains a closed three-cause set: `peak-window` (unchanged, `--until` required), `owner-hold` (no end; `--until` refused; released only by the operator's resume) and `maintenance` (a declared end; `--until` required). An unknown cause is refused with the typed grammar error before any lane is read. `maintenance` joins the closed queue park cause set (nine causes) riding the expiry-carrying condition type; the operator release grammar keeps refusing it by name.\n- `dispatch stop --all --cause <cause> [--until <iso>]` parks each live lane of the product the way the peak park does (bounded-grace stop, park record, preservation classification) and reports one line per live lane: parked, or left running with its closed reason (`commit-in-flight`, `harness-cannot-preserve`); nothing is signalled that the report says is running.\n- A park of any lane-episode cause (`peak-window`, `quota-exhausted`, `balance-below-floor`, `owner-hold`, `maintenance`) writes one `delivery.paused` frame in the change's own capsule event log with the cause, the start and the declared end where there is one, and the resume writes one `delivery.resumed` frame closing it; the capsule vocabulary grows additively to envelope v6 with two new kinds and a ninth `dispatch` writer, with no migration.\n- Resume: `maintenance` resumes at the declared end through the delivered preservation-routed resume, and a daemon that starts after a maintenance window has ended resumes the lanes it finds parked for that window; an `owner-hold` lane is resumed by the operator only — never by a window that opens, never by a restart.\n- Accounting: a paused span is parked time in `lanes` for every cause with an open-pause fact, `brief change` and `lanes show <ref>` print an open pause, and the metrics statistics report gains an additive wait entry with its cause (the carrier a later GH-368 export reads).\n- The operator guide gains a \"Pausing delivery\" section and the affected current-truth specs are reconciled, including the `dispatch stop` stays `peak-window`-only sentence.\n\n## Out of scope\nSurviving a daemon stop or restart (GH-417), the state service across an upgrade (GH-542), a lane that outlives a provider (GH-421), the peak park (GH-413) and its recovery (GH-545) except additive cause routing through the same paths, pausing work that has not started (`queue release --park` unchanged), seat switching, the environmental gate-stop vocabulary, any new CLI verb or error-table row, and any migration or rewrite of stored capsules or park records.\n\n## Verification\n- The delivered base-green suites extended additively (dispatch-stop-cause, dispatch-stop, dispatch-stop-refusal, dispatch-peak-resume, dispatch-peak-owner-hold, dispatch-peak-recovery, dispatch-peak-byte-identical, dispatch-peak-parity, daemon-peak-window-resume, queue-hold-park-resume, capsule-append, capsule-reader, brief-change-state, board-lanes, board-parked, metrics-report, metrics-dispatch, doc-conformance, changeset-additivity) pass; PH-01 writes the new acceptance file first, expected-red on base; the final aggregate `ts-aggregate` gate passes with the five-package minor changeset present."
+  closes: true
+squash:
+  commitTitle: "feat(GH-557): pause delivery by cause and record it on the change"
+  commitMessage: "Extend `dispatch stop` to the closed three-cause set (peak-window unchanged, owner-hold with no end released only by the operator's resume, maintenance with a required declared end), add `dispatch stop --all` that parks each live lane of the product the way the peak park does and reports one line per lane (parked, or left running with its closed reason) with nothing signalled that the report says running, write one delivery.paused frame into the change's own capsule event log per lane park episode and close it with delivery.resumed at the resume under the additive v6 envelope with the ninth dispatch writer, resume maintenance parks at the declared end and from a daemon start after the end while owner-hold is never resumed automatically, surface open pauses in brief change and lanes show, carry paused spans as parked time in lanes and as a wait with its cause in the metrics statistics report, and reconcile the operator guide and current-truth specs. Reuses the delivered bounded-grace stop, park records, preservation routing and recovery paths; no new CLI verb, error-table row or migration."
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "An operator pauses a delivery by command and the pause reaches the change's own record: `dispatch stop` admits the closed three-cause set (`peak-window` unchanged with its required `--until`, `owner-hold` with no end that refuses `--until` and is released only by the operator's resume, `maintenance` with a required declared `--until` end) refusing an unknown cause with the typed grammar error before any lane is read; `dispatch stop --all --cause <cause> [--until <iso>]` parks each live lane of the product through the delivered bounded-grace stop the way the peak park does and prints exactly one line per live lane — parked, or left running with its closed reason (`commit-in-flight`, `harness-cannot-preserve`) — signalling nothing the report says is running; every lane park episode of the closed lane-episode causes (`peak-window`, `quota-exhausted`, `balance-below-floor`, `owner-hold`, `maintenance`) writes exactly one `delivery.paused` frame with the cause, the start and the declared end where there is one into the ref's own capsule `events.jsonl` under the additive envelope v6 with the ninth `dispatch` writer, and the resume writes exactly one `delivery.resumed` frame closing it; a `maintenance` park resumes at its declared end through the delivered preservation-routed resume and a daemon that starts after a maintenance window has ended resumes the lanes it finds parked for that window, while an `owner-hold` lane stays parked through window openings and daemon restarts until the operator's explicit resume closes it; a paused span is parked time in `lanes` for every cause, `brief change` and `lanes show <ref>` print an open pause, and the metrics statistics report carries an additive wait entry with its cause and span as the carrier a later GH-368 export reads (GH-368 itself is an open M4 pool ticket, master plan §6.6, queued M4-S6 after GH-367); the landed peak park (GH-413), its recovery (GH-545), lane survival (GH-417), seat switching (GH-421) and quota/balance parks keep their delivered behavior with their suites green, the operator guide gains a \"Pausing delivery\" section, and the affected current-truth specs are reconciled with no new CLI verb, error-table row, migration or stored-record rewrite."
+  docs:
+    - "doc/guides/engine-first-operations.md"
+    - "doc/spec/features/feature-peak-pausing.md"
+    - "doc/spec/features/feature-dispatch-engine.md"
+    - "doc/spec/features/feature-event-taxonomy.md"
+    - "doc/spec/features/feature-capsule.md"
+    - "doc/spec/features/feature-brief.md"
+    - "doc/spec/features/feature-board.md"
+    - "doc/spec/features/feature-scheduling-engine.md"
+    - "doc/spec/features/feature-status-digest.md"
+    - "doc/spec/features/feature-metrics.md"
+  scope:
+    in:
+      - "Closed cause set on `dispatch stop <ref> --cause <cause>`: `peak-window` unchanged (`--until` required, canonical `Z` or exact-millisecond form, past or non-canonical end refused as delivered), `owner-hold` refusing `--until` (no end; released only by the operator's resume), `maintenance` requiring `--until` (the declared end); an unknown cause is refused with the typed `input.value.rejected` grammar error at the grammar boundary before any lane is read; `--all` and a `<ref>` positional are mutually exclusive; `maintenance` joins `QUEUE_PARK_CAUSES` as the ninth cause riding the expiry-carrying condition type with `until` at the declared end, while the `queue release --park` operator grammar keeps refusing `maintenance` by name and every delivered cause refuses as delivered."
+      - "`dispatch stop --all --cause <cause> [--until <iso>]` parks each live lane of the product through the same stop-composition engine the single-ref stop uses (bounded grace, exact-identity targeting, park record with the closed preservation classification, episode frame rules unchanged) and prints exactly one report line per live lane — parked, or left running with its reason from the closed set `commit-in-flight` (a commit is in flight for that lane) or `harness-cannot-preserve` (the selected harness declares no terminate capability or cannot preserve the session) — so nothing is signalled that the report says is running; a lane already parked, a terminal lane and an unresolvable identity answer with their delivered classifications."
+      - "The pause on the change: every lane park episode for a change ref of the closed lane-episode causes writes exactly one capsule `delivery.paused` frame (`cause`, `startedAt`, `episodeId`; optional `until` for the declared end) into that ref's change folder `events.jsonl`, and every resume close writes exactly one `delivery.resumed` frame (`episodeId`, `endedAt`, `resumedBy` from the closed set `operator`, `window-end`, `daemon-recovery`; optional `preservation`) under the same episode id; the capsule vocabulary grows additively to envelope v6 (`delivery.capsule.event.v6`, reader still accepting v1–v5) with the kinds `delivery.paused` and `delivery.resumed` and the ninth writer identity `dispatch`; per-capsule sequences, event keys, append locking, torn-tail refusal and the `capsule.opened` first-event rule are unchanged; a capsule append failure discloses beside the command's unchanged primary outcome (non-gating), and a ref whose change folder is absent discloses the classified `capsule.folder-absent` absence instead of writing elsewhere."
+      - "Resume: a `maintenance` park resumes at its declared `--until` end exactly as a peak park does — the owning invocation's wait, read-time expiry, preservation-routed routing (`preserved` resumes the session; `session-state-not-preserved` routes to the delivered interrupted-lane recovery with the preservation verdict recorded) — and a daemon that starts after a maintenance window has ended resumes the lanes it finds parked for that window; an `owner-hold` lane is resumed by the operator only: no window opening, no daemon restart and no automatic recovery pass ever closes an `owner-hold` park, and only the operator's explicit resume closes the pause; the delivered peak-window and quota/balance resume rules are unchanged."
+      - "Accounting: a paused span is parked time in `lanes` for every cause — the parked lane renders `parked:<cause>` with an additive open-pause fact (cause, start, declared end where there is one) on `lanes show <ref>` — and the metrics statistics report (`metrics --ref <ref>`) carries an additive bounded wait entry with the pause cause and whole seconds (classified absence when no pause stands), so the wait reaches today's statistics surface with its cause as the carrier a later GH-368 export reads; `brief change <ref>` prints the open pause read from the capsule frames; with no pause standing every delivered line of every surface is unchanged."
+      - "Docs: the operator guide gains a \"Pausing delivery\" section; `feature-peak-pausing.md` no longer states that `dispatch stop` stays `peak-window`-only; the dispatch-engine, event-taxonomy, capsule, brief, board, scheduling-engine, status-digest and metrics pages state the delivered cause set, `--all` report lines, capsule kinds/writer and payload sets, resume rules and wait entry; `tests/checks/doc-conformance.test.ts` pins the new statements and keeps every required phrase."
+    interfaces:
+      - {id: "API-1", surface: "`dispatch stop` cause grammar (`DispatchStopCause` in packages/core/src/contracts/dispatch-operator.ts and the stop request in packages/core/src/contracts/dispatch.ts, validated in packages/cli/src/commands/dispatch.ts)", impact: "modified", contract: "The closed command cause set is `peak-window | owner-hold | maintenance`: `peak-window` keeps the delivered grammar (`--until` required, canonical `Z` or exact-millisecond form, past or non-canonical end refused, typed `input.value.rejected` before any lane read); `owner-hold` refuses `--until` (a declared classified no-end); `maintenance` requires `--until` (the declared end); any other cause value is refused with the same typed grammar identity before any lane read; `--all` and a `<ref>` positional are mutually exclusive; the handler returns data or a classified failure and chooses no exit digit."}
+      - {id: "API-2", surface: "`dispatch stop --all --cause <cause> [--until <iso>]` product-wide pause and per-lane report", impact: "added", contract: "The `--all` form enumerates the product's live lanes and drives each through the same stop-composition engine as the single-ref stop; each lane is parked (park record, preservation classification, episode frames per the delivered rules) or left running with its reason from the closed set `commit-in-flight | harness-cannot-preserve`; the report prints exactly one line per live lane and signals nothing the report says is running; per-lane decisions are recorded before any signal so the report and the acts cannot disagree; refusals and already-parked or terminal lanes answer with their delivered classifications."}
+      - {id: "API-3", surface: "Queue park cause vocabulary (`QUEUE_PARK_CAUSES`, `QUEUE_PARK_CAUSE_CONDITION_PAIRS` in packages/core/src/contracts/queue.ts; reason sets in packages/core/src/contracts/status.ts and packages/core/src/contracts/owner-gate-sla.ts)", impact: "modified", contract: "`maintenance` is appended to the closed park cause set as the ninth cause, mapped to the expiry-carrying condition type with `until` at the operator-declared end; `STATUS_LANE_PARK_REASONS` and `BOARD_PARKED_REASONS` gain `parked:maintenance` beside the delivered causes so lanes, status and board render it; the writers of `owner-hold` and `maintenance` lane parks are the delivered `dispatch stop` path only; the `queue release --park` operator grammar keeps refusing `maintenance` by name as it refuses `liveness-stall`, and every delivered cause–writer pair round-trips unchanged."}
+      - {id: "API-4", surface: "Change capsule event log (packages/core/src/contracts/capsule.ts, packages/core/src/domain/capsule.ts)", impact: "modified", contract: "Envelope `delivery.capsule.event.v6` is additive over v5: the closed kind vocabulary grows from seventeen to nineteen with `delivery.paused` (required payload `cause`, `startedAt`, `episodeId`; optional `until`) and `delivery.resumed` (required `episodeId`, `endedAt`, `resumedBy`; optional `preservation`), the writer vocabulary grows from eight to nine with `dispatch`, and the reader keeps accepting v1–v5 envelopes so an existing capsule parses and is never rewritten; per-capsule sequences, event keys, per-capsule append locking, torn-tail refusal, the `capsule.opened` first-event rule, bounds and the no-line-after-`capsule.closed` rule are unchanged; capsule appends by the pause producers are non-gating disclosures beside the unchanged command outcome."}
+      - {id: "API-5", surface: "Pause surfaces: `brief change <ref>` (packages/core/src/domain/change-brief.ts), `lanes show <ref>` (packages/core/src/domain/queue-lanes.ts and the lanes payload in packages/core/src/contracts/queue.ts), metrics wait entry (packages/core/src/domain/metrics.ts, packages/core/src/contracts/metrics.ts and the additive `readParks` composition seam in packages/cli/src/edge.ts and packages/cli/src/production.ts)", impact: "modified", contract: "`brief change <ref>` reads the capsule pause frames and prints an open pause (cause, start, declared end where there is one) while every delivered section and line stays unchanged when no pause stands; `lanes show <ref>` carries the additive open-pause fact beside the delivered `parked:<cause>` rendering with parked time for every cause; `metrics --ref` gains one additive bounded wait entry (cause and whole seconds, classified absence when no pause) projected from the durable park records read once per `metrics --ref` invocation through the additive optional `readParks` composition seam (`MetricsReadSeams.readParks` in packages/core/src/contracts/metrics.ts, wired in the CLI composition calling `readQueueParks(store)` once per invocation) that hands the fold a `MetricsParksRead`, with the fold performing no reads of its own; every delivered metrics member and line stays unchanged and no new command, flag or export verb is added to any surface."}
+  nonGoals:
+    - {id: "NG-01", statement: "No change to lane survival across a daemon stop or restart (GH-417), the state service across an upgrade (GH-542), or a lane that outlives its provider (GH-421); their delivered behavior, records and suites stay unchanged."}
+    - {id: "NG-02", statement: "No change to the peak park (GH-413) or its recovery (GH-545) beyond additive cause routing through the same shared paths: the watch, admission gating, preservation classification, grace bounds, episode frames and byte-identical suites stay as delivered; seat switching (GH-421) and the quota-exhausted/balance-below-floor park semantics are unchanged."}
+    - {id: "NG-03", statement: "No pausing of work that has not started: `queue release --park` keeps its delivered grammar and refuses `maintenance` by name; no pre-session park exists; the owner-hold read-time gate (marker file or environment value, 300-second default poll) stays a read-time gate that writes no park record of its own and is not replaced by the command."}
+    - {id: "NG-04", statement: "No new CLI verb, command family, error-table row or exit-code change: `dispatch stop` stays the one mutating operator command of its family, refusals reuse the delivered typed grammar identity and park classifications, and the environmental gate-stop vocabulary, seat-switch records and status gate-stop facts are untouched."}
+    - {id: "NG-05", statement: "No capsule pause frames for non-episode parks: the supervised-stall cause `liveness-stall` and the queue-entry condition parks (`provider-window`, `provider-quota`, `preempted-for-close-item` written by `queue release --park`) keep emitting nothing to the change capsule, mirroring the delivered event-taxonomy rule that delivered park causes emit nothing."}
+    - {id: "NG-06", statement: "No migration, backfill, rewrite or re-envelope of stored capsules, park records or lane records: older capsules parse byte-identically under the v6 reader, pre-change records read as delivered, and the state layer gains no record kind, routing entry or schema bump."}
+    - {id: "NG-07", statement: "No cloud naming, no secret or credential surface, no absolute host path in any committed string, and no commit message carrying a foreign tracker reference; change artifacts stay portable."}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given a running lane and the `dispatch stop` grammar, when the operator passes `--cause peak-window --until <iso>` (accepted unchanged), `--cause owner-hold` (accepted, `--until` refused), `--cause maintenance --until <iso>` (accepted) or any other cause value, then the accepted causes parse to the closed `DispatchStopCause` set with the declared `--until` rules, the unknown cause is refused with the typed `input.value.rejected` error at the grammar boundary before any lane is read, and `--all` combined with a `<ref>` positional is refused at the same boundary."}
+  - {id: "AC-02", type: "example", statement: "Given a live lane and `dispatch stop <ref> --cause owner-hold`, when the command runs, then the bounded-grace stop parks the lane the way the peak park does with cause `owner-hold` and the closed preservation classification, the lane record and `dispatch status` show the park with cause and no end, the change capsule gains exactly one `delivery.paused` frame with `cause: owner-hold` and no `until`, and `brief change <ref>` prints the open pause."}
+  - {id: "AC-03", type: "example", statement: "Given several live lanes of the product and `dispatch stop --all --cause maintenance --until <iso>`, when the command ends, then every parkable live lane is parked through the delivered bounded-grace stop, each lane the engine leaves running is reported with its closed reason (`commit-in-flight` or `harness-cannot-preserve`), exactly one line per live lane is printed, and no process is signalled that the report says is running."}
+  - {id: "AC-04", type: "example", statement: "Given lanes parked for `maintenance` with a declared end, when the end passes — observed by the owning invocation's wait, read-time expiry, or a daemon that starts after the window has ended — then each parked lane resumes with its session state preserved where the harness can preserve it and routes to the delivered interrupted-lane recovery where it cannot with the preservation verdict recorded, and the change capsule gains exactly one `delivery.resumed` frame closing each pause."}
+  - {id: "AC-05", type: "example", statement: "Given a lane parked with cause `owner-hold`, when a peak window opens, when a daemon restarts, and when every automatic resume and recovery path runs, then the lane stays parked with its park record byte-unchanged, and only the operator's explicit resume closes the pause with a `delivery.resumed` frame carrying `resumedBy: operator`."}
+  - {id: "AC-06", type: "example", statement: "Given any lane park episode of the closed lane-episode causes (`peak-window`, `quota-exhausted`, `balance-below-floor`, `owner-hold`, `maintenance`) for a change ref, when it parks and later resumes, then the ref's capsule `events.jsonl` gains exactly one `delivery.paused` and one `delivery.resumed` frame under one episode id in the additive v6 envelope with the `dispatch` writer, older capsules parse byte-identically with no migration, a failed append discloses beside the unchanged command outcome, and a ref with no change folder discloses the classified absence instead of writing elsewhere."}
+  - {id: "AC-07", type: "example", statement: "Given an open pause on a change, when `brief change <ref>` and `lanes show <ref>` render, then both print the open pause with its cause and start (and the declared end where there is one) while every delivered section and line stays unchanged, and with no pause standing both surfaces render byte-identically to the delivered output."}
+  - {id: "AC-08", type: "example", statement: "Given a paused span on a lane, when `lanes` renders the lane for any cause, then the span is carried as parked time with the `parked:<cause>` reason and the additive open-pause fact (cause, start, declared end where there is one), including the new `parked:maintenance` rendering beside the delivered causes."}
+  - {id: "AC-09", type: "example", statement: "Given a paused span and `metrics --ref <ref>`, when the statistics report is read, then it carries one additive bounded wait entry with the pause cause and whole seconds, reads a classified absence when no pause stands, adds no new command or export verb, and every delivered metrics member and line is unchanged."}
+  - {id: "AC-10", type: "example", statement: "Given the landed peak park (GH-413), its recovery (GH-545), lane survival (GH-417), seat switching (GH-421) and the delivered quota/balance parks, when their delivered suites run over the completed change, then they stay green and the peak-window command grammar, episode frames, preservation routing and byte-identical surfaces are unchanged."}
+  - {id: "AC-11", type: "example", statement: "Given the delivered change, when the operator guide and the affected current-truth spec pages are read, then the guide carries a \"Pausing delivery\" section, `feature-peak-pausing.md` no longer states that `dispatch stop` stays `peak-window`-only, the dispatch-engine, event-taxonomy, capsule, brief, board, scheduling-engine, status-digest and metrics pages state the delivered cause set, report lines, capsule kinds/writer and resume rules, and `tests/checks/doc-conformance.test.ts` exits 0 with every required phrase preserved."}
+  - {id: "AC-12", type: "property", statement: "With `data` active, the executor `acceptance-author` phase writes the declared acceptance test `tests/acceptance/gh-557-pause-by-cause.acceptance.test.ts` before any coder phase edits source; the acceptance vectors cover the owner-hold park and its records, the `--all` report truthfulness, the end-of-window resume with preservation, the owner-hold precedence across a window opening and a daemon restart, the capsule pause and its end in a closed-out change's record, and the unknown-cause typed refusal; the acceptance cases are expected-red on base and green after the coder phases, and no coder phase edits the declared acceptance test path."}
+  - {id: "AC-13", type: "example", statement: "Given the delivered change, when the release boundary runs, then `.changeset/gh-557-pause-delivery-by-cause-minor.md` declares the five fixed packages at minor with a non-empty body naming the rollback, and the aggregate `ts-aggregate` gate passes with the changeset present."}
+facts:
+  - {id: "VFACT-01", statement: "The `dispatch stop` cause is the literal type `\"peak-window\"` on the operator stop contract and the stop request; no other cause exists.",
+     check: {kind: "read", target: ["packages/core/src/contracts/dispatch-operator.ts", "packages/core/src/contracts/dispatch.ts"], observed: "dispatch-operator.ts line 358 declares the stop request `readonly cause: \"peak-window\"` (GH-413 DM-8); dispatch.ts line 495 declares `cause: \"peak-window\"`; no `owner-hold` or `maintenance` member exists on either type."}}
+  - {id: "VFACT-02", statement: "The stop grammar refuses any non-`peak-window` cause and a missing or non-canonical end at the grammar boundary before any lane read, and the CLI handler wires the one literal cause.",
+     check: {kind: "read", target: ["doc/spec/features/feature-dispatch-engine.md", "packages/cli/src/commands/dispatch.ts"], observed: "feature-dispatch-engine.md line 118 states any other cause or a missing end is `input.value.rejected` at the grammar boundary before any lane read; dispatch.ts line 646 calls the stop runtime with `cause: \"peak-window\"`."}}
+  - {id: "VFACT-03", statement: "The owner hold is a marker file or environment value resolved on a poll, not a command: the marker `owner-hold` at the brand-derived state root or the `<PREFIX>_OWNER_HOLD` environment value, default poll interval 300 seconds, bounded to 3,600, marker bytes 4,096, reason 160 characters, sources `env` and `marker`.",
+     check: {kind: "read", target: "packages/core/src/contracts/owner-hold.ts", observed: "OWNER_HOLD_ENV_SUFFIX is OWNER_HOLD, OWNER_HOLD_MARKER_NAME is owner-hold, OWNER_HOLD_DEFAULT_POLL_SECONDS is 300, OWNER_HOLD_MAX_POLL_SECONDS is 3600, OWNER_HOLD_MIN_POLL_SECONDS is 1, OWNER_HOLD_MAX_MARKER_BYTES is 4096, OWNER_HOLD_MAX_REASON_CHARS is 160, OWNER_HOLD_SOURCES is [env, marker]."}}
+  - {id: "VFACT-04", statement: "The change capsule `events.jsonl` is the change folder's own event log under envelope v5 with the closed seventeen-kind and eight-writer vocabularies, per-capsule sequences and event keys, per-capsule append locking, torn-tail refusal, the `capsule.opened` first-event rule and non-gating appends; no pause kind and no dispatch writer exist.",
+     check: {kind: "read", target: ["packages/core/src/contracts/capsule.ts", "doc/spec/features/feature-capsule.md"], observed: "CAPSULE_EVENT_KINDS lists seventeen kinds ending `archive.created`; CAPSULE_WRITERS lists eight ending `archive`; CAPSULE_SCHEMA_ID is delivery.capsule.event.v5; the spec states one writer identity per kind, non-gating appends disclosed beside the command outcome, and the v1–v4 reader acceptance precedent."}}
+  - {id: "VFACT-05", statement: "The state layer's change-shard routing is a closed set (16 change-shard kinds inside a routed count of 65), so recording the pause in the state-layer change shard would extend a closed routing vocabulary, while the capsule is the change folder's own file the brief and closeout already read.",
+     check: {kind: "read", target: "doc/spec/features/feature-state-layer.md", observed: "Lines 109–117: STATE_CHANGE_SHARD_KINDS holds 16 change-shard kinds, STATE_ROUTED_KIND_COUNT is 65, routing is a pure function of the record kind, and the capsule's events.jsonl stays a file-path read beside the shard that the service neither reads nor writes."}}
+  - {id: "VFACT-06", statement: "The queue park cause vocabulary is the closed eight-cause set with a declared cause-to-condition mapping: `peak-window`, `quota-exhausted` and `liveness-stall` ride the expiry-carrying `provider-window` condition, `owner-hold` rides the no-expiry `preemption` condition, `balance-below-floor` rides `provider-quota`; `maintenance` does not exist.",
+     check: {kind: "read", target: "packages/core/src/contracts/queue.ts", observed: "QUEUE_PARK_CAUSES lists provider-window, provider-quota, preempted-for-close-item, peak-window, owner-hold, liveness-stall, quota-exhausted, balance-below-floor; QUEUE_PARK_CAUSE_CONDITION_PAIRS maps peak-window/quota-exhausted/liveness-stall to provider-window, owner-hold to preemption, balance-below-floor to provider-quota."}}
+  - {id: "VFACT-07", statement: "The delivered resume is preservation-routed at the recorded end observed by read-time expiry: `preserved` resumes the session, `session-state-not-preserved` routes to the interrupted-lane recovery, a `dispatch stop` park hands off through the owning invocation's withhold and resumes at the recorded end, and an active owner hold outranks window-end resume.",
+     check: {kind: "read", target: ["doc/spec/features/feature-peak-pausing.md", "doc/spec/features/feature-dispatch-engine.md"], observed: "feature-peak-pausing.md sections 4–5 state the read-time expiry resume, the preservation routing and the owner-hold precedence (`queue.precondition.unmet` with reason owner-hold defers the resume); feature-dispatch-engine.md step 9 states the withhold re-read of the park record before classification."}}
+  - {id: "VFACT-08", statement: "`brief change <ref>` reads the change's folded state from the capsule events and the delivery registry, so capsule pause frames are readable by the brief with no new read path.",
+     check: {kind: "read", target: "doc/spec/features/feature-brief.md", observed: "Line 56: `brief change <ref>` reads the change's folded state from the capsule events and the delivery registry through the size-fresh indexed state read, and it writes nothing."}}
+  - {id: "VFACT-09", statement: "GH-368 (delivery history and statistics export) is an open M4 pool ticket — the master plan §6.6 pool lists it M4 and the M4 schedule queues it S6 after GH-367 — with no delivered export; the metrics statistics report is today's only statistics surface, carrying the measurement-baseline cost record, and it has no wait or pause attribution today.",
+     check: {kind: "read", target: ["doc/planning/oss-tooling/delivery-master-plan.md", "doc/planning/oss-tooling/milestones/m4/schedule.md", "doc/spec/features/feature-metrics.md", "packages/core/src/contracts/metrics.ts"], observed: "Master plan §6.6 pool row GH-368 Delivery history and statistics export carries milestone M4 and line 558 pins the future export to add the measurement-baseline cost record; the M4 schedule queues S6 History export (GH-368) after S5 and orders GH-368 after GH-367 in the lane list; feature-metrics.md related_changes omits GH-368; MetricsReport and MetricsDispatch carry no wait, park or pause member and METRICS_BASELINE_UNREADABLE_CODE names the baseline cost record."}}
+  - {id: "VFACT-10", statement: "The operator guide carries seven numbered sections and no \"Pausing delivery\" section, while it already documents the peak pause and the `dispatch stop` request.",
+     check: {kind: "read", target: "doc/guides/engine-first-operations.md", observed: "Headings are 1. Daily engine-first operation, 2. Inspecting one delivery, 3. Reading the gate, 4. Flipping a repository and reversing the flip, 5. The shell fallback, 6. Declared residuals, 7. Engine-owned landing; lines 257–313 cover the peak pause and `dispatch stop` with the delivered peak-window-only grammar; no pausing-delivery section exists."}}
+  - {id: "VFACT-11", statement: "The current-truth peak-pausing spec states `dispatch stop` stays `peak-window`-only and the event-taxonomy spec states the operator stop admits the `peak-window` cause only — both are contradicted by this change and must be reconciled.",
+     check: {kind: "read", target: ["doc/spec/features/feature-peak-pausing.md", "doc/spec/features/feature-event-taxonomy.md"], observed: "feature-peak-pausing.md line 36 reads the condition lookup...and `dispatch stop` stays `peak-window`-only; feature-event-taxonomy.md lines 183–184 state the operator stop `dispatch stop <ref>` admits the `peak-window` cause only."}}
+  - {id: "VFACT-12", statement: "Every extended test file exists on the base tree and is base-green, so every cited verify command passes on the merge base while the new assertions are added additively.",
+     check: {kind: "command", target: "bun test tests/behaviour/dispatch-stop-cause.test.ts tests/behaviour/dispatch-stop.test.ts tests/behaviour/dispatch-peak-owner-hold.test.ts tests/behaviour/queue-hold-park-resume.test.ts tests/behaviour/capsule-append.test.ts tests/behaviour/capsule-reader.test.ts tests/behaviour/brief-change-state.test.ts tests/behaviour/board-lanes.test.ts tests/behaviour/metrics-report.test.ts tests/behaviour/dispatch-peak-resume.test.ts tests/behaviour/daemon-peak-window-resume.test.ts tests/behaviour/dispatch-peak-byte-identical.test.ts", observed: "Exit 0 on the base tree at main-tools tip e3be32e71 on 2026-12-31: 90 pass, 0 fail across the 12 named files."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "Where does the pause land so the change's own record shows the wait — the capsule event log or the state-layer change shard?", choice: "The change capsule `events.jsonl`: envelope v6 additive over v5 with two new kinds `delivery.paused` and `delivery.resumed` and the ninth writer identity `dispatch`; the state layer gains no record kind, routing entry or schema bump. The park producers (operator stop, owning invocation's watch, daemon watch/recovery) call one shared pause-frame producer beside the delivered park-record write and recovery paths, appending to the parked ref's own capsule with non-gating disclosure, a classified `capsule.folder-absent` disclosure when the folder is absent, and no other change's capsule ever written.",
+   why: "The ticket's evidence counts events held in change folders (43 folders, 5,039 events, no pause kind) and requires the change's own record to show the wait after closeout; the capsule is that file, `brief change` already reads it (VFACT-08) and closeout carries it; the state-layer change shard is a closed 16-kind routing vocabulary inside a routed count of 65 (VFACT-05) and sits under the host state root rather than the change folder, so it would not be the change's own record; the v6 additive bump follows the delivered v2/v3/v4/v5 precedents that each added kinds and one writer without migration.", consequences: ["Capsule vocabulary grows 17→19 kinds and 8→9 writers; the reader keeps accepting v1–v5 and never rewrites an older capsule", "A failed capsule append discloses beside the unchanged stop/resume outcome and never gates it; a ref without a change folder discloses `capsule.folder-absent` and writes nothing elsewhere", "`liveness-stall` and queue-entry condition parks keep emitting nothing (NG-05), mirroring the event-taxonomy rule", "Closeout, brief and the capsule bounds keep their delivered rules with the two new payload key sets declared once"], status: "accepted"}
+  - {id: "DEC-02", question: "How do the three command causes map onto the closed park vocabulary without breaking the delivered cause–writer pairs?", choice: "`DispatchStopCause` becomes the closed union `peak-window | owner-hold | maintenance`; `maintenance` is appended to `QUEUE_PARK_CAUSES` as the ninth cause mapped to the expiry-carrying condition type with `until` at the operator-declared end, and `owner-hold` parks ride the delivered no-expiry `preemption` condition exactly as the operator release writer's owner-hold parks do; the writers of `owner-hold` and `maintenance` lane parks are the delivered `dispatch stop` path only; `STATUS_LANE_PARK_REASONS` and `BOARD_PARKED_REASONS` gain `parked:maintenance`; the `queue release --park` operator grammar keeps refusing `maintenance` by name as it refuses `liveness-stall`, and every delivered pair round-trips unchanged.",
+   why: "The ticket demands a closed cause set on the command with a declared end for maintenance and no end for owner-hold; reusing the delivered condition types means no new condition type, no schema bump and no new clear/recovery rule, while keeping the release grammar closed prevents a second unreviewed writer path for the new cause (the ticket names `dispatch stop` as the pause command).", consequences: ["`maintenance` renders `parked:maintenance` in lanes, status and board beside the delivered causes", "The release command refuses `maintenance` by name, so the operator release path cannot write a maintenance park (OQ-02 records the later option)", "An unknown cause on the command is refused with the delivered typed grammar identity before any lane read, byte-identical to the delivered refusal shape", "The read-time owner-hold gate (marker/env, 300-second default poll) stays a gate that writes no park record; the command-written owner-hold park is a park record like the release writer's"], status: "accepted"}
+  - {id: "DEC-03", question: "What resumes a parked lane for each cause, and what may never resume it?", choice: "`maintenance` resumes at its declared `--until` end exactly as a peak park does: the owning invocation's wait and the read-time expiry route by preservation classification (`preserved` resumes the session; `session-state-not-preserved` routes to the delivered interrupted-lane recovery with the preservation verdict recorded), and additionally a daemon that starts after a maintenance window has ended resumes the lanes it finds parked for that window; `owner-hold` is resumed by the operator only — no window opening, no daemon restart and no automatic recovery pass closes an `owner-hold` park, and the operator's explicit resume (the delivered resume admission) closes the pause; `peak-window` and the quota/balance resume rules stay as delivered. Every close writes the `delivery.resumed` frame with `resumedBy` from the closed set `operator | window-end | daemon-recovery`.",
+   why: "The ticket requires the declared-end resume as the peak park does, the daemon-start recovery for a host that was down across the window, and an owner-hold that survives both a window opening and a restart until the operator acts; routing the new cause through the delivered preservation-routed resume avoids a second resume engine, and the owner-hold precedence extends the delivered rule that a hold outranks window-end resume.", consequences: ["A daemon restart after a maintenance window end resumes only maintenance and expiry-passed peak/quota parks, never owner-hold", "The owner-hold park record stays byte-unchanged until the operator resumes; the resume writes the resumed capsule frame with `resumedBy: operator`", "A `session-state-not-preserved` maintenance resume consumes one restart ordinal under the delivered budget-only admission with terminal exhaustion as the only refusal, as delivered", "Peak-window parks resume only at their recorded window end, unchanged"], status: "accepted"}
+  - {id: "DEC-04", question: "How does `dispatch stop --all` keep its report truthful against its own acts?", choice: "The `--all` form enumerates the product's live lanes and decides each lane before any signal: a parkable lane receives the bounded-grace stop through the same stop-composition engine as the single-ref stop and is reported parked; a lane the engine leaves running is reported with its reason from the closed set `commit-in-flight` (a commit is in flight for that lane) or `harness-cannot-preserve` (the selected harness declares no terminate capability or cannot preserve the session); the report prints exactly one line per live lane after the decisions, so nothing is signalled that the report says is running; already-parked, terminal and unresolvable lanes answer with their delivered classifications and add no line beyond their delivered answers.",
+   why: "The ticket's done-when requires one line per live lane and that nothing is signalled that the report says is running; deciding before signalling per lane makes the report a record of the acts rather than an intention, and reusing the single-ref engine keeps the targeting, grace and safety rules (never a server-shaped process, exact-identity matching) delivered rather than duplicated.", consequences: ["A terminate-less harness lane (for example a Claude Code adapter lane) is reported `harness-cannot-preserve` and is never signalled", "A lane whose commit is in flight is reported `commit-in-flight` and keeps running through the pause", "The per-lane park writes the same park record, preservation classification and episode frames as the single-ref stop, plus the capsule pause frame", "The `--all` form and a `<ref>` positional are mutually exclusive at the grammar boundary"], status: "accepted"}
+  - {id: "DEC-05", question: "How does the paused span reach today's statistics surface — the carrier a later GH-368 export reads — with its cause?", choice: "Today's only statistics surface is the `metrics --ref <ref>` report (carrying ticket timings, spend, durations and the measurement-baseline cost record): it gains one additive bounded wait entry projected from the same durable park records — cause and whole seconds from park start to close — with a classified absence when no pause stands, read once per `metrics --ref` invocation through the additive `readParks` composition seam with the fold performing no reads of its own; the lanes surfaces carry the same span as parked time with the open-pause fact; no new command, export verb or second export artifact is added, and the additive entry is the carrier a later GH-368 export (an open M4 pool ticket, not a delivered surface) reads.",
+   why: "The repository has no separate `history` command family and GH-368 (the delivery history and statistics export) is an open M4 pool ticket — master plan §6.6 pool, M4 schedule S6 after GH-367 — so no delivered export exists to answer; the metrics report is the only statistics surface today (VFACT-09) and it has no wait attribution, so an additive entry projected from the park records answers the ticket's accounting item without a new surface and is the carrier the later GH-368 export reads, per OQ-01's default; OQ-01 records the owner's later option for a dedicated export artifact.", consequences: ["The wait entry renders the cause verbatim from the closed park cause set and never fabricates seconds when a park record lacks a close", "A change with no pause reads a classified absence and every delivered metrics member stays unchanged", "The lanes pause fact and the metrics wait entry read the same durable park records, so the two surfaces cannot disagree"], status: "accepted"}
+  - {id: "DEC-06", question: "How are the proofs structured so preflight stays green on the base tree while the new behavior is proven red-on-base?", choice: "Every cited `cmd-*` vector names an existing base-green suite and extends it additively with `GH-557`-named cases (VFACT-12 verified 90 passing tests across the 12 named files on the base tree); the acceptance test file `tests/acceptance/gh-557-pause-by-cause.acceptance.test.ts` is new, written first by the `acceptance-author` PH-01, never cited in any base-run verify command and executed by the PH-01 inline run and the final aggregate; the PH-01 verify slot is the repository gate `ts-typecheck`; the final phase adds the five-package minor changeset with the rollback body and runs the `ts-aggregate` gate; consumer suites that pin the closed vocabularies are listed in `impactAnswers`.",
+   why: "Preflight executes every cited command on the base tree, so a brand-new cited path would fail there; extending delivered suites keeps the cited commands base-green while the added cases are red on base and green after the coder phases, which is the delivered GH-581/GH-417 pattern; the changeset is required because packages/core changes are release-affecting, and the rollback body discharges the irreversible add-on.", consequences: ["New assertions live inside existing files named in the phase paths, and the suite commands fail when a file is absent", "The acceptance file's cases are red on base and green after the coder phases with no coder edit to it", "The aggregate gate covers the whole battery including the new acceptance file at the final phase"], status: "accepted"}
+  - {id: "DEC-07", question: "How does the change respect the live lanes that may hold shared doc and code paths?", choice: "The phases declare only the paths this change needs (ten doc pages including the operator guide, the core contracts and domain files named per phase, and the extended test files); on a hard lock on a path a phase must write, the coder publishes a typed blocker naming the path and the holder rather than bypassing it, and the doc-syncer phase runs after the implementation phases so reconciliation lands only on delivered behavior; every change artifact stays portable with no absolute host path and commit messages carry no foreign tracker reference.",
+   why: "The ticket brief notes live lanes GH-340, GH-402 and GH-592 may hold shared doc paths; declaring the minimal needed set keeps overlap small, the typed blocker is the delivered conflict path, and portability is a repository rule for change artifacts.", consequences: ["A hard lock stalls the phase with a typed blocker instead of a bypass", "The doc reconciliation reads the delivered behavior from the landed implementation phases only", "No artifact carries a host-specific path or a foreign tracker reference"], status: "accepted"}
+  openQuestions:
+  - {id: "OQ-01", question: "Should a later change add a dedicated delivery-history export artifact beyond the metrics statistics report?",
+   default: "Not in this change: the additive metrics wait entry with its cause answers the GH-368 accounting item from the durable park records; a dedicated export artifact (schema, retention, importer) is left to a later change if the owner asks for one."}
+  - {id: "OQ-02", question: "Should the `queue release --park` operator grammar later admit `maintenance` so an operator can pre-park a queue entry for a declared window?",
+   default: "Not in this change: `maintenance` is refused by name on the release path and its only writer is `dispatch stop` on a live lane; admitting it to the release grammar is a separate owner decision because it would add a second writer of the new cause."}
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "The `dispatch stop` grammar admits exactly the closed three-cause set with the declared `--until` rules and refuses an unknown cause, a cause/`--until` mismatch and an `--all` form combined with a `<ref>` positional at the grammar boundary before any lane read.", observable: "Parse and validation results of the `dispatch stop` grammar over `--cause peak-window --until <iso>`, `--cause owner-hold` (with and without `--until`), `--cause maintenance` (with and without `--until`), an unknown cause value, and `--all` combined with a `<ref>` positional, with the lane-read recording of the runtime.", predicate: "`peak-window` parses unchanged with a required canonical or exact-millisecond `--until` and a past or non-canonical end refused as delivered; `owner-hold` parses without `--until` and refuses `--until`; `maintenance` requires `--until` and refuses its absence; every other cause value, the owner-hold `--until` and the maintenance missing end are refused with the typed `input.value.rejected` error naming the field before any lane read occurs (the runtime records no lane read on refusal); `--all` with a `<ref>` positional is refused at the same boundary.", method: "test", notProven: "A live lane park — grammar only here; the park behavior is PROOF-02 and PROOF-03.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "An `owner-hold` stop parks a live lane the way the peak park does and the lane record, the change capsule and `brief change` all say so with the cause and no end.", observable: "The park record, lane/status read, the ref's capsule `events.jsonl` frames and the `brief change <ref>` render after `dispatch stop <ref> --cause owner-hold` over a fixture with a live lane.", predicate: "The bounded-grace stop parks the lane with cause `owner-hold`, the closed preservation classification and no `until`; `dispatch status` and the lane record show the park with the cause and no end; the change capsule gains exactly one `delivery.paused` frame with `cause: owner-hold`, a `startedAt`, an `episodeId` and no `until` under the `dispatch` writer in the v6 envelope; `brief change <ref>` prints the open pause; no `delivery.resumed` frame exists while the pause stands.", method: "test", notProven: "A real signal to a live host process — the fixture harness proves the park, record and surface behavior; stop safety mechanics stay covered by the delivered stop suites.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "`dispatch stop --all --cause maintenance --until <iso>` parks each live lane of the product through the delivered engine and ends with one truthful line per live lane, signalling nothing the report says is running.", observable: "The per-lane decision record, the signal log and the printed report of `dispatch stop --all --cause maintenance --until <iso>` over a fixture with parkable lanes, a lane with a commit in flight and a lane on a terminate-less harness.", predicate: "Every parkable live lane is parked through the bounded-grace stop with cause `maintenance` and `until` at the declared end; the commit-in-flight lane is reported `commit-in-flight` and receives no signal; the terminate-less-harness lane is reported `harness-cannot-preserve` and receives no signal; the report prints exactly one line per live lane naming parked or the closed left-running reason; the signal log contains no target the report says is running.", method: "test", notProven: "A host with more live lanes than the fixture or a real provider-side commit race; the fixture proves the decision-before-signal ordering and the closed reasons.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "A `maintenance` park resumes at its declared end with preservation routing and closes the pause in the change capsule, from the owning invocation's wait, read-time expiry or a daemon start after the end.", observable: "The resume outcomes, preservation classifications and the ref's capsule frames after the declared end passes under the owning invocation, under read-time expiry without an owner, and under a daemon start after the end.", predicate: "At or after the declared end each parked lane resumes: a `preserved` park resumes the session with no restart ordinal and a `delivery.resumed` frame with `resumedBy: window-end`; a `session-state-not-preserved` park routes to the delivered interrupted-lane recovery consuming one ordinal under the budget-only admission with the preservation verdict recorded; a daemon that starts after the window has ended resumes the lanes it finds parked for that window through the same routing; exactly one `delivery.resumed` frame per episode lands and no resume happens before the declared end.", method: "test", notProven: "A multi-day real maintenance window or a host that was down beyond the daemon's own records; the fixtures prove the end-instant routing, the daemon-start recovery and the frame closure.", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "A lane parked `owner-hold` stays parked through a peak window opening, a daemon restart and every automatic resume path, and only the operator's explicit resume closes it.", observable: "The park record bytes and lane state after a window opening, after a daemon restart, after the automatic recovery and resume passes, and after the operator's explicit resume, with the capsule frames.", predicate: "The `owner-hold` park record stays byte-unchanged and the lane stays parked after a peak window opens and after a daemon restart; no window-end, daemon-start or recovery pass closes an `owner-hold` park and no `delivery.resumed` frame is written by any automatic path; the operator's explicit resume closes the park and writes one `delivery.resumed` frame with `resumedBy: operator`.", method: "test", notProven: "Every exotic automatic path beyond the delivered window-end resume, daemon-start recovery pass and park-recovery pass named in the predicate; those are the delivered automatic paths.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "Every lane park episode of the closed lane-episode causes writes exactly one `delivery.paused` frame and its resume closes with exactly one `delivery.resumed` frame in the ref's own capsule under the additive v6 envelope with the `dispatch` writer, with older capsules byte-identical and failures disclosed non-gating.", observable: "The ref's capsule `events.jsonl` frames, the append-failure disclosure and the folder-absent disclosure after park and resume episodes for each cause, plus the reader's results over delivered v1–v5 capsules.", predicate: "Each episode appends exactly one `delivery.paused` (required `cause`, `startedAt`, `episodeId`; optional `until`) and exactly one `delivery.resumed` (required `episodeId`, `endedAt`, `resumedBy`; optional `preservation`) under one episode id with per-capsule sequences, deterministic event keys and the `dispatch` writer in the v6 envelope; a delivered v1–v5 capsule parses byte-identically with no rewrite; a failed append discloses beside the unchanged command outcome and writes no partial frame; a ref with no change folder discloses the classified `capsule.folder-absent` absence and writes no capsule elsewhere; no `delivery.paused` frame lands for `liveness-stall` or a queue-entry condition park.", method: "test", notProven: "A capsule on a read-only host or concurrent writers beyond the delivered per-capsule append lock, which stays unchanged.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-07", establishes: "`brief change <ref>` and `lanes show <ref>` print an open pause with cause and start (and the declared end where there is one) and stay byte-identical with no pause standing.", observable: "The `brief change <ref>` render and the `lanes show <ref>` payload and human lines with an open pause, with a closed pause and with no pause at all.", predicate: "With an open pause both surfaces print the cause and start (and the `until` where the park carries one) while every delivered section and line stays unchanged; with the pause closed the open-pause line no longer renders while the delivered record of the span stays; with no pause both surfaces render byte-identically to the delivered output.", method: "test", notProven: "Rendering of surfaces outside the two named ones; the board and status rendering is covered in PROOF-08's cause-set pinning.", test: "TC-07", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-08", criterion: "AC-08", establishes: "A paused span is parked time in `lanes` for every cause with the `parked:<cause>` rendering and the additive open-pause fact, including `parked:maintenance` beside the delivered causes.", observable: "The lanes payload and human render for a lane parked under each of `peak-window`, `owner-hold`, `maintenance`, `quota-exhausted` and `balance-below-floor`, with the span start and declared end.", predicate: "Each parked lane renders `parked:<cause>` for its cause including the new `parked:maintenance`; the lanes payload carries the additive open-pause fact (cause, start, declared end where there is one) and the parked-time attribution of the span; a lane with no pause renders exactly the delivered payload and lines; the closed reason sets in status and board carry `parked:maintenance` beside the delivered reasons with no delivered value removed.", method: "test", notProven: "Clock-skew across hosts; the parked time is derived from the park record's own recorded instants on the injected clock.", test: "TC-08", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-09", criterion: "AC-09", establishes: "The metrics statistics report carries one additive bounded wait entry with the pause cause and whole seconds, reads a classified absence with no pause, and every delivered member stays unchanged.", observable: "The `metrics --ref <ref>` report over a change with a closed pause span, a change with no pause, and a park record without a close.", predicate: "With a closed pause the report carries one additive wait entry naming the cause verbatim and the whole seconds from park start to close; with no pause the entry is a classified absence, never a fabricated zero; a park record without a close yields no seconds fabrication; every delivered `MetricsReport` and `MetricsDispatch` member and line is unchanged and no new command or export verb exists.", method: "test", notProven: "A live telemetry join beyond the park-record projection; the wait entry reads the durable park records, not telemetry.", test: "TC-09", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-10", criterion: "AC-10", establishes: "The landed peak park, its recovery, lane survival, seat switching and the delivered quota/balance parks keep their delivered behavior with their suites green and the peak-window grammar and surfaces byte-identical.", observable: "The delivered byte-identical, parity, determinism, standing-park, stop-grace, stop-safety, stop-handoff and stop-race suites and the daemon peak-window suites run over the completed change.", predicate: "The byte-identical and parity suites pass unchanged, the stop-safety, stop-handoff, stop-race and standing-park suites pass, and the peak-window command grammar, episode frames, preservation routing and grace bounds read as delivered; no delivered assertion is weakened or removed.", method: "test", notProven: "Behavior of suites outside the named delivered ones, which the aggregate gate covers at the final phase.", test: "TC-10", expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-11", criterion: "AC-11", establishes: "The operator guide gains the \"Pausing delivery\" section, the peak-window-only sentence is reconciled, and the affected current-truth pages state the delivered behavior with doc-conformance green.", observable: "The reconciled text of doc/guides/engine-first-operations.md and the nine spec pages, and the `tests/checks/doc-conformance.test.ts` assertions over them.", predicate: "The guide carries a \"Pausing delivery\" section stating the three causes, `--all`, the report lines, the owner-hold operator-only resume and where the pause is recorded; `feature-peak-pausing.md` no longer states `dispatch stop` stays `peak-window`-only; the dispatch-engine page states the extended grammar and `--all`; the event-taxonomy page states the pause episode producers and causes; the capsule page states the v6 envelope, the two kinds, the `dispatch` writer and their payload key sets; the brief, board, scheduling-engine, status-digest and metrics pages state the open-pause surfaces, the `parked:maintenance` reason and the wait entry; `tests/checks/doc-conformance.test.ts` exits 0 with every required phrase preserved.", method: "test", notProven: "A manual editorial read beyond the pinned phrases; the conformance suite pins the statements.", test: "TC-11", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-12", criterion: "AC-12", establishes: "With `data` active, the acceptance-author writes the declared acceptance test first, covering the done-when items, expected-red on base and green after the coder phases with no coder edit to it.", observable: "`tests/acceptance/gh-557-pause-by-cause.acceptance.test.ts` written in PH-01 before any coder phase, its inline base run, and its result after the coder phases.", predicate: "PH-01 writes the acceptance vectors for the owner-hold park and its records, the `--all` report truthfulness, the end-of-window resume with preservation, the owner-hold precedence across a window opening and a daemon restart, the capsule pause and its end in a closed-out change's record, and the unknown-cause typed refusal, plus one concurrency rehearsal of a stop and a resume appending to the same capsule under the append lock; on base the new cases fail and after the coder phases they pass; no coder phase edits the declared acceptance test path.", method: "test", notProven: "Every host-specific behavior beyond the fixture harnesses; the acceptance file pins the done-when behavior, not host systemd or provider internals.", test: "TC-12", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-13", criterion: "AC-13", establishes: "The release boundary holds: the five-package minor changeset with the rollback body is present and the aggregate gate passes over the delivered change.", observable: "The recorded `ts-aggregate` gate outcome (`pnpm check`, including changeset-precheck, lint, format, typecheck, boundaries, tests and plugin currency) over the completed branch and the changeset file.", predicate: "`.changeset/gh-557-pause-delivery-by-cause-minor.md` declares exactly `@delivery-os/core`, `@delivery-os/adapters`, `@delivery-os/cli`, `@delivery-os/mcp` and `@delivery-os/opencode` at minor with a non-empty body naming the rollback and `@delivery-os/testkit` absent; the lifecycle quality-gates record for GH-557 from `jaiship verify gates GH-557 --quality-gates` confirms the aggregate `ts-aggregate` gate exits 0 with the changeset present; the result is confirmed by the gates-state record rather than an obligation run because the aggregate gate is off the merge-base command policy allowlist.", method: "command", notProven: "An obligation-run leg: the full aggregate gate is off the merge-base command policy allowlist and is confirmed by the lifecycle quality-gates outcome instead of an obligation run; a CI environment difference outside the repository gates is also not proven.", command: {gate: "ts-aggregate"}, expectedOnBase: "green", requiredForMerge: false}
+  tests:
+    - {id: "TC-01", path: "tests/behaviour/dispatch-stop-cause.test.ts", case: "GH-557 the stop grammar admits peak-window (required canonical until), owner-hold (until refused) and maintenance (until required), refuses an unknown cause, a cause/until mismatch and --all with a ref at the grammar boundary before any lane read"}
+    - {id: "TC-02", path: "tests/behaviour/dispatch-stop.test.ts", case: "GH-557 dispatch stop --cause owner-hold parks a live lane with the preservation classification, the lane record and dispatch status show the park with cause and no end, the change capsule gains one delivery.paused frame with no until, and brief change prints the open pause"}
+    - {id: "TC-03", path: "tests/behaviour/dispatch-stop.test.ts", case: "GH-557 dispatch stop --all --cause maintenance --until parks each parkable live lane through the stop engine, reports commit-in-flight and harness-cannot-preserve lanes without signalling them, prints exactly one line per live lane and signals nothing the report says is running"}
+    - {id: "TC-04", path: "tests/behaviour/dispatch-peak-resume.test.ts", case: "GH-557 a maintenance park resumes at its declared end with preservation routing (preserved session resume; not-preserved recovery with the verdict recorded) and closes the pause with one delivery.resumed frame"}
+    - {id: "TC-05", path: "tests/behaviour/dispatch-peak-owner-hold.test.ts", case: "GH-557 an owner-hold park survives a peak window opening, a daemon restart and every automatic resume and recovery path byte-unchanged until the operator's explicit resume closes it with resumedBy operator"}
+    - {id: "TC-06", path: "tests/behaviour/capsule-append.test.ts", case: "GH-557 every lane park episode of the five lane-episode causes appends exactly one delivery.paused and its resume one delivery.resumed under the v6 envelope with the dispatch writer, delivered v1-v5 capsules parse byte-identically, append failure and folder-absent disclose non-gating, and liveness-stall or queue-condition parks write nothing"}
+    - {id: "TC-07", path: "tests/behaviour/brief-change-state.test.ts", case: "GH-557 brief change prints the open pause with cause, start and declared end where there is one, stays byte-identical with no pause, and drops the open line once the pause is closed"}
+    - {id: "TC-08", path: "tests/behaviour/board-lanes.test.ts", case: "GH-557 lanes render parked:<cause> with parked time and the additive open-pause fact for every cause including parked:maintenance, and status and board carry parked:maintenance beside the delivered reasons with none removed"}
+    - {id: "TC-09", path: "tests/behaviour/metrics-report.test.ts", case: "GH-557 the metrics report carries one additive wait entry with the pause cause and whole seconds from the park records, a classified absence with no pause, no fabrication without a close, and every delivered member unchanged"}
+    - {id: "TC-10", path: "tests/behaviour/dispatch-peak-byte-identical.test.ts", case: "the delivered peak-window stop grammar, episode frames and surfaces stay byte-identical over the completed change (companion parity, determinism, standing-park, stop-grace, stop-safety, stop-handoff, stop-race and daemon peak-window suites run in the phase verify commands)"}
+    - {id: "TC-11", path: "tests/checks/doc-conformance.test.ts", case: "GH-557 the operator guide Pausing delivery section, the reconciled peak-window-only sentence and the dispatch-engine, event-taxonomy, capsule, brief, board, scheduling-engine, status-digest and metrics page statements are pinned with every required phrase preserved"}
+    - {id: "TC-12", path: "tests/acceptance/gh-557-pause-by-cause.acceptance.test.ts", case: "GH-557 acceptance vectors written first by PH-01: owner-hold park and its records, --all report truthfulness, end-of-window resume with preservation, owner-hold precedence across window and restart, capsule pause and end in a closed-out change's record, unknown-cause typed refusal, and one stop/resume capsule concurrency rehearsal"}
+    - {id: "TC-13", path: "tests/structure/changeset-additivity.test.ts", case: "GH-557 the five-package minor changeset exists with a non-empty rollback body, testkit absent, and package versions unchanged from baseline"}
+    - {id: "TC-14", path: "tests/behaviour/dispatch-stop-refusal.test.ts", case: "GH-557 the delivered stop refusals (unknown ref, no live lane, absent session semantics) keep their classifications beside the new cause refusals"}
+    - {id: "TC-15", path: "tests/behaviour/capsule-reader.test.ts", case: "GH-557 the capsule reader accepts the v6 envelope with the two new kinds and the dispatch writer while v1-v5 capsules and their frames stay readable unchanged"}
+    - {id: "TC-16", path: "tests/behaviour/queue-hold-park-resume.test.ts", case: "GH-557 the hold park and resume precedence pins stay green with the command-written owner-hold park riding the delivered no-expiry condition beside the release-written one"}
+    - {id: "TC-17", path: "tests/behaviour/daemon-peak-window-resume.test.ts", case: "GH-557 the daemon-start recovery skips a ref whose lease is held by the owning invocation, resumes an orphan preserved session through a detached dispatch <ref> --resume-prompt child, routes a session-state-not-preserved orphan to interrupted-lane recovery with one restart ordinal, writes the recovery record and one daemon-recovery frame only after the spawn succeeds (nothing on spawn failure), and never touches owner-hold parks"}
+    - {id: "TC-18", path: "tests/behaviour/dispatch-peak-recovery.test.ts", case: "GH-557 the delivered park-recovery pass keeps its behavior for the delivered causes and routes the maintenance cause through the same recovery rules"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Write the pause acceptance tests first"
+      goal: "With `data` active, the executor `acceptance-author` phase writes `tests/acceptance/gh-557-pause-by-cause.acceptance.test.ts` before any coder phase edits source: command-level acceptance vectors for the owner-hold stop and its lane record, change capsule frame and brief render; the `--all` maintenance report truthfulness with nothing signalled that the report says running; the end-of-window resume with preservation routing and the resumed frame; the owner-hold precedence across a peak window opening and a daemon restart until the operator's resume; the capsule pause and its end visible in a closed-out change's record; the unknown-cause typed refusal; and one concurrency rehearsal of a stop and a resume appending to the same capsule under the delivered append lock; recorded expected-red on base with no source file edited in this phase."
+      criteria: ["AC-12"]
+      paths:
+        - {path: "tests/acceptance/gh-557-pause-by-cause.acceptance.test.ts", edit: "add"}
+      steps:
+        - id: "PH-01-S01"
+          action: "Write the acceptance vectors named in the phase goal into tests/acceptance/gh-557-pause-by-cause.acceptance.test.ts over the delivered fixture harnesses (fixture harness, capsule append, brief render surfaces), covering the six done-when behaviors and the capsule concurrency rehearsal; run the suite inline expected-red on base and record the result; edit no source file and no other test file."
+          verify: [{gate: "ts-typecheck"}]
+        - id: "PH-01-S02"
+          action: "Record the acceptance-author evidence: the suite's base run result with the expected-red cases per criterion, the declaration that no coder phase edits tests/acceptance/gh-557-pause-by-cause.acceptance.test.ts, and the mapping of each acceptance vector to its criterion (AC-02, AC-03, AC-04, AC-05, AC-06, AC-01)."
+          paths:
+            - {path: "tests/acceptance/gh-557-pause-by-cause.acceptance.test.ts", access: "read"}
+          verify: [{gate: "ts-typecheck"}]
+      verify: [{gate: "ts-typecheck"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+      executor: "acceptance-author"
+    - id: "PH-02"
+      title: "Extend the stop cause vocabulary and grammar"
+      goal: "The closed three-cause command set exists end to end: `DispatchStopCause` is the union `peak-window | owner-hold | maintenance` on the operator stop contract and the stop request, `maintenance` joins `QUEUE_PARK_CAUSES` as the ninth cause mapped to the expiry-carrying condition type with `until` at the declared end, `STATUS_LANE_PARK_REASONS` and `BOARD_PARKED_REASONS` carry `parked:maintenance` beside the delivered reasons with none removed, the CLI grammar admits `peak-window` unchanged (required canonical `--until`), `owner-hold` (refusing `--until`) and `maintenance` (requiring `--until`), refuses an unknown cause with the typed `input.value.rejected` error before any lane read, adds the `--all` flag mutually exclusive with a `<ref>` positional, and keeps the `queue release --park` grammar refusing `maintenance` by name; the delivered cause–writer pairs and refusal shapes round-trip unchanged."
+      criteria: ["AC-01"]
+      paths:
+        - "packages/core/src/contracts/dispatch-operator.ts"
+        - "packages/core/src/contracts/queue.ts"
+        - "packages/core/src/contracts/status.ts"
+        - "packages/core/src/contracts/owner-gate-sla.ts"
+        - "packages/cli/src/commands/dispatch.ts"
+        - "tests/behaviour/dispatch-stop-cause.test.ts"
+        - "tests/behaviour/dispatch-stop-refusal.test.ts"
+        - "packages/cli/src/commands/queue.ts"
+        - "tests/types/queue-scheduling.type-test.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "tests/structure/content-inventory.test.ts"
+        - "packages/cli/src/output/dispatch-text.ts"
+      steps:
+        - id: "PH-02-S01"
+          action: "Extend the contracts: widen the stop-request cause on `DispatchStopCause` (packages/core/src/contracts/dispatch-operator.ts) and the stop grammar types (packages/core/src/contracts/dispatch.ts) to the closed union with the declared `--until` rules per cause; append `maintenance` to `QUEUE_PARK_CAUSES` and add its `QUEUE_PARK_CAUSE_CONDITION_PAIRS` entry on the expiry-carrying condition type; add `parked:maintenance` to `STATUS_LANE_PARK_REASONS` (packages/core/src/contracts/status.ts) and `BOARD_PARKED_REASONS` (packages/core/src/contracts/owner-gate-sla.ts); keep every delivered member, pair and refusal shape unchanged."
+          paths:
+            - "packages/core/src/contracts/dispatch-operator.ts"
+            - "packages/core/src/contracts/queue.ts"
+            - "packages/core/src/contracts/status.ts"
+            - "packages/core/src/contracts/owner-gate-sla.ts"
+          verify: [{cite: "cmd-stop-cause"}, {cite: "cmd-typecheck"}]
+        - id: "PH-02-S02"
+          action: "Extend the `dispatch stop` grammar in packages/cli/src/commands/dispatch.ts: accept the three causes with their `--until` rules, refuse an unknown cause with the typed `input.value.rejected` error at the grammar boundary before any lane read (keeping the delivered missing-end and non-canonical-end reasons), add the `--all` flag mutually exclusive with a `<ref>` positional, and keep the `queue release --park` grammar refusing `maintenance` by name; verify the delivered refusals keep their classifications."
+          paths:
+            - "packages/cli/src/commands/dispatch.ts"
+          verify: [{cite: "cmd-stop-cause"}, {cite: "cmd-stop-refusal"}, {cite: "cmd-typecheck"}]
+        - id: "PH-02-S03"
+          action: "Extend tests/behaviour/dispatch-stop-cause.test.ts with the GH-557 grammar cases (accepted causes, `--until` rules, unknown-cause refusal before any lane read, `--all`/ref mutual exclusion) and tests/behaviour/dispatch-stop-refusal.test.ts with the new cause refusals beside the delivered ones; no delivered case is weakened."
+          paths:
+            - "tests/behaviour/dispatch-stop-cause.test.ts"
+            - "tests/behaviour/dispatch-stop-refusal.test.ts"
+          verify: [{cite: "cmd-stop-cause"}, {cite: "cmd-stop-refusal"}]
+      verify: [{cite: "cmd-stop-cause"}, {cite: "cmd-stop-refusal"}, {cite: "cmd-typecheck"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-03"
+      title: "Record lane parks by cause on the change"
+      goal: "The stop engine parks by cause and the pause reaches the change: `dispatch stop <ref>` and the new `--all` form drive each targeted live lane through the delivered stop-composition engine (bounded grace, exact-identity targeting, park record with the closed preservation classification, delivered episode frame rules), writing `owner-hold` parks on the delivered no-expiry condition and `maintenance` parks with `until` at the declared end; the capsule vocabulary grows additively to envelope v6 (`delivery.capsule.event.v6`) with the kinds `delivery.paused` (required `cause`, `startedAt`, `episodeId`; optional `until`) and `delivery.resumed` (required `episodeId`, `endedAt`, `resumedBy`; optional `preservation`) and the ninth writer `dispatch`; one shared pause-frame producer beside the delivered park-record write path appends exactly one `delivery.paused` per lane park episode of the closed lane-episode causes (`peak-window`, `quota-exhausted`, `balance-below-floor`, `owner-hold`, `maintenance`) to the parked ref's own capsule with per-capsule sequences, deterministic event keys, the delivered append lock and non-gating disclosure, the classified `capsule.folder-absent` disclosure for a ref with no change folder, and nothing written for `liveness-stall` or a queue-entry condition park; `--all` decides each lane before any signal, reports parked or the closed left-running reason (`commit-in-flight`, `harness-cannot-preserve`) and signals nothing the report says is running."
+      criteria: ["AC-02", "AC-03", "AC-06"]
+      paths:
+        - "packages/core/src/app/dispatch-stop.ts"
+        - "packages/core/src/app/dispatch.ts"
+        - "packages/core/src/contracts/capsule.ts"
+        - "packages/core/src/domain/capsule.ts"
+        - "packages/cli/src/commands/dispatch.ts"
+        - "tests/behaviour/dispatch-stop.test.ts"
+        - "tests/behaviour/capsule-append.test.ts"
+        - "tests/behaviour/capsule-reader.test.ts"
+        - "tests/types/capsule.type-test.ts"
+        - "packages/core/src/contracts/dispatch-operator.ts"
+        - "packages/adapters/src/file/capsule.ts"
+        - "packages/cli/src/edge.ts"
+        - "packages/cli/src/production.ts"
+      steps:
+        - id: "PH-03-S01"
+          action: "Extend the capsule contracts and domain: add the v6 envelope identity with the reader still accepting v1–v5, append `delivery.paused` and `delivery.resumed` to `CAPSULE_EVENT_KINDS` and `dispatch` to `CAPSULE_WRITERS` in packages/core/src/contracts/capsule.ts with their declared payload key sets, and add the pause-frame producer helpers (episode id, frame build, non-gating append result with the classified folder-absent absence) in packages/core/src/domain/capsule.ts keeping the delivered sequences, event keys, bounds, append lock and torn-tail rules unchanged."
+          paths:
+            - "packages/core/src/contracts/capsule.ts"
+            - "packages/core/src/domain/capsule.ts"
+          verify: [{cite: "cmd-capsule-append"}, {cite: "cmd-capsule-reader"}, {cite: "cmd-typecheck"}]
+        - id: "PH-03-S02"
+          action: "Extend the stop engine (packages/core/src/app/dispatch-stop.ts) and the dispatch run path (packages/core/src/app/dispatch.ts): the operator stop writes the `owner-hold` park on the delivered no-expiry condition and the `maintenance` park with `until` at the declared end through the delivered park pass, and after each confirmed park of a lane-episode cause calls the pause-frame producer to append `delivery.paused` to the parked ref's own capsule (non-gating disclosure beside the unchanged stop outcome); peak-window parks keep their delivered episode frame rules and now also carry the pause frame; nothing is appended for `liveness-stall` or queue-entry condition parks."
+          paths:
+            - "packages/core/src/app/dispatch-stop.ts"
+            - "packages/core/src/app/dispatch.ts"
+          verify: [{cite: "cmd-stop"}, {cite: "cmd-capsule-append"}, {cite: "cmd-typecheck"}]
+        - id: "PH-03-S03"
+          action: "Implement the `--all` form in packages/cli/src/commands/dispatch.ts over the stop-composition factory: enumerate the product's live lanes, decide each lane before any signal (parkable through the engine; `commit-in-flight` and `harness-cannot-preserve` left running), and print exactly one line per live lane after the decisions so nothing is signalled that the report says running; keep per-lane refusals, already-parked and terminal answers on their delivered classifications."
+          paths:
+            - "packages/cli/src/commands/dispatch.ts"
+          verify: [{cite: "cmd-stop"}, {cite: "cmd-typecheck"}]
+        - id: "PH-03-S04"
+          action: "Extend tests/behaviour/dispatch-stop.test.ts with the GH-557 cases (owner-hold park with records and capsule frame; `--all` decision-before-signal report truthfulness over parkable, commit-in-flight and terminate-less lanes) and tests/behaviour/capsule-append.test.ts with the v6 kinds/writer, exactly-once frames, v1–v5 byte-identity, non-gating failure disclosure, folder-absent disclosure and no-frame causes; extend tests/behaviour/capsule-reader.test.ts with the v6 acceptance."
+          paths:
+            - "tests/behaviour/dispatch-stop.test.ts"
+            - "tests/behaviour/capsule-append.test.ts"
+            - "tests/behaviour/capsule-reader.test.ts"
+          verify: [{cite: "cmd-stop"}, {cite: "cmd-capsule-append"}, {cite: "cmd-capsule-reader"}]
+      verify: [{cite: "cmd-stop"}, {cite: "cmd-capsule-append"}, {cite: "cmd-capsule-reader"}, {cite: "cmd-typecheck"}]
+      dependsOn: ["PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-04"
+      title: "Resume by cause with owner-hold precedence"
+      goal: "Resume follows the cause: a `maintenance` park resumes at its declared end exactly as a peak park does through the delivered preservation-routed resume (the owning invocation's wait, read-time expiry, `preserved` session resume or `session-state-not-preserved` interrupted-lane recovery with the verdict recorded) writing exactly one `delivery.resumed` frame (`resumedBy: window-end`); a daemon that starts after a maintenance window has ended resumes the lanes it finds parked for that window through the delivered recovery pass (`resumedBy: daemon-recovery`); an `owner-hold` lane is resumed by the operator only — no window opening, no daemon restart and no automatic recovery or resume pass closes an `owner-hold` park, whose record stays byte-unchanged until the operator's explicit resume closes the pause (`resumedBy: operator`); the delivered peak-window, quota/balance and recovery behavior stays as delivered."
+      criteria: ["AC-04", "AC-05", "AC-06"]
+      paths:
+        - "packages/core/src/app/dispatch.ts"
+        - "packages/core/src/app/dispatch-peak-pause.ts"
+        - "packages/core/src/domain/daemon-peak-pause.ts"
+        - "packages/core/src/domain/daemon-reconcile.ts"
+        - "packages/cli/src/commands/dispatch.ts"
+        - "tests/behaviour/dispatch-peak-resume.test.ts"
+        - "tests/behaviour/dispatch-peak-owner-hold.test.ts"
+        - "tests/behaviour/dispatch-peak-recovery.test.ts"
+        - "tests/behaviour/daemon-peak-window-resume.test.ts"
+        - "tests/behaviour/queue-hold-park-resume.test.ts"
+        - "tests/behaviour/capsule-append.test.ts"
+        - "packages/core/src/app/queue.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/edge.ts"
+        - "packages/core/src/domain/queue-park.ts"
+        - "tests/fixtures/dispatch/parity/harness.ts"
+        - "packages/cli/src/daemon-compose.ts"
+        - "packages/core/src/app/daemon-runtime.ts"
+        - "packages/core/src/app/daemon-supervision.ts"
+        - {path: "tests/behaviour/daemon-lane-supervision.test.ts", access: "read"}
+      steps:
+        - id: "PH-04-S01"
+          action: "Extend the resume routing (packages/core/src/app/dispatch.ts, packages/core/src/app/dispatch-peak-pause.ts, packages/core/src/domain/daemon-peak-pause.ts) so a `maintenance` park routes through the delivered preservation-routed resume at its declared `until` with the `delivery.resumed` frame (`resumedBy: window-end`) on close, while the peak-window and quota/balance rules stay as delivered; the operator's explicit resume (packages/cli/src/commands/dispatch.ts resume admission) closes an `owner-hold` park and writes the frame with `resumedBy: operator`."
+          paths:
+            - "packages/core/src/app/dispatch.ts"
+            - "packages/core/src/app/dispatch-peak-pause.ts"
+            - "packages/core/src/domain/daemon-peak-pause.ts"
+            - "packages/cli/src/commands/dispatch.ts"
+          verify: [{cite: "cmd-peak-resume"}, {cite: "cmd-peak-owner-hold"}, {cite: "cmd-typecheck"}]
+        - id: "PH-04-S02"
+          action: "Extend the daemon-start recovery (packages/core/src/domain/daemon-reconcile.ts and the delivered recovery pass it drives): a daemon start after a maintenance window's declared end resumes the lanes parked for that window through the same routing with `resumedBy: daemon-recovery`, and every automatic path (window-end resume, daemon-start recovery, park-recovery pass) skips `owner-hold` parks byte-unchanged; extend tests/behaviour/daemon-peak-window-resume.test.ts, tests/behaviour/dispatch-peak-recovery.test.ts and tests/behaviour/queue-hold-park-resume.test.ts accordingly."
+          paths:
+            - "packages/core/src/domain/daemon-reconcile.ts"
+            - "tests/behaviour/daemon-peak-window-resume.test.ts"
+            - "tests/behaviour/dispatch-peak-recovery.test.ts"
+            - "tests/behaviour/queue-hold-park-resume.test.ts"
+          verify: [{cite: "cmd-daemon-resume"}, {cite: "cmd-peak-recovery"}, {cite: "cmd-hold-park-resume"}]
+        - id: "PH-04-S03"
+          action: "Extend tests/behaviour/dispatch-peak-resume.test.ts and tests/behaviour/dispatch-peak-owner-hold.test.ts with the GH-557 cases (maintenance end-of-window resume with preservation routing and frame closure from the owning invocation, read-time expiry and daemon start; owner-hold survival across window opening, restart and every automatic path until the operator's resume) and tests/behaviour/capsule-append.test.ts with the resumed-frame closure cases."
+          paths:
+            - "tests/behaviour/dispatch-peak-resume.test.ts"
+            - "tests/behaviour/dispatch-peak-owner-hold.test.ts"
+            - "tests/behaviour/capsule-append.test.ts"
+          verify: [{cite: "cmd-peak-resume"}, {cite: "cmd-peak-owner-hold"}, {cite: "cmd-capsule-append"}]
+      verify: [{cite: "cmd-peak-resume"}, {cite: "cmd-peak-owner-hold"}, {cite: "cmd-peak-recovery"}, {cite: "cmd-daemon-resume"}, {cite: "cmd-hold-park-resume"}, {cite: "cmd-capsule-append"}, {cite: "cmd-typecheck"}]
+      dependsOn: ["PH-03"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-05"
+      title: "Expose open pauses and parked-time accounting"
+      goal: "The pause is visible where an operator or the change record reads it: `brief change <ref>` prints the open pause read from the capsule frames (cause, start, declared end where there is one) with every delivered section unchanged and byte-identical output when no pause stands; `lanes show <ref>` carries the additive open-pause fact beside the delivered `parked:<cause>` rendering with parked time for every cause including `parked:maintenance`; the board and status reason sets render `parked:maintenance` beside the delivered reasons with none removed; `metrics --ref <ref>` carries one additive bounded wait entry (cause and whole seconds, classified absence with no pause, no fabrication without a close) projected from the durable park records read once per `metrics --ref` invocation through the additive `readParks` composition seam with the fold performing no reads of its own, answering the change's accounting item on today's statistics surface as the carrier a later GH-368 export reads, with no new command or export verb."
+      criteria: ["AC-07", "AC-08", "AC-09"]
+      paths:
+        - "packages/core/src/domain/change-brief.ts"
+        - "packages/core/src/domain/queue-lanes.ts"
+        - "packages/core/src/contracts/queue.ts"
+        - "packages/core/src/domain/metrics.ts"
+        - "packages/core/src/contracts/metrics.ts"
+        - "tests/behaviour/brief-change-state.test.ts"
+        - "tests/behaviour/board-lanes.test.ts"
+        - "tests/behaviour/board-parked.test.ts"
+        - "tests/behaviour/metrics-report.test.ts"
+        - "tests/behaviour/metrics-dispatch.test.ts"
+        - "packages/core/src/app/dispatch-lane-view.ts"
+        - "packages/cli/src/commands/brief.ts"
+        - "packages/cli/src/production.ts"
+        - "packages/cli/src/edge.ts"
+        - "packages/core/src/domain/queue-precedence.ts"
+        - "packages/core/src/contracts/index.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - "tests/fixtures/metrics/harness.ts"
+        - "tests/fixtures/metrics/case.ts"
+        - "tests/behaviour/queue-park-causes-s17.test.ts"
+      steps:
+        - id: "PH-05-S01"
+          action: "Extend the brief (packages/core/src/domain/change-brief.ts): read the capsule pause frames in the delivered change-brief read pass and print the open pause line (cause, start, declared end where there is one) with no other section changed and byte-identical output when no open pause stands; extend tests/behaviour/brief-change-state.test.ts with the open, closed and no-pause cases."
+          paths:
+            - "packages/core/src/domain/change-brief.ts"
+            - "tests/behaviour/brief-change-state.test.ts"
+          verify: [{cite: "cmd-brief-change"}, {cite: "cmd-typecheck"}]
+        - id: "PH-05-S02"
+          action: "Extend the lanes projection (packages/core/src/domain/queue-lanes.ts and the lanes payload in packages/core/src/contracts/queue.ts): the additive open-pause fact (cause, start, declared end where there is one) and the parked-time attribution of the span on `lanes show <ref>`, with `parked:maintenance` rendering beside the delivered causes; extend tests/behaviour/board-lanes.test.ts and tests/behaviour/board-parked.test.ts with the per-cause and maintenance cases pinning no delivered value removed."
+          paths:
+            - "packages/core/src/domain/queue-lanes.ts"
+            - "packages/core/src/contracts/queue.ts"
+            - "tests/behaviour/board-lanes.test.ts"
+            - "tests/behaviour/board-parked.test.ts"
+          verify: [{cite: "cmd-board-lanes"}, {cite: "cmd-board-parked"}, {cite: "cmd-typecheck"}]
+        - id: "PH-05-S03"
+          action: "Extend the metrics fold (packages/core/src/domain/metrics.ts and packages/core/src/contracts/metrics.ts): one additive bounded wait entry (cause verbatim from the closed park cause set, whole seconds from park start to close, classified absence with no pause, no fabrication without a close) projected from the durable park records read once per `metrics --ref` invocation through the additive `readParks` composition seam (packages/core/src/contracts/metrics.ts, wired in packages/cli/src/edge.ts and packages/cli/src/production.ts calling `readQueueParks(store)`) with the fold performing no reads of its own; extend tests/behaviour/metrics-report.test.ts and tests/behaviour/metrics-dispatch.test.ts with the closed-pause, no-pause and open-park cases."
+          paths:
+            - "packages/core/src/domain/metrics.ts"
+            - "packages/core/src/contracts/metrics.ts"
+            - "tests/behaviour/metrics-report.test.ts"
+            - "tests/behaviour/metrics-dispatch.test.ts"
+          verify: [{cite: "cmd-metrics-report"}, {cite: "cmd-metrics-dispatch"}, {cite: "cmd-typecheck"}]
+      verify: [{cite: "cmd-brief-change"}, {cite: "cmd-board-lanes"}, {cite: "cmd-board-parked"}, {cite: "cmd-metrics-report"}, {cite: "cmd-metrics-dispatch"}, {cite: "cmd-typecheck"}]
+      dependsOn: ["PH-04"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-06"
+      title: "Reconcile the operator guide and current-truth pages"
+      goal: "The current truth states the delivered behavior: the operator guide gains a \"Pausing delivery\" section (the three causes, `--all` and its report lines, the owner-hold operator-only resume, the capsule pause record and the end-of-window and daemon-start resume); `feature-peak-pausing.md` no longer states that `dispatch stop` stays `peak-window`-only and states the extended cause set and episode producers; `feature-dispatch-engine.md` states the extended grammar table row and `--all`; `feature-event-taxonomy.md` states the pause episode causes and producers beside the delivered episode framing; `feature-capsule.md` states the v6 envelope, the nineteen kinds, the nine writers and the two payload key sets; `feature-brief.md` states the open-pause line; `feature-board.md` states `parked:maintenance` beside the delivered reasons; `feature-scheduling-engine.md` states the ninth park cause and the owner-hold command park; `feature-status-digest.md` states the pause in the lane park fields; `feature-metrics.md` states the wait entry; `tests/checks/doc-conformance.test.ts` pins the new statements while preserving every required phrase, and the doc distribution guard stays green for the redistributable guide."
+      criteria: ["AC-11"]
+      paths:
+        - "doc/guides/engine-first-operations.md"
+        - "doc/spec/features/feature-peak-pausing.md"
+        - "doc/spec/features/feature-dispatch-engine.md"
+        - "doc/spec/features/feature-event-taxonomy.md"
+        - "doc/spec/features/feature-capsule.md"
+        - "doc/spec/features/feature-brief.md"
+        - "doc/spec/features/feature-board.md"
+        - "doc/spec/features/feature-scheduling-engine.md"
+        - "doc/spec/features/feature-status-digest.md"
+        - "doc/spec/features/feature-metrics.md"
+        - "tests/checks/doc-conformance.test.ts"
+        - "doc/planning/oss-tooling/milestones/m1/commands/dispatch.md"
+        - "doc/planning/oss-tooling/milestones/m1/commands/lanes.md"
+        - "doc/planning/oss-tooling/milestones/m1/commands/status.md"
+        - "doc/planning/oss-tooling/milestones/m1/commands/queue.md"
+        - "doc/spec/features/feature-supervise.md"
+        - "doc/spec/features/feature-queue-ready.md"
+        - "doc/guides/provider-conditions-and-parks.md"
+        - {path: "doc/spec/features/feature-vocabulary-conformance.md", access: "read"}
+        - "doc/spec/features/feature-provider-profiles.md"
+        - "doc/spec/features/feature-resident-daemon.md"
+      steps:
+        - id: "PH-06-S01"
+          action: "Add the \"Pausing delivery\" section to doc/guides/engine-first-operations.md stating the three causes with their `--until` rules, `dispatch stop --all` and its per-lane report lines with the closed left-running reasons, the owner-hold operator-only release, the change capsule pause record and the end-of-window and daemon-start resume; keep every delivered guide statement and phrase."
+          paths:
+            - "doc/guides/engine-first-operations.md"
+          verify: [{cite: "cmd-docs"}, {gate: "doc-distribution-guard"}]
+        - id: "PH-06-S02"
+          action: "Reconcile the spec pages: feature-peak-pausing.md (drop the peak-window-only sentence; state the three command causes, the pause episode producers and the owner-hold command park beside the read-time hold), feature-dispatch-engine.md (grammar row and `--all`), feature-event-taxonomy.md (pause episode causes and producers), feature-capsule.md (v6 envelope, nineteen kinds, nine writers, payload sets), feature-brief.md (open-pause line), feature-board.md (parked:maintenance), feature-scheduling-engine.md (ninth cause, condition mapping, owner-hold command park), feature-status-digest.md (pause in the lane park fields) and feature-metrics.md (wait entry), each stating only delivered behavior."
+          paths:
+            - "doc/spec/features/feature-peak-pausing.md"
+            - "doc/spec/features/feature-dispatch-engine.md"
+            - "doc/spec/features/feature-event-taxonomy.md"
+            - "doc/spec/features/feature-capsule.md"
+            - "doc/spec/features/feature-brief.md"
+            - "doc/spec/features/feature-board.md"
+            - "doc/spec/features/feature-scheduling-engine.md"
+            - "doc/spec/features/feature-status-digest.md"
+            - "doc/spec/features/feature-metrics.md"
+          verify: [{cite: "cmd-docs"}]
+        - id: "PH-06-S03"
+          action: "Extend tests/checks/doc-conformance.test.ts with the GH-557 assertions over the guide section and the nine reconciled pages (cause set, `--all` report truthfulness, owner-hold precedence, capsule v6 kinds/writer/payloads, brief and lanes surfaces, metrics wait entry, and the removed peak-window-only sentence) while preserving every existing required phrase; run cmd-docs and the doc distribution guard."
+          paths:
+            - "tests/checks/doc-conformance.test.ts"
+          verify: [{cite: "cmd-docs"}, {gate: "doc-distribution-guard"}]
+      verify: [{cite: "cmd-docs"}, {gate: "doc-distribution-guard"}]
+      dependsOn: ["PH-05"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
+    - id: "PH-07"
+      title: "Verify the delivered pause behavior and release"
+      goal: "All cited suites are green over the delivered change: the grammar, stop, `--all` truthfulness, resume routing, owner-hold precedence, capsule v6 frames, brief/lanes surfaces and metrics wait entry cases pass; the delivered peak-window, recovery, survival, seat-switch and standing-park behavior stays byte-identical with its suites green; the acceptance file written in PH-01 passes; `.changeset/gh-557-pause-delivery-by-cause-minor.md` declares the five fixed packages at minor with a non-empty rollback body; the final aggregate `ts-aggregate` gate covers the whole battery with the changeset present; the release and spec-reconciliation obligations are confirmed with no new CLI verb, error-table row, state-layer routing entry or migration."
+      criteria: ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06", "AC-07", "AC-08", "AC-09", "AC-10", "AC-11", "AC-12", "AC-13"]
+      paths:
+        - {path: ".changeset/gh-557-pause-delivery-by-cause-minor.md", edit: "add"}
+        - {path: "tests/behaviour/dispatch-peak-byte-identical.test.ts", access: "read"}
+        - {path: "tests/behaviour/dispatch-peak-parity.test.ts", access: "read"}
+        - {path: "tests/behaviour/dispatch-stop-safety.test.ts", access: "read"}
+        - {path: "tests/behaviour/dispatch-stop-handoff.test.ts", access: "read"}
+        - {path: "tests/acceptance/gh-557-pause-by-cause.acceptance.test.ts", access: "read"}
+        - {path: "tests/structure/changeset-additivity.test.ts", access: "read"}
+        - {path: "tests/structure/cli-edge-seam.test.ts", access: "read"}
+        - {path: "doc/overview/architecture-overview.md", access: "read"}
+        - {path: "doc/spec/features/feature-cli-entrypoint.md", access: "read"}
+        - {path: "doc/spec/features/feature-session-database-admin.md", access: "read"}
+        - {path: "doc/spec/features/feature-spend.md", access: "read"}
+        - {path: "doc/spec/features/feature-steer.md", access: "read"}
+        - {path: "tests/behaviour/action-store-boundary.test.ts", access: "read"}
+        - {path: "tests/behaviour/blockers-edge-composition.test.ts", access: "read"}
+        - {path: "tests/behaviour/board-waiver-recording.test.ts", access: "read"}
+        - {path: "tests/behaviour/doctor-state.test.ts", access: "read"}
+        - {path: "tests/behaviour/economics-liveness-sourcing.test.ts", access: "read"}
+        - {path: "tests/behaviour/harness-telemetry-attribution.test.ts", access: "read"}
+        - {path: "tests/behaviour/provider-budget-ref.test.ts", access: "read"}
+        - {path: "tests/behaviour/provider-budgets.test.ts", access: "read"}
+        - {path: "tests/behaviour/provider-profile-probes.test.ts", access: "read"}
+        - {path: "tests/behaviour/queue-plan-overlap.test.ts", access: "read"}
+        - {path: "tests/behaviour/retro-report.test.ts", access: "read"}
+        - {path: "tests/behaviour/verify-envelope.test.ts", access: "read"}
+        - {path: "tests/behaviour/verify-gates-live.test.ts", access: "read"}
+        - {path: "tests/behaviour/verify-gates-owner-composition.test.ts", access: "read"}
+        - {path: "doc/spec/features/feature-branding-seam.md", access: "read"}
+        - {path: "doc/spec/features/feature-monorepo-scaffold-toolchain.md", access: "read"}
+        - {path: "tests/behaviour/daemon-lifecycle.test.ts", access: "read"}
+        - {path: "tests/behaviour/daemon-start-detached.test.ts", access: "read"}
+        - {path: "tests/behaviour/dispatch-lane-sync-admission.test.ts", access: "read"}
+        - {path: "tests/behaviour/gh-582-gate-battery-slot-contention.test.ts", access: "read"}
+        - {path: "tests/behaviour/harness-mode-selection.test.ts", access: "read"}
+        - {path: "tests/behaviour/harness-opencode-resume-stream.test.ts", access: "read"}
+        - {path: "tests/behaviour/harness-profile-composition-mount.test.ts", access: "read"}
+        - {path: "tests/behaviour/harness-version-window-refusal.test.ts", access: "read"}
+        - {path: "tests/behaviour/providers/github-cli-transport.test.ts", access: "read"}
+        - {path: "tests/behaviour/providers/gitlab-transport-selection.test.ts", access: "read"}
+        - {path: "tests/behaviour/queue-claim-single-flight.test.ts", access: "read"}
+        - {path: "tests/behaviour/queue-graph.test.ts", access: "read"}
+        - {path: "tests/behaviour/queue-precedence.test.ts", access: "read"}
+        - {path: "tests/behaviour/seat-binding-hostile-env.test.ts", access: "read"}
+        - {path: "tests/behaviour/telemetry-attribution.test.ts", access: "read"}
+        - {path: "tests/checks/provider-entrypoint-reachability.test.ts", access: "read"}
+        - {path: "tests/fixtures/board/selection.ts", access: "read"}
+        - {path: "tests/fixtures/pilot/harness.ts", access: "read"}
+        - {path: "tests/fixtures/pilot/stubs.ts", access: "read"}
+        - {path: "tests/fixtures/queue/cli/harness.ts", access: "read"}
+        - {path: "tests/fixtures/queue/depend/multi-repo.ts", access: "read"}
+        - {path: "tests/fixtures/result/code-corpora/false-positives.json", access: "read"}
+        - {path: "tests/fixtures/telemetry/index.ts", access: "read"}
+        - {path: "tests/fixtures/verify-gates/production-composition.ts", access: "read"}
+        - {path: "tests/structure/branding-contract.test.ts", access: "read"}
+        - {path: "tests/structure/daemon-production-composition.test.ts", access: "read"}
+        - {path: "tests/structure/defect-f1-merge-refusal-containment.test.ts", access: "read"}
+        - {path: "tests/structure/merge-classification-conformance.test.ts", access: "read"}
+        - {path: "tests/checks/vocabulary-prose.test.ts", access: "read"}
+        - "packages/testkit/src/conformance/capsule.ts"
+        - "scripts/checks/vocabulary-prose.baseline.json"
+        - "tests/acceptance/tracker-credential.acceptance.test.ts"
+        - "tests/behaviour/contract-events.test.ts"
+        - "tests/behaviour/review-finding-lifecycle.test.ts"
+        - "tests/behaviour/supervision-park-writers.test.ts"
+        - "tests/checks/capsule-bounds.test.ts"
+        - "tests/checks/ci-baseline-parity.test.ts"
+        - "tests/checks/t5-additive-rollback.test.ts"
+        - "tests/fixtures/events/state-additivity-baseline.json"
+        - "tests/fixtures/ports/v1-contract-inventory.json"
+        - "tests/fixtures/queue/vocabulary/closed-sets.json"
+        - "tests/fixtures/state/store-test-classification.json"
+        - "tests/fixtures/supervise/golden/lanes-show-parked.json"
+        - "tests/fixtures/supervise/golden/lanes-show-parked.txt"
+        - "tests/structure/board-contract.test.ts"
+        - "tests/structure/capsule-contract.test.ts"
+        - "tests/structure/event-additivity-inventory.test.ts"
+        - "tests/structure/event-taxonomy-single-source.test.ts"
+        - "tests/structure/metrics-imports.test.ts"
+        - "tests/structure/owner-gate-sla-contract.test.ts"
+        - "tests/structure/queue-scheduling-contract.test.ts"
+        - "tests/structure/store-test-classification.test.ts"
+        - "tests/structure/supervision-contract.test.ts"
+        - "tests/structure/supervision-park-vocabulary.test.ts"
+      steps:
+        - id: "PH-07-S01"
+          action: "Add `.changeset/gh-557-pause-delivery-by-cause-minor.md` declaring exactly `@delivery-os/core`, `@delivery-os/adapters`, `@delivery-os/cli`, `@delivery-os/mcp` and `@delivery-os/opencode` at minor with a non-empty body naming the rollback (revert this change's code, tests, docs and changeset paths; no ledger, capsule or schema-version rewrite), and verify tests/structure/changeset-additivity.test.ts pins it."
+          paths:
+            - {path: ".changeset/gh-557-pause-delivery-by-cause-minor.md", edit: "add"}
+            - {path: "tests/structure/changeset-additivity.test.ts", access: "read"}
+          verify: [{cite: "cmd-changeset"}]
+        - id: "PH-07-S02"
+          action: "Run every cited proof command of this step through the contract commands; all exit 0 with the PH-01 acceptance file green, the delivered stop-safety, stop-handoff, stop-race, standing-park, stop-grace and daemon peak-window suites stay green, and the spec-reconciliation obligation (AC-11) holds."
+          paths:
+            - {path: "tests/behaviour/dispatch-stop-safety.test.ts", access: "read"}
+            - {path: "tests/behaviour/dispatch-stop-handoff.test.ts", access: "read"}
+            - {path: "tests/acceptance/gh-557-pause-by-cause.acceptance.test.ts", access: "read"}
+          verify: [{cite: "cmd-stop-cause"}, {cite: "cmd-stop-refusal"}, {cite: "cmd-stop"}, {cite: "cmd-capsule-append"}, {cite: "cmd-capsule-reader"}, {cite: "cmd-peak-resume"}, {cite: "cmd-peak-owner-hold"}, {cite: "cmd-peak-recovery"}, {cite: "cmd-daemon-resume"}, {cite: "cmd-hold-park-resume"}, {cite: "cmd-brief-change"}, {cite: "cmd-board-lanes"}, {cite: "cmd-board-parked"}, {cite: "cmd-metrics-report"}, {cite: "cmd-metrics-dispatch"}, {cite: "cmd-peak-byte-identical"}, {cite: "cmd-peak-parity"}, {cite: "cmd-docs"}, {cite: "cmd-changeset"}, {cite: "cmd-typecheck"}]
+        - id: "PH-07-S03"
+          action: "Run the final release and regression gate with the changeset present: the aggregate `ts-aggregate` gate and its `changeset-precheck` step pass over the delivered branch, no new CLI verb, error-table row, state-layer record kind or routing entry and no migration exist, the state-layer routing vocabulary and error table are unchanged, and the outcome is recorded for the lifecycle quality-gates confirmation."
+          paths:
+            - {path: "tests/structure/changeset-additivity.test.ts", access: "read"}
+          verify: [{gate: "ts-aggregate"}]
+      verify: [{cite: "cmd-stop-cause"}, {cite: "cmd-stop-refusal"}, {cite: "cmd-stop"}, {cite: "cmd-capsule-append"}, {cite: "cmd-capsule-reader"}, {cite: "cmd-peak-resume"}, {cite: "cmd-peak-owner-hold"}, {cite: "cmd-peak-recovery"}, {cite: "cmd-daemon-resume"}, {cite: "cmd-hold-park-resume"}, {cite: "cmd-brief-change"}, {cite: "cmd-board-lanes"}, {cite: "cmd-board-parked"}, {cite: "cmd-metrics-report"}, {cite: "cmd-metrics-dispatch"}, {cite: "cmd-peak-byte-identical"}, {cite: "cmd-peak-parity"}, {cite: "cmd-docs"}, {cite: "cmd-changeset"}, {cite: "cmd-typecheck"}, {gate: "ts-aggregate"}]
+      dependsOn: ["PH-06"]
+      handover:
+        required: false
+        nextInputs: []
+  commands:
+    - {name: "cmd-stop-cause", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-stop-cause.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-stop-refusal", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-stop-refusal.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-stop", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/behaviour/dispatch-stop.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-capsule-append", spec: {argv: ["bun", "test", "tests/behaviour/capsule-append.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-capsule-reader", spec: {argv: ["bun", "test", "tests/behaviour/capsule-reader.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-peak-resume", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/behaviour/dispatch-peak-resume.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-peak-owner-hold", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-peak-owner-hold.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-peak-recovery", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/behaviour/dispatch-peak-recovery.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-daemon-resume", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/behaviour/daemon-peak-window-resume.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-hold-park-resume", spec: {argv: ["bun", "test", "tests/behaviour/queue-hold-park-resume.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-brief-change", spec: {argv: ["bun", "test", "tests/behaviour/brief-change-state.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-board-lanes", spec: {argv: ["bun", "test", "tests/behaviour/board-lanes.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-board-parked", spec: {argv: ["bun", "test", "tests/behaviour/board-parked.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-metrics-report", spec: {argv: ["bun", "test", "tests/behaviour/metrics-report.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-metrics-dispatch", spec: {argv: ["bun", "test", "tests/behaviour/metrics-dispatch.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-peak-byte-identical", spec: {argv: ["bun", "test", "tests/behaviour/dispatch-peak-byte-identical.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-peak-parity", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/behaviour/dispatch-peak-parity.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-docs", spec: {argv: ["bun", "test", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-changeset", spec: {argv: ["bun", "test", "tests/structure/changeset-additivity.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-typecheck", spec: {argv: ["pnpm", "typecheck"], cwd: ".", origin: "author", expect: {exit: 0}}}
+  impactAnswers:
+    - {path: "tests/checks/capsule-ci-parity.test.ts", reason: "existing check references pre-existing capsule vocabulary that GH-557 extends additively while keeping delivered kinds, writers and envelopes unchanged"}
+    - {path: "tests/checks/capsule-cli-parity.test.ts", reason: "existing check references pre-existing capsule vocabulary that GH-557 extends additively while keeping delivered kinds, writers and envelopes unchanged"}
+    - {path: "tests/checks/capsule-determinism.test.ts", reason: "existing check references pre-existing capsule vocabulary that GH-557 extends additively while keeping delivered kinds, writers and envelopes unchanged"}
+    - {path: "tests/checks/capsule-mutants.test.ts", reason: "existing check references pre-existing capsule vocabulary that GH-557 extends additively while keeping delivered kinds, writers and envelopes unchanged"}
+    - {path: "tests/behaviour/metrics-v3-consumer.test.ts", reason: "existing consumer test references pre-existing metrics report members that GH-557 extends additively while keeping delivered members unchanged"}
+    - {path: "tests/behaviour/status-peak-policy.test.ts", reason: "existing test references pre-existing status park facts that GH-557 leaves unchanged while adding the cause set"}
+    - {path: "tests/behaviour/dispatch-peak-surfaces.test.ts", reason: "existing test references pre-existing park surfaces that GH-557 extends additively while keeping delivered renders unchanged"}
+    - {path: "tests/behaviour/dispatch-stop-safety.test.ts", reason: "existing test references pre-existing stop safety behavior that GH-557 leaves unchanged while adding causes and --all"}
+    - {path: "tests/behaviour/dispatch-stop-handoff.test.ts", reason: "existing test references pre-existing stop hand-off behavior that GH-557 leaves unchanged while adding causes and --all"}
+    - {path: "tests/behaviour/dispatch-stop-race.test.ts", reason: "existing test references pre-existing stop race behavior that GH-557 leaves unchanged while adding causes and --all"}
+    - {path: "tests/behaviour/dispatch-peak-standing-park.test.ts", reason: "existing test references pre-existing standing-park occupancy that GH-557 extends to the maintenance cause without changing delivered rules"}
+    - {path: "tests/behaviour/dispatch-peak-stop-grace.test.ts", reason: "existing test references pre-existing stop grace behavior that GH-557 leaves unchanged while adding causes"}
+    - {path: "tests/behaviour/merge-production-composition.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch-peak-pause.ts through the standingPeakPark identifier that GH-557 extends to the maintenance cause without changing delivered standing-park occupancy rules"}
+    - {path: "tests/structure/content-inventory.test.ts", reason: "existing structure test references the declared path packages/core/src/app/dispatch-peak-pause.ts through the evaluateDispatchPeakResume identifier that GH-557 extends additively; any new exported helper is registered in the inventory allowance per PH-03"}
+    - {path: "doc/spec/features/feature-verify-gates.md", reason: "existing spec references the declared path packages/core/src/app/dispatch.ts through the DispatchTruthReads identifier that GH-557 leaves unchanged; the page needs no edit"}
+    - {path: "tests/behaviour/dispatch-lane-push-fold.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch.ts through the lanePushEvidenceRefsForAttempt identifier that GH-557 leaves unchanged while adding the stop causes"}
+    - {path: "tests/behaviour/dispatch-lane-sync-record.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch.ts through the laneSyncEvidenceRefsForAttempt identifier that GH-557 leaves unchanged while adding the stop causes"}
+    - {path: "tests/behaviour/dispatch-lane-sync-fold.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch.ts through the laneSyncEvidenceRefsForAttempt identifier that GH-557 leaves unchanged while adding the stop causes"}
+    - {path: "tests/checks/peak-pause-hermetic.test.ts", reason: "existing check references the declared path packages/core/src/app/dispatch-peak-pause.ts and stays green as GH-557 extends the resume routing additively"}
+    - {path: "tests/structure/inventory.json", reason: "existing inventory lists the declared path packages/core/src/app/dispatch-peak-pause.ts; GH-557 extends its exports additively and registers any new helper in the inventory per PH-03"}
+    - {path: "tests/conformance/dispatch/controlled-repo.ts", reason: "existing conformance fixture references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/fixtures/dispatch/golden/harness.ts", reason: "existing fixture references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "doc/spec/features/feature-config-layer.md", reason: "existing spec references the declared path packages/core/src/app/dispatch.ts and stays truthful as GH-557 adds the stop causes; the page needs no edit"}
+    - {path: "doc/spec/features/feature-session-lifecycle-economics.md", reason: "existing spec references the declared path packages/core/src/app/dispatch.ts and stays truthful as GH-557 adds the stop causes; the page needs no edit"}
+    - {path: "tests/acceptance/gh-660-lane-worktree-gate-battery-cap.acceptance.test.ts", reason: "existing acceptance test references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/behaviour/dispatch-failure-worktree-cleanup.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/behaviour/dispatch-harness-verdict-mode.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/behaviour/dispatch-lease-liveness.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch.ts through the dispatchRenewalCadenceMs identifier that GH-557 leaves unchanged while adding the stop causes"}
+    - {path: "tests/behaviour/dispatch-multi-repository.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/behaviour/dispatch-privacy.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/behaviour/dispatch-production-worktree.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/behaviour/dispatch-push-evidence.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/behaviour/dispatch-resume-observation-core.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 extends the resume routing additively"}
+    - {path: "tests/behaviour/dispatch-wave-prep.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/behaviour/dispatch-worktree-lifecycle.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/behaviour/harness-mode-refusal.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/behaviour/harness-profile-unrepresentable.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/behaviour/harness-refusal-side-effects.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/behaviour/harness-version-gate.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/behaviour/provider-nomination-admission.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/behaviour/provider-profile-park-switch-revert.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch-peak-pause.ts and stays green as GH-557 extends the resume routing additively"}
+    - {path: "tests/behaviour/seat-binding-admission.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/behaviour/seat-binding-pivot.test.ts", reason: "existing test references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/checks/seat-binding-vocabulary.test.ts", reason: "existing check references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/conformance/dispatch/dispatch-daemon-lane.test.ts", reason: "existing conformance test references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/fixtures/dispatch/parity/seams.ts", reason: "existing fixture references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/fixtures/dispatch/truth.ts", reason: "existing fixture references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/fixtures/queue/single-flight/harness.ts", reason: "existing fixture references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "tests/structure/dispatch-preflight-contract.test.ts", reason: "existing structure test references the declared path packages/core/src/app/dispatch.ts and stays green as GH-557 adds the stop causes"}
+    - {path: "doc/quality/test-specs/test-spec-coordinator-supervision.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/quality/test-specs/test-spec-dispatch-engine.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/quality/test-specs/test-spec-state-layer.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/guides/change-lifecycle.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/guides/engine-first-operations.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/guides/provider-conditions-and-parks.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-adapter-ports.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-board.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-brief.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-capsule.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-closeout.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-dispatch-engine.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-harness-adapters.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-metrics.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-owner-gate-sla.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-peak-pausing.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-provider-client-seeds.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-provider-engine.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-provider-profiles.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-queue-ready.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-resident-daemon.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-result-contract.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-retro-pipeline.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-scheduling-engine.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-state-layer.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-status-digest.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-supervise.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-workflow-family.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/acceptance/capsule-additive-keys.acceptance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/acceptance/compaction-boundary.acceptance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/acceptance/contract-delivery-metadata.acceptance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/acceptance/engine-owned-landing.acceptance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/acceptance/gh-546-archive-landed-change-tag.acceptance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/acceptance/gh-582-gate-battery-concurrency-limit.acceptance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/acceptance/gh-657-quality-gates-admission.acceptance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/acceptance/gh-667-systemic-base-failure-classification.acceptance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/acceptance/held-landing-budget-and-ci-waiver.acceptance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/acceptance/resident-state-service-lifecycle.acceptance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/acceptance/state-service-client-reply-flush.acceptance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/acceptance/verification-evidence.acceptance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/admission-preflight.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/blockers-answer-commit.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/blockers-digest.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/blockers-owner-gate.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-aging.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-bounds.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-byte-guard.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-collectors.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-corpus.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-defaults.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-escalation.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-output.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-parked.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-performance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-purity.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-read-cost.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-records.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-repository-cap.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-rows.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/board-shared-source.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/brief-negative-controls.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/brief-output.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/brief-shared-truth.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/brief-spend-citation.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/capsule-bounds.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/capsule-classification-generation.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/capsule-fold-inputs.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/capsule-lock.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/capsule-phase-producer.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/capsule-v1-immutable.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/capsule-v2-reader.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/capsule-verify-producer.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/change-surface-entrypoint.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/change-surface-t4-entrypoint.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/change-write-transaction.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/closeout-branch.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/closeout-capsule-backfill.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/closeout-capsule-close.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/closeout-capsule-gap.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/closeout-capsule-review-ingest.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/closeout-capsule-validation.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/closeout-compaction-edges.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/closeout-compaction.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/closeout-composition-facts.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/closeout-idempotency.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/closeout-merged-diff-bounds.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/closeout-merged-diff.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/closeout-residue-provenance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/closeout-residue.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/closeout-retro-coverage.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/closeout-thread-caps.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/config-schema.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/context-read-telemetry.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/contract-delivery-metadata.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/contract-events.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/contract-write-events.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/coordinator-escalation-surface.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/daemon-absent-degradation.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/daemon-degradation-projection.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/daemon-degradation-read-cost.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/daemon-effects.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/daemon-peak-window-isolation.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/daemon-peak-window-park.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/daemon-reconciliation-crash.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/daemon-reconciliation.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/daemon-state-mediation.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/definition-of-done-findings.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/definition-of-done-obligations.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/delivery-order.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-additive-stability.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-admission-diagnostics.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-attempts-bounds.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-attempts-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-attempts-digest.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-attempts-ref.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-attempts-refusals.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-attempts-scope.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-clean-accrual.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-conditions-projection.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-delivered-evidence-divergence.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-divergence-count.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-evidence-class.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-handover-conditions.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-harness-default-detail.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-harness-window-evidence.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-lane-overlap-admission.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-lane-push-causes.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-lane-push-command.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-lane-push-record.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-lane-push-resolution.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-lane-push.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-operator-artifact-writer.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-operator-latency.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-operator-log-bounds.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-peak-episode.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-peak-isolation.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-peak-lease-park.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-peak-preservation.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-peak-result.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-peak-setting.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-peak-watch.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-push-parity.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-resolve-diagnostics.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-resolve-result.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-resume-recovery.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-resume.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-status-behind.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-sync-bounds.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-sync-command.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-sync-real-git.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/dispatch-truth-derivation.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/engine-first-cross-surface.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/event-append-concurrency-rehearsal.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/events-frame-bound.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/events-subscribe-dispatch.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/event-time-refusal.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/lanes-parked-stall.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/lanes.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/lint-change-after-migrate.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/lint-change.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/mcp-status-parity.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/memory-promotion-schema.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/merge-classification.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/merge-dry-run.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/merge-freshness.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/merge-waivers.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/message-pr.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/metrics-bounds.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/metrics-caveat.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/metrics-envelope.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/metrics-escaped-defects.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/metrics-read-cost.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/metrics-store-damage.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/obligation-command-policy.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/obligation-mutate-removal.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/obligation-mutate.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/obligation-run-legs.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/obligation-waiver.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/obligation-watchlist.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/peak-pause-composed-edge.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/peak-pause-determinism.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/peak-window-gap-policy.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/peak-window-utc-clock.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/phase-support.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/preflight-pass.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/projects-handover.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/projects-scope-isolation.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/projects-state-placement.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/provider-peak-days.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/provider-peak-unified-enforcement.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/provider-peak-zone.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-binding-invariant.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-cli.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-help-lifecycle.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-hold-payload.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-hold-schedule.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-integrity.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-lane-lease-read-cost.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-lane-lease.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-lease.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-member-ref.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-orphan-lease-reconcile.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-park-causes-s17.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-park.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-production-binding.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-ready-live.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-ready-readonly-determinism.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-ready-repo-tier-owner.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-reconcile-invariants.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-remove-atomicity.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-remove-park.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/queue-remove.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/repos-handover-gate.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/repos-list-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/review-escalation.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/review-finding-accept.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/review-finding-lifecycle.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/review-finding-resolve.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/review-rounds-earned.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/seat-binding-set.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/seat-binding-status-basis.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/served-time-format.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/state-batch-fence.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/state-migrate.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/state-service-folds.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-brief-park-fields.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-changes-ci.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-corpus.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-credential-prerequisite.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-findings-bounds.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-findings.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-hygiene.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-output.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-owner-gate-age.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-owner-hold.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-parked-conditions.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-placeholders.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-ready-to-merge.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-rejected-credential.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-section-states.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-spend-parity.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-spend-section.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/status-tracker.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/step-done-event.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/step-handover-required.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/supervision-claims.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/supervision-park-writers.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/supervision-stall-park.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/verification-evidence-concurrency-rehearsal.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/verify-gates-lifecycle.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/verify-gates-output.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/verify-gates-persistence.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/verify-gates-surface.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/workflow-fold.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/workflow-guard-completion.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/workflow-legacy-facts.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/workflow-merge-sources.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/workflow-next-output.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/workflow-reopen-reason.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/capsule-bounds.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/capsule-latency.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/ci-checks.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/config-default-positions.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/contract-light-card.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/daemon-mutants.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/dispatch-contract-invariance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/dispatch-reserved-word.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/engine-first-doc-reconciliation.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/error-table-sync.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/id-prefix-register.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/metrics-mutants.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/operator-contract-invariance.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/provider-zone-refusal.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/queue-bounds.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/queue-lifecycle-privacy.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/seat-binding-evidence-bounds.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/seat-binding-privacy.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/checks/t5-additive-rollback.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/conformance/capsule-events.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/conformance/dispatch/dispatch-operator-behind-posture.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/conformance/dispatch/dispatch-operator-grammar.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/conformance/dispatch/dispatch-operator-log.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/conformance/dispatch/dispatch-operator-message.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/conformance/dispatch/dispatch-operator-persist.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/conformance/dispatch/dispatch-operator-status.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/conformance/dispatch/dispatch-parity-lane-resume.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/conformance/tracker-taxonomy.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/board/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/board/matrix.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/board/sections.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/brief/cases.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/brief/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/brief/mutants/catalog.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/capsule/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/capsule/mutants.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/capsule/producer.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/capsule/promotion.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/closeout/cli.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/closeout/diff.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/closeout/mutants/cases.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/commit/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/contract/lint/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/contract/preflight/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/contract/write/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/admission.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/attempt-records.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/attempts-harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/attempts-production.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/evidence-windows.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/lane-record-branch-point.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/lane-sync-record.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/ledger.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/operator/bounds.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/operator/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/operator/probe.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/parity/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/parity/interleave.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/parity/lane.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/parity/terminate.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/dispatch/sync-harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/events/event-harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/events/state-additivity-baseline.json", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/merge/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/metrics/case.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/metrics/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/ports/v1-contract-inventory.json", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/projects/production.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/projects/temp-repos.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/provider/peak-days/host-zone-probe.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue/integrity-breaches.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue/lanes/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue/leases/fence-harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue/production/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue-ready/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue-ready/provider/cases.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue-ready/repo/cases.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue/reconcile/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue/removal/cases.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue/removal/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/queue/schedule/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/status/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/status/matrix/cases.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/status/scenarios.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/steer/ask-matrix.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/steer/cases.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/supervise/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/supervise/records.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/fixtures/verify-gates/cases/harness.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/golden/board-grid.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/golden/dispatch-errors.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/golden/dispatch-status-seats.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/golden/dispatch-status-session-activity.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/golden/dispatch-status-worktree.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/golden/dispatch-text.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/golden/lanes-seat-bounds.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/blockers-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/board-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/board-nonregression.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/brief-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/capsule-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/capsule-imports.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/closeout-milestone-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/conformance-coverage.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/contract-production-composition.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/cross-repository-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/daemon-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/daemon-degradation-wiring.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/daemon-vocabulary.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/dispatch-composition.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/dispatch-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/dispatch-envelope-detail.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/dispatch-operator-composition.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/dispatch-push-envelope.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/dispatch-sync-answer.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/dispatch-token-home.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/error-table.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/event-additivity-inventory.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/event-state-additivity.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/memory-lint-wiring.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/memory-record-schema.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/merge-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/metrics-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/metrics-imports.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/owner-gate-sla-audience.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/owner-gate-sla-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/port-contract-inventory.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/queue-additivity.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/queue-bounds.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/queue-ready-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/queue-removal-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/queue-scheduling-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/queue-surface.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/status-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/status-findings-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/status-imports.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/steer-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/supervision-additivity.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/supervision-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/supervision-nonregression.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/supervision-park-vocabulary.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/structure/verify-gates-contract.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/types/capsule.type-test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/types/daemon-mount.type-test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/types/daemon-protocol.type-test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/types/dispatch-contract.type-test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/types/dispatch-envelope-detail.type-test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/types/forbidden-acts.type-test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/types/mcp-payload.type-test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/types/owner-gate-sla-audience.type-test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/types/queue-scheduling.type-test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/types/status-additive-v1.type-test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "doc/spec/features/feature-delivery-order.md", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/delivery-order-declaration.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+    - {path: "tests/behaviour/delivery-order-spec-current-truth.test.ts", reason: "Additive change preserves referenced identifiers and contract; no edit needed."}
+flags:
+  active: ["contract", "thin-coverage", "data", "irreversible", "first-of-a-kind"]
+  removed: []
+  risks: []
+notes:
+  - {name: "flags-and-owner-gates", readBy: ["pm", "coder", "reviewer", "readiness-reviewer"], text: "Flags `contract`, `data`, `thin-coverage` and `irreversible` are declared from the surface map and the declared paths: `contract` for packages/core/src/contracts/**, `data` for packages/core/src/contracts/capsule.ts, `thin-coverage` for packages/**/src/**, `irreversible` for .changeset/**. `data` and `irreversible` are owner gates the PM confirms with `contract classify --confirm` after this write; the contract is authored valid with `data` active through the executor acceptance-author PH-01 phase (the GH-417 precedent); no owner signature is forged by the contract author."}
+  - {name: "preflight-and-tests", readBy: ["pm", "coder", "reviewer", "readiness-reviewer"], text: "Every cited cmd-* vector names an existing base-green suite (verified on the base tree at main-tools tip e3be32e71 on 2026-12-31: 90 pass, 0 fail across the 12 named files, VFACT-12), so preflight runs green on the merge base; the new GH-557 assertions extend those files additively and are red on base only through the obligation legs; the acceptance file tests/acceptance/gh-557-pause-by-cause.acceptance.test.ts is new, never cited in a base-run command, written first by PH-01 and executed by the PH-01 inline run and the final ts-aggregate gate; consumer suites that pin the closed vocabularies are listed in work.impactAnswers; the five-package minor changeset lands in PH-07 before the aggregate run."}
+  - {name: "shared-paths-and-portability", readBy: ["pm", "coder", "doc-syncer"], text: "Live lanes GH-340, GH-402 and GH-592 may hold shared doc and code paths (packages/core/src/domain/change-brief.ts is hard-locked in the repository lock-class table): keep to the declared phase paths and publish a typed blocker naming the path and holder on a hard lock rather than bypassing; keep change artifacts portable with no absolute host path and keep commit messages free of foreign tracker references; the pause records into the change capsule (DEC-01), never into another change's capsule, and the state layer gains no record kind or routing entry."}

@@ -55,7 +55,7 @@ describe("CI baseline parity (hermetic partial clone)", () => {
       // 1. Local full clone of this repo (no network). Pin an attached branch so
       //    the depth-1 clone below has a resolvable HEAD even when the live
       //    checkout is detached (as GitHub Actions checks out PR merge refs).
-      git(workspace, ["clone", "--quiet", "--local", ROOT, source]);
+      git(workspace, ["clone", "--quiet", "--local", "--no-hardlinks", ROOT, source]);
       const head = git(ROOT, ["rev-parse", "HEAD"]);
       git(source, ["checkout", "--quiet", "-B", "parity-sim", head]);
 

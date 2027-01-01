@@ -109,6 +109,15 @@ export type SupervisionPorts = {
       readonly uniqueProgress: number | null;
     };
     readonly appendRecovery?: (record: QueueParkRecord) => boolean;
+    /**
+     * GH-557 AC-04/AC-06: the pause-episode close-frame producer. Each episode
+     * the window-end resume recovers closes with exactly one `delivery.resumed`
+     * frame (`resumedBy: window-end`); absent keeps the recovery append only.
+     */
+    readonly appendResumeFrame?: (input: {
+      readonly record: QueueParkRecord;
+      readonly resumedBy: "window-end";
+    }) => void;
     readonly resumeSession?: (input: {
       readonly ref: string;
       readonly sessionRef: string;
@@ -295,7 +304,7 @@ export const runSupervisionCycle = async (input: SupervisionInput): Promise<Supe
         peak.restartBound !== undefined &&
         peak.economicsOf !== undefined
       ) {
-        await runPeakResume({
+        const resumePass = await runPeakResume({
           parks: peak.expiredPeakParks(),
           nowMs: peak.nowMs(),
           nowIso: peak.nowIso,
@@ -311,6 +320,9 @@ export const runSupervisionCycle = async (input: SupervisionInput): Promise<Supe
           reenterLane: peak.reenterLane,
           escalateExhaustion: peak.escalateExhaustion,
         });
+        for (const record of resumePass.recoveredRecords) {
+          peak.appendResumeFrame?.({ record, resumedBy: "window-end" });
+        }
       }
     }
   }

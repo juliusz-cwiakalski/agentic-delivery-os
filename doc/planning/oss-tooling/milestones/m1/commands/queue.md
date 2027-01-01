@@ -385,15 +385,22 @@ absolute window expiry for `--park provider-window`, where it is required; a
 missing `--until` or an `--until` paired with another park cause is refused
 through `fallback.invocation` at exit 1 and appends nothing.
 
-The lane park vocabulary is eight causes (`QUEUE_PARK_CAUSES`, GH-421): the
-delivered six plus `quota-exhausted` and `balance-below-floor`. `quota-exhausted`
+The lane park vocabulary is nine causes (`QUEUE_PARK_CAUSES`, GH-421 and
+GH-557): the delivered six plus `quota-exhausted`, `balance-below-floor`, and
+the ninth cause `maintenance`. `quota-exhausted`
 pairs with the expiry-carrying condition `provider-window` and requires
 `--until` at its limit reset; `balance-below-floor` pairs with the no-expiry
 condition `provider-quota` and refuses `--until` (its wait is classified and
-has no automatic resume). The release grammar is identical in the edge layer
+has no automatic resume); `maintenance` rides the expiry-carrying condition
+`provider-window` with `until` at the operator-declared end and is written by
+`dispatch stop --cause maintenance --until <iso>` only, so
+`queue release --park maintenance` is refused by name
+(`park-maintenance-dispatch-stop-only`) before any read or write. The release
+grammar is identical in the edge layer
 and the command layer. On `queue list` / `queue ready`, an active or stuck park
 keeps rendering its specific park reason (`peak-window`, `owner-hold`,
-`quota-exhausted`, `balance-below-floor`) and does not inherit the masking
+`quota-exhausted`, `balance-below-floor`, `maintenance`) and does not inherit
+the masking
 `owner-hold` reason.
 
 ## Shipped contract (GH-292)
