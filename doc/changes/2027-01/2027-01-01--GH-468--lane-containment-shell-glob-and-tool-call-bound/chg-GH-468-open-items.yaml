@@ -1,9 +1,9 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-468"
-revision: 1
+revision: 2
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-4b1cab3096c64b6e18489e32ac4d80da"
+  key: "idem-6ff38b176ab4937a137a18f190dc7551"
   outcome: "applied"
 blockers: []
 questions:
@@ -11,4 +11,8 @@ questions:
     text: "Owner signature required: irreversible sign-off for GH-468. The delivery adds a changeset under .changeset/** and a comment-only update to .opencode/opencode.jsonc; answer with --flag irreversible."
     owner: "owner"
     askedAt: "2027-01-01T13:53:21.908Z"
+  - ref: 2
+    text: "Owner signature required: protected-path for GH-468. The delivery updates the comment block in .opencode/opencode.jsonc (config/protected surface; permission rules unchanged) and adds .opencode/plugin/lane-containment.ts; answer with --flag protected-path."
+    owner: "owner"
+    askedAt: "2027-01-01T13:53:38.100Z"
 decisions: []
