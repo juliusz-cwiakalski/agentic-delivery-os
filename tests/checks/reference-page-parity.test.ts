@@ -143,3 +143,29 @@ describe("TC-ACTION-036 the retro family's reference page is the M2 page", () =>
     );
   });
 });
+
+describe("GH-442 TC-08 the conflict-audit verb keeps the retro page parity", () => {
+  test("the reconciled M2 page carries the conflicts verb beside the M1 snapshot and the help targets stay", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const m2 = readFileSync(
+      join(process.cwd(), `${M2_PAGE_ROOT}/retro.md`),
+      "utf8",
+    );
+    expect(m2).toContain("retro conflicts <ref> --base <base> [--json]");
+    expect(m2).toContain("`--base <base>`");
+    expect(m2).toContain("delivery.retro.conflict-audit.v1");
+    const m1 = readFileSync(
+      join(process.cwd(), "doc/planning/oss-tooling/milestones/m1/commands/retro.md"),
+      "utf8",
+    );
+    expect(m1).toContain("retro conflicts <ref> --base <base> [--json]");
+    expect(pageFor("retro")).toBe(`${M2_PAGE_ROOT}/retro.md`);
+    const retro = allHelpEntries().filter((help) => help.path[0] === "retro");
+    for (const help of retro) {
+      for (const target of help.seeAlso) {
+        expect(coverage.referencePages).toContain(target);
+      }
+    }
+  });
+});

@@ -21,6 +21,16 @@ setDefaultTimeout(120_000);
 const ROOT = process.cwd();
 const SPEC = "doc/changes/2026-11/2026-11-07--GH-242--agent-integration/chg-GH-242-spec.md";
 
+/** The GH-442 reconciled pages carry 2027-01-01 and take precedence over the older pins. */
+const GH442_RECONCILED_DATE = "2027-01-01";
+const GH442_RECONCILED_PAGES = new Set([
+  "doc/spec/features/feature-retro-pipeline.md",
+  "doc/spec/features/feature-cli-entrypoint.md",
+  "doc/spec/features/feature-contract.md",
+  "doc/spec/features/feature-delivery-order.md",
+  "doc/guides/change-lifecycle.md",
+]);
+
 /** The GH-439 reconciled pages (sixteen spec/guide pages and the M4 push page) carry 2026-12-29. */
 const GH439_RECONCILED_DATE = "2026-12-29";
 const GH439_RECONCILED_PAGES = new Set([
@@ -49,11 +59,13 @@ const GH340_RECONCILED_PAGES = new Set([
   "doc/spec/features/feature-config-layer.md",
 ]);
 const expectedReconciledDate = (page: string, fallback: string): string =>
-  GH340_RECONCILED_PAGES.has(page)
-    ? GH340_RECONCILED_DATE
-    : GH439_RECONCILED_PAGES.has(page)
-      ? GH439_RECONCILED_DATE
-      : fallback;
+  GH442_RECONCILED_PAGES.has(page)
+    ? GH442_RECONCILED_DATE
+    : GH340_RECONCILED_PAGES.has(page)
+      ? GH340_RECONCILED_DATE
+      : GH439_RECONCILED_PAGES.has(page)
+        ? GH439_RECONCILED_DATE
+        : fallback;
 
 type PhraseRow = {
   readonly page?: string;
@@ -18431,7 +18443,7 @@ const GH669_ROWS: readonly Gh669Row[] = [
     ],
     distribution: "internal",
     metadata: true,
-    lastUpdated: "2026-12-29",
+    lastUpdated: "2027-01-01",
   },
   {
     page: GH669_PREFLIGHT_SPEC,
@@ -23937,6 +23949,156 @@ describe("GH-439 TC-16 the reconciled pages state the delivered locks, verdict, 
         : pageText(page);
     expect(gh439DocViolations(dropped).join("\n")).toContain(
       "missing frozen hard pattern: .opencode/agents/pm.md",
+    );
+  });
+});
+
+/**
+ * GH-442 TC-07 — the reconciled specs, guide, command pages, registry and
+ * master plan state the delivered read-only conflict-prediction audit: the
+ * `retro conflicts <ref> --base <base>` surface, the never-gate and
+ * absence-never-zero semantics, the audit consumer beside the delivered
+ * verdict, the post-landing audit, the delivered registry row and the T7
+ * delivery, with no stale undelivered claim.
+ */
+type Gh442DocRow = {
+  readonly page: string;
+  readonly required: readonly string[];
+};
+
+const GH442_DOC_ROWS: readonly Gh442DocRow[] = [
+  {
+    page: "doc/spec/features/feature-retro-pipeline.md",
+    required: [
+      "`retro conflicts <ref> --base <base> [--json]`",
+      "`delivery.retro.conflict-audit.v1`",
+      "it never blocks a merge (exit 0 on every data outcome), writes nothing",
+      "classified absence rows with a named closed reason — never as zero and never silently omitted",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-cli-entrypoint.md",
+    required: [
+      "| `retro` | `collect`, `report`, `action` (`file`, `close`, `list`), `conflicts <ref> --base <base>` |",
+      "`retro conflicts <ref> --base <base> [--json]` reaches its handler through the same composition-only registration",
+      "a composition without the audit facts refuses the verb at the command grammar",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-contract.md",
+    required: [
+      "The post-landing audit consumer is `retro conflicts <ref> --base <base>` (GH-442)",
+    ],
+  },
+  {
+    page: "doc/spec/features/feature-delivery-order.md",
+    required: [
+      "The post-landing consumer of these decisions is the read-only conflict-prediction",
+    ],
+  },
+  {
+    page: "doc/guides/change-lifecycle.md",
+    required: [
+      "the read-only audit `retro conflicts <ref> --base <base>` recomputes the recorded prediction",
+      "never gates a merge",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
+    required: [
+      "<binary> retro conflicts <ref> --base <base> [--json]",
+      "`retro` - the retro evidence pipeline: collect, report, and the read-only",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/milestones/m2/commands/retro.md",
+    required: [
+      "<binary> retro conflicts <ref> --base <base> [--json]",
+      "`delivery.retro.conflict-audit.v1`",
+      "a composition without the audit's injected facts refuses the verb at the command",
+      "reported as absence, never",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/cli-command-registry.md",
+    required: [
+      "| `retro` | gains `conflicts <ref> --base <base> [--json]` | delivered by GH-442",
+      "GH-442 delivers the `retro conflicts <ref> --base <base>` conflict-prediction audit. Still planned: `blockers add`/`clear`;",
+    ],
+  },
+  {
+    page: "doc/planning/oss-tooling/delivery-master-plan.md",
+    required: [
+      "The audit of conflict predictions (T7) is delivered as the read-only",
+      "(delivered: GH-442 landed the read-only `retro conflicts` audit)",
+    ],
+  },
+];
+
+const GH442_STALE_UNDELIVERED = [
+  "`retro conflicts` is planned",
+  "retro conflicts is planned",
+  "`retro conflicts` is not delivered",
+  "retro conflicts is not delivered",
+  "Still planned: `blockers add`/`clear` and `retro conflicts`",
+] as const;
+
+export const gh442DocViolations = (
+  pageText: (page: string) => string | undefined,
+  rows: readonly Gh442DocRow[] = GH442_DOC_ROWS,
+): string[] => {
+  const failures: string[] = [];
+  for (const row of rows) {
+    if (row.required.length === 0) failures.push(`${row.page}: no required phrase declared`);
+    const text = pageText(row.page);
+    if (text === undefined) {
+      failures.push(`${row.page}: page does not exist`);
+      continue;
+    }
+    const normalized = flatDocText(text);
+    for (const phrase of row.required) {
+      if (!normalized.includes(flatDocText(phrase))) {
+        failures.push(`${row.page}: missing required phrase: ${phrase}`);
+      }
+    }
+    for (const stale of GH442_STALE_UNDELIVERED) {
+      if (normalized.includes(flatDocText(stale))) {
+        failures.push(`${row.page}: stale undelivered phrase present: ${stale}`);
+      }
+    }
+  }
+  return failures;
+};
+
+describe("GH-442 TC-07 the reconciled pages state the delivered conflict-prediction audit", () => {
+  const pageText = (page: string): string | undefined =>
+    existsSync(join(ROOT, page)) ? read(page) : undefined;
+
+  test("every declared page states the delivered audit and no page claims retro conflicts is undelivered", () => {
+    expect(gh442DocViolations(pageText)).toEqual([]);
+  });
+
+  test("dropping a required phrase or adding a stale claim fails by name", () => {
+    const withoutPhrase = (page: string) => (target: string): string | undefined => {
+      const text = pageText(target);
+      if (target !== page || text === undefined) return text;
+      return text.split("`retro conflicts <ref> --base <base> [--json]`").join("`retro conflicts`");
+    };
+    expect(
+      gh442DocViolations(
+        withoutPhrase("doc/spec/features/feature-retro-pipeline.md"),
+      ).join("\n"),
+    ).toContain(
+      "doc/spec/features/feature-retro-pipeline.md: missing required phrase: `retro conflicts <ref> --base <base> [--json]`",
+    );
+    const stale = (page: string): ((page: string) => string | undefined) => (target) =>
+      target === page
+        ? `${pageText(page) ?? ""}\nretro conflicts is planned\n`
+        : pageText(target);
+    expect(
+      gh442DocViolations(stale("doc/planning/oss-tooling/cli-command-registry.md")).join("\n"),
+    ).toContain(
+      "doc/planning/oss-tooling/cli-command-registry.md: stale undelivered phrase present: retro conflicts is planned",
     );
   });
 });
