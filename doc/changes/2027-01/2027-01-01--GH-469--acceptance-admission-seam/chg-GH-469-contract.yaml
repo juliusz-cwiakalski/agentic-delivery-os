@@ -1,0 +1,344 @@
+schemaVersion: "change.contract.v1"
+changeRef: "GH-469"
+revision: 1
+generatedBy: "contract set@0.1.0"
+title: "T3 follow-up: the acceptance-admission seam (from GH-436)"
+kind: "feature"
+changeType: "feat"
+deliveryRequest:
+  title: "feat(GH-469): admit the acceptance author through the shipped PM seam"
+  description: "## What\n\nModel the acceptance admission the way the shipped pm.md behaves: role-addressed contract notes served through the shipped context bundle (notes filtered by readBy, archived never served, notes added to the PM mandatory sections), the shipped pm.md step 6 and contract-author.md updated so a security/data change carries a PM-read dispatch-order note and the PM dispatches the declared acceptance-author phase before the coder phases, a pure acceptance-test-path declaration guard wired into contract write, lint change, preflight and plan validate, a pure step-order guard wired into step done, and one live probe of the shipped prompt path over a fixture change. Criteria keep their recorded gate.run status as the recording home the lifecycle reads; no single-commit predicate. Seam only: no T3 bundles/state/handovers, no workflow states or guard facts, no obligation-run semantics change.\n\n## Acceptance\n\n- The notes section value serves exactly the non-archived notes whose readBy names the bundle role; pm's mandatory set carries notes.\n- A security/data contract whose acceptance proof test path is not declared by an acceptance-author phase (or that pins none) is refused with change.schema.invalid naming the phase and the path by contract write, lint change, preflight and plan validate.\n- step done refuses a coder-phase step while a preceding acceptance-author phase has an open step.\n- A live probe exercises the shipped pm.md text plus the shipped bundle composition for --for pm over a fixture change carrying a readBy [pm] dispatch-order note.\n"
+squash:
+  commitTitle: "feat(GH-469): admit the acceptance author through the shipped PM seam"
+  commitMessage: "Model the acceptance admission as the shipped pm.md behaves: notes filtered by readBy in the core bundle builder with notes in the PM mandatory sections, pm.md step 6 and contract-author.md updated for the segmented dispatch, the acceptance-test-path declaration guard wired into contract write, lint change, preflight and plan validate, the step-order guard wired into step done, and one live probe of the shipped prompt path; criteria keep gate.run as their recording home with no single-commit predicate."
+milestone: "M6: Efficient change delivery"
+goal:
+  statement: "The shipped PM can admit the acceptance author: role-addressed contract notes reach the PM through its mandatory bundle sections, a security/data change must declare its acceptance suite in its acceptance-author phase scope, step done refuses coder-phase steps while acceptance-author steps are open, criteria keep their recorded gate.run status as the recording home the lifecycle reads, and one live probe exercises the shipped prompt path."
+  docs:
+    - "doc/spec/features/feature-context-bundle.md"
+    - "doc/spec/features/feature-contract.md"
+    - "doc/spec/features/feature-agents-and-commands.md"
+    - "doc/spec/features/feature-workflow-family.md"
+    - "doc/guides/change-lifecycle.md"
+  scope:
+    in:
+      - "Filter the notes section by role in the core bundle builder: context bundle --for <role> and context get --section notes --role <role> serve exactly the non-archived notes whose readBy names the role, and notes joins CONTEXT_BUNDLE_MANDATORY_SECTIONS.pm."
+      - "Add a pure acceptance-test-path declaration guard in packages/core/src/domain/acceptance-guard.ts wired into contract write, lint change, preflight and plan validate beside the existing phase-order guard, refusing change.schema.invalid for a security/data contract whose acceptance proof test path no acceptance-author phase declares or that pins no acceptance test path."
+      - "Add a pure acceptance-author-before-coder step-order guard wired into step done in packages/cli/src/commands/step.ts, refusing a coder-phase step landing while any step of a preceding acceptance-author phase is open."
+      - "Update the shipped prompt definitions through the definitions phase: pm.md step 6 reads the notes its bundle serves and dispatches the declared acceptance-author phase to @acceptance-author before the coder phases; contract-author.md adds the PM-read dispatch-order note instruction for security/data changes; .ados-claude mirrors regenerate by script."
+      - "Prove the seam with one live probe of the shipped prompt path plus path-declaration, step-order and commit-scope tests, and keep the criteria recording home at the recorded gate.run obligation status read by DoD criteriaProved and brief change."
+    interfaces:
+      - {id: "API-CONTEXT-NOTES", surface: "packages/core/src/domain/context-bundle.ts contextSectionValues and buildContextBundle", impact: "modified", contract: "The notes section value carries exactly the non-archived notes whose readBy names the served role; a role addressed by no note receives no notes value."}
+      - {id: "API-CONTEXT-PM-NOTES", surface: "CONTEXT_BUNDLE_MANDATORY_SECTIONS.pm in packages/core/src/contracts/context-bundle.ts", impact: "modified", contract: "The pm mandatory set gains notes beside its previous sections; contextFor still widens a role's set and never removes a mandatory section."}
+      - {id: "API-ACCEPT-PATH-GUARD", surface: "packages/core/src/domain/acceptance-guard.ts acceptance test-path declaration guard, wired into contract write, lint change, preflight and plan validate", impact: "added", contract: "For a security or data change the readers refuse with change.schema.invalid naming the acceptance-author phase and the acceptance test path when an acceptance proof test path is not covered by an acceptance-author phase path or no acceptance test path is pinned in proofs.tests."}
+      - {id: "API-STEP-ORDER-GUARD", surface: "packages/cli/src/commands/step.ts step done with the step-order guard in packages/core/src/domain/acceptance-guard.ts", impact: "added", contract: "For a security or data change a coder-phase step landing is refused naming the acceptance-author phase and the open step while any step of a preceding acceptance-author phase is still open."}
+      - {id: "API-PM-PROMPT", surface: ".opencode/agents/pm.md step 6 and .opencode/agents/contract-author.md with regenerated .ados-claude mirrors", impact: "modified", contract: "The PM reads the notes its bundle serves and dispatches the declared acceptance-author phase to @acceptance-author before coder phases; contract-author instructions carry the PM-read dispatch-order note for security/data changes."}
+  nonGoals:
+    - {id: "NG-01", statement: "No T3 bundles/state/handovers scope: no new workflow state, no new guard fact store, no handover-store change; GH-436 delivered those and this change keeps the shipped PM dispatch plus the two guards as the whole seam."}
+    - {id: "NG-02", statement: "No change to obligation run semantics, gate.run record shape, DoD check keys or closeout: the separate base acceptance leg stays the GH-438 delivered behavior and this change only authors proofs against it."}
+    - {id: "NG-03", statement: "No executor vocabulary change: no toolsmith executor is added to the contract schema; the definitions phase keeps the default coder executor and is dispatched to @toolsmith by the shipped PM rule keyed on its goal."}
+    - {id: "NG-04", statement: "No hand-edited .ados-claude mirror and no change to scripts/build-claude-plugin.sh behavior: mirrors are regenerated by the repository script only."}
+    - {id: "NG-05", statement: "No write to packages/cli/src/production.ts, packages/cli/src/edge.ts or any other path the active GH-442 and GH-557 lanes hard-lock; the note filtering lives in core and the step refusal in packages/cli/src/commands/step.ts."}
+    - {id: "NG-06", statement: "No tracker edit, no pm-notes edit and no flag confirmation or removal by this contract write; the PM records the change.classified confirmations after the contract exists."}
+    - {id: "NG-07", statement: "No security or data flag on GH-469 itself and no acceptance-author phase in this change's own work section: the acceptance-admission seam is proven by fixtures and the live probe, never by GH-469's own phase order."}
+criteria:
+  - {id: "AC-01", type: "example", statement: "Given a contract carrying one note with readBy [pm], one note with readBy [reviewer] and one archived note, when a context bundle is built for role pm with notes in the served set, then the served notes value is exactly the pm-addressed non-archived note; the same build for reviewer serves exactly the reviewer-addressed note; a role addressed by no note is served no notes value; and a role whose served set excludes notes receives no notes section at all."}
+  - {id: "AC-02", type: "example", statement: "Given CONTEXT_BUNDLE_MANDATORY_SECTIONS after this change, when the pm entry is read, then it equals its previous sections plus notes, no other role's mandatory set carries notes, a contextFor add-on still widens a set and never removes a mandatory section, and an exclusion naming notes for pm is ignored and disclosed."}
+  - {id: "AC-03", type: "example", statement: "Given the shipped prompt path after this change, when the shipped bundle composition builds context bundle --for pm over a fixture change whose contract carries a readBy [pm] note naming the segmented dispatch order (acceptance author before coder), then the served card includes the notes section carrying that note, and the shipped pm.md step 6 text directs the PM to read the notes its bundle serves, dispatch the declared acceptance-author phase to @acceptance-author and wait for its report before any coder phase."}
+  - {id: "AC-04", type: "example", statement: "Given a security or data change whose contract pins an acceptance proof test path (a proofs.tests path under tests/acceptance/ or pinned by an acceptance-author phase) that no acceptance-author phase declares in its paths, when contract write, lint change, preflight or plan validate evaluates the contract, then the evaluation refuses with change.schema.invalid naming the acceptance-author phase and the uncovered acceptance test path; the same evaluation passes when an acceptance-author phase declares that path."}
+  - {id: "AC-05", type: "example", statement: "Given a security or data change with no acceptance-author phase declaring an acceptance test path pinned in proofs.tests, when any of contract write, lint change, preflight or plan validate evaluates it, then the evaluation refuses with change.schema.invalid naming the acceptance-author phase; a change carrying neither security nor data is never refused by this guard."}
+  - {id: "AC-06", type: "example", statement: "Given a security or data change in delivery where any step of a preceding acceptance-author phase is still open, when step done lands a step of a later coder phase, then the landing is refused naming the acceptance-author phase and the open step; once every step of that acceptance-author phase is done the same landing is accepted, so the acceptance author's commits precede the coder's first implementation commit."}
+  - {id: "AC-07", type: "property", statement: "Every criterion of this change is recorded through obligation runs whose gate.run capsule records are the recording home the lifecycle reads (DoD criteriaProved and brief change, including the separate acceptance base leg), and no proof predicate in this contract asserts a single commit or a single-commit ordering."}
+  - {id: "AC-08", type: "example", statement: "Given the delivered tree, when the five current-truth pages (feature-context-bundle, feature-contract, feature-agents-and-commands, feature-workflow-family, change-lifecycle) are reconciled, then each describes the shipped seam (role-addressed notes serving, the pm mandatory notes section, the path-declaration and step-order guards, the pm.md step-6 dispatch) with no statement the delivered code contradicts and no new page added."}
+facts:
+  - {id: "VFACT-01", statement: "At base the pm mandatory bundle set carries no notes section, and notes exists only in the section vocabulary no mandatory set selects.",
+     check: {kind: "read", target: ["packages/core/src/contracts/context-bundle.ts#CONTEXT_BUNDLE_MANDATORY_SECTIONS", "packages/core/src/contracts/context-bundle.ts#CONTEXT_BUNDLE_SECTION_ORDER"], observed: "CONTEXT_BUNDLE_MANDATORY_SECTIONS at line 65 reads pm: [ticket, decisions, flags, handover, state] and no role set carries notes; notes is a member of CONTEXT_BUNDLE_SECTION_ORDER at line 50 and of the bundleSection schema enum."}}
+  - {id: "VFACT-02", statement: "At base the notes section value is served unfiltered: the builder spreads document.notes verbatim with no readBy read and no archived exclusion.",
+     check: {kind: "read", target: ["packages/core/src/domain/context-bundle.ts#contextSectionValues"], observed: "Line 177 spreads document.notes verbatim into the section values; grep for readBy in packages/core/src/domain/context-bundle.ts returns no match, so a note with readBy [pm] reaches every role whose set serves notes and archived notes would be served too."}}
+  - {id: "VFACT-03", statement: "The shipped pm.md step 6 already instructs the acceptance-author dispatch by prose, but the PM bundle serves neither notes nor work, so a contract note naming the segmented order cannot reach the shipped PM.",
+     check: {kind: "read", target: [".opencode/agents/pm.md#step 6", "packages/core/src/contracts/context-bundle.ts#CONTEXT_BUNDLE_MANDATORY_SECTIONS"], observed: "Step 6 line 431 reads: with security or data confirmed, dispatch the acceptance-author phase to @acceptance-author before every coder phase and wait for its report; the pm mandatory set (VFACT-01) carries no notes and the PM rule at line 160 reads its bundle through context bundle --for pm, so the prose has no contract-served counterpart."}}
+  - {id: "VFACT-04", statement: "declaredAcceptanceTestPaths silently yields an empty set when the acceptance-author phase declares no path, and no reader refuses a security/data contract that pins no acceptance test path or leaves one undeclared.",
+     check: {kind: "read", target: ["packages/core/src/domain/acceptance-guard.ts#declaredAcceptanceTestPaths", "packages/core/src/domain/contract-write.ts", "packages/core/src/domain/lint-change.ts", "packages/core/src/domain/preflight.ts", "packages/core/src/domain/plan-validate.ts"], observed: "Line 200 returns [] when no acceptance-author phase path exists; the four readers wire only acceptancePhaseOrderViolation (contract-write 1528, lint-change 355, preflight 1680, plan-validate 538), so the acceptancePathViolation coder guard is unarmed exactly when the suite path is never declared."}}
+  - {id: "VFACT-05", statement: "step done carries the GH-436 admission guard but no acceptance-author-before-coder ordering, so a coder step can land before the acceptance author's steps and commits.",
+     check: {kind: "read", target: ["packages/cli/src/commands/step.ts"], observed: "The command deps carry the admission guard (lines 169-189, refusing the first step write while preflight is red) and refusal sites through line 713; no check reads the contract phases for an acceptance-author executor before admitting a coder-phase step."}}
+  - {id: "VFACT-06", statement: "The obligation family runs a separate acceptance base leg once per change and the recorded gate.run status is the criteria recording home the lifecycle reads.",
+     check: {kind: "command", target: ["jaiship", "obligation", "--help"], observed: "Usage names obligation run <ref> --leg base|candidate [--scope acceptance] with GH-438 examples; packages/core/src/domain/workflow-state.ts line 491 lists criteriaProved among the dod check keys and packages/core/src/domain/change-brief.ts discloses the base leg (baseLegDisclosure, base leg UNATTEMPTED with its reason)."}}
+  - {id: "VFACT-07", statement: "The moved carriers are pinned: the content inventory pins the acceptance-guard and context-bundle export lists and the v1 contract inventory pins the contract exports, so new exports and the widened pm set require inventory updates.",
+     check: {kind: "read", target: ["tests/structure/content-inventory.test.ts", "tests/fixtures/ports/v1-contract-inventory.json"], observed: "content-inventory pins core/src/domain/acceptance-guard.ts (ACCEPTANCE_AUTHOR_IDENTITY, ACCEPTANCE_PHASE_ORDER_FLAGS, acceptancePathViolation, acceptancePhaseOrderInputOf, acceptancePhaseOrderViolation, declaredAcceptanceTestPaths), core/src/contracts/context-bundle.ts (including CONTEXT_BUNDLE_MANDATORY_SECTIONS) and core/src/domain/context-bundle.ts (contextBundleShapeOf, selectBundleSections, contextSectionValues, buildContextBundle, readContextSection); the v1 fixture pins the contracts/context-bundle.ts export list."}}
+  - {id: "VFACT-08", statement: "The pm-notes carries the tracker milestone and records the active lanes whose hard-locked paths this seam keeps clear of.",
+     check: {kind: "read", target: ["doc/changes/2027-01/2027-01-01--GH-469--acceptance-admission-seam/chg-GH-469-pm-notes.yaml"], observed: "milestone reads M6: Efficient change delivery; the intake note records active lanes GH-442 and GH-557 holding packages/adapters/src/git, packages/core/src/app/dispatch.ts, packages/core/src/contracts/queue.ts, packages/cli/src/production.ts and edge.ts, and git worktree list shows both sibling lanes at f66510402 and 030b90688."}}
+decisions:
+  taken:
+  - {id: "DEC-01", question: "Which seam models acceptance admission as the shipped PM actually behaves, at owner-default smallest size?", choice: "The four-part seam: role-addressed contract notes served through the shipped context bundle with notes in the PM mandatory sections, the shipped pm.md step 6 and contract-author.md updated, the acceptance-test-path declaration guard, and the acceptance-author-before-coder step-order guard; criteria keep gate.run as their recording home and one live probe exercises the shipped prompt path.",
+   why: "The owner default picks the smallest seam executable by the shipped PM and observable by the lifecycle; VFACT-03 shows the PM dispatch prose exists but no contract note can reach the PM, VFACT-04 shows the coder path guard is unarmed when no suite path is declared, and VFACT-05 shows step done has no ordering guard.", consequences: ["No new workflow state, guard fact or handover store is added; the PM dispatch plus the two guards are the seam.", "A PM-read note on a security/data change becomes the typed carrier that makes the shipped PM pause and dispatch the acceptance author before the coder."], status: "accepted"}
+  - {id: "DEC-02", question: "Where do the notes filtering and the step refusal live?", choice: "The notes filter lives in the core builder (contextSectionValues/buildContextBundle using input.role) and the step refusal in packages/cli/src/commands/step.ts; packages/cli/src/production.ts and edge.ts are never declared or written.",
+   why: "The active GH-442 and GH-557 lanes hard-lock production.ts, edge.ts, packages/adapters/src/git, packages/core/src/app/dispatch.ts and packages/core/src/contracts/queue.ts (VFACT-08), and the builder is the shared composition every CLI path already calls (VFACT-02).", consequences: ["Every declared write path stays clear of the hard-locked set, including no new adapter or queue file.", "readContextSection serves the same filtered notes because it reads the builder's section values."], status: "accepted"}
+  - {id: "DEC-03", question: "How are the shipped prompt definitions authored without hand-editing or a new executor?", choice: "PH-02 keeps the default coder executor and its goal names authoring definitions, so the shipped PM dispatches it to @toolsmith before invoking the coder for it; the toolsmith authors pm.md step 6 and contract-author.md, and the phase's declared steps are the coder's mechanical ones: regenerate .ados-claude mirrors with scripts/build-claude-plugin.sh and update the prompt pin carriers.",
+   why: "The schema executor vocabulary is coder, doc-syncer and acceptance-author (NG-03), and the shipped pm.md step 6 rule already dispatches a definition-authoring phase to @toolsmith on its goal while no step edits a definition; .ados-claude is generated and CI verifies it is current.", consequences: ["PH-02 steps declare only regeneration and pin-carrier updates; the definition authoring itself is the toolsmith dispatch the PM records.", "The mirrors land with cmd-plugin-current green in the same phase so CI sees source and generated output updated together."], status: "accepted"}
+  - {id: "DEC-04", question: "How is the acceptance-admission seam proven when GH-469 itself carries no security or data flag?", choice: "The seam is proven by fixtures and tests: the guards are pure helpers tested over security/data fixture contracts in tests/behaviour/acceptance-author-guard.test.ts, the step-order case drives the shipped step command composition, and the live probe exercises the shipped pm.md text plus the shipped bundle composition over a fixture change carrying a readBy [pm] dispatch-order note; GH-469's own work section carries no acceptance-author phase.",
+   why: "The PM cannot make a security or data flag appear for GH-469 itself (NG-07), so the change must not model a step or criterion the delivered PM cannot execute; fixture-driven proofs exercise the real guards, the real command composition and the real shipped prompt text rather than an injected double.", consequences: ["Every guard arm is red on the merge base and green on the candidate through the behaviour suites.", "The live probe reads the shipped .opencode/agents/pm.md text, so it fails until PH-02 lands the step-6 update."], status: "accepted"}
+  - {id: "DEC-05", question: "Which flags does the contract declare and what stays out?", choice: "flags.active is [contract, thin-coverage, protected-path, irreversible]: the contract boundary moves, the new guard arms need characterization-first coverage, .opencode/agents/** is protected and .changeset/** is irreversible, with the owner/CEO delegated authority covering this lane; the history-only proposals data, security, first-of-a-kind and environment-bound are not carried because GH-469 touches none of their surfaces; the PM records the change.classified confirmations after this write.",
+   why: "The flags name real risks of this change alone (DEC-02's boundary, the refusal-arm coverage, the protected prompt surfaces and the irreversible changeset), while the unconfirmed proposals have no basis in the declared paths.", consequences: ["The thin-coverage add-on makes PH-01-S01 run a named characterization baseline before any source edit.", "The irreversible add-on lands the rollback plan as a contract note with owner sign-off at DoD, and the protected-path add-on earns deep review in the review state."], status: "accepted"}
+  openQuestions: []
+proofs:
+  obligations:
+    - {id: "PROOF-01", criterion: "AC-01", establishes: "The notes section value is filtered per role: exactly the non-archived notes whose readBy names the bundle role are served, and no note is served to a role its readBy excludes or that excludes notes.", observable: "The exit status of bun test over tests/behaviour/context-bundle-mandatory-set.test.ts.", predicate: "The suite exits 0 and its notes-filtering cases assert that a bundle for pm serves exactly the pm-addressed non-archived note, that the reviewer-addressed note and the archived note are absent from it, that the reviewer bundle serves exactly its note, and that an unaddressed role receives no notes value; on the merge base the cases fail because notes are served unfiltered.", method: "test", notProven: "The suite proves the domain builder only; the shipped CLI composition is proved by the consumer check command and the end-to-end shipped prompt path by PROOF-03.", test: "TC-01", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-02", criterion: "AC-02", establishes: "The pm mandatory bundle set carries notes beside its previous sections while every other role set and the contextFor widen-only rule stay unchanged.", observable: "The exit status of bun test over tests/behaviour/context-bundle-mandatory-set.test.ts.", predicate: "The suite exits 0 and its mandatory-set cases assert the pm set equals ticket, decisions, flags, handover, state plus notes, that no other role set carries notes, and that a contextFor exclusion naming a mandatory section is ignored and disclosed; on the merge base the pm-set case fails because notes is absent.", method: "test", notProven: "It proves the tool-held set and the widen-only rule only; that the served pm card actually carries the note is proved by PROOF-03.", test: "TC-02", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-03", criterion: "AC-03", establishes: "One live probe of the shipped prompt path: the shipped bundle composition serves the pm-addressed dispatch-order note to pm and the shipped pm.md step 6 text directs the segmented dispatch.", observable: "The exit status of bun test over tests/behaviour/pm-notes-live-probe.test.ts.", predicate: "The suite exits 0: over a fixture change whose contract carries a readBy [pm] note naming the segmented dispatch order (acceptance author before coder) it builds the shipped context bundle command composition for --for pm and asserts the served card includes the notes section carrying that note, and it reads the shipped .opencode/agents/pm.md text and asserts step 6 directs reading the served notes and dispatching the declared acceptance-author phase to @acceptance-author before any coder phase; on the merge base it fails because the bundle does not filter notes and pm.md carries no such step-6 instruction.", method: "test", notProven: "The probe proves the shipped prompt and composition path over a fixture change; it does not run a live PM session, and the guards behind the dispatch order are proved by PROOF-04 to PROOF-06.", test: "TC-03", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-04", criterion: "AC-04", establishes: "An acceptance proof test path not covered by an acceptance-author phase path is refused with the phase and the path named, by all four readers.", observable: "The exit status of bun test over tests/behaviour/acceptance-author-guard.test.ts.", predicate: "The suite exits 0 and its path-declaration cases drive the pure guard and its four wiring sites (contract write, lint change, preflight, plan validate) over a security/data fixture contract whose acceptance proof test path no acceptance-author phase declares and assert the change.schema.invalid refusal names the acceptance-author phase and the uncovered path, then assert the same evaluation passes once an acceptance-author phase declares the path; on the merge base the refusal cases fail because no reader refuses.", method: "test", notProven: "The fixtures exercise the guard and its wiring seams over fixture contracts; a live contract write of a real security change is not run by this change (NG-07).", test: "TC-04", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-05", criterion: "AC-05", establishes: "A security/data contract that pins no acceptance test path in proofs.tests is refused naming the acceptance-author phase, and a change carrying neither flag is never refused by the guard.", observable: "The exit status of bun test over tests/behaviour/acceptance-author-guard.test.ts.", predicate: "The suite exits 0 and its cases assert the change.schema.invalid refusal for a security/data contract with no acceptance-author phase path pinned in proofs.tests, and that an equivalent contract without security and data evaluates without a refusal from this guard; on the merge base the refusal case fails because the silent empty-set behavior is accepted.", method: "test", notProven: "It proves this guard's arms only; the pre-existing phase-order guard and its arms keep their own cases in the same suite.", test: "TC-05", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-06", criterion: "AC-06", establishes: "step done refuses a coder-phase step while a preceding acceptance-author phase has an open step, so the acceptance author's step and phase commits land before the coder's first implementation commit.", observable: "The exit status of bun test over tests/behaviour/acceptance-author-guard.test.ts.", predicate: "The suite exits 0 and its step-order case drives the shipped step command composition over a security/data fixture change and asserts the coder-phase step landing is refused naming the acceptance-author phase and the open step, then asserts the same landing succeeds once every acceptance-author step is done; on the merge base the case fails because step done carries no ordering guard.", method: "test", notProven: "It proves the guard and its step wiring over a fixture change; the real commit ordering on a future security/data change is produced by the shipped PM dispatch (PROOF-03) plus this guard, not by GH-469's own delivery.", test: "TC-06", expectedOnBase: "red", requiredForMerge: true}
+    - {id: "PROOF-07", criterion: "AC-07", establishes: "The criteria recording home is the recorded gate.run obligation status the lifecycle reads, with the acceptance base leg a separate record and no pm-notes prose as a recording home.", observable: "The exit status of bun test over tests/behaviour/definition-of-done-obligations.test.ts and tests/behaviour/obligation-run-legs.test.ts.", predicate: "Both suites exit 0: the DoD suite proves criteriaProved reads each obligation's recorded gate.run status with the base leg a separate record (fresh PASS with an attempted base leg proves the criterion, any non-PASS status or unattempted or stale base leg leaves criteriaProved false with the obligation id and reason), and the legs suite proves base and candidate legs record complete fields and go stale; no recording home is read from pm-notes prose.", method: "command", notProven: "The suites prove the DoD read path and leg recording only; that this change's obligations are actually recorded fresh PASS on the candidate is the obligation runs the gates execute, and that no stored predicate carries a single-commit predicate is reviewer-attested reading of the stored proofs and the contract lint.", command: {cite: "cmd-dod-tests"}, expectedOnBase: "green", requiredForMerge: true}
+    - {id: "PROOF-08", criterion: "AC-08", establishes: "The reconciled current-truth pages hold the repository's current-truth phrase tables with no retired phrase after the seam lands.", observable: "The exit status of bun test over tests/checks/doc-conformance.test.ts.", predicate: "The suite exits 0 over the delivered tree: the five reconciled pages satisfy the doc-conformance phrase table and carry no retired phrase.", method: "command", notProven: "It proves phrase-table conformance only; that each page describes the shipped seam truthfully with no contradicting statement is doc-syncer's recorded PH-04 reconciliation step and reviewer-attested reading.", command: {cite: "cmd-doc-tests"}, expectedOnBase: "green", requiredForMerge: true}
+  tests:
+    - {id: "TC-01", path: "tests/behaviour/context-bundle-mandatory-set.test.ts", case: "notes are served filtered to the bundle role and archived notes are never served", suiteId: "context-bundle-notes"}
+    - {id: "TC-02", path: "tests/behaviour/context-bundle-mandatory-set.test.ts", case: "the pm mandatory section set carries notes beside its previous sections", suiteId: "context-bundle-notes"}
+    - {id: "TC-03", path: "tests/behaviour/pm-notes-live-probe.test.ts", case: "the shipped pm bundle serves the pm-addressed dispatch-order note and pm.md step 6 directs the segmented dispatch", suiteId: "pm-notes-live-probe"}
+    - {id: "TC-04", path: "tests/behaviour/acceptance-author-guard.test.ts", case: "an undeclared acceptance proof test path is refused naming the phase and the path by contract write, lint change, preflight and plan validate", suiteId: "acceptance-admission-guard"}
+    - {id: "TC-05", path: "tests/behaviour/acceptance-author-guard.test.ts", case: "a security/data contract with no pinned acceptance test path is refused and a non-governed change passes the guard", suiteId: "acceptance-admission-guard"}
+    - {id: "TC-06", path: "tests/behaviour/acceptance-author-guard.test.ts", case: "step done refuses a coder-phase step while a preceding acceptance-author phase has an open step", suiteId: "acceptance-admission-guard"}
+work:
+  phases:
+    - id: "PH-01"
+      title: "Implement the acceptance-admission seam in core and CLI"
+      goal: "Deliver the core notes filtering, the pm mandatory notes section, the acceptance-test-path declaration guard and the step-order guard with their four readers and the step wiring, on a recorded characterization baseline."
+      criteria: ["AC-01", "AC-02", "AC-04", "AC-05", "AC-06"]
+      paths:
+        - "packages/core/src/contracts/context-bundle.ts"
+        - "packages/core/src/domain/context-bundle.ts"
+        - "packages/core/src/domain/acceptance-guard.ts"
+        - "packages/core/src/domain/contract-write.ts"
+        - "packages/core/src/domain/lint-change.ts"
+        - "packages/core/src/domain/preflight.ts"
+        - "packages/core/src/domain/plan-validate.ts"
+        - "packages/core/src/domain/index.ts"
+        - "packages/core/src/index.ts"
+        - "packages/cli/src/commands/step.ts"
+        - "tests/behaviour/context-bundle-mandatory-set.test.ts"
+        - "tests/behaviour/acceptance-author-guard.test.ts"
+        - "tests/behaviour/context-bundle-envelope.test.ts"
+        - "tests/behaviour/context-bundle-light-coder.test.ts"
+        - "tests/behaviour/context-bundle-ref-reviewer.test.ts"
+        - "tests/behaviour/handover-served.test.ts"
+        - "tests/behaviour/context-bundle-determinism.test.ts"
+        - "tests/behaviour/bundle-measures-amplification.test.ts"
+        - "tests/behaviour/context-bundle-warning-line.test.ts"
+        - "tests/behaviour/context-get-section.test.ts"
+        - "tests/behaviour/served-time-format.test.ts"
+        - "tests/behaviour/obligation-watchlist.test.ts"
+        - "tests/behaviour/plan-validate.test.ts"
+        - "tests/behaviour/plan-validate-rejections.test.ts"
+        - "tests/behaviour/workflow-guard-completion.test.ts"
+        - "tests/behaviour/command-policy-refusals.test.ts"
+        - "tests/behaviour/contract-cli-refusals.test.ts"
+        - "tests/structure/retro-contract.test.ts"
+        - "tests/fixtures/contract/lint/harness.ts"
+        - "tests/fixtures/contract/preflight/harness.ts"
+        - "tests/fixtures/contract/write/harness.ts"
+        - "tests/fixtures/plan/harness/index.ts"
+        - "tests/structure/content-inventory.test.ts"
+      steps:
+        - id: "PH-01-S01"
+          action: "Record the thin-coverage characterization baseline before any source edit: run cmd-characterize over the existing context-bundle, acceptance-guard, envelope, handover and content-inventory suites and record the green baseline in the step event."
+          verify: [{cite: "cmd-characterize"}]
+        - id: "PH-01-S02"
+          action: "Implement the role-addressed notes filter in the core builder (contextSectionValues and buildContextBundle using input.role: serve exactly the non-archived notes whose readBy names the role) and add notes to CONTEXT_BUNDLE_MANDATORY_SECTIONS.pm; extend tests/behaviour/context-bundle-mandatory-set.test.ts with the filtering and pm-set cases and keep every existing consumer green."
+          verify: [{cite: "cmd-bundle-tests"}, {cite: "cmd-consumer-check"}]
+        - id: "PH-01-S03"
+          action: "Implement the acceptance-test-path declaration guard and the acceptance-author-before-coder step-order guard as pure helpers in packages/core/src/domain/acceptance-guard.ts, wire them into contract write, lint change, preflight and plan validate beside the existing phase-order guard and into step done in packages/cli/src/commands/step.ts, and extend tests/behaviour/acceptance-author-guard.test.ts with the refusal and commit-scope cases."
+          verify: [{cite: "cmd-guard-tests"}]
+        - id: "PH-01-S04"
+          action: "Update the export inventories and any consumer pin the new exports and the widened pm mandatory set touch, then re-run the consumer check and the content inventory."
+          verify: [{cite: "cmd-consumer-check"}, {cite: "cmd-inventory"}]
+      verify: [{cite: "cmd-bundle-tests"}, {cite: "cmd-guard-tests"}, {cite: "cmd-consumer-check"}, {cite: "cmd-inventory"}]
+      dependsOn: []
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-02"
+      title: "Write the acceptance-admission prompt definition updates"
+      goal: "Author the shipped pm.md step-6 acceptance-dispatch update and the contract-author.md dispatch-order note instruction (dispatched to @toolsmith), then regenerate the .ados-claude mirrors and update the prompt pin carriers."
+      criteria: ["AC-03"]
+      paths:
+        - ".opencode/agents/pm.md"
+        - ".opencode/agents/contract-author.md"
+        - ".ados-claude/agents/pm.md"
+        - ".ados-claude/agents/contract-author.md"
+        - "tests/checks/contract-prompt-surfaces.test.ts"
+        - "tests/checks/definition-surface.test.ts"
+        - "tests/checks/guard-adoption.test.ts"
+        - "tests/checks/prompt-conformance.test.ts"
+      steps:
+        - id: "PH-02-S01"
+          action: "Regenerate the .ados-claude agent mirrors by running scripts/build-claude-plugin.sh after the toolsmith-authored pm.md step-6 and contract-author.md updates are in the tree; never hand-edit a mirror, and confirm the generated plugin is current."
+          paths:
+            - ".ados-claude/agents/pm.md"
+            - ".ados-claude/agents/contract-author.md"
+          verify: [{cite: "cmd-plugin-current"}]
+        - id: "PH-02-S02"
+          action: "Update the prompt pin carriers that pin pm.md step 6 and contract-author.md so the shipped prompt-conformance, definition-surface, guard-adoption and contract-prompt-surfaces checks pass over the new text."
+          paths:
+            - "tests/checks/contract-prompt-surfaces.test.ts"
+            - "tests/checks/definition-surface.test.ts"
+            - "tests/checks/guard-adoption.test.ts"
+            - "tests/checks/prompt-conformance.test.ts"
+          verify: [{cite: "cmd-prompt-checks"}]
+      verify: [{cite: "cmd-prompt-checks"}, {cite: "cmd-plugin-current"}]
+      dependsOn: ["PH-01"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-03"
+      title: "Prove the seam live and record the release changeset"
+      goal: "Add the live probe of the shipped prompt path, confirm the criteria recording home read, and land the lockstep release changeset."
+      criteria: ["AC-03", "AC-07"]
+      paths:
+        - {path: "tests/behaviour/pm-notes-live-probe.test.ts", edit: "add"}
+        - {path: ".changeset/gh-469-acceptance-admission-seam-minor.md", edit: "add"}
+      steps:
+        - id: "PH-03-S01"
+          action: "Author tests/behaviour/pm-notes-live-probe.test.ts: build the shipped context bundle command composition for --for pm over a fixture change whose contract carries a readBy [pm] dispatch-order note, assert the served card includes the notes section carrying that note, and assert the shipped pm.md step 6 text directs the segmented dispatch; run it green."
+          verify: [{cite: "cmd-live-probe"}]
+        - id: "PH-03-S02"
+          action: "Add the lockstep minor changeset .changeset/gh-469-acceptance-admission-seam-minor.md naming the five packages, run the changeset precheck, and run the recording-home suites to confirm the criteria recording home the lifecycle reads."
+          verify: [{cite: "cmd-changeset-check"}, {cite: "cmd-dod-tests"}]
+      verify: [{cite: "cmd-live-probe"}, {cite: "cmd-changeset-check"}, {cite: "cmd-dod-tests"}]
+      dependsOn: ["PH-01", "PH-02"]
+      handover:
+        required: false
+        nextInputs: []
+    - id: "PH-04"
+      title: "Reconcile acceptance-admission current-truth docs"
+      goal: "Reconcile the five current-truth pages with the shipped seam and confirm no contradicting statement remains; this final phase carries the release changeset already landed in PH-03 and the spec-reconciliation obligations as scope."
+      criteria: ["AC-08"]
+      paths:
+        - "doc/spec/features/feature-context-bundle.md"
+        - "doc/spec/features/feature-contract.md"
+        - "doc/spec/features/feature-agents-and-commands.md"
+        - "doc/spec/features/feature-workflow-family.md"
+        - "doc/guides/change-lifecycle.md"
+        - "tests/checks/doc-conformance.test.ts"
+        - "tests/checks/t5-current-truth.test.ts"
+      steps:
+        - id: "PH-04-S01"
+          action: "Reconcile the five pages with the shipped behavior: role-addressed notes serving, the pm mandatory notes section, the acceptance-test-path declaration guard, the step-order guard and the pm.md step-6 dispatch; preserve every ados_distribution frontmatter marker and add no new page."
+          verify: [{cite: "cmd-doc-tests"}]
+      verify: [{cite: "cmd-doc-tests"}]
+      dependsOn: ["PH-01", "PH-02", "PH-03"]
+      handover:
+        required: false
+        nextInputs: []
+      executor: "doc-syncer"
+  commands:
+    - {name: "cmd-characterize", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/behaviour/context-bundle-mandatory-set.test.ts", "tests/behaviour/acceptance-author-guard.test.ts", "tests/behaviour/context-bundle-envelope.test.ts", "tests/behaviour/handover-served.test.ts", "tests/structure/content-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-bundle-tests", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/behaviour/context-bundle-mandatory-set.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-consumer-check", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/behaviour/context-bundle-mandatory-set.test.ts", "tests/behaviour/context-bundle-envelope.test.ts", "tests/behaviour/context-bundle-light-coder.test.ts", "tests/behaviour/context-bundle-ref-reviewer.test.ts", "tests/behaviour/handover-served.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-guard-tests", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/behaviour/acceptance-author-guard.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-live-probe", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/behaviour/pm-notes-live-probe.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-inventory", spec: {argv: ["bun", "test", "--timeout", "120000", "tests/structure/content-inventory.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-plugin-current", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/checks/contract-plugin-current.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-prompt-checks", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/checks/contract-prompt-surfaces.test.ts", "tests/checks/definition-surface.test.ts", "tests/checks/guard-adoption.test.ts", "tests/checks/prompt-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-changeset-check", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/checks/changeset-precheck.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-dod-tests", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/behaviour/definition-of-done-obligations.test.ts", "tests/behaviour/obligation-run-legs.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+    - {name: "cmd-doc-tests", spec: {argv: ["bun", "test", "--timeout", "60000", "tests/checks/doc-conformance.test.ts"], cwd: ".", origin: "author", expect: {exit: 0}}}
+  impactAnswers:
+    - {path: "doc/planning/oss-tooling/milestones/m1/commands/lint.md", reason: "existing m1 command page quotes the pre-existing change.paths.capped literal; GH-469 does not alter the path caps"}
+    - {path: "doc/guides/opencode-model-configuration.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/guides/tools-convention.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/legal/dependency-licenses.yaml", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/overview/architecture-overview.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/overview/glossary.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/overview/tech-stack.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/planning/oss-tooling/cli-command-registry.md", reason: "existing page quotes the pre-existing evaluatePathSyncFromDiff identifier; GH-469 does not alter that surface"}
+    - {path: "doc/planning/oss-tooling/milestones/m6/commands/contract.md", reason: "existing page quotes the pre-existing evaluatePathSyncFromDiff identifier; GH-469 does not alter that surface"}
+    - {path: "doc/planning/oss-tooling/milestones/m6/commands/step.md", reason: "existing page quotes the pre-existing evaluatePathSyncFromDiff identifier; GH-469 does not alter that surface"}
+    - {path: "doc/planning/oss-tooling/milestones/m6/commands/workflow.md", reason: "existing page quotes the pre-existing evaluatePathSyncFromDiff identifier; GH-469 does not alter that surface"}
+    - {path: "doc/quality/test-specs/test-spec-coordinator-supervision.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/quality/test-specs/test-spec-documentation-profiles.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/quality/test-specs/test-spec-loop-supervision.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/quality/test-specs/test-spec-state-layer.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-adapter-ports.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-audit-ledger.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-capsule.md", reason: "existing page quotes the pre-existing evaluatePathSyncFromDiff identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-ceremony-runner.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-change-write-transaction.md", reason: "existing page quotes the pre-existing evaluatePathSyncFromDiff identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-cli-entrypoint.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-closeout.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-command-policy.md", reason: "existing page quotes the pre-existing evaluatePathSyncFromDiff identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-commit-primitive.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-doctor.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-mcp-surface.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-monorepo-scaffold-toolchain.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-plan-schema.md", reason: "existing page quotes the pre-existing planDocumentFromValidateData identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-pm-notes-lint-and-phase-transitions.md", reason: "existing page quotes the pre-existing evaluatePathSyncFromDiff identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-preflight.md", reason: "existing page quotes the pre-existing AcceptancePhaseOrderInput identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-provider-client-seeds.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-provider-engine.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-result-contract.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-retro-pipeline.md", reason: "existing page quotes the pre-existing CONTEXT_BUNDLE_MANDATORY_SECTIONS identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-session-database-admin.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-state-layer.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-telemetry-v2.md", reason: "existing page quotes the pre-existing evaluatePathSyncFromDiff identifier; GH-469 does not alter that surface"}
+    - {path: "doc/spec/features/feature-verify-change-and-exit-taxonomy.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/tools/clean-merged-branches.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "doc/tools/zclaude.md", reason: "existing page quotes the pre-existing Runtime identifier; GH-469 does not alter that surface"}
+    - {path: "tests/acceptance/compaction-boundary.acceptance.test.ts", reason: "existing suite pins the pre-existing StepCommandRuntime identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/acceptance/gh-616-step-done-fence-wait-lift.acceptance.test.ts", reason: "existing suite pins the pre-existing PREFLIGHT_CHECK_IDS identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/acceptance/step-done-latency-budget.acceptance.test.ts", reason: "existing suite pins the pre-existing PREFLIGHT_CHECK_IDS identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/admission-preflight.test.ts", reason: "existing suite pins the pre-existing StepCommandRuntime identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/contract-compatibility.test.ts", reason: "existing suite pins the pre-existing runContractWrite identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/contract-delivery-metadata-lint.test.ts", reason: "existing suite pins the pre-existing LintChangeOutcome identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/contract-goal-docs.test.ts", reason: "existing suite pins the pre-existing runPreflight identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/contract-scope-bridge.test.ts", reason: "existing suite pins the pre-existing validatePlanValue identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/contract-write-transaction.test.ts", reason: "existing suite pins the pre-existing collectContractIdentifiers identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/event-time-refusal.test.ts", reason: "existing suite pins the pre-existing StepCommandRuntime identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/lint-change-after-migrate.test.ts", reason: "existing suite pins the pre-existing ContractWriteRuntime identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/lint-change-commands.test.ts", reason: "existing suite pins the pre-existing LintChangeOutcome identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/lint-change-proof-join.test.ts", reason: "existing suite pins the pre-existing joinProofs identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/lint-change-secrets.test.ts", reason: "existing suite pins the pre-existing LintChangeOutcome identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/lint-change.test.ts", reason: "existing suite pins the pre-existing LINT_CHANGE_FAILURE_CODES identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/phase-commit-message.test.ts", reason: "existing suite pins the pre-existing phaseSubjectWarnings identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/plan-legacy.test.ts", reason: "existing suite pins the pre-existing validatePlan identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/plan-members-bounds.test.ts", reason: "existing suite pins the pre-existing validatePlan identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/plan-members.test.ts", reason: "existing suite pins the pre-existing validatePlan identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/plan-performance.test.ts", reason: "existing suite pins the pre-existing validatePlan identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/plan-summary.test.ts", reason: "existing suite pins the pre-existing planDocumentFromValidateData identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/preflight-admission.test.ts", reason: "existing suite pins the pre-existing runPreflight identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/preflight-citations.test.ts", reason: "existing suite pins the pre-existing runPreflight identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/preflight-commands.test.ts", reason: "existing suite pins the pre-existing PreflightCommandRun identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/preflight-gates.test.ts", reason: "existing suite pins the pre-existing runPreflight identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/preflight-literals.test.ts", reason: "existing suite pins the pre-existing MAX_CHANGED_LITERALS identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/preflight-obligations.test.ts", reason: "existing suite pins the pre-existing runPreflight identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/preflight-pass.test.ts", reason: "existing suite pins the pre-existing PREFLIGHT_CHECK_IDS identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/preflight-typed-block.test.ts", reason: "existing suite pins the pre-existing runPreflight identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/queue-members-dependency.test.ts", reason: "existing suite pins the pre-existing validatePlan identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/state-apply-transaction.test.ts", reason: "existing suite pins the pre-existing ContractWriteRequest identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/step-done-event.test.ts", reason: "existing suite pins the pre-existing StepCommandRuntime identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/step-handover-required.test.ts", reason: "existing suite pins the pre-existing StepCommandRuntime identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/behaviour/surface-map-merge-base.test.ts", reason: "existing suite pins the pre-existing LintChangeOutcome identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/checks/config-default-positions.test.ts", reason: "existing suite pins the pre-existing Runtime identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/checks/contract-bounds.test.ts", reason: "existing suite pins the pre-existing PreflightReport identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/checks/contract-determinism.test.ts", reason: "existing suite pins the pre-existing runPreflight identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/checks/contract-examples.test.ts", reason: "existing suite pins the pre-existing runPreflight identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/checks/contract-idempotency.test.ts", reason: "existing suite pins the pre-existing collectContractIdentifiers identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/checks/contract-lint-path-map.test.ts", reason: "existing suite pins the pre-existing LintChangeOutcome identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/checks/contract-offline.test.ts", reason: "existing suite pins the pre-existing runPreflight identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/checks/contract-performance.test.ts", reason: "existing suite pins the pre-existing deriveChangedLiterals identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/checks/contract-privacy.test.ts", reason: "existing suite pins the pre-existing runPreflight identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/checks/obligation-guard.test.ts", reason: "existing suite pins the pre-existing joinProofs identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/fixtures/branding/edge.ts", reason: "existing fixture injects the pre-existing Runtime shape; GH-469 adds no required runtime field"}
+    - {path: "tests/fixtures/ports/capabilities.ts", reason: "existing fixture injects the pre-existing Runtime shape; GH-469 adds no required runtime field"}
+    - {path: "tests/fixtures/ports/v1-contract-inventory.json", reason: "pins the pre-existing context-bundle contract export inventory by name; GH-469 adds no contract export and renames none"}
+    - {path: "tests/fixtures/watchdog/harness.ts", reason: "existing fixture injects the pre-existing Runtime shape; GH-469 adds no required runtime field"}
+    - {path: "tests/structure/contract-production-composition.test.ts", reason: "existing suite pins the pre-existing evaluatePathSyncFromDiff identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/structure/cross-repository-contract.test.ts", reason: "existing suite pins the pre-existing planDocumentFromValidateData identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/structure/provider-watch-contract.test.ts", reason: "existing suite pins the pre-existing Runtime identifier; GH-469 keeps it name- and signature-stable"}
+    - {path: "tests/structure/session-admin-imports.test.ts", reason: "existing suite pins the pre-existing Runtime identifier; GH-469 keeps it name- and signature-stable"}
+flags:
+  active: []
+  removed: []
+  risks: []
+notes:
+  - {name: "dispatch-order", readBy: ["pm"], text: "Dispatch order for this change: run PH-01, then PH-02, then PH-03, then PH-04 in declared order. PH-02 is the definitions phase: dispatch it to @toolsmith before invoking the coder for it, and have the coder run only its mechanical steps (mirror regeneration and prompt pin carriers). PH-04 goes to @doc-syncer under its declared executor."}
+  - {name: "rollback-plan", readBy: ["pm", "reviewer"], text: "Irreversible rollback plan: every deliverable is source, tests, prompt definitions, regenerated mirrors, reconciled docs and one changeset file; rollback is git revert of this branch's commits in reverse order, restoring the base prompt text and the base docs. No stored data, schema, state kind or migration exists to reverse. The owner sign-off gate at DoD covers the irreversible changeset and the protected-path prompt edits."}
+  - {name: "seam-proof-scope", readBy: ["reviewer"], text: "GH-469 itself carries no security or data flag and its work section carries no acceptance-author phase: the acceptance-admission seam is proven by the fixture-driven guard tests and the live probe of the shipped prompt path, never by this change's own phase order. Review the guards against the fixture contracts in tests/behaviour/acceptance-author-guard.test.ts and the probe against the shipped pm.md text."}
