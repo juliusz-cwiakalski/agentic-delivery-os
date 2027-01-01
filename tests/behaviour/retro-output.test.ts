@@ -3,12 +3,18 @@
  * discipline, and human partial output before the diagnostic.
  */
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   RETRO_CONFLICT_AUDIT_MAX_DIFF_PATHS,
+  RETRO_CONFLICT_AUDIT_SCHEMA_VERSION,
+  type LandedRequest,
+  type RetroConflictAuditDeps,
+  type RetroConflictAuditPayload,
 } from "../../packages/core/src/contracts/index";
 import { createGitLandedDiffReadPort } from "../../packages/adapters/src/git/landed-diff";
+import { compileContractScope, evaluateContractConflict } from "../../packages/core/src/domain/index";
 import {
   commitFile,
   createRepository,
@@ -481,6 +487,426 @@ describe("GH-442 the landed-diff read port over a real repository", () => {
       if (!unsafe.ok) {
         expect(unsafe.code).toBe("diff-unavailable");
         expect(unsafe.detail).toContain("unsafe");
+      }
+    } finally {
+      removeDirectory(parent);
+    }
+  }, 30_000);
+});
+
+/* ----------------------------------------------------------------------- */
+/* GH-442: the read-only `retro conflicts <ref> --base <base>` command      */
+/* ----------------------------------------------------------------------- */
+
+const auditContractYaml = (changeRef: string, declaredPaths: readonly string[]): string =>
+  [
+    'schemaVersion: "change.contract.v1"',
+    `changeRef: "${changeRef}"`,
+    "revision: 1",
+    'generatedBy: "fixture@0.0.0"',
+    'title: "Fixture audit contract"',
+    'kind: "fix"',
+    "milestone: none",
+    "goal:",
+    '  statement: "The fixture audit contract."',
+    "  docs: none",
+    "  scope:",
+    "    in:",
+    '      - "The fixture paths."',
+    "    interfaces: []",
+    "  nonGoals: []",
+    "criteria:",
+    '  - {id: "AC-01", type: "example", statement: "The fixture criterion is satisfied."}',
+    "facts: []",
+    "decisions:",
+    "  taken: []",
+    "  openQuestions: []",
+    "proofs:",
+    "  obligations:",
+    '    - {id: "PROOF-01", criterion: "AC-01", establishes: "The fixture is established.", observable: "The fixture test result.", predicate: "The fixture test passes.", method: "test", notProven: "An unrun fixture test.", test: "TC-01", expectedOnBase: "green", requiredForMerge: false}',
+    "  tests:",
+    '    - {id: "TC-01", path: "tests/behaviour/retro-output.test.ts", case: "the fixture case"}',
+    "work:",
+    "  phases:",
+    '    - id: "PH-01"',
+    '      title: "Fixture phase"',
+    '      goal: "The fixture phase."',
+    '      criteria: ["AC-01"]',
+    "      paths:",
+    ...(declaredPaths.length === 0
+      ? ["        []"]
+      : declaredPaths.map((path) => `        - "${path}"`)),
+    "      steps:",
+    '        - id: "PH-01-S01"',
+    '          action: "The fixture step."',
+    '          verify: [{gate: "bun test"}]',
+    '      verify: [{gate: "bun test"}]',
+    "      dependsOn: []",
+    "      handover:",
+    "        required: false",
+    "        nextInputs: []",
+    "flags:",
+    "  active: []",
+    "  removed: []",
+    "  risks: []",
+    "",
+  ].join("\n");
+
+const commitContract = (
+  root: string,
+  changeRef: string,
+  declaredPaths: readonly string[],
+): string => {
+  const folder = `doc/changes/2027-01/2027-01-01--${changeRef}--fixture-audit`;
+  const target = join(root, folder, `chg-${changeRef}-contract.yaml`);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, auditContractYaml(changeRef, declaredPaths));
+  git(root, ["add", "doc/changes"]);
+  git(root, ["commit", "-m", `fixture: ${changeRef} stored contract`]);
+  return git(root, ["rev-parse", "HEAD"]).trim();
+};
+
+const commitContractText = (root: string, changeRef: string, text: string): string => {
+  const folder = `doc/changes/2027-01/2027-01-01--${changeRef}--fixture-audit`;
+  const target = join(root, folder, `chg-${changeRef}-contract.yaml`);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, text);
+  git(root, ["add", "doc/changes"]);
+  git(root, ["commit", "-m", `fixture: ${changeRef} stored contract`]);
+  return git(root, ["rev-parse", "HEAD"]).trim();
+};
+
+const baseCommitDateOf = (root: string, base: string): number =>
+  Date.parse(git(root, ["show", "-s", "--format=%cI", base]).trim());
+
+const snapshotOf = (root: string): Map<string, string> => {
+  const snapshot = new Map<string, string>();
+  const walk = (relative: string): void => {
+    for (const entry of readdirSync(join(root, relative), { withFileTypes: true })) {
+      const next = relative.length === 0 ? entry.name : `${relative}/${entry.name}`;
+      if (entry.isDirectory()) walk(next);
+      else {
+        snapshot.set(
+          next,
+          createHash("sha256").update(readFileSync(join(root, next))).digest("hex"),
+        );
+      }
+    }
+  };
+  walk("");
+  return snapshot;
+};
+
+describe("GH-442 the read-only retro conflicts audit command", () => {
+  const mkApprovedParent = (): string => {
+    mkdirSync(APPROVED_BASE, { recursive: true });
+    return mkdtempSync(join(APPROVED_BASE, "conflicts-"));
+  };
+
+  const runConflictsRetro = async (
+    argv: readonly string[],
+    fixture: RetroFixture,
+    audit: {
+      readonly root: string;
+      readonly items: readonly LandedRequest[];
+      readonly truncated?: boolean;
+    },
+  ): Promise<{ readonly exitCode: number; readonly stdout: string }> => {
+    const [
+      { createRetroCommandRuntime },
+      { createRetroCommandDefinition },
+      { runCli },
+      helpers,
+    ] = await Promise.all([
+      import("../../packages/cli/src/edge"),
+      import("../../packages/cli/src/commands/retro"),
+      import("../../packages/cli/src/index"),
+      import("../golden/helpers"),
+    ]);
+    const deps: RetroConflictAuditDeps = {
+      landedRequestsSince: async (sinceIso) => {
+        const since = Date.parse(sinceIso);
+        return {
+          ok: true,
+          items: audit.items.filter((item) => Date.parse(item.mergedAt) >= since),
+          truncated: audit.truncated ?? false,
+        };
+      },
+      readStoredContractAt: async (input) => {
+        const listing = git(audit.root, [
+          "ls-tree",
+          "-r",
+          "--name-only",
+          input.headSha,
+          "doc/changes",
+        ]);
+        const suffix = `chg-${input.changeRef}-contract.yaml`;
+        const path = listing
+          .split("\n")
+          .map((entry) => entry.trim())
+          .find(
+            (entry) => entry.endsWith(suffix) && entry.includes(`--${input.changeRef}--`),
+          );
+        if (path === undefined) return { ok: false, reason: "record-missing" as const };
+        try {
+          return {
+            ok: true,
+            text: git(audit.root, ["cat-file", "blob", `${input.headSha}:${path}`]),
+          };
+        } catch {
+          return { ok: false, reason: "read-failed" as const, detail: "cat-file failed" };
+        }
+      },
+      readLandedDiff: createGitLandedDiffReadPort({ cwd: audit.root, timeoutMs: 10_000 })
+        .readLandedDiff,
+      resolveCommitDate: (ref) => {
+        const trimmed = ref.trim();
+        if (trimmed.length === 0 || trimmed.startsWith("-")) return undefined;
+        try {
+          const parsed = Date.parse(git(audit.root, ["show", "-s", "--format=%cI", trimmed]).trim());
+          return Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString();
+        } catch {
+          return undefined;
+        }
+      },
+      repository: "fixture-repo",
+    };
+    const runtime = createRetroCommandRuntime({
+      store: fixture.store,
+      stateDirectory: fixture.stateDirectory,
+      workspaceId: fixture.workspaceId,
+      changesDirectory: "/work/doc/changes",
+      fs: { exists: () => false, readText: () => "" },
+      clock: { nowMs: () => NOW_MS, nowIso: () => "2027-01-01T00:00:00Z" },
+      newRunId: () => "run-conflicts",
+      newTraceId: () => "ev-conflicts",
+      newFenceToken: () => "fence-conflicts",
+      conflicts: deps,
+    });
+    const stdout = helpers.bufferSink();
+    const stderr = helpers.bufferSink();
+    const exitCode = await runCli(
+      argv,
+      { stdout, stderr },
+      {
+        brand: helpers.SYNTHETIC_BRAND,
+        clock: { now: () => 1000 },
+        newRunId: () => "run-conflicts-cli",
+        secrets: [],
+        program: { commands: { retro: createRetroCommandDefinition(runtime) } },
+      },
+    );
+    return { exitCode, stdout: stdout.value };
+  };
+
+  test("TC-01 a false parallel is the mispredicted peer row naming the shared path with exit 0", async () => {
+    const parent = mkApprovedParent();
+    try {
+      const root = createRepository(parent, "false-parallel");
+      const base = git(root, ["rev-parse", "HEAD"]).trim();
+      const baseDate = baseCommitDateOf(root, base);
+      const at = (offsetMs: number): string => new Date(baseDate + offsetMs).toISOString();
+
+      git(root, ["checkout", "-b", "change-gh-880"]);
+      commitFile(root, "src/alpha.ts", "export const alpha = 1;\n", "fixture: alpha");
+      commitFile(root, "src/shared.ts", "export const shared = 1;\n", "fixture: shared one");
+      const headA = commitContract(root, "GH-880", ["src/alpha.ts"]);
+
+      git(root, ["checkout", "main"]);
+      git(root, ["checkout", "-b", "change-gh-881"]);
+      commitFile(root, "src/beta.ts", "export const beta = 2;\n", "fixture: beta");
+      commitFile(root, "src/shared.ts", "export const shared = 2;\n", "fixture: shared two");
+      const headB = commitContract(root, "GH-881", ["src/beta.ts"]);
+
+      const fixture = makeRetroDir("conflicts-false-parallel");
+      try {
+        const result = await runConflictsRetro(
+          ["retro", "conflicts", "GH-880", "--base", base, "--json"],
+          fixture,
+          {
+            root,
+            items: [
+              { changeRef: "GH-880", mergedHeadSha: headA, baseSha: base, mergedAt: at(1_000) },
+              { changeRef: "GH-881", mergedHeadSha: headB, baseSha: base, mergedAt: at(2_000) },
+            ],
+          },
+        );
+        expect(result.exitCode).toBe(0);
+        const envelope = JSON.parse(result.stdout.trim()) as { data?: RetroConflictAuditPayload };
+        const data = envelope.data;
+        expect(data?.schemaVersion).toBe(RETRO_CONFLICT_AUDIT_SCHEMA_VERSION);
+        expect(data?.audited).toEqual({
+          ref: "GH-880",
+          base,
+          landedHead: headA,
+          contractRevision: 1,
+        });
+        expect(data?.rows).toHaveLength(1);
+        const row = data?.rows[0];
+        expect(row?.outcome).toBe("mispredicted");
+        expect(row?.ref).toBe("GH-881");
+        // The recorded prediction is byte-equal to the delivered engine's output
+        // for the two stored contracts (AC-01): no second predictor.
+        const expected = evaluateContractConflict(
+          compileContractScope({
+            ref: "GH-880",
+            revision: 1,
+            work: {
+              phases: [{ paths: [{ path: "src/alpha.ts", access: "write", edit: "modify" }] }],
+            },
+            repository: "fixture-repo",
+          }),
+          compileContractScope({
+            ref: "GH-881",
+            revision: 1,
+            work: {
+              phases: [{ paths: [{ path: "src/beta.ts", access: "write", edit: "modify" }] }],
+            },
+            repository: "fixture-repo",
+            storedWriteAt: at(2_000),
+          }),
+        );
+        if (row !== undefined && row.outcome !== "absence") {
+          expect(row.prediction).toEqual({
+            verdict: expected.verdict,
+            conflictClass: expected.conflictClass,
+            lockClass: expected.lockClass,
+            reason: expected.reason,
+          });
+          expect(row.actualSharedPaths).toEqual(["src/shared.ts"]);
+        }
+        expect(data?.mispredicted).toBe(true);
+        expect(data?.mispredictionRate).toBeGreaterThan(0);
+        expect(data?.learningSignal.falseParallelPairs).toContainEqual({
+          peer: "GH-881",
+          sharedPaths: ["src/shared.ts"],
+        });
+        expect(data?.learningSignal.collisionPaths).toContain("src/shared.ts");
+      } finally {
+        fixture.cleanup?.();
+      }
+    } finally {
+      removeDirectory(parent);
+    }
+  }, 30_000);
+
+  test("TC-02 the coverage census is total: absence rows, withoutVerdict, counted truncation", async () => {
+    const parent = mkApprovedParent();
+    try {
+      const root = createRepository(parent, "census");
+      const base = git(root, ["rev-parse", "HEAD"]).trim();
+      const baseDate = baseCommitDateOf(root, base);
+      const at = (offsetMs: number): string => new Date(baseDate + offsetMs).toISOString();
+
+      git(root, ["checkout", "-b", "change-gh-900"]);
+      commitFile(root, "src/main.ts", "export const main = 1;\n", "fixture: main");
+      const head900 = commitContract(root, "GH-900", ["src/main.ts"]);
+
+      git(root, ["checkout", "main"]);
+      git(root, ["checkout", "-b", "change-gh-901"]);
+      commitFile(root, "src/one.ts", "export const one = 1;\n", "fixture: one");
+      const head901 = commitContractText(root, "GH-901", "not: [valid\n");
+
+      git(root, ["checkout", "main"]);
+      git(root, ["checkout", "-b", "change-gh-902"]);
+      commitFile(root, "src/two.ts", "export const two = 2;\n", "fixture: two");
+      const head902 = commitContract(root, "GH-902", []);
+
+      const fixture = makeRetroDir("conflicts-census");
+      try {
+        const result = await runConflictsRetro(
+          ["retro", "conflicts", "GH-900", "--base", base, "--json"],
+          fixture,
+          {
+            root,
+            truncated: true,
+            items: [
+              { changeRef: "GH-900", mergedHeadSha: head900, baseSha: base, mergedAt: at(1_000) },
+              { changeRef: "GH-901", mergedHeadSha: head901, baseSha: base, mergedAt: at(2_000) },
+              { changeRef: "GH-902", mergedHeadSha: head902, baseSha: base, mergedAt: at(3_000) },
+              { changeRef: "GH-903", mergedAt: at(4_000) },
+            ],
+          },
+        );
+        expect(result.exitCode).toBe(0);
+        const envelope = JSON.parse(result.stdout.trim()) as { data?: RetroConflictAuditPayload };
+        const data = envelope.data;
+        expect(data?.coverage).toEqual({
+          discovered: 4,
+          carriers: 1,
+          withoutVerdict: 1,
+          absenceRows: 2,
+          truncated: 1,
+        });
+        expect(data?.rows).toHaveLength(2);
+        expect(data?.rows[0]).toEqual({
+          outcome: "absence",
+          ref: "GH-901",
+          absenceReason: "contract-unreadable",
+        });
+        expect(data?.rows[1]).toEqual({
+          outcome: "absence",
+          ref: "GH-903",
+          absenceReason: "contract-unreadable",
+        });
+        expect(data?.rows.map((row) => row.ref)).not.toContain("GH-902");
+        expect(data?.audited.ref).toBe("GH-900");
+        expect(data?.declaredPathAudit?.undeclared).toContain(
+          "doc/changes/2027-01/2027-01-01--GH-900--fixture-audit/chg-GH-900-contract.yaml",
+        );
+        expect(data?.declaredPathAudit?.unmodifiedDeclared).toEqual([]);
+      } finally {
+        fixture.cleanup?.();
+      }
+    } finally {
+      removeDirectory(parent);
+    }
+  }, 30_000);
+
+  test("TC-04 the audit writes nothing: byte-identical stores across a mispredicted outcome", async () => {
+    const parent = mkApprovedParent();
+    try {
+      const root = createRepository(parent, "no-write");
+      const base = git(root, ["rev-parse", "HEAD"]).trim();
+      const baseDate = baseCommitDateOf(root, base);
+      const at = (offsetMs: number): string => new Date(baseDate + offsetMs).toISOString();
+
+      git(root, ["checkout", "-b", "change-gh-880"]);
+      commitFile(root, "src/alpha.ts", "export const alpha = 1;\n", "fixture: alpha");
+      commitFile(root, "src/shared.ts", "export const shared = 1;\n", "fixture: shared one");
+      const headA = commitContract(root, "GH-880", ["src/alpha.ts"]);
+
+      git(root, ["checkout", "main"]);
+      git(root, ["checkout", "-b", "change-gh-881"]);
+      commitFile(root, "src/beta.ts", "export const beta = 2;\n", "fixture: beta");
+      commitFile(root, "src/shared.ts", "export const shared = 2;\n", "fixture: shared two");
+      const headB = commitContract(root, "GH-881", ["src/beta.ts"]);
+
+      const fixture = makeRetroDir("conflicts-no-write");
+      try {
+        const before = snapshotOf(root);
+        const result = await runConflictsRetro(
+          ["retro", "conflicts", "GH-880", "--base", base, "--json"],
+          fixture,
+          {
+            root,
+            items: [
+              { changeRef: "GH-880", mergedHeadSha: headA, baseSha: base, mergedAt: at(1_000) },
+              { changeRef: "GH-881", mergedHeadSha: headB, baseSha: base, mergedAt: at(2_000) },
+            ],
+          },
+        );
+        expect(result.exitCode).toBe(0);
+        const envelope = JSON.parse(result.stdout.trim()) as { data?: RetroConflictAuditPayload };
+        expect(envelope.data?.mispredicted).toBe(true);
+        expect(envelope.data?.rows[0]?.outcome).toBe("mispredicted");
+        const after = snapshotOf(root);
+        expect([...after.keys()].sort()).toEqual([...before.keys()].sort());
+        for (const [path, digest] of before) {
+          expect(after.get(path), path).toBe(digest);
+        }
+      } finally {
+        fixture.cleanup?.();
       }
     } finally {
       removeDirectory(parent);

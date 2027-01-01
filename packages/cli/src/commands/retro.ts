@@ -32,6 +32,8 @@ import {
   type RetroFailure,
   type RetroLevelName,
   type RetroReportData,
+  RETRO_CONFLICT_AUDIT_SCHEMA_VERSION,
+  type RetroConflictAuditPayload,
 } from "@delivery-os/core/contracts";
 import type { CommandDefinition } from "../index.js";
 
@@ -58,8 +60,8 @@ type ActionHandlerError = {
   readonly partial?: string;
 };
 
-const isRetroSubcommand = (value: string | undefined): value is "collect" | "report" | "action" =>
-  value === "collect" || value === "report" || value === "action";
+const isRetroSubcommand = (value: string | undefined): value is "collect" | "report" | "action" | "conflicts" =>
+  value === "collect" || value === "report" || value === "action" || value === "conflicts";
 
 const isActionVerb = (value: string | undefined): value is RetroActionVerb =>
   value !== undefined && (RETRO_ACTION_VERBS as readonly string[]).includes(value);
@@ -228,8 +230,41 @@ const listHuman = (data: RetroActionListData): string => {
   return `${lines.join("\n")}\n`;
 };
 
+/**
+ * The bounded human render of the conflict-audit payload (GH-442 AC-01): the
+ * drift, the census, the rate with its zero-denominator absence, the learning
+ * signal and one line per peer row — never a gate verdict.
+ */
+const conflictsHuman = (data: RetroConflictAuditPayload): string => {
+  const drift = data.declaredPathAudit;
+  const lines = [
+    `retro conflicts: ${data.audited.ref} base ${data.audited.base} head ${data.audited.landedHead}`,
+    drift === undefined
+      ? `drift: absence (${String(data.auditedAbsenceReason ?? "diff-unavailable")})`
+      : `drift: undeclared ${String(drift.undeclared.length)}, unmodifiedDeclared ${String(drift.unmodifiedDeclared.length)}`,
+    `rows: ${String(data.rows.length)} discovered ${String(data.coverage.discovered)} carriers ${String(data.coverage.carriers)} withoutVerdict ${String(data.coverage.withoutVerdict)} absence ${String(data.coverage.absenceRows)}${data.coverage.truncated === 0 ? "" : ` truncated ${String(data.coverage.truncated)}`}`,
+    `rate: ${data.mispredictionRate === null ? "absent (no complete audit unit)" : String(data.mispredictionRate)} mispredicted=${String(data.mispredicted)} falseSerialize=${String(data.falseSerialize)} diffPathsOmitted=${String(data.diffPathsOmitted)}`,
+    `learning: collisionPaths ${String(data.learningSignal.collisionPaths.length)} falseParallelPairs ${String(data.learningSignal.falseParallelPairs.length)}`,
+  ];
+  for (const row of data.rows) {
+    lines.push(
+      row.outcome === "absence"
+        ? `- ${row.ref}: absence (${row.absenceReason})`
+        : `- ${row.ref}: ${row.outcome} ${row.prediction.verdict}/${row.prediction.conflictClass}/${row.prediction.reason} shared=${String(row.actualSharedPaths.length)}`,
+    );
+  }
+  return `${lines.join("\n")}\n`;
+};
+
 const renderHuman = (data: unknown): string => {
   if (typeof data !== "object" || data === null) return "";
+  if (
+    "schemaVersion" in data &&
+    data.schemaVersion === RETRO_CONFLICT_AUDIT_SCHEMA_VERSION &&
+    "audited" in data
+  ) {
+    return conflictsHuman(data as RetroConflictAuditPayload);
+  }
   if (ACTION_LIST_DATA_KEY in data) return listHuman(data as RetroActionListData);
   if ("verificationWindow" in data) return closeHuman(data as RetroActionCloseData);
   if ("action" in data) return fileHuman(data as RetroActionFileData);
@@ -446,7 +481,7 @@ const handleAction = async (
 export const createRetroCommandDefinition = (
   runtime: RetroCommandRuntimeWithActions,
 ): CommandDefinition => ({
-  flags: [...new Set(["--level", "--change", ...actionDeclaredFlags])],
+  flags: [...new Set(["--level", "--change", "--base", ...actionDeclaredFlags])],
   positionals: { max: 16 },
   humanText: (data: unknown, _brand: BrandIdentity): string | undefined => renderHuman(data),
   humanFailureText: (error: unknown): string | undefined => renderFailure(error),
@@ -463,6 +498,31 @@ export const createRetroCommandDefinition = (
         return reject("the action registry is not composed in this invocation");
       }
       return handleAction(runtime.actions, tokens);
+    }
+    if (subcommand === "conflicts") {
+      if (runtime.conflicts === undefined) {
+        return reject("the conflict audit is not composed in this invocation");
+      }
+      const ref = tokens[2];
+      if (ref === undefined || ref.startsWith("-")) {
+        return reject("retro conflicts requires: conflicts <ref> --base <base>");
+      }
+      const parsed = parseFlags(tokens, ["--base"], 3);
+      if (!parsed.ok) return reject(parsed.detail);
+      const base = parsed.values["--base"];
+      if (base === undefined) return reject('retro conflicts requires "--base <base>"');
+      const outcome = await runtime.conflicts({ ref, base });
+      if (!outcome.ok) {
+        return {
+          error: {
+            kind: outcome.code === "input.value.rejected" ? ("input" as const) : ("state" as const),
+            code: outcome.code,
+            consequence: "not_landed" as const,
+            summary: outcome.summary,
+          },
+        };
+      }
+      return { data: outcome.payload };
     }
     const parsed = parseFlags(tokens, ["--level", "--change"], 2);
     if (!parsed.ok) return reject(parsed.detail);

@@ -757,10 +757,11 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
   {
     ...entry(
       ["retro"],
-      "Collect and report retro evidence; file, close, and list follow-through actions",
-      ["<binary> retro <collect|report|action <file|close|list>> [--level <name>]"],
+      "Collect and report retro evidence; file, close, and list follow-through actions; audit conflict predictions",
+      ["<binary> retro <collect|report|action <file|close|list>|conflicts <ref>> [--level <name>] [--base <base>]"],
       [
         ["--level <name>", "Retro level (change, session, incident, window, project)"],
+        ["--base <base>", "Git ref the audit reads each landed diff over (conflicts; required)"],
         ["--window <name>", "Improvement window (action file/list)"],
         ["--owner <name>", "Named owner: one agent role or one human (action file)"],
         ["--owner-kind <kind>", "agent-role | human (action file)"],
@@ -784,6 +785,7 @@ export const COMMAND_HELP: readonly HelpEntry[] = [
         "<binary> retro collect",
         "<binary> retro report --level milestone",
         "<binary> retro action list --window window-a",
+        "<binary> retro conflicts <ref> --base <base> --json",
       ],
       "retro",
     ),

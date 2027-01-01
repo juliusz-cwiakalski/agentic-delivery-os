@@ -486,6 +486,7 @@
     "src/git/fetch.ts",
     "src/git/index.ts",
     "src/git/install-source.ts",
+    "src/git/landed-diff.ts",
     "src/git/merge.ts",
     "src/git/product-tree.ts",
     "src/git/push.ts",

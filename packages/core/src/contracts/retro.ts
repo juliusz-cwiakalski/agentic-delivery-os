@@ -12,6 +12,9 @@ import type { CompactionTelemetryRecord } from "./compaction.js";
 import type { ContextBundleRole } from "./context-bundle.js";
 import type { HarnessKind, HarnessSeatBinding } from "./harness.js";
 import type { Result } from "./index.js";
+import type { LockClasses } from "./lock-classes.js";
+import type { LandedDiffQuery, LandedDiffRead, LandedRequest } from "./ports.js";
+import type { RetroConflictAuditPayload } from "./retro-conflict-audit.js";
 import type {
   CiFailureClass,
   LandingAction,
@@ -1066,7 +1069,71 @@ export type RetroCommandRuntime = {
   report(input: {
     readonly level: RetroLevelName;
   }): RetroCommandOutcome | Promise<RetroCommandOutcome>;
+  /**
+   * The read-only conflict audit (GH-442 DEC-01): one invocation audits one
+   * landed change. Optional: a composition without the audit's injected facts
+   * refuses the verb at the command grammar, never inside the runtime.
+   */
+  readonly conflicts?: RetroConflictAuditRuntime;
 };
+
+/* --------------------- conflict audit (GH-442 DEC-01..04) ------------------ */
+
+/** One stored-contract blob read at a landed head (GH-442 DEC-04). */
+export type RetroAuditStoredContractRead =
+  | { readonly ok: true; readonly text: string }
+  | {
+      readonly ok: false;
+      readonly reason: "record-missing" | "read-failed" | "over-cap";
+      readonly detail?: string;
+    };
+
+/** The bounded landed-request discovery read the audit reuses (GH-442 DEC-03). */
+export type RetroAuditDiscoveryRead =
+  | {
+      readonly ok: true;
+      readonly items: readonly LandedRequest[];
+      readonly truncated: boolean;
+    }
+  | { readonly ok: false; readonly code: string; readonly detail: string };
+
+/**
+ * The conflict audit's injected facts (GH-442 DEC-01..DEC-04): the
+ * stored-contract read, the landed-request discovery, the landed-diff read
+ * port, the base commit-date resolution, the merge-base lock table and the
+ * single current invocation repository identity. Every fact arrives through
+ * this seam; the composition itself stays read-only and writes nothing.
+ */
+export type RetroConflictAuditDeps = {
+  /** The bounded landed-request discovery since the base commit date (counted truncation). */
+  readonly landedRequestsSince: (
+    sinceIso: string,
+  ) => Promise<RetroAuditDiscoveryRead>;
+  /** One stored-contract blob read at a landed head. */
+  readonly readStoredContractAt: (input: {
+    readonly headSha: string;
+    readonly changeRef: string;
+  }) => Promise<RetroAuditStoredContractRead>;
+  /** The bounded landed-diff read port (DEC-03): at most the declared 500 paths. */
+  readonly readLandedDiff: (query: LandedDiffQuery) => Promise<LandedDiffRead>;
+  /** The base ref's commit date (ISO 8601); an unresolvable base refuses the invocation. */
+  readonly resolveCommitDate: (ref: string) => string | undefined;
+  /** The merge-base lock table, read once like the delivered conflict context. */
+  readonly lockTable?: () => LockClasses | undefined | Promise<LockClasses | undefined>;
+  /** The single current invocation repository identity. */
+  readonly repository?: string;
+};
+
+/** One audit invocation's outcome: the payload or the typed refusal. */
+export type RetroConflictAuditOutcome =
+  | { readonly ok: true; readonly payload: RetroConflictAuditPayload }
+  | { readonly ok: false; readonly code: string; readonly summary: string };
+
+/** The read-only `retro conflicts <ref> --base <base>` runtime (GH-442 DEC-01). */
+export type RetroConflictAuditRuntime = (input: {
+  readonly ref: string;
+  readonly base: string;
+}) => Promise<RetroConflictAuditOutcome>;
 
 /* -------------------------------- bounds ---------------------------------- */
 

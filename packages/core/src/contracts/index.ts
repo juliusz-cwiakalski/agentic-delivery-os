@@ -3786,6 +3786,11 @@ export {
   retroEvidenceArtifactName,
   retroEvidenceLockPath,
   retroEvidencePath,
+  type RetroAuditDiscoveryRead,
+  type RetroAuditStoredContractRead,
+  type RetroConflictAuditDeps,
+  type RetroConflictAuditOutcome,
+  type RetroConflictAuditRuntime,
 } from "./retro.js";
 // The review-finding and round vocabulary (GH-436 F-6; DEC-10, DEC-12, DEC-23):
 // the ten categories, three materialities, five statuses, the category route,
