@@ -252,3 +252,47 @@ notes:
       owner gate published for credential restoration; supervisor resumes.
     type: blocker
     date: "2027-01-01"
+  - text: >-
+      Review round 1 (reader=reviewer, round=1) verdict FAIL, commit 06d1aabbe;
+      findings commit a37a53813 (RFIND-15..22) and supplementary 247834831
+      (RFIND-23..25); RFIND-03..14 are mutation-survivor coverage findings
+      from the mutation runs (gh557-r1-* fault sets kept in
+      .local/review-r1/fault-sets/: owner-hold-pass, maintenance-wait-off,
+      auto-park-frame-off, resume-frame-off, operator-close-off, default).
+      Findings grouped by root cause: (a) automatic park recovery and the
+      daemon-start recovery write no delivery.resumed frame and
+      runDaemonStartParkRecovery is unwired (RFIND-15); (b) queue release
+      --holder mismatch answers noop instead of queue.lease-conflict
+      (RFIND-16); (c) the acceptance test was edited by a coder role in
+      4ab9fa3d8 during PH-07, so AC-12's no-coder-edit clause is false
+      (RFIND-17); (d) proof-strength gaps - five mutations survived
+      PROOF-04/05/06/12 (RFIND-03,04,06,07,08,09,10,11,12,13,14) and the
+      default merge.ts fault survived PROOF-05 (RFIND-05, unrelated fault
+      set); (e) useful/cosmetic code findings RFIND-18 (--all one decision
+      instant), RFIND-19 (owner-hold not admission occupancy), RFIND-20
+      (pre-loop maintenance wait once), RFIND-22 (split refusal identity),
+      RFIND-23 (append disclosure dropped by --all and producers), RFIND-25
+      (stale doc comments); (f) process/contract RFIND-21 (pm-notes PH-01 and
+      PH-02 evidence gaps, base leg ERROR unresolved-import yaml), RFIND-24
+      (API-5 zero added reads vs readParks). Reopening delivery with reason
+      RFIND-15 for remediation: acceptance-author re-validates the acceptance
+      file; coder fixes (a),(b),(d),(e); contract-author fixes RFIND-24; PM
+      records RFIND-21 evidence.
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      Retro (duplicate reviewer seat after server restart): the server
+      restart cancelled the dispatch shell after the round-start receipt
+      ce0ac9f4a was recorded, but the reviewer subagent kept running; the
+      resume relaunched a second reviewer seat on the same round, so two
+      seats ran concurrently against GH-557. The second seat recorded
+      RFIND-03..14 (mutation survivors) under rounds 2-13 without a
+      round-start and later RFIND-23..25, and left untracked
+      .jaiship/mutation/gh557-r1-*.yaml files (copies kept in the change's
+      .local/review-r1/fault-sets/). Prevention: after a server restart,
+      check whether the previously launched subagent is still running (its
+      writes/commits appearing) before relaunching; the round-start receipt
+      is recorded once and a duplicate reviewer seat must be stopped with a
+      follow-up, not silently joined.
+    type: retro
+    date: "2027-01-01"
