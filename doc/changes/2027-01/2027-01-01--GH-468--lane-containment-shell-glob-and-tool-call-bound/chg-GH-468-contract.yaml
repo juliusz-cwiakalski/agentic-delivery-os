@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-468"
-revision: 5
-generatedBy: "contract classify@0.1.0"
+revision: 6
+generatedBy: "contract revise@0.1.0"
 title: "Guard lane shell and glob and bound tool calls via a committed plugin"
 kind: "feature"
 changeType: "feat"
@@ -83,9 +83,9 @@ facts:
   - {id: "VFACT-13", statement: "The `lane` configuration branch declares thirteen keys and no tool-call bound.",
      check: {kind: "read", target: "packages/core/src/config/catalog.ts#LANE_BRANCH", observed: "LANE_BRANCH fields are liveness-interval, restart-budget, worktree-root, disable-worktrees, disable-peak-pausing, max-concurrent-lanes, min-paid-balance-per-lane, paid-balance, ci-wait, resume-start-bound, provisioning-bound, environmental-load-threshold and environmental-cool-down; no bound key."}}
   - {id: "VFACT-14", statement: "No `.opencode/plugin/` directory exists in the tree; `.opencode` is the prompt-surface scan root and a gate-tier input; the installer copies agent and command definitions only; a path outside the five documentation-only classes is release-affecting, so the plugin path owes one changeset.",
-     check: {kind: "read", target: ["scripts/checks/forbidden-literals.registry.json#promptSurface", "scripts/checks/changeset/classification.ts#DOCUMENTATION_CLASSES", "scripts/install.sh"], observed: "promptSurface root is .opencode; documentation-only classes are doc, README/AGENTS/CLAUDE, .ai/memory, .changeset and packages/testkit; install copies agents and commands with no plugin step; .opencode/plugin is absent."}}
+     check: {kind: "read", target: ["scripts/checks/forbidden-literals.registry.json#priorNamespace.scopeSelection.promptSurface", "scripts/checks/changeset/classification.ts#DOCUMENTATION_CLASSES", "scripts/install.sh"], observed: "priorNamespace.scopeSelection.promptSurface selects priorNamespace for the promptSurface class whose scopeClasses root is .opencode; documentation-only classes are doc, README/AGENTS/CLAUDE, .ai/memory, .changeset and packages/testkit; install copies agents and commands with no plugin step; .opencode/plugin is absent."}}
   - {id: "VFACT-15", statement: "The current-truth pages and guides state shell, glob, list and the withdrawn bound as residuals with 2.3.2 evidence: feature-harness-adapters.md (Declared residuals (#468) and a context-trace tool list naming shell tool bash), feature-agents-and-commands.md (Declared containment residuals (#468)), feature-config-layer.md, feature-state-layer.md, engine-first-operations.md and migrating-to-per-repository-state.md.",
-     check: {kind: "read", target: ["doc/spec/features/feature-harness-adapters.md#Declared residuals (#468)", "doc/spec/features/feature-agents-and-commands.md#Declared containment residuals (#468)", "doc/spec/features/feature-config-layer.md", "doc/spec/features/feature-state-layer.md", "doc/guides/engine-first-operations.md", "doc/guides/migrating-to-per-repository-state.md"], observed: "Each page states the residual claims with harness 2.3.2 evidence; feature-harness-adapters.md also names shell tool bash in its context-trace grammar description."}}
+     check: {kind: "read", target: ["doc/spec/features/feature-harness-adapters.md#Lane containment permissions", "doc/spec/features/feature-agents-and-commands.md#Capabilities", "doc/spec/features/feature-config-layer.md", "doc/spec/features/feature-state-layer.md", "doc/guides/engine-first-operations.md", "doc/guides/migrating-to-per-repository-state.md"], observed: "Each page states the residual claims with harness 2.3.2 evidence; feature-harness-adapters.md also names shell tool bash in its context-trace grammar description."}}
   - {id: "VFACT-16", statement: "`tests/checks/harness-lane-containment.test.ts` evaluates the committed permission rules as data and pins the external read/grep/edit refusal and shell-output carve-out; `tests/structure/changeset-additivity.test.ts` validates each added changeset declares exactly the five fixed packages at minor with `@delivery-os/testkit` absent and a non-empty body.",
      check: {kind: "read", target: ["tests/checks/harness-lane-containment.test.ts", "tests/structure/changeset-additivity.test.ts"], observed: "Both suites exist on base; the harness suite reads .opencode/opencode.jsonc as data; the additivity suite enforces the five-package minor front matter and non-empty body on each added .changeset file."}}
 decisions:
@@ -179,10 +179,10 @@ work:
         nextInputs: ["Committed plugin, bound tests and comment-only config update read by the pin and documentation phases"]
     - id: "PH-02"
       title: "Land decision record, pin suites and changeset"
-      goal: "Land the authored TDR-0105 decision record unchanged, add the five-package minor changeset with release and rollback body, update root AGENTS.md and the doc pin suites for GH-468 preserving prior tokens, and hand the reconciled pages to PH-03."
+      goal: "Verify the already-committed TDR-0105 decision record unchanged, add the five-package minor changeset with release and rollback body, update root AGENTS.md and the doc pin suites for GH-468 preserving prior tokens, and hand the reconciled pages to PH-03."
       criteria: ["AC-05", "AC-06", "AC-07"]
       paths:
-        - {path: "doc/decisions/TDR-0105-lane-containment-plugin-shell-glob-and-tool-call-bound.md", edit: "add"}
+        - {path: "doc/decisions/TDR-0105-lane-containment-plugin-shell-glob-and-tool-call-bound.md", access: "read"}
         - "AGENTS.md"
         - "tests/checks/doc-conformance.test.ts"
         - "tests/checks/engine-first-doc-reconciliation.test.ts"
@@ -190,9 +190,9 @@ work:
         - {path: ".changeset/gh-468-lane-containment-plugin-shell-glob-tool-call-bound-minor.md", edit: "add"}
       steps:
         - id: "PH-02-S01"
-          action: "Add the authored TDR-0105 decision record at `doc/decisions/TDR-0105-lane-containment-plugin-shell-glob-and-tool-call-bound.md` unchanged (Proposed) and add `.changeset/gh-468-lane-containment-plugin-shell-glob-tool-call-bound-minor.md` declaring exactly the five fixed packages at minor with a non-empty release and rollback body."
+          action: "Verify the already-committed TDR-0105 decision record at `doc/decisions/TDR-0105-lane-containment-plugin-shell-glob-and-tool-call-bound.md` exists unchanged (Proposed) and matches the decision, and add `.changeset/gh-468-lane-containment-plugin-shell-glob-tool-call-bound-minor.md` declaring exactly the five fixed packages at minor with a non-empty release and rollback body."
           paths:
-            - {path: "doc/decisions/TDR-0105-lane-containment-plugin-shell-glob-and-tool-call-bound.md", edit: "add"}
+            - {path: "doc/decisions/TDR-0105-lane-containment-plugin-shell-glob-and-tool-call-bound.md", access: "read"}
             - {path: ".changeset/gh-468-lane-containment-plugin-shell-glob-tool-call-bound-minor.md", edit: "add"}
           verify: [{cite: "cmd-release"}]
         - id: "PH-02-S02"
