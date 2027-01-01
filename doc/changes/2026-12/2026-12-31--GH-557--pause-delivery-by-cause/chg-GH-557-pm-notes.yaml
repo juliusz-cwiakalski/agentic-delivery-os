@@ -488,3 +488,20 @@ notes:
       synchronized. DoD state complete -> pr.
     type: info
     date: "2027-01-01"
+  - text: >-
+      PR state sync-first: `jaiship sync GH-557` at head 5ec2c6dad answered
+      outcome=sync-budget-exhausted (exit 1, behind=true, baseRef main-tools,
+      baseHead a13f42630, headBefore 5ec2c6dad, consumed=true, recorded=false;
+      no merge started and no record appended) because main-tools advanced to
+      a13f42630 after GH-469 landed while the lane's one merge iteration was
+      already consumed by the earlier lane-owned merge cfcb28c6b onto
+      f0223df7a. Per the pr-state sync-first rule the tail stops with no
+      pull request: no post-sync commit-range gate re-run, no push, no CI head
+      read, no PR, and no mergeability claim. Remedy: the engine's post-landing
+      re-sync (`jaiship sync --open`, CEO coordinated iteration) or an operator
+      merges main-tools a13f42630 into the change branch; the lane then
+      re-enters at `jaiship sync GH-557` (up-to-date, consumed=true) and runs
+      the three-act tail before the PR. Typed question published on the change
+      arm with owner ceo naming the refusal and the remedy.
+    type: blocker
+    date: "2027-01-01"

@@ -1,10 +1,16 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-557"
-revision: 6
+revision: 7
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-81e0f90a4c8d7af9b4e6787bd63f6717"
+  key: "idem-ef7e2634354095ac0122b6c734f3153a"
   outcome: "applied"
 blockers: []
-questions: []
+questions:
+  - ref: 1
+    text: "Lane GH-557 is behind main-tools: jaiship sync GH-557 answered sync-budget-exhausted (behind=true, baseHead a13f42630, headBefore 5ec2c6dad, consumed=true, recorded=false) because the lane's one merge iteration was consumed before GH-469 landed on main-tools. The lane cannot open its pull request until the branch contains a13f42630. Remedy: the engine post-landing re-sync (jaiship sync --open on the CEO coordinated iteration) or an operator merges main-tools into feat/GH-557/pause-delivery-by-cause; then the lane re-enters at jaiship sync GH-557 and runs the tail before the PR."
+    owner: "ceo"
+    askedAt: "2027-01-01T15:37:05.395Z"
+    expires: "2027-01-01T20:00:00Z"
+    default: "The engine post-landing re-sync (jaiship sync --open) or an operator merges main-tools a13f42630 into the change branch; the lane re-enters at jaiship sync GH-557"
 decisions: []
