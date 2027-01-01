@@ -25563,3 +25563,383 @@ describe("GH-421 TC-21 TDR-0103, declared specs, guides and command pages state 
     ).toContain("changeset body has no Rollback plan");
   });
 });
+
+/**
+ * GH-468 TC-06 — the reconciled docs, guides, doc/00-index.md, AGENTS.md,
+ * `.opencode/README.md`, TDR-0105 as authored, TDR-0089 with GH-468 and a
+ * one-time TDR-0105 pointer, the decision index rows and the five-package
+ * minor changeset pin the committed lane-containment plugin guard and the
+ * per-tool-call bound with the real 2.6.7 eleven-tool surface, truthful
+ * limits, no stale #468 residual claims and no provenance or pending-review
+ * wording.
+ */
+const GH468_TDR =
+  "doc/decisions/TDR-0105-lane-containment-plugin-shell-glob-and-tool-call-bound.md";
+const GH468_TDR0089 =
+  "doc/decisions/TDR-0089-lane-containment-committed-permission-and-tool-call-bound.md";
+const GH468_INDEX = "doc/decisions/00-index.md";
+const GH468_CHANGESET =
+  ".changeset/gh-468-lane-containment-plugin-shell-glob-tool-call-bound-minor.md";
+const GH468_PACKAGES = [
+  "@delivery-os/core",
+  "@delivery-os/adapters",
+  "@delivery-os/cli",
+  "@delivery-os/mcp",
+  "@delivery-os/opencode",
+] as const;
+const GH468_CONTENT_PAGES = [
+  "AGENTS.md",
+  ".opencode/README.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-agents-and-commands.md",
+  "doc/guides/engine-first-operations.md",
+  "doc/guides/migrating-to-per-repository-state.md",
+  "doc/guides/local-install.md",
+] as const;
+const GH468_INDEX_PAGE = "doc/00-index.md";
+const GH468_PAGES = [...GH468_CONTENT_PAGES, GH468_INDEX_PAGE] as const;
+const GH468_SHARED_TOKENS = [
+  ".opencode/plugin/lane-containment.ts",
+  "TDR-0105",
+  "best-effort",
+  "not a sandbox",
+  "permission.evaluate",
+  "tool.transform",
+  "2,700,000 ms",
+  "0 disables",
+  "the factory is the only override",
+  "guarantees the session-visible error, not that the underlying work stopped",
+] as const;
+const GH468_INDEX_PAGE_TOKENS = [
+  ".opencode/plugin/lane-containment.ts",
+  "TDR-0105",
+  "2,700,000 ms",
+  "not a sandbox",
+] as const;
+const GH468_EXTRA_TOKENS: Readonly<Record<string, readonly string[]>> = {
+  ".opencode/README.md": [
+    "LANE_BOUNDARY(GH-468)",
+    "LANE_TOOL_CALL_BOUND(GH-468)",
+    "no list tool",
+  ],
+  "doc/spec/features/feature-harness-adapters.md": [
+    "LANE_BOUNDARY(GH-468)",
+    "LANE_TOOL_CALL_BOUND(GH-468)",
+    "no list tool",
+    "shell tool is named shell",
+    "2.6.7",
+    "2.3/2.2",
+    "unprobed",
+    "runtime-built path",
+    "nested interpreter",
+    "obfuscation",
+    "symlink",
+    "native code",
+    "execute",
+    "skill",
+    "subagent",
+    "webfetch",
+    "websearch",
+  ],
+  "doc/spec/features/feature-state-layer.md": [
+    "plugin hook",
+    "bound source",
+    "not a store read",
+    "no lane.tool-call-bound key",
+  ],
+  "doc/spec/features/feature-config-layer.md": [
+    "no configuration key",
+    "environment variable",
+    "flag",
+    "no product package",
+    "no lane.tool-call-bound key",
+  ],
+  "doc/spec/features/feature-agents-and-commands.md": [
+    "LANE_BOUNDARY(GH-468)",
+    "runtime-built path",
+    "nested interpreter",
+    "obfuscation",
+    "symlink",
+    "native code",
+    "role boundary, not a sandbox",
+  ],
+  "doc/guides/engine-first-operations.md": [
+    "LANE_BOUNDARY(GH-468)",
+    "LANE_TOOL_CALL_BOUND(GH-468)",
+    "no list tool",
+    "2.6.7",
+    "2.3/2.2",
+    "unprobed",
+    "runtime-built path",
+    "nested interpreter",
+    "obfuscation",
+    "symlink",
+    "native code",
+  ],
+  "doc/guides/migrating-to-per-repository-state.md": [
+    "LANE_BOUNDARY(GH-468)",
+    "Plugin API v2",
+  ],
+  "doc/guides/local-install.md": [
+    "Plugin API v2",
+    "not installed by the installer",
+    "checkout that carries",
+  ],
+};
+const GH468_STALE_CLAIMS = [
+  "#468",
+  "Declared residuals (#468)",
+  "Declared containment residuals (#468)",
+  "Shell, glob and list are not contained",
+  "shell is not contained (#468)",
+  "Shell, glob, list and the bound's live source are not contained",
+  "the withdrawn tool-call bound",
+  "withdrawn lane.tool-call-bound",
+] as const;
+const GH468_FORBIDDEN_CLAUSES = [
+  "GH-468 pull request",
+  "GH-468 pull-request review",
+  "owner accepts at the GH-468",
+  "pending human owner review",
+  "human owner review at the GH-468",
+  "not accepted now",
+  "proposed for human owner review",
+  "proposed for review",
+  "decision provenance",
+] as const;
+
+const gh468DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+const gh468BodyText = (text: string): string =>
+  flatDocText(text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/u, "").replace(/`/gu, ""));
+
+export const gh468Violations = (
+  pages: readonly string[],
+  pageText: (page: string) => string | undefined,
+): string[] => {
+  const failures: string[] = [];
+  for (const page of pages) {
+    const raw = pageText(page);
+    if (raw === undefined) {
+      failures.push(`${page}: page does not exist`);
+      continue;
+    }
+    const normalized = gh468DocText(raw);
+    const required =
+      page === GH468_INDEX_PAGE
+        ? GH468_INDEX_PAGE_TOKENS
+        : [...GH468_SHARED_TOKENS, ...(GH468_EXTRA_TOKENS[page] ?? [])];
+    for (const token of required) {
+      if (!normalized.includes(token)) {
+        failures.push(`${page}: missing required phrase: ${token}`);
+      }
+    }
+    for (const stale of GH468_STALE_CLAIMS) {
+      if (normalized.includes(stale)) {
+        failures.push(`${page}: stale phrase present: ${stale}`);
+      }
+    }
+    for (const clause of GH468_FORBIDDEN_CLAUSES) {
+      if (normalized.includes(clause)) {
+        failures.push(`${page}: provenance or pending-review clause present: ${clause}`);
+      }
+    }
+    if (page !== GH468_INDEX_PAGE) {
+      const pointerCount = gh468BodyText(raw).split("TDR-0105").length - 1;
+      if (pointerCount === 0) {
+        failures.push(`${page}: missing TDR-0105 pointer`);
+      } else if (pointerCount > 1) {
+        failures.push(`${page}: repeated TDR-0105 pointer`);
+      }
+    }
+  }
+  return failures;
+};
+
+export const gh468ChangesetViolations = (changesetText: string | undefined): string[] => {
+  if (changesetText === undefined) return [`missing changeset: ${GH468_CHANGESET}`];
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/u.exec(changesetText);
+  if (match === null) return ["the changeset has no parseable front matter and body"];
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = parseYaml(match[1] ?? "") as Record<string, unknown>;
+  } catch {
+    return ["the changeset front matter is not parseable YAML"];
+  }
+  const failures: string[] = [];
+  const keys = Object.keys(parsed).sort();
+  if (JSON.stringify(keys) !== JSON.stringify([...GH468_PACKAGES].sort())) {
+    failures.push(
+      "the changeset does not name exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode",
+    );
+  }
+  for (const pkg of GH468_PACKAGES) {
+    if (parsed[pkg] !== "minor") failures.push(`the changeset does not place ${pkg} at minor`);
+  }
+  if (Object.hasOwn(parsed, "@delivery-os/testkit")) {
+    failures.push("the changeset names testkit");
+  }
+  const body = gh468DocText(match[2] ?? "");
+  if (body.trim().length === 0) {
+    failures.push("the changeset body is empty");
+    return failures;
+  }
+  const lower = body.toLowerCase();
+  for (const phrase of [
+    "release:",
+    "rollback:",
+    "normal revert",
+    "no schema, data, state or migration effect",
+  ]) {
+    if (!lower.includes(phrase)) {
+      failures.push(`the changeset body does not state: ${phrase}`);
+    }
+  }
+  return failures;
+};
+
+describe("GH-468 TC-06 the reconciled docs, TDRs, index rows and changeset pin the plugin guard and bound", () => {
+  const pageText = (page: string): string | undefined => {
+    try {
+      return read(page);
+    } catch {
+      return undefined;
+    }
+  };
+
+  test("reconciled pages carry plugin mechanism, limits, the 2.6.7 tool surface and one-time TDR-0105 pointers", () => {
+    expect(gh468Violations(GH468_PAGES, pageText)).toEqual([]);
+  });
+
+  test("required, pointer, stale-claim and provenance arms fail by name", () => {
+    const failures: string[] = [];
+    const target = "doc/spec/features/feature-harness-adapters.md";
+    const original = pageText(target) ?? "";
+    const flatOriginal = gh468DocText(original);
+    for (const phrase of [
+      ...GH468_SHARED_TOKENS,
+      ...(GH468_EXTRA_TOKENS[target] ?? []),
+    ]) {
+      const mutated = (page: string): string | undefined =>
+        page === target ? withoutPhrase(flatOriginal.replace(/`/gu, ""), phrase) : pageText(page);
+      if (
+        !gh468Violations(GH468_PAGES, mutated)
+          .join("\n")
+          .includes(`missing required phrase: ${phrase}`)
+      ) {
+        failures.push(`${target}: removed required phrase was not detected: ${phrase}`);
+      }
+    }
+    const repeatedPointer = (page: string): string | undefined =>
+      page === target ? `${original}\nSee TDR-0105 and TDR-0105.\n` : pageText(page);
+    if (
+      !gh468Violations(GH468_PAGES, repeatedPointer)
+        .join("\n")
+        .includes(`${target}: repeated TDR-0105 pointer`)
+    ) {
+      failures.push("a repeated TDR-0105 pointer was not detected");
+    }
+    const stale = (page: string): string | undefined =>
+      page === target ? `${original}\ntracked by #468\n` : pageText(page);
+    if (
+      !gh468Violations(GH468_PAGES, stale)
+        .join("\n")
+        .includes(`${target}: stale phrase present: #468`)
+    ) {
+      failures.push("an injected stale #468 pointer was not detected");
+    }
+    const clause = (page: string): string | undefined =>
+      page === target ? `${original}\npending human owner review\n` : pageText(page);
+    if (
+      !gh468Violations(GH468_PAGES, clause)
+        .join("\n")
+        .includes(`${target}: provenance or pending-review clause present: pending human owner review`)
+    ) {
+      failures.push("an injected provenance clause was not detected");
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test("TDR-0089 stays Proposed and adds GH-468 with a one-time TDR-0105 pointer while TDR-0105 stays as authored", () => {
+    const tdr0089Raw = read(GH468_TDR0089);
+    const parsed0089 = gh615FrontMatterOf(tdr0089Raw);
+    expect(parsed0089?.status).toBe("Proposed");
+    const links0089 = (parsed0089?.links ?? {}) as Record<string, unknown>;
+    const related0089 = Array.isArray(links0089.related_changes)
+      ? links0089.related_changes.map(String)
+      : [];
+    for (const ref of ["GH-427", "GH-528", "GH-567", "GH-468"]) {
+      expect({ ref, present: related0089.includes(ref) }).toEqual({ ref, present: true });
+    }
+    const tdr0089 = gh468DocText(tdr0089Raw);
+    expect(tdr0089).toContain(
+      "Shell, glob, list and the tool-call bound are explicit residuals tracked by #468",
+    );
+    expect(gh468BodyText(tdr0089Raw).split("TDR-0105").length - 1).toBe(1);
+
+    const tdr0105Raw = read(GH468_TDR);
+    const parsed0105 = gh615FrontMatterOf(tdr0105Raw);
+    expect(parsed0105?.status).toBe("Proposed");
+    expect(parsed0105?.decision_date).toBeNull();
+    const links0105 = (parsed0105?.links ?? {}) as Record<string, unknown>;
+    const related0105 = Array.isArray(links0105.related_changes)
+      ? links0105.related_changes.map(String)
+      : [];
+    expect(related0105.includes("GH-468")).toBe(true);
+    for (const token of ["not a sandbox", "2,700,000 ms"]) {
+      expect({ token, present: tdr0105Raw.includes(token) }).toEqual({ token, present: true });
+    }
+  });
+
+  test("decision index rows record TDR-0105 Proposed and TDR-0089 amended with GH-468 preserving prior tokens", () => {
+    const rows = read(GH468_INDEX).split(/\r?\n/u);
+    const tdr0105Row = rows.find((line) => line.includes("[TDR-0105]")) ?? "";
+    const tdr0089Row = rows.find((line) => line.includes("[TDR-0089]")) ?? "";
+    expect(tdr0105Row.length).toBeGreaterThan(0);
+    for (const token of ["Proposed", "2027-01-01", "2,700,000 ms", "GH-468"]) {
+      expect({ token, present: tdr0105Row.includes(token) }).toEqual({ token, present: true });
+    }
+    expect(tdr0089Row.length).toBeGreaterThan(0);
+    for (const token of [
+      "Proposed",
+      "Amended by GH-528",
+      "GH-528",
+      "GH-567",
+      "GH-468",
+      "not accepted now",
+    ]) {
+      expect({ token, present: tdr0089Row.includes(token) }).toEqual({ token, present: true });
+    }
+  });
+
+  test("the GH-468 five-package minor changeset declares testkit absent with release and rollback", () => {
+    const changeset = existsSync(join(ROOT, GH468_CHANGESET))
+      ? read(GH468_CHANGESET)
+      : undefined;
+    expect(gh468ChangesetViolations(changeset)).toEqual([]);
+    expect(gh468ChangesetViolations(undefined).join("\n")).toContain("missing changeset");
+    expect(
+      gh468ChangesetViolations(
+        (changeset ?? "").replace('"@delivery-os/core": minor', '"@delivery-os/core": patch'),
+      ).join("\n"),
+    ).toContain("does not place @delivery-os/core at minor");
+    expect(
+      gh468ChangesetViolations(
+        (changeset ?? "").replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain(
+      "does not name exactly @delivery-os/core, @delivery-os/adapters, @delivery-os/cli, @delivery-os/mcp and @delivery-os/opencode",
+    );
+    const frontMatter = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/u.exec(changeset ?? "");
+    expect(gh468ChangesetViolations(`---\n${frontMatter?.[1] ?? ""}\n---\n`).join("\n")).toContain(
+      "the changeset body is empty",
+    );
+    expect(
+      gh468ChangesetViolations((changeset ?? "").replace("Rollback:", "Recovery:")).join("\n"),
+    ).toContain("the changeset body does not state: rollback:");
+  });
+});

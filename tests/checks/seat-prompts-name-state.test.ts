@@ -267,3 +267,66 @@ describe("GH-567 TC-07 root AGENTS.md names proactive allowed locations and shar
     }
   });
 });
+
+/** GH-468 lane-containment plugin guard and tool-call bound guidance on root AGENTS.md (TC-08). */
+const GH468_AGENTS_TOKENS = [
+  ".opencode/plugin/lane-containment.ts",
+  "TDR-0105",
+  "permission.evaluate",
+  "best-effort",
+  "not a sandbox",
+  "shell",
+  "glob",
+  "tool-call bound",
+  "2,700,000 ms",
+  "`0` disables",
+  "the factory is the only override",
+  "execCtx.signal",
+  "guarantees the session-visible error, not that the underlying work stopped",
+  "per call",
+  "`list` tool",
+  "2.3/2.2",
+  "2.6.7",
+  "unprobed",
+] as const;
+
+const GH468_AGENTS_FORBIDDEN = [
+  "GH-468 pull request",
+  "owner accepts at the GH-468",
+  "pending human owner review",
+  "proposed for human owner review",
+  "proposed for review",
+  "not accepted now",
+  "decision provenance",
+] as const;
+
+describe("GH-468 TC-08 root AGENTS.md names the committed plugin guard and bound with a TDR-0105 pointer", () => {
+  const normalized = normalize(readFileSync(AGENTS_MD, "utf8"));
+
+  test("AGENTS.md names the committed plugin best-effort shell/glob guard and tool-call bound with a one-time TDR-0105 pointer", () => {
+    for (const token of GH468_AGENTS_TOKENS) {
+      expect({ token, present: normalized.includes(token) }).toEqual({ token, present: true });
+    }
+    const pointerCount = normalized.split("TDR-0105").length - 1;
+    expect({ pointerCount }).toEqual({ pointerCount: 1 });
+    for (const forbidden of GH468_AGENTS_FORBIDDEN) {
+      expect({ forbidden, present: normalized.includes(forbidden) }).toEqual({
+        forbidden,
+        present: false,
+      });
+    }
+  });
+
+  test("AGENTS.md preserves the three-scope state stanza, scratch rule and prior tokens", () => {
+    for (const marker of SCOPE_MARKERS) {
+      expect({ marker, present: normalized.includes(marker) }).toEqual({
+        marker,
+        present: true,
+      });
+    }
+    expect(normalized.includes(READABLE_WRITABLE_SCOPES)).toBe(true);
+    expect(normalized.includes(CHECKOUT_LOCAL_SCRATCH)).toBe(true);
+    expect(normalized.includes(NO_OUTSIDE_SEARCH)).toBe(true);
+    expect(normalized.includes("TDR-0089 GH-567 amendment")).toBe(true);
+  });
+});
