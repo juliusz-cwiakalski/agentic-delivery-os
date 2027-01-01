@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-442"
-revision: 13
+revision: 14
 generatedBy: "contract path-sync@0.1.0"
 title: "Paths: the audit of conflict predictions (structured change artifacts, T7)"
 kind: "feature"
@@ -295,11 +295,9 @@ work:
         - "tests/behaviour/retro-conflict-audit.test.ts"
         - "tests/behaviour/retro-output.test.ts"
         - "tests/structure/harness-imports.test.ts"
-        - "tests/behaviour/entrypoint-two-bins.test.ts"
         - "tests/checks/provider-alias-baseline.test.ts"
         - "tests/checks/engine-first-doc-reconciliation.test.ts"
         - "tests/structure/store-test-classification.test.ts"
-        - "tests/fixtures/state/store-test-classification.json"
         - "tests/fixtures/entrypoint/alias-baseline.json"
         - "tests/structure/cli-edge-seam.test.ts"
       steps:
