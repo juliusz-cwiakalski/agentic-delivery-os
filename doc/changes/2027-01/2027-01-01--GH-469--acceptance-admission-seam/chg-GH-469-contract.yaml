@@ -334,7 +334,7 @@ work:
     - {path: "tests/structure/provider-watch-contract.test.ts", reason: "existing suite pins the pre-existing Runtime identifier; GH-469 keeps it name- and signature-stable"}
     - {path: "tests/structure/session-admin-imports.test.ts", reason: "existing suite pins the pre-existing Runtime identifier; GH-469 keeps it name- and signature-stable"}
 flags:
-  active: ["contract", "thin-coverage"]
+  active: ["contract", "thin-coverage", "protected-path", "irreversible"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "The contract boundary moves: the notes section vocabulary gains role filtering and the pm mandatory set widens, so every bundle consumer can shift behavior.", mitigation: "The named consumer check cmd-consumer-check runs the five context-bundle consumer suites in PH-01, and the live probe proves the shipped composition end to end before merge."}
