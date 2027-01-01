@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-469"
 revision: 5
-generatedBy: "contract add@0.1.0"
+generatedBy: "contract classify@0.1.0"
 title: "T3 follow-up: the acceptance-admission seam (from GH-436)"
 kind: "feature"
 changeType: "feat"
@@ -334,7 +334,7 @@ work:
     - {path: "tests/structure/provider-watch-contract.test.ts", reason: "existing suite pins the pre-existing Runtime identifier; GH-469 keeps it name- and signature-stable"}
     - {path: "tests/structure/session-admin-imports.test.ts", reason: "existing suite pins the pre-existing Runtime identifier; GH-469 keeps it name- and signature-stable"}
 flags:
-  active: []
+  active: ["contract", "thin-coverage"]
   removed: []
   risks:
     - {id: "RSK-01", statement: "The contract boundary moves: the notes section vocabulary gains role filtering and the pm mandatory set widens, so every bundle consumer can shift behavior.", mitigation: "The named consumer check cmd-consumer-check runs the five context-bundle consumer suites in PH-01, and the live probe proves the shipped composition end to end before merge."}
