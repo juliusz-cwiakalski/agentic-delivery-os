@@ -185,7 +185,9 @@ export type QueueParkConditionType = (typeof QUEUE_PARK_CONDITION_TYPES)[number]
  * delivered five keep their position and spelling unchanged (DM-2, RSK-6).
  * GH-421 appends the two no-eligible-profile watch causes in seventh and
  * eighth position: `quota-exhausted` (until the limit reset) and
- * `balance-below-floor` (no expiry, no automatic resume).
+ * `balance-below-floor` (no expiry, no automatic resume). GH-557 appends the
+ * operator maintenance cause in ninth position: `maintenance` (until the
+ * operator-declared end, written by `dispatch stop` only).
  */
 export const QUEUE_PARK_CAUSES = [
   "provider-window",
@@ -196,6 +198,7 @@ export const QUEUE_PARK_CAUSES = [
   "liveness-stall",
   "quota-exhausted",
   "balance-below-floor",
+  "maintenance",
 ] as const;
 export type QueueParkCause = (typeof QUEUE_PARK_CAUSES)[number];
 
@@ -221,7 +224,9 @@ export type QueueBatteryOnlyParkCause = (typeof QUEUE_BATTERY_ONLY_PARK_CAUSES)[
  * type so its non-null re-entry instant has a declared home. GH-421 appends
  * `quota-exhausted` on the expiry-carrying `provider-window` type (until the
  * limit reset) and `balance-below-floor` on the no-expiry `provider-quota`
- * type (until absent, no automatic resume).
+ * type (until absent, no automatic resume). GH-557 appends `maintenance` on
+ * the expiry-carrying `provider-window` type with `until` at the
+ * operator-declared end.
  */
 export const QUEUE_PARK_CAUSE_CONDITION_PAIRS = [
   { cause: "provider-window", conditionType: "provider-window" },
@@ -232,6 +237,7 @@ export const QUEUE_PARK_CAUSE_CONDITION_PAIRS = [
   { cause: "liveness-stall", conditionType: "provider-window" },
   { cause: "quota-exhausted", conditionType: "provider-window" },
   { cause: "balance-below-floor", conditionType: "provider-quota" },
+  { cause: "maintenance", conditionType: "provider-window" },
 ] as const satisfies readonly {
   readonly cause: QueueParkCause;
   readonly conditionType: QueueParkConditionType;

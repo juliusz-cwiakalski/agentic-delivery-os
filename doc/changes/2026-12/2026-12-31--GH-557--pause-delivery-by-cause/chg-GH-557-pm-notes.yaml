@@ -136,3 +136,39 @@ notes:
       acceptance-author, then PH-02..PH-07.
     type: info
     date: "2026-12-31"
+  - text: >-
+      PH-02 segment blocked 2027-01-01. @coder began PH-02-S01 and completed
+      the contract edits (dispatch-operator.ts DispatchOperatorStopCause union
+      and DispatchStopData; queue.ts maintenance ninth in QUEUE_PARK_CAUSES plus
+      expiry-carrying pair; status.ts STATUS_LANE_PARK_REASONS and
+      owner-gate-sla.ts BOARD_PARKED_REASONS maintenance), verified
+      dispatch-stop-cause 4 pass, but every commit/step refused
+      commit.path.hard-locked: live lane GH-367 holds
+      packages/core/src/contracts/queue.ts (unmatched lock class resolves hard;
+      GH-367 lease acquired 2026-12-31T23:00:20Z, worktree present). Typed
+      question published on the change arm revision 2, ref 2, owner pm naming
+      the path, holder and resume step; question ref 1 remains the owner gate
+      `irreversible requires sign-off`. State: the blocker publish commit
+      916916c36 swept the three other S01 edits (dispatch-operator.ts,
+      owner-gate-sla.ts, status.ts) into `feat(change): publish blockers`; the
+      queue.ts edit remains pending in the worktree with an identical backup at
+      changeFolder/.local/queue.ts.gh557-s01.bak and resume notes at
+      changeFolder/.local/RESUME-NOTES.md; no step landed, fold remains delivery
+      PH-02-S01 (coder). Unblocks when GH-367 closes/releases queue.ts, then
+      resume PH-02-S01 and the PH-02..PH-05 segment. Live GH-367 is the only
+      holder; GH-340/GH-402/GH-592 do not hold queue.ts.
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      Retro (PH-02 hard lock): a coder segment started while a live sibling
+      lane (GH-367) held the hard lock class of a declared path
+      (packages/core/src/contracts/queue.ts); the pending edit blocked every
+      step/phase commit and the blocker-publish commit then swept the three
+      other pending S01 edits into a `feat(change): publish blockers` commit.
+      Prevention: before dispatching a coder segment, check the live-lane path
+      locks over the phase's declared paths (contract conflicts / live lane
+      scopes) and sequence the segment after the holder lands; when a blocker
+      must be published with pending edits, expect the commit primitive to stage
+      the whole worktree and account for the swept files in the note.
+    type: retro
+    date: "2027-01-01"
