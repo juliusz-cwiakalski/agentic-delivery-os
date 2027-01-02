@@ -1,7 +1,7 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-468"
-revision: 20
-generatedBy: "contract revise@0.1.0"
+revision: 21
+generatedBy: "contract path-sync@0.1.0"
 title: "Guard lane shell and glob and bound tool calls via a committed plugin"
 kind: "feature"
 changeType: "feat"
@@ -257,6 +257,7 @@ work:
         - "tests/checks/seat-prompts-name-state.test.ts"
         - "tests/checks/"
         - "doc/changes/2027-01/2027-01-01--GH-468--lane-containment-shell-glob-and-tool-call-bound/"
+        - "tests/structure/store-test-classification.test.ts"
       steps:
         - id: "PH-04-S01"
           action: "In `.opencode/plugin/lane-containment.ts` implement DEC-03/API-02: split command segments at `;`, `&`, `|` and newlines; treat a slash-only token as operator-like and not path-shaped when followed by a non-option token or preceded by a token that is neither its segment's first token nor an option, otherwise absolute; read any other leading-`/` token as absolute, `~`, `~/...`, `~<user>`, `~<user>/...`, `$HOME`, `${HOME}` forms as home-relative and `..` segments as traversal (absolute/home wins); resolve against `ctx.location.directory`, expand home forms lexically, append the first escaping token as ` (token: <token>)` to the four exact messages and never set allow. Update the behaviour corpus in `tests/behaviour/lane-containment-plugin.test.ts` for TC-01/TC-02/TC-04/TC-05 and run cmd-guard."
