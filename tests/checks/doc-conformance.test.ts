@@ -31,6 +31,10 @@ const GH442_RECONCILED_PAGES = new Set([
   "doc/guides/change-lifecycle.md",
 ]);
 
+/** The GH-442 PH-06 reconciliation of the retro pipeline spec (remediated audit semantics) carries 2027-01-02. */
+const GH442_PH06_RECONCILED_DATE = "2027-01-02";
+const GH442_PH06_RECONCILED_PAGES = new Set(["doc/spec/features/feature-retro-pipeline.md"]);
+
 /** The GH-439 reconciled pages (sixteen spec/guide pages and the M4 push page) carry 2026-12-29. */
 const GH439_RECONCILED_DATE = "2026-12-29";
 const GH439_RECONCILED_PAGES = new Set([
@@ -59,13 +63,15 @@ const GH340_RECONCILED_PAGES = new Set([
   "doc/spec/features/feature-config-layer.md",
 ]);
 const expectedReconciledDate = (page: string, fallback: string): string =>
-  GH442_RECONCILED_PAGES.has(page)
-    ? GH442_RECONCILED_DATE
-    : GH340_RECONCILED_PAGES.has(page)
-      ? GH340_RECONCILED_DATE
-      : GH439_RECONCILED_PAGES.has(page)
-        ? GH439_RECONCILED_DATE
-        : fallback;
+  GH442_PH06_RECONCILED_PAGES.has(page)
+    ? GH442_PH06_RECONCILED_DATE
+    : GH442_RECONCILED_PAGES.has(page)
+      ? GH442_RECONCILED_DATE
+      : GH340_RECONCILED_PAGES.has(page)
+        ? GH340_RECONCILED_DATE
+        : GH439_RECONCILED_PAGES.has(page)
+          ? GH439_RECONCILED_DATE
+          : fallback;
 
 type PhraseRow = {
   readonly page?: string;

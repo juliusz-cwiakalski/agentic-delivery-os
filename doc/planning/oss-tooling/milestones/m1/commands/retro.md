@@ -48,11 +48,14 @@ only by collect: `retro report --change` and `retro action --change` refuse
 
 The GH-442 `retro conflicts <ref> --base <base>` audit recomputes each landed
 change's recorded conflict prediction through the delivered engine against the
-actual landed diffs since the `--base` commit date and reports the
-mispredictions, the design-pack rate and the learning signal; it never gates a
-merge, exits 0 on every data outcome, writes nothing, and reports missing data
-as a classified absence row, never as zero. The M2 page is the audit's
-reference page.
+actual landed diffs since the audited change's own base commit date when its
+recorded base facts resolve, else since the `--base` commit date as the
+documented fallback, and reports the mispredictions, the design-pack rate and
+the learning signal; an empty changed-path read is the `empty-diff` absence and
+the audited change's own `doc/changes/**` change folder never counts as
+undeclared drift. It never gates a merge, exits 0 on every data outcome, writes
+nothing, and reports missing data as a classified absence row, never as zero.
+The M2 page is the audit's reference page.
 
 Evidence export is a bounded library/engine surface in M1; the command
 surface carries no export verb.

@@ -546,9 +546,12 @@ writes) report the same-repository conflict verdicts; a commit records an out-of
 `change.paths.undeclared` warning. The audit of conflict predictions (T7) is delivered as the read-only
 `retro conflicts <ref> --base <base>` verb in the `retro` family (GH-442): one invocation audits one landed change,
 recomputes each recorded prediction only through the delivered engine against the actual landed diffs since the
-`--base` commit date, reports the design-pack misprediction rate and the learning signal, and never gates a merge —
-it exits 0 on every data outcome, writes nothing, and reports missing data as a classified absence row, never as
-zero. The comparison by hand is retired: the lock-class table replaces it.
+audited change's own base commit date when its recorded base facts resolve, else since the `--base` commit date as
+the documented fallback; an empty changed-path read is the `empty-diff` absence and the audited change's own
+`doc/changes/**` change folder never counts as undeclared drift; it reports the design-pack misprediction rate and
+the learning signal, and never gates a merge — it exits 0 on every data outcome, writes nothing, and reports
+missing data as a classified absence row, never as zero. The comparison by hand is retired: the lock-class table
+replaces it.
 
 ## 8. What the earlier epic changes in the tickets still open
 
