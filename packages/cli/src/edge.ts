@@ -275,6 +275,7 @@ import {
   resolveQueueWeight,
   resumeCeremony,
   retroActionCeremonyFacts,
+  retroConflictAuditFold,
   revertDispatchHandoverEvidence,
   runCeremony,
   runCloseout,
@@ -342,9 +343,9 @@ import {
   CANONICAL_PHASE_IDS,
   CAPSULE_MAX_SESSIONS,
   type CapabilityGapReason,
+  type CapsuleDisclosure,
   type CapsuleFileRuntime,
   type CapsuleFileSystemFacts,
-  type CapsuleDisclosure,
   type CapsuleProducerPort,
   CEREMONY_NOTE_MAX_BYTES,
   type CeremonyDeclaration,
@@ -424,7 +425,6 @@ import {
   type OwnerGateCollectorRead,
   type OwnerGateSlaDecisionRecord,
   type OwnerHoldFact,
-  type QueueParkRecord,
   PHASE_STATE_DOCUMENT_PREFIX,
   PHASE_STATE_DOCUMENT_SUFFIX,
   PHASE_TRANSITION_KIND,
@@ -453,6 +453,7 @@ import {
   QUEUE_MAX_NEXT_ACTIONS,
   QUEUE_OVERLAP_MAX_REFS,
   type QueueDegradationReason,
+  type QueueParkRecord,
   type QueueTrackerRead,
   type QuotaLimit,
   type QuotaTransport,
@@ -506,8 +507,6 @@ import {
   isWatchObservationStale,
   normaliseProviderPathEvidence,
   normaliseZoneName,
-  projectQuotaLimits,
-  providerProjectionSamplesFromHistory,
   PROVIDER_MIGRATE_TARGET_NAME,
   PROVIDER_WATCH_DEFAULT_BURN_WINDOW_SECONDS,
   PROVIDER_WATCH_DEFAULT_EXPIRE_PERCENT,
@@ -517,15 +516,17 @@ import {
   type ProviderMigrateAssignment,
   type ProviderMigrateRefusalReason,
   type ProviderMigrateSourceState,
-  type QuotaProjectionSample,
   parseAndValidateProfileConfiguration,
   parseAndValidateProviderConfiguration,
   parseProfileConfiguration,
   parseProviderMigrateSource,
   parseProviderSimulateFixture,
   persistProfileTarget,
+  projectQuotaLimits,
   providerMigrateNoCheckoutRefusal,
   providerMigrateRefusalSummary,
+  providerProjectionSamplesFromHistory,
+  type QuotaProjectionSample,
   readProfileTarget,
   readProviderLedger,
   readProviderObservationHistory,
@@ -8238,6 +8239,8 @@ export type RetroCompositionOptions = {
   readonly verifyArtifact?: (artifactRef: string) => boolean;
   /** The single redaction transform applied before evidence lands. */
   readonly redact?: (text: string) => string;
+  /** The conflict-audit facts (GH-442 DEC-01..DEC-04); absent refuses the verb. */
+  readonly conflicts?: import("@delivery-os/core/contracts").RetroConflictAuditDeps;
 };
 
 const retroChangeFactsFrom = (
@@ -8546,6 +8549,300 @@ export const createRetroCommandRuntime = (
           };
         },
       }),
+    ...(options.conflicts === undefined
+      ? {}
+      : { conflicts: composeRetroConflictAudit(options.conflicts) }),
+  };
+};
+
+/**
+ * The stored-contract parse seam (GH-442): one contract blob's text to the
+ * fold's work shape. An unparseable stored contract cannot be read into a
+ * scope and classifies `contract-unreadable` like a missing one.
+ */
+const retroAuditWorkOf = (
+  text: string,
+):
+  | {
+      readonly ok: true;
+      readonly revision: number | undefined;
+      readonly work: {
+        readonly phases: readonly import("@delivery-os/core").ContractConflictPhase[];
+      };
+    }
+  | { readonly ok: false } => {
+  const parsed = parseContractYaml(text, "repository-committed", "retro-conflict-audit");
+  if (!parsed.ok) return { ok: false };
+  const contract = parseContractValue(parsed.facts.values);
+  if (!contract.ok) return { ok: false };
+  return {
+    ok: true,
+    revision: contract.document.revision,
+    work: contract.document.work as {
+      readonly phases: readonly import("@delivery-os/core").ContractConflictPhase[];
+    },
+  };
+};
+
+/**
+ * Compose the read-only conflict-audit runtime (GH-442 DEC-01..DEC-05, AC-04):
+ * the audited ref resolves through the delivered landed-request discovery to a
+ * landed change with a resolvable landed head (else the invocation refuses
+ * `input.value.rejected`), the audited diff range and the peer discovery
+ * window derive from the audited landed record's own base facts
+ * (`baseSha`/`baseRef`) when they resolve and fall back to the invocation
+ * `--base` as the documented fallback (DEC-03, DEC-04), a `--base`-less
+ * invocation with no resolvable recorded base facts refuses
+ * `input.value.rejected` (DEC-05), an audited stored-contract read failure is
+ * the delivered state identity `state.store.unknown` naming its cause
+ * (DEC-05, RFIND-13), every peer classifies in the fixed evaluation order (a
+ * store-read failure at a resolvable head is `store-unreadable`, a peer
+ * without a resolvable landed head — headless or absent from the clone — is
+ * `landed-head-unavailable` (RFIND-10), a missing or unparseable stored
+ * contract is `contract-unreadable`, an unresolvable diff read is
+ * `diff-unavailable`, a resolvable read with no changed paths is
+ * `empty-diff` (DEC-03)), each peer's diff reads over its recorded base facts
+ * when resolvable and falls back once to the invocation `--base`, peers
+ * deduplicate by ref keeping the latest landing and ref-less records count in
+ * the coverage census (RFIND-14), the audited unit carries only its own
+ * read's omission (RFIND-09), and the pure fold receives the single
+ * invocation repository identity and the merge-base lock table. The
+ * composition writes nothing and runs no second predictor: the verdicts come
+ * only from the delivered engine through the fold.
+ */
+const composeRetroConflictAudit = (
+  deps: import("@delivery-os/core/contracts").RetroConflictAuditDeps,
+): import("@delivery-os/core/contracts").RetroConflictAuditRuntime => {
+  type LandedRequest = import("@delivery-os/core/contracts").LandedRequest;
+  type ContractPhase = import("@delivery-os/core").ContractConflictPhase;
+  /** The discovery seed when no `--base` commit date resolves: the bounded archive read from the epoch. */
+  const DISCOVERY_EPOCH = "1970-01-01T00:00:00.000Z";
+  /** Deduplicate discovered records by change ref keeping the latest landing (RFIND-14). */
+  const latestByRef = (items: readonly LandedRequest[]): Map<string, LandedRequest> => {
+    const latest = new Map<string, LandedRequest>();
+    for (const item of items) {
+      if (typeof item.changeRef !== "string") continue;
+      const existing = latest.get(item.changeRef);
+      if (existing === undefined) {
+        latest.set(item.changeRef, item);
+        continue;
+      }
+      const keptAt = Date.parse(existing.mergedAt);
+      const nextAt = Date.parse(item.mergedAt);
+      const replaces = !Number.isNaN(keptAt) && !Number.isNaN(nextAt) ? nextAt >= keptAt : true;
+      if (replaces) latest.set(item.changeRef, item);
+    }
+    return latest;
+  };
+  return async ({ ref, base }) => {
+    const baseDate = base === undefined ? undefined : deps.resolveCommitDate(base);
+    // One bounded discovery read from the epoch: it reaches landings older
+    // than --base (the false input.value.rejected refusal RFIND-08 reproduced
+    // for an older landing), and the peer window filters client-side to the
+    // effective since date (DEC-04).
+    const discovery = await deps.landedRequestsSince(DISCOVERY_EPOCH);
+    if (!discovery.ok) {
+      return {
+        ok: false,
+        code: discovery.code,
+        summary: `retro conflicts: the landed-request discovery failed (${discovery.detail})`,
+      };
+    }
+    const refLessRecords = discovery.items.filter(
+      (item) => typeof item.changeRef !== "string",
+    ).length;
+    const latest = latestByRef(discovery.items);
+    const truncated = discovery.truncated;
+    const auditedCandidate = latest.get(ref);
+    if (auditedCandidate === undefined) {
+      return {
+        ok: false,
+        code: "input.value.rejected",
+        summary: `retro conflicts: "${ref}" does not resolve to a landed change with a resolvable landed head`,
+      };
+    }
+    // The audited range and window derive from the audited record's own base
+    // facts when they resolve; the invocation --base is the documented
+    // fallback (DEC-03, DEC-04). A missing --base with no resolvable recorded
+    // base facts is the declared input refusal (DEC-05).
+    const recordedBase =
+      typeof auditedCandidate.baseSha === "string"
+        ? auditedCandidate.baseSha
+        : typeof auditedCandidate.baseRef === "string"
+          ? auditedCandidate.baseRef
+          : undefined;
+    const recordedSince =
+      recordedBase === undefined ? undefined : deps.resolveCommitDate(recordedBase);
+    const effectiveSince = recordedSince ?? baseDate;
+    if (base === undefined && effectiveSince === undefined) {
+      return {
+        ok: false,
+        code: "input.value.rejected",
+        summary:
+          'retro conflicts: "--base" is required when the audited landed record carries no resolvable recorded base facts',
+      };
+    }
+    const auditedRecord = auditedCandidate;
+    if (typeof auditedRecord.mergedHeadSha !== "string") {
+      return {
+        ok: false,
+        code: "input.value.rejected",
+        summary: `retro conflicts: "${ref}" does not resolve to a landed change with a resolvable landed head`,
+      };
+    }
+    const auditedHead: string = auditedRecord.mergedHeadSha;
+    if (deps.resolveCommitDate(auditedHead) === undefined) {
+      return {
+        ok: false,
+        code: "input.value.rejected",
+        summary: `retro conflicts: "${ref}" does not resolve to a landed change with a resolvable landed head`,
+      };
+    }
+    const auditedRead = await deps.readStoredContractAt({ headSha: auditedHead, changeRef: ref });
+    if (!auditedRead.ok) {
+      return {
+        ok: false,
+        code: "state.store.unknown",
+        summary:
+          auditedRead.reason === "record-missing"
+            ? `retro conflicts: the stored contract of "${ref}" is missing at its landed head (${auditedHead})`
+            : `retro conflicts: the stored contract of "${ref}" could not be read (${auditedRead.reason})`,
+      };
+    }
+    const auditedParsed = retroAuditWorkOf(auditedRead.text);
+    if (!auditedParsed.ok) {
+      return {
+        ok: false,
+        code: "state.store.unknown",
+        summary: `retro conflicts: the stored contract of "${ref}" is unparseable`,
+      };
+    }
+    // The audited diff reads over the recorded base facts when they resolve
+    // and falls back once to the invocation --base; a failed read after the
+    // fallback is the classified absence at exit 0, never a refusal (DEC-03).
+    const recordedResolvable =
+      recordedBase !== undefined && deps.resolveCommitDate(recordedBase) !== undefined;
+    const primaryBase = recordedResolvable ? recordedBase : base;
+    if (primaryBase === undefined) {
+      return {
+        ok: false,
+        code: "input.value.rejected",
+        summary:
+          'retro conflicts: "--base" is required when the audited landed record carries no resolvable recorded base facts',
+      };
+    }
+    const secondaryBase =
+      primaryBase === recordedBase && base !== undefined && base !== recordedBase
+        ? base
+        : undefined;
+    let auditedDiff = await deps.readLandedDiff({ base: primaryBase, head: auditedHead });
+    let auditedBase = primaryBase;
+    if (!auditedDiff.ok && secondaryBase !== undefined) {
+      const retry = await deps.readLandedDiff({ base: secondaryBase, head: auditedHead });
+      if (retry.ok) {
+        auditedDiff = retry;
+        auditedBase = secondaryBase;
+      }
+    }
+    const auditedOmitted = auditedDiff.ok ? auditedDiff.diffPathsOmitted : 0;
+    const peers: import("@delivery-os/core").RetroConflictAuditPeerChange[] = [];
+    for (const [peerRef, item] of latest) {
+      if (peerRef === ref) continue;
+      // The peer window opens at the effective since date (the audited
+      // change's own base commit date when its recorded base facts resolve,
+      // else the --base commit date — DEC-04); older landings stay outside.
+      if (effectiveSince !== undefined && Date.parse(item.mergedAt) < Date.parse(effectiveSince)) {
+        continue;
+      }
+      const peerHead = typeof item.mergedHeadSha === "string" ? item.mergedHeadSha : undefined;
+      const headResolvable =
+        peerHead !== undefined && deps.resolveCommitDate(peerHead) !== undefined;
+      const storedWriteAt = typeof item.mergedAt === "string" ? item.mergedAt : undefined;
+      if (!headResolvable || peerHead === undefined) {
+        peers.push({
+          ref: peerRef,
+          ...(storedWriteAt === undefined ? {} : { storedWriteAt }),
+        });
+        continue;
+      }
+      const read = await deps.readStoredContractAt({ headSha: peerHead, changeRef: peerRef });
+      let work: { readonly phases: readonly ContractPhase[] } | undefined;
+      let revision: number | undefined;
+      let storeUnreadable = false;
+      if (read.ok) {
+        const parsed = retroAuditWorkOf(read.text);
+        if (parsed.ok) {
+          work = parsed.work;
+          revision = parsed.revision;
+        }
+      } else if (read.reason !== "record-missing") {
+        storeUnreadable = true;
+      }
+      if (work === undefined) {
+        peers.push({
+          ref: peerRef,
+          ...(storedWriteAt === undefined ? {} : { storedWriteAt }),
+          // The head resolved; the contract is what failed to read or parse.
+          landedHead: peerHead,
+          ...(storeUnreadable ? { storeUnreadable: true as const } : {}),
+        });
+        continue;
+      }
+      const peerRecorded =
+        typeof item.baseSha === "string"
+          ? item.baseSha
+          : typeof item.baseRef === "string"
+            ? item.baseRef
+            : undefined;
+      let changedPaths: readonly string[] | undefined;
+      let omitted = 0;
+      const peerPrimary = peerRecorded ?? (baseDate !== undefined ? base : undefined);
+      if (peerPrimary !== undefined) {
+        const firstRead = await deps.readLandedDiff({ base: peerPrimary, head: peerHead });
+        if (firstRead.ok) {
+          changedPaths = firstRead.paths;
+          omitted = firstRead.diffPathsOmitted;
+        } else if (
+          peerRecorded !== undefined &&
+          peerRecorded !== base &&
+          base !== undefined &&
+          baseDate !== undefined
+        ) {
+          const retry = await deps.readLandedDiff({ base, head: peerHead });
+          if (retry.ok) {
+            changedPaths = retry.paths;
+            omitted = retry.diffPathsOmitted;
+          }
+        }
+      }
+      peers.push({
+        ref: peerRef,
+        ...(revision === undefined ? {} : { revision }),
+        work,
+        ...(storedWriteAt === undefined ? {} : { storedWriteAt }),
+        landedHead: peerHead,
+        ...(changedPaths === undefined ? {} : { changedPaths }),
+        ...(omitted === 0 ? {} : { diffPathsOmitted: omitted }),
+      });
+    }
+    const lockClasses = await deps.lockTable?.();
+    const payload = retroConflictAuditFold({
+      audited: {
+        ref,
+        base: auditedBase,
+        landedHead: auditedHead,
+        ...(auditedParsed.revision === undefined ? {} : { revision: auditedParsed.revision }),
+        work: auditedParsed.work,
+        ...(auditedDiff.ok ? { changedPaths: auditedDiff.paths } : {}),
+        ...(auditedOmitted === 0 ? {} : { diffPathsOmitted: auditedOmitted }),
+      },
+      peers,
+      ...(lockClasses === undefined ? {} : { lockClasses }),
+      ...(deps.repository === undefined ? {} : { repository: deps.repository }),
+      ...(truncated ? { truncated: 1 } : {}),
+      ...(refLessRecords === 0 ? {} : { refLessRecords }),
+    });
+    return { ok: true, payload };
   };
 };
 

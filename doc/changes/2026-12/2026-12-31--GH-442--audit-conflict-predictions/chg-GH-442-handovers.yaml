@@ -1,0 +1,40 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-442"
+revision: 3
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-01"
+    done:
+      - "Vocabulary: v1 id, cap 500, closed sets, payload types."
+      - "Pure fold: engine-only verdicts, drift, rate, absence."
+      - "Inventories: paths, allowances, fixture surface exact."
+    deviations:
+      - "Suite moved to retro-conflict-audit.test.ts by rev 7."
+    openRisks:
+      - "Lint RFIND-42 (PH-02 ports.ts) red until PH-02."
+    nextInputs:
+      - "PH-02: ports.ts port, git adapter, CLI verb, help."
+    evidence: []
+  - phase: "PH-02"
+    done:
+      - "PH-02-S01: landed-diff port type, git adapter, TC-06 cases."
+      - "PH-02-S02: audit inputs, verb, wiring, seam pin, TC-01/02/04."
+      - "PH-02-S03: fail-closed inventories kept exact."
+    deviations: []
+    openRisks: []
+    nextInputs: []
+    evidence:
+      - kind: "run"
+        digest: "bc0ba893299da33815b174eb99c5023bb14b957a0a09c57c7da323a568076426"
+        bytes: 105
+        runId: "step-write"
+        summary: "2 step event(s) recorded in PH-02"
+  - phase: "PH-03"
+    done:
+      - "PH-03-S01: docs reconciled; M1/M2 pages, registry, T7 row."
+      - "PH-03-S02: pins moved (rows, coverage, parity, count 65)."
+      - "PH-03-S02: five-package minor changeset with rollback body."
+    deviations: []
+    openRisks: []
+    nextInputs: []
+    evidence: []

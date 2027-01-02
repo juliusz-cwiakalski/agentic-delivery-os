@@ -109,6 +109,7 @@ import {
   createGitMergeSeam,
   createGitPushSeam,
   createGitTreeReadPort,
+  createGitLandedDiffReadPort,
   createInstallSourceRead,
   type GitBranchSeam,
   type GitChildRunner,
@@ -503,6 +504,7 @@ import {
   resolveLaneSettings,
   resolveLaneWorktreePlacement,
   resolveLocalStateScopes,
+  resolveLockClassesRead,
   resolveMergeGateSet,
   resolveObligationRunCommand,
   resolveOwnerHoldFact,
@@ -601,6 +603,7 @@ import {
   type CloseoutMilestoneFacts,
   COMMIT_TYPES,
   CONTRACT_FILE_PATTERN,
+  CONTRACT_MAX_BYTES,
   CONTRACT_MILESTONE_NONE,
   CONTRACT_SCHEMA_ID,
   type CommandFailureHarnessDetail,
@@ -21118,6 +21121,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
       vault: obligationEvidenceVault,
     };
+    // GH-442: the retro conflict audit's single current invocation repository
+    // identity, resolved read-only (never persisted) at composition time.
+    const auditRepository = resolveProductionRepository(undefined, { persist: false });
     const configured: ConfigProgramOptions = {
       workingName: facts.workingName,
       environment,
@@ -21636,6 +21642,64 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         newActionId: () => globalThis.crypto.randomUUID(),
         newClosureId: () => globalThis.crypto.randomUUID(),
         newFenceToken,
+        conflicts: {
+          landedRequestsSince: async (sinceIso) => {
+            const discovered = await archiveDiscoveryAll(sinceIso);
+            return discovered.ok
+              ? {
+                  ok: true as const,
+                  items: discovered.items,
+                  truncated: discovered.truncated,
+                }
+              : { ok: false as const, code: discovered.code, detail: "discovery failed" };
+          },
+          readStoredContractAt: async (input) => {
+            const listing = processGitRunner(
+              "git",
+              ["ls-tree", "-r", "--name-only", input.headSha, "doc/changes"],
+              { cwd },
+            );
+            if (listing.status !== 0) {
+              return {
+                ok: false as const,
+                reason: "read-failed" as const,
+                detail: "ls-tree failed",
+              };
+            }
+            const suffix = `chg-${input.changeRef}-contract.yaml`;
+            const path = listing.stdout
+              .split("\n")
+              .map((entry) => entry.trim())
+              .find((entry) => entry.endsWith(suffix) && entry.includes(`--${input.changeRef}--`));
+            if (path === undefined) {
+              return { ok: false as const, reason: "record-missing" as const };
+            }
+            const blob = processGitRunner("git", ["cat-file", "blob", `${input.headSha}:${path}`], {
+              cwd,
+            });
+            if (blob.status !== 0) {
+              return {
+                ok: false as const,
+                reason: "read-failed" as const,
+                detail: `cat-file exited ${String(blob.status)}`,
+              };
+            }
+            if (Buffer.byteLength(blob.stdout, "utf8") > CONTRACT_MAX_BYTES) {
+              return { ok: false as const, reason: "over-cap" as const };
+            }
+            return { ok: true as const, text: blob.stdout };
+          },
+          readLandedDiff: createGitLandedDiffReadPort({ cwd }).readLandedDiff,
+          resolveCommitDate: (ref) => {
+            if (ref.trim().length === 0 || ref.trim().startsWith("-")) return undefined;
+            const read = processGitRunner("git", ["show", "-s", "--format=%cI", ref], { cwd });
+            if (read.status !== 0) return undefined;
+            const parsed = Date.parse(read.stdout.trim());
+            return Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString();
+          },
+          lockTable: async () => resolveLockClassesRead(await readLockClassesAtBase()).table,
+          ...(auditRepository === undefined ? {} : { repository: auditRepository }),
+        },
         readContext: (changeRef) => {
           const resolution = resolveProductionHarnessSettings();
           if (!resolution.ok) {

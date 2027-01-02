@@ -3,19 +3,23 @@
 Status: Delivered M1-S8 (GH-232); the scoped `retro report --level window`
 held-landing listing is delivered by GH-568, the window landing-shadow
 comparison (`landingShadow`, `landingShadowOmitted`, `landingShadowCounts`) is
-delivered by GH-565, and the additive read-only context-trace source with
-`retro collect --change <ref>` targeting is delivered by GH-556. Implemented
-contract.
+delivered by GH-565, the additive read-only context-trace source with
+`retro collect --change <ref>` targeting is delivered by GH-556, and the
+read-only `retro conflicts <ref> --base <base>` conflict-prediction audit is
+delivered by GH-442 (this page stays the M1 snapshot; the M2 page is the
+reference). Implemented contract.
 
 ## NAME
 
-`retro` - the retro evidence pipeline: collect, report.
+`retro` - the retro evidence pipeline: collect, report, and the read-only
+conflict-prediction audit `conflicts`.
 
 ## SYNOPSIS
 
 ```
 <binary> retro collect [--level <name>] [--change <ref>]
 <binary> retro report [--level <name>] [--json]
+<binary> retro conflicts <ref> --base <base> [--json]
 ```
 
 ## DESCRIPTION
@@ -42,6 +46,17 @@ unknown ref with `input.value.rejected` before any write. `--change` is accepted
 only by collect: `retro report --change` and `retro action --change` refuse
 `input.value.rejected`, and `--ref` stays undeclared.
 
+The GH-442 `retro conflicts <ref> --base <base>` audit recomputes each landed
+change's recorded conflict prediction through the delivered engine against the
+actual landed diffs since the audited change's own base commit date when its
+recorded base facts resolve, else since the `--base` commit date as the
+documented fallback, and reports the mispredictions, the design-pack rate and
+the learning signal; an empty changed-path read is the `empty-diff` absence and
+the audited change's own `doc/changes/**` change folder never counts as
+undeclared drift. It never gates a merge, exits 0 on every data outcome, writes
+nothing, and reports missing data as a classified absence row, never as zero.
+The M2 page is the audit's reference page.
+
 Evidence export is a bounded library/engine surface in M1; the command
 surface carries no export verb.
 
@@ -54,7 +69,15 @@ Report `data`: `level`, `findings[]`, `followThrough[]`, and
 also `heldLandings`, `heldLandingsOmitted`, `landingShadow`,
 `landingShadowOmitted` and `landingShadowCounts`). Findings carry `kind`, `text`,
 and evidence refs; follow-through entries carry `action`, `verdict` (`verified`
-| `unverified` | `unknown`), and an optional artifact ref.
+| `unverified` | `unknown`), and an optional artifact ref. Conflicts `data`
+(see the M2 page for the full surface) is `delivery.retro.conflict-audit.v1`:
+the audited change, the declared-path drift, one row per classified peer
+(confirmed/mispredicted with the recorded prediction beside the actual shared
+paths, or absence with exactly one closed reason), the coverage census,
+`falseSerialize`, `diffPathsOmitted`, `mispredictionRate` (`null` on a zero
+denominator — absence, never zero), the `mispredicted` flag and the
+report-only `learningSignal`; the audit never gates a merge and writes
+nothing.
 
 ### Context report section
 
@@ -119,11 +142,13 @@ delivered report keys plus optional spend stay intact, and `retro collect
 
 ## EXIT STATUS
 
-0 collected, reported, or an explicit `no-target` collect; 1 malformed
+0 collected, reported, an explicit `no-target` collect, or any conflicts
+audit data outcome (the audit never blocks a merge); 1 malformed
 evidence entry, a detected chain break (sidecar or consumed audit
-domain), a vacuous run, or an input/permission refusal; 2 evidence
-store unreachable (torn store, missing key material) or a write refused
-outside the collector seam.
+domain), a vacuous run, an input/permission refusal, or a conflicts
+refusal (uncomposed audit facts, unresolvable base or audited ref); 2
+evidence store unreachable (torn store, missing key material) or a
+write refused outside the collector seam.
 
 ## EXAMPLES
 

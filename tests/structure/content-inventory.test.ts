@@ -2855,6 +2855,13 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
     "CONTRACT_CONFLICT_REASONS",
     "CONTRACT_CONFLICT_VERDICTS",
   ],
+  "core/src/contracts/retro-conflict-audit.ts": [
+    "RETRO_CONFLICT_AUDIT_ABSENCE_REASONS",
+    "RETRO_CONFLICT_AUDIT_MAX_DIFF_PATHS",
+    "RETRO_CONFLICT_AUDIT_ROW_OUTCOMES",
+    "RETRO_CONFLICT_AUDIT_SCHEMA_VERSION",
+  ],
+  "core/src/domain/retro-conflict-audit.ts": ["retroConflictAuditFold"],
   "core/src/contracts/lock-classes.ts": [
     "LOCK_CLASS_VALUES",
     "LOCK_CLASSES_CONFIG_KEY",
@@ -4902,6 +4909,7 @@ const EXECUTABLE_ALLOWANCES: Record<string, string[]> = {
   ],
   "adapters/src/git/merge.ts": ["createGitMergeSeam", "MERGE_SEAM_OPERATIONS"],
   "adapters/src/git/fetch.ts": ["FETCH_DEFAULT_TIMEOUT_MS", "createGitFetchSeam"],
+  "adapters/src/git/landed-diff.ts": ["createGitLandedDiffReadPort"],
   "adapters/src/git/push.ts": ["PUSH_DEFAULT_TIMEOUT_MS", "createGitPushSeam"],
   "adapters/src/git/product-tree.ts": ["createGitTreeReadPort"],
   "adapters/src/github/deploy-trace.ts": ["createGitHubDeployTraceReader", "normalizeDeployTrace"],

@@ -962,6 +962,23 @@ export {
   type ContractConflictReason,
   type ContractConflictVerdict,
 } from "./contract-conflicts.js";
+// The `delivery.retro.conflict-audit.v1` vocabulary (GH-442 PH-01; DEC-02,
+// AC-02, AC-03, AC-05): the closed absence-reason and row-outcome sets, the
+// declared-path audit, the peer row, the coverage census and the audit payload.
+export {
+  RETRO_CONFLICT_AUDIT_ABSENCE_REASONS,
+  RETRO_CONFLICT_AUDIT_MAX_DIFF_PATHS,
+  RETRO_CONFLICT_AUDIT_ROW_OUTCOMES,
+  RETRO_CONFLICT_AUDIT_SCHEMA_VERSION,
+  type RetroConflictAuditAbsenceReason,
+  type RetroConflictAuditCoverage,
+  type RetroConflictAuditPeerRow,
+  type RetroConflictAuditPayload,
+  type RetroConflictAuditPrediction,
+  type RetroConflictAuditRowOutcome,
+  type RetroConflictDeclaredPathAudit,
+  type RetroConflictFalseParallelPair,
+} from "./retro-conflict-audit.js";
 export {
   CONTROL_DEGRADED_REASONS,
   CONTROL_FRAME_KINDS,
@@ -2992,6 +3009,9 @@ export {
   type ArchiveTagOutcome,
   type ArchiveTagResult,
   type ArchiveTagTagger,
+  type LandedDiffQuery,
+  type LandedDiffRead,
+  type LandedDiffReadPort,
   type LandedRequest,
   type LandedRequestDiscoveryPort,
   type LandedRequestDiscoveryQuery,
@@ -3782,6 +3802,11 @@ export {
   retroEvidenceArtifactName,
   retroEvidenceLockPath,
   retroEvidencePath,
+  type RetroAuditDiscoveryRead,
+  type RetroAuditStoredContractRead,
+  type RetroConflictAuditDeps,
+  type RetroConflictAuditOutcome,
+  type RetroConflictAuditRuntime,
 } from "./retro.js";
 // The review-finding and round vocabulary (GH-436 F-6; DEC-10, DEC-12, DEC-23):
 // the ten categories, three materialities, five statuses, the category route,

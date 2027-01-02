@@ -325,8 +325,15 @@ describe("TC-MOUNT-008 the alias baseline delta is exactly one provider line", (
     const loopOtherWithBlockers = withoutPhase(
       loopOther.map((row) => (row.startsWith("  blockers  ") ? (liveBlockersRow as string) : row)),
     );
+    // GH-442 extended the retro summary with the conflict-prediction audit, so
+    // the expected set takes that row from the working render like the
+    // blockers row above.
+    const retroSummary = helpEntryFor(["retro"])?.summary;
+    const loopOtherWithRetro = loopOtherWithBlockers.map((row) =>
+      row.startsWith("  retro  ") ? `  retro  ${retroSummary ?? ""}` : row,
+    );
     expect(withoutNew).toEqual([
-      ...loopOtherWithBlockers,
+      ...loopOtherWithRetro,
       `  provider  ${providerSummary ?? ""}`,
       `  push  ${pushSummary ?? ""}`,
       `  state  ${stateSummary ?? ""}`,

@@ -106,6 +106,65 @@ describe("TC-ACTION-036 the retro family's M2 page row", () => {
   });
 });
 
+describe("GH-442 TC-08 the retro family's conflict-audit verb and its pages", () => {
+  test("the extended retro help entry and its two pages stay in the coverage inventory", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const inventory = JSON.parse(
+      readFileSync(join(process.cwd(), "tests/fixtures/help-guide/coverage.json"), "utf8"),
+    ) as { commands: string[]; referencePages: string[] };
+    expect(inventory.commands).toContain("retro");
+    expect(inventory.referencePages).toContain(
+      "doc/planning/oss-tooling/milestones/m2/commands/retro.md",
+    );
+    expect(inventory.referencePages).toContain(
+      "doc/planning/oss-tooling/milestones/m1/commands/retro.md",
+    );
+    expect(runHelpGuideCoverage()).toEqual([]);
+  });
+
+  test("the M2 retro page documents the conflict-audit verb with the delivered semantics", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const page = readFileSync(
+      join(process.cwd(), "doc/planning/oss-tooling/milestones/m2/commands/retro.md"),
+      "utf8",
+    );
+    expect(page).toContain("retro conflicts <ref> --base <base>");
+    expect(page).toContain("--base <base>");
+    expect(page).toContain("delivery.retro.conflict-audit.v1");
+    expect(page).toContain("never a gate");
+    expect(page).toContain("reported as absence, never");
+    expect(page).toContain("--help");
+    expect(page).toContain("--version");
+  });
+
+  test("the M1 snapshot page carries the conflict-audit verb and points at the M2 reference", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const page = readFileSync(
+      join(process.cwd(), "doc/planning/oss-tooling/milestones/m1/commands/retro.md"),
+      "utf8",
+    );
+    expect(page).toContain("retro conflicts <ref> --base <base> [--json]");
+    expect(page).toContain("delivered by GH-442");
+    expect(page).toContain("never gates a merge");
+    expect(page).toContain("--help");
+    expect(page).toContain("--version");
+  });
+
+  test("the retro command help declares the conflicts verb and the required --base flag", async () => {
+    const { COMMAND_HELP } = await import("../../packages/cli/src/help");
+    const retro = COMMAND_HELP.filter((entry) => entry.path[0] === "retro");
+    expect(retro.length).toBeGreaterThanOrEqual(1);
+    const usage = retro.map((entry) => entry.usage.join(" ")).join("\n");
+    expect(usage).toContain("conflicts <ref>");
+    expect(usage).toContain("--base <base>");
+    const examples = retro.map((entry) => entry.examples.join("\n")).join("\n");
+    expect(examples).toContain("retro conflicts <ref> --base <base> --json");
+  });
+});
+
 describe("GH-521 TC-22 the message family's M6 page row", () => {
   test("the message family and its M6 page are in the coverage inventory", () => {
     const inventory = JSON.parse(

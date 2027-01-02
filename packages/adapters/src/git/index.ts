@@ -1120,6 +1120,12 @@ export {
   readCommittedFile,
 } from "./commit.js";
 export {
+  createGitLandedDiffReadPort,
+  type GitLandedDiffPortOptions,
+  type LandedDiffChildRunner,
+  type LandedDiffChildRunnerResult,
+} from "./landed-diff.js";
+export {
   createGitFetchSeam,
   FETCH_DEFAULT_TIMEOUT_MS,
   type GitFetchChildRunner,

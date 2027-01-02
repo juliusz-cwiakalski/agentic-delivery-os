@@ -1,0 +1,194 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-442
+branch: feat/GH-442/audit-conflict-predictions
+status: PASS
+summary: >-
+  Round 2 reviewed the remediation delta since the round 1 verdict 8d22724a6 (30 commits) on
+  candidate 0b12ef00129a5af641a2d7a545c7239f93cf0be4 over merge base
+  07a6bda621dc3a13a426f3a0fab76dbc07ea183a, contract revision 15. Every round 1 material finding
+  is fixed in code, contract and tests and was reproduced or run: the audit derives its range and
+  window from the landed record's own base facts with --base as the fallback and classifies an empty
+  range as absence; a truncated peer's omission is counted once; landed-head-unavailable is
+  reachable; TC-04 snapshots the state store, sidecar and registry; the pins, allowlist, timeouts
+  and counts moved and PROOF-10 runs as the fourteen-suite aggregate. The branch CLI run from
+  source audited two real landed changes, including one older than --base that the round 1 code
+  refused. The full pnpm check is green on the candidate except one out-of-scope load-sensitive
+  test that passes alone. Six useful findings record residual gaps. Verdict PASS.
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 6
+  low: 0
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+round_1_findings:
+  closed_by_verdict: [RFIND-06, RFIND-07, RFIND-08, RFIND-09, RFIND-10, RFIND-11, RFIND-12, RFIND-13, RFIND-14, RFIND-15, RFIND-16, RFIND-17, RFIND-18]
+  accepted_earlier: RFIND-19 (pm, expires 2027-03-31)
+  verified: >-
+    RFIND-06 pins, allowlist, seven timeouts and the 2006 count moved; PROOF-10 aggregate 552 of
+    552; full battery green except the out-of-scope flake (RFIND-25). RFIND-07 pm-notes carries no
+    absolute host path and the privacy suites pass. RFIND-08 own-base-facts range and window with the
+    --base fallback and the empty-diff absence: reproduced (R8) and run live (GH-340, older than
+    --base, now audits at rate 0.25; GH-557 with and without --base). RFIND-09 payload omission 2 for
+    a peer remainder of 2 (R12). RFIND-10 a headless peer reports landed-head-unavailable (code
+    order and TC-02). RFIND-11 a state-store write through the deps seam is visible in the delivered
+    TC-04 scope (R17). RFIND-13 read failures carry state.store.unknown (R14). RFIND-14 ref-less
+    records counted and peers deduplicated (TC-02). RFIND-15 --no-renames and core.quotePath=false
+    (TC-06). RFIND-16 the own change folder is exempt while collisions count (fold case and the live
+    GH-557 run). RFIND-12 pin paths declared and PROOF-10 runnable. RFIND-17 base-leg kinds recorded
+    and noted in the contract. RFIND-18 the formatter landing check is recorded in PH-05-S02 and
+    format:check is green.
+obligations:
+  candidate_leg: >-
+    PROOF-01..PROOF-11 PASS on 0b12ef001 (tree b0d64498), evidence bodies present with trust
+    tool-observed: audit suites 14 of 14 each, doc-conformance 348 of 348, help-guide 22 of 22,
+    changeset-additivity 20 of 20, cmd-aggregate 552 of 552 in 60 s.
+  base_leg: >-
+    Fresh runs on the merge-base tree with the change's test files: PROOF-08 FAIL (19 pass, 3 fail,
+    assertion level); PROOF-01..07, 09, 10 and 11 ERROR, "an attempt failed before an assertion
+    (unresolved-import)", because the suites import modules the base tree lacks. Reported, not
+    accepted as red by assertion; RFIND-17's accepted note records the kinds.
+  mutation: >-
+    Removal checks requested through the tool: PROOF-11 and PROOF-04 both record leg mutant killed,
+    but at module load (0 tests ran), so no tool-run leg shows the remediation cases failing by
+    assertion; that evidence is the code reading and the reviewer reproductions. No fault set on a
+    GH-442 path exists, so no targeted mutation was requested.
+  acceptance_base_leg: not applicable (no security or data flag; round 1 refusal change.ref.unresolved stands)
+validation:
+  plan_validate: valid, tier full, readyForDevelopment=true
+  bundle_identity: >-
+    revision=15 bundle=sha256:647633ee5cc9a280e3877ca6d484cd145cfc5beddbee6a96b658041789ae67ce at review
+    time; handover section missing for the review phase.
+  rounds_allowed: allowed=true, ceiling 3, "round 2 is earned by a material finding", recorded=false
+  watchlist: ownerGateRequired=false; no CI workflow or test configuration path touched by the delta
+  full_pnpm_check: >-
+    Run on the exact candidate 0b12ef001 from 2027-01-02T00:40Z to 01:00Z: lint, format:check,
+    typecheck and changeset-precheck green; battery 18900 pass, 1 fail across 2003 files
+    (tests/gate/changeset-precheck-wiring.test.ts GH-664 TC-04, build count 2 where 1 is expected;
+    passes alone 17 of 17 twice); wall-clock budget suites 42 and 11 pass; the chain stopped at the
+    failed step, so the sixteen non-test checks were run by hand and all exit 0. The last green full
+    run recorded by the lane predated PH-06 (docs and one pin); this run covers it.
+  live_runs: >-
+    The branch CLI run from source over the real repository: retro conflicts GH-557 --base
+    origin/main-tools, GH-340 --base origin/main-tools and GH-557 without --base all exit 0; the
+    worktree stayed clean. A ledger file under the shared project state root grew by 649 bytes
+    during two runs; a 120 s idle window showed the same appends every 30 s with no command of the
+    reviewer running, so a background writer sharing the clone is the cause and the audit wrote
+    nothing within this check's resolution.
+  verify_change: >-
+    `jaiship verify change GH-442` exits 1 with verify.ledger.incomplete, "result=partial;
+    variant=full; missing=clarify_scope,specification,test_planning,delivery_planning,dor_check,
+    delivery,system_spec_update,review_fix,quality_gates,dod_check,pr_creation", as in round 1;
+    no GH-442 file touches verify, workflow or ledger code, so it is reported for the PM and not
+    raised as a finding.
+plan_gaps:
+  open_phases: none (PH-05-S01, PH-05-S02 and PH-06-S01 carry step.done events)
+  evidence_missing: none (PH-05 and PH-06 completion notes name the step landings and verify results)
+  scope_deviation: none (every delta file is inside the PH-05 or PH-06 declared paths)
+findings:
+  - id: F-1
+    ref: RFIND-20
+    severity: medium
+    confidence: high
+    category: coverage
+    location: tests/behaviour/retro-output.test.ts:941
+    message: >-
+      PROOF-04's predicate ends "and a truncated peer diff's omission is counted once", but no case
+      runs a truncated peer diff through the composed command; the RFIND-09 wiring has no regression
+      guard while a merge-required proof says it has. The behaviour is fixed and reproduced.
+    suggestion: >-
+      Add one composed case with a peer whose landed diff exceeds 500 paths, or drop the clause from
+      the predicate.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    ref: RFIND-21
+    severity: medium
+    confidence: high
+    category: correctness
+    location: packages/cli/src/edge.ts:8651
+    message: >-
+      refLessRecords and truncated come from the whole epoch-seeded discovery while only peers are
+      windowed, so discovered mixes scopes; the live GH-557 run reports 15 discovered with 13
+      ref-less although two merged pull requests lie in the window.
+    suggestion: Filter the ref-less count and the truncation flag by the same effective since date as peers.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    ref: RFIND-22
+    severity: medium
+    confidence: high
+    category: spec-compliance
+    location: doc/changes/2026-12/2026-12-31--GH-442--audit-conflict-predictions/chg-GH-442-contract.yaml:75
+    message: >-
+      DEC-01 calls --base required, DEC-03 still opens with "read over --base", and DEC-05 lists an
+      unresolvable range after the fallback as input.value.rejected, each contradicting the code,
+      AC-02, AC-04, PROOF-11 and TC-10.
+    suggestion: Reconcile the three decision sentences to the reading the criteria, proofs and code implement.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    ref: RFIND-23
+    severity: medium
+    confidence: high
+    category: correctness
+    location: packages/cli/src/help.ts:766
+    message: >-
+      The --base help row still reads "Git ref the audit reads each landed diff over (conflicts;
+      required)" and the usage lines present --base as mandatory; the audit now prefers recorded base
+      facts. help.ts is in neither PH-05 nor PH-06 paths.
+    suggestion: Reword the row as the fallback and move the alias baselines and the M1 and M2 help blocks.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    ref: RFIND-24
+    severity: medium
+    confidence: high
+    category: correctness
+    location: packages/adapters/src/git/landed-diff.ts:121
+    message: >-
+      The two-dot tree comparison over recorded base facts reports the reverse of intervening base
+      commits as the audited change's drift when a landing merged behind its base, and the baseRef
+      fallback resolves a moving branch name to its current tip. The last 14 landings here all
+      contain their recorded base.
+    suggestion: Read merge-base(recordedBase, head)..head, or resolve a baseRef to its merge-base with the head.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    ref: RFIND-25
+    severity: medium
+    confidence: medium
+    category: process
+    location: tests/gate/changeset-precheck-wiring.test.ts:775
+    message: >-
+      GH-664 TC-04 failed once in the full battery on the candidate (cli build count 2, expected 1)
+      and passes alone twice; GH-442 touches no build wiring, package script or that test. Root
+      cause not established.
+    suggestion: >-
+      Track under GH-664 or file a ticket; the runner reruns the suite alone before treating the same
+      failure as a red gate.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2027-01-02T01:03:58Z
+next_step: PROCEED
+notes: >-
+  RFIND-20, 21, 23 and 24 return to the coder, RFIND-22 to the contract author and RFIND-25 to the PM;
+  none fails the round or earns another round, and each stays open until closed or accepted. No
+  escalation: no material design, contract, security or data finding. Phase 9 remains the authority
+  for the full pnpm check; RFIND-25 tells the runner what to do if GH-664 TC-04 fails again.

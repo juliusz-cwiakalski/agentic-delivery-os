@@ -1,0 +1,294 @@
+version: 1
+iteration: 1
+mode: local
+work_item_ref: GH-442
+branch: feat/GH-442/audit-conflict-predictions
+status: FAIL
+summary: >-
+  Round 1 reviewed candidate fa2c99a951ed935cce6c00f714baf48106ec46da over merge base
+  07a6bda621dc3a13a426f3a0fab76dbc07ea183a (contract revision 10).
+  The pure fold, the never-gate exit contract, the zero-denominator null and the
+  documentation pins are delivered as specified and the nine test obligations
+  PASS on the candidate, but the aggregate gate AC-06 requires is red on the
+  candidate (eight failing suites from unmoved pins and one privacy violation in
+  the change's own pm-notes), and the composed command carries four reproduced
+  defects: peer diff-path omissions are double-counted, the closed absence reason
+  landed-head-unavailable is unreachable, the no-write proof snapshots only the
+  fixture repository, and the --base semantics turn the design-pack invocation
+  into an empty-diff audit or a false refusal. Verdict FAIL; six material findings
+  return the change to delivery and to the contract author.
+severity_breakdown:
+  critical: 0
+  high: 6
+  medium: 7
+  low: 1
+  info: 0
+spec_compliance: FAIL
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+obligations:
+  candidate_leg: "PROOF-01..PROOF-09 PASS on fa2c99a95, evidence bodies available (tool-observed)."
+  base_leg: >-
+    PROOF-01/02/04/06 ERROR (unresolved-import: the suite imports the new landed-diff module),
+    PROOF-03/05 ERROR (missing-symbol), PROOF-07/09 ERROR (unresolved-import: the base copy
+    cannot resolve yaml or typescript), PROOF-08 FAIL (assertion-failure, 3 of 22). Not the
+    declared expectedOnBase red for eight of nine.
+  proof_10: >-
+    Not runnable through the obligation tool: `jaiship obligation run GH-442 --leg candidate
+    --id PROOF-10` exits 1 with change.ref.unresolved "the obligation PROOF-10 cites the
+    repository gate ts-aggregate, which is not a policy vector". The gate was run by hand:
+    pnpm check reached the battery, which is red (RFIND-06, RFIND-07).
+  acceptance_base_leg: >-
+    `jaiship obligation run GH-442 --leg base --scope acceptance` exits 1 with
+    change.ref.unresolved "no obligation matches leg base scope acceptance" (the change
+    carries no acceptance-scoped obligation; no security or data flag).
+  mutation: >-
+    Not requested: the repository mutation directory (.jaiship/mutation) declares no fault set on
+    a GH-442 path (default.yaml targets packages/adapters/src/git/merge.ts). The no-write gap
+    was shown instead through the test-only conflicts deps seam in change-local scratch.
+plan_gaps:
+  open_phases: none (9 of 9 declared steps carry a step.done event; PH-01-S03 reopened and re-landed)
+  evidence_missing: >-
+    none (PH-01, PH-02, PH-03 and PH-04 each carry a pm-notes notes entry naming the step
+    landings and the verify result; PH-01 phase commit 63bf44f9b, PH-03 phase commit 12ca0c05e,
+    PH-04-S01 d610a1e90 by doc-syncer)
+  scope_deviation: none in the diff; the reverse gap is material - the change moved four pins it never declared (RFIND-06)
+validation:
+  plan_validate: valid, format full, readyForDevelopment=true
+  bundle_identity: >-
+    The bundle served sha256:ee41b1ce66a9f113019b304ff642eab65a5295dbb6fcf7da4ce042422c071142 during
+    the round and sha256:1b0a8a75e9e7c436f7b05e4dd42a6fc3640a99e77da09b9fc692b5593bb6b557 after the
+    verdict, at contract revision 10 both times; the three round commits touch only events.jsonl
+    and this report, so the reviewed contract text is unchanged.
+  verify_change: >-
+    `jaiship verify change GH-442` exits 1 with verify.ledger.incomplete, "result=partial;
+    variant=full; missing=clarify_scope,specification,test_planning,delivery_planning,dor_check,
+    delivery,system_spec_update,review_fix,quality_gates,dod_check,pr_creation", while
+    `jaiship workflow status GH-442` reads state review. Not attributed from the reviewer seat:
+    none of the 44 GH-442 files touches verify, workflow or ledger code, so it is reported here
+    for the PM to compare and was not raised as a finding.
+  review_finding_add_batch: >-
+    The single 14-finding call was refused fallback.internal "the trailer line is 148 characters"
+    (Findings trailer cap 100, packages/core/src/contracts/message.ts:153), so the round landed
+    as two calls of 9 and 5 findings in commits 0cb05ea1c and bb599e7e6.
+findings:
+  - id: F-1
+    ref: RFIND-06
+    severity: high
+    confidence: high
+    category: correctness
+    location: packages/adapters/src/git/landed-diff.ts:10
+    message: >-
+      The aggregate gate AC-06 requires is red on the candidate: harness-imports TC-HARN-014 (new
+      node:child_process site not in DECLARED_CHILD_PROCESS_SITES), entrypoint-two-bins TC-BIN-002
+      and provider-alias-baseline TC-MOUNT-008 (stale alias --help baseline), engine-first-doc-reconciliation
+      GH-567 TC-08 (last_updated pin), gate-wiring-invariants GH-615 (seven missing-timeout findings in
+      retro-output.test.ts), store-test-classification GH-604 (test-file count 2005 -> 2006), with
+      cascades in ci-checks, GH-593 TC-17 and prior-identity-hermetic.
+    suggestion: >-
+      Move the four pins, the allowlist and the seven timeouts in a declared plan step and declare
+      their paths in the contract; run the aggregate gate before delivery exit.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    ref: RFIND-07
+    severity: high
+    confidence: high
+    category: spec-compliance
+    location: doc/changes/2026-12/2026-12-31--GH-442--audit-conflict-predictions/chg-GH-442-pm-notes.yaml:19
+    message: >-
+      The intake note persists an absolute host worktree path, against NG-06; privacy-literals exits
+      1 (private.absolute-user-path) and turns privacy-ci-wiring TC-WIRE-002 and privacy-literals
+      TC-PRIVACY-020 red in the battery.
+    suggestion: Rewrite the note without the absolute path rather than allowlisting it.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    ref: RFIND-08
+    severity: high
+    confidence: high
+    category: spec-compliance
+    location: doc/changes/2026-12/2026-12-31--GH-442--audit-conflict-predictions/chg-GH-442-contract.yaml:79
+    message: >-
+      DEC-03 reads the audited diff over --base and DEC-04 opens the peer window at the --base
+      commit date, so the design-pack invocation (--base origin/main-tools) yields an empty audited
+      diff for a synced landed head (every declared modify path unmodifiedDeclared, false-serialize
+      rows, rate 0, exit 0, no absence) and any older landing refuses input.value.rejected with a
+      false reason. Reproduced both ways.
+    suggestion: >-
+      Derive the audited range and the window from the landed record's own base facts with --base as
+      the documented fallback, and classify an empty audited diff as absence.
+    escalation:
+      category: design
+      flag: contract
+      role: pm
+      add_ons:
+        - {name: the pre-code reader, due: delivery}
+        - {name: a consumer check, due: gates}
+      command: contract classify GH-442 --confirm contract --role pm
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    ref: RFIND-09
+    severity: high
+    confidence: high
+    category: correctness
+    location: packages/cli/src/edge.ts:8723
+    message: >-
+      Peer diff-path omissions are counted twice: the running total is passed as the audited
+      change's diffPathsOmitted while each peer also carries its own. Reproduced: 0 + 1 reported as 2.
+    suggestion: Pass only the audited read's omission as audited.diffPathsOmitted and add a CLI case with a truncated peer diff.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    ref: RFIND-10
+    severity: high
+    confidence: high
+    category: correctness
+    location: packages/cli/src/edge.ts:8669
+    message: >-
+      landed-head-unavailable is unreachable from the composed command: a headless peer classifies
+      contract-unreadable and a peer whose SHA is absent from the clone classifies store-unreadable;
+      TC-02 pins the contrary.
+    suggestion: >-
+      Resolve the landed head like the archive landing facts do and read the contract at a resolvable
+      revision so a readable carrier reports landed-head-unavailable.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    ref: RFIND-11
+    severity: high
+    confidence: high
+    category: coverage
+    location: tests/behaviour/retro-output.test.ts:888
+    message: >-
+      TC-04 snapshots only the fixture repository, so a state-store write on the conflicts path
+      passes PROOF-04; reproduced with a rogue write through the deps seam (exit 0, mispredicted
+      true, snapshot identical). The production deps block is exercised by no test.
+    suggestion: Snapshot the state directory and the sidecar and registry roots before and after the audit.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    ref: RFIND-12
+    severity: medium
+    confidence: high
+    category: plan-compliance
+    location: doc/changes/2026-12/2026-12-31--GH-442--audit-conflict-predictions/chg-GH-442-contract.yaml:101
+    message: >-
+      The verify set runs only targeted suites and PROOF-10 cannot run through the obligation
+      tool, so delivery completed without the aggregate gate ever running.
+    suggestion: Declare the pin suites their edits move and cite a runnable aggregate command for PROOF-10.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    ref: RFIND-13
+    severity: medium
+    confidence: high
+    category: correctness
+    location: packages/cli/src/edge.ts:8642
+    message: >-
+      Every audited stored-contract read failure refuses input.value.rejected as a user error,
+      although DEC-05 keeps delivered state identities for store failures.
+    suggestion: Map store read failures to a delivered state identity and name an unresolvable landed head as the cause.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-9
+    ref: RFIND-14
+    severity: medium
+    confidence: high
+    category: correctness
+    location: packages/cli/src/edge.ts:8622
+    message: >-
+      Ref-less landed records are dropped from the census uncounted and duplicate records for one
+      changeRef yield two peer rows; both reproduced.
+    suggestion: Count ref-less records in the coverage block and deduplicate peers by ref, keeping the latest landing.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-10
+    ref: RFIND-15
+    severity: medium
+    confidence: high
+    category: correctness
+    location: packages/adapters/src/git/landed-diff.ts:94
+    message: >-
+      Name-status parsing drops a rename's source path and passes git's C-quoted non-ASCII paths
+      through; both reproduced.
+    suggestion: Read with --no-renames (or -z) and -c core.quotePath=false.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-11
+    ref: RFIND-16
+    severity: medium
+    confidence: high
+    category: design
+    location: doc/changes/2026-12/2026-12-31--GH-442--audit-conflict-predictions/chg-GH-442-contract.yaml:77
+    message: >-
+      The audited change's own change folder reads as undeclared drift for 106 of 127 stored
+      contracts, so the mispredicted flag and the rate are nonzero for nearly every landed change.
+    suggestion: Exempt the audited change's own change folder in the fold or record the declaring convention.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-12
+    ref: RFIND-17
+    severity: medium
+    confidence: high
+    category: coverage
+    location: tests/behaviour/retro-output.test.ts:436
+    message: >-
+      The base leg recorded ERROR (unresolved-import or missing-symbol; environment for PROOF-07
+      and PROOF-09) for eight of nine proofs, so only PROOF-08 shows an assertion-level red.
+    suggestion: Note the base-leg kinds in the proofs or add a base-loadable seam for the new module.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-13
+    ref: RFIND-18
+    severity: medium
+    confidence: high
+    category: process
+    location: doc/changes/2026-12/2026-12-31--GH-442--audit-conflict-predictions/chg-GH-442-contract.yaml:151
+    message: >-
+      No phase verify gate runs the formatter; the delivery exit was refused once on format:check
+      and cleared by format-only commit 8ac3d35c9 outside a declared step.
+    suggestion: Add pnpm format:check (or the fast tier) to the phase verify sets and the coder's landing checks.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-14
+    ref: RFIND-19
+    severity: low
+    confidence: medium
+    category: performance
+    location: packages/cli/src/edge.ts:8660
+    message: >-
+      Peer reads are sequential (up to two spawns per contract read and two diff reads per peer):
+      a full discovery window is about 4000 serial child processes per invocation.
+    suggestion: Batch the reads or cap the concurrency.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2027-01-01T19:40:08Z
+next_step: RETURN_TO_DELIVERY
+remediation: >-
+  RFIND-06, 09, 10, 11 and the useful code and coverage findings return the change to delivery
+  through the PM (workflow reopen GH-442 delivery) and ride a declared plan step; RFIND-08, 12
+  and 16 are revision requests the PM hands to the contract author (contract revise); RFIND-07
+  and 18 route to the PM. A further round is earned by the material findings and is requested
+  through `jaiship review rounds allowed GH-442 --reader reviewer --round 2` before it starts.
