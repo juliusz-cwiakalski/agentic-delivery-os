@@ -1,0 +1,56 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-468"
+revision: 4
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-01"
+    done:
+      - "PH-01-S01: plugin shell/glob guard and guard test"
+      - "PH-01-S02: tool-call bound wrapper and bound test"
+      - "PH-01-S03: comment-only opencode config update"
+      - "Tests: new behaviour suites 17 pass, 0 fail"
+      - "Tests: harness-lane-containment 48 pass, 0 fail"
+      - "Tests: 65 pass 0 fail across 3 files, 1403 expects"
+    deviations: []
+    openRisks: []
+    nextInputs:
+      - "Committed plugin, bound tests and comment-only config update read by the pin and documentation phases"
+    evidence: []
+  - phase: "PH-02"
+    done:
+      - "PH-02-S01: TDR-0105 checked, changeset added"
+      - "PH-02-S02: AGENTS, pins, harness comment updated"
+      - "PH-02-S03: live harness arm; guard and bound observed"
+      - "Live: refusals named, allowed calls ok, 257 ms cut"
+      - "Tests: harness 48, seat+harness 61, behaviour 17 pass"
+    deviations: []
+    openRisks: []
+    nextInputs:
+      - "TDR-0105, changeset, AGENTS.md, updated harness comment and GH-468 pins, and the recorded live-harness arm output read by PH-03 doc-syncer"
+    evidence: []
+  - phase: "PH-03"
+    done:
+      - "PH-03-S01: docs, TDR-0089, index reconciled"
+      - "Docs: 11 files; plugin, bound, limits, 2.6.7"
+      - "Tests: cmd-docs 408 pass, 0 fail, 5208 expect"
+    deviations:
+      - "00-index read row edited; TDR-0089 ALT-3 de-bolded"
+    openRisks: []
+    nextInputs:
+      - "Reconciled current-truth docs and TDR-0089 read by review and PR phases"
+    evidence: []
+  - phase: "PH-04"
+    done:
+      - "PH-04-S01 PH-04-S02 PH-04-S03 plugin/docs/live"
+    deviations:
+      - "PH-05 docs present; conformance green"
+    openRisks: []
+    nextInputs:
+      - "Plugin, token messages, corpus, command-proof tests, live-harness-arm.md, AGENTS/README, PH-05 pins"
+      - "Tests: cmd-guard 11/0, cmd-pr-desc 3/0, cmd-live-arm 3/0, cmd-seat 13/0, cmd-harness 48/0, cmd-docs 416/0"
+      - "shell `echo hello`, glob `**/*.txt` allowed"
+      - "cat /etc/hostname refused: LANE_BOUNDARY(GH-468): shell command references an absolute path outside the worktree boundary (token: /etc/hostname)"
+      - "/etc/*.conf refused: LANE_BOUNDARY(GH-468): glob pattern targets an absolute path outside the worktree boundary (token: /etc/*.conf)"
+      - "200 ms variant cut `sleep 5` 257 ms: LANE_TOOL_CALL_BOUND(GH-468): shell call exceeded the 200 ms tool-call bound"
+      - "doc/changes/2027-01/2027-01-01--GH-468--lane-containment-shell-glob-and-tool-call-bound/live-harness-arm.md"
+    evidence: []

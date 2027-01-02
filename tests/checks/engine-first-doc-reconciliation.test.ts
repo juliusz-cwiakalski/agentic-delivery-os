@@ -971,3 +971,221 @@ describe("GH-567 TC-08 the engineering docs, TDR amendment, index row and change
     }
   });
 });
+
+/**
+ * GH-468 TC-07 — the reconciled current-truth feature pages, guides, root
+ * AGENTS.md and `.opencode/README.md` state the committed lane-containment
+ * plugin guard and per-tool-call bound with truthful limits and a one-time
+ * TDR-0105 pointer, remove the stale #468 residual claims, keep prior GH-567
+ * tokens and pointer, and TDR-0089 stays Proposed with GH-468 in
+ * related_changes and a one-time TDR-0105 pointer.
+ */
+const GH468_TDR0105 =
+  "doc/decisions/TDR-0105-lane-containment-plugin-shell-glob-and-tool-call-bound.md";
+const GH468_TDR0089 =
+  "doc/decisions/TDR-0089-lane-containment-committed-permission-and-tool-call-bound.md";
+const GH468_DOCS = [
+  "AGENTS.md",
+  ".opencode/README.md",
+  "doc/spec/features/feature-harness-adapters.md",
+  "doc/spec/features/feature-state-layer.md",
+  "doc/spec/features/feature-config-layer.md",
+  "doc/spec/features/feature-agents-and-commands.md",
+  "doc/guides/engine-first-operations.md",
+  "doc/guides/migrating-to-per-repository-state.md",
+  "doc/guides/local-install.md",
+] as const;
+const GH468_BRACED_HOME = "$" + "{HOME}";
+const GH468_DOC_TOKENS = [
+  ".opencode/plugin/lane-containment.ts",
+  "TDR-0105",
+  "best-effort",
+  "not a sandbox",
+  "permission.evaluate",
+  "tool.transform",
+  "2,700,000 ms",
+  "0 disables",
+  "the factory is the only override",
+  "guarantees the session-visible error, not that the underlying work stopped",
+  "(token: <token>)",
+  "operator-like",
+  "slash-only",
+  "~<user>",
+  GH468_BRACED_HOME,
+  "token-read-as-a-path",
+] as const;
+const GH468_EXTRA_TOKENS: Readonly<Record<string, readonly string[]>> = {
+  ".opencode/README.md": ["LANE_BOUNDARY(GH-468)", "LANE_TOOL_CALL_BOUND(GH-468)", "no list tool"],
+  "doc/spec/features/feature-harness-adapters.md": [
+    "LANE_BOUNDARY(GH-468)",
+    "LANE_TOOL_CALL_BOUND(GH-468)",
+    "no list tool",
+    "shell tool is named shell",
+    "2.6.7",
+    "2.3/2.2",
+    "unprobed",
+    "runtime-built path",
+    "nested interpreter",
+    "obfuscation",
+    "symlink",
+    "native code",
+  ],
+  "doc/spec/features/feature-state-layer.md": [
+    "plugin hook",
+    "bound source",
+    "not a store read",
+    "no lane.tool-call-bound key",
+  ],
+  "doc/spec/features/feature-config-layer.md": [
+    "no configuration key",
+    "environment variable",
+    "flag",
+    "no product package",
+    "no lane.tool-call-bound key",
+  ],
+  "doc/spec/features/feature-agents-and-commands.md": [
+    "LANE_BOUNDARY(GH-468)",
+    "runtime-built path",
+    "nested interpreter",
+    "obfuscation",
+    "symlink",
+    "native code",
+    "role boundary, not a sandbox",
+  ],
+  "doc/guides/engine-first-operations.md": [
+    "LANE_BOUNDARY(GH-468)",
+    "LANE_TOOL_CALL_BOUND(GH-468)",
+    "no list tool",
+    "2.6.7",
+    "2.3/2.2",
+    "unprobed",
+    "runtime-built path",
+    "nested interpreter",
+    "obfuscation",
+    "symlink",
+    "native code",
+  ],
+  "doc/guides/migrating-to-per-repository-state.md": ["LANE_BOUNDARY(GH-468)", "Plugin API v2"],
+  "doc/guides/local-install.md": [
+    "Plugin API v2",
+    "not installed by the installer",
+    "checkout that carries",
+  ],
+};
+const GH468_STALE_CLAIMS = [
+  "#468",
+  "Declared residuals (#468)",
+  "Declared containment residuals (#468)",
+  "Shell, glob and list are not contained",
+  "shell is not contained (#468)",
+  "Shell, glob, list and the bound's live source are not contained",
+  "the withdrawn tool-call bound",
+  "withdrawn lane.tool-call-bound",
+] as const;
+const GH468_FORBIDDEN_CLAUSES = [
+  "GH-468 pull request",
+  "GH-468 pull-request review",
+  "owner accepts at the GH-468",
+  "pending human owner review",
+  "human owner review at the GH-468",
+  "not accepted now",
+  "proposed for human owner review",
+  "proposed for review",
+  "decision provenance",
+] as const;
+
+const normalizeEmphasis = (text: string): string => text.replace(/\*\*([^*]+)\*\*/gu, "$1");
+const gh468Text = (relative: string): string =>
+  normalized(normalizeEmphasis(read(relative))).replace(/`/gu, "");
+const gh468Body = (relative: string): string =>
+  normalized(
+    normalizeEmphasis(read(relative).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/u, "")),
+  ).replace(/`/gu, "");
+
+describe("GH-468 TC-07 reconciled pages state the plugin guard and bound and drop stale #468 residuals", () => {
+  test("the reconciled pages carry plugin mechanism, limits and a one-time TDR-0105 pointer without provenance", () => {
+    for (const page of GH468_DOCS) {
+      const text = gh468Text(page);
+      for (const token of [...GH468_DOC_TOKENS, ...(GH468_EXTRA_TOKENS[page] ?? [])]) {
+        expect({ page, token, present: text.includes(token) }).toEqual({
+          page,
+          token,
+          present: true,
+        });
+      }
+      const body = gh468Body(page);
+      const pointerCount = body.split("TDR-0105").length - 1;
+      expect({ page, pointerCount }).toEqual({ page, pointerCount: 1 });
+      for (const stale of GH468_STALE_CLAIMS) {
+        expect({ page, stale, present: text.includes(stale) }).toEqual({
+          page,
+          stale,
+          present: false,
+        });
+      }
+      for (const clause of GH468_FORBIDDEN_CLAUSES) {
+        expect({ page, clause, present: text.includes(clause) }).toEqual({
+          page,
+          clause,
+          present: false,
+        });
+      }
+    }
+  });
+
+  test("prior GH-567 pointers and tokens stay single and preserved on the reconciled pages", () => {
+    for (const page of [
+      "AGENTS.md",
+      "doc/spec/features/feature-harness-adapters.md",
+      "doc/spec/features/feature-config-layer.md",
+      "doc/guides/engine-first-operations.md",
+    ]) {
+      const text = gh468Text(page);
+      const pointerCount = text.split("TDR-0089 GH-567 amendment").length - 1;
+      expect({ page, pointerCount }).toEqual({ page, pointerCount: 1 });
+      for (const token of ["shared host shell-output", "<changeFolder>/.local"]) {
+        expect({ page, token, present: text.includes(token) }).toEqual({
+          page,
+          token,
+          present: true,
+        });
+      }
+    }
+  });
+
+  test("TDR-0089 stays Proposed, preserves its decision text and adds GH-468 with a one-time TDR-0105 pointer", () => {
+    const raw = read(GH468_TDR0089);
+    expect(raw).toContain("status: Proposed");
+    expect(raw).toContain("Adopt **ALT-3**");
+    const relatedLine =
+      raw.split(/\r?\n/u).find((line) => line.trim().startsWith("related_changes:")) ?? "";
+    for (const ref of ['"GH-427"', '"GH-528"', '"GH-567"', '"GH-468"']) {
+      expect({ ref, present: relatedLine.includes(ref) }).toEqual({ ref, present: true });
+    }
+    const text = gh468Text(GH468_TDR0089);
+    for (const token of [
+      "Adopt ALT-3",
+      "Shell, glob, list and the tool-call bound are explicit residuals tracked by #468",
+    ]) {
+      expect({ token, present: text.includes(token) }).toEqual({ token, present: true });
+    }
+    const pointerCount = gh468Body(GH468_TDR0089).split("TDR-0105").length - 1;
+    expect({ pointerCount }).toEqual({ pointerCount: 1 });
+  });
+
+  test("TDR-0105 is present as authored, Proposed with decision_date null and GH-468 related", () => {
+    const raw = read(GH468_TDR0105);
+    for (const token of [
+      "id: TDR-0105",
+      "status: Proposed",
+      "decision_date: null",
+      "not a sandbox",
+      "2,700,000 ms",
+    ]) {
+      expect({ token, present: raw.includes(token) }).toEqual({ token, present: true });
+    }
+    const relatedLine =
+      raw.split(/\r?\n/u).find((line) => line.trim().startsWith("related_changes:")) ?? "";
+    expect(relatedLine.includes('"GH-468"')).toBe(true);
+  });
+});

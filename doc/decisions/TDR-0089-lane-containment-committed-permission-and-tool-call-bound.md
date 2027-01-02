@@ -66,7 +66,7 @@ links:
   # ends at TDR-0088, and the sibling local worktree for GH-436 carries no
   # TDR-0089. A sibling lane that lands its own TDR-0089 first renumbers the
   # record that lands second.
-  related_changes: ["GH-427", "GH-528", "GH-567"]
+  related_changes: ["GH-427", "GH-528", "GH-567", "GH-468"]
   supersedes: []
   superseded_by: []
   spec:
@@ -99,6 +99,8 @@ links:
 # TDR-0089: A Lane's Containment Is a Committed Ordered Permission Rule List Scoped to Read, Grep and Edit: External Reads, Searches and Edits Denied for Every Seat, the Default State Root a Static Allow, and Shell, Glob, List and the Tool-Call Bound Declared Residuals Tracked by #468
 
 > **Traceability.** Change GH-427 (milestone story M4-S55), whose contract, at revision 47, states the containment in §decisions **DEC-01** (the carrier and the boundary), **DEC-02** (the bound withdrawn), **DEC-04** (the seat state stanza) and **DEC-05** (the governing record), with §criteria **AC-01** to **AC-04**, §proofs **PROOF-01** to **PROOF-04** and tests **TC-01** and **TC-03**, §flags `security` and `first-of-a-kind`, and §work PH-01 (the block), PH-02 (the seat state stanza), PH-03 (the bound removal) and PH-04 (the pages and the manual check). The Definition of Ready gate's iteration 1 returns NOT_READY with finding 10: the committed global permission block "is a durable system-wide security boundary: it applies to every seat, every future change and every project checkout loaded from this repository ... That is precedent-setting, not a change-local choice", and asks for a record. The reference-host check of 2026-12-07 then refuted four of the assumed arms, and the owner's answer **CEO-D-197** (2026-12-08) narrowed this delivery to read, grep and edit containment; shell, glob, list and the tool-call bound's live source are explicit residuals tracked by #468. The state-location stanza (required behaviour 2) was not refuted and stays. The record is `Proposed`; the owner accepts it at the GH-427 pull-request review, and this record is the decision the change's DEC-01, DEC-02, DEC-04 and DEC-05 are the local statement of, not a second decision.
+
+**GH-468 amendment.** Change GH-468 delivers the shell, glob and tool-call-bound mechanism this record declares as residuals, through the committed OpenCode Plugin API v2 plugin at `.opencode/plugin/lane-containment.ts` recorded in TDR-0105. The record's decision text and `Proposed` status stand, and its links extend the earlier `related_changes: ["GH-427", "GH-528", "GH-567"]` list with GH-468.
 
 ## Context
 

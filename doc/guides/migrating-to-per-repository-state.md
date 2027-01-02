@@ -7,10 +7,10 @@ id: GUIDE-MIGRATE-PER-REPOSITORY-STATE
 status: Draft
 created: 2026-11-11
 owners: ["engineering"]
-summary: "One-step, reversible move of an existing single delivery store into a per-repository clone state root, and the default-root-only lane containment that denies an override or prior-identity root to a lane's read, grep and edit tools, with shell, glob, list and the withdrawn tool-call bound's live source disclosed as #468 residuals."
+summary: "One-step, reversible move of an existing single delivery store into a per-repository clone state root, and the default-root-only lane containment that denies an override or prior-identity root to a lane's read, grep and edit tools, beside the committed OpenCode Plugin API v2 plugin at `.opencode/plugin/lane-containment.ts` that carries the shell and glob boundary and the per-tool-call bound."
 links:
-  related_changes: ["GH-288", "GH-309", "GH-427"]
-  related_decisions: ["TDR-0089"]
+  related_changes: ["GH-288", "GH-309", "GH-427", "GH-468"]
+  related_decisions: ["TDR-0089", "TDR-0105"]
 ---
 
 # Migrating to Per-Repository Delivery State
@@ -140,12 +140,26 @@ target path. The typed commands still open the resolved root; the confinement is
 the harness tool surface. The operator remedy is to extend the
 committed `.opencode/opencode.jsonc` block with the resolved root in a later
 change, or to run the lane without the override after moving the prior root with
-`install migrate`. Shell, glob and list are not contained and the withdrawn
-tool-call bound's live source is absent on the installed `2.3.2` store: a live
-`bash: find / -maxdepth 2 -name passwd` succeeded and returned `/etc/passwd`; an
-external `glob /etc/*.conf` returned `0 matches` with no refusal and no directory
-named; the harness exposes no list tool; and the store keeps `session_part` empty
-with live data in `session_message`. #468 tracks each residual.
+`install migrate`. Shell and glob containment and the per-tool-call bound are
+carried by the committed OpenCode Plugin API v2 plugin at
+`.opencode/plugin/lane-containment.ts`: its `permission.evaluate` hook is a
+best-effort textual path guard, not a sandbox, that refuses an escaping `shell`
+command or `glob` pattern with session-visible named boundary messages that
+append ` (token: <token>)` naming the first escaping token of the winning form,
+such as
+`LANE_BOUNDARY(GH-468): shell command references an absolute path outside the worktree boundary`,
+with a slash-only token classified by its command-segment neighbours as
+operator-like (left unchanged) or absolute rather than read as a path, braced
+`${HOME}` and `~<user>` home-relative forms refused, and a token whose literal
+text looks like an absolute path still read as a path and refused outside the
+declared directories (the token-read-as-a-path limit), and its `tool.transform`
+wrapper bounds each tool call at 2,700,000 ms by default
+(`0` disables, the factory is the only override) while composing
+`execCtx.signal`; the bound guarantees the session-visible error, not that the
+underlying work stopped. The installed harness is `opencode v2.6.7`; the shipped
+supported-window constant remains 2.3/2.2 and plugin load there is unprobed, and
+the plugin is not installed by the installer — it loads from a checkout that
+carries `.opencode/plugin/`. See TDR-0105.
 
 The CLI-independent shell fallback reads its **own** pre-freeze state-root
 variable, with its unchanged precedence: that variable first, then the

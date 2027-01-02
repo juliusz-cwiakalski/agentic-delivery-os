@@ -1,0 +1,288 @@
+version: 1
+iteration: 4
+mode: local
+work_item_ref: GH-468
+branch: feat/GH-468/lane-containment-shell-glob
+status: FAIL
+summary: >-
+  Review round 1 of the reviewer seat (first independent review; the three earlier
+  rounds were the pre-code reader's and all substituted). Reviewed the diff
+  57aa5faf6..98d2af254 (36 paths, all inside the declared phase paths or the change
+  folder) against ticket GH-468, the contract at revision 13, TDR-0105 and the repo
+  rules. The plugin, the bound wrapper, the comment-only opencode.jsonc change, the
+  changeset and the reconciled pages match the contract, and the live-arm transcripts
+  in the ignored change-local scratch hold the four observations AC-08 names. Three
+  material findings stand: the DEC-03 tokenizer refuses ordinary commands whose
+  slash-leading token is not a path, reproduced live in this session and offline,
+  against TDR-0105 C-2 and the pages' claim that ordinary commands are left unchanged
+  (RFIND-11, design); the PR description asserts the live-arm output but carries
+  only the pre-contract probe (RFIND-12, contract); PROOF-07 and PROOF-11 are method
+  manual, which the obligation policy refuses on both legs, so AC-05 and AC-08 cannot
+  reach a recorded PASS and brief change reads criteriaProved=false (RFIND-13,
+  contract). Nine useful and one cosmetic finding are recorded beside them. Evidence
+  recorded this round: candidate leg PASS with vault evidence for PROOF-01 to PROOF-06,
+  PROOF-08, PROOF-09 and PROOF-10 (behaviour 17, docs 353, 30, 13, changeset 20);
+  base legs attempted for the same nine (PROOF-09 FAIL assertion-failure, the rest
+  ERROR, five of them unresolved-import because the plugin file is absent at the merge
+  base); removal checks killed for PROOF-01, PROOF-03 and PROOF-09; the acceptance
+  base leg refuses because no obligation carries scope acceptance; bun test at HEAD
+  17, 81 and 416 pass with 0 fail; the 25-rule permissions array is byte-unchanged.
+  Plan audit: every declared step has a step.done event; PH-02 has no pm-notes entry
+  naming its landed commits (EVIDENCE_MISSING, RFIND-19); jaiship plan diff GH-468
+  refused with input.value.rejected (the repository diff could not be read), so scope
+  was audited with a read-only git diff. This report is the fourth review-iter file
+  because the three earlier files belong to the pre-code rounds; review verdict merges
+  this round's seat block into review-iter-1.yaml by round number (RFIND-17). The
+  escalation printed for each material finding is reported unchanged in the round
+  answer. The gate.run events written by the obligation runs landed with the two
+  findings commits e225c3e31 and 7b2e5c00d; the reviewer performed no commit.
+severity_breakdown:
+  critical: 0
+  high: 2
+  medium: 1
+  low: 9
+  info: 1
+spec_compliance: FAIL
+plan_compliance: FAIL
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    rfind: RFIND-11
+    materiality: material
+    severity: high
+    confidence: high
+    category: design
+    location: .opencode/plugin/lane-containment.ts:78
+    message: >-
+      The DEC-03 tokenizer reads every slash-leading token as an absolute path, so
+      ordinary commands with no path reference are refused with the absolute-path
+      message; this contradicts TDR-0105 C-2 and the reconciled pages' claim that
+      ordinary commands are left unchanged. Live in this session: `echo a/b | tr '/' '-'`
+      and two incidental text-processing commands returned permission.rejected
+      LANE_BOUNDARY(GH-468): shell command references an absolute path outside the
+      worktree boundary. Offline through the committed handler 9 of 17 idioms with no
+      path reference were denied; the braced spelling of the same escape
+      (cat ${HOME}/.ssh/id_rsa) and cat ~root/.bashrc pass while the unbraced forms are
+      denied; the refusal names no offending token; the TC-01 allowed corpus has no
+      token that is not a path.
+    suggestion: >-
+      Revise DEC-03 and API-02 so an operator-like slash token is not read as a path
+      and the refusal names the offending token; add the non-path and braced forms to
+      the corpus; state the token-read-as-a-path limit in the pages (TDR-0105 revisit
+      trigger 7).
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-12
+    materiality: material
+    severity: medium
+    confidence: high
+    category: contract
+    location: doc/changes/2027-01/2027-01-01--GH-468--lane-containment-shell-glob-and-tool-call-bound/chg-GH-468-contract.yaml:10
+    message: >-
+      AC-08 and PROOF-11 require the live-arm observed output in the step handover,
+      the pm-notes and the PR description. `jaiship message pr GH-468 --json` emits a
+      body that says the output is recorded in it but carries only the pre-contract
+      probe (257 occurs 0 times), and the PH-02 handover has one summary line with an
+      empty evidence list. The transcripts in the ignored live-arm scratch do hold the
+      four observations.
+    suggestion: >-
+      Revise deliveryRequest.description and the handover evidence to carry the four
+      live-arm observations; the arm needs no re-run unless the plugin changes.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-13
+    materiality: material
+    severity: high
+    confidence: high
+    category: contract
+    location: doc/changes/2027-01/2027-01-01--GH-468--lane-containment-shell-glob-and-tool-call-bound/chg-GH-468-contract.yaml
+    message: >-
+      PROOF-07 and PROOF-11 are method manual; `jaiship obligation run` refuses both
+      legs for each with change.ref.unresolved, so two required-for-merge obligations
+      can never record a PASS. After PASS for the other nine, `brief change` reads
+      criteriaProved=false with PROOF-07 and PROOF-11 UNATTEMPTED, and dod_check stalls
+      unless a waiver is granted.
+    suggestion: >-
+      Revise both to method command shapes (over the emitted PR description and over
+      the recorded live-arm transcript), or record an authorized WAIVED exception with
+      a reason and an expiry.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-14
+    materiality: useful
+    severity: low
+    confidence: high
+    category: coverage
+    location: .opencode/plugin/lane-containment.ts:1
+    message: >-
+      No static gate covers the first executable file under .opencode/: biome omits
+      .opencode/** (0 files processed), no tsconfig references it, and the PH-01 steps
+      cite ts-typecheck, which passes without reading it. A strict tsc run over the
+      behaviour suites reports five TS2345 errors in lane-tool-call-bound.test.ts; the
+      plugin file itself typechecks clean.
+    suggestion: >-
+      Add the plugin directory to the lint, format and typecheck surfaces or declare
+      the exclusion in the plan, and type the bound-test fixture like the plugin test.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-15
+    materiality: useful
+    severity: low
+    confidence: high
+    category: coverage
+    location: tests/behaviour/lane-containment-plugin.test.ts:237
+    message: >-
+      No declared fault set targets the plugin, so behavioural mutation could not be
+      requested; the removal checks for PROOF-01 and PROOF-03 are killed only by a
+      load error because the plugin file is absent at the merge base, which shows
+      dependence on the file and not that an assertion discriminates.
+    suggestion: >-
+      Declare a GH-468 fault set (a changed message constant, a dropped deny
+      assignment, a removed AbortSignal.any composition) and record the mutant leg.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-16
+    materiality: useful
+    severity: low
+    confidence: high
+    category: process
+    location: packages/core/src/domain/obligation-run.ts:197
+    message: >-
+      Pre-existing, outside the declared scope: the contract schema, lint and preflight
+      admit method manual while the obligation run refuses it, so a contract can declare
+      required-for-merge obligations that can never record a PASS.
+    suggestion: A ticket must be filed; either lint and preflight reject method manual or the run records a typed status for it.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-7
+    rfind: RFIND-17
+    materiality: useful
+    severity: low
+    confidence: high
+    category: process
+    location: packages/cli/src/commands/review.ts:1256
+    message: >-
+      Pre-existing, outside the declared scope: review verdict merges the seat block
+      into review-iter-<round>.yaml by round number alone and brief change reads the
+      substituted rounds from those blocks, so this round overwrites the pre-code round
+      1 receipt in review-iter-1.yaml when the verdict lands; the receipt at 98d2af254
+      remains in git history.
+    suggestion: A ticket must be filed (GH-599 neighbourhood); key the artifact by reader and round.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-8
+    rfind: RFIND-18
+    materiality: useful
+    severity: low
+    confidence: high
+    category: format
+    location: doc/decisions/TDR-0089-lane-containment-committed-permission-and-tool-call-bound.md:338
+    message: >-
+      The TDR-0089 Decision line changed from `Adopt **ALT-3**` to `Adopt ALT-3`
+      although AC-06, API-04, DEC-10 and PROOF-08 say the record keeps its decision
+      text; the TC-07 pin asserts that preservation with a token that strips backticks
+      but not emphasis, so the record was edited to fit the pin.
+    suggestion: Restore the bold and normalize markup in the pin helper, or record the formatting change as a sanctioned amendment.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-9
+    rfind: RFIND-19
+    materiality: useful
+    severity: low
+    confidence: high
+    category: process
+    location: doc/changes/2027-01/2027-01-01--GH-468--lane-containment-shell-glob-and-tool-call-bound/chg-GH-468-pm-notes.yaml:43
+    message: >-
+      Plan evidence gap EVIDENCE_MISSING on PH-02: the notes entry still reads PH-02-S03
+      next, phase commit follows, and none names the landed commits 4df8d062f and
+      fc896553f.
+    suggestion: The PM appends a notes entry naming both commits and the post-merge test result.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-10
+    rfind: RFIND-20
+    materiality: useful
+    severity: low
+    confidence: medium
+    category: process
+    location: doc/decisions/TDR-0105-lane-containment-plugin-shell-glob-and-tool-call-bound.md:428
+    message: >-
+      TDR-0105 lands as authored with the subagent-reach and relative-glob-path live
+      checks owned by GH-468 while the contract leaves both unprobed as OQ-01 and OQ-02.
+      This review session is a subagent and the evaluate hook refused five of its shell
+      calls, so the deny arm reaches a subagent on 2.6.7; the bound wrapper's subagent
+      reach and the relative glob path remain unobserved.
+    suggestion: At the pull request amend the record's owners to a named follow-up ticket, or run the two checks before merge.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-11
+    rfind: RFIND-21
+    materiality: useful
+    severity: low
+    confidence: medium
+    category: code
+    location: .opencode/plugin/lane-containment.ts:245
+    message: >-
+      The bound arm fails silent: applyToolBound returns the registry untouched when
+      registry.update is missing and collectToolNames returns an empty list on an
+      absent, throwing or unrecognized registry listing, so on a harness generation
+      with another registry no tool is bounded and nothing signals it.
+    suggestion: Have setup throw, or otherwise signal, when no tool could be wrapped, or state the silent no-op among the limits.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-12
+    rfind: RFIND-22
+    materiality: cosmetic
+    severity: info
+    confidence: high
+    category: coverage
+    location: doc/changes/2027-01/2027-01-01--GH-468--lane-containment-shell-glob-and-tool-call-bound/chg-GH-468-contract.yaml
+    message: >-
+      The PROOF-02 and PROOF-05 predicates name tests/checks/harness-lane-containment.test.ts
+      staying green, but both obligations run the behaviour suite alone; this round ran
+      the harness suite separately (48 pass).
+    suggestion: Cite the harness suite as a second command or drop the clause from the predicates.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-13
+    rfind: RFIND-23
+    materiality: useful
+    severity: low
+    confidence: high
+    category: process
+    location: packages/core/src/messages/references.ts:35
+    message: >-
+      Pre-existing, outside the declared scope: review finding add-batch joins every
+      finding id into one Findings trailer and validate.ts caps a trailer line at 100
+      characters, so a batch of ten or more findings fails with fallback.internal and
+      lands none; this round's 12 findings gave a 128-character line and needed two
+      calls.
+    suggestion: A ticket must be filed; wrap or bound the Findings trailer, or split the commit.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2027-01-02T03:42:06Z
+next_step: REVISION_REQUESTED

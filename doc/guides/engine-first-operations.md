@@ -7,8 +7,8 @@ last_updated: 2026-12-29
 owners: ["engineering"]
 summary: "Operating guide for engine-first delivery: the daily routine, the per-reference inspection queries with the seat binding and its verdicts, raising the lane cap and reading a refused second lane, what the `behind` fact means, pausing delivery by cause (`dispatch stop` with its `peak-window`, `owner-hold` and `maintenance` causes and the product-wide `--all` report), parking and the operator stop, the change capsule pause record and the owner-hold operator-only resume, the lane's own evidence push and where a refused push is read, the session-activity fact and the operator routine for a resume that was not observed, how to read the handover gate and the fleet row, how a per-repository flip and its reversal are performed, the typed Mode A loop beside its shell fallback, the managed worktree hierarchy, the three local-state scopes and `jaiship context scopes <ref>`, the lane containment carve-outs and default-root limits, and the declared residuals."
 links:
-  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-585", "GH-611", "GH-565", "GH-573", "GH-586", "GH-666", "GH-659", "GH-567", "GH-686", "GH-420", "GH-417", "GH-557"]
-  related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089", "ADR-0015"]
+  related_changes: ["GH-293", "GH-348", "GH-354", "GH-388", "GH-386", "GH-404", "GH-412", "GH-413", "GH-416", "GH-468", "GH-422", "GH-426", "GH-427", "GH-528", "GH-529", "GH-541", "GH-576", "GH-585", "GH-611", "GH-565", "GH-573", "GH-586", "GH-666", "GH-659", "GH-567", "GH-686", "GH-420", "GH-417", "GH-557"]
+  related_decisions: ["TDR-0031", "TDR-0056", "TDR-0057", "TDR-0058", "TDR-0077", "TDR-0078", "TDR-0079", "TDR-0080", "TDR-0082", "TDR-0088", "TDR-0089", "ADR-0015", "TDR-0105"]
 ---
 
 # Engine-first delivery operations
@@ -167,10 +167,21 @@ root is denied to lane tools, and the remedy is to extend the committed block in
 later change or to run the lane without the override (section 6). An explicit
 `lane.worktree-root` inside another state-root subtree outside `worktrees` stays
 readable but edit-denied for coder/pm/contract-author, and an explicit root
-outside the state root keeps the `external_directory` `*` sibling denial. Shell,
-glob and list are not contained and the withdrawn tool-call bound's live source is
-absent on the installed `2.3.2` store; each is a residual tracked by #468 (section
-6).
+outside the state root keeps the `external_directory` `*` sibling denial. Shell
+and glob containment and the per-tool-call bound are carried by the committed
+OpenCode Plugin API v2 plugin at `.opencode/plugin/lane-containment.ts`: its
+`permission.evaluate` hook is a best-effort textual path guard, not a sandbox,
+refusing an escaping `shell` command or `glob` pattern with session-visible named
+boundary messages that append ` (token: <token>)` naming the first escaping
+token of the winning form; a slash-only token is classified by its
+command-segment neighbours as operator-like (left unchanged) or absolute rather
+than read as a path, braced `${HOME}` and `~<user>` home-relative forms are
+refused, and a token whose literal text looks like an absolute path is still
+read as a path and refused outside the declared directories (the
+token-read-as-a-path limit), and its `tool.transform` wrapper bounds each tool call at
+2,700,000 ms by default (`0` disables, the factory is the only override) while
+composing `execCtx.signal`, guaranteeing the session-visible error, not that the
+underlying work stopped (section 6).
 
 The bash entry points (`deliver-ticket.sh`, `batch-deliver.sh`, `ceo-loop.sh`,
 `pm-liveness.sh`) stay executable throughout. In `dual-run` they behave exactly as
@@ -1031,13 +1042,37 @@ grep reaches the shared tree through the base grep allow.
   instead. A harness refusal reads `Permission denied: external_directory`, its
   failure header names the target path, and the message prints no literal
   directory string. See the TDR-0089 GH-567 amendment.
-- **Shell, glob, list and the bound's live source are not contained (#468).** The
-  reference-host check on harness `2.3.2` refuted each: `bash: find / -maxdepth 2
-  -name passwd` succeeded and returned `/etc/passwd`; an external `glob /etc/*.conf`
-  returned `0 matches` with no refusal and no directory named; the harness exposes
-  no list tool; and the store keeps `session_part` empty with live data in
-  `session_message`, so the withdrawn `lane.tool-call-bound` running-part read has
-  no source. #468 owns a mechanism for each; none is delivered or claimed here.
+- **Shell and glob containment and the per-tool-call bound.** The committed
+  OpenCode Plugin API v2 plugin at `.opencode/plugin/lane-containment.ts` carries
+  the shell command and glob pattern boundary and the per-tool-call bound. Its
+  `permission.evaluate` hook is a best-effort textual path guard, not a sandbox,
+  that refuses a `shell` command or `glob` pattern whose literal text names a path
+  outside the declared directories with session-visible named messages that each
+  append ` (token: <token>)` naming the first escaping token of the winning form,
+  such as
+  `LANE_BOUNDARY(GH-468): shell command references an absolute path outside the worktree boundary`
+  and
+  `LANE_BOUNDARY(GH-468): glob pattern targets an absolute path outside the worktree boundary`
+  (beside the traversal forms); a slash-only token is classified by its
+  command-segment neighbours as operator-like (left unchanged) or absolute rather
+  than read as a path, braced `${HOME}` and `~<user>` home-relative forms are
+  refused, and a token whose literal text looks like an absolute path is still
+  read as a path and refused outside the declared directories (the
+  token-read-as-a-path limit); a runtime-built path, a nested interpreter,
+  obfuscation, a symlink and native code still reach the host, a relative
+  escaping glob `path` is unprobed and stays with the built-in
+  `external_directory` check, and `execute`, `skill`, `subagent`, `webfetch` and
+  `websearch` are outside the guard arm though still wrapped by the bound. Its
+  `tool.transform` wrapper bounds each tool call at 2,700,000 ms by default (`0`
+  disables, the factory is the only override), composes `execCtx.signal`, and an
+  over-bound call settles with the session-visible
+  `LANE_TOOL_CALL_BOUND(GH-468): <tool> call exceeded the <bound> ms tool-call bound`;
+  the bound guarantees the session-visible error, not that the underlying work
+  stopped. The installed harness is `opencode v2.6.7` with the eleven tools
+  `execute`, `edit`, `glob`, `grep`, `read`, `shell`, `skill`, `subagent`,
+  `webfetch`, `websearch` and `write`: no list tool exists, and the shell tool is
+  named `shell`. The shipped supported-window constant remains 2.3/2.2, and plugin
+  load on 2.3/2.2 is unprobed. See TDR-0105.
 
 The broader suites behind these contracts are specified in
 [Test Specification: Dispatch Engine](../quality/test-specs/test-spec-dispatch-engine.md)

@@ -1,0 +1,171 @@
+version: 1
+iteration: 5
+mode: local
+work_item_ref: GH-468
+branch: feat/GH-468/lane-containment-shell-glob
+status: PASS
+summary: >-
+  Review round 2 of the reviewer seat (re-review after remediation iteration 1).
+  Reviewed the candidate 57aa5faf6..6362a3e7c (code at 34bc62f9c; remediation delta
+  98d2af254..a1372500c, 24 files) against the contract at revision 20, TDR-0105 and
+  the repo rules. The three material findings of round 1 are fixed and verified:
+  RFIND-11, the DEC-03 classifier now leaves the contracted ordinary idioms
+  unchanged and refuses the braced and tilde-user forms with the exact
+  token-suffixed messages (committed suite 11 pass; an offline probe of the
+  committed handler over 72 cases derived by hand from DEC-03, 72 matching; live in
+  this subagent session: `echo a/b | tr '/' '-'`, `awk -F '/'` and `expr 4 / 2` run,
+  while `${HOME}`, `~root/x`, `..` and a literal `/etc/hostname` were each refused
+  session-visible with the token suffix); RFIND-12, `jaiship message pr GH-468
+  --json` emits a body that contains the stored description verbatim (9385 over
+  9159 characters) with the Live probe and Live harness arm sections, both
+  token-suffixed refusals and the 257 ms cut, and the PH-04 handover and pm-notes
+  carry the same observations; RFIND-13, PROOF-07 and PROOF-11 are command proofs
+  over TC-10 and TC-11 and record PASS. RFIND-18 (TDR-0089 `Adopt **ALT-3**`
+  emphasis restored, equal to the merge base), RFIND-19 (PH-02 and PH-04/PH-05
+  pm-notes entries name phases, commits and test results) and RFIND-22 (PROOF-02
+  and PROOF-05 cite cmd-guard, cmd-harness cited in the phase verify) are fixed;
+  the verdict closed all six. Evidence recorded this round: candidate leg PASS for
+  all eleven obligations on 6362a3e7c (tree 29f810c35f) with vault evidence, and
+  `brief change` reads criteriaProved=true; base legs attempted for all eleven
+  (PROOF-09 a real assertion failure, PROOF-01/03/04/06 ERROR unresolved-import,
+  PROOF-08 ERROR environment, and PROOF-02/05/07/11 recorded FAIL assertion-failure
+  although their evidence bodies show bun loaded no test, reported as RFIND-24);
+  bun test over the nine named suites 487 pass 0 fail; a regression sweep over the
+  37 test files that pin GH-557, GH-442 or GH-469 ran 872 pass 0 fail, and the
+  references to those changes in every remediation-touched file are unchanged in
+  count; the live arm's guard scratch plugin is byte-identical to the committed
+  plugin and its bound copy differs only in plugin id and the 200 ms bound;
+  `.opencode/opencode.jsonc` differs from the merge base in comment lines only and
+  TDR-0105 keeps its single authoring commit. Plan audit: every declared step has a
+  step.done event, `plan validate` is valid, `lint change` passes, and an authorized
+  read-only git diff of the merge base finds 40 changed paths with none outside the
+  declared PH-01 to PH-05 paths or the change folder, because `jaiship plan diff`
+  refused again with input.value.rejected (RFIND-27). No mutant leg was requested:
+  no fault set targets the plugin (RFIND-15 accepted) and the removal check is
+  killed only by the plugin's absence at the merge base; PROOF-07 and PROOF-11 are
+  text pins over committed artifacts whose authenticity was checked independently.
+  No second seat ran because the flags carry no security. Five useful and
+  non-material findings are recorded (RFIND-24 to RFIND-28) and none fails the
+  round; a third round is not earned. `jaiship verify change GH-468` exits 1 with
+  verify.ledger.incomplete listing every lifecycle phase while `workflow status`
+  reads state review; its cause was not diagnosed and it is recorded as RFIND-28
+  for the PM. The gate.run events of this round's obligation runs and the two
+  review commits cac9b3a87 and 33cf12163 were written by the commands; the reviewer
+  performed no commit. This report is the fifth review-iter file because the three
+  earlier files belong to the pre-code rounds (RFIND-17).
+severity_breakdown:
+  critical: 0
+  high: 0
+  medium: 0
+  low: 5
+  info: 0
+spec_compliance: PASS
+plan_compliance: PASS
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false
+findings:
+  - id: F-1
+    rfind: RFIND-24
+    materiality: useful
+    severity: low
+    confidence: high
+    category: process
+    location: packages/core/src/domain/obligation-run.ts:501
+    message: >-
+      Pre-existing, outside the declared scope: the base leg of a command-shaped
+      obligation is recorded as a red assertion-failure although no test was loaded.
+      The base legs of PROOF-02, PROOF-05, PROOF-07 and PROOF-11 record FAIL with
+      redKind assertion-failure while their evidence bodies carry bun's
+      filter-did-not-match exit: a command-shaped obligation resolves without a
+      testFile (obligation-run.ts:171-174), so the merge-base tree receives no test
+      file (obligation-runner.ts:191-199) and the exit falls to the
+      assertion-failure default (obligation-run.ts:486-511).
+    suggestion: >-
+      A ticket must be filed; derive the base-leg test files from the command argv
+      as the watchlist digest already does, and record an unmatched-filter exit as a
+      non-red kind.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-25
+    materiality: useful
+    severity: low
+    confidence: high
+    category: design
+    location: .opencode/plugin/lane-containment.ts:85
+    message: >-
+      The DEC-03 classifier still refuses ordinary text that names no path: a
+      slash-only token between options is read as absolute (`cut -d / -f 2 file`,
+      `sort -t / -k 2 file`, refused with (token: /)) and any tilde-leading word is
+      read as home-relative (an echoed `~125-150`, refused with (token: ~125-150));
+      both were refused live in this session. DEC-03's option parenthetical and
+      isOption disagree on single-letter options and no corpus case pins either,
+      and .opencode/README.md:19 and feature-harness-adapters.md:157 still say the
+      guard leaves ordinary commands unchanged.
+    suggestion: >-
+      Restate DEC-03 to the implemented option test or implement the stated one,
+      and qualify the two sentences or list these classes among DEC-06's limits.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-26
+    materiality: useful
+    severity: low
+    confidence: high
+    category: contract
+    location: doc/changes/2027-01/2027-01-01--GH-468--lane-containment-shell-glob-and-tool-call-bound/chg-GH-468-contract.yaml:127
+    message: >-
+      PROOF-01's observable names the evaluate input as `resource: [command]`, the
+      one shape the plugin ignores (resourcesOf reads `resources` as array or string
+      and `resource` only as string, lane-containment.ts:155-166): reproduced
+      offline, an escaping command is denied under `resources: [t]`, `resources: t`
+      and `resource: t` and left unchanged under `resource: [t]`. The live harness
+      sends `resources`, so the guard holds on 2.6.7.
+    suggestion: >-
+      Correct the observable to `resources: [command]` and either read an array
+      under `resource` too or state the single accepted shape.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-27
+    materiality: useful
+    severity: low
+    confidence: high
+    category: process
+    location: packages/cli/src/commands/plan.ts:142
+    message: >-
+      Pre-existing, outside the declared scope: `jaiship plan diff GH-468` refuses
+      with input.value.rejected in this lane in both rounds, so the phase-scope
+      audit cannot use it; this round audited 40 changed paths against a read-only
+      git diff with none outside the declared phase paths or the change folder.
+    suggestion: A ticket must be filed.
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-28
+    materiality: useful
+    severity: low
+    confidence: medium
+    category: process
+    location: packages/core/src/domain/verify-change.ts:367
+    message: >-
+      Pre-existing, outside the declared scope: `jaiship verify change GH-468`
+      exits 1 with verify.ledger.incomplete and lists all eleven lifecycle phases as
+      missing while `workflow status` reads state review and the capsule holds the
+      phase.transition complete events; the cause was not diagnosed.
+    suggestion: >-
+      A ticket must be filed; the PM reads the command again before dod_check.
+    suppressed: false
+    published_url: null
+    published_at: null
+reviewed_at: 2027-01-02T05:03:45Z
+next_step: PROCEED

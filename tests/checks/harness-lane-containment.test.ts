@@ -3,9 +3,12 @@
  * external read, grep and edit and names the external directory.
  *
  * Delivered scope: GH-427 delivered the external lane boundary and GH-567
- * added the ordered read-side shared host shell-output carve-out. Glob, list,
- * the tool-call bound and shell tool containment beyond that read-side
- * carve-out are explicit #468 residuals and are not claimed here.
+ * added the ordered read-side shared host shell-output carve-out. GH-468
+ * delivers shell and glob containment and the per-tool-call bound through the
+ * committed plugin at `.opencode/plugin/lane-containment.ts` (TDR-0105), a
+ * best-effort textual path guard and not a sandbox with no list tool modelled;
+ * this suite keeps evaluating the committed permission rules as data and the
+ * plugin behavior is covered by the behaviour suites.
  *
  * The fixture reads `.opencode/opencode.jsonc` as DATA and evaluates its V2
  * `permissions` rules with the documented harness semantics:

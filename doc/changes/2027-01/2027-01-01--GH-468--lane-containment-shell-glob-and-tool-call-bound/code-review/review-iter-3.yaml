@@ -1,0 +1,14 @@
+iteration: 3
+status: PASS
+review_seat:
+  seat: reviewer
+  role: readiness-reviewer
+  provider: deepseek
+  model: deepseek-flash
+  profile: paid
+  substituted: true
+  replacedSeat:
+    profile: paid
+    seat: reviewer
+    provider: deepseek
+    model: deepseek-flash

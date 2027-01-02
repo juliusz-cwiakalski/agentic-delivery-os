@@ -30,10 +30,14 @@
   // `review-feedback-applier`, `reviewer`, `toolsmith`), while the two
   // read-only seats `external-researcher` and `image-generator` append `edit *`
   // deny. Paths under `~/.local/share/opencode/` outside the shell tree stay
-  // external_directory-denied. See the TDR-0089 GH-567 amendment. Glob, list,
-  // the withdrawn tool-call bound (absent on harness 2.3.2) and shell tool
-  // containment beyond this read-side shell-output carve-out are #468
-  // residuals, not claims of this block.
+  // external_directory-denied. See the TDR-0089 GH-567 amendment. Shell and
+  // glob containment and the per-tool-call bound are carried by the committed
+  // best-effort plugin at `.opencode/plugin/lane-containment.ts` (TDR-0105):
+  // its permission evaluate hook denies an escaping shell command or glob
+  // pattern by setting the evaluate input effect and message, and its tool
+  // transform wrapper bounds each tool call at 2,700,000 ms by default (0
+  // disables) while forwarding the composed execCtx.signal. The permissions
+  // rules below stay unchanged.
   "permissions": [
     { "action": "external_directory", "resource": "*", "effect": "deny" },
     { "action": "external_directory", "resource": "~/.jaiship-state/*", "effect": "allow" },
