@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-468"
-revision: 16
+revision: 17
 generatedBy: "contract revise@0.1.0"
 title: "Guard lane shell and glob and bound tool calls via a committed plugin"
 kind: "feature"
@@ -255,9 +255,8 @@ work:
         - "tests/checks/doc-conformance.test.ts"
         - "tests/checks/engine-first-doc-reconciliation.test.ts"
         - "tests/checks/seat-prompts-name-state.test.ts"
-        - {path: "tests/checks/lane-containment-pr-description.test.ts", edit: "add"}
-        - {path: "tests/checks/lane-containment-live-arm.test.ts", edit: "add"}
-        - {path: "doc/changes/2027-01/2027-01-01--GH-468--lane-containment-shell-glob-and-tool-call-bound/live-harness-arm.md", edit: "add"}
+        - "tests/checks/"
+        - "doc/changes/2027-01/2027-01-01--GH-468--lane-containment-shell-glob-and-tool-call-bound/"
       steps:
         - id: "PH-04-S01"
           action: "In `.opencode/plugin/lane-containment.ts` implement DEC-03/API-02: split command segments at `;`, `&`, `|` and newlines; treat a slash-only token as operator-like and not path-shaped when followed by a non-option token or preceded by a token that is neither its segment's first token nor an option, otherwise absolute; read any other leading-`/` token as absolute, `~`, `~/...`, `~<user>`, `~<user>/...`, `$HOME`, `${HOME}` forms as home-relative and `..` segments as traversal (absolute/home wins); resolve against `ctx.location.directory`, expand home forms lexically, append the first escaping token as ` (token: <token>)` to the four exact messages and never set allow. Update the behaviour corpus in `tests/behaviour/lane-containment-plugin.test.ts` for TC-01/TC-02/TC-04/TC-05 and run cmd-guard."
@@ -273,13 +272,13 @@ work:
             - "tests/checks/doc-conformance.test.ts"
             - "tests/checks/engine-first-doc-reconciliation.test.ts"
             - "tests/checks/seat-prompts-name-state.test.ts"
-            - {path: "tests/checks/lane-containment-pr-description.test.ts", edit: "add"}
+            - "tests/checks/"
           verify: [{cite: "cmd-pr-desc"}, {cite: "cmd-seat"}]
         - id: "PH-04-S03"
           action: "After S01 and S02, run the before-merge live-harness arm through the harness CLI in a scratch project inside the lane worktree carrying the committed plugin, observing the four AC-08 outcomes: shell `echo hello` allowed with output `hello`; shell `cat /etc/hostname` refused session-visible `LANE_BOUNDARY(GH-468): shell command references an absolute path outside the worktree boundary (token: /etc/hostname)`; glob `**/*.txt` allowed; glob `/etc/*.conf` refused with `LANE_BOUNDARY(GH-468): glob pattern targets an absolute path outside the worktree boundary (token: /etc/*.conf)`; a 200 ms factory variant cutting shell `sleep 5` at about 257 ms with the 200 ms bound message. Write the verbatim transcript and command lines to `doc/changes/2027-01/2027-01-01--GH-468--lane-containment-shell-glob-and-tool-call-bound/live-harness-arm.md`, hand it to the PM for pm-notes, add `tests/checks/lane-containment-live-arm.test.ts` (TC-11), and run cmd-live-arm."
           paths:
-            - {path: "doc/changes/2027-01/2027-01-01--GH-468--lane-containment-shell-glob-and-tool-call-bound/live-harness-arm.md", edit: "add"}
-            - {path: "tests/checks/lane-containment-live-arm.test.ts", edit: "add"}
+            - "tests/checks/"
+            - "doc/changes/2027-01/2027-01-01--GH-468--lane-containment-shell-glob-and-tool-call-bound/"
           verify: [{cite: "cmd-live-arm"}]
       verify: [{cite: "cmd-harness"}, {cite: "cmd-guard"}, {cite: "cmd-pr-desc"}, {cite: "cmd-live-arm"}, {cite: "cmd-seat"}, {gate: "ts-typecheck"}]
       dependsOn: ["PH-03"]
