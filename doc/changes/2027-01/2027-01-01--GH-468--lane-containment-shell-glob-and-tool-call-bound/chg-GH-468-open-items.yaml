@@ -1,16 +1,10 @@
 schemaVersion: "change.open-items.v1"
 changeRef: "GH-468"
-revision: 9
+revision: 10
 generatedBy: "blockers publish@0.1.0"
 receipt:
-  key: "idem-5a54ac3cb4e3b9b792761b654de60339"
+  key: "idem-47a77fdeb31b0b78ca183fcb9b9d74e6"
   outcome: "applied"
 blockers: []
-questions:
-  - ref: 1
-    text: "Merge of main-tools 07a6bda62 into GH-468 is blocked at commit.path.hard-locked: live lane GH-442 holds packages/cli/src/edge.ts; live lane GH-592 holds packages/cli/src/edge.ts, packages/core/src/app/dispatch.ts, doc/spec/features/feature-provider-profiles.md and tests/fixtures/events/state-additivity-baseline.json — all incoming main-tools paths in the merge staging set. The two doc conflicts (doc/guides/engine-first-operations.md, tests/checks/doc-conformance.test.ts) are resolved and parked under changeFolder/.local/merge-resolved/ with RESUME-MERGE.md; the merge was aborted only to publish this blocker and will be redone with the parked resolutions once both lanes release their hard locks."
-    owner: "ceo"
-    askedAt: "2027-01-01T17:31:37.419Z"
-    expires: "2027-01-08T00:00:00Z"
-    default: "Wait for live lanes GH-442 and GH-592 to release their hard locks, then redo the merge of 07a6bda62 using the parked resolutions in changeFolder/.local/merge-resolved/ and commit it via the commit primitive"
+questions: []
 decisions: []
