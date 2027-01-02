@@ -995,6 +995,7 @@ const GH468_DOCS = [
   "doc/guides/migrating-to-per-repository-state.md",
   "doc/guides/local-install.md",
 ] as const;
+const GH468_BRACED_HOME = "$" + "{HOME}";
 const GH468_DOC_TOKENS = [
   ".opencode/plugin/lane-containment.ts",
   "TDR-0105",
@@ -1006,6 +1007,12 @@ const GH468_DOC_TOKENS = [
   "0 disables",
   "the factory is the only override",
   "guarantees the session-visible error, not that the underlying work stopped",
+  "(token: <token>)",
+  "operator-like",
+  "slash-only",
+  "~<user>",
+  GH468_BRACED_HOME,
+  "token-read-as-a-path",
 ] as const;
 const GH468_EXTRA_TOKENS: Readonly<Record<string, readonly string[]>> = {
   ".opencode/README.md": ["LANE_BOUNDARY(GH-468)", "LANE_TOOL_CALL_BOUND(GH-468)", "no list tool"],
@@ -1087,9 +1094,13 @@ const GH468_FORBIDDEN_CLAUSES = [
   "decision provenance",
 ] as const;
 
-const gh468Text = (relative: string): string => normalized(read(relative)).replace(/`/gu, "");
+const normalizeEmphasis = (text: string): string => text.replace(/\*\*([^*]+)\*\*/gu, "$1");
+const gh468Text = (relative: string): string =>
+  normalized(normalizeEmphasis(read(relative))).replace(/`/gu, "");
 const gh468Body = (relative: string): string =>
-  normalized(read(relative).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/u, "")).replace(/`/gu, "");
+  normalized(
+    normalizeEmphasis(read(relative).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/u, "")),
+  ).replace(/`/gu, "");
 
 describe("GH-468 TC-07 reconciled pages state the plugin guard and bound and drop stale #468 residuals", () => {
   test("the reconciled pages carry plugin mechanism, limits and a one-time TDR-0105 pointer without provenance", () => {
@@ -1145,6 +1156,7 @@ describe("GH-468 TC-07 reconciled pages state the plugin guard and bound and dro
   test("TDR-0089 stays Proposed, preserves its decision text and adds GH-468 with a one-time TDR-0105 pointer", () => {
     const raw = read(GH468_TDR0089);
     expect(raw).toContain("status: Proposed");
+    expect(raw).toContain("Adopt **ALT-3**");
     const relatedLine =
       raw.split(/\r?\n/u).find((line) => line.trim().startsWith("related_changes:")) ?? "";
     for (const ref of ['"GH-427"', '"GH-528"', '"GH-567"', '"GH-468"']) {

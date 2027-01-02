@@ -172,7 +172,13 @@ and glob containment and the per-tool-call bound are carried by the committed
 OpenCode Plugin API v2 plugin at `.opencode/plugin/lane-containment.ts`: its
 `permission.evaluate` hook is a best-effort textual path guard, not a sandbox,
 refusing an escaping `shell` command or `glob` pattern with session-visible named
-boundary messages, and its `tool.transform` wrapper bounds each tool call at
+boundary messages that append ` (token: <token>)` naming the first escaping
+token of the winning form; a slash-only token is classified by its
+command-segment neighbours as operator-like (left unchanged) or absolute rather
+than read as a path, braced `${HOME}` and `~<user>` home-relative forms are
+refused, and a token whose literal text looks like an absolute path is still
+read as a path and refused outside the declared directories (the
+token-read-as-a-path limit), and its `tool.transform` wrapper bounds each tool call at
 2,700,000 ms by default (`0` disables, the factory is the only override) while
 composing `execCtx.signal`, guaranteeing the session-visible error, not that the
 underlying work stopped (section 6).
@@ -1041,11 +1047,18 @@ grep reaches the shared tree through the base grep allow.
   the shell command and glob pattern boundary and the per-tool-call bound. Its
   `permission.evaluate` hook is a best-effort textual path guard, not a sandbox,
   that refuses a `shell` command or `glob` pattern whose literal text names a path
-  outside the declared directories with session-visible named messages such as
+  outside the declared directories with session-visible named messages that each
+  append ` (token: <token>)` naming the first escaping token of the winning form,
+  such as
   `LANE_BOUNDARY(GH-468): shell command references an absolute path outside the worktree boundary`
   and
   `LANE_BOUNDARY(GH-468): glob pattern targets an absolute path outside the worktree boundary`
-  (beside the traversal forms); a runtime-built path, a nested interpreter,
+  (beside the traversal forms); a slash-only token is classified by its
+  command-segment neighbours as operator-like (left unchanged) or absolute rather
+  than read as a path, braced `${HOME}` and `~<user>` home-relative forms are
+  refused, and a token whose literal text looks like an absolute path is still
+  read as a path and refused outside the declared directories (the
+  token-read-as-a-path limit); a runtime-built path, a nested interpreter,
   obfuscation, a symlink and native code still reach the host, a relative
   escaping glob `path` is unprobed and stays with the built-in
   `external_directory` check, and `execute`, `skill`, `subagent`, `webfetch` and

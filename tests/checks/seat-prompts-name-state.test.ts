@@ -269,6 +269,7 @@ describe("GH-567 TC-07 root AGENTS.md names proactive allowed locations and shar
 });
 
 /** GH-468 lane-containment plugin guard and tool-call bound guidance on root AGENTS.md (TC-08). */
+const GH468_BRACED_HOME = "$" + "{HOME}";
 const GH468_AGENTS_TOKENS = [
   ".opencode/plugin/lane-containment.ts",
   "TDR-0105",
@@ -288,6 +289,12 @@ const GH468_AGENTS_TOKENS = [
   "2.3/2.2",
   "2.6.7",
   "unprobed",
+  "(token: <token>)",
+  "operator-like",
+  "slash-only",
+  "~<user>",
+  GH468_BRACED_HOME,
+  "token-read-as-a-path",
 ] as const;
 
 const GH468_AGENTS_FORBIDDEN = [

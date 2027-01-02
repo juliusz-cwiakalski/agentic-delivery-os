@@ -15,6 +15,7 @@ const GLOB_ABSOLUTE_MESSAGE =
   "LANE_BOUNDARY(GH-468): glob pattern targets an absolute path outside the worktree boundary";
 const GLOB_TRAVERSAL_MESSAGE =
   "LANE_BOUNDARY(GH-468): glob pattern traverses outside the worktree boundary";
+const TOKEN_SUFFIX = " (token: ";
 
 type PermissionEvaluateInput = {
   action: string;
@@ -64,7 +65,8 @@ export type LaneContainmentPlugin = {
 
 type TokenForm = "absolute" | "traversal";
 
-const TOKEN_SEPARATOR = /[\s"'`;&|<>()=]+/;
+const SEGMENT_SEPARATOR = /[;&|\r\n]+/;
+const TOKEN_SEPARATOR = /[\s"'`<>()=]+/;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -72,20 +74,43 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isSameOrInside = (candidate: string, root: string): boolean =>
   candidate === root || candidate.startsWith(`${root}/`);
 
-const tokenize = (text: string): string[] =>
-  text.split(TOKEN_SEPARATOR).filter((token) => token.length > 0);
+const tokenizeSegments = (text: string): string[][] =>
+  text
+    .split(SEGMENT_SEPARATOR)
+    .map((segment) => segment.split(TOKEN_SEPARATOR).filter((token) => token.length > 0))
+    .filter((tokens) => tokens.length > 0);
+
+const isSlashOnly = (token: string): boolean => /^\/+$/.test(token);
+
+const isOption = (token: string): boolean => token.startsWith("-") && token.length > 1;
+
+const isOperatorLikeSlash = (tokens: readonly string[], index: number): boolean => {
+  const next = tokens[index + 1];
+  if (next !== undefined && !isOption(next)) return true;
+  if (index < 2) return false;
+  const previous = tokens[index - 1];
+  return previous !== undefined && !isOption(previous);
+};
 
 const isAbsoluteOrHomeRelative = (token: string): boolean =>
   token.startsWith("/") ||
-  token === "~" ||
-  token.startsWith("~/") ||
+  token.startsWith("~") ||
   token === "$HOME" ||
-  token.startsWith("$HOME/");
+  token.startsWith("$HOME/") ||
+  token === "${HOME}" ||
+  token.startsWith("${HOME}/");
 
 const hasTraversalSegment = (token: string): boolean =>
   token.split("/").some((segment) => segment === "..");
 
-const formOfToken = (token: string): TokenForm | null => {
+const formOfToken = (
+  token: string,
+  segmentTokens: readonly string[],
+  index: number,
+): TokenForm | null => {
+  if (isSlashOnly(token)) {
+    return isOperatorLikeSlash(segmentTokens, index) ? null : "absolute";
+  }
   if (isAbsoluteOrHomeRelative(token)) return "absolute";
   if (hasTraversalSegment(token)) return "traversal";
   return null;
@@ -94,8 +119,11 @@ const formOfToken = (token: string): TokenForm | null => {
 const expandHomeToken = (token: string, homeDirectory: string): string | null => {
   if (token === "~") return homeDirectory;
   if (token.startsWith("~/")) return posix.join(homeDirectory, token.slice(2));
+  if (token.startsWith("~")) return posix.join(homeDirectory, token.slice(1));
   if (token === "$HOME") return homeDirectory;
   if (token.startsWith("$HOME/")) return posix.join(homeDirectory, token.slice(6));
+  if (token === "${HOME}") return homeDirectory;
+  if (token.startsWith("${HOME}/")) return posix.join(homeDirectory, token.slice(8));
   return null;
 };
 
@@ -104,6 +132,11 @@ const resolveToken = (token: string, activeDirectory: string, homeDirectory: str
   if (homeExpanded !== null) return posix.normalize(homeExpanded);
   if (token.startsWith("/")) return posix.normalize(token);
   return posix.normalize(posix.join(activeDirectory, token));
+};
+
+const denyWithToken = (input: PermissionEvaluateInput, base: string, token: string): void => {
+  input.effect = "deny";
+  input.message = `${base}${TOKEN_SUFFIX}${token})`;
 };
 
 const isDeclaredTarget = (
@@ -141,24 +174,37 @@ const evaluatePermission = (
   const isShell = input.action === "shell";
   const stateRoot = posix.join(homeDirectory, STATE_ROOT_DIRECTORY);
   const worktreesRoot = posix.join(stateRoot, WORKTREES_DIRECTORY);
-  let sawAbsoluteEscape = false;
-  let sawTraversalEscape = false;
+  let firstAbsoluteEscape: string | null = null;
+  let firstTraversalEscape: string | null = null;
   for (const resource of resourcesOf(input)) {
-    for (const token of tokenize(resource)) {
-      const form = formOfToken(token);
-      if (form === null) continue;
-      const resolved = resolveToken(token, activeDirectory, homeDirectory);
-      if (isDeclaredTarget(resolved, activeDirectory, stateRoot, worktreesRoot)) continue;
-      if (form === "absolute") sawAbsoluteEscape = true;
-      else sawTraversalEscape = true;
+    for (const segmentTokens of tokenizeSegments(resource)) {
+      for (let index = 0; index < segmentTokens.length; index += 1) {
+        const token = segmentTokens[index];
+        if (token === undefined) continue;
+        const form = formOfToken(token, segmentTokens, index);
+        if (form === null) continue;
+        const resolved = resolveToken(token, activeDirectory, homeDirectory);
+        if (isDeclaredTarget(resolved, activeDirectory, stateRoot, worktreesRoot)) continue;
+        if (form === "absolute") {
+          if (firstAbsoluteEscape === null) firstAbsoluteEscape = token;
+        } else if (firstTraversalEscape === null) {
+          firstTraversalEscape = token;
+        }
+      }
     }
   }
-  if (sawAbsoluteEscape) {
-    input.effect = "deny";
-    input.message = isShell ? SHELL_ABSOLUTE_MESSAGE : GLOB_ABSOLUTE_MESSAGE;
-  } else if (sawTraversalEscape) {
-    input.effect = "deny";
-    input.message = isShell ? SHELL_TRAVERSAL_MESSAGE : GLOB_TRAVERSAL_MESSAGE;
+  if (firstAbsoluteEscape !== null) {
+    denyWithToken(
+      input,
+      isShell ? SHELL_ABSOLUTE_MESSAGE : GLOB_ABSOLUTE_MESSAGE,
+      firstAbsoluteEscape,
+    );
+  } else if (firstTraversalEscape !== null) {
+    denyWithToken(
+      input,
+      isShell ? SHELL_TRAVERSAL_MESSAGE : GLOB_TRAVERSAL_MESSAGE,
+      firstTraversalEscape,
+    );
   }
 };
 

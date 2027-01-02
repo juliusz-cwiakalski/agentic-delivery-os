@@ -143,11 +143,17 @@ whose literal text references a path outside the lane's declared directories —
 active worktree from `ctx.location.directory` (never `process.cwd()`), the default
 state root `~/.jaiship-state` minus the sibling managed worktrees under
 `~/.jaiship-state/worktrees/**`, and the closed device-path list `/dev/null` — with
-session-visible named refusals (`permission.rejected`):
+session-visible named refusals (`permission.rejected`) that each append ` (token: <token>)`
+naming the first escaping token of the winning form:
 `LANE_BOUNDARY(GH-468): shell command references an absolute path outside the worktree boundary`,
 `LANE_BOUNDARY(GH-468): shell command traverses outside the worktree boundary`,
 `LANE_BOUNDARY(GH-468): glob pattern targets an absolute path outside the worktree boundary`
 and `LANE_BOUNDARY(GH-468): glob pattern traverses outside the worktree boundary`;
+a slash-only token is classified by its command-segment neighbours as operator-like
+(left unchanged) or absolute rather than read as a path, braced `${HOME}` and
+`~<user>` home-relative forms are refused, and a token whose literal text looks
+like an absolute path is still read as a path and refused outside the declared
+directories (the token-read-as-a-path limit);
 for ordinary commands and patterns it leaves the input unchanged and never sets an
 allow. The glob `path` option is left to the harness built-in
 `external_directory` check. Through `ctx.tool.transform(registry)` it bounds every

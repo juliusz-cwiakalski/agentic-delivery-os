@@ -26199,6 +26199,7 @@ const GH468_CONTENT_PAGES = [
 ] as const;
 const GH468_INDEX_PAGE = "doc/00-index.md";
 const GH468_PAGES = [...GH468_CONTENT_PAGES, GH468_INDEX_PAGE] as const;
+const GH468_BRACED_HOME = "$" + "{HOME}";
 const GH468_SHARED_TOKENS = [
   ".opencode/plugin/lane-containment.ts",
   "TDR-0105",
@@ -26210,6 +26211,12 @@ const GH468_SHARED_TOKENS = [
   "0 disables",
   "the factory is the only override",
   "guarantees the session-visible error, not that the underlying work stopped",
+  "(token: <token>)",
+  "operator-like",
+  "slash-only",
+  "~<user>",
+  GH468_BRACED_HOME,
+  "token-read-as-a-path",
 ] as const;
 const GH468_INDEX_PAGE_TOKENS = [
   ".opencode/plugin/lane-containment.ts",
@@ -26309,9 +26316,13 @@ const GH468_FORBIDDEN_CLAUSES = [
   "decision provenance",
 ] as const;
 
-const gh468DocText = (text: string): string => flatDocText(text.replace(/`/gu, ""));
+const gh468NormalizeEmphasis = (text: string): string => text.replace(/\*\*([^*]+)\*\*/gu, "$1");
+const gh468DocText = (text: string): string =>
+  flatDocText(gh468NormalizeEmphasis(text.replace(/`/gu, "")));
 const gh468BodyText = (text: string): string =>
-  flatDocText(text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/u, "").replace(/`/gu, ""));
+  flatDocText(
+    gh468NormalizeEmphasis(text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/u, "").replace(/`/gu, "")),
+  );
 
 export const gh468Violations = (
   pages: readonly string[],
@@ -26471,7 +26482,9 @@ describe("GH-468 TC-06 the reconciled docs, TDRs, index rows and changeset pin t
     for (const ref of ["GH-427", "GH-528", "GH-567", "GH-468"]) {
       expect({ ref, present: related0089.includes(ref) }).toEqual({ ref, present: true });
     }
+    expect(tdr0089Raw).toContain("Adopt **ALT-3**");
     const tdr0089 = gh468DocText(tdr0089Raw);
+    expect(tdr0089).toContain("Adopt ALT-3");
     expect(tdr0089).toContain(
       "Shell, glob, list and the tool-call bound are explicit residuals tracked by #468",
     );

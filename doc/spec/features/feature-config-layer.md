@@ -516,7 +516,13 @@ API v2 plugin at `.opencode/plugin/lane-containment.ts`, not by configuration: i
 adds no configuration key, no environment variable and no flag, and it imports
 no product package. Its `permission.evaluate` hook is a best-effort textual path
 guard, not a sandbox, that refuses an escaping `shell` command or `glob` pattern
-with session-visible named boundary messages, and its `tool.transform` wrapper
+with session-visible named boundary messages that append ` (token: <token>)`
+naming the first escaping token of the winning form (a slash-only token is
+classified by its command-segment neighbours as operator-like and left unchanged
+or absolute rather than read as a path, braced `${HOME}` and `~<user>`
+home-relative forms are refused, and a token whose literal text looks like an
+absolute path is still read as a path and refused outside the declared
+directories — the token-read-as-a-path limit), and its `tool.transform` wrapper
 bounds each tool call at 2,700,000 ms by default (`0` disables, the factory is
 the only override) while composing `execCtx.signal`; the bound guarantees the
 session-visible error, not that the underlying work stopped; no

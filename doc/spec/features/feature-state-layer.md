@@ -136,7 +136,13 @@ or to run the lane without the override after migrating the prior root with
 `.opencode/plugin/lane-containment.ts` carries the shell and glob boundary and
 the per-tool-call bound: its `permission.evaluate` plugin hook is a best-effort
 textual path guard, not a sandbox, that refuses an escaping `shell` command or
-`glob` pattern with session-visible named boundary messages, and its
+`glob` pattern with session-visible named boundary messages that append
+` (token: <token>)` naming the first escaping token of the winning form; a
+slash-only token is classified by its command-segment neighbours as operator-like
+(left unchanged) or absolute rather than read as a path, braced `${HOME}` and
+`~<user>` home-relative forms are refused, and a token whose literal text looks
+like an absolute path is still read as a path and refused outside the declared
+directories (the token-read-as-a-path limit), and its
 `tool.transform` plugin hook is the bound source, not a store read, bounding each
 tool call at 2,700,000 ms by default (`0` disables, the factory is the only
 override) and composing `execCtx.signal`; the bound guarantees the

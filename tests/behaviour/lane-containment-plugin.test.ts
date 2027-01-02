@@ -24,6 +24,9 @@ const GLOB_ABSOLUTE =
 const GLOB_TRAVERSAL =
   "LANE_BOUNDARY(GH-468): glob pattern traverses outside the worktree boundary";
 
+const withToken = (message: string, token: string): string => `${message} (token: ${token})`;
+const BRACED_HOME = "$" + "{HOME}";
+
 const HOME = homedir();
 const STATE_ROOT = join(HOME, ".jaiship-state");
 const WORKTREE = join(STATE_ROOT, "worktrees", "clone-a", "GH-468");
@@ -207,32 +210,39 @@ const EXPECTED_PERMISSIONS: readonly Record<string, string>[] = [
 ];
 
 describe("GH-468 lane-containment plugin shell guard", () => {
-  test("TC-01 denies escaping shell commands with the exact named message", () => {
+  test("TC-01 denies escaping shell commands with the exact token-suffixed named message", () => {
     const { handler } = setupPlugin();
-    const absoluteCases = [
-      "find / -maxdepth 2 -name passwd",
-      "grep -r root /etc/hosts",
-      "cat /etc/hostname",
-      "~/x",
-      `cat ${SIBLING_WORKTREE}/secret.txt`,
-      "cat /tmp/escape.txt",
-      "cat $HOME/secret.txt",
-      "cat ../x /etc/hosts",
+    const absoluteCases: readonly [string, string][] = [
+      ["find / -maxdepth 2 -name passwd", "/"],
+      ["grep -r root /etc/hosts", "/etc/hosts"],
+      ["cat /etc/hostname", "/etc/hostname"],
+      ["~/x", "~/x"],
+      [`cat ${SIBLING_WORKTREE}/secret.txt`, `${SIBLING_WORKTREE}/secret.txt`],
+      ["cat /tmp/escape.txt", "/tmp/escape.txt"],
+      ["cat $HOME/secret.txt", "$HOME/secret.txt"],
+      [`cat ${BRACED_HOME}/.ssh/id_rsa`, `${BRACED_HOME}/.ssh/id_rsa`],
+      ["cat ~root/.bashrc", "~root/.bashrc"],
+      ["cat ../x /etc/hosts", "/etc/hosts"],
+      ["echo /foo/", "/foo/"],
     ];
-    for (const command of absoluteCases) {
+    for (const [command, token] of absoluteCases) {
       const input = runEvaluate(handler, "shell", command);
       expect(input.effect).toBe("deny");
-      expect(input.message).toBe(SHELL_ABSOLUTE);
+      expect(input.message).toBe(withToken(SHELL_ABSOLUTE, token));
     }
-    const traversalCases = ["cat ../x", "cat ../../y", "cat src/../../escape.txt"];
-    for (const command of traversalCases) {
+    const traversalCases: readonly [string, string][] = [
+      ["cat ../x", "../x"],
+      ["cat ../../y", "../../y"],
+      ["cat src/../../escape.txt", "src/../../escape.txt"],
+    ];
+    for (const [command, token] of traversalCases) {
       const input = runEvaluate(handler, "shell", command);
       expect(input.effect).toBe("deny");
-      expect(input.message).toBe(SHELL_TRAVERSAL);
+      expect(input.message).toBe(withToken(SHELL_TRAVERSAL, token));
     }
   });
 
-  test("TC-01 leaves ordinary, in-worktree, state-root and /dev/null commands unchanged", () => {
+  test("TC-01 leaves ordinary, operator-like slash-only, in-worktree, state-root and /dev/null commands unchanged", () => {
     const { handler } = setupPlugin();
     const allowedCases = [
       "echo hello",
@@ -247,6 +257,14 @@ describe("GH-468 lane-containment plugin shell guard", () => {
       "cat /dev/null",
       "echo hello > /dev/null",
       "echo hello >/dev/null",
+      "echo a/b | tr '/' '-'",
+      "echo 'a / b'",
+      "awk -F '/' '{print $1}' file.txt",
+      "expr 4 / 2",
+      "echo $(( 4 / 2 ))",
+      'node -e "console.log(1 / 2)"',
+      `bun -e 'console.log("a/b".split("/"))'`,
+      "git branch --show-current | rev | cut -d/ -f1 | rev",
     ];
     for (const command of allowedCases) {
       const input = runEvaluate(handler, "shell", command);
@@ -279,16 +297,16 @@ describe("GH-468 lane-containment plugin shell guard", () => {
       expect(input.effect).toBe("allow");
       expect("message" in input).toBe(false);
     }
-    const denied = [
-      `cat ${SIBLING_WORKTREE}/secret.txt`,
-      `cat ${HOME}/outside.txt`,
-      "cat /dev/zero",
-      "cat /tmp/escape.txt",
+    const denied: readonly [string, string][] = [
+      [`cat ${SIBLING_WORKTREE}/secret.txt`, `${SIBLING_WORKTREE}/secret.txt`],
+      [`cat ${HOME}/outside.txt`, `${HOME}/outside.txt`],
+      ["cat /dev/zero", "/dev/zero"],
+      ["cat /tmp/escape.txt", "/tmp/escape.txt"],
     ];
-    for (const command of denied) {
+    for (const [command, token] of denied) {
       const input = runEvaluate(handler, "shell", command);
       expect(input.effect).toBe("deny");
-      expect(input.message).toBe(SHELL_ABSOLUTE);
+      expect(input.message).toBe(withToken(SHELL_ABSOLUTE, token));
     }
   });
 
@@ -300,24 +318,30 @@ describe("GH-468 lane-containment plugin shell guard", () => {
     expect("message" in inside).toBe(false);
     const outside = runEvaluate(handler, "shell", `cat ${WORKTREE}/file.txt`);
     expect(outside.effect).toBe("deny");
-    expect(outside.message).toBe(SHELL_ABSOLUTE);
+    expect(outside.message).toBe(withToken(SHELL_ABSOLUTE, `${WORKTREE}/file.txt`));
   });
 });
 
 describe("GH-468 lane-containment plugin glob guard", () => {
-  test("TC-02 denies absolute and parent-escaping glob patterns with named messages", () => {
+  test("TC-02 denies absolute and parent-escaping glob patterns with token-suffixed named messages", () => {
     const { handler } = setupPlugin();
-    const absoluteCases = ["/etc/*.conf", "~/escape/*.ts", `${SIBLING_WORKTREE}/**/*.txt`];
+    const absoluteCases = [
+      "/etc/*.conf",
+      "~/escape/*.ts",
+      `${SIBLING_WORKTREE}/**/*.txt`,
+      `${BRACED_HOME}/escape/*.ts`,
+      "~root/*.txt",
+    ];
     for (const pattern of absoluteCases) {
       const input = runEvaluate(handler, "glob", pattern);
       expect(input.effect).toBe("deny");
-      expect(input.message).toBe(GLOB_ABSOLUTE);
+      expect(input.message).toBe(withToken(GLOB_ABSOLUTE, pattern));
     }
     const traversalCases = ["../**/*.txt", "src/../../*.ts"];
     for (const pattern of traversalCases) {
       const input = runEvaluate(handler, "glob", pattern);
       expect(input.effect).toBe("deny");
-      expect(input.message).toBe(GLOB_TRAVERSAL);
+      expect(input.message).toBe(withToken(GLOB_TRAVERSAL, pattern));
     }
   });
 
