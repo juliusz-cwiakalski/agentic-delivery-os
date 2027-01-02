@@ -1,6 +1,6 @@
 schemaVersion: "change.contract.v1"
 changeRef: "GH-468"
-revision: 19
+revision: 20
 generatedBy: "contract revise@0.1.0"
 title: "Guard lane shell and glob and bound tool calls via a committed plugin"
 kind: "feature"
@@ -265,7 +265,7 @@ work:
             - "tests/behaviour/lane-containment-plugin.test.ts"
           verify: [{cite: "cmd-guard"}, {gate: "ts-typecheck"}]
         - id: "PH-04-S02"
-          action: "Update root `AGENTS.md` and `.opencode/README.md` with the exact ` (token: <token>)` refusal suffix, the operator-like slash-only allowance, the braced `~<user>`/`${HOME}` home-relative refusals and the token-read-as-a-path limit; update the GH-468 pins in `tests/checks/doc-conformance.test.ts`, `tests/checks/engine-first-doc-reconciliation.test.ts` and `tests/checks/seat-prompts-name-state.test.ts`, normalizing emphasis markup in the engine-first pin helper so `Adopt **ALT-3**` compares as `Adopt ALT-3` and asserting raw emphasis, preserving prior tokens and the single TDR-0089 GH-567 amendment pointer; add `tests/checks/lane-containment-pr-description.test.ts` (TC-10) asserting the emitted PR description carries the Live probe and Live harness arm sections with the exact token-suffixed messages and 257 ms cut; run cmd-pr-desc and cmd-seat."
+          action: "Update root `AGENTS.md` and `.opencode/README.md` with the exact ` (token: <token>)` refusal suffix, the operator-like slash-only allowance, the braced `~<user>`/`${HOME}` home-relative refusals and the token-read-as-a-path limit; update the GH-468 pins in `tests/checks/doc-conformance.test.ts`, `tests/checks/engine-first-doc-reconciliation.test.ts` and `tests/checks/seat-prompts-name-state.test.ts`, normalizing emphasis markup in the engine-first pin helper so `Adopt **ALT-3**` compares as `Adopt ALT-3` and asserting raw emphasis, preserving prior tokens and the single existing TDR-0089 amendment pointer; add `tests/checks/lane-containment-pr-description.test.ts` (TC-10) asserting the emitted PR description carries the Live probe and Live harness arm sections with the exact token-suffixed messages and 257 ms cut; run cmd-pr-desc and cmd-seat."
           paths:
             - "AGENTS.md"
             - ".opencode/README.md"
@@ -319,7 +319,7 @@ work:
             - "doc/00-index.md"
           verify: [{cite: "cmd-docs"}]
         - id: "PH-05-S02"
-          action: "Restore TDR-0089 decision text emphasis to `Adopt **ALT-3**` without changing its decision text, status Proposed, related_changes or the single GH-567 amendment pointer; confirm TDR-0105 remains unchanged as authored (Proposed) and doc/decisions/00-index.md keeps its TDR-0105 row; run cmd-docs, cmd-release, ts-test and ts-typecheck and record the final documentation and release verification in the step handover/evidence."
+          action: "Restore TDR-0089 decision text emphasis to `Adopt **ALT-3**` without changing its decision text, status Proposed, related_changes or the single existing TDR-0089 amendment pointer; confirm TDR-0105 remains unchanged as authored (Proposed) and doc/decisions/00-index.md keeps its TDR-0105 row; run cmd-docs, cmd-release, ts-test and ts-typecheck and record the final documentation and release verification in the step handover/evidence."
           paths:
             - "doc/decisions/TDR-0089-lane-containment-committed-permission-and-tool-call-bound.md"
             - {path: "doc/decisions/TDR-0105-lane-containment-plugin-shell-glob-and-tool-call-bound.md", access: "read"}
