@@ -159,10 +159,18 @@ override, and the hold never narrows to one product.
 
 The lanes/parked-work sections report lane peak parks over the closed reason
 set `STATUS_LANE_PARK_REASONS` = `peak-window | owner-hold | quota-exhausted |
-balance-below-floor` (GH-421, TDR-0103). A `peak-window` park carries its
-effective window end as `until`, a `quota-exhausted` park carries its limit
-reset as `until`, and a `balance-below-floor` park carries no expiry and no
-automatic resume. A lane with an open seat switch is reported as switched with
+balance-below-floor | maintenance` (GH-421, GH-557, TDR-0103). A `peak-window`
+park carries its effective window end as `until`, a `quota-exhausted` park
+carries its limit reset as `until`, a `maintenance` park carries its
+operator-declared end as `until`, a `balance-below-floor` park carries no expiry
+and no automatic resume, and an `owner-hold` park carries no expiry (a declared
+classified absence). Each open episode projects the lane park fields (`reason`,
+`until`, `preservation`, `providerProfile`) read verbatim from the park record
+and cleared once the episode closes, and a lane with an open pause carries the
+additive optional `openPause` fact (`cause`, `startedAt`, optional `until`) and
+`parkedMs` parked time for every cause; the human line appends
+`openPause=<cause>@<startedAt>[ until=<iso>]` and `parkedMs=<n>`, absent with
+no open pause. A lane with an open seat switch is reported as switched with
 its current effective seats, and every `dispatch.attempt/switched` frame is
 carried under event taxonomy v3. No section, state, finding code, schema
 version, or exit changes; a digest with no lane park or switch is byte-identical

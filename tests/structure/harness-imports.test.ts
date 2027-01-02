@@ -32,6 +32,8 @@ const DECLARED_CHILD_PROCESS_SITES = [
   "packages/adapters/src/file/commitlint.ts",
   "packages/adapters/src/git/commit.ts",
   "packages/adapters/src/git/index.ts",
+  // GH-442: the landed-diff read port is one bounded name-status child site.
+  "packages/adapters/src/git/landed-diff.ts",
   "packages/adapters/src/git/merge.ts",
   "packages/adapters/src/git/push.ts",
   "packages/adapters/src/git/product-tree.ts",

@@ -46,7 +46,8 @@ const UNTIL = "2026-11-13T18:05:00.000Z";
 describe("TC-PAUSE-072 the closed park-cause vocabulary", () => {
   test("the set gains peak-window and owner-hold; the delivered three keep their positions", () => {
     // Closed-set equality, both directions: the delivered members are all
-    // present, unchanged, and the two additions join beside them.
+    // present, unchanged, and the additions join beside them. GH-557 brings
+    // the `maintenance` stop cause in beside the delivered members.
     expect([...QUEUE_PARK_CAUSES]).toEqual([
       "provider-window",
       "provider-quota",
@@ -56,8 +57,9 @@ describe("TC-PAUSE-072 the closed park-cause vocabulary", () => {
       "liveness-stall",
       "quota-exhausted",
       "balance-below-floor",
+      "maintenance",
     ]);
-    expect(QUEUE_PARK_CAUSES).toHaveLength(8);
+    expect(QUEUE_PARK_CAUSES).toHaveLength(9);
     // No fourth vocabulary appeared beside the delivered sets plus the two
     // additions (DEC-2, G-9): the condition-type set is unchanged.
     expect([...QUEUE_PARK_CONDITION_TYPES]).toEqual([
@@ -76,6 +78,7 @@ describe("TC-PAUSE-072 the closed park-cause vocabulary", () => {
       { cause: "liveness-stall", conditionType: "provider-window" },
       { cause: "quota-exhausted", conditionType: "provider-window" },
       { cause: "balance-below-floor", conditionType: "provider-quota" },
+      { cause: "maintenance", conditionType: "provider-window" },
     ]);
     expect(conditionTypeForCause("liveness-stall")).toBe("provider-window");
     expect(conditionTypeForCause("peak-window")).toBe("provider-window");
@@ -203,12 +206,14 @@ describe("GH-421 TC-30 surface park vocabularies include quota-exhausted and bal
       "owner-hold",
       "quota-exhausted",
       "balance-below-floor",
+      "maintenance",
     ]);
     expect([...BOARD_PARKED_REASONS]).toEqual([
       "peak-window",
       "owner-hold",
       "quota-exhausted",
       "balance-below-floor",
+      "maintenance",
     ]);
     expect(BOARD_BALANCE_BELOW_FLOOR_NO_RESUME).toBe("balance-below-floor-no-resume");
   });

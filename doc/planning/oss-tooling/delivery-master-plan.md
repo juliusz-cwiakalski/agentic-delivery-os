@@ -443,7 +443,7 @@ amendment.
 | GH-584 A contract's list of paths follows the diff, and a path-only miss does not stop a step | M6 | medium | nothing |
 | GH-587 Base-leg gate results carry no absolute host paths, so capsules pass the privacy scan | M6 | medium | nothing |
 | GH-557 Pause a delivery by command on a declared cause, and resume when it ends | M6 | low | nothing (GH-545 has landed) |
-| GH-442 Paths: the audit of conflict predictions | M6 | low | A1, and three landed changes that carry a verdict |
+| GH-442 Paths: the audit of conflict predictions | M6 | low | A1, and three landed changes that carry a verdict (delivered: GH-442 landed the read-only `retro conflicts` audit) |
 | GH-443 The evidence vault: archive, export and video | M6 | low | nothing (GH-438 has landed) |
 | GH-485 Repository links after the transfer, never initiating it | M5 | low | the owner starts the transfer |
 | GH-586 A lane parked near its end leaves no uncommitted files, and closeout cleans its worktree | M6 | low | nothing (preferred after GH-557) |
@@ -543,7 +543,15 @@ lock refuses `queue.lease-conflict` at admission with zero lease appended and re
 in `softOverlaps`. `brief change <ref>` and `push <ref>` (recomputed before pull-request creation with no state
 writes) report the same-repository conflict verdicts; a commit records an out-of-scope write as a
 `change.paths.out-of-scope` scope finding and an undeclared path inside a declared folder or glob as a never-gating
-`change.paths.undeclared` warning. The comparison by hand is retired: the lock-class table replaces it.
+`change.paths.undeclared` warning. The audit of conflict predictions (T7) is delivered as the read-only
+`retro conflicts <ref> --base <base>` verb in the `retro` family (GH-442): one invocation audits one landed change,
+recomputes each recorded prediction only through the delivered engine against the actual landed diffs since the
+audited change's own base commit date when its recorded base facts resolve, else since the `--base` commit date as
+the documented fallback; an empty changed-path read is the `empty-diff` absence and the audited change's own
+`doc/changes/**` change folder never counts as undeclared drift; it reports the design-pack misprediction rate and
+the learning signal, and never gates a merge — it exits 0 on every data outcome, writes nothing, and reports
+missing data as a classified absence row, never as zero. The comparison by hand is retired: the lock-class table
+replaces it.
 
 ## 8. What the earlier epic changes in the tickets still open
 

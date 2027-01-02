@@ -1,13 +1,15 @@
 # retro(1)
 
 Status: Delivered M2 (GH-287 extends the delivered M1-S8 family; GH-556 adds
-the read-only context-trace source and `retro collect --change <ref>`).
-Implemented contract.
+the read-only context-trace source and `retro collect --change <ref>`; GH-442
+adds the read-only `retro conflicts <ref> --base <base>` conflict-prediction
+audit). Implemented contract.
 
 ## NAME
 
 `retro` - the retro evidence pipeline and the retro action registry: collect,
-report, and the `action` verb group (`file`, `close`, `list`).
+report, the `action` verb group (`file`, `close`, `list`), and the read-only
+conflict-prediction audit `conflicts`.
 
 ## SYNOPSIS
 
@@ -22,6 +24,7 @@ report, and the `action` verb group (`file`, `close`, `list`).
           [--decision <ref>] [--artifact <ref>] [--reason <text>]
           [--successor <id>] [--evidence <ref>] [--json]
 <binary> retro action list [--window <name>] [--json]
+<binary> retro conflicts <ref> --base <base> [--json]
 ```
 
 ## DESCRIPTION
@@ -70,6 +73,40 @@ naming the window, its open count, and its limit, and no action row lands.
 Aging is derived at read and render time; no scheduler or background write
 exists.
 
+`retro conflicts <ref> --base <base>` is the additive GH-442 read-only
+conflict-prediction audit. One invocation audits one landed change: it resolves
+the audited ref through the delivered landed-request discovery to a landed
+change with a resolvable landed head (an unresolvable audited ref refuses
+`input.value.rejected`), derives the audited diff range and the peer discovery
+window from the audited landed record's own base facts (`baseSha`/`baseRef`)
+when they resolve and falls back to the invocation `--base` otherwise (a
+`--base`-less invocation with no resolvable recorded base facts refuses
+`input.value.rejected`), reads every peer's stored contract at its landed head,
+reads each landed diff through the bounded read port (at most 500 changed paths
+per read, each read's remainder counted once in `diffPathsOmitted`),
+recomputes every recorded prediction only through the delivered
+`compileContractScope`/`evaluateContractConflict` engine stamped with the
+single current invocation repository identity and the merge-base lock table,
+and returns the machine payload `delivery.retro.conflict-audit.v1`. The audit
+is a learning signal, never a gate: it exits 0 on every data outcome, writes no
+file, event, contract, registry, sidecar or surface-map edit, and a composition
+without the audit's injected facts refuses the verb at the command grammar.
+Peer discovery is bounded by the delivered page caps (25 per page, 40 pages)
+with counted truncation, discovered landed records carrying no resolvable
+change ref are counted in the coverage census (`refLessRecords`) rather than
+dropped, and peers deduplicate by ref keeping the latest landing; every
+discovered landed change classifies exactly once in the fixed evaluation order
+— an unreadable stored contract is a `contract-unreadable` absence row, a
+readable contract whose Work section compiles to zero declared paths counts in
+`withoutVerdict` with no row, and every verdict carrier appears exactly once
+with complete data or exactly one closed absence reason (`landed-head-unavailable`,
+`diff-unavailable`, `empty-diff`, `store-unreadable`): a resolvable read that
+yields no changed paths is the `empty-diff` absence, never zero drift or rate 0.
+The audited change's own `doc/changes/**` change folder is declared by the
+capsule convention and never counts as undeclared drift, while actual shared
+modified-path collisions still count. Missing or unavailable data is
+reported as absence, never rendered as zero and never silently omitted.
+
 ## OPTIONS
 
 | Option | Meaning |
@@ -87,6 +124,7 @@ exists.
 | `--outcome-window <start>..<end>` | Verifier window (action file) |
 | `--rollback <text>` | Rollback condition (action file) |
 | `--window <name>` | Improvement window (action file/list) |
+| `--base <base>` | Fallback Git ref for the audited diff range and the peer discovery window when the audited landed record carries no resolvable base facts (conflicts; a missing `--base` with no resolvable recorded base facts refuses `input.value.rejected`) |
 | `--action <id>` | Action reference (action close) |
 | `--route <route>` | `done`, `deprioritized`, or `superseded` (action close) |
 | `--decision <ref>` | Explicit closure decision reference (action close) |
@@ -107,7 +145,25 @@ four delivered keys `level`, `findings[]`, `followThrough[]`, and
 (`verified` | `unverified` | `unknown`), an optional artifact reference, and
 registry provenance inside the entry. The additive optional `spend` citation and
 `context` section may follow; `--level window` also carries `heldLandings` and
-`heldLandingsOmitted`.
+`heldLandingsOmitted`. Conflicts `data` is `delivery.retro.conflict-audit.v1`:
+the audited change (`ref`, `base` — the effective diff base, its recorded base
+facts when resolvable else the `--base` fallback — `landedHead`,
+`contractRevision`), the declared-path drift (`undeclared` — changed paths no
+declared path covers, with the audited change's own `doc/changes/**` change
+folder exempt by convention — `unmodifiedDeclared`), one row per classified
+peer (`confirmed` | `mispredicted` carrying the recorded prediction beside the
+actual shared paths, or `absence` carrying exactly one closed reason), the
+coverage census (`discovered`, `carriers`, `withoutVerdict`, `absenceRows`,
+`truncated`, and the optional `refLessRecords` when ref-less discovered landed
+records were counted), `falseSerialize` (predicted-`serialize` mispredictions,
+counted outside the rate), `diffPathsOmitted`, `mispredictionRate` (the design-pack
+share over the invocation's audit units — the audited change's own declared-path
+audit plus each complete peer verdict row — as the units with an undeclared
+path plus the false-parallel rows over the declaration units plus the rows with
+complete data, rounded to 4 decimals and `null` on a zero denominator —
+absence, never zero), the `mispredicted` flag (true exactly when the rate
+numerator is nonzero), and the report-only `learningSignal` (`collisionPaths`,
+`falseParallelPairs`).
 
 ### Context report section
 

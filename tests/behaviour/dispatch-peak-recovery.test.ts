@@ -97,3 +97,38 @@ describe("TC-PEAK-009 a zero or absent restart budget refuses like the stall res
     expect(escalated).toEqual(["dispatch.restart-budget-exceeded"]);
   });
 });
+
+// ===========================================================================
+// GH-557 — the mutating park pass never closes an `owner-hold` park in any
+// state: the evaluation answers active, the pass appends nothing, and the
+// record stays byte-unchanged until the operator's explicit resume.
+// ===========================================================================
+import { evaluateParkPass } from "../../packages/core/src/domain/queue-park";
+
+describe("GH-557 the mutating park pass skips an owner-hold park", () => {
+  test("an owner-hold park evaluates active past its recheck window and the pass appends nothing", () => {
+    const park: QueueParkRecord = {
+      schema: "delivery.queue.park.v1",
+      ref: "GH-5601",
+      repository: "github.com/example/repo",
+      cause: "owner-hold",
+      conditionType: "preemption",
+      condition: { type: "preemption" },
+      recheckMs: 60_000,
+      evaluatedAt: "2027-01-05T03:00:00.000Z",
+      recoveryState: "parked",
+      recordedAt: "2027-01-05T03:00:00.000Z",
+      stoppedAt: "2027-01-05T03:00:00.000Z",
+      preservation: "preserved",
+      episodeId: "pause-owner-hold-GH-5601-e1",
+    };
+    // Long past the recheck interval and with no lease held (the delivered
+    // preemption clear condition), the owner-hold park still evaluates active.
+    const pass = evaluateParkPass([park], Date.parse("2027-01-05T05:00:00.000Z"), {
+      providerAvailable: true,
+      leaseHeldRepositories: [],
+    });
+    expect(pass.evaluations[park.ref]?.state).toBe("active");
+    expect(pass.records).toHaveLength(1);
+  });
+});

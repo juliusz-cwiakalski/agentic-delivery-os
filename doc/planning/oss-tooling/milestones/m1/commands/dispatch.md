@@ -20,7 +20,8 @@ the bash stack.
 <binary> dispatch log <ref> [--tail <n>] [--json]
 <binary> dispatch is-delivering [<ref>] [--json]
 <binary> dispatch last-message <ref> [--json]
-<binary> dispatch stop <ref> --cause peak-window --until <iso>
+<binary> dispatch stop <ref> --cause <cause> [--until <iso>]
+<binary> dispatch stop --all --cause <cause> [--until <iso>]
 <binary> dispatch --help
 <binary> dispatch --version
 ```
@@ -84,8 +85,9 @@ supervise-only mode carrying the watch half of the port only (no restart
 callback or window-end resume half-ports); production composes no lane executor
 and creates no delivering `daemon.lane` record, so that mount observes no
 in-flight `daemon.lane` lane in production today. `dispatch status` carries additive `switched` facts
-derived from open `seatSwitches` and the park fact over the lane park causes
-(`peak-window`, `quota-exhausted`, `balance-below-floor`).
+derived from open `seatSwitches` and the park fact over the closed five lane
+park causes (`peak-window`, `quota-exhausted`, `balance-below-floor`,
+`owner-hold`, `maintenance`).
 
 Spawns or resumes the lifecycle session for one change through the configured
 harness adapter, watches it with progress-based liveness, classifies the outcome
@@ -338,15 +340,24 @@ existing `tracker.credential-unavailable` check keeps parity through tests.
   negative, fractional, leading-zero, or non-numeric value is refused
   (`input.value.rejected`) rather than clamped. A missing value is the shared
   parser's refusal (`fallback.invocation`).
-- `--cause <cause>` - `dispatch stop` only: the one admitted cause is
-  `peak-window`. Another cause is refused `input.value.rejected` at the grammar
-  boundary before any lane read.
+- `--all` - `dispatch stop` only: the product-wide form, mutually exclusive with
+  a `<ref>` positional (refused `input.value.rejected` as `stop-all-ref` at the
+  grammar boundary before any lane read); a composition supplying no
+  product-wide stop refuses `input.value.rejected` as `stop-all-unwired`.
+- `--cause <cause>` - `dispatch stop` only: the closed three-cause set
+  `peak-window | owner-hold | maintenance`. `peak-window` keeps the delivered
+  expiry-carrying park; `owner-hold` is an indefinite operator hold with no end,
+  released only by the operator's resume; `maintenance` is a maintenance window
+  with a declared end. Another cause value is refused `input.value.rejected` at
+  the grammar boundary before any lane read, naming the admitted causes.
 - `--until <iso>` - `dispatch stop` only: the declared park end. It is required
-  for `peak-window`; a missing end is refused `input.value.rejected` with the
-  delivered `until-required` reason before any read. Both canonical UTC forms
-  are accepted: `2026-11-12T12:00:00Z` (the example below) and the exact
-  millisecond form `2026-11-12T12:00:00.000Z`. An end at or before the request
-  instant and a non-canonical instant are refused `input.value.rejected`.
+  for `peak-window` and `maintenance`; a missing end is refused
+  `input.value.rejected` with the delivered `until-required` reason before any
+  read, and `owner-hold` refuses `--until` with the typed `until-unsupported`
+  reason. Both canonical UTC forms are accepted: `2026-11-12T12:00:00Z` (the
+  example below) and the exact millisecond form `2026-11-12T12:00:00.000Z`. An
+  end at or before the request instant and a non-canonical instant are refused
+  `input.value.rejected`.
 - `--help` - pure self-description; reads no state, git, network, or model.
 - `--version` - pure version identity.
 
@@ -484,10 +495,16 @@ files can never steer a typed answer.
 
 ## OPERATOR STOP
 
-`dispatch stop <ref> --cause peak-window --until <iso>` requests the same
-bounded-grace stop the dispatch-owned watch sends; its admitted cause stays
-`peak-window` only (the lane watch also parks at `quota-exhausted` and
-`balance-below-floor`, but the operator stop grammar is unchanged). A lane is running only
+`dispatch stop <ref> --cause <cause> [--until <iso>]` requests the same
+bounded-grace stop the dispatch-owned watch sends for the closed three-cause set
+`peak-window | owner-hold | maintenance`: `peak-window` keeps the delivered
+expiry-carrying park, `owner-hold` is an indefinite operator hold with no end
+released only by the operator's resume, and `maintenance` is an expiry-carrying
+window with a declared end. The lane watch also parks at `quota-exhausted` and
+`balance-below-floor`, but neither is an operator stop cause. A `peak-window` or
+`maintenance` stop parks on the expiry-carrying `provider-window` condition with
+`until` at the declared end; an `owner-hold` stop parks on the delivered
+no-expiry `preemption` condition with no `until`. A lane is running only
 when its newest durable lane record is `active`, carries a session identity, and
 has no open park of any cause; a terminal, absent, session-less, already-parked,
 or unconfirmed-terminate lane is refused `queue.precondition.unmet` with the
@@ -495,10 +512,57 @@ observed state in the bounded summary and nothing is written. The command
 resolves the session identity and the tree root (the recorded worktree path,
 otherwise the main checkout) from the lane record, sends no signal of its own,
 and issues exactly one terminate call through the delivered terminate path. The
-complete watcher-shaped park record is appended only after a confirmed terminate;
-the owning invocation withholds terminal classification for at least the applied
-grace plus one observation cadence after collection resolves, re-reads the park,
-keeps renewing the lease, and waits and resumes at the declared end. A resume
+complete watcher-shaped park record is appended only after a confirmed terminate,
+and the human line is `stopped <ref> cause=<cause> until=<iso|none> episode=<id>
+preservation=<preserved|session-state-not-preserved>`.
+
+`dispatch stop --all --cause <cause> [--until <iso>]` pauses the product's live
+lanes. It enumerates the product's live lanes (the newest active lane record
+with a session identity), decides every lane before any signal is sent, and
+drives each parkable lane through the same bounded-grace stop engine the
+single-ref stop uses. Every live lane gets exactly one report line — parked, or
+left running with its closed reason: `commit-in-flight` when a live change lock
+stands for the ref, or `harness-cannot-preserve` when the selected harness
+declares no terminate capability or the stop stays unconfirmed — or refused with
+its delivered detail:
+
+```
+ref=<ref> parked cause=<cause> episode=<id> [until=<iso>]
+ref=<ref> left running commit-in-flight
+ref=<ref> left running harness-cannot-preserve
+ref=<ref> refused <detail>
+```
+
+Nothing is signalled that the report says is running; per-lane decisions are
+recorded before any signal, so the report and the acts cannot disagree. A lane
+already parked, a terminal lane, and an unresolvable identity answer with their
+delivered classifications.
+
+**The pause on the change.** Every lane park episode of the closed lane-episode
+causes (`peak-window`, `quota-exhausted`, `balance-below-floor`, `owner-hold` and
+`maintenance`) appends exactly one `delivery.paused` frame (`cause`, `startedAt`,
+`episodeId`, optional `until` for the declared end) to the parked ref's own change
+capsule `events.jsonl` under the additive envelope `delivery.capsule.event.v6`
+with the ninth `dispatch` writer, and the resume appends exactly one
+`delivery.resumed` frame (`episodeId`, `endedAt`, `resumedBy` from `operator |
+window-end | daemon-recovery`, optional `preservation`) under the same episode
+id. A capsule append failure discloses beside the unchanged command outcome, and
+a ref whose change folder is absent discloses the classified
+`capsule.folder-absent` absence instead of writing elsewhere; `liveness-stall`
+and queue-entry condition parks write no capsule pause frame.
+
+A `maintenance` park resumes at its declared end through the delivered
+preservation-routed resume: the owning invocation withholds terminal
+classification for at least the applied grace plus one observation cadence after
+collection resolves, re-reads the park, keeps renewing the lease, and waits and
+resumes at the declared end (`resumedBy: window-end`); a daemon that starts after
+the declared end resumes the lanes it finds parked for that window
+(`resumedBy: daemon-recovery`); a `preserved` park resumes the session and a
+`session-state-not-preserved` park routes to the delivered interrupted-lane
+recovery with the preservation verdict recorded. An `owner-hold` park is never
+resumed automatically: no peak window opening, daemon restart or automatic
+recovery pass closes it, and only the operator's explicit resume
+(`queue release <ref>`) closes the pause with `resumedBy: operator`. A resume
 or re-dispatch of a lane whose standing peak park (`peak-window`,
 `quota-exhausted` or `balance-below-floor`) has not yet expired is
 refused before any session starts with the dispatch-family
@@ -550,6 +614,12 @@ $ <binary> dispatch dual-run summary --repo github.com/owner/repo --json
 $ <binary> dispatch handover github.com/owner/repo
 $ <binary> dispatch handover github.com/owner/repo --revert
 $ <binary> dispatch stop GH-354 --cause peak-window --until 2026-11-12T10:00:00Z
+$ <binary> dispatch stop GH-354 --cause owner-hold
+$ <binary> dispatch stop GH-354 --cause maintenance --until 2026-11-12T10:00:00Z
+$ <binary> dispatch stop --all --cause maintenance --until 2026-11-12T10:00:00Z
+ref=GH-354 parked cause=maintenance episode=pause-maintenance-GH-354-... until=2026-11-12T10:00:00.000Z
+ref=GH-355 left running commit-in-flight
+ref=GH-356 left running harness-cannot-preserve
 ```
 
 ## ERRORS

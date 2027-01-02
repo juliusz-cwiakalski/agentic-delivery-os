@@ -608,6 +608,22 @@ export {
   type ContractConflictReason,
   type ContractConflictVerdict,
 } from "./contracts/contract-conflicts.js";
+// The conflict-audit vocabulary (GH-442 PH-01; DEC-02, AC-02, AC-03, AC-05):
+// the closed absence-reason and row-outcome sets and the audit payload types.
+export {
+  RETRO_CONFLICT_AUDIT_ABSENCE_REASONS,
+  RETRO_CONFLICT_AUDIT_MAX_DIFF_PATHS,
+  RETRO_CONFLICT_AUDIT_ROW_OUTCOMES,
+  RETRO_CONFLICT_AUDIT_SCHEMA_VERSION,
+  type RetroConflictAuditAbsenceReason,
+  type RetroConflictAuditCoverage,
+  type RetroConflictAuditPeerRow,
+  type RetroConflictAuditPayload,
+  type RetroConflictAuditPrediction,
+  type RetroConflictAuditRowOutcome,
+  type RetroConflictDeclaredPathAudit,
+  type RetroConflictFalseParallelPair,
+} from "./contracts/retro-conflict-audit.js";
 // The host-level evidence vault vocabulary (GH-438 PH-03; AC-10, AC-11, AC-12).
 export {
   EVIDENCE_AVAILABILITY_STATES,
@@ -1290,6 +1306,16 @@ export {
   compileContractScope,
   evaluateContractConflict,
 } from "./domain/contract-conflicts.js";
+// The pure conflict-audit fold (GH-442 PH-01; DEC-02, DEC-04, AC-02, AC-03,
+// AC-05): the deterministic declared-vs-actual drift, false-parallel and rate
+// fold over the delivered conflict engine.
+export {
+  type RetroConflictAuditAuditedChange,
+  type RetroConflictAuditFoldInput,
+  type RetroConflictAuditPeerChange,
+  type RetroConflictAuditVerdictRow,
+  retroConflictAuditFold,
+} from "./domain/retro-conflict-audit.js";
 export {
   CREDENTIAL_TARGET_DEFAULTS,
   credentialDefaultsOrigin,
@@ -1338,7 +1364,9 @@ export {
 export {
   type DaemonLaneDecision,
   type DaemonLaneEvidence,
+  type DaemonStartParkRecoveryPorts,
   decideDaemonLane,
+  runDaemonStartParkRecovery,
 } from "./domain/daemon-reconcile.js";
 export {
   describeSupervisor,
@@ -1727,6 +1755,7 @@ export {
   type ChangeBriefHandoverInput,
   type ChangeBriefInput,
   type ChangeBriefOpenItem,
+  type ChangeBriefOpenPause,
   type ChangeBriefPayload,
   type ChangeCapsulePort,
   type ChangeFolderShape,
@@ -1871,10 +1900,17 @@ export {
   capsuleFoldInputNames,
   capsuleGateEventKey,
   capsuleGateIdentityEventKey,
+  capsulePauseEpisodeId,
+  capsulePauseEventKey,
   capsulePhaseEventKey,
   capsulePromotionCounts,
+  buildCapsulePauseFrame,
+  buildCapsuleResumeFrame,
+  capsuleResumeEventKey,
+  isCapsulePauseEpisodeCause,
   changeBriefNextCommand,
   changeBriefProjection,
+  openPauseOfFrames,
   changeFolderRecoveryGuidance,
   changeLockPath,
   checkContractBytes,

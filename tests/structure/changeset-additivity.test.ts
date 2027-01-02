@@ -32,7 +32,7 @@ const ROOT = process.cwd();
 const PIN_PATH = "tests/fixtures/pins/changeset-baseline.json";
 const CHANGESET_DIR = ".changeset";
 
-const PINNED_CHANGESET_COUNT = 64;
+const PINNED_CHANGESET_COUNT = 65;
 
 /** The fixed group of `.changeset/config.json`: five packages, testkit excluded. */
 const FIXED_PACKAGES = [
@@ -246,7 +246,7 @@ const controlTree = (): TreeSnapshot => ({
 });
 
 describe("TC-SYNC-011 the phase-1 changeset baseline pin", () => {
-  test("the pin holds the 64 delivered changesets and the five fixed packages", () => {
+  test("the pin holds the 65 delivered changesets and the five fixed packages", () => {
     expect(baseline.provenance.length).toBeGreaterThan(0);
     const pinned = Object.keys(baseline.changesets).sort();
     expect(pinned).toHaveLength(PINNED_CHANGESET_COUNT);
@@ -827,6 +827,109 @@ The owner-confirmed irreversible gate was answered for this change.
     ).toContain("changeset body has no rollback plan");
     expect(gh417ChangesetViolations(valid.replace("KillMode=process, ", "")).join("\n")).toContain(
       "body does not name the delivered fact killmode=process",
+    );
+  });
+});
+
+/**
+ * GH-442 TC-09 — the delivered changeset is a five-package minor addition on
+ * the irreversible `.changeset/**` surface with testkit absent, versions
+ * unchanged, a non-empty summary naming the delivered audit and the
+ * normal-revert rollback body.
+ */
+const GH442_CHANGESET = ".changeset/gh-442-retro-conflict-audit-minor.md";
+
+const gh442ChangesetViolations = (text: string | undefined): string[] => {
+  if (text === undefined) return [`missing changeset: ${GH442_CHANGESET}`];
+  const parsed = parseChangeset(text);
+  if (parsed === null) return [`${GH442_CHANGESET}: changeset front matter is malformed`];
+  const violations: string[] = [];
+  const expected = expectedFrontMatter();
+  const declared = Object.keys(parsed.packages).sort();
+  const expectedNames = Object.keys(expected).sort();
+  if (JSON.stringify(declared) !== JSON.stringify(expectedNames)) {
+    violations.push(
+      `${GH442_CHANGESET}: does not declare exactly the five fixed-group packages at minor (got ${declared.join(", ") || "none"})`,
+    );
+  }
+  if (Object.hasOwn(parsed.packages, "@delivery-os/testkit")) {
+    violations.push(`${GH442_CHANGESET}: @delivery-os/testkit must not be declared`);
+  }
+  for (const pkg of FIXED_PACKAGES) {
+    const bump = parsed.packages[pkg];
+    if (bump !== undefined && bump !== "minor") {
+      violations.push(`${GH442_CHANGESET}: ${pkg} is declared ${bump}, expected minor`);
+    }
+  }
+  const body = parsed.body.trim();
+  if (body.length === 0) {
+    violations.push(`${GH442_CHANGESET}: changeset body is empty`);
+    return violations;
+  }
+  const lower = body.toLowerCase();
+  for (const phrase of ["retro conflicts", "delivery.retro.conflict-audit.v1"] as const) {
+    if (!lower.includes(phrase)) {
+      violations.push(`${GH442_CHANGESET}: body does not name the delivered fact ${phrase}`);
+    }
+  }
+  if (!lower.includes("normal revert")) {
+    violations.push(`${GH442_CHANGESET}: body does not name the normal-revert rollback plan`);
+  }
+  const rollbackIndex = lower.indexOf("rollback");
+  if (rollbackIndex < 0) {
+    violations.push(`${GH442_CHANGESET}: changeset body has no rollback plan`);
+  } else if (body.slice(rollbackIndex + "rollback".length).trim().length < 20) {
+    violations.push(`${GH442_CHANGESET}: changeset rollback plan body is empty`);
+  }
+  return violations;
+};
+
+describe("GH-442 TC-09 the conflict-prediction audit changeset on the irreversible surface", () => {
+  test("the delivered changeset declares the five fixed packages at minor with testkit absent, versions unchanged and a rollback body", () => {
+    const changeset = existsSync(join(ROOT, GH442_CHANGESET))
+      ? readFileSync(join(ROOT, GH442_CHANGESET), "utf8")
+      : undefined;
+    expect(gh442ChangesetViolations(changeset)).toEqual([]);
+    const snapshot = readTree();
+    expect(releaseViolations(snapshot, baseline)).toEqual([]);
+    expect(snapshot.versions).toEqual(baseline.fixedPackages);
+    expect(baseline.changesets[GH442_CHANGESET.split("/").pop() ?? ""]).toBeDefined();
+  });
+
+  test("mutation controls fail by name for missing file, patch bump, testkit, empty body and missing rollback", () => {
+    const valid = `---
+${fiveMinorLines()}
+---
+
+Add the read-only \`retro conflicts\` audit returning \`delivery.retro.conflict-audit.v1\`.
+
+Rollback is the normal revert of the change commits and restores the prior surface.
+`;
+    expect(gh442ChangesetViolations(undefined).join("\n")).toContain(
+      `missing changeset: ${GH442_CHANGESET}`,
+    );
+    expect(gh442ChangesetViolations(valid)).toEqual([]);
+    expect(
+      gh442ChangesetViolations(
+        valid.replace('"@delivery-os/cli": minor', '"@delivery-os/cli": patch'),
+      ).join("\n"),
+    ).toContain("@delivery-os/cli is declared patch, expected minor");
+    expect(
+      gh442ChangesetViolations(
+        valid.replace(
+          '"@delivery-os/opencode": minor',
+          '"@delivery-os/opencode": minor\n"@delivery-os/testkit": minor',
+        ),
+      ).join("\n"),
+    ).toContain("@delivery-os/testkit must not be declared");
+    expect(
+      gh442ChangesetViolations(valid.replace(/\n---\n[\s\S]*$/u, "\n---\n")).join("\n"),
+    ).toContain("changeset body is empty");
+    expect(
+      gh442ChangesetViolations(valid.replace(/normal revert/giu, "automated update")).join("\n"),
+    ).toContain("body does not name the normal-revert rollback plan");
+    expect(gh442ChangesetViolations(valid.replace(/rollback/giu, "recovery")).join("\n")).toContain(
+      "has no rollback plan",
     );
   });
 });

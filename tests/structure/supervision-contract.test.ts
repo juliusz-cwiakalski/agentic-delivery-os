@@ -200,7 +200,7 @@ describe("TC-SUP-094 no record kind or event taxonomy member moves", () => {
     expect(Object.values(constants)).toContain("delivery.supervision.v1");
   });
 
-  test("the delivered park-cause set is the five plus liveness-stall and the GH-421 pair", () => {
+  test("the delivered park-cause set is the five plus liveness-stall, the GH-421 pair and the GH-557 maintenance cause", () => {
     expect([...QUEUE_PARK_CAUSES]).toEqual([
       "provider-window",
       "provider-quota",
@@ -210,6 +210,7 @@ describe("TC-SUP-094 no record kind or event taxonomy member moves", () => {
       "liveness-stall",
       "quota-exhausted",
       "balance-below-floor",
+      "maintenance",
     ]);
   });
 

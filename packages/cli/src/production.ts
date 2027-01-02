@@ -59,6 +59,7 @@ import {
   createHostIndexAccess,
   createNodeDispatchLogFileSystem,
   createNodeInstallFilePort,
+  createCapsuleFileRuntime,
   duplicateKeyField,
   ensureDispatchIdentityMarkerText,
   ensureProjectIdentityMarkerText,
@@ -69,6 +70,7 @@ import {
   type LaneWorktreeConfigOverlayFileSystem,
   type LaneWorktreeConfigOverlayOwnershipFacts,
   LOCAL_CONFIG_FILE_NAME,
+  nodeCapsuleFileSystemFacts,
   nodeFileSystemFacts,
   nodeOwnerHoldMarkerFileSystem,
   nodePmNotesFileSystemFacts,
@@ -107,6 +109,7 @@ import {
   createGitMergeSeam,
   createGitPushSeam,
   createGitTreeReadPort,
+  createGitLandedDiffReadPort,
   createInstallSourceRead,
   type GitBranchSeam,
   type GitChildRunner,
@@ -428,6 +431,8 @@ import {
   parseCapsuleEvents,
   parseContractDocument,
   parseHandoverValue,
+  payloadFieldViolations,
+  serializeCapsuleEvent,
   parseHostIndexDocument,
   parseInstallRecord,
   parseLcovCoverage,
@@ -463,6 +468,7 @@ import {
   readDaemonInstance,
   readDaemonLanes,
   readDispatchAttempts,
+  openPauseOfFrames,
   readDispatchGate,
   readDispatchHandover,
   readDispatchLanePushes,
@@ -498,6 +504,7 @@ import {
   resolveLaneSettings,
   resolveLaneWorktreePlacement,
   resolveLocalStateScopes,
+  resolveLockClassesRead,
   resolveMergeGateSet,
   resolveObligationRunCommand,
   resolveOwnerHoldFact,
@@ -563,10 +570,14 @@ import {
 } from "@delivery-os/core";
 import { resolveBrandIdentity } from "@delivery-os/core/branding";
 import type {
+  CapsuleDisclosure,
   CapsuleProducerPort,
   CapsuleProducerRequest,
   CapsuleReviewArtifact,
   CapsuleReviewArtifactsReadResult,
+  DispatchLaneRecord,
+  DispatchOperatorStopCause,
+  DispatchStopAllLaneReport,
   DispatchWorktreeRecoveryRefusalReason,
   WorkflowGuardFactObservation,
   WorkflowGuardFactSource,
@@ -592,6 +603,7 @@ import {
   type CloseoutMilestoneFacts,
   COMMIT_TYPES,
   CONTRACT_FILE_PATTERN,
+  CONTRACT_MAX_BYTES,
   CONTRACT_MILESTONE_NONE,
   CONTRACT_SCHEMA_ID,
   type CommandFailureHarnessDetail,
@@ -611,6 +623,7 @@ import {
   type CredentialFailureReason,
   type CredentialPort,
   type CredentialReference,
+  type DaemonProcessPort,
   type DaemonReachability,
   type DaemonSettings,
   DEFAULT_HARNESS_MODE,
@@ -840,6 +853,13 @@ import {
   workflowTransitionsFromRegistry,
 } from "@delivery-os/core/state";
 import { buildTokenOf, injectedBuildIdentity } from "./build-identity.js";
+import {
+  buildCapsulePauseFrame,
+  buildCapsuleResumeFrame,
+  capsuleDisclosureOf,
+  isCapsulePauseEpisodeCause,
+  runDaemonStartParkRecovery,
+} from "@delivery-os/core";
 import type { ArchiveCommandRuntime } from "./commands/archive.js";
 import type { ClonesRuntimeRead } from "./commands/clones.js";
 import { createCloseoutCommandDefinition } from "./commands/closeout.js";
@@ -2136,6 +2156,13 @@ export type ProductionCompositionFacts = {
    * a composition that mounts the daemon probes honestly.
    */
   readonly daemon?: DaemonComposition;
+  /**
+   * The injected daemon detached-process port (GH-557 RFIND-28): production
+   * uses the node port so the daemon-start park recovery spawns one detached
+   * `dispatch <ref>` child per expired park ref; tests inject a recording port
+   * so the spawn request and a failed spawn are proven without a live child.
+   */
+  readonly daemonProcessPort?: DaemonProcessPort;
   /**
    * The configuration filesystem facts (GH-320 F-3). Production uses the node
    * facts; a test may inject counting facts so per-layer reads are observable.
@@ -3787,14 +3814,21 @@ export const createProductionPeakWatch = (
         park.ref !== ref ||
         (park.cause !== "peak-window" &&
           park.cause !== "quota-exhausted" &&
-          park.cause !== "balance-below-floor")
+          park.cause !== "balance-below-floor" &&
+          park.cause !== "owner-hold")
       ) {
         continue;
       }
       if (park.recoveryState !== "parked" && park.recoveryState !== "clear-observed") {
         return undefined;
       }
-      if (park.cause === "balance-below-floor") return { cause: park.cause };
+      // GH-557 AC-05 / RFIND-19: a standing `owner-hold` park is admission
+      // occupancy — only the operator's explicit resume closes it, so a direct
+      // dispatch refuses `dispatch.resume-parked` naming that resume instead of
+      // spawning a session while the park stays parked.
+      if (park.cause === "balance-below-floor" || park.cause === "owner-hold") {
+        return { cause: park.cause };
+      }
       const untilMs = park.until === undefined ? undefined : Date.parse(park.until);
       if (untilMs !== undefined && Number.isFinite(untilMs) && untilMs > now) {
         return {
@@ -7039,6 +7073,127 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         environment,
         homeDirectory,
       });
+      const daemonSessionRefOf = (ref: string): string | undefined => {
+        const daemonLanes = readDaemonLanes(store);
+        if (daemonLanes.ok) {
+          const record = daemonLanes.records.filter((lane) => lane.ref === ref).at(-1);
+          if (record?.sessionId !== undefined && record.sessionId.length > 0) {
+            return record.sessionId;
+          }
+        }
+        const lanes = readDispatchLanes(store);
+        if (!lanes.ok) return undefined;
+        const lane = lanes.records.filter((record) => record.ref === ref).at(-1);
+        return lane?.sessionId !== undefined && lane.sessionId.length > 0
+          ? lane.sessionId
+          : undefined;
+      };
+      const daemonParks = (): readonly QueueParkRecord[] => {
+        const read = readQueueParks(store);
+        return read.ok ? read.records : [];
+      };
+      const daemonRestartCountOf = (ref: string): number => {
+        const restarts = readEconomicsRecords(store, ref);
+        return restarts.ok ? restarts.restarts.length : 0;
+      };
+      const daemonEscalateExhaustion = ({
+        ref,
+        code,
+      }: {
+        readonly ref: string;
+        readonly code: string;
+      }): void => {
+        if (code === "dispatch.restart-budget-exceeded") {
+          createSupervisionEconomicsWritePort({ store, newFenceToken }).raiseQuestion({
+            ref,
+            restarts: daemonRestartCountOf(ref),
+            askedAt: nowIso(),
+          });
+        }
+      };
+      const daemonProcessPort = facts.daemonProcessPort ?? createNodeProcessPort();
+      const daemonRecoveryEntry = facts.daemonEntry ?? brand.binaryName;
+      // GH-557 RFIND-28/RFIND-37: the daemon-start park recovery hands the
+      // resume to one detached `dispatch <ref> --resume-prompt <guidance>`
+      // child per orphan park ref: the delivered existing-lane resolution
+      // resumes a `preserved` park's recorded session, and the operator-resume
+      // claim runs with the resume retry budget. A `session-state-not-preserved`
+      // ref routes through the interrupted-lane recovery and records its restart
+      // ordinal below. A failed spawn answers false so the pass writes no
+      // recovered record and no close frame and the park stays standing. On
+      // spawn success the parent synchronously records the recovered record and
+      // the sole `delivery.resumed` frame (`resumedBy: daemon-recovery`) while
+      // the child process is still booting, so the child's own run path finds
+      // the park already recovered and can neither recover it a second time nor
+      // write a competing `window-end` frame (the capsule event key is also
+      // unique per episode and kind, so at most one resume frame ever lands).
+      const daemonRecoveryResumePrompt =
+        "resume this paused delivery lane after its park ended and continue from the recorded lane state";
+      const spawnRecoveryDispatch = (ref: string): boolean => {
+        const spawned = daemonProcessPort.spawnDetached({
+          entry: daemonRecoveryEntry,
+          args: ["dispatch", ref, "--resume-prompt", daemonRecoveryResumePrompt],
+          environment: {
+            ...reentryEnvironment,
+            [stateScopeEnvironmentName(brand.environmentPrefix)]: hostRoot,
+          },
+          cwd: checkoutRoot,
+        });
+        return spawned.pid !== undefined;
+      };
+      const daemonParkRecovery = async (): Promise<void> => {
+        // RFIND-37: a ref whose owning invocation holds a live lease is the
+        // owner's episode and is skipped before the resume selection. An
+        // unreadable lease read fails closed (every ref skipped) so the daemon
+        // never races a possible live owner.
+        const activeLeases = readActiveLeases(store, nowMs());
+        const liveLeaseRefs = activeLeases.ok
+          ? new Set(
+              activeLeases.active
+                .filter((lease) => !isLeaseStale(lease.heartbeatAgeMs, lease.ttlMs))
+                .map((lease) => lease.ref),
+            )
+          : undefined;
+        await runDaemonStartParkRecovery({
+          parks: daemonParks(),
+          nowMs: nowMs(),
+          nowIso,
+          holdActive: readOwnerHold().active === true,
+          conditionsFor: productionPeakWatch.conditionsFor,
+          sessionRefOf: daemonSessionRefOf,
+          branchOf: () => dispatchBaseBranch,
+          restartCountOf: daemonRestartCountOf,
+          restartBound: () => configuration.restartBound,
+          economicsOf: () => ({ prefillCost: null, uniqueProgress: null }),
+          recoveryAdmission: "budget-only",
+          leaseHeldFor: (ref) => liveLeaseRefs === undefined || liveLeaseRefs.has(ref),
+          appendRecovery: appendQueueParkRecord,
+          appendResumeFrame: ({ record, resumedBy }) => {
+            appendPauseResumeFrame({
+              record,
+              resumedBy,
+              runId: `daemon-recovery-${record.ref}-${record.episodeId ?? "pause"}`,
+            });
+          },
+          resumeSession: async ({ ref }) => spawnRecoveryDispatch(ref),
+          reenterLane: async ({ ref, ordinal }) => {
+            // The delivered interrupted-lane recovery consumes one restart
+            // ordinal; record it only after the resume is handed to the child.
+            if (!spawnRecoveryDispatch(ref)) return false;
+            const appended = appendEconomicsRestartEvent(store, newFenceToken(), {
+              schemaId: ECONOMICS_RESTART_SCHEMA_ID,
+              workItemRef: ref,
+              runId: `daemon-recovery-${ref}`,
+              sessionId: daemonSessionRefOf(ref) ?? `recovered-${ref}`,
+              ordinal,
+              reason: "session-interrupted",
+              recordedAt: nowIso(),
+            });
+            return appended.ok;
+          },
+          escalateExhaustion: daemonEscalateExhaustion,
+        });
+      };
       const composed = createDaemonCommandRuntime({
         store,
         lock,
@@ -7055,6 +7210,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         workingDirectory: checkoutRoot,
         unit: `${brand.binaryName}-daemon.service`,
         binary: facts.daemonEntry ?? "",
+        processPort: daemonProcessPort,
         environmentName: stateScopeEnvironmentName(brand.environmentPrefix),
         buildId: serviceBuildId,
         stateServiceRuntime,
@@ -7083,6 +7239,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         nowIso,
         landingPass: async () =>
           runDaemonLandingDuty === undefined ? { ok: true } : await runDaemonLandingDuty(),
+        // GH-557 AC-04: the production daemon start runs the daemon-start
+        // park recovery once after reconciliation (RFIND-15).
+        parkRecovery: daemonParkRecovery,
+        takePauseDisclosureWarnings: () => takePauseDisclosureWarnings(),
         providerObservation: {
           resolve: () => {
             const acquired = acquireProjectConfiguration(gitRootForConfig());
@@ -7156,7 +7316,7 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
                 ? ("session-state-not-preserved" as const)
                 : ("preserved" as const);
             },
-            appendPark: (record) => appendQueueParkRecord(record),
+            appendPark: (record) => appendParkRecordWithPauseFrame(record),
             newEpisodeId: () => `peak-${newFenceToken()}`,
             seatsForProfile: productionPeakWatch.seatsForProfile,
             providersForProfile: productionPeakWatch.providersForProfile,
@@ -7164,6 +7324,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             conditionsFor: productionPeakWatch.conditionsFor,
             availabilityFor: productionPeakWatch.availabilityFor,
             newSwitchId: ({ ref, seat }) => `switch-${ref}-${seat}-${newFenceToken()}`,
+            // GH-557 RFIND-28: the daemon supervision mount stays watch-only in
+            // supervise-only mode; no window-end resume half is wired, so a
+            // supervision tick never recovers a park the owning invocation
+            // resumes.
           },
         },
       });
@@ -8826,6 +8990,27 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         nowMs,
         newFenceToken,
         degraded: daemonReachability,
+        // GH-557 AC-05: the operator release closes a standing lane-episode
+        // pause with exactly one `delivery.resumed` frame
+        // (`resumedBy: operator`) beside the recovered record the same fenced
+        // write lands; a refused append is non-gating and the pause record
+        // stays the gate.
+        closePauseFrame: ({ record }) => {
+          return appendPauseResumeFrame({
+            record,
+            resumedBy: "operator",
+            runId: `queue-release-${record.ref}-${record.episodeId ?? "pause"}`,
+            occurredAt: record.recoveredAt ?? record.recordedAt,
+          });
+        },
+        recoverPauseFrame: ({ record }) => {
+          return appendPauseResumeFrame({
+            record,
+            resumedBy: "window-end",
+            runId: `park-recovery-${record.ref}-${record.episodeId ?? "pause"}`,
+            occurredAt: record.recoveredAt ?? record.recordedAt,
+          });
+        },
         // Lazily resolved only when the `lanes` read executes, so a command that
         // never reads lanes performs no extra configuration acquisition.
         peakWatchComposed: peakPausingEnabled,
@@ -14232,6 +14417,156 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
     };
 
     /**
+     * GH-557: the pause-frame producer port, built directly over the append-only
+     * file runtime so the pause frames stamp the additive v6 envelope without
+     * widening the shared command bridge. Same delivered rules: per-capsule
+     * sequences, the append lock, the torn-tail guard and the classified
+     * `capsule.folder-absent` absence for a ref with no change folder.
+     */
+    const pauseCapsule = (() => {
+      const runtime = createCapsuleFileRuntime({
+        changesDirectory,
+        fs: nodeCapsuleFileSystemFacts(),
+        nowIso,
+        rules: {
+          parse: parseCapsuleEvents,
+          serialize: serializeCapsuleEvent,
+          payloadFieldViolations,
+          deriveEventKey: deriveCapsuleEventKey,
+        },
+      });
+      return {
+        append: (request: CapsuleProducerRequest) =>
+          runtime.append({
+            changeRef: request.changeRef,
+            workspaceChangesDirectory: changesDirectory,
+            writer: request.writer,
+            kind: request.kind,
+            eventKey: request.eventKey,
+            payload: request.payload,
+            runId: request.runId ?? "dispatch-pause",
+            ...(request.occurredAt === undefined ? {} : { occurredAt: request.occurredAt }),
+            ...(request.schemaId === undefined ? {} : { schemaId: request.schemaId }),
+          }),
+      };
+    })();
+
+    /**
+     * RFIND-23: the failed/absent pause-frame append warnings the automatic
+     * producers record; drained beside the unchanged command outcome (dispatch
+     * run warnings, daemon log line).
+     */
+    const pauseDisclosureWarnings: string[] = [];
+    const takePauseDisclosureWarnings = (): readonly string[] => {
+      const drained = [...pauseDisclosureWarnings];
+      pauseDisclosureWarnings.length = 0;
+      return drained;
+    };
+    const notePauseDisclosure = (
+      frame: { readonly kind: string; readonly eventKey: string; readonly workItemRef: string },
+      appended: { readonly ok: boolean; readonly code?: string; readonly detail?: string },
+    ): void => {
+      if (appended.ok) return;
+      const detail =
+        appended.detail === undefined || appended.detail.length === 0
+          ? ""
+          : ` (${appended.detail})`;
+      pauseDisclosureWarnings.push(
+        `${frame.kind} capsule append failed for ${frame.workItemRef} (${frame.eventKey}): ${
+          appended.code ?? "unknown"
+        }${detail}`,
+      );
+    };
+    const appendPauseCapsuleFrame = (input: {
+      readonly workItemRef: string;
+      readonly frame: {
+        readonly writer: CapsuleProducerRequest["writer"];
+        readonly kind: CapsuleProducerRequest["kind"];
+        readonly eventKey: string;
+        readonly payload: CapsuleProducerRequest["payload"];
+        readonly runId: string;
+        readonly occurredAt: string;
+        readonly schemaId: CapsuleProducerRequest["schemaId"];
+      };
+    }): CapsuleDisclosure => {
+      const { writer, kind, eventKey, payload, runId, occurredAt, schemaId } = input.frame;
+      const appended = pauseCapsule.append({
+        changeRef: input.workItemRef,
+        writer,
+        kind,
+        eventKey,
+        payload,
+        runId,
+        occurredAt,
+        ...(schemaId === undefined ? {} : { schemaId }),
+      });
+      notePauseDisclosure(
+        {
+          kind,
+          eventKey,
+          workItemRef: input.workItemRef,
+        },
+        appended.ok ? { ok: true } : appended,
+      );
+      return capsuleDisclosureOf(appended, eventKey);
+    };
+    const appendPauseResumeFrame = (input: {
+      readonly record: QueueParkRecord;
+      readonly resumedBy: "operator" | "window-end" | "daemon-recovery";
+      readonly runId: string;
+      readonly occurredAt?: string;
+    }): CapsuleDisclosure | undefined => {
+      const record = input.record;
+      if (record.episodeId === undefined || record.episodeId.length === 0) return undefined;
+      const at = input.occurredAt ?? nowIso();
+      const frame = buildCapsuleResumeFrame({
+        workItemRef: record.ref,
+        runId: input.runId,
+        occurredAt: at,
+        episodeId: record.episodeId,
+        endedAt: at,
+        resumedBy: input.resumedBy,
+        ...(record.preservation === undefined ? {} : { preservation: record.preservation }),
+      });
+      return appendPauseCapsuleFrame({ workItemRef: record.ref, frame });
+    };
+
+    /**
+     * The shared pause-frame producer beside the delivered park-record write
+     * path (GH-557 AC-06). The park record lands first and stays the gate; a
+     * confirmed park of a closed lane-episode cause appends exactly one
+     * `delivery.paused` frame to the parked ref's own capsule. The frame is
+     * non-gating: a refused or failed append (including the classified
+     * `capsule.folder-absent` absence for a ref with no change folder) never
+     * changes the park outcome and writes nothing elsewhere; the failure is
+     * disclosed beside the unchanged outcome (RFIND-23). The operator stop
+     * engine appends its own frame through its producer port; the automatic
+     * park write sites (the run path's peak watch ports and the daemon's
+     * watch composition) ride this wrapper.
+     */
+    const appendParkRecordWithPauseFrame = (record: QueueParkRecord): boolean => {
+      if (!appendQueueParkRecord(record)) return false;
+      if (
+        record.episodeId === undefined ||
+        record.episodeId.length === 0 ||
+        !isCapsulePauseEpisodeCause(record.cause)
+      ) {
+        return true;
+      }
+      const frame = buildCapsulePauseFrame({
+        workItemRef: record.ref,
+        runId: `dispatch-park-${record.ref}-${record.episodeId}`,
+        occurredAt: record.recordedAt,
+        cause: record.cause,
+        startedAt: record.stoppedAt ?? record.evaluatedAt,
+        episodeId: record.episodeId,
+        ...(record.until === undefined ? {} : { until: record.until }),
+      });
+      appendPauseCapsuleFrame({ workItemRef: record.ref, frame });
+      return true;
+    };
+
+    /**
      * GH-686: one live lane's newest durable lane fact under one precedence —
      * the newest `dispatch.lane` record decides (a `worktreePath` reads that
      * worktree; a pathless record reads the invoking checkout regardless of any
@@ -14465,58 +14800,183 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
      * `stop` member and the operator surface spread this same factory, so the
      * single terminate call, the one park append and the delivered refusals are
      * shared. The automatic in-lane peak watch's own stop closure is a different
-     * member and stays unchanged.
+     * member and stays unchanged. GH-557 adds the `--all` enumeration over the
+     * same ports: every live lane is decided before any signal.
      */
     const composeStopRuntime = (input: {
       readonly killGraceMs: number;
       readonly terminate: HarnessSessionPort["terminate"];
-    }): NonNullable<DispatchCommandRuntime["stop"]> => ({
-      stop: async ({ ref, cause, until }) => {
-        const outcome = await executeDispatchStop(
-          {
-            resolveRepository: stopRepositoryFor,
-            lanes: () => {
-              const read = readDispatchLanes(store);
-              return read.ok ? read.records : [];
-            },
-            parks: () => {
-              const read = readQueueParks(store);
-              return read.ok ? read.records : [];
-            },
-            terminate: async ({ handle, graceMs }) => {
-              if (input.terminate === undefined) {
-                return { ok: false, terminated: false };
+    }): NonNullable<DispatchCommandRuntime["stop"]> => {
+      const stopPorts = () => ({
+        resolveRepository: stopRepositoryFor,
+        lanes: () => {
+          const read = readDispatchLanes(store);
+          return read.ok ? read.records : [];
+        },
+        parks: () => {
+          const read = readQueueParks(store);
+          return read.ok ? read.records : [];
+        },
+        terminate: async ({
+          handle,
+          graceMs,
+        }: {
+          readonly handle: HarnessSessionHandle;
+          readonly graceMs: number;
+        }) => {
+          if (input.terminate === undefined) {
+            return { ok: false, terminated: false };
+          }
+          const result = await input.terminate({ handle, graceMs });
+          return result.ok
+            ? {
+                ok: true,
+                terminated: result.value.terminated,
+                escalated: result.value.escalated,
+                reaped: result.value.reaped,
               }
-              const result = await input.terminate({ handle, graceMs });
-              return result.ok
-                ? {
-                    ok: true,
-                    terminated: result.value.terminated,
-                    escalated: result.value.escalated,
-                    reaped: result.value.reaped,
-                  }
-                : { ok: false, terminated: false };
-            },
-            appendPark: appendQueueParkRecord,
-            newEpisodeId: (target) => `peak-${target}-${newFenceToken()}`,
-            profileGraceMsFor: peakProfileGraceMsFor,
-            killGraceMs: input.killGraceMs,
-            mainCheckout: cwd,
-          },
-          { ref, cause, until, nowIso: nowIso(), nowMs: nowMs() },
-        );
-        return outcome.ok
-          ? { ok: true, data: outcome.data }
-          : {
+            : { ok: false, terminated: false };
+        },
+        appendPark: appendQueueParkRecord,
+        newEpisodeId: (target: string, stopCause: DispatchOperatorStopCause) =>
+          stopCause === "peak-window"
+            ? `peak-${target}-${newFenceToken()}`
+            : `pause-${stopCause}-${target}-${newFenceToken()}`,
+        profileGraceMsFor: peakProfileGraceMsFor,
+        killGraceMs: input.killGraceMs,
+        mainCheckout: cwd,
+        capsule: pauseCapsule,
+      });
+      const runStop = (ref: string, cause: DispatchOperatorStopCause, until: string | undefined) =>
+        executeDispatchStop(stopPorts(), {
+          ref,
+          cause,
+          ...(until === undefined ? {} : { until }),
+          nowIso: nowIso(),
+          nowMs: nowMs(),
+        });
+      return {
+        stop: async ({ ref, cause, until }) => {
+          const outcome = await runStop(ref, cause, until);
+          return outcome.ok
+            ? { ok: true, data: outcome.data }
+            : {
+                ok: false,
+                error: {
+                  kind: outcome.kind,
+                  code: outcome.code,
+                  ...(outcome.summary === undefined ? {} : { summary: outcome.summary }),
+                },
+              };
+        },
+        // GH-557 AC-03: every live lane is decided before any signal — a live
+        // change lock for the ref is `commit-in-flight`, a harness that
+        // declares no terminate capability (or whose stop stays unconfirmed)
+        // is `harness-cannot-preserve` — and only parkable lanes are signalled
+        // through the same ports the per-ref stop uses. The report carries
+        // exactly one entry per live lane after the decisions.
+        all: async ({ cause, until }) => {
+          const resolution = resolveProductionHarnessSettings();
+          if (!resolution.ok) {
+            return {
               ok: false,
               error: {
-                kind: outcome.kind,
-                code: outcome.code,
-                ...(outcome.summary === undefined ? {} : { summary: outcome.summary }),
+                kind: "input",
+                code: "input.value.rejected",
+                summary: `harness configuration rejected (${resolution.code})`,
               },
             };
-      },
-    });
+          }
+          const identity = resolveProductionRepository(undefined, { persist: false });
+          if (identity === undefined) {
+            return {
+              ok: false,
+              error: {
+                kind: "input",
+                code: "input.value.rejected",
+                summary: "repository identity is unresolvable",
+              },
+            };
+          }
+          const read = readDispatchLanes(store);
+          if (!read.ok) {
+            return {
+              ok: false,
+              error: { kind: "state", code: read.code },
+            };
+          }
+          // The product's live lanes: the newest record per ref under this
+          // checkout's identity that is active with a session identity.
+          const newestByRef = new Map<string, DispatchLaneRecord>();
+          for (const record of read.records) {
+            if (record.repository !== identity) continue;
+            newestByRef.set(record.ref, record);
+          }
+          const live = [...newestByRef.values()].filter(
+            (record) => record.state === "active" && record.sessionId.length > 0,
+          );
+          const decided = live.map((record) => {
+            const lockAgeMs = changeLockPort.ageMs(changeLockFilePath(hostRoot, record.ref));
+            if (lockAgeMs !== undefined && lockAgeMs <= CHANGE_LOCK_STALENESS_MS) {
+              return { record, decision: "commit-in-flight" as const };
+            }
+            if (harnessFor(record.harnessKind).terminate === undefined) {
+              return { record, decision: "harness-cannot-preserve" as const };
+            }
+            return { record, decision: "parkable" as const };
+          });
+          // GH-557 AC-03: every lane validates the same declared end against
+          // the single decision instant; RFIND-18: each lane's park stamp
+          // (`stoppedAt`, `evaluatedAt`, `graceDeadline`) is taken right before
+          // that lane's own stop.
+          const decidedAtMs = nowMs();
+          const lanes: DispatchStopAllLaneReport[] = [];
+          for (const entry of decided) {
+            if (entry.decision !== "parkable") {
+              lanes.push({ ref: entry.record.ref, outcome: entry.decision });
+              continue;
+            }
+            const outcome = await executeDispatchStop(stopPorts(), {
+              ref: entry.record.ref,
+              cause,
+              ...(until === undefined ? {} : { until }),
+              nowIso: nowIso(),
+              nowMs: nowMs(),
+              validationNowMs: decidedAtMs,
+            });
+            if (outcome.ok) {
+              lanes.push({
+                ref: entry.record.ref,
+                outcome: "parked",
+                episodeId: outcome.data.episodeId,
+                ...(outcome.data.capsule === undefined ? {} : { capsule: outcome.data.capsule }),
+              });
+            } else if (
+              outcome.code === "queue.precondition.unmet" &&
+              (outcome.summary ?? "").includes("state=unconfirmed-terminate")
+            ) {
+              lanes.push({ ref: entry.record.ref, outcome: "harness-cannot-preserve" });
+            } else {
+              lanes.push({
+                ref: entry.record.ref,
+                outcome: "refused",
+                ...(outcome.summary === undefined ? {} : { detail: outcome.summary }),
+              });
+            }
+          }
+          return {
+            ok: true,
+            data: {
+              query: "stop",
+              all: true,
+              cause,
+              ...(until === undefined ? {} : { until }),
+              lanes,
+            },
+          };
+        },
+      };
+    };
 
     const dispatchComposition = (
       settings: HarnessSettings,
@@ -14817,6 +15277,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
               },
               fenceToken: newFenceToken(),
               ownerHold: readOwnerHold(),
+              // GH-557 AC-04/AC-06: an automatic park recovery closes the
+              // pause with the same `window-end` `delivery.resumed` frame the
+              // run path writes (RFIND-15).
+              closePause: ({ record }) =>
+                appendPauseResumeFrame({
+                  record,
+                  resumedBy: "window-end",
+                  runId: `dispatch-recover-${record.ref}-${record.episodeId ?? "pause"}`,
+                  occurredAt: record.recoveredAt ?? record.recordedAt,
+                }),
             });
             if (!recovered.ok) {
               return {
@@ -14842,8 +15312,16 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           availabilityFor: productionPeakWatch.availabilityFor,
           seatsForLane: ({ profile }) => productionPeakWatch.seatsForProfile(profile),
           stop,
-          appendPark: appendParkRecord,
+          appendPark: appendParkRecordWithPauseFrame,
           appendRecovery: appendParkRecord,
+          // GH-557 AC-04/AC-05: the pause close frames — the owning
+          // invocation's window-end wait and the read-time routing close a
+          // lane-episode pause with exactly one `delivery.resumed` frame
+          // beside the recovered record, non-gating on a refused append.
+          appendResumeFrame: ({ record, resumedBy, runId }) => {
+            appendPauseResumeFrame({ record, resumedBy, runId });
+          },
+          takePauseDisclosureWarnings,
           holdActive: () => readOwnerHold().active === true,
           newEpisodeId: (ref: string) => `peak-${ref}-${newFenceToken()}`,
           branch: () => dispatchBaseBranch,
@@ -15175,6 +15653,37 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
             killGraceMs: resolution.killGraceMs,
             terminate: harnessFor(resolution.settings.kind).terminate,
           }).stop(input);
+        },
+        // GH-557 AC-03: the --all enumeration rides the same composition, so
+        // the operator surface carries it beside the per-ref stop.
+        all: async (input) => {
+          const resolution = resolveProductionHarnessSettings();
+          if (!resolution.ok) {
+            return {
+              ok: false,
+              error: {
+                kind: "input",
+                code: "input.value.rejected",
+                summary: `harness configuration rejected (${resolution.code})`,
+              },
+            };
+          }
+          const stopRuntime = composeStopRuntime({
+            killGraceMs: resolution.killGraceMs,
+            terminate: harnessFor(resolution.settings.kind).terminate,
+          });
+          const stopAll = stopRuntime.all;
+          if (stopAll === undefined) {
+            return {
+              ok: false,
+              error: {
+                kind: "input",
+                code: "input.value.rejected",
+                summary: "the --all enumeration is not wired in this composition",
+              },
+            };
+          }
+          return stopAll(input);
         },
       },
       // The operator read surfaces (GH-354 DEC-7): the same single store, a
@@ -19026,6 +19535,13 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
           return [];
         }
       },
+      // GH-557 AC-02: the open pause read from the change's own capsule
+      // frames; a torn or absent capsule adds no line and never refuses.
+      readOpenPause: (changeRef) => {
+        const events = readChangeEvents(changeRef);
+        if (!events.ok) return undefined;
+        return openPauseOfFrames(events.events);
+      },
       // GH-436 DEC-17, AC-32: the brief reports the fetch rate per role and
       // phase and the served-read amplification from the host-local store. Both
       // are reported signals against their targets, never a gate; a missing or
@@ -20605,6 +21121,9 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
       },
       vault: obligationEvidenceVault,
     };
+    // GH-442: the retro conflict audit's single current invocation repository
+    // identity, resolved read-only (never persisted) at composition time.
+    const auditRepository = resolveProductionRepository(undefined, { persist: false });
     const configured: ConfigProgramOptions = {
       workingName: facts.workingName,
       environment,
@@ -21106,6 +21625,10 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         fs: { ...nodeFileSystemFacts(), list: (path) => readdirSync(path) },
         clock: { nowMs },
         readResources: readProductionResources,
+        readParks: () => {
+          const read = readQueueParks(store);
+          return read.ok ? { ok: true, records: read.records } : { ok: false, reason: read.reason };
+        },
       },
       retro: {
         store,
@@ -21119,6 +21642,64 @@ export const createProductionComposer = (facts: ProductionCompositionFacts): Ent
         newActionId: () => globalThis.crypto.randomUUID(),
         newClosureId: () => globalThis.crypto.randomUUID(),
         newFenceToken,
+        conflicts: {
+          landedRequestsSince: async (sinceIso) => {
+            const discovered = await archiveDiscoveryAll(sinceIso);
+            return discovered.ok
+              ? {
+                  ok: true as const,
+                  items: discovered.items,
+                  truncated: discovered.truncated,
+                }
+              : { ok: false as const, code: discovered.code, detail: "discovery failed" };
+          },
+          readStoredContractAt: async (input) => {
+            const listing = processGitRunner(
+              "git",
+              ["ls-tree", "-r", "--name-only", input.headSha, "doc/changes"],
+              { cwd },
+            );
+            if (listing.status !== 0) {
+              return {
+                ok: false as const,
+                reason: "read-failed" as const,
+                detail: "ls-tree failed",
+              };
+            }
+            const suffix = `chg-${input.changeRef}-contract.yaml`;
+            const path = listing.stdout
+              .split("\n")
+              .map((entry) => entry.trim())
+              .find((entry) => entry.endsWith(suffix) && entry.includes(`--${input.changeRef}--`));
+            if (path === undefined) {
+              return { ok: false as const, reason: "record-missing" as const };
+            }
+            const blob = processGitRunner("git", ["cat-file", "blob", `${input.headSha}:${path}`], {
+              cwd,
+            });
+            if (blob.status !== 0) {
+              return {
+                ok: false as const,
+                reason: "read-failed" as const,
+                detail: `cat-file exited ${String(blob.status)}`,
+              };
+            }
+            if (Buffer.byteLength(blob.stdout, "utf8") > CONTRACT_MAX_BYTES) {
+              return { ok: false as const, reason: "over-cap" as const };
+            }
+            return { ok: true as const, text: blob.stdout };
+          },
+          readLandedDiff: createGitLandedDiffReadPort({ cwd }).readLandedDiff,
+          resolveCommitDate: (ref) => {
+            if (ref.trim().length === 0 || ref.trim().startsWith("-")) return undefined;
+            const read = processGitRunner("git", ["show", "-s", "--format=%cI", ref], { cwd });
+            if (read.status !== 0) return undefined;
+            const parsed = Date.parse(read.stdout.trim());
+            return Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString();
+          },
+          lockTable: async () => resolveLockClassesRead(await readLockClassesAtBase()).table,
+          ...(auditRepository === undefined ? {} : { repository: auditRepository }),
+        },
         readContext: (changeRef) => {
           const resolution = resolveProductionHarnessSettings();
           if (!resolution.ok) {

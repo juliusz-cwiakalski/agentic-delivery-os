@@ -23,6 +23,7 @@ import { type CeremonySeedRun, inWindowCeremonies, seedCeremony } from "./ceremo
 import { type BurnRateConfigInput, burnRateConfig } from "./config";
 import { type CiObservationInput, corpusDocument, type EvidenceInput } from "./corpus";
 import {
+  type MetricsParksRead,
   DAY_MS,
   METRICS_NOW_MS,
   METRICS_REF,
@@ -37,6 +38,7 @@ export type MetricsCaseOptions = {
   readonly activeRef?: string | null;
   readonly config?: string;
   readonly configInput?: BurnRateConfigInput;
+  readonly readParks?: MetricsParksRead;
   readonly omitConfig?: boolean;
   readonly baseline?: string;
   readonly omitBaseline?: boolean;
@@ -94,6 +96,7 @@ export const makeMetricsCase = (options: MetricsCaseOptions = {}): MetricsFixtur
     activeRef: options.activeRef === undefined ? METRICS_REF : options.activeRef,
     ...(options.nowMs === undefined ? {} : { nowMs: options.nowMs }),
     ...(options.resources === undefined ? {} : { readResources: options.resources }),
+    ...(options.readParks === undefined ? {} : { readParks: options.readParks }),
   });
   if (options.omitConfig !== true) {
     fixture.setConfig(options.config ?? burnRateConfig(options.configInput ?? {}));

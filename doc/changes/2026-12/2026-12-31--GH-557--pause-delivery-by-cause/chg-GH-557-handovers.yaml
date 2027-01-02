@@ -1,0 +1,16 @@
+schemaVersion: "change.handover.v1"
+changeRef: "GH-557"
+revision: 1
+generatedBy: "step handover"
+handovers:
+  - phase: "PH-05"
+    done:
+      - "S01 brief open pause rendered (15 pass)"
+      - "S02 lanes openPause and parkedMs (26 pass)"
+      - "S03 metrics wait section (28 pass)"
+    deviations:
+      - "acceptance 11/14, three fixture defects, to PM"
+      - "queue release append restored, pins extended"
+    openRisks: []
+    nextInputs: []
+    evidence: []

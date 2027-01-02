@@ -916,7 +916,9 @@ describe("GH-567 TC-08 the engineering docs, TDR amendment, index row and change
     }
     const lifecycle = gh567FrontMatter(read("doc/guides/change-lifecycle.md"));
     expect(lifecycle.includes('"GH-567"')).toBe(true);
-    expect(lifecycle).toContain("last_updated: 2026-12-29");
+    // GH-442 re-reconciled the guide (2027-01-01) after the GH-567 amendment;
+    // the GH-567 tokens stay pinned beside the newer date.
+    expect(lifecycle).toContain("last_updated: 2027-01-01");
     expect(read("doc/spec/features/feature-harness-adapters.md")).toContain(
       "last_updated: 2026-12-29",
     );
@@ -1006,11 +1008,7 @@ const GH468_DOC_TOKENS = [
   "guarantees the session-visible error, not that the underlying work stopped",
 ] as const;
 const GH468_EXTRA_TOKENS: Readonly<Record<string, readonly string[]>> = {
-  ".opencode/README.md": [
-    "LANE_BOUNDARY(GH-468)",
-    "LANE_TOOL_CALL_BOUND(GH-468)",
-    "no list tool",
-  ],
+  ".opencode/README.md": ["LANE_BOUNDARY(GH-468)", "LANE_TOOL_CALL_BOUND(GH-468)", "no list tool"],
   "doc/spec/features/feature-harness-adapters.md": [
     "LANE_BOUNDARY(GH-468)",
     "LANE_TOOL_CALL_BOUND(GH-468)",
@@ -1060,10 +1058,7 @@ const GH468_EXTRA_TOKENS: Readonly<Record<string, readonly string[]>> = {
     "symlink",
     "native code",
   ],
-  "doc/guides/migrating-to-per-repository-state.md": [
-    "LANE_BOUNDARY(GH-468)",
-    "Plugin API v2",
-  ],
+  "doc/guides/migrating-to-per-repository-state.md": ["LANE_BOUNDARY(GH-468)", "Plugin API v2"],
   "doc/guides/local-install.md": [
     "Plugin API v2",
     "not installed by the installer",

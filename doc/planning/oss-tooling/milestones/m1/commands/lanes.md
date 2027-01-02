@@ -3,7 +3,8 @@
 Status: shipped by GH-237 (M1-S17); `--watch` is accepted by GH-238 (M1-S18);
 the lane-scoped held state and bounded held block are delivered by GH-568;
 the additive `switched` lane fact and the lane seat-switch/park causes are
-delivered by GH-421 (TDR-0103).
+delivered by GH-421 (TDR-0103); the `parked:maintenance` cause, the open-pause
+fact and parked time are delivered by GH-557.
 
 ## NAME
 
@@ -43,7 +44,8 @@ Text: one line per lane with state and reason. Envelope `data` (schema
 `delivery.lanes.v1`): `lanes[]` (`id`, `ref`, `state`, `reason`, `lease`,
 `leaseScope`, `restarts`, `amplification`, `amplificationWarning`,
 `weightClass`, and the additive optional `leaseHolder`, `worktreePath`, `until`,
-`behind`, `held`, `seatBounds`, `seats`, `seatVerification`, and `switched`),
+`behind`, `held`, `seatBounds`, `seats`, `seatVerification`, `switched`,
+`openPause`, and `parkedMs`),
 `findings[]`,
 `degraded[]`, `truncated`, and `counts` (including `counts.held`, counting only
 lanes in state held).
@@ -64,7 +66,15 @@ profile, substituted, bound provider). It is absent, byte-identically, when no
 switch is open. A lane parked with cause `peak-window`, `quota-exhausted`, or
 `balance-below-floor` renders `parked:<cause>`; `balance-below-floor` carries
 no expiry (`until` absent), while `quota-exhausted` carries its limit reset as
-`until`.
+`until`. The closed nine-cause park vocabulary also renders
+`parked:owner-hold` (no expiry) and `parked:maintenance` (its operator-declared
+end as `until`, written by `dispatch stop --cause maintenance --until <iso>`).
+A lane with an open pause carries the additive optional `openPause` fact
+(`cause`, `startedAt`, optional `until` where the park declares an end) and
+`parkedMs` whole milliseconds from the pause start to the fold's clock for
+every cause; the human line appends
+`openPause=<cause>@<startedAt>[ until=<iso>]` and `parkedMs=<n>`, and both are
+absent with no open pause.
 
 `behind` is the additive advisory boolean (GH-412): `true` when the lane's branch
 does not contain the base head its newest `dispatch.lane-sync` record fetched (and
@@ -166,14 +176,15 @@ $ <binary> lanes list --watch --json
 economics view. Lane identity is the canonical work-item ref. The closed state
 set is `delivering`, `idle-with-reason`, `parked`, `merge-ready`, `in-review`,
 `failed`, `held`; an idle reason is a declared token (including `lease-held`),
-and a parked reason is `parked:<cause>` over the closed cause set. The lane
+and a parked reason is `parked:<cause>` over the closed nine-cause set,
+including `parked:maintenance` (GH-557). The lane
 state held is the lane-scoped held-landing state and never changes the queue
 entry state held. Each lane carries its lease holder
 and scope when held, `restarts` and `amplification` from the delivered economics
 fold (`null` plus a warning when underivable), its weight class, and the additive
 optional `leaseHolder`, `worktreePath`, `until`, `behind`, `held`, `seatBounds`,
-`seats`, `seatVerification`, and `switched` facts (GH-412, GH-422, GH-568,
-GH-421).
+`seats`, `seatVerification`, `switched`, `openPause`, and `parkedMs` facts
+(GH-412, GH-422, GH-568, GH-421, GH-557).
 
 Machine envelope: `lanes[]`, `findings[]`, `degraded[]`, `truncated`, `counts`.
 An empty queue is an explicit observed-empty with counts. `show` returns one

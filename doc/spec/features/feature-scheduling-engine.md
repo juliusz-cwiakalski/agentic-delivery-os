@@ -6,9 +6,9 @@ created: 2026-11-07
 last_updated: 2026-12-29
 owners: ["engineering"]
 service: delivery-os
-summary: "The daemon-free scheduling engine: one fenced, replay-idempotent queue graph; per-member entries for a cross-repository change keyed by the derived `<canonicalChangeRef>@<repoKey>` ref with one lane per member, per-member dependency edges, release, and landing removal, and the landed-ref release of a standing `peak-window` park at the merge command edge, and the additive `data.members[]` on `queue add`; readiness re-derived on the delivered six-condition model with scheduler sources; a global owner-hold gate that outranks parks and provider windows; repo-exclusive and per-lane (`worktree`) leases with a fence-token claim, release, evidence-only capacity release and quarantined stale lane capacity (a stale same-ref lane lease under another holder is never taken over on timeout and stays counted against the cap), under the per-repository lane cap that counts every repository lease for other refs including stale and quarantined ones until confirmed-finish, kernel-identity-absence, service-manager-report or external-operation provider evidence releases it, and the declared budget; build weight as a per-runner resource class; producer-before-consumer batching with a producer-bound deploy-verified gate; a declared total precedence in which closing beats opening; parks with per-type recheck, a durable clear-observed marker, recovery incidents, and the classified stuck finding, over the closed eight-cause park vocabulary (`peak-window`, `owner-hold`, `quota-exhausted` and `balance-below-floor` as lane-watch causes, and the supervised-stall cause `liveness-stall` riding the delivered condition types, battery-written only and refused by name on the operator path); the complete queue lifecycle — reason-bearing append-only removal whose append position decides presence, the `dep add`/`dep remove` edge grammar, the per-ref single-flight admission refusal that names the holder at the envelope root, and bounded tracker-truth reconciliation; the queue and lanes command surfaces with bounded payloads, closed vocabularies, truthful daemon-down degradation, the `peakEnforcement` machine read, the additive `leaseHolder`, `until`, `worktreePath`, `behind`, `seatBounds`, and per-seat read fields, and truthful read-surface exits, with `queue list`, `queue add` and `lanes list` reading only `queue.`, `dispatch.*` and `daemon.*` family prefixes over the live resident state service; and the additive record kinds, error rows, collector ids, and typed configuration branch, all synchronized in-change; seven proof-backed integrity properties (claim, park, reconcile, CRUD, reason-bearing removal, single-flight, append-position presence) each with a declared control and no behaviour widening; the typed dispatch engine claims and releases a per-lane lease for one-shot execution, and the GH-686 provisioning-lane admission arm (a provisioning live lane is a live lease whose ref has no durable `dispatch.lane` record and no durable `dispatch.lane-worktree` record yet, or a newly claimed live lease whose `acquiredAt` is later than the newest durable record's `recordedAt` and whose recorded worktree path is absent on disk while re-provisioning runs; live-scope precedence lets the newest `dispatch.lane` record decide — a `worktreePath` reads that worktree and a pathless record reads the invoking checkout regardless of any `dispatch.lane-worktree` record — else the newest pre-session `dispatch.lane-worktree` record's `worktreePath`; the provisioning lane is re-resolved outside the fence through the bounded `claim-fence` wait within `queue.lease-ttl` 90 000 ms, admitted by resolved overlap once readable, and refused `; scope:unresolved; ref:<ref>; cause:retry-exhausted` at the bound while a genuinely unreadable existing lane still fails closed `scope:unreadable; ref:<ref>` (the absent-record arm requires a readable empty durable ledger: a failed or torn `dispatch.lane` ledger read, or a failed or torn `dispatch.lane-worktree` ledger read when no `dispatch.lane` record exists for the ref, is not an absent record and fails a fresh dispatch closed at once with `scope:unreadable; ref:<ref>` and zero `claim-fence` waits; a decisive `dispatch.lane` record is read alone so a failed or torn `dispatch.lane-worktree` ledger read never overrides it, and a resuming lane keeps its `queue.lease-conflict` overlap refusal on a readable decisive record while still tolerating another lane's genuinely unreadable or provisioning record))."
+summary: "The daemon-free scheduling engine: one fenced, replay-idempotent queue graph; per-member entries for a cross-repository change keyed by the derived `<canonicalChangeRef>@<repoKey>` ref with one lane per member, per-member dependency edges, release, and landing removal, and the landed-ref release of a standing `peak-window` park at the merge command edge, and the additive `data.members[]` on `queue add`; readiness re-derived on the delivered six-condition model with scheduler sources; a global owner-hold gate that outranks parks and provider windows; repo-exclusive and per-lane (`worktree`) leases with a fence-token claim, release, evidence-only capacity release and quarantined stale lane capacity (a stale same-ref lane lease under another holder is never taken over on timeout and stays counted against the cap), under the per-repository lane cap that counts every repository lease for other refs including stale and quarantined ones until confirmed-finish, kernel-identity-absence, service-manager-report or external-operation provider evidence releases it, and the declared budget; build weight as a per-runner resource class; producer-before-consumer batching with a producer-bound deploy-verified gate; a declared total precedence in which closing beats opening; parks with per-type recheck, a durable clear-observed marker, recovery incidents, and the classified stuck finding, over the closed nine-cause park vocabulary (`peak-window`, `owner-hold`, `quota-exhausted` and `balance-below-floor` and the `maintenance` ninth cause as lane-watch causes, the supervised-stall cause `liveness-stall` riding the delivered condition types, battery-written only and refused by name on the operator path, and `maintenance` riding the expiry-carrying `provider-window` condition with `until` at the operator-declared end and refused by name on the operator release path); the complete queue lifecycle — reason-bearing append-only removal whose append position decides presence, the `dep add`/`dep remove` edge grammar, the per-ref single-flight admission refusal that names the holder at the envelope root, and bounded tracker-truth reconciliation; the queue and lanes command surfaces with bounded payloads, closed vocabularies, truthful daemon-down degradation, the `peakEnforcement` machine read, the additive `leaseHolder`, `until`, `worktreePath`, `behind`, `seatBounds`, `openPause`, `parkedMs`, and per-seat read fields, and truthful read-surface exits, with `queue list`, `queue add` and `lanes list` reading only `queue.`, `dispatch.*` and `daemon.*` family prefixes over the live resident state service; and the additive record kinds, error rows, collector ids, and typed configuration branch, all synchronized in-change; seven proof-backed integrity properties (claim, park, reconcile, CRUD, reason-bearing removal, single-flight, append-position presence) each with a declared control and no behaviour widening; the typed dispatch engine claims and releases a per-lane lease for one-shot execution, and the GH-686 provisioning-lane admission arm (a provisioning live lane is a live lease whose ref has no durable `dispatch.lane` record and no durable `dispatch.lane-worktree` record yet, or a newly claimed live lease whose `acquiredAt` is later than the newest durable record's `recordedAt` and whose recorded worktree path is absent on disk while re-provisioning runs; live-scope precedence lets the newest `dispatch.lane` record decide — a `worktreePath` reads that worktree and a pathless record reads the invoking checkout regardless of any `dispatch.lane-worktree` record — else the newest pre-session `dispatch.lane-worktree` record's `worktreePath`; the provisioning lane is re-resolved outside the fence through the bounded `claim-fence` wait within `queue.lease-ttl` 90 000 ms, admitted by resolved overlap once readable, and refused `; scope:unresolved; ref:<ref>; cause:retry-exhausted` at the bound while a genuinely unreadable existing lane still fails closed `scope:unreadable; ref:<ref>` (the absent-record arm requires a readable empty durable ledger: a failed or torn `dispatch.lane` ledger read, or a failed or torn `dispatch.lane-worktree` ledger read when no `dispatch.lane` record exists for the ref, is not an absent record and fails a fresh dispatch closed at once with `scope:unreadable; ref:<ref>` and zero `claim-fence` waits; a decisive `dispatch.lane` record is read alone so a failed or torn `dispatch.lane-worktree` ledger read never overrides it, and a resuming lane keeps its `queue.lease-conflict` overlap refusal on a readable decisive record while still tolerating another lane's genuinely unreadable or provisioning record))."
 links:
-  related_changes: ["GH-435", "GH-237", "GH-176", "GH-222", "GH-225", "GH-226", "GH-235", "GH-182", "GH-240", "GH-238", "GH-242", "GH-239", "GH-273", "GH-280", "GH-286", "GH-288", "GH-292", "GH-294", "GH-295", "GH-309", "GH-310", "GH-297", "GH-347", "GH-349", "GH-404", "GH-410", "GH-412", "GH-413", "GH-417", "GH-422", "GH-436", "GH-495", "GH-531", "GH-541", "GH-545", "GH-568", "GH-585", "GH-611", "GH-596", "GH-659", "GH-686", "GH-421"]
+  related_changes: ["GH-435", "GH-237", "GH-176", "GH-222", "GH-225", "GH-226", "GH-235", "GH-182", "GH-240", "GH-238", "GH-242", "GH-239", "GH-273", "GH-280", "GH-286", "GH-288", "GH-292", "GH-294", "GH-295", "GH-309", "GH-310", "GH-297", "GH-347", "GH-349", "GH-404", "GH-410", "GH-412", "GH-413", "GH-417", "GH-422", "GH-436", "GH-495", "GH-531", "GH-541", "GH-545", "GH-568", "GH-585", "GH-611", "GH-596", "GH-659", "GH-686", "GH-421", "GH-557"]
   related_decisions: ["ADR-0003", "TDR-0005", "ODR-0003", "TDR-0026", "TDR-0027", "TDR-0030", "TDR-0050", "TDR-0080", "TDR-0082", "TDR-0097", "TDR-0103"]
   contracts:
     - "packages/core/src/contracts/queue.ts"
@@ -146,7 +146,16 @@ than discovering work by hand.
 - **Release and park under one fence.** `queue release <ref> [--holder <id>]
   [--park <cause>] [--until <iso>]` releases the recorded holder's lease;
   releasing when no lease exists is an explicit idempotent `noop`, and releasing
-  another holder's live lease refuses `queue.lease-conflict`. When a park cause
+  another holder's live lease refuses `queue.lease-conflict`. In the operator
+  composition the release also closes a standing lane-episode pause in the same
+  fenced write: the recovered record lands with the pause-close producer's one
+  `delivery.resumed` frame (`resumedBy: operator`), the close proceeds even when
+  no live lease remains (the delivered `noop` lease answer), and a holder
+  mismatch closes the standing pause first and still answers the delivered
+  `queue.lease-conflict` refusal rather than a `noop`; a failed pause-frame
+  append is non-gating and disclosed beside the unchanged release outcome
+  through the additive `capsule` disclosure member, which rides the release
+  outcome when a producer closed a pause. When a park cause
   is named, the park record is appended first and the lease release second,
   both under one fenced handle. A failed park append lands nothing; a failed
   lease-release append withdraws the already-appended park with a compensating
@@ -158,8 +167,10 @@ than discovering work by hand.
   invocation rejection at exit 1 that appends nothing. The supervised-stall
   cause `liveness-stall` is battery-written only: the operator path refuses
   `queue release --park liveness-stall` by name before any read or write,
-  whatever flags accompany it, so the operator-writable cause set is the five
-  delivered causes.
+  whatever flags accompany it, so the `queue release --park` grammar admits the seven operator-writable causes
+  (`provider-window`, `provider-quota`, `preempted-for-close-item`,
+  `peak-window`, `owner-hold`, `quota-exhausted`, `balance-below-floor`) and
+  refuses `liveness-stall` and `maintenance` by name before any read or write.
 - **Weight as a resource class.** A validated plan that omits `weightClass`
   resolves to `standard`; a declared-but-unrecognized value resolves to `heavy`;
   an invalid, unreadable, or absent plan resolves to `heavy` with named source
@@ -199,15 +210,17 @@ than discovering work by hand.
 - **Parks with exact resume.** Condition types are `provider-window`,
   `provider-quota`, and `preemption`; causes are `provider-window`,
   `provider-quota`, `preempted-for-close-item`, `peak-window`, `owner-hold`,
-  `liveness-stall`, `quota-exhausted`, and `balance-below-floor`, mapped onto
+  `liveness-stall`, `quota-exhausted`, `balance-below-floor`, and the ninth cause
+  `maintenance`, mapped onto
   the condition types by the declared cause-to-type pairs — `peak-window`,
-  `quota-exhausted` (until the limit reset) and the supervised-stall cause
+  `quota-exhausted` (until the limit reset), `maintenance` (until the
+  operator-declared end) and the supervised-stall cause
   `liveness-stall` ride the existing expiry-carrying `provider-window` condition
   type, `balance-below-floor` rides the no-expiry `provider-quota` condition type
   (no automatic resume, a classified stop naming the top-up), and `owner-hold`
-  rides the read-time `preemption` type, so `provider-window` carries four
+  rides the read-time `preemption` type, so `provider-window` carries five
   causes, `provider-quota` two, and `preemption` two, and the pairing is not
-  injective (no duplicate cause, no silent rename; GH-421). A window clears at its absolute expiry,
+  injective (no duplicate cause, no silent rename; GH-421, GH-557). A window clears at its absolute expiry,
   quota clears when the provider is observed
   available, preemption clears when the repository is observed with no held
   lease and the entry is ready again, and a `peak-window` park clears at its
@@ -258,7 +271,10 @@ than discovering work by hand.
   `fallback.invocation` in both the edge and the command layer. The
   supervised-stall cause `liveness-stall` is refused by name on the operator
   path as battery-written only, with or without `--until`, before any read or
-  write. An absent `--until`, or an `--until` paired with a cause that carries
+  write, and the `maintenance` cause is refused by name with
+  `input.value.rejected` in both the command layer and the mirrored edge runtime
+  on the same release grammar before any read or write because only
+  `dispatch stop --cause maintenance --until <iso>` writes it. An absent `--until`, or an `--until` paired with a cause that carries
   no expiry, is refused and appends nothing. The `supervise` battery's
   supervised-stall writer is the only writer of a `liveness-stall` park, and it
   always records a non-null `until` at the stall recheck horizon; both append
@@ -267,13 +283,24 @@ than discovering work by hand.
   append-only ledger ([Supervise](feature-supervise.md)). An
   `owner-hold` park's expiry is a declared classified
   absence: the hold is a read-time gate with no expiry, the record carries no
-  `until`, and the invoked `queue release --park owner-hold` command is the one
-  writer of an owner-hold park record — the hold itself writes none. A
+  `until`, and `queue release --park owner-hold` and `dispatch stop <ref>
+  --cause owner-hold` write owner-hold park records — the hold itself writes
+  none, and an owner-hold park is never resumed automatically. The
+  `maintenance` lane park is written by `dispatch stop <ref> --cause
+  maintenance --until <iso>` (or its `--all` form) on the expiry-carrying
+  `provider-window` condition with `until` at the declared end, and resumes at
+  that end through the delivered preservation-routed resume; a daemon that
+  starts after the end resumes a lane parked for it. A
   `peak-window` park written by the daemon's watch, by the dispatch-owned watch,
   or by `dispatch stop <ref>` carries the complete episode frame (episode id,
   grace deadline, stop instant, preservation classification); only the operator
   release writer stamps the minimal frame, so the same cause has two declared
-  writer shapes ([Provider Peak Pausing](feature-peak-pausing.md)).
+  writer shapes ([Provider Peak Pausing](feature-peak-pausing.md)). The mutating
+  park-recovery pass closes each recovered lane-episode pause with one
+  `delivery.resumed` frame (`resumedBy: window-end`) through the composed close
+  producer, non-gating and disclosed through the owning invocation's warnings;
+  the daemon-start park recovery (`runDaemonStartParkRecovery`, run once on
+  daemon start after reconciliation) closes with `resumedBy: daemon-recovery`.
 - **One declared total order.** Hard exclusions (readiness, dependency/deploy,
   parks, per-pass single-flight, weight) remove candidates; ordering applies rank
   class,
@@ -331,9 +358,15 @@ than discovering work by hand.
   `dispatch.seat-binding` record). The closed state set is `delivering`, `idle-with-reason`, `parked`,
   `merge-ready`, `in-review`, `failed`; an idle lane always carries a declared
   reason token, and a parked lane carries `parked:<cause>` over the closed
-  eight-cause set (`provider-window`, `provider-quota`,
+  nine-cause set (`provider-window`, `provider-quota`,
   `preempted-for-close-item`, `peak-window`, `owner-hold`, `liveness-stall`,
-  `quota-exhausted`, `balance-below-floor`). A lane with an open seat switch
+  `quota-exhausted`, `balance-below-floor`, `maintenance`). A lane with an open
+  pause carries the additive optional `openPause` fact (`cause`, `startedAt`,
+  optional `until` where the park declares an end) for every cause including
+  `parked:maintenance`, and `parkedMs` whole milliseconds from the pause start
+  to the fold's clock; the human line appends
+  `openPause=<cause>@<startedAt>[ until=<iso>]` and `parkedMs=<n>`, and both are
+  absent with no open pause or a supplied clock, rendering byte-identically. A lane with an open seat switch
   carries an additive optional `switched` fact with its current effective seats
   (seat, provider, model, profile, substituted, bound provider) derived from open
   `seatSwitches` entries on the newest `dispatch.lane` or `daemon.lane` record,
@@ -503,7 +536,7 @@ than discovering work by hand.
 
 ## Dispatch gate-stop stop reasons (GH-596, TDR-0097)
 
-The dispatch lane's gate-stop vocabulary is separate from the queue park vocabulary: `dispatch.lane` stop fields use `stopCause` and `parkReason` with the closed values `environmental` or `non-environmental`, have no `parked:` prefix, and are separate from `QueueParkedReason` and `STATUS_LANE_PARK_REASONS`; they are never accepted by queue `parked:` parsers or projected into queue blocking reasons, and the closed eight-cause queue park set and its `parked:<cause>` grammar stay unchanged in shape (GH-421 appends `quota-exhausted` and `balance-below-floor` after the delivered six). The stop is not a queue park: a continuing environmental gate stop below the bound appends one active stop record (`state: "active"` `dispatch.lane`) with no token and no outcome, `eligibleAt: { hostLoadBelow, coolDownUntil }` and lane-scoped `readmissionCount`; a non-environmental stop records `non-environmental` with no `eligibleAt` and ends as delivered. TDR-0097 amends TDR-0052 C-1/DC-2 and TDR-0049 DC-2 by scoped supersession: a clean session exit stays terminal except a gates-state stop classified through `recordedGateOutcomeOf` from a failed `RecordedGateOutcome` quality-gates outcome (`QUALITY_GATES_GATE_SET` or colon-prefixed) at the lane head recorded after the gate-stop reference instant captured from the injected clock before every harness call, spawn or resume (a composition supplying no instant selects none; environmental classification is `aggregate-check-timed-out` or word-bounded `timeout`/`timed-out`/`load`, with the measured reach 15 timed-out versus 7 failed on 2026-12-17 and 0 versus 8 on 2026-12-18, so load-induced `aggregate-check-failed` waits for a prompt). The eligible-at condition is host load strictly below `lane.environmental-load-threshold` (default 4; the production host-load reader reads the absolute 1-minute load average from `node:os.loadavg()[0]`) or `lane.environmental-cool-down` (default 300000 ms) elapsed; under the two-re-admission bound the engine re-admits the recorded session with the lifecycle prompt at most twice while renewing the lease in the wait at `min(lane.liveness-interval, floor(queue.lease-ttl / 2))` and starting no gate battery; a third environmental stop publishes one typed blocker question instead of a third re-admission. A re-admission is not a restart: it appends no `economics.restart`, consumes no restart ordinal and is not bound by `lane.restart-budget`; `dispatch status` exposes the additive `gateStop` fact from the newest lane record.
+The dispatch lane's gate-stop vocabulary is separate from the queue park vocabulary: `dispatch.lane` stop fields use `stopCause` and `parkReason` with the closed values `environmental` or `non-environmental`, have no `parked:` prefix, and are separate from `QueueParkedReason` and `STATUS_LANE_PARK_REASONS`; they are never accepted by queue `parked:` parsers or projected into queue blocking reasons, and the closed nine-cause queue park set and its `parked:<cause>` grammar carry the declared nine causes `provider-window`, `provider-quota`, `preempted-for-close-item`, `peak-window`, `owner-hold`, `liveness-stall`, `quota-exhausted`, `balance-below-floor` and `maintenance` (GH-421, GH-557). The stop is not a queue park: a continuing environmental gate stop below the bound appends one active stop record (`state: "active"` `dispatch.lane`) with no token and no outcome, `eligibleAt: { hostLoadBelow, coolDownUntil }` and lane-scoped `readmissionCount`; a non-environmental stop records `non-environmental` with no `eligibleAt` and ends as delivered. TDR-0097 amends TDR-0052 C-1/DC-2 and TDR-0049 DC-2 by scoped supersession: a clean session exit stays terminal except a gates-state stop classified through `recordedGateOutcomeOf` from a failed `RecordedGateOutcome` quality-gates outcome (`QUALITY_GATES_GATE_SET` or colon-prefixed) at the lane head recorded after the gate-stop reference instant captured from the injected clock before every harness call, spawn or resume (a composition supplying no instant selects none; environmental classification is `aggregate-check-timed-out` or word-bounded `timeout`/`timed-out`/`load`, with the measured reach 15 timed-out versus 7 failed on 2026-12-17 and 0 versus 8 on 2026-12-18, so load-induced `aggregate-check-failed` waits for a prompt). The eligible-at condition is host load strictly below `lane.environmental-load-threshold` (default 4; the production host-load reader reads the absolute 1-minute load average from `node:os.loadavg()[0]`) or `lane.environmental-cool-down` (default 300000 ms) elapsed; under the two-re-admission bound the engine re-admits the recorded session with the lifecycle prompt at most twice while renewing the lease in the wait at `min(lane.liveness-interval, floor(queue.lease-ttl / 2))` and starting no gate battery; a third environmental stop publishes one typed blocker question instead of a third re-admission. A re-admission is not a restart: it appends no `economics.restart`, consumes no restart ordinal and is not bound by `lane.restart-budget`; `dispatch status` exposes the additive `gateStop` fact from the newest lane record.
 
 ## Owner hold
 
@@ -551,13 +584,16 @@ none of them consults the hold.
 
 Explicit boundaries: the hold is a read-time gate and appends no record of its
 own — no recovery state, no park condition type, no state record kind, and no
-seventh queue-ready condition. The `owner-hold` **park cause** exists for the operator-invoked
-`queue release --park owner-hold`: its record carries no `until` (a declared
-classified absence, because the hold has no expiry), and the invoked command is
-its one writer — the hold never writes a park record, and neither the
-peak-window watcher nor the window-end resume path creates a synthetic
-owner-hold park; while the hold is active, resume admission refuses
-`queue.precondition.unmet` with reason `owner-hold` and appends nothing. The
+seventh queue-ready condition. The `owner-hold` **park cause** is written by the operator-invoked
+`queue release --park owner-hold` and by the widened `dispatch stop <ref>
+--cause owner-hold` command: its record carries no `until` (a declared
+classified absence, because the hold has no expiry), and the hold itself
+never writes a park record — neither the peak-window watcher nor the
+window-end resume path creates a synthetic owner-hold park; while the hold is
+active, resume admission refuses `queue.precondition.unmet` with reason
+`owner-hold` and appends nothing, and an owner-hold park is closed only by the
+operator's explicit resume (`queue release <ref>`), with `resumedBy:
+operator` on the capsule resume frame. The
 gate adds exactly one lane/blocking reason, `owner-hold`, pinned by exact
 two-way ordered equality against the closed-set fixture, and the lanes
 `parked:<cause>` projection renders `parked:owner-hold` for the command-written
@@ -758,10 +794,12 @@ run path keeps the lease live for the whole run and park through the delivered
 renewal path at `min(lane.liveness-interval, queue.lease-ttl / 2)`, so a running
 lane stays single-flight across every TTL boundary; a second dispatch of the same
 work item while the lane runs is refused `queue.single-flight` with the live
-holder. While an un-expired standing lane peak park (`peak-window`, `quota-exhausted`
-or `balance-below-floor`) holds the ref, a resume or re-dispatch is refused
+holder. While an un-expired standing lane park (`peak-window`, `quota-exhausted`
+or `balance-below-floor`) or a standing `owner-hold` park (which has no end) holds
+the ref, a resume or re-dispatch is refused
 `dispatch.resume-parked` at exit 2 at resume admission, before the lease claim,
-and writes nothing ([Dispatch
+and writes nothing, the `owner-hold` summary naming the operator resume
+`queue release <ref> --holder <operator>` ([Dispatch
 Engine](feature-dispatch-engine.md#lane-lease-and-admission),
 [TDR-0078](../../decisions/TDR-0078-lease-heartbeat-amends-tdr-0050.md)). After a
 renewal outage longer than the TTL the earlier invocation's next renewal is the
@@ -976,7 +1014,8 @@ caused by the serialized byte cap also sets `truncationReason:
   expiry; `--park balance-below-floor` refuses `--until` because that cause has
   no expiry and no automatic resume, `--park owner-hold` refuses `--until`
   because the hold has no expiry, and `--park liveness-stall` is refused by name
-  because that cause is battery-written only. A provider-engine-generated window is
+  because that cause is battery-written only while `--park maintenance` is
+  refused by name because only `dispatch stop --cause maintenance` writes it. A provider-engine-generated window is
   expected from the
   provider engine's own park records; an in-flight peak pause is expected from
   the resident daemon's window watch ([Provider Peak Pausing](feature-peak-pausing.md)).
@@ -1026,7 +1065,7 @@ CI-slot key exists or is reserved.
 | `queue.entry` | `delivery.queue.entry.v1` | `queue.entries:<REF>` | `queue add`, `queue prioritize`, a re-declaration after removal | Graph fold, presence rule, precedence, claim |
 | `queue.dependency` | `delivery.queue.dependency.v1` | `queue.deps:<REF>` | `queue add --dep`, `queue dep`, `queue dep remove` | Graph fold, readiness, deploy gating |
 | `queue.lease` | `delivery.queue.lease.v1` | `queue.leases:<repoKey>` for the operator and daemon `repo-exclusive` lease; `queue.leases:<repoKey>#<ref>` for a dispatch lane's `worktree` lease | `queue claim`, `queue release`, `dispatch <ref>` (lane claim, renewal, evidence-only release), stale repo-exclusive takeover, evidence-only external-operation release | Readiness `repo-free`, claim, lane fold; additive optional `capacityBasis` (`process` or `external-operation`), `effectId` and `releaseEvidence` keep quarantined capacity counted until an allowed evidence kind releases it |
-| `queue.park` | `delivery.queue.park.v1` | `queue.parks:<REF>` | `queue release --park` (including its compensating withdrawal), the resident daemon's peak-window/quota-exhausted/balance-below-floor watch and resume records, the dispatch-owned watch and `dispatch stop <ref>`, the `supervise` battery's supervised-stall park, park recovery, removal's park withdrawal | Park pass, precedence, lane fold, the peak-pause episode projection |
+| `queue.park` | `delivery.queue.park.v1` | `queue.parks:<REF>` | `queue release --park` (including its compensating withdrawal), the resident daemon's peak-window/quota-exhausted/balance-below-floor watch and resume records, the dispatch-owned watch and `dispatch stop <ref>`/`--all` (causes `peak-window`, `owner-hold`, `maintenance`), the `supervise` battery's supervised-stall park, park recovery, removal's park withdrawal | Park pass, precedence, lane fold, the peak-pause episode projection |
 | `queue.incident` | `delivery.queue.incident.v1` | `queue.incidents:<REF or repoKey>` | Stale takeover, park auto-recovery | Incidents are read as history evidence |
 | `queue.removal` | `delivery.queue.removal.v1` | `queue.removals:<REF>` | `queue remove`, closeout's `landed` removal, `queue reconcile` | Graph fold's append-position presence rule |
 | Derived: queue graph | `delivery.queue.graph.v1` | derived document `queue-graph.json` | Intent mutations under the fence | Diagnostics and tests only; never truth |
@@ -1060,9 +1099,10 @@ Payload fields are closed and validated at the ledger boundary:
   removal withdraws an active park), `recordedAt`, plus the additive peak-episode
   fields ([Provider Peak Pausing](feature-peak-pausing.md)): optional
   `providerProfile`, `until` (the recorded re-entry instant, present on an
-  expiry-carrying park record — the `supervise` battery's `liveness-stall` park
-  and the operator/daemon window parks — and a declared classified absence on an
-  `owner-hold` park), `graceDeadline`, `windowEnd`,
+  expiry-carrying park record — the `supervise` battery's `liveness-stall` park,
+  the operator/daemon window parks, the operator `maintenance` park at its
+  declared end and the operator `queue release` window/quota parks — and a
+  declared classified absence on an `owner-hold` park), `graceDeadline`, `windowEnd`,
   `stoppedAt`, `preservation` (`preserved | session-state-not-preserved`),
   `episodeId`, and, recorded at recovery, `sessionRef` and `branch`.
 - `queue.incident` — `schema`, `type` (`park-auto-recovery`,

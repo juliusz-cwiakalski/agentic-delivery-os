@@ -5,6 +5,10 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { makeMetricsCase } from "../fixtures/metrics/case";
+import {
+  type MetricsParksRead,
+  type QueueParkRecord,
+} from "../../packages/core/src/contracts/index";
 import { inWindowCeremonies } from "../fixtures/metrics/ceremony";
 import { corpusDocument } from "../fixtures/metrics/corpus";
 import {
@@ -465,5 +469,102 @@ describe("TC-METRICS-006 inclusive bounds and the injected clock", () => {
       "run-ceremony-0002",
       "run-ceremony-0003",
     ]);
+  }, 30_000);
+});
+
+describe("GH-557 the metrics wait section", () => {
+  const PARK_START = METRICS_NOW_MS - 3 * 3_600_000;
+  const PARK_END = METRICS_NOW_MS - 3_600_000;
+  const iso = (ms: number): string => new Date(ms).toISOString();
+
+  const closedPark = (overrides: Partial<QueueParkRecord> = {}): QueueParkRecord => ({
+    schema: "delivery.queue.park.v1",
+    ref: METRICS_REF,
+    repository: "github.com/example/repo-a",
+    cause: "maintenance",
+    conditionType: "provider-window",
+    condition: { type: "provider-window", expiresAt: iso(PARK_END) },
+    recheckMs: 60_000,
+    evaluatedAt: iso(PARK_START),
+    recoveryState: "recovered",
+    recordedAt: iso(PARK_START),
+    stoppedAt: iso(PARK_START),
+    recoveredAt: iso(PARK_END),
+    preservation: "preserved",
+    episodeId: "pause-metrics-e1",
+    ...overrides,
+  });
+
+  const waitCase = (
+    label: string,
+    readParks?: MetricsParksRead,
+  ): ReturnType<typeof makeMetricsCase> => {
+    const fixture = makeMetricsCase({ label, readParks });
+    fixtures.push(fixture);
+    return fixture;
+  };
+
+  test("a closed pause rides one whole-second wait entry beside the delivered sections", async () => {
+    const fixture = waitCase("wait-closed", { ok: true, records: [closedPark()] });
+    const run = await runMetrics(fixture, ["metrics", "--json"]);
+    const data = reportOf(run);
+    const wait = data.wait as Record<string, unknown>;
+    expect(wait).toEqual({
+      state: "present",
+      entries: [
+        {
+          ref: METRICS_REF,
+          cause: "maintenance",
+          waitSeconds: 2 * 3_600,
+          startedAt: iso(PARK_START),
+          endedAt: iso(PARK_END),
+          episodeId: "pause-metrics-e1",
+        },
+      ],
+      omitted: 0,
+    });
+  }, 30_000);
+
+  test("an omitted parks seam leaves no wait section; the delivered key set is byte-identical", async () => {
+    const fixture = waitCase("wait-absent-seam");
+    const run = await runMetrics(fixture, ["metrics", "--json"]);
+    const data = reportOf(run);
+    expect(data).not.toHaveProperty("wait");
+  }, 30_000);
+
+  test("a damaged park read is the classified wait.park-absent, never zero", async () => {
+    const fixture = waitCase("wait-damaged", { ok: false, reason: "torn" });
+    const run = await runMetrics(fixture, ["metrics", "--json"]);
+    expect(reportOf(run).wait).toEqual({ state: "absent", reason: "wait.park-absent" });
+  }, 30_000);
+
+  test("an open park fabricates nothing: no close, no entry", async () => {
+    const fixture = waitCase("wait-open", {
+      ok: true,
+      records: [closedPark({ recoveryState: "parked", recoveredAt: undefined })],
+    });
+    const run = await runMetrics(fixture, ["metrics", "--json"]);
+    expect(reportOf(run).wait).toEqual({ state: "absent", reason: "wait.no-closed-pause" });
+  }, 30_000);
+
+  test("entries bound at the cap with the overflow counted and other refs excluded", async () => {
+    const records = Array.from({ length: 10 }, (_, index) =>
+      closedPark({
+        episodeId: `pause-metrics-e${String(index + 1)}`,
+        stoppedAt: iso(PARK_START + index * 1_000),
+        recoveredAt: iso(PARK_END + index * 1_000),
+      }),
+    );
+    records.push(closedPark({ ref: OTHER_REF, episodeId: "pause-other" }));
+    const fixture = waitCase("wait-capped", { ok: true, records });
+    const run = await runMetrics(fixture, ["metrics", "--json"]);
+    const wait = reportOf(run).wait as Record<string, unknown>;
+    expect(wait.state).toBe("present");
+    const entries = wait.entries as readonly Record<string, unknown>[];
+    expect(entries).toHaveLength(8);
+    expect(wait.omitted).toBe(2);
+    expect(entries.every((entry) => entry.ref === METRICS_REF)).toBe(true);
+    // Ordered by close instant.
+    expect((entries[0]?.endedAt as string) < (entries[7]?.endedAt as string)).toBe(true);
   }, 30_000);
 });

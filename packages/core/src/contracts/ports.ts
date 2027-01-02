@@ -551,3 +551,35 @@ export type LandedRequestDiscoveryPort = {
     query: LandedRequestDiscoveryQuery,
   ) => Promise<LandedRequestDiscoveryResult>;
 };
+
+/**
+ * The bounded landed-diff read query (GH-442 DEC-03): one name-status
+ * changed-path read over the landed range from `base` to `head`.
+ */
+export type LandedDiffQuery = {
+  readonly base: string;
+  readonly head: string;
+};
+
+/**
+ * The non-closed landed-diff read envelope (GH-442 DEC-03): the listed changed
+ * paths beside the counted omission beyond
+ * `RETRO_CONFLICT_AUDIT_MAX_DIFF_PATHS`. An unresolvable range is the
+ * classified refusal, never a fabricated empty set.
+ */
+export type LandedDiffRead =
+  | {
+      readonly ok: true;
+      readonly paths: readonly string[];
+      readonly diffPathsOmitted: number;
+    }
+  | { readonly ok: false; readonly code: string; readonly detail: string };
+
+/**
+ * The non-closed host landed-diff read seam for the conflict audit (GH-442
+ * DEC-03). It is deliberately outside ADAPTER_OPERATIONS and lists at most
+ * `RETRO_CONFLICT_AUDIT_MAX_DIFF_PATHS` paths per read.
+ */
+export type LandedDiffReadPort = {
+  readonly readLandedDiff: (query: LandedDiffQuery) => Promise<LandedDiffRead>;
+};

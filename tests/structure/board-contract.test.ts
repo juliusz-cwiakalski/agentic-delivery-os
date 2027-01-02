@@ -61,6 +61,7 @@ describe("TC-BOARD-002/050/064 board contract", () => {
       "owner-hold",
       "quota-exhausted",
       "balance-below-floor",
+      "maintenance",
     ]);
     expect([...BOARD_COLLECTOR_IDS]).toEqual(["tracker", "lanes"]);
   });

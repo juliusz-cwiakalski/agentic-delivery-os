@@ -38,6 +38,7 @@ import type {
   DispatchDelay,
   DispatchEnvelopeData,
   DispatchLaneRecord,
+  DaemonProcessPort,
   DispatchLogFileSystem,
   DispatchOwnerProbe,
   HarnessKind,
@@ -265,6 +266,15 @@ export type ParityHarnessOptions = {
    * delivered default is the seam's 60 000 ms.
    */
   readonly pushTimeoutMs?: number;
+  /** GH-557: signal seam for daemon foreground runs in the composed program. */
+  readonly signalHost?: {
+    readonly once: (event: "SIGINT" | "SIGTERM", listener: () => void) => void;
+    readonly removeListener: (event: "SIGINT" | "SIGTERM", listener: () => void) => void;
+  };
+  /** GH-557: detached-process seam for the daemon-start park recovery child. */
+  readonly daemonProcessPort?: DaemonProcessPort;
+  /** Force the offline file state path rather than the resident service. */
+  readonly noService?: boolean;
 };
 
 export type ParityHarness = {
@@ -497,6 +507,43 @@ lane:
     workingName: "delivery-os",
     repositoryFacts: { originUrl: options.originUrl ?? GITHUB_ORIGIN },
     ...(options.baseBranch === undefined ? {} : { dispatchBaseBranch: options.baseBranch }),
+    // GH-557: the seeded-lane terminate tree. The composed production stop
+    // confirms a seeded lane's exact session identity against this table the
+    // way the host /proc table does in a real checkout — one deterministic
+    // synthetic pid per active seeded lane session, dropped from the table on
+    // its first signal, so a TERM-only stop reads `preserved` and a session
+    // with no table row reads absent. The matching rule stays the adapter's
+    // exact-identity comparison over argv elements; no name pattern, no
+    // widening, no escalation.
+    harnessTerminateTree: (() => {
+      const signalledPids = new Set<number>();
+      const pidForSession = (session: string): number =>
+        480000 + ([...session].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 100_000);
+      const signal = (pid: number): boolean => {
+        signalledPids.add(pid);
+        return true;
+      };
+      return {
+        list: () => {
+          const read = readDispatchLanes(rawStore);
+          if (!read.ok) return [];
+          const seen = new Set<string>();
+          const rows: { readonly pid: number; readonly argv: readonly string[] }[] = [];
+          for (const lane of read.records) {
+            if (lane.state !== "active" || lane.sessionId.length === 0) continue;
+            if (seen.has(lane.sessionId)) continue;
+            seen.add(lane.sessionId);
+            const pid = pidForSession(lane.sessionId);
+            if (signalledPids.has(pid)) continue;
+            rows.push({ pid, argv: ["opencode", "run", "--session", lane.sessionId] });
+          }
+          return rows;
+        },
+        signalTree: signal,
+        signalPid: signal,
+        signalGroup: signal,
+      };
+    })(),
     harnessSpawnRunner: guarded.runner,
     harnessSpawnStarter: guarded.starter,
     credentials: credentialPort,
@@ -525,6 +572,10 @@ lane:
       };
     },
     clock: { nowMs: clock.nowMs, nowIso: clock.nowIso },
+    ...(options.signalHost === undefined ? {} : { signalHost: options.signalHost }),
+    ...(options.daemonProcessPort === undefined
+      ? {}
+      : { daemonProcessPort: options.daemonProcessPort }),
     ...(options.ownerProbe === undefined ? {} : { ownerProbe: options.ownerProbe }),
     ...(options.artifactRoot === undefined ? {} : { dispatchLogFamilyRoot: options.artifactRoot }),
     ...(options.artifactFs === undefined ? {} : { dispatchLogFileSystem: options.artifactFs }),
@@ -570,6 +621,7 @@ lane:
   const program = composer(brand, {
     command: "dispatch",
     groupScoped: false,
+    ...(options.noService === true ? { noService: true } : {}),
     ...(options.fenceWaitMs === undefined ? {} : { fenceWaitMs: options.fenceWaitMs }),
   });
 

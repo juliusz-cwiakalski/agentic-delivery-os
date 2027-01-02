@@ -88,6 +88,8 @@ export {
 } from "./bundle-measures.js";
 export {
   type CapsuleReviewIngestion,
+  buildCapsulePauseFrame,
+  buildCapsuleResumeFrame,
   canonicalCapsuleJson,
   capsuleCapBreach,
   capsuleCaps,
@@ -95,14 +97,18 @@ export {
   capsuleDisclosureOf,
   capsuleEventGaps,
   capsuleGateEventKey,
+  capsulePauseEpisodeId,
+  capsulePauseEventKey,
   capsulePhaseEventKey,
   capsulePromotionCounts,
+  capsuleResumeEventKey,
   deriveCapsuleEventKey,
   emptyCapsulePayload,
   ingestReviewArtifacts,
   isCapsuleCandidateClass,
   isCapsuleCandidateStatus,
   isCapsuleEventKind,
+  isCapsulePauseEpisodeCause,
   isCapsuleWriter,
   parseCapsuleEvents,
   payloadFieldViolations,
@@ -136,6 +142,7 @@ export {
   type ChangeBriefHandoverInput,
   type ChangeBriefInput,
   type ChangeBriefOpenItem,
+  type ChangeBriefOpenPause,
   type ChangeBriefPayload,
   changeBriefNextCommand,
   changeBriefProjection,
@@ -148,6 +155,7 @@ export {
   type DefinitionOfDoneWaiver,
   definitionOfDoneOf,
   isChangeBriefPayload,
+  openPauseOfFrames,
   type OwnerAddOnEntry,
   type OwnerAddOnReport,
   ownerAddOnsOf,
@@ -412,6 +420,16 @@ export {
   compileContractScope,
   evaluateContractConflict,
 } from "./contract-conflicts.js";
+// The pure conflict-audit fold (GH-442 PH-01; DEC-02, DEC-04, AC-02, AC-03,
+// AC-05): the deterministic declared-vs-actual drift, false-parallel and rate
+// fold over the delivered conflict engine.
+export {
+  type RetroConflictAuditAuditedChange,
+  type RetroConflictAuditFoldInput,
+  type RetroConflictAuditPeerChange,
+  type RetroConflictAuditVerdictRow,
+  retroConflictAuditFold,
+} from "./retro-conflict-audit.js";
 export {
   type ContractParseOptions,
   type ContractYamlParse,
@@ -577,7 +595,9 @@ export {
 export {
   type DaemonLaneDecision,
   type DaemonLaneEvidence,
+  type DaemonStartParkRecoveryPorts,
   decideDaemonLane,
+  runDaemonStartParkRecovery,
 } from "./daemon-reconcile.js";
 export {
   type DaemonStatusFoldInput,

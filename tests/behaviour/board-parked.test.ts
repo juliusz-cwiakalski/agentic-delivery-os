@@ -166,3 +166,75 @@ describe("TC-BOARD-033/034 parked work and owner hold", () => {
     }
   });
 });
+
+describe("GH-557 the board parked section renders maintenance beside the delivered causes", () => {
+  const maintenancePark = (overrides: Partial<BoardParkedFact> = {}): BoardParkedFact => ({
+    ref: "GH-5591",
+    reason: "maintenance",
+    until: "2027-01-05T04:00:00Z",
+    preservation: "preserved",
+    providerProfile: "delivery",
+    owner: null,
+    ...overrides,
+  });
+
+  test("a maintenance row renders its until beside the delivered rows, none removed", async () => {
+    const board = createBoardHarness({
+      repositories: [
+        {
+          key: BOARD_REPOSITORY,
+          gates: [],
+          lanes: [],
+          asks: [],
+          parks: [peakPark(), ownerHoldPark(), maintenancePark()],
+        },
+      ],
+    });
+    try {
+      const run = await board.run([], { json: true });
+      const parked = boardParked(run);
+      expect(parked).toHaveLength(3);
+      const maintenance = parked.find((row) => row.reason === "maintenance");
+      expect(maintenance?.ref).toBe("GH-5591");
+      expect(maintenance?.until).toBe("2027-01-05T04:00:00Z");
+      expect(Object.hasOwn(maintenance ?? {}, "untilReason")).toBe(false);
+      expect(maintenance?.preservation).toBe("preserved");
+      // The delivered rows stay byte-identical.
+      expect(parked.find((row) => row.reason === "peak-window")?.until).toBe(
+        "2026-11-06T18:00:00Z",
+      );
+      expect(parked.find((row) => row.reason === "owner-hold")?.untilReason).toBe(
+        "owner-hold-no-expiry",
+      );
+      const human = await board.run([], { json: false });
+      expect(human.stdout).toContain("reason=maintenance");
+      expect(human.stdout).toContain("reason=peak-window");
+      expect(human.stdout).toContain("reason=owner-hold");
+    } finally {
+      board.cleanup();
+    }
+  });
+
+  test("a maintenance park without a declared end renders the null until", async () => {
+    const board = createBoardHarness({
+      repositories: [
+        {
+          key: BOARD_REPOSITORY,
+          gates: [],
+          lanes: [],
+          asks: [],
+          parks: [maintenancePark({ until: null })],
+        },
+      ],
+    });
+    try {
+      const run = await board.run([], { json: true });
+      const parked = boardParked(run);
+      expect(parked).toHaveLength(1);
+      expect(parked[0]?.reason).toBe("maintenance");
+      expect(parked[0]?.until).toBeNull();
+    } finally {
+      board.cleanup();
+    }
+  });
+});

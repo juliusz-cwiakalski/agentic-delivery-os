@@ -14,7 +14,8 @@
     "owner-hold",
     "liveness-stall",
     "quota-exhausted",
-    "balance-below-floor"
+    "balance-below-floor",
+    "maintenance"
   ],
   "parkPairing": [
     {
@@ -48,6 +49,10 @@
     {
       "cause": "balance-below-floor",
       "conditionType": "provider-quota"
+    },
+    {
+      "cause": "maintenance",
+      "conditionType": "provider-window"
     }
   ],
   "recoveryStates": ["parked", "clear-observed", "recovered", "released"],

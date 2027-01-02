@@ -1,0 +1,106 @@
+version: 1
+iteration: 2
+mode: local
+work_item_ref: GH-557
+branch: feat/GH-557/pause-delivery-by-cause
+status: FAIL
+summary: "Round 2 re-judged change GH-557 at 0008dbc0d (remediation fa974f064..0008dbc0d plus b3edd7c7f). The twelve candidate obligations read fresh PASS and six of eight re-run mutants are killed, but two mutants survive against resolutions that claim they are killed (RFIND-26: gh557-r1-maintenance-wait-off on PROOF-04; RFIND-27: gh557-r1-owner-hold-pass on PROOF-12), the RFIND-15 fix wires the daemon supervision resume half with stub ports so a daemon tick between the declared end and the owning invocation's wake makes that invocation fail dispatch.state-unverified without resuming (reproduced; RFIND-28), and the remediation landed with the aggregate gate red: `bun test` 18841 pass / 47 fail in 9 files and `pnpm format:check` 6 errors (RFIND-29, RFIND-32). The remediation rode no declared plan step and left no pm-notes evidence entry (RFIND-33). Seven round-1 fixes verified genuine (RFIND-16, 17, 18, 19, 20, 24, 25); RFIND-22 and RFIND-23 hold in substance but each left a red suite; RFIND-21's base-leg limitation is recorded and unchanged."
+severity_breakdown:
+  critical: 0
+  high: 4
+  medium: 2
+  low: 0
+  info: 0
+spec_compliance: FAIL
+plan_compliance: FAIL
+findings:
+  - id: F-1
+    rfind: RFIND-28
+    severity: high
+    confidence: high
+    category: correctness
+    location: "packages/cli/src/production.ts:7260"
+    message: "The RFIND-15 fix wires the daemon supervision window-end resume half into production with stub ports (`expiredPeakParks: daemonParks`, `resumeSession`/`reenterLane: async () => true`, production.ts:7260-7276) on a supervise-only mount (`nextAction: () => undefined`, 7203). A supervision tick between the declared end and the owning invocation's cadence wake recovers the park, so the invocation finds none and fails `dispatch.state-unverified` ('the standing park was no longer present; no owner act was taken', dispatch.ts:3073-3086) without resuming, and the stubs resume nothing. Reproduced: control exit 0 / spawn,collect,resume / resumed() 1; daemon-tick run exit 2 / state-unverified / spawn,collect / resumed() 0. Breaks AC-04 (owning-invocation resume and the daemon-start resume, read from code at production.ts:7104-7125) and regresses AC-10; widens the TDR-0103 D-8 delivered-mount limit."
+    suggestion: "Keep the resume selection with the owner: drop `expiredPeakParks` and the resume ports from the daemon supervision composition (or gate the selection on no live lease for the ref and hand the real resume to a composed lane executor), keep only the close-frame hook RFIND-15 asked for, and pin the wiring with a composition-level test in which a daemon tick lands inside the owning invocation's wait."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-2
+    rfind: RFIND-29
+    severity: high
+    confidence: high
+    category: correctness
+    location: "packages/cli/src/production.ts:14441"
+    message: "`bun test` at 0008dbc0d exits 1: 18841 pass / 47 fail across 2008 files, 48 failing tests in 9 files. Causes: (1) `appendPauseCapsuleFrame` (14427-14451) reads `input.frame.writer|kind|eventKey|payload`, read by the error-table S1 scanner as undocumented codes (0 `input.frame.` tokens at f0223df7a and 06d1aabbe, 10 at HEAD), reddening error-table-sync (28), ci-checks (6), structure/error-table (4), contract-error-table, supervision-error-socialization, verify-gates-suite-map-contract; (2) the acceptance file is store-using and unlisted in tests/fixtures/state/store-test-classification.json (3 tests, counts 417->418, 415->416); (3) tests/behaviour/supervision-park-writers.test.ts:107,189 still pin `fallback.invocation` after the RFIND-22 identity change (TC-SUP-100); (4) the GH-615 timeout scan flags 15 tests in three extended files, 9 on lines this change added. No obligation command runs these suites, so PROOF-01..12 read PASS while PROOF-13's ts-aggregate gate is red (AC-10, AC-13)."
+    suggestion: "Rename the helper's parameter so no member reads as a dotted code (or teach the scanner the shape), list the acceptance file in the store-test classification, update the TC-SUP-100 pins to `input.value.rejected`, add per-test timeouts, and run `pnpm check` before the remediation is offered for review."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-3
+    rfind: RFIND-26
+    severity: high
+    confidence: high
+    category: coverage
+    location: "tests/behaviour/dispatch-peak-resume.test.ts:465"
+    message: "gh557-r1-maintenance-wait-off survived PROOF-04 at 0008dbc0d (re-run this round; no killed record exists for this pairing, survivals at 10:19:15Z, 10:20:12Z, 11:07:48Z). The RFIND-04 and RFIND-13 resolutions claim it is 'now killed'. With the pre-loop owning-invocation wait disabled the suite still passes: its maintenance vector derives `--until` from the harness clock and observes the same recovered record and window-end frame through the in-run wait or read-time recovery, and nothing asserts that no session starts before the declared end."
+    suggestion: "Add a PROOF-04 case that parks for maintenance with a declared end in the future, a live lease and a scripted session, and asserts zero `spawn`/`resume` calls and zero `delivery.resumed` frames before the end (one cadence recheck apart), then re-run the mutant."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-4
+    rfind: RFIND-27
+    severity: high
+    confidence: high
+    category: coverage
+    location: "tests/acceptance/gh-557-pause-by-cause.acceptance.test.ts:1007"
+    message: "gh557-r1-owner-hold-pass survived PROOF-12 at 0008dbc0d (re-run this round; only survivals recorded, at 10:20:14Z and 11:08:06Z). The RFIND-14 resolution and the pm-notes RFIND-17 entry claim V5 kills it. V5 evaluates `evaluateParkRecord(parkBefore, Date.parse(harness.clock.nowIso()), ...)` at the harness's fixed instant, so elapsed 0ms is below recheckMs 60000, the not-yet-due branch answers 'active' (queue-park.ts:182) and the owner-hold branch is never reached; the `queue add` recovery-pass check at line 1003 is vacuous for the same reason. Only PROOF-05's domain test (2028) kills it."
+    suggestion: "Give the acceptance V5 scenario an injected park clock (or a record whose recordedAt is recheckMs in the past) so the recheck-elapsed branch is taken, and assert the park record stays byte-unchanged with no `delivery.resumed` frame; then re-run the mutant."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-5
+    rfind: RFIND-32
+    severity: medium
+    confidence: high
+    category: format
+    location: "packages/cli/src/production.ts:14898"
+    message: "`pnpm format:check` exits 1 with 6 errors, all on lines fa974f064 added (edge.ts:10070, output/dispatch-text.ts:326, production.ts:14898, core queue.ts:5078, capsule-append.test.ts:669,699, dispatch-stop.test.ts:656,669,675); one warning: doc-conformance.test.ts is 1.1 MiB against the 1.0 MiB maximum."
+    suggestion: "Run `pnpm format` on the remediation diff and keep the oversized test file out of the change or split it."
+    suppressed: false
+    published_url: null
+    published_at: null
+  - id: F-6
+    rfind: RFIND-33
+    severity: medium
+    confidence: high
+    category: plan-compliance
+    location: "doc/changes/2026-12/2026-12-31--GH-557--pause-delivery-by-cause/chg-GH-557-pm-notes.yaml:299"
+    message: "EVIDENCE_MISSING: delivery was reopened at 10:26:56Z (RFIND-15) and recorded complete at 10:36:56Z (3961cb746) around the acceptance re-authoring only; the coder's fixes (fa974f064, 10:49Z), contract revision 23 (2f3b50130) with path-syncs 24-26 and the doc-syncer reconciliation (b3edd7c7f, 11:03Z) landed afterwards in review state with no `step.done` after PH-07-S03 and no pm-notes `notes:` entry naming those commits with a test result."
+    suggestion: "Reopen delivery through the PM for the round-2 remediation, ride a declared plan step, and record a pm-notes evidence entry per remediation commit with the gate result."
+    suppressed: false
+    published_url: null
+    published_at: null
+evidence:
+  candidate_obligations: "PROOF-01..12 PASS at 0008dbc0d via jaiship obligation run GH-557 --leg candidate (PROOF-11 346 pass, PROOF-12 16 pass); PROOF-13 refuses change.ref.unresolved (gate, not a policy vector) and is read from the gate runs below"
+  aggregate_gate: "bun test exit 1, 18841 pass / 47 fail, 2008 files (.local/review-r2/full-battery.txt); pnpm typecheck exit 0; pnpm lint exit 0; pnpm format:check exit 1 (.local/review-r2/format-check.txt)"
+  base_leg: "PROOF-12 base leg --scope acceptance ERROR unresolved-import (Cannot find package 'yaml'), the limitation RFIND-21 recorded; unchanged"
+  mutations_killed: "PROOF-04/resume-frame-off; PROOF-05/operator-close-off; PROOF-05/owner-hold-pass; PROOF-06/auto-park-frame-off; PROOF-12/maintenance-wait-off; PROOF-12/auto-park-frame-off"
+  mutations_survived: "PROOF-04/maintenance-wait-off (RFIND-26); PROOF-12/owner-hold-pass (RFIND-27); record: ~/.jaiship-state/projects/agentic-delivery-os-gh-288-2c548742/obligation-mutations/GH-557/mutation-results.jsonl; .jaiship/mutation/ restored to its three tracked files"
+  probes: ".local/review-r2/probe-daemon-race.test.ts and probe-daemon-race.log (delivered peak scenario plus the real runPeakResume with the production port values; control and daemon-tick runs)"
+  plan_diff: "jaiship plan validate GH-557 valid; scope audited with git diff --name-only f0223df7a...0008dbc0d: 103 changed non-artifact files, all declared; all 21 declared steps carry a step.done event"
+  watchlist: "no CI workflow or test-configuration path touched; ownerGateRequired false"
+  remediation_audit: "Genuine: RFIND-16, 17 (handover in pm-notes note 14; acceptance file re-authored with 16 tests, no original test removed, V4-2 restored, V8 added), 18, 19, 20, 24 (revision 23 text), 25. Hold in substance but left a red suite: RFIND-22 (TC-SUP-100), RFIND-23 (error-table scanner). Not reproduced as claimed: RFIND-04, RFIND-13, RFIND-14. RFIND-15: close frames wired, and the same commit introduced RFIND-28."
+notes:
+  - "RFIND-26 and RFIND-27 were recorded at 11:07:48Z and 11:08:06Z by this round's mutation runs (raisedBy reviewer) before the finding batch; the batch's RFIND-30 and RFIND-31 restated the same root causes and were withdrawn as duplicates (9124b3fd1, a378dcfbc). Their analysis is carried here under F-3 and F-4."
+  - "RFIND-05 (default fault set on packages/adapters/src/git/merge.ts, a file this change does not touch and no PROOF-05 test reads) was withdrawn as not legitimate (a706eaa15)."
+  - "jaiship review verdict closes every resolved finding regardless of the verdict it records (buildVerdictClosures, packages/core/src/domain/finding-lifecycle.ts), so the round-2 survivors and the remediation regressions are raised as new findings rather than left to the round-1 ids."
+  - "jaiship workflow next was deliberately not run; workflow state stays review."
+reviewed_at: "2027-01-01T11:44:19Z"
+next_step: RETURN_TO_DELIVERY
+review_seat:
+  seat: reviewer
+  role: reviewer
+  provider: zai-coding-plan
+  model: glm-5.4
+  profile: delivery
+  substituted: false

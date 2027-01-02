@@ -16,6 +16,7 @@ import type {
   ResourceSinkAccounting,
   ResourceSpanRecord,
 } from "./resources.js";
+import type { QueueParkCause, QueueParkRecord } from "./queue.js";
 import type { SpendLedgerRead } from "./spend.js";
 import type { StateFailure, StateSafeLocation } from "./state.js";
 import type { TelemetryState } from "./telemetry.js";
@@ -385,6 +386,8 @@ export type MetricsReport = {
   readonly truncated: boolean;
   /** The additive tenth bounded `resources` section (GH-593 DEC-05). */
   readonly resources: ResourceReportSection;
+  /** The additive bounded wait section (GH-557 AC-09); absent adds nothing. */
+  readonly wait?: MetricsWaitSection;
 };
 
 /**
@@ -655,7 +658,43 @@ export type MetricsReadSeams = {
    * is an absent sink, classified `resource.sink-missing`, never zero.
    */
   readonly readResources?: (ref: string) => MetricsResourcesRead;
+  /**
+   * The opt-in durable park read (GH-557 AC-09). An omitted seam leaves no
+   * wait section on the report at all; a damaged read is the classified
+   * `wait.park-absent`, never zero.
+   */
+  readonly readParks?: (ref: string) => MetricsParksRead;
 };
+
+/** The classified absence reasons of the wait section (GH-557 AC-09). */
+export type MetricsWaitAbsenceReason = "wait.park-absent" | "wait.no-closed-pause";
+
+/** The classified durable park read the composition hands the fold (GH-557). */
+export type MetricsParksRead =
+  | { readonly ok: true; readonly records: readonly QueueParkRecord[] }
+  | { readonly ok: false; readonly reason: "torn" | "incompatible" | "unreadable" };
+
+/** One closed pause's whole-second wait entry (GH-557 AC-09). */
+export type MetricsWaitEntry = {
+  readonly ref: string;
+  readonly cause: QueueParkCause;
+  readonly waitSeconds: number;
+  readonly startedAt: string;
+  readonly endedAt: string;
+  readonly episodeId?: string;
+};
+
+/** The entry cap of the wait section; overflow is counted, never rendered. */
+export const METRICS_WAIT_MAX_ENTRIES = 8;
+
+/** The additive bounded wait section (GH-557 AC-09). */
+export type MetricsWaitSection =
+  | {
+      readonly state: "present";
+      readonly entries: readonly MetricsWaitEntry[];
+      readonly omitted: number;
+    }
+  | { readonly state: "absent"; readonly reason: MetricsWaitAbsenceReason };
 
 /** The state read outcome: verified evidence, or a delivered `state.*` identity. */
 export type MetricsStateOutcome =

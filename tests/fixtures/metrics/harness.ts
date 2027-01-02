@@ -20,7 +20,10 @@ import type {
   MetricsCommandRuntime,
   StateStorePort,
 } from "../../../packages/core/src/contracts/index";
-import type { MetricsResourcesRead } from "../../../packages/core/src/contracts/metrics";
+import type {
+  MetricsParksRead,
+  MetricsResourcesRead,
+} from "../../../packages/core/src/contracts/metrics";
 import { bufferSink, type CliStreams, SYNTHETIC_BRAND } from "../../golden/helpers";
 import { makeIdentity, openStore } from "../state/harness";
 
@@ -138,6 +141,7 @@ export type MetricsFixtureOptions = {
   readonly nowMs?: number;
   readonly activeRef?: string | null;
   readonly configurationDirectoryName?: string;
+  readonly readParks?: MetricsParksRead;
   readonly readResources?: MetricsResourcesRead;
 };
 
@@ -203,6 +207,7 @@ export const makeMetricsFixture = (options: MetricsFixtureOptions = {}): Metrics
     homeDirectory: `${root}/home`,
     environment: {},
     readResources: () => resourcesRead,
+    ...(options.readParks === undefined ? {} : { readParks: () => options.readParks }),
   });
 
   const snapshot = (): string =>

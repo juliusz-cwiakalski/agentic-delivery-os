@@ -1,0 +1,538 @@
+change_id: GH-557
+title: "Pause a delivery by command on a declared cause, record the pause on the change, and resume when it ends (M6)"
+branch: feat/GH-557/pause-delivery-by-cause
+milestone: "M6: Efficient change delivery"
+delivery_mode: autonomous
+phases:
+  clarify_scope: { started: null, completed: null }
+  specification: { started: null, completed: null }
+  test_planning: { started: null, completed: null }
+  delivery_planning: { started: null, completed: null }
+  dor_check: { started: null, completed: null }
+  delivery: { started: null, completed: null }
+  system_spec_update: { started: null, completed: null }
+  review_fix: { started: null, completed: null }
+  quality_gates: { started: null, completed: null }
+  dod_check: { started: null, completed: null }
+  pr_creation: { started: null, completed: null }
+notes:
+  - text: >-
+      Intake 2026-12-31. Ticket GH-557 is OPEN with labels change/priority:low
+      and milestone `M6: Efficient change delivery` (number 7) attached, no
+      assignees, no issue comments. State detection: lane GH-557 recorded
+      delivering behind=false over the GH-557 lane worktree
+      detached at main-tools tip e3be32e71 equal to origin/main-tools; no change
+      folder under doc/changes/**, no prior lifecycle events, no GH-557 branch,
+      no pull request for GH-557. Resume sync `jaiship sync GH-557` answered
+      outcome=up-to-date behind=false consumed=false recorded=true. Branch
+      `feat/GH-557/pause-delivery-by-cause` created from the tip; change folder
+      `doc/changes/2026-12/2026-12-31--GH-557--pause-delivery-by-cause/`.
+      Scope from the ticket body and the CEO ticket-brief notes: five items —
+      (1) closed cause set on `dispatch stop <ref> --cause`:
+      `peak-window` (unchanged), `owner-hold` (no end; released only by explicit
+      operator resume), `maintenance` with required `--until <iso>`; unknown
+      cause refused with a typed error before any lane is read; (2) `dispatch
+      stop --all --cause <cause> [--until <iso>]` parks each live lane of the
+      product the way the peak park does and reports one line per lane: parked
+      or left running with its reason (commit in flight, harness cannot
+      preserve session), nothing signalled that the report says is running;
+      (3) a park of any cause writes one event in the change's own event log
+      with cause, start and end, the resume closes it, the change event log
+      gains that kind, and `brief change` and `lanes show <ref>` print an open
+      pause; (4) resume at the declared end as the peak park does or by explicit
+      resume, a daemon starting after a maintenance window ended resumes lanes
+      parked for that window, and a lane on `owner-hold` is resumed by the
+      operator only (never by a window opening, never by restart); (5) a paused
+      span is parked time in `lanes` for every cause and reaches the history
+      export (#368) as a wait with its cause. Non-goals: surviving daemon
+      stop/restart (#417), state service across upgrade (#542), provider
+      exhaustion (#421), peak park and recovery (#413/#545), pausing unstarted
+      work (queue parks a released entry). Dependencies GH-545, GH-413, GH-475,
+      GH-417, GH-542, GH-421 have landed; the stop path is shared with them and
+      must keep their behaviour unchanged. Spec cross-check against
+      feature-peak-pausing.md (dispatch stop stays peak-window-only;
+      dispatch-owned watch park/resume, owner-hold precedence, owner-hold
+      host-wide), feature-dispatch-engine.md (`dispatch stop <ref> --cause
+      peak-window --until <iso>` grammar and stop composition),
+      feature-brief.md (brief change payload and providers lane park fields),
+      feature-board.md (PARKED reasons and owner-hold), feature-event-taxonomy.md
+      and feature-capsule.md (event kinds/writers), feature-scheduling-engine.md
+      (park causes/conditions), and the operator guide: feature-peak-pausing.md
+      line ~36 explicitly states `dispatch stop` stays `peak-window`-only and
+      must be reconciled by the change, and the operator guide lacks a "Pausing
+      delivery" section. Doc impacts to record for doc-syncer: update the
+      operator guide with a "Pausing delivery" section and reconcile
+      feature-dispatch-engine.md, feature-peak-pausing.md, feature-brief.md,
+      feature-board.md, feature-scheduling-engine.md, feature-event-taxonomy.md
+      or feature-capsule.md, and lanes/history-export docs as applicable. No
+      requirement contradiction needs human input; owner comments absent, ticket
+      brief notes supply the scope. Live lanes GH-340, GH-402, GH-592 may hold
+      shared doc paths: keep within declared phase paths and publish a typed
+      blocker naming path and holder if a hard lock appears. Next: classify
+      flags and delegate contract authoring to @contract-author.
+    type: info
+    date: "2026-12-31"
+  - text: >-
+      Contract authored by @contract-author at revision 2 (commits cd39b135d
+      set rev 1, 12cea1976 add rev 2): 13 criteria AC-01..13, 12 facts
+      VFACT-01..12, 7 decisions DEC-01..07, 2 open questions OQ-01..02 (defaults:
+      metrics wait entry suffices for GH-368; queue release --park maintenance
+      refused by name this change), 13 proofs PROOF-01..13, 18 tests TC-01..18,
+      7 phases PH-01..07 with 20 steps and 20 commands, 5 interfaces, 7
+      non-goals. Design: PH-01 executor acceptance-author writes
+      tests/acceptance/gh-557-pause-by-cause.acceptance.test.ts first (data
+      active); PH-02 cause vocabulary/grammar; PH-03 stop/--all + capsule
+      envelope v6 with kinds delivery.paused/delivery.resumed and ninth writer
+      dispatch; PH-04 resume + owner-hold precedence; PH-05 brief/lanes/metrics
+      accounting; PH-06 doc-syncer reconciliation and PH-07 changeset plus
+      ts-aggregate. Flags confirmed: contract, thin-coverage (role pm); data
+      (declared packages/core/src/contracts/capsule.ts) and irreversible
+      (declared .changeset/gh-557-pause-delivery-by-cause-minor.md) with role
+      owner; history-only first-of-a-kind/environment-bound/security/
+      protected-path proposals left unconfirmed. `blockers sync` revision 1
+      materialized owner gate questions#1 `owner gate: irreversible requires
+      sign-off` (owner must answer with --flag irreversible). Gates: lint change
+      pass (exit 0), plan validate valid tier=full readyForDevelopment=true,
+      preflight pass 8 checks 0 misses. Fold transitions intake -> contract ->
+      preflight -> pre_code_read recorded (commits c3958b40d, cdb2db1c8,
+      49ae05d6c). Tracker guard ticketBound needed inline GITHUB_TOKEN from
+      `gh auth token`; state lock contention needed
+      JAISHIP_STATE_FENCE_WAIT_MS=60000+. Next: pre-code read round 1 via
+      @readiness-reviewer on contract revision 2.
+    type: info
+    date: "2026-12-31"
+  - text: >-
+      Pre-code read round 1 (reader=pre-code-reader, round=1, contract rev 2,
+      report readiness-review/readiness-iter-1.md, findings commit 310a2c3aa,
+      verdict commit b2911dc8d): NOT_READY/FAIL. Material RFIND-01
+      cross_artifact_consistency: VFACT-09/DEC-05/goal claim the metrics report
+      is the delivered GH-368 history-and-statistics export answer, but GH-368
+      is undelivered (no commits, no spec page) and OQ-01 contradicts DEC-05
+      in-contract; the choice (metrics wait entry) can stand once the premise is
+      restated. Useful RFIND-02: AC-10/PROOF-10 omit landed dependency GH-475
+      from the shared-stop-path protection list (already proven via TC-14 and
+      aggregate); accepted by PM with expiry 2027-03-31. Reopened contract on
+      RFIND-01 (commit 0ecb692108ace147d8d1101e7068e558517df6d9). Next:
+      @contract-author revision addressing RFIND-01, then lint/plan validate/
+      preflight and targeted pre-code round 2 on the delta.
+    type: info
+    date: "2026-12-31"
+  - text: >-
+      RFIND-01 remediation and pre-code read round 2: @contract-author revised
+      contract to revision 4 (rev 3 partial, rev 4 contract set restored goal
+      statement/bullet and removed spurious nonGoal) restating goal,
+      deliveryRequest.description, VFACT-09+check, DEC-05 and PH-05 to the true
+      premise that GH-368 is an undelivered open M4 pool ticket (master plan
+      §6.6; M4-S6 after GH-367) and the metrics report is today's only
+      statistics surface carrying the additive wait entry as the carrier a
+      later GH-368 export reads; OQ-01 reconciled. Gates at rev 4: lint change
+      pass 0 findings, plan validate valid/full/ready, preflight pass 8 checks
+      0 misses. Pre-code read round 2 (reader=pre-code-reader, round=2,
+      targeted rev 2 -> rev 4 delta, report
+      readiness-review/readiness-iter-2.md, verdict commit b21d90327, RFIND-01
+      settle 07d90864e): PASS/READY. RFIND-01 resolved and closed, RFIND-02
+      remains accepted (PM, expiry 2027-03-31), no new findings, all findings
+      settled. Fold state pre_code_read -> delivery. Next: dispatch PH-01
+      acceptance-author, then PH-02..PH-07.
+    type: info
+    date: "2026-12-31"
+  - text: >-
+      PH-02 segment blocked 2027-01-01. @coder began PH-02-S01 and completed
+      the contract edits (dispatch-operator.ts DispatchOperatorStopCause union
+      and DispatchStopData; queue.ts maintenance ninth in QUEUE_PARK_CAUSES plus
+      expiry-carrying pair; status.ts STATUS_LANE_PARK_REASONS and
+      owner-gate-sla.ts BOARD_PARKED_REASONS maintenance), verified
+      dispatch-stop-cause 4 pass, but every commit/step refused
+      commit.path.hard-locked: live lane GH-367 holds
+      packages/core/src/contracts/queue.ts (unmatched lock class resolves hard;
+      GH-367 lease acquired 2026-12-31T23:00:20Z, worktree present). Typed
+      question published on the change arm revision 2, ref 2, owner pm naming
+      the path, holder and resume step; question ref 1 remains the owner gate
+      `irreversible requires sign-off`. State: the blocker publish commit
+      916916c36 swept the three other S01 edits (dispatch-operator.ts,
+      owner-gate-sla.ts, status.ts) into `feat(change): publish blockers`; the
+      queue.ts edit remains pending in the worktree with an identical backup at
+      changeFolder/.local/queue.ts.gh557-s01.bak and resume notes at
+      changeFolder/.local/RESUME-NOTES.md; no step landed, fold remains delivery
+      PH-02-S01 (coder). Unblocks when GH-367 closes/releases queue.ts, then
+      resume PH-02-S01 and the PH-02..PH-05 segment. Live GH-367 is the only
+      holder; GH-340/GH-402/GH-592 do not hold queue.ts.
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      Retro (PH-02 hard lock): a coder segment started while a live sibling
+      lane (GH-367) held the hard lock class of a declared path
+      (packages/core/src/contracts/queue.ts); the pending edit blocked every
+      step/phase commit and the blocker-publish commit then swept the three
+      other pending S01 edits into a `feat(change): publish blockers` commit.
+      Prevention: before dispatching a coder segment, check the live-lane path
+      locks over the phase's declared paths (contract conflicts / live lane
+      scopes) and sequence the segment after the holder lands; when a blocker
+      must be published with pending edits, expect the commit primitive to stage
+      the whole worktree and account for the swept files in the note.
+    type: retro
+    date: "2027-01-01"
+  - text: >-
+      PH-03 (stop by cause, capsule frames) complete: steps PH-03-S01..S04
+      landed, step commit 030b90688 carries TC-02/TC-03 plus the v6 capsule
+      cases; verifies cmd-stop, cmd-capsule-append, cmd-capsule-reader,
+      cmd-typecheck all pass; parity fixture gained the seeded-lane terminate
+      tree so acceptance stops confirm preserved. Deviation: the
+      `commit --from-phase PH-03` refusal commit.staging-blocked-untracked is
+      the step-done whole-worktree sweep (pre-approved).
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      PH-04 (resume by cause, owner-hold precedence, daemon-start recovery)
+      complete: steps PH-04-S01..S03 landed as e3a6a11d2, cea7eb53, 26d8883b
+      after path-sync revisions 10 (queue.ts, production.ts, edge.ts,
+      queue-park.ts, parity/harness.ts); verifies cmd-peak-resume,
+      cmd-peak-owner-hold, cmd-peak-recovery, cmd-daemon-resume,
+      cmd-hold-park-resume, cmd-capsule-append, cmd-typecheck all pass;
+      acceptance owner-hold release close fixed in queue.ts (closePause
+      producer closes the standing pause on the noop lease answer without
+      takeover); delivered queue-lease release path kept byte-for-byte.
+      Deviation: `commit --from-phase PH-04` refused
+      commit.staging-blocked-untracked (pre-approved sweep mode).
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      PH-05 (open-pause and parked-time surfaces) complete: steps PH-05-S01..S03
+      landed as c5fa6ce03, 9c5a54093, 35fde5cb9 (S03 re-landed 287c0d5eb with
+      the confirmed handover after a reopen solely to attach it); path-sync
+      revisions 11-14 carried dispatch-lane-view.ts, commands/brief.ts,
+      production.ts, edge.ts, queue-precedence.ts, the three barrel indexes,
+      metrics fixtures and queue-park-causes-s17.test.ts. Verifies
+      cmd-brief-change, cmd-board-lanes, cmd-board-parked, cmd-metrics-report,
+      cmd-metrics-dispatch, cmd-typecheck all pass; delivered suites green
+      (queue-lease, lanes, board, capsule, dispatch-stop families). Regression
+      found and fixed: the PH-04 closePause edit had dropped the delivered
+      released-lease append in queue.ts release (TC-LEASE-010) - restored.
+      Acceptance 11 pass / 3 fail, all three frozen-file defects reported to
+      the PM: V2 brief line needs a contract the folder never seeds;
+      V4-2 defaultSessionAnswer(invocation.args) helper mis-call; V7 fixture
+      folder never matches the delivered resolver scan.
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      PH-06 (reconcile the operator guide and current-truth pages) complete:
+      steps PH-06-S01..S03 landed as b9c29d1da, 8a878087c, a860b11a9 (the
+      doc-syncer step landings swept the guide, the nine spec pages and the
+      GH-557 doc-conformance block together); docs and distribution guards
+      green (bun test tests/checks/doc-conformance.test.ts 346 pass; doc
+      distribution 97 in-scope docs, no drift; engine-first, owner-hold and
+      t5 current-truth suites pass). Deviation: `commit --from-phase PH-06`
+      refused commit.staging-blocked-untracked because the step-done
+      whole-worktree sweep had already committed all eleven declared paths.
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      PH-07 (final release and regression gate) complete: steps PH-07-S01
+      7642e48ca / 2dee18c5d (five-package minor changeset, testkit absent,
+      cmd-changeset 18/0), PH-07-S02 5dbff10c4 (swept the 46 @fixer remediation
+      files: biome format, stale closed-vocabulary pins/fixtures for 9 park
+      causes, capsule 19 kinds / 9 writers / v1-v6, board/supervision/metrics/
+      status inventories, two genuine impl defects in edge.ts and production.ts),
+      PH-07-S03 ace47ebba, delivery complete 0c8420f0f -> state review.
+      Contract path-sync revs 20-22; first-of-a-kind flag confirmed by PM
+      (surface-map green). Acceptance gh-557-pause-by-cause 14 pass / 0 fail;
+      19 cited suites 530 pass / 0 fail; pnpm check exit 0 incl. format:check,
+      tests and typecheck. Deviation: commit --from-phase PH-07 refused
+      commit.staging-blocked-untracked (step-done commits already staged all).
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      Review round 1 blocked on provider eligibility: jaiship review round-start
+      GH-557 --round 1 --role reviewer refused twice (same identity)
+      provider.profile.unavailable exit 2 - reviewer seat providers
+      zai-coding-plan and deepseek both parked credential-missing (observed
+      2027-01-01T07:48:38Z, expires 08:03:38Z, TTL 900s); jaiship provider
+      explain nomination refused; lane env has ZAI_API_KEY and DEEPSEEK_API_KEY
+      unset. Lane waits; no reviewer launched (no substitute role permitted);
+      owner gate published for credential restoration; supervisor resumes.
+    type: blocker
+    date: "2027-01-01"
+  - text: >-
+      Review round 1 (reader=reviewer, round=1) verdict FAIL, commit 06d1aabbe;
+      findings commit a37a53813 (RFIND-15..22) and supplementary 247834831
+      (RFIND-23..25); RFIND-03..14 are mutation-survivor coverage findings
+      from the mutation runs (gh557-r1-* fault sets kept in
+      .local/review-r1/fault-sets/: owner-hold-pass, maintenance-wait-off,
+      auto-park-frame-off, resume-frame-off, operator-close-off, default).
+      Findings grouped by root cause: (a) automatic park recovery and the
+      daemon-start recovery write no delivery.resumed frame and
+      runDaemonStartParkRecovery is unwired (RFIND-15); (b) queue release
+      --holder mismatch answers noop instead of queue.lease-conflict
+      (RFIND-16); (c) the acceptance test was edited by a coder role in
+      4ab9fa3d8 during PH-07, so AC-12's no-coder-edit clause is false
+      (RFIND-17); (d) proof-strength gaps - five mutations survived
+      PROOF-04/05/06/12 (RFIND-03,04,06,07,08,09,10,11,12,13,14) and the
+      default merge.ts fault survived PROOF-05 (RFIND-05, unrelated fault
+      set); (e) useful/cosmetic code findings RFIND-18 (--all one decision
+      instant), RFIND-19 (owner-hold not admission occupancy), RFIND-20
+      (pre-loop maintenance wait once), RFIND-22 (split refusal identity),
+      RFIND-23 (append disclosure dropped by --all and producers), RFIND-25
+      (stale doc comments); (f) process/contract RFIND-21 (pm-notes PH-01 and
+      PH-02 evidence gaps, base leg ERROR unresolved-import yaml), RFIND-24
+      (API-5 zero added reads vs readParks). Reopening delivery with reason
+      RFIND-15 for remediation: acceptance-author re-validates the acceptance
+      file; coder fixes (a),(b),(d),(e); contract-author fixes RFIND-24; PM
+      records RFIND-21 evidence.
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      Retro (duplicate reviewer seat after server restart): the server
+      restart cancelled the dispatch shell after the round-start receipt
+      ce0ac9f4a was recorded, but the reviewer subagent kept running; the
+      resume relaunched a second reviewer seat on the same round, so two
+      seats ran concurrently against GH-557. The second seat recorded
+      RFIND-03..14 (mutation survivors) under rounds 2-13 without a
+      round-start and later RFIND-23..25, and left untracked
+      .jaiship/mutation/gh557-r1-*.yaml files (copies kept in the change's
+      .local/review-r1/fault-sets/). Prevention: after a server restart,
+      check whether the previously launched subagent is still running (its
+      writes/commits appearing) before relaunching; the round-start receipt
+      is recorded once and a duplicate reviewer seat must be stopped with a
+      follow-up, not silently joined.
+    type: retro
+    date: "2027-01-01"
+  - text: >-
+      RFIND-17 (process, material) authorized correction: the declared
+      acceptance test tests/acceptance/gh-557-pause-by-cause.acceptance.test.ts
+      was edited by a coder role in 4ab9fa3d8 during PH-07 in breach of
+      AC-12's no-coder-edit clause. At review round 1 remediation the PM
+      handed the file back to the acceptance-author, which re-validated and
+      re-authored it (commit 5e538b611): V4-2 restored as the stop-driven
+      production-composition vector (real dispatch stop --cause maintenance
+      --until, paused frame, recovery park, window-end resumed frame), V4
+      gains the source-level maintenance-wait vector, V5 gains the
+      recheck-elapsed and daemon-start owner-hold precedence checks, V8 adds
+      the automatic peak-window production park frame test; acceptance file
+      16 pass / 0 fail; the three PROOF-12 surviving mutants
+      (maintenance-wait-off, auto-park-frame-off, owner-hold-pass) are killed
+      by the acceptance suite. The file is acceptance-author-owned from here.
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      RFIND-21 evidence (reconstructed at review round 1 remediation): PH-01
+      (executor acceptance-author) wrote the declared acceptance test
+      tests/acceptance/gh-557-pause-by-cause.acceptance.test.ts before any
+      coder phase edited source; the recorded PROOF-12 base leg ERRORs with
+      unresolved-import (Cannot find package 'yaml' in the tool's merge-base
+      copy), so expected-red-on-base is not established by an obligation base
+      run and stands as a recorded limitation; the file was re-authored by
+      the acceptance-author at 5e538b611 (see the RFIND-17 entry). PH-02
+      (extend the stop cause vocabulary and grammar) landed through coder
+      steps: contracts widened (f576de8fe), stop cause vocabulary/grammar
+      (357c6f47a) and the dispatch-stop-cause / dispatch-stop-refusal test
+      extensions (cee09877c and the step commits around it); the step verify
+      commands cmd-stop-cause and cmd-stop-refusal pass.
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      Review round 2 remediation (RFIND-26, RFIND-28, RFIND-29, RFIND-32):
+      RFIND-26 adds the maintenance-wait coverage in
+      tests/behaviour/dispatch-peak-resume.test.ts (future declared end, live
+      lease, scripted session; zero spawn/resume calls and zero
+      delivery.resumed frames before the end); the maintenance-wait-off
+      mutation is killed by the named test `GH-557 the production run-path
+      maintenance wait resumes at the declared end > RFIND-26: a maintenance
+      park with a future end waits through its live lease and spawns/resumes
+      only at the declared end`. RFIND-28 drops the daemon supervision
+      window-end resume half from production (watch-only mount) and replaces
+      the daemon-start park recovery stubs with a real detached one-shot
+      `dispatch <ref>` spawn through the daemon process port, returning true
+      only on a child pid; composition tests in
+      tests/behaviour/daemon-peak-window-resume.test.ts prove one detached
+      child, one `daemon-recovery` frame and recovered record on success and
+      no recovered record/frame on spawn failure. RFIND-29 destructures
+      `input.frame` in `appendPauseCapsuleFrame`, lists the acceptance file in
+      the store-test classification with updated counts, pins the maintenance
+      refusal identity at `input.value.rejected`, and adds explicit 30_000
+      timeouts to the 15 flagged tests plus the 17 tests of the extended
+      daemon-peak-window-resume file now reaching spawn. RFIND-32 formats the
+      remediation diff (biome format:check exit 0; doc-conformance 1.1 MiB
+      warning only). Docs reconcile the daemon supervision mount as watch-only
+      and doc-conformance rows are updated. Evidence: `pnpm check` exit 0
+      (18835 pass / 0 fail in 2002 files), `jaiship lint change GH-557` pass;
+      the declared acceptance file was not edited.
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      Review round 2 (reader=reviewer, round=2) verdict FAIL, commit
+      568bbc76a; findings commit de82b8372: RFIND-26 (material coverage:
+      gh557-r1-maintenance-wait-off survived PROOF-04; the earlier
+      RFIND-04/13 kill claim not tool-backed), RFIND-27 (material coverage:
+      gh557-r1-owner-hold-pass survived PROOF-12; V5 evaluated at elapsed 0ms
+      below recheckMs), RFIND-28 (material code: daemon supervision resume
+      wired with stub ports; a daemon tick before the owning invocation wakes
+      made it fail dispatch.state-unverified without resuming; the daemon-start
+      recovery stubs recorded recovery/frames without resuming), RFIND-29
+      (material code: remediation landed gate-red - error-table scanner
+      input.frame tokens, acceptance file unlisted in store classification,
+      stale fallback.invocation pin, GH-615 timeouts, format errors), RFIND-32
+      (useful format), RFIND-33 (useful process: remediation commits without
+      step/pm-notes evidence). RFIND-05 withdrawn (unrelated merge.ts default
+      fault). Reopened delivery with reason RFIND-28 (commit e9949d2c8).
+      Round-1 remediation evidence (RFIND-33): acceptance re-authoring
+      5e538b611; coder fixes fa974f064..1e5b965bd (14 suites 179 pass, mutation
+      kills, typecheck pass); contract rev 23 2f3b50130 (RFIND-24);
+      path-syncs 6cd7eee03, 0dd616d4d, 0008dbc0d; doc-syncer b3edd7c7f
+      (doc-conformance 346 pass, distribution OK). Round-2 remediation:
+      acceptance V5 fix 278c2115a (owner-hold-pass mutation killed, 16/0);
+      coder c2122dd6c (RFIND-26/28/29/32; daemon supervision mount watch-only,
+      daemon-start recovery spawns a detached dispatch child and records only
+      on pid; pnpm check exit 0 - 18835 pass / 0 fail in 2002 files; lint
+      change pass). RFIND-27 and RFIND-33 resolved by PM here; RFIND-26/28/29/32
+      resolved by coder. Next: review round 3.
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      Review round 3 (reader=reviewer, round=3) verdict FAIL, commit 8aa2cb742;
+      findings commit 5367eb4d0: RFIND-37 (material code: daemon-start park
+      recovery took an expired park without checking a live owning invocation
+      and spawned a plain dispatch <ref> refused the lease, while an orphan
+      child fresh-spawned even for a preserved park and recorded no restart
+      ordinal; composition tests never ran the child), RFIND-38 (useful
+      process, out of scope: jaiship obligation mutate copies pre-built
+      packages/core/dist and runs no build so a src fault reached through the
+      package export is never executed - proposed follow-up ticket, not
+      remediated here; PM does not create tickets autonomously), RFIND-39
+      (useful process: round-2 remediation rode no declared plan step and
+      delivery was not recorded complete), RFIND-40 (useful contract: TC-04
+      case text named a daemon-start test its mapped file does not contain).
+      Round-3 remediation: coder 3a5f2593a (RFIND-37: daemon-start recovery
+      reads live leases, fails closed on unreadable lease data, skips
+      lease-held refs, spawns orphan refs as detached dispatch <ref>
+      --resume-prompt children; preserved resumes the recorded session,
+      not-preserved routes through interrupted-lane recovery with one restart
+      ordinal; recovered record and single daemon-recovery frame only after
+      spawn success; tests for lease skip, in-wait daemon start, child route,
+      spawn failure; pnpm check exit 0 - 18840 pass / 0 fail in 2002 files;
+      lint pass; doc-conformance 346/0, doc-distribution OK); contract rev 28
+      5c82e0db5 (RFIND-40 TC-04/TC-17 mapping); RFIND-40 resolved d89ebfbe1.
+      Guide patch for doc/guides/engine-first-operations.md stayed pending
+      because live lane GH-468 holds the hard lock on that path (patch saved at
+      tmp/tmpdir/gh557-engine-first-pending.patch); spec pages carry the
+      delivered daemon-start behavior. Delivery completion recorded via
+      workflow next; RFIND-38 and RFIND-39 resolved by PM. Next: review round 4.
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      Review round 4 (reader=reviewer, round=4, seat deepseek/deepseek-flash)
+      verdict PASS, commit 77c9d74bf (report code-review/review-iter-4.yaml).
+      No new findings; RFIND-37, 38, 39, 40 verified and closed; definition of
+      done met. Probes 6 pass (live owner lease skip; preserved orphan child
+      resume; not-preserved ordinal 1 session-interrupted; spawn failure
+      records nothing; stale lease recovered; child route resume 1 / spawn 0).
+      Gate at 4f3605e73: pnpm check exit 0 (18840 pass / 0 fail in 2002
+      files), lint/format/typecheck/checks OK, doc-distribution OK, PROOF-01..12
+      fresh PASS; guide residual accepted (GH-468 lock). Review complete ->
+      state gates.
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      Range lint gate: `./scripts/lint-commit-range.sh --base origin/main-tools`
+      verdict PASS - base=origin/main-tools, merge-base f0223df7a, 146 commits
+      in range, 0 offending commits, mode none, commitlint binary
+      node_modules/.bin/commitlint (origin repository-local). Quality-gates
+      battery first attempt refused admission `verify.gates.failed` because
+      PROOF-01/02 were stale (candidate/tree changed after the round-4
+      verdict commit and the PM notes edit); next: commit, refresh candidate
+      obligations, re-run the battery.
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      Quality-gates battery (`jaiship verify gates GH-557 --quality-gates`)
+      recorded `gate.outcome` seq 381, verdict pass, gates 8/8 at head
+      37b27c00b; aggregate ts-aggregate 18840 selected / 18840 executed /
+      18840 passed, 0 failed, 0 skipped; eventKey
+      91d1118314d6b3abe115ad884c0d6067e26346e35be405a491b38d60fdf2cf99;
+      evidence 4bae0d4ebdc67994d99b8b9e66d5a77c99619f0943e0231cf5b79d922781b1b4;
+      log tmp/run-logs-runner/2027-01-01/160900-verify-gates-gh557-quality-gates.log.
+      Candidate obligations PROOF-01..12 fresh PASS at 37b27c00b (base leg
+      unattempted recorded with its reason). Gates state complete -> dod.
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      Definition-of-done check before the final refresh: `brief change GH-557`
+      at 2d977d465 shows every active flag met (contract, thin-coverage, data,
+      irreversible, first-of-a-kind), open items none, handover PH-05 the last
+      confirmed entry, docs reconciled, findings settled (RFIND-37..40 closed,
+      every earlier finding closed, withdrawn or accepted), review round 4 PASS
+      recorded and the quality-gates outcome seq 381 passing (8/8 gates).
+      `blockers sync GH-557` adds nothing; `blockers list --open` reports 0
+      blockers and 0 questions. criteriaProved=false only because the
+      candidate proofs recorded at 37b27c00b are stale against the later
+      lifecycle commits (candidate and tree changed) and the base leg is
+      unattempted for PROOF-01..11 (PROOF-12 base leg ERROR, attempted at
+      f0223df7a). Next: record the base legs for PROOF-01..11, refresh the
+      candidate obligations at the current head with no commit in between,
+      then run workflow next.
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      Definition of done met at bd42dc996. Base legs recorded at merge base
+      f0223df7a for PROOF-01..11 (PROOF-01..05, 08, 09, 11 FAIL red as
+      expected; PROOF-06, 07 ERROR missing-symbol red; PROOF-10 PASS green);
+      PROOF-12 base leg ERROR (unresolved-import) from the acceptance run.
+      Candidate obligations PROOF-01..12 refreshed at bd42dc996 and all fresh
+      PASS with available evidence bodies (PROOF-01 dfe5e192..., PROOF-02/03
+      0ea61187..., PROOF-04 1d61eba6..., PROOF-05 bbe71f37..., PROOF-06
+      40aa2300..., PROOF-07 4f437ecc..., PROOF-08 421536ab..., PROOF-09
+      7e458d93..., PROOF-10 f4bd9c07..., PROOF-11 5c47e881..., PROOF-12
+      db0f035a...). `brief change GH-557` reports criteriaProved=true and
+      missing none; PROOF-13 is requiredForMerge=false and stays UNATTEMPTED
+      (the ts-aggregate gate is confirmed by the quality-gates outcome seq
+      381); every finding is settled, open items none, flags met, blockers
+      synchronized. DoD state complete -> pr.
+    type: info
+    date: "2027-01-01"
+  - text: >-
+      PR state sync-first: `jaiship sync GH-557` at head 5ec2c6dad answered
+      outcome=sync-budget-exhausted (exit 1, behind=true, baseRef main-tools,
+      baseHead a13f42630, headBefore 5ec2c6dad, consumed=true, recorded=false;
+      no merge started and no record appended) because main-tools advanced to
+      a13f42630 after GH-469 landed while the lane's one merge iteration was
+      already consumed by the earlier lane-owned merge cfcb28c6b onto
+      f0223df7a. Per the pr-state sync-first rule the tail stops with no
+      pull request: no post-sync commit-range gate re-run, no push, no CI head
+      read, no PR, and no mergeability claim. Remedy: the engine's post-landing
+      re-sync (`jaiship sync --open`, CEO coordinated iteration) or an operator
+      merges main-tools a13f42630 into the change branch; the lane then
+      re-enters at `jaiship sync GH-557` (up-to-date, consumed=true) and runs
+      the three-act tail before the PR. Typed question published on the change
+      arm with owner ceo naming the refusal and the remedy.
+    type: blocker
+    date: "2027-01-01"
+  - text: >-
+      Resume after CEO answer 9c89f2683 (open items revision 8: 0 blockers,
+      0 questions). Merge of origin/main-tools a13f42630 (GH-469) into the
+      change branch: merge commit 2692b8403 (parents 9c89f2683 and a13f42630;
+      no textual conflicts; additive union of both sides' exports/entries in
+      packages/core/src/index.ts, packages/core/src/domain/index.ts and
+      tests/structure/content-inventory.test.ts verified; GH-469 files
+      intact), follow-up event commit f44b10f92; full `pnpm check` exit 0
+      (18870 pass / 0 fail in 2002 files); `jaiship lint change GH-557` pass.
+      Re-entry `jaiship sync GH-557` answered outcome=up-to-date (behind
+      false, baseRef main-tools, baseHead a13f42630, headBefore f44b10f92,
+      consumed=true, recorded=true). PR-tail three acts: range lint
+      `./scripts/lint-commit-range.sh --base origin/main-tools` VERDICT PASS
+      (merge-base a13f42630, 154 commits in range, 0 offending, mode none,
+      commitlint node_modules/.bin/commitlint repository-local); `jaiship
+      push GH-557` verdict pushed head f44b10f92 recorded; CI head read
+      `jaiship verify gates GH-557 --head f44b10f92` verdict pass reason
+      ci-green runs 26 (decision label green). Proofs refreshed at the merge:
+      base legs PROOF-01..12 re-recorded at merge base a13f42630 (red as
+      declared; PROOF-10 PASS green; PROOF-12 FAIL red), candidate
+      obligations PROOF-01..12 fresh PASS at f44b10f92; fresh quality-gates
+      battery outcome seq 432 verdict pass 8/8 at f44b10f92 (18870 selected /
+      executed / passed, 0 failed, 0 skipped, eventKey 08d9fe2d...);
+      `brief change GH-557` criteriaProved=true, missing none. PR created:
+      https://github.com/juliusz-cwiakalski/agentic-delivery-os/pull/731
+      (base main-tools, head feat/GH-557/pause-delivery-by-cause, title
+      feat(GH-557): pause delivery by cause and record it on the change,
+      state OPEN) from the service-rendered message text. Next: complete pr,
+      final push, sync --check.
+    type: info
+    date: "2027-01-01"

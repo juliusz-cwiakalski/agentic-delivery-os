@@ -8,8 +8,9 @@
  * never guessed. The engine uses the delivered restart-budget gate and invents
  * no second counter.
  */
-import type { DaemonLaneClassification, DaemonLaneRecord } from "#contracts";
+import type { DaemonLaneClassification, DaemonLaneRecord, QueueParkRecord } from "#contracts";
 import type { DaemonLaneExecutionIdentity, DaemonProcessGroupCensus } from "../contracts/daemon.js";
+import { type PeakConditionLookup, runPeakResume } from "./daemon-peak-pause.js";
 
 export type DaemonPresentedLaunch = {
   readonly launchToken: string;
@@ -250,5 +251,127 @@ export const decideDaemonLane = (input: {
     nextRestartOrdinal: input.restarts + 1,
     ...(resumeFromPhase === undefined ? {} : { resumeFromPhase }),
     ...(evidence.failureReason === undefined ? {} : { failureReason: evidence.failureReason }),
+  };
+};
+
+/**
+ * The daemon-start park recovery (GH-557 AC-04/AC-05).
+ *
+ * A daemon that starts after a maintenance window's declared end resumes the
+ * lanes it finds parked for that window through the delivered recovery pass
+ * (`runPeakResume`'s routing: a `preserved` episode on the session resume path,
+ * a `session-state-not-preserved` episode through the interrupted-lane
+ * recovery), and closes each recovered episode with exactly one
+ * `delivery.resumed` frame carrying `resumedBy: daemon-recovery`. Every
+ * automatic path — this one included — skips an `owner-hold` park byte-unchanged
+ * and appends nothing: only the operator's explicit resume closes one.
+ */
+export type DaemonStartParkRecoveryPorts = {
+  readonly parks: readonly QueueParkRecord[];
+  readonly nowMs: number;
+  readonly nowIso: () => string;
+  readonly holdActive: boolean;
+  readonly conditionsFor?: PeakConditionLookup;
+  readonly sessionRefOf: (ref: string) => string | undefined;
+  readonly branchOf: () => string;
+  readonly restartCountOf: (ref: string) => number;
+  readonly restartBound: () => number;
+  readonly economicsOf: (ref: string) => {
+    readonly prefillCost: number | null;
+    readonly uniqueProgress: number | null;
+  };
+  readonly recoveryAdmission?: "budget-only" | "budget-and-economics";
+  readonly appendRecovery: (record: QueueParkRecord) => boolean;
+  /**
+   * GH-557 RFIND-37: whether a live lease is held for the ref by an owning
+   * invocation that is still waiting on its park. A held ref is skipped before
+   * the resume selection: the owner owns the resume and closes the episode,
+   * so the daemon-start pass writes nothing for that ref.
+   */
+  readonly leaseHeldFor?: (ref: string) => boolean;
+  /** The composition's close-frame producer; absent keeps the recovery append. */
+  readonly appendResumeFrame?: (input: {
+    readonly record: QueueParkRecord;
+    readonly resumedBy: "daemon-recovery";
+  }) => void;
+  readonly resumeSession: (input: {
+    readonly ref: string;
+    readonly sessionRef: string;
+    readonly branch: string;
+  }) => Promise<boolean>;
+  readonly reenterLane: (input: {
+    readonly ref: string;
+    readonly ordinal: number;
+  }) => Promise<boolean>;
+  readonly escalateExhaustion: (input: { readonly ref: string; readonly code: string }) => void;
+};
+
+export const runDaemonStartParkRecovery = async (
+  input: DaemonStartParkRecoveryPorts,
+): Promise<{
+  readonly resumed: readonly string[];
+  readonly recovered: readonly string[];
+  /** The refs whose standing park is an `owner-hold` and stayed byte-unchanged. */
+  readonly skippedOwnerHold: readonly string[];
+  /** The refs skipped because an owning invocation still holds a live lease. */
+  readonly skippedLeaseHeld: readonly string[];
+}> => {
+  // The owner-hold refs are named for the reconciliation report and never
+  // enter the resume selection: `decidePeakResumes` considers only the
+  // window-ended lane-episode causes (peak-window, quota-exhausted,
+  // maintenance).
+  const skippedOwnerHold: string[] = [];
+  const latestByRef = new Map<string, QueueParkRecord>();
+  for (const record of input.parks) {
+    if (record.recoveryState !== "parked" && record.recoveryState !== "clear-observed") continue;
+    const latest = latestByRef.get(record.ref);
+    if (latest === undefined || Date.parse(latest.recordedAt) <= Date.parse(record.recordedAt)) {
+      latestByRef.set(record.ref, record);
+    }
+  }
+  for (const record of latestByRef.values()) {
+    if (record.cause === "owner-hold") skippedOwnerHold.push(record.ref);
+  }
+  // RFIND-37: a ref whose owning invocation holds a live lease is left to that
+  // owner; the daemon-start pass never selects it and writes nothing for it.
+  const skippedLeaseHeld: string[] = [];
+  if (input.leaseHeldFor !== undefined) {
+    const seen = new Set<string>();
+    for (const record of input.parks) {
+      if (seen.has(record.ref)) continue;
+      seen.add(record.ref);
+      if (input.leaseHeldFor(record.ref)) skippedLeaseHeld.push(record.ref);
+    }
+  }
+  const heldRefs = new Set(skippedLeaseHeld);
+  const eligibleParks =
+    heldRefs.size === 0 ? input.parks : input.parks.filter((record) => !heldRefs.has(record.ref));
+  const pass = await runPeakResume({
+    parks: eligibleParks,
+    nowMs: input.nowMs,
+    nowIso: input.nowIso,
+    holdActive: input.holdActive,
+    ...(input.conditionsFor === undefined ? {} : { conditionsFor: input.conditionsFor }),
+    sessionRefOf: input.sessionRefOf,
+    branchOf: input.branchOf,
+    restartCountOf: input.restartCountOf,
+    restartBound: input.restartBound,
+    economicsOf: input.economicsOf,
+    ...(input.recoveryAdmission === undefined
+      ? {}
+      : { recoveryAdmission: input.recoveryAdmission }),
+    appendRecovery: input.appendRecovery,
+    resumeSession: input.resumeSession,
+    reenterLane: input.reenterLane,
+    escalateExhaustion: input.escalateExhaustion,
+  });
+  for (const record of pass.recoveredRecords) {
+    input.appendResumeFrame?.({ record, resumedBy: "daemon-recovery" });
+  }
+  return {
+    resumed: pass.resumed,
+    recovered: pass.recovered,
+    skippedOwnerHold,
+    skippedLeaseHeld,
   };
 };
